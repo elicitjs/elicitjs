@@ -1,0 +1,31 @@
+{
+  "name": "elicitjs-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server for ElicitJS: look up the grammar, search the docs, validate, render, simulate and export elicitation charts.",
+  "type": "module",
+  "bin": {
+    "elicitjs-mcp": "./src/server.js"
+  },
+  "main": "./src/server.js",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/smoke.mjs",
+    "inspect": "npx @modelcontextprotocol/inspector node src/server.js"
+  },
+  "author": "Alireza Karduni",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "d3": "^7.9.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^30.0.1",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.61.1"
+  }
+}
