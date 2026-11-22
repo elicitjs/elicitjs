@@ -1,11 +1,9 @@
 // html.js — a standalone page that mounts a spec, for a person to open and use.
 //
-// Two bundling modes:
-//   inline  the library's working copy (`src/`) and d3, bundled by esbuild and
-//           embedded in the page. Self-contained and offline; ~0.5 MB.
-//   cdn     loads the PUBLISHED elicitjs (same version number as the working
-//           copy) and d3 from jsDelivr. Small, needs a network, and runs the
-//           published build rather than your local changes.
+// The page embeds the library's working copy (`src/`) and d3, bundled by
+// esbuild: self-contained and offline, ~0.65 MB. There is deliberately no CDN
+// mode — the published build can lag the working copy, and a page must run
+// the same code the tools validated.
 //
 // The page builds the same scope as the headless runtime (scope.js is inlined
 // as source), so code that validates here runs there unchanged.
@@ -56,25 +54,21 @@ const scriptSafe = (s) => String(s).replace(/<\/script/gi, '<\\/script').replace
 const htmlEscape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
+ * The page always embeds the working copy (`src/`), never the published
+ * build from a CDN, so it runs exactly the code the tools validated.
  * @param {string} code  spec code in the docs-example dialect
- * @param {{ title?: string, bundle?: 'inline' | 'cdn', panel?: boolean, extras?: Record<string, any> }} opts
+ * @param {{ title?: string, panel?: boolean, extras?: Record<string, any> }} opts
  */
 export async function buildPage(code, opts = {}) {
-    const { title = 'ElicitJS chart', bundle = 'inline', panel = true, extras = {} } = opts;
-    const version = libVersion();
-    const lib = bundle === 'inline' ? await libraryBundle() : null;
+    const { title = 'ElicitJS chart', panel = true, extras = {} } = opts;
+    const lib = await libraryBundle();
 
-    const loader = bundle === 'inline'
-        ? `const src = document.getElementById('elicit-lib').textContent;
+    const loader = `const src = document.getElementById('elicit-lib').textContent;
     const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     const E = await import(url);
-    const d3 = E.d3;`
-        : `const E = await import('https://cdn.jsdelivr.net/npm/elicitjs@${version}/dist/elicit.js');
-    const d3 = await import('d3');`;
+    const d3 = E.d3;`;
 
-    const importMap = bundle === 'cdn'
-        ? `<script type="importmap">{ "imports": { "d3": "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm" } }</script>`
-        : '';
+    const importMap = '';
 
     return `<!doctype html>
 <html lang="en">

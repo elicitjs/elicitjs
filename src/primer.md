@@ -46,4 +46,4 @@ mount(Elicit({
 3. `elicit_validate`: run the spec headlessly. Fix every error and `[elicit]` warning. A warning means the spec is wrong: an option is ignored, a field is undeclared, or an edit can never fire.
 4. `elicit_render`: look at it (PNG from real Chromium, or SVG).
 5. `elicit_simulate`: answer the chart the way a person would, then check the rows and constraints come out as intended. Set an edit on a row by data value (`{ control: "m0.y.move", index: 1, set: 30 }`); this works for direct edits and for `nearest` and `sweep` picks. Unnamed edits get names such as `m0.y.move`, and validate lists them under `controls`. Drive a gesture that needs a pointer path or position (`edit.line.draw`, a brush, click-to-create) with pointer steps in data units: `{ stroke: [[x0, y0], [x1, y1]] }`, `{ click: [x, y] }`.
-6. `elicit_export_html`: write a standalone page a person can open and answer.
+6. `elicit_export_html`: write a standalone page a person can open and answer. It embeds the working copy of the library. Don't load elicitjs from a CDN: the published build is older than the working copy these tools run.

@@ -174,8 +174,7 @@ Pass `file` to save either one.
 
 `elicit_export_html` writes a page that mounts the chart beside a live JSON panel with Undo, Redo and Copy JSON.
 
-- `bundle: "inline"` (default) embeds your working copy of the library and d3, about 650 KB. It opens from disk, works offline, and runs the code you validated.
-- `bundle: "cdn"` loads the **published** `elicitjs` at your working copy's version number, plus d3, from jsDelivr. The page is a few KB but needs a network, and it runs the published build, so local changes you haven't published won't be in it.
+The page always embeds your working copy of the library and d3, about 650 KB. It opens from disk, works offline, and runs exactly the code you validated. There is no CDN option: the published build can lag the working copy, and a page that silently ran different code from the one the tools checked caused confusion in testing.
 
 Pass `open: true` to open the page in your browser.
 

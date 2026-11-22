@@ -370,20 +370,19 @@ server.registerTool(
     {
         title: 'Export an ElicitJS chart as an HTML page',
         description:
-            'Write a standalone HTML page that mounts the spec, with a panel showing the elicited data live plus Undo/Redo/Copy JSON. `inline` (default) embeds your working copy of the library and d3: it works offline and needs no server. `cdn` loads the published elicitjs and d3 from jsDelivr: the page is small but needs a network. Validates the code first and reports warnings.',
+            'Write a standalone HTML page that mounts the spec, with a panel showing the elicited data live plus Undo/Redo/Copy JSON. The page embeds the working copy of the library and d3 (about 650 KB), so it runs exactly the code these tools validated, opens from disk and works offline. Build pages with this tool, or reuse the library it embeds: do not load elicitjs from a CDN, because the published build differs from the working copy. Validates the code first and reports warnings.',
         inputSchema: {
             code: codeParam,
             file: z.string().optional().describe(`Output path. A relative path goes under ${OUT_DIR}.`),
             title: z.string().default('ElicitJS chart'),
-            bundle: z.enum(['inline', 'cdn']).default('inline'),
             open: z.boolean().default(false).describe('Open the page in the default browser afterwards.'),
         },
         annotations: { title: 'Export an ElicitJS chart as an HTML page', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    safe(async ({ code, file, title, bundle, open }) => {
+    safe(async ({ code, file, title, open }) => {
         const check = await runSpec(code, {}, () => null);
         const extras = await extrasFor(code);
-        const html = await buildPage(code, { title, bundle, extras });
+        const html = await buildPage(code, { title, extras });
         const out = resolveOut(file || title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'chart', '.html');
         fs.writeFileSync(out, html);
         if (open) {
@@ -395,8 +394,7 @@ server.registerTool(
             saved: out,
             url: pathToFileURL(out).href,
             bytes: Buffer.byteLength(html),
-            bundle,
-            ...(bundle === 'cdn' ? { note: `Loads elicitjs@${libVersion()} from jsDelivr: the published build, not your local changes.` } : {}),
+            library: `working copy of elicitjs ${libVersion()}, embedded in the page`,
             validation: { ok: check.ok && !check.warnings.length, errors: check.errors, warnings: check.warnings },
         });
     }),
