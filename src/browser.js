@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LIB_PATH } from './config.js';
+import { LIB_DIR } from './config.js';
 
 let browserPromise = null;
 
@@ -15,7 +15,7 @@ async function loadPlaywright() {
         return await import('playwright');
     } catch {
         // Fall back to the library's own dev copy (it runs verify:browser with it).
-        const req = createRequire(path.join(LIB_PATH, 'package.json'));
+        const req = createRequire(path.join(LIB_DIR, 'package.json'));
         return await import(pathToFileURL(req.resolve('playwright')).href);
     }
 }

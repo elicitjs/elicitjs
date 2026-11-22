@@ -2,30 +2,42 @@
   "name": "elicitjs-mcp",
   "version": "0.1.0",
   "private": true,
-  "description": "MCP server for ElicitJS: look up the grammar, search the docs, validate, render, simulate and export elicitation charts.",
+  "description": "MCP server for ElicitJS: the skill, the grammar and the docs, plus tools that validate, render, simulate and export JSON specs.",
   "type": "module",
   "bin": {
-    "elicitjs-mcp": "./src/server.js"
+    "elicitjs-mcp": "./src/cli.js"
   },
   "main": "./src/server.js",
   "engines": {
     "node": ">=20.11"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "test": "node test/smoke.mjs",
-    "inspect": "npx @modelcontextprotocol/inspector node src/server.js"
+    "start": "node src/cli.js",
+    "test": "vitest run",
+    "inspect": "npx @modelcontextprotocol/inspector node src/cli.js",
+    "build:docs-index": "node scripts/build-docs-index.js"
   },
   "author": "Alireza Karduni",
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "d3": "^7.9.0",
+    "elicitjs": "file:../elicitjs",
     "esbuild": "^0.28.2",
     "jsdom": "^30.0.1",
     "zod": "^4.6.7"
   },
   "optionalDependencies": {
     "playwright": "^1.61.1"
+  },
+  "exports": "./src/server.js",
+  "files": [
+    "src",
+    "skills",
+    "assets",
+    "README.md"
+  ],
+  "devDependencies": {
+    "vitest": "^3.2.7"
   }
 }

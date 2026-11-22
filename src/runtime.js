@@ -1,21 +1,26 @@
-// runtime.js — run spec code headlessly in jsdom and report what happened.
+// runtime.js — run a spec headlessly in jsdom and report what happened.
+//
+// A spec arrives as JSON (`spec`, run through `compile`) or as code in the
+// docs-example dialect (`code`). JSON becomes a two-line program, so both take
+// the same path.
 //
 // One jsdom window is installed as the process's DOM globals the first time a
 // spec runs (the library touches `document`/`window` at render time). Runs are
 // serialised through a queue because that DOM is shared.
 //
-// Spec code runs in a `vm` context whose globals are the docs-example scope.
-// `vm` is used for its TIMEOUT (an accidental infinite loop cannot hang the
-// server), not as a security boundary: the code runs with your privileges, as a
-// local script would.
+// Code runs in a `vm` context whose globals are the docs-example scope. `vm` is
+// used for its TIMEOUT, not as a security boundary: code runs with your
+// privileges, as a local script would. That is why `code` is local-only.
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { LIB_PATH, DOCS_PATH, checkLibrary } from './config.js';
+import { LIB_DIR } from './config.js';
 import { createScope } from './scope.js';
+
+const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 
 /** @type {Promise<any> | null} */
 let runtimePromise = null;
@@ -93,21 +98,21 @@ function stubCanvas(w) {
 }
 
 async function loadRuntime() {
-    const entry = checkLibrary();
     const win = installDom();
-    // Resolve d3 the way the library itself does, so the scope's `d3` is the same
-    // module instance the library imports. Fall back to this server's own copy.
+    // The scope's `d3` must be the instance the library imports, so resolve it
+    // from the library's folder. Fall back to this server's own copy.
     let d3;
     try {
-        const req = createRequire(path.join(LIB_PATH, 'package.json'));
+        const req = createRequire(path.join(LIB_DIR, 'package.json'));
         d3 = await import(pathToFileURL(req.resolve('d3')).href);
     } catch {
         d3 = await import('d3');
     }
-    const E = await import(pathToFileURL(entry).href);
+    const E = await import('elicitjs');
     return { E, d3, win };
 }
 
+/** The library module, imported once the DOM globals exist. */
 export function getRuntime() {
     if (!runtimePromise) runtimePromise = loadRuntime().catch((e) => { runtimePromise = null; throw e; });
     return runtimePromise;
@@ -131,12 +136,53 @@ function serial(fn) {
     return next;
 }
 
+// ── Input ────────────────────────────────────────────────────────────────────
+/** A JSON spec as the program `const chart = Elicit(compile(json)); mount(chart.dom());`.
+ *  For a page; the headless runtime passes the spec in as `__spec` instead. */
+export function specCode(spec) {
+    return `const chart = Elicit(compile(${JSON.stringify(spec)}));\nmount(chart.dom());\n`;
+}
+
+/** The program for a tool input: `{ spec }` or `{ code }`. */
+export function programOf(input) {
+    if (input.spec != null) return 'const chart = Elicit(compile(__spec));\nmount(chart.dom());\n';
+    return input.code;
+}
+
+/**
+ * Copy the plain objects and arrays a value holds into this realm. Literals
+ * written in the `vm` context have that context's `Object.prototype`, and the
+ * library's plain-object checks (`compile`, the recorder) reject them.
+ * Functions, class instances and symbol keys are kept as they are.
+ */
+export function toThisRealm(v, seen = new Map()) {
+    if (v == null || typeof v !== 'object') return v;
+    if (seen.has(v)) return seen.get(v);
+    if (Array.isArray(v)) {
+        const out = [];
+        seen.set(v, out);
+        for (const x of v) out.push(toThisRealm(x, seen));
+        return out;
+    }
+    const proto = Object.getPrototypeOf(v);
+    const plain = proto === null || (Object.getPrototypeOf(proto) === null && proto.constructor && proto.constructor.name === 'Object');
+    if (!plain) return v;
+    const out = proto === null ? Object.create(null) : {};
+    seen.set(v, out);
+    for (const k of Reflect.ownKeys(v)) {
+        const d = Object.getOwnPropertyDescriptor(v, k);
+        if ('value' in d) d.value = toThisRealm(d.value, seen);
+        Object.defineProperty(out, k, d);
+    }
+    return out;
+}
+
 // ── Extras: names the docs examples use beyond the library ────────────────────
 let vancouverCache;
 async function loadVancouver() {
     if (vancouverCache !== undefined) return vancouverCache;
     vancouverCache = null;
-    const f = path.join(DOCS_PATH, 'data', 'vancouver.js');
+    const f = path.join(ASSETS, 'vancouver.js');
     if (fs.existsSync(f)) {
         try { vancouverCache = (await import(pathToFileURL(f).href)).default; } catch { /* ignore */ }
     }
@@ -193,12 +239,13 @@ function flattenMarks(list, out = []) {
 
 /**
  * Give every unnamed edit a stable name so `simulate` can address it through
- * `el.control(name)`. Names read `m<i>.<channel>.<type>` for a channel edit and
- * `m<i>.<type>` for a mark-level one (`e<i>…` on chart elements). A descriptor
- * shared by several parts keeps the first name it gets.
+ * `chart.control(name)`. Names read `m<i>.<channel>.<type>` for a channel edit
+ * and `m<i>.<type>` for a mark-level one (`e<i>…` on chart elements). A
+ * descriptor shared by several parts keeps the first name it gets.
  */
 export function autoNameEdits(spec) {
     const seen = new Set();
+    const taken = new Set();
     const name = (e, base) => {
         if (!e || typeof e !== 'object' || seen.has(e)) return;
         seen.add(e);
@@ -209,7 +256,6 @@ export function autoNameEdits(spec) {
         e.__autoNamed = true;
         taken.add(n);
     };
-    const taken = new Set();
     const walkMark = (m, label) => {
         for (const [ch, c] of Object.entries(m.channels || {})) {
             if (c && typeof c === 'object' && c.edit) name(c.edit, `${label}.${ch}.${c.edit.type}`);
@@ -237,10 +283,9 @@ function describeMark(m, i) {
 
 export function describeSpec(spec) {
     if (!spec) return null;
-    const marks = flattenMarks(spec.marks).map(describeMark);
     const out = {
         size: { width: spec.width, height: spec.height },
-        marks,
+        marks: flattenMarks(spec.marks).map(describeMark),
     };
     if (spec.title) out.title = spec.title;
     if (spec.elements && spec.elements.length) {
@@ -261,7 +306,7 @@ export function describeSpec(spec) {
     return out;
 }
 
-/** Every edit name in the spec, with where it sits — the handles `simulate` can drive. */
+/** Every edit name in the spec, with where it sits: the handles `simulate` can drive. */
 export function listControls(spec) {
     const out = [];
     const push = (e, where) => e && e.name && out.push({ name: e.name, type: e.type, gesture: e.gesture, ...(e.pick && e.pick !== 'direct' ? { pick: e.pick } : {}), ...where, ...(e.__autoNamed ? { autoNamed: true } : {}) });
@@ -282,16 +327,16 @@ export function listControls(spec) {
 }
 
 // ── SVG ──────────────────────────────────────────────────────────────────────
-export function svgOf(el) {
-    const svg = el && el.querySelector && el.querySelector('svg');
+export function svgOf(chart) {
+    const svg = chart.dom().querySelector('svg');
     if (!svg) return null;
-    const clone = svg.cloneNode(true);
-    if (!clone.getAttribute('xmlns')) clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-    return clone.outerHTML;
+    const copy = svg.cloneNode(true);
+    if (!copy.getAttribute('xmlns')) copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    return copy.outerHTML;
 }
 
-function tagCounts(el) {
-    const svg = el && el.querySelector && el.querySelector('svg');
+function tagCounts(chart) {
+    const svg = chart.dom().querySelector('svg');
     if (!svg) return null;
     const counts = {};
     for (const n of svg.querySelectorAll('*')) counts[n.tagName.toLowerCase()] = (counts[n.tagName.toLowerCase()] || 0) + 1;
@@ -300,7 +345,7 @@ function tagCounts(el) {
 
 // ── Running ──────────────────────────────────────────────────────────────────
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
-const clone = (v) => {
+export const clone = (v) => {
     try { return structuredClone(v); } catch { return JSON.parse(JSON.stringify(v ?? null)); }
 };
 
@@ -310,135 +355,223 @@ function formatArg(a) {
     try { return JSON.stringify(a); } catch { return String(a); }
 }
 
+const isChart = (c) => c && typeof c === 'object' && typeof c.dom === 'function' && typeof c.control === 'function';
+
+/** The message the recorder throws for a value with no JSON form. */
+const NO_JSON_FORM = '[elicit] recorder: ';
+
 /**
- * Run spec code and hand the mounted charts to `during` before tearing down.
+ * Run a tool input and hand the charts it mounted to `during` before tearing down.
  *
- * Code forms accepted (the docs-example dialect first):
- *   mount(Elicit({ ... }))            — explicit mount, any number of charts
- *   Elicit({ ... })                   — the last expression is a chart
- *   ({ schema, marks, ... })          — the last expression is a spec object
- *   widgets.likert({ ... })           — a widget returns a spec
+ * `{ spec }` is a JSON spec. `{ code }` is the docs-example dialect:
+ *   const chart = Elicit({ ... }); mount(chart.dom());
+ *   Elicit({ ... })            — the last expression is a chart
+ *   ({ schema, marks, ... })   — the last expression is a spec object
+ *   widgets.likert({ ... })    — a widget returns a spec
  *
- * @param {string} code
- * @param {{ timeoutMs?: number, settleMs?: number, autoName?: boolean }} opts
+ * With `record`, code runs through the recorder's namespaces, as the docs' JSON
+ * view does: every spec it builds is written as JSON and compiled back, so the
+ * chart checked is the one the JSON describes. `json` lists those specs. Code with
+ * no JSON form runs again as written, and `noJson` says why.
+ *
+ * @param {{ spec?: any, code?: string }} input
+ * @param {{ timeoutMs?: number, settleMs?: number, record?: boolean }} opts
  * @param {(ctx: any) => Promise<any> | any} [during]
  */
-export function runSpec(code, opts = {}, during) {
-    const { timeoutMs = 5000, settleMs = 30, autoName = true } = opts;
+export function runSpec(input, opts = {}, during) {
     return serial(async () => {
-        const { E, d3, win } = await getRuntime();
-        const extra = await extrasFor(code);
-        const warnings = [];
-        const logs = [];
-        const errors = [];
-        jsdomErrors.length = 0;
-        asyncErrors.length = 0;
-
-        const origWarn = console.warn, origError = console.error, origLog = console.log, origInfo = console.info;
-        const onWarn = (...a) => {
-            const s = a.map(formatArg).join(' ');
-            (s.includes('[elicit]') ? warnings : logs).push(s);
-        };
-        console.warn = onWarn;
-        console.error = (...a) => logs.push('error: ' + a.map(formatArg).join(' '));
-        console.log = console.info = (...a) => logs.push(a.map(formatArg).join(' '));
-
-        win.document.body.innerHTML = '';
-        E.setWarnings(true); // also clears the once-per-key dedup store
-
-        /** @type {{ el: any, spec: any }[]} */
-        const charts = [];
-        const specs = new WeakMap();
-        const views = new WeakMap();
-        const ElicitWrapped = (spec, ...rest) => {
-            if (autoName && spec && typeof spec === 'object') autoNameEdits(spec);
-            // Wrap the renderer to capture the RenderContext the engine hands it
-            // each frame: `scales` and the plot size, which `stroke`/`click` steps
-            // need to turn data units into the inner pixels a gesture carries.
-            const view = {};
-            if (spec && typeof spec === 'object') {
-                const inner = spec.renderer || new E.D3Renderer();
-                spec.renderer = new Proxy(inner, {
-                    get(t, k) {
-                        if (k === 'render') return (ctx) => { Object.assign(view, { scales: ctx.scales, width: ctx.width, height: ctx.height, margins: ctx.margins }); return t.render(ctx); };
-                        const v = t[k];
-                        return typeof v === 'function' ? v.bind(t) : v;
-                    },
-                });
-            }
-            const el = E.Elicit(spec, ...rest);
-            views.set(el, view);
-            specs.set(el, spec);
-            created.push(el);
-            return el;
-        };
-        const created = [];
-        const isChart = (el) => el && typeof el.getData === 'function' && typeof el.control === 'function';
-        // `mount` takes any DOM node, as on the docs site (a chart, a readout, a
-        // button); only charts are reported.
-        const mount = (el) => {
-            if (el && typeof el === 'object' && !el.nodeType && (el.marks || el.schema)) el = ElicitWrapped(el);
-            if (!el || typeof el.nodeType !== 'number') {
-                throw new TypeError('mount() expects a DOM node: the element Elicit() returns, or any element (or a spec object).');
-            }
-            win.document.body.appendChild(el);
-            if (isChart(el) && !charts.some((c) => c.el === el)) charts.push({ el, spec: specs.get(el) || null, view: views.get(el) });
-            return el;
-        };
-        const userConsole = {
-            log: (...a) => logs.push(a.map(formatArg).join(' ')),
-            info: (...a) => logs.push(a.map(formatArg).join(' ')),
-            warn: onWarn,
-            error: (...a) => logs.push('error: ' + a.map(formatArg).join(' ')),
-        };
-
-        const scope = createScope(E, d3, { ...extra, mount, Elicit: ElicitWrapped });
-        const context = vm.createContext({
-            ...scope,
-            console: userConsole,
-            // Main-realm constructors, so `new Date()` in a spec passes the
-            // library's `instanceof Date` checks.
-            Date, Map, Set, Promise,
-            window: win, document: win.document,
-            setTimeout: win.setTimeout.bind(win), clearTimeout: win.clearTimeout.bind(win),
-            requestAnimationFrame: win.requestAnimationFrame.bind(win),
-            fetch: globalThis.fetch,
-        });
-
-        let result;
-        try {
-            let completion = vm.runInContext(code, context, { timeout: timeoutMs, filename: 'spec.js' });
-            if (completion && typeof completion.then === 'function') {
-                completion = await Promise.race([
-                    completion,
-                    settle(timeoutMs).then(() => { throw new Error(`spec code did not settle within ${timeoutMs} ms`); }),
-                ]);
-            }
-            if (!charts.length && completion && typeof completion === 'object') {
-                if (typeof completion.getData === 'function') mount(completion);
-                else if (completion.marks || completion.schema) mount(ElicitWrapped(completion));
-            }
-            await settle(settleMs);
-            // A chart mounted inside a wrapper element still counts.
-            for (const el of created) {
-                if (el.isConnected && !charts.some((c) => c.el === el)) charts.push({ el, spec: specs.get(el) || null, view: views.get(el) });
-            }
-            if (!charts.length) {
-                errors.push('No chart was mounted. Wrap the chart in mount(Elicit({ ... })), or end the code with an Elicit(...) call or a spec object.');
-            }
-            result = during ? await during({ charts, E, warnings, logs, errors }) : undefined;
-        } catch (e) {
-            errors.push(e && e.stack ? cleanStack(e.stack) : String(e));
-        } finally {
-            errors.push(...jsdomErrors.map(cleanStack), ...asyncErrors.map(cleanStack));
-            for (const { el } of charts) {
-                try { el.destroy && el.destroy(); } catch { /* ignore */ }
-                try { el.remove(); } catch { /* ignore */ }
-            }
-            console.warn = origWarn; console.error = origError; console.log = origLog; console.info = origInfo;
-        }
-        return { ok: errors.length === 0, errors, warnings: [...new Set(warnings)], logs, charts, result };
+        const record = !!opts.record && input.spec == null;
+        if (!record) return runOnce(input, opts, during, false);
+        const r = await runOnce(input, opts, during, true);
+        const reason = r.errors.find((e) => e.includes(NO_JSON_FORM));
+        if (!reason) return r;
+        const again = await runOnce(input, opts, during, false);
+        const line = reason.split('\n').find((l) => l.includes(NO_JSON_FORM));
+        again.noJson = line.slice(line.indexOf(NO_JSON_FORM) + NO_JSON_FORM.length);
+        return again;
     });
+}
+
+async function runOnce(input, opts, during, asJson) {
+    const { timeoutMs = 5000, settleMs = 30 } = opts;
+    const { E, d3, win } = await getRuntime();
+    const code = programOf(input);
+    const extra = await extrasFor(code);
+    const warnings = [];
+    const logs = [];
+    const errors = [];
+    const json = [];
+    jsdomErrors.length = 0;
+    asyncErrors.length = 0;
+
+    const origWarn = console.warn, origError = console.error, origLog = console.log, origInfo = console.info;
+    const onWarn = (...a) => {
+        const s = a.map(formatArg).join(' ');
+        (s.includes('[elicit]') ? warnings : logs).push(s);
+    };
+    console.warn = onWarn;
+    console.error = (...a) => logs.push('error: ' + a.map(formatArg).join(' '));
+    console.log = console.info = (...a) => logs.push(a.map(formatArg).join(' '));
+
+    win.document.body.innerHTML = '';
+    E.setWarnings(true); // also clears the once-per-key dedup store
+
+    const rec = asJson ? E.recorder() : null;
+    const building = (fn) => (rec ? rec.live(fn) : fn());
+    /** Specs the code compiled itself, with the JSON they came from. */
+    const compiledHere = new WeakMap();
+
+    /** The spec the library is given: as written, or compiled from its JSON. */
+    const specOf = (written, call) => {
+        if (compiledHere.has(written)) {
+            // The code compiled this spec from JSON itself: that JSON is its form.
+            if (rec) json.push({ call, ...compiledHere.get(written) });
+            return written;
+        }
+        const spec = toThisRealm(written);
+        if (!rec) return spec;
+        const recorded = rec.toJSON(spec);
+        const asText = JSON.parse(JSON.stringify(recorded.json));
+        json.push({ call, json: asText, functions: Object.keys(recorded.functions) });
+        return E.compile(asText, { functions: recorded.functions });
+    };
+
+    /** Name the edits and capture the scales the renderer gets each frame. */
+    const prepare = (spec) => {
+        const view = {};
+        if (spec && typeof spec === 'object') {
+            autoNameEdits(spec);
+            // `stroke`/`click` steps need the scales and plot size to turn data
+            // units into the inner pixels a gesture carries.
+            const inner = spec.renderer || new E.D3Renderer();
+            spec.renderer = new Proxy(inner, {
+                get(t, k) {
+                    if (k === 'render') return (ctx) => { Object.assign(view, { scales: ctx.scales, width: ctx.width, height: ctx.height, margins: ctx.margins }); return t.render(ctx); };
+                    const v = t[k];
+                    return typeof v === 'function' ? v.bind(t) : v;
+                },
+            });
+        }
+        return { spec, view };
+    };
+
+    /** @type {{ chart: any, spec: any, view: any }[]} */
+    const created = [];
+    const track = (make, spec) => {
+        const p = prepare(spec);
+        const chart = make(p.spec);
+        created.push({ chart, spec: p.spec, view: p.view });
+        patchDataset(chart.dataset);
+        return chart;
+    };
+    const patched = new WeakSet();
+    const patchDataset = (ds) => {
+        if (!ds || patched.has(ds)) return;
+        patched.add(ds);
+        const make = ds.chart.bind(ds);
+        ds.chart = (spec) => building(() => track(make, specOf(spec, 'dataset.chart(compile(json))')));
+    };
+    const Elicit = Object.assign(
+        (spec) => building(() => track(E.Elicit, specOf(spec, 'Elicit(compile(json))'))),
+        E.Elicit,
+        {
+            dataset: (spec) => {
+                const ds = building(() => E.Elicit.dataset(specOf(spec, 'Elicit.dataset(compile(json))')));
+                patchDataset(ds);
+                return ds;
+            },
+        },
+    );
+
+    // `mount` appends a DOM node, as on the docs site. A chart is mounted as `chart.dom()`.
+    const mount = (node) => {
+        if (isChart(node)) throw new TypeError('mount() takes a DOM node. Pass chart.dom().');
+        if (!node || typeof node.nodeType !== 'number') throw new TypeError('mount() takes a DOM node, such as chart.dom().');
+        win.document.body.appendChild(node);
+        return node;
+    };
+    const userConsole = {
+        log: (...a) => logs.push(a.map(formatArg).join(' ')),
+        info: (...a) => logs.push(a.map(formatArg).join(' ')),
+        warn: onWarn,
+        error: (...a) => logs.push('error: ' + a.map(formatArg).join(' ')),
+    };
+
+    // `compile` and a recorder's `toJSON` must see this realm's objects too.
+    const compile = (written, options) => {
+        const asJson = toThisRealm(written);
+        const spec = E.compile(asJson, options);
+        compiledHere.set(spec, { json: asJson, functions: Object.keys((options && options.functions) || {}) });
+        return spec;
+    };
+    const recorder = (...args) => {
+        const r = E.recorder(...args);
+        const toJSON = r.toJSON;
+        r.toJSON = (spec) => toJSON(toThisRealm(spec));
+        return r;
+    };
+    const scope = createScope(E, d3, { ...extra, mount, Elicit, compile, recorder, __spec: input.spec }, rec || undefined);
+    const context = vm.createContext({
+        ...scope,
+        console: userConsole,
+        // Main-realm constructors, so `new Date()` in a spec passes the
+        // library's `instanceof Date` checks.
+        Date, Map, Set, Promise,
+        window: win, document: win.document,
+        setTimeout: win.setTimeout.bind(win), clearTimeout: win.clearTimeout.bind(win),
+        requestAnimationFrame: win.requestAnimationFrame.bind(win),
+        fetch: globalThis.fetch,
+    });
+
+    const charts = [];
+    let result;
+    try {
+        let completion = vm.runInContext(code, context, { timeout: timeoutMs, filename: 'spec.js' });
+        if (completion && typeof completion.then === 'function') {
+            completion = await Promise.race([
+                completion,
+                settle(timeoutMs).then(() => { throw new Error(`spec code did not settle within ${timeoutMs} ms`); }),
+            ]);
+        }
+        // A trailing chart or spec object is mounted for you.
+        if (completion && typeof completion === 'object' && !created.some((c) => c.chart.dom().isConnected)) {
+            if (isChart(completion)) mount(completion.dom());
+            else if (completion.marks || completion.schema || completion.widget) mount(Elicit(completion).dom());
+        }
+        await settle(settleMs);
+        for (const c of created) if (c.chart.dom().isConnected) charts.push(c);
+        if (!charts.length) {
+            errors.push('No chart was mounted. Write `const chart = Elicit({ ... }); mount(chart.dom());`, or end the code with an Elicit(...) call or a spec object.');
+        }
+        result = during ? await during({ charts, E, warnings, logs, errors }) : undefined;
+    } catch (e) {
+        errors.push(errorText(e));
+    } finally {
+        errors.push(...jsdomErrors.map(cleanStack), ...asyncErrors.map(cleanStack));
+        for (const { chart } of created) {
+            try { chart.destroy(); } catch { /* ignore */ }
+            try { chart.dom().remove(); } catch { /* ignore */ }
+        }
+        if (rec) rec.stop();
+        console.warn = origWarn; console.error = origError; console.log = origLog; console.info = origInfo;
+    }
+    return {
+        ok: errors.length === 0,
+        errors,
+        warnings: [...new Set(warnings)],
+        logs,
+        charts,
+        result,
+        ...(asJson && json.length ? { json } : {}),
+    };
+}
+
+/** `Name: message` first, then the useful frames. An error thrown in the `vm`
+ *  context is not an `instanceof Error` here, so read its fields. */
+function errorText(e) {
+    if (!e || typeof e !== 'object' || typeof e.message !== 'string') return String(e);
+    const frames = String(e.stack || '').split('\n').filter((l) => /^\s+at /.test(l)).join('\n');
+    return cleanStack(`${e.name || 'Error'}: ${e.message}${frames ? '\n' + frames : ''}`);
 }
 
 /** Trim stack frames that point into node internals. */
@@ -448,40 +581,24 @@ function cleanStack(s) {
 
 /** A JSON-safe summary of one mounted chart. */
 export function summarizeChart(c, { includeData = true } = {}) {
-    const { el, spec } = c;
+    const { chart, spec } = c;
     const out = {};
-    const svg = el.querySelector('svg');
+    const svg = chart.dom().querySelector('svg');
     if (svg) out.svgSize = { width: Number(svg.getAttribute('width')) || null, height: Number(svg.getAttribute('height')) || null };
     out.spec = describeSpec(spec);
     out.controls = listControls(spec);
-    try { if (includeData) out.data = clone(el.getData()); } catch (e) { out.data = `getData() threw: ${e.message}`; }
-    try { out.schema = clone(el.getSchema()); } catch { /* ignore */ }
+    try { if (includeData) out.data = clone(chart.getData()); } catch (e) { out.data = `getData() threw: ${e.message}`; }
+    try { if (includeData) out.schema = clone(chart.getSchema()); } catch { /* ignore */ }
     try {
-        out.stage = el.getStage();
-        const label = el.getStageLabel();
+        out.stage = chart.getStage();
+        const label = chart.getStageLabel();
         if (label) out.stageLabel = label;
     } catch { /* ignore */ }
-    out.svgElements = tagCounts(el);
+    out.svgElements = tagCounts(chart);
     return out;
 }
 
 // ── Simulation ───────────────────────────────────────────────────────────────
-/**
- * Apply one step to a mounted chart. Steps:
- *   { control, index?, set }      drive a named edit by a DATA value
- *   { control, index?, fire }     fire a trigger edit (cycle/remove/toggle); fire: true or a gesture
- *   { control, index?, accepts }  report what values the edit's channel accepts
- *   { undo } { redo }             step history
- *   { select: index | index[] | null }
- *   { setStage: n } { nextStage }
- *   { setData: rows }             reseed (bypasses constraints)
- *   { setDomain: { field, domain, table? } }
- *   { emit: GestureEvent }        raw event, x/y in INNER pixels
- *   { stroke: [[x, y], ...] }     a pointer drag through points in DATA units, with no
- *                                 node under it (a plane gesture: sweep, draw, brush,
- *                                 create-by-drag); null for an axis means plot centre
- *   { click: [x, y] } { dblclick: [x, y] }   a press at a point in data units
- */
 /** Data units -> inner pixels through the chart's own x/y scales. */
 function toPixels(view, pt) {
     if (!view || !view.scales) throw new Error('no scales captured yet (has the chart rendered?)');
@@ -511,38 +628,50 @@ function strokePath(view, points, samples) {
     return out;
 }
 
-export function applyStep(el, step, view) {
+/**
+ * Apply one step to a mounted chart. Steps:
+ *   { control, index?, set }      drive a named edit by a DATA value
+ *   { control, index?, fire }     fire a trigger edit (cycle/remove/toggle); fire: true or a gesture
+ *   { control, index?, accepts }  report what values the edit's channel accepts
+ *   { undo } { redo }             step history
+ *   { select: index | index[] | null }
+ *   { setStage: n } { nextStage }
+ *   { setData: rows }             reseed (bypasses constraints)
+ *   { setDomain: { field, domain, table? } }
+ *   { emit: GestureEvent }        raw event, x/y in INNER pixels
+ *   { stroke: [[x, y], ...] }     a pointer drag through points in DATA units
+ *   { click: [x, y] } { dblclick: [x, y] }   a press at a point in data units
+ */
+export function applyStep(chart, step, view) {
     if (step.stroke) {
-        const path = strokePath(view, step.stroke, step.samples ?? 12);
+        const pts = strokePath(view, step.stroke, step.samples ?? 12);
         const mods = { shiftKey: !!step.shift, altKey: !!step.alt };
-        el.emit({ type: 'dragstart', ...path[0], rawEvent: mods, ...mods });
-        for (const p of path.slice(1)) el.emit({ type: 'drag', ...p, rawEvent: mods, ...mods });
-        el.emit({ type: 'dragend', ...path[path.length - 1], rawEvent: mods, ...mods });
-        return { pixels: { from: path[0], to: path[path.length - 1], points: path.length } };
+        chart.emit({ type: 'dragstart', ...pts[0], rawEvent: mods, ...mods });
+        for (const p of pts.slice(1)) chart.emit({ type: 'drag', ...p, rawEvent: mods, ...mods });
+        chart.emit({ type: 'dragend', ...pts[pts.length - 1], rawEvent: mods, ...mods });
+        return { pixels: { from: pts[0], to: pts[pts.length - 1], points: pts.length } };
     }
     if (step.click || step.dblclick) {
         const type = step.click ? 'click' : 'dblclick';
         const p = toPixels(view, step[type]);
         const mods = { shiftKey: !!step.shift, altKey: !!step.alt };
-        el.emit({ type, ...p, rawEvent: mods, ...mods });
+        chart.emit({ type, ...p, rawEvent: mods, ...mods });
         return { pixels: p };
     }
     if (step.control != null) {
-        const ctl = el.control(String(step.control), step.index ?? 0);
+        const ctl = chart.control(String(step.control), step.index ?? 0);
         if ('accepts' in step) return { accepts: ctl.accepts() };
         if ('fire' in step) { ctl.fire(typeof step.fire === 'string' ? step.fire : undefined); return {}; }
         if ('set' in step) { ctl.set(step.set); return {}; }
         throw new Error('a control step needs `set`, `fire` or `accepts`');
     }
-    if (step.undo) return { moved: el.undo() };
-    if (step.redo) return { moved: el.redo() };
-    if ('select' in step) return { moved: el.select(step.select) };
-    if ('setStage' in step) { el.setStage(step.setStage); return {}; }
-    if (step.nextStage) { el.nextStage(); return {}; }
-    if ('setData' in step) { el.setData(step.setData); return {}; }
-    if (step.setDomain) return { ok: el.setDomain(step.setDomain.field, step.setDomain.domain ?? null, step.setDomain.table ? { table: step.setDomain.table } : undefined) };
-    if (step.emit) { el.emit(step.emit); return {}; }
+    if (step.undo) return { moved: chart.undo() };
+    if (step.redo) return { moved: chart.redo() };
+    if ('select' in step) return { moved: chart.select(step.select) };
+    if ('setStage' in step) { chart.setStage(step.setStage); return {}; }
+    if (step.nextStage) { chart.nextStage(); return {}; }
+    if ('setData' in step) { chart.setData(step.setData); return {}; }
+    if (step.setDomain) return { ok: chart.setDomain(step.setDomain.field, step.setDomain.domain ?? null, step.setDomain.table ? { table: step.setDomain.table } : undefined) };
+    if (step.emit) { chart.emit(step.emit); return {}; }
     throw new Error(`unknown step: ${JSON.stringify(step)}`);
 }
-
-export { clone };

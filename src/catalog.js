@@ -1,25 +1,16 @@
-// catalog.js — the grammar as data: every keyword, its options, its signature.
+// catalog.js — the grammar as data: every keyword, its options, its JSON form.
 //
-// Three sources, all of which the library's own gates already hold to each other:
-//   1. the runtime exports              — what you can actually call
-//   2. src/vocabulary.js                — each factory's option list
-//   3. src/index.d.ts + src/types.d.ts  — signatures, JSDoc, options interfaces
-// plus, when the docs repo is present, its generated API index for page links.
+// Nothing here lists the grammar by hand. It reads:
+//   1. `authoring.NAMESPACES`            — every keyword `compile` knows
+//   2. the option tables (`*_OPTIONS`)   — each factory's options
+//   3. the `SPEC_*` tables               — where a keyword sits in a JSON spec
+//   4. src/index.d.ts + src/types.d.ts   — signatures, doc comments, options interfaces
+// plus, from the bundled docs index, each keyword's docs page.
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { LIB_PATH, DOCS_PATH, DOCS_SITE } from './config.js';
+import { LIB_DIR, DOCS_SITE } from './config.js';
 import { getRuntime } from './runtime.js';
-
-const NAMESPACES = {
-    plot: 'Marks: draw the rows of the dataset (one node per row).',
-    elements: 'Chart elements: draw a scale (axes, grids, legends).',
-    edit: 'Edits: map a gesture back through a scale to write a column. Put one on a channel (`edit:`) or in a mark\'s `edits`.',
-    constraints: 'Constraints: rules over the dataset, declared in `spec.constraints`. Each rejects or repairs every edit.',
-    guides: 'Guides: reference lines and interaction state, declared in `spec.guides`. They never write data.',
-    widgets: 'Widgets: complete survey instruments. Each returns a spec for Elicit().',
-    format: 'Formatters: turn a value into a label string.',
-};
+import { apiLinks } from './docs.js';
 
 let catalogPromise = null;
 
@@ -32,7 +23,16 @@ function read(p) {
     try { return fs.readFileSync(p, 'utf8'); } catch { return ''; }
 }
 
-/** Parse index.d.ts into qualified name -> { signature, doc, optionsType, returns }. */
+/** The doc comment directly above `export const <ns>: {` in index.d.ts, per namespace. */
+function namespaceDocs(text) {
+    const out = {};
+    for (const m of text.matchAll(/\/\*\*([\s\S]*?)\*\/\s*\nexport const (\w+): \{/g)) {
+        out[m[2]] = m[1].split('\n').map((l) => l.replace(/^\s*\*\s?/, '')).join(' ').replace(/\s+/g, ' ').trim();
+    }
+    return out;
+}
+
+/** Parse index.d.ts into qualified name -> { signature, doc, optionsType, returns, group }. */
 function parseIndexDts(text) {
     const out = new Map();
     const lines = text.split('\n');
@@ -121,7 +121,7 @@ export function extractType(text, name) {
     const re = new RegExp(`^(?:export )?(?:declare )?(interface|type) ${name}\\b[^\\n]*`, 'm');
     const m = re.exec(text);
     if (!m) return null;
-    let start = m.index;
+    const start = m.index;
     // Include the doc comment directly above.
     const before = text.slice(0, start).split('\n');
     before.pop();
@@ -142,48 +142,80 @@ export function extractType(text, name) {
     return [...docLines, text.slice(start, i)].join('\n').trim();
 }
 
-function parseApiIndexLinks() {
-    const f = path.join(DOCS_PATH, 'lib', 'api-index.generated.ts');
-    const text = read(f);
-    const links = new Map();
-    const at = text.indexOf('export const API_INDEX');
-    if (at < 0) return links;
-    const start = text.indexOf('[', text.indexOf('=', at));
-    let depth = 0, end = start;
-    for (; end < text.length; end++) {
-        if (text[end] === '[') depth++;
-        else if (text[end] === ']' && --depth === 0) break;
-    }
-    try {
-        for (const e of JSON.parse(text.slice(start, end + 1))) if (e.docs) links.set(e.qualified, e.docs);
-    } catch { /* format changed — no links */ }
-    return links;
+/**
+ * How a keyword is written in a JSON spec: the keys that hold it (from
+ * SPEC_SLOTS), its positional arguments as keys (SPEC_POSITIONAL) and its
+ * function options (SPEC_FUNCTIONS).
+ */
+function jsonForm(A, ns, type) {
+    const owner = `${ns}.${type}`;
+    const slots = Object.entries(A.SPEC_SLOTS).filter(([, s]) => s.ns.includes(ns)).map(([key]) => key);
+    const out = { type };
+    if (ns === 'widgets') out.slots = ['widget'];
+    else if (ns === 'renderers') out.slots = ['renderer'];
+    else out.slots = slots;
+    const positional = A.SPEC_POSITIONAL[owner];
+    if (positional) out.positional = positional;
+    const fns = A.SPEC_FUNCTIONS[owner];
+    if (fns) out.functions = fns;
+    return out;
 }
 
 async function buildCatalog() {
     const { E } = await getRuntime();
-    const V = await import(pathToFileURL(path.join(LIB_PATH, 'src', 'vocabulary.js')).href);
-    const indexDts = read(path.join(LIB_PATH, 'src', 'index.d.ts'));
-    const typesDts = read(path.join(LIB_PATH, 'src', 'types.d.ts'));
+    const A = E.authoring;
+    const indexDts = read(path.join(LIB_DIR, 'src', 'index.d.ts'));
+    const typesDts = read(path.join(LIB_DIR, 'src', 'types.d.ts'));
     const sigs = parseIndexDts(indexDts);
-    const links = parseApiIndexLinks();
+    const nsDocs = namespaceDocs(indexDts);
+    const links = apiLinks();
 
-    const strip = (n) => n.replace(/[XY]$/, '');
-    const markOpts = (n) => V.MARK_OPTIONS[n] ?? V.MARK_OPTIONS[strip(n)] ?? null;
-    const elementOpts = (n) => {
-        if (V.ELEMENT_OPTIONS[n]) return V.ELEMENT_OPTIONS[n];
-        for (const base of ['axisRadial', 'axis', 'grid', 'legend']) if (n.startsWith(base)) return V.ELEMENT_OPTIONS[base] ?? null;
-        return null;
+    // Each namespace's own options and the options every member shares.
+    const universal = {
+        plot: A.MARK_UNIVERSAL_OPTIONS,
+        elements: A.ELEMENT_UNIVERSAL_OPTIONS,
+        guides: A.GUIDE_UNIVERSAL_OPTIONS,
+        edit: A.EDIT_UNIVERSAL_OPTIONS,
+        layout: A.LAYOUT_UNIVERSAL_OPTIONS,
+        looks: A.LOOK_UNIVERSAL_OPTIONS,
+    };
+    const ownTable = {
+        plot: A.MARK_OPTIONS,
+        elements: A.ELEMENT_OPTIONS,
+        guides: A.GUIDE_OPTIONS,
+        edit: A.EDIT_OPTIONS,
+        constraints: A.CONSTRAINT_OPTIONS,
+        layout: A.LAYOUT_OPTIONS,
+        looks: A.LOOK_OPTIONS,
+    };
+    const kinds = {
+        plot: 'mark', elements: 'element', edit: 'edit', constraints: 'constraint', guides: 'guide',
+        looks: 'look', layout: 'layout', widgets: 'widget', format: 'formatter', renderers: 'renderer',
+    };
+    // `barX` shares `bar`'s entry, `axisX` shares `axis`'s.
+    const ownOptions = (ns, name) => {
+        const table = ownTable[ns];
+        if (!table) return [];
+        if (table[name]) return table[name];
+        if (ns === 'plot') {
+            const base = name.replace(/[XY]$/, '');
+            return table[base] || [];
+        }
+        if (ns === 'elements') {
+            for (const base of ['axisRadial', 'axis', 'grid', 'legend']) if (name.startsWith(base)) return table[base] || [];
+        }
+        return [];
     };
 
     /** @type {any[]} */
     const entries = [];
-    const add = (namespace, qualified, name, kind, own, universal, extra = {}) => {
+    const add = (ns, name, kind, json, extra = {}) => {
+        const qualified = `${ns}.${name}`;
         const sig = sigs.get(qualified);
-        const route = links.get(qualified) || null;
+        const route = links[qualified] || null;
         entries.push({
             keyword: qualified,
-            namespace,
+            namespace: ns,
             name,
             kind,
             signature: sig ? sig.signature : `${qualified}(options)`,
@@ -192,45 +224,53 @@ async function buildCatalog() {
             optionsType: sig ? sig.optionsType : null,
             group: sig && sig.group ? sig.group.label : null,
             groupNote: sig && sig.group && sig.group.note !== sig.group.label ? sig.group.note : null,
-            options: own,
-            universalOptions: universal,
+            options: ns === 'edit' && kind === 'edit' ? (A.EDIT_OPTIONS[name] || []) : ownOptions(ns, name),
+            universalOptions: universal[ns] || [],
+            json,
             docsPage: route,
             docsUrl: route ? DOCS_SITE + route : null,
             ...extra,
         });
     };
 
-    for (const n of Object.keys(E.plot)) add('plot', `plot.${n}`, n, 'mark', markOpts(n) || [], V.MARK_UNIVERSAL_OPTIONS, { styleShorthands: V.MARK_SHORTHANDS });
-    for (const n of Object.keys(E.elements)) add('elements', `elements.${n}`, n, 'element', elementOpts(n) || [], V.ELEMENT_UNIVERSAL_OPTIONS);
-    for (const n of Object.keys(E.guides)) add('guides', `guides.${n}`, n, 'guide', V.GUIDE_OPTIONS[n] || [], V.GUIDE_UNIVERSAL_OPTIONS);
-    for (const n of Object.keys(E.constraints)) add('constraints', `constraints.${n}`, n, 'constraint', V.CONSTRAINT_OPTIONS[n] || [], []);
-    for (const n of Object.keys(E.widgets)) add('widgets', `widgets.${n}`, n, 'widget', [], []);
-    for (const n of Object.keys(E.format)) add('format', `format.${n}`, n, 'formatter', [], []);
-    for (const [n, v] of Object.entries(E.edit)) {
-        if (typeof v === 'function') {
-            add('edit', `edit.${n}`, n, 'edit', V.EDIT_OPTIONS[n] || [], V.EDIT_UNIVERSAL_OPTIONS, { type: n });
-        } else if (v && typeof v === 'object') {
-            for (const m of Object.keys(v)) {
-                const dotted = `${n}.${m}`;
-                if (n === 'when') add('edit', `edit.${dotted}`, dotted, 'predicate', [], [], { note: 'An arbitration predicate for an edit\'s `when` option.' });
-                else add('edit', `edit.${dotted}`, dotted, 'edit', V.EDIT_OPTIONS[dotted] || [], V.EDIT_UNIVERSAL_OPTIONS, { type: dotted });
+    for (const [ns, members] of Object.entries(A.NAMESPACES)) {
+        for (const [name, v] of Object.entries(members)) {
+            if (ns === 'edit' && v && typeof v === 'object') {
+                // A scoped family (`edit.line.*`) or the `when` predicates.
+                for (const m of Object.keys(v)) {
+                    const dotted = `${name}.${m}`;
+                    if (name === 'when') add(ns, dotted, 'predicate', jsonForm(A, 'when', m), { note: 'An arbitration predicate for an edit\'s `when` option.' });
+                    else add(ns, dotted, 'edit', jsonForm(A, ns, dotted));
+                }
+                continue;
             }
+            add(ns, name, kinds[ns] || ns, jsonForm(A, ns, name), ns === 'plot' ? { styleShorthands: A.MARK_SHORTHANDS } : {});
         }
     }
-    return { entries, namespaces: NAMESPACES, typesDts, indexDts, byKeyword: new Map(entries.map((e) => [e.keyword, e])) };
+    return {
+        entries,
+        namespaces: Object.keys(A.NAMESPACES).map((ns) => ({ name: ns, doc: nsDocs[ns] || null })),
+        opaque: A.SPEC_OPAQUE,
+        typesDts,
+        indexDts,
+        byKeyword: new Map(entries.map((e) => [e.keyword, e])),
+    };
 }
 
 /**
- * Resolve what a caller typed — `barY`, `plot.barY`, `line.draw`, `edit.line.draw`,
- * `clamp` — to catalogue entries. Bare names can be ambiguous (`rule` is a mark
- * and a guide; `custom` is an edit, a guide and a constraint), so this returns
- * every match.
+ * Resolve what a caller typed (`barY`, `plot.barY`, `line.draw`, `edit.line.draw`,
+ * `clamp`) to catalogue entries. Bare names can be ambiguous (`rule` is a mark
+ * and a guide), so this returns every match. A near name still resolves when it
+ * matches exactly one keyword.
  */
 export function resolveKeyword(catalog, query) {
     const q = String(query).trim().replace(/\(\)$/, '');
     if (catalog.byKeyword.has(q)) return [catalog.byKeyword.get(q)];
-    const lower = q.toLowerCase();
     const exact = catalog.entries.filter((e) => e.name === q || e.keyword.endsWith('.' + q));
     if (exact.length) return exact;
-    return catalog.entries.filter((e) => e.name.toLowerCase() === lower || e.keyword.toLowerCase() === lower);
+    const lower = q.toLowerCase();
+    const loose = catalog.entries.filter((e) => e.name.toLowerCase() === lower || e.keyword.toLowerCase() === lower);
+    if (loose.length) return loose;
+    const near = catalog.entries.filter((e) => e.keyword.toLowerCase().includes(lower));
+    return near.length === 1 ? near : [];
 }

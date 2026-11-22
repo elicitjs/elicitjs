@@ -1,17 +1,20 @@
 // html.js — a standalone page that mounts a spec, for a person to open and use.
 //
-// The page embeds the library's working copy (`src/`) and d3, bundled by
-// esbuild: self-contained and offline, ~0.65 MB. There is deliberately no CDN
-// mode — the published build can lag the working copy, and a page must run
-// the same code the tools validated.
+// The page embeds the `elicitjs` dependency and d3, bundled by esbuild:
+// self-contained and offline, ~0.65 MB. It never loads the library from a CDN,
+// so it runs the same code the tools validated.
 //
 // The page builds the same scope as the headless runtime (scope.js is inlined
 // as source), so code that validates here runs there unchanged.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { build } from 'esbuild';
-import { LIB_PATH, checkLibrary, libVersion } from './config.js';
+import { LIB_DIR } from './config.js';
 import { createScope } from './scope.js';
+import { specCode } from './runtime.js';
+
+const require = createRequire(import.meta.url);
 
 let bundleCache = { key: null, code: null };
 
@@ -25,15 +28,15 @@ function newestMtime(dir) {
     return max;
 }
 
-/** One ESM bundle exporting the whole library plus `d3`. Rebuilt when src/ changes. */
+/** One ESM bundle exporting the whole library plus `d3`. Rebuilt when the library's src/ changes. */
 export async function libraryBundle() {
-    const entry = checkLibrary();
-    const key = newestMtime(path.join(LIB_PATH, 'src'));
+    const entry = require.resolve('elicitjs');
+    const key = newestMtime(path.join(LIB_DIR, 'src'));
     if (bundleCache.key === key) return bundleCache.code;
     const result = await build({
         stdin: {
             contents: `export * from ${JSON.stringify(entry)};\nexport * as d3 from 'd3';\n`,
-            resolveDir: LIB_PATH,
+            resolveDir: LIB_DIR,
             loader: 'js',
         },
         bundle: true,
@@ -54,13 +57,12 @@ const scriptSafe = (s) => String(s).replace(/<\/script/gi, '<\\/script').replace
 const htmlEscape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
- * The page always embeds the working copy (`src/`), never the published
- * build from a CDN, so it runs exactly the code the tools validated.
- * @param {string} code  spec code in the docs-example dialect
+ * @param {{ spec?: any, code?: string }} input  a JSON spec, or code in the docs-example dialect
  * @param {{ title?: string, panel?: boolean, extras?: Record<string, any> }} opts
  */
-export async function buildPage(code, opts = {}) {
+export async function buildPage(input, opts = {}) {
     const { title = 'ElicitJS chart', panel = true, extras = {} } = opts;
+    const code = input.spec != null ? specCode(input.spec) : input.code;
     const lib = await libraryBundle();
 
     const loader = `const src = document.getElementById('elicit-lib').textContent;
@@ -68,15 +70,12 @@ export async function buildPage(code, opts = {}) {
     const E = await import(url);
     const d3 = E.d3;`;
 
-    const importMap = '';
-
     return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${htmlEscape(title)}</title>
-${importMap}
 <style>
   :root { --bg: #ffffff; --fg: #1f2937; --muted: #6b7280; --panel: #f8fafc; --line: #e5e7eb; --accent: #4f46e5; color-scheme: light; }
   * { box-sizing: border-box; }
@@ -120,27 +119,29 @@ ${lib ? `<script type="text/plain" id="elicit-lib">${scriptSafe(lib)}</script>` 
     ${loader}
     const createScope = ${createScope.toString()};
     const root = document.getElementById('chart');
-    const charts = [];
-    const mount = (el) => {
-      if (el && !el.nodeType && (el.marks || el.schema)) el = E.Elicit(el);
-      root.appendChild(el);
-      if (el && typeof el.getData === 'function') charts.push(el);
-      return el;
+    // Every chart the code builds, so the page can find the one it mounted.
+    const created = [];
+    const Elicit = Object.assign((spec) => { const c = E.Elicit(spec); created.push(c); return c; }, E.Elicit);
+    const mount = (node) => {
+      if (node && typeof node.dom === 'function') throw new TypeError('mount() takes a DOM node. Pass chart.dom().');
+      root.appendChild(node);
+      return node;
     };
     const extras = JSON.parse(document.getElementById('extras').textContent);
-    const scope = createScope(E, d3, { ...extras, mount });
+    const scope = createScope(E, d3, { ...extras, mount, Elicit });
     // The scope becomes page globals and the code runs as a script, so a bare
-    // trailing expression (an Elicit(...) call, a spec object) is its result —
-    // the same semantics as the headless runtime.
+    // trailing expression (a chart, a spec object) is its result, as in the
+    // headless runtime.
     for (const [k, v] of Object.entries(scope)) {
       try { Object.defineProperty(window, k, { value: v, writable: true, configurable: true }); } catch { /* read-only global */ }
     }
     const code = document.getElementById('spec-src').textContent;
     const completion = (0, eval)(code);
-    if (!charts.length && completion && typeof completion === 'object') {
-      if (typeof completion.getData === 'function') mount(completion);
-      else if (completion.marks || completion.schema) mount(E.Elicit(completion));
+    if (completion && typeof completion === 'object' && !created.some((c) => c.dom().isConnected)) {
+      if (typeof completion.dom === 'function') mount(completion.dom());
+      else if (completion.marks || completion.schema || completion.widget) mount(Elicit(completion).dom());
     }
+    const charts = created.filter((c) => c.dom().isConnected);
     window.__charts = charts;
     const chart = charts[0];
     const dataEl = document.getElementById('data');
