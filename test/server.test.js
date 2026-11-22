@@ -10,7 +10,7 @@ describe('the local server', () => {
         const { tools } = await client.listTools();
         expect(tools.map((t) => t.name).sort()).toEqual([
             'elicit_export_html', 'elicit_keywords', 'elicit_read_doc', 'elicit_render',
-            'elicit_search_docs', 'elicit_simulate', 'elicit_skill', 'elicit_validate',
+            'elicit_search_docs', 'elicit_simulate', 'elicit_skill', 'elicit_validate', 'show',
         ]);
     });
 

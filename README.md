@@ -14,6 +14,7 @@ Specs are JSON, as `compile()` takes them. The local server also runs JavaScript
 | `elicit_render` | Returns a PNG from headless Chromium, or SVG from jsdom. |
 | `elicit_simulate` | Answers the chart step by step and reports the rows after each step. A step can drive an edit by value, drag or click in data units, undo, or change the stage. |
 | `elicit_export_html` | Writes a standalone page with the chart, a live view of its rows and Undo/Redo/Copy JSON. Local server only. |
+| `show` | Puts the chart in front of the person as an MCP App card. It checks the spec first and draws nothing if there is something to fix. What the person does comes back to the assistant as context. |
 
 The guide lives once, in `skills/elicit/SKILL.md`. The server gives it out in three ways: the `elicit_skill` tool, the resource `elicitjs://skill/elicit`, and the prompt `author_elicit_chart`, which starts the whole build loop for a goal. Every docs page is also a resource, `elicitjs://docs/<page>`.
 
@@ -115,6 +116,18 @@ In that dialect, marks, elements, constraints and universal edits are bare names
 
 An edit without a `name` is named by its position: `m0.y.move` is the `move` edit on mark 0's `y` channel. Names you set yourself are kept.
 
+### The `show` card
+
+In a host that draws MCP App cards, `show` is how a person answers a chart in the conversation:
+
+1. `show` runs the same check as `elicit_validate`. If anything needs fixing, it returns an error that lists it and draws nothing; the card says the assistant is revising the chart.
+2. Otherwise the card draws the chart live, with Undo, Redo and Reset.
+3. After each change, the card sends the assistant a short readback through `updateModelContext`: the cells that changed from the starting rows, rows added or removed, and the stage. All the rows go with it as structured content.
+
+The server keeps nothing: the spec is in the tool call. A host that reopens a card without its result gets it back, because the card calls `show` again with its own arguments.
+
+The card is `ui/`, built into one self-contained file, `assets/view.html`, by `npm run build:ui`. Rebuild it after the library changes.
+
 ### Simulation steps
 
 Each step goes through the same dispatch as a pointer, so constraints, stages, locks and undo behave as they would for a person.
@@ -138,6 +151,7 @@ Each step goes through the same dispatch as a pointer, so constraints, stages, l
 
 - **PNG fails with a Playwright or Chromium message**: run `npx playwright install chromium`, and use `format: "svg"` meanwhile.
 - **Search says the docs index is missing**: run `npm run build:docs-index`.
+- **`show` says the card is not built**: run `npm run build:ui`.
 - **The server doesn't appear in the client**: run `node src/cli.js` yourself. It prints `[elicitjs-mcp] ready …` on stderr and waits.
 - **Library changes don't show up**: the server imports the library once. Restart it after editing the library (in Claude Code, `/mcp` → reconnect).
 
@@ -156,11 +170,14 @@ src/
   scope.js      the bare-name scope of the code dialect, shared with exported pages
   html.js       standalone page and the esbuild library bundle
   browser.js    Playwright screenshots
+ui/             the show card: view.html, src/main.js, src/readback.js
 skills/elicit/SKILL.md   the guide
 scripts/build-docs-index.js
-assets/         docs-index.json and the vancouver sample, built from ../elicitjs-docs
+assets/         docs-index.json and the vancouver sample (built from ../elicitjs-docs), and view.html (the built card)
 ```
 
 Nothing here lists the grammar by hand. The catalogue walks the library's `authoring.NAMESPACES` and its vocabulary and `SPEC_*` tables, so a new keyword or option appears with no change to the server. `test/catalog.test.js` fails if a keyword is missing.
 
 After the docs change, run `npm run build:docs-index`. It reads `../elicitjs-docs` (or the path you pass) and records each example's JSON form by running it. `test/docs.test.js` fails when the index is older than the docs, when a docs example no longer runs, or when an example loses its JSON form.
+
+`test/card.test.js` runs the card in Chromium under a host built on ext-apps' `AppBridge`: it drags a bar and checks the readback the assistant receives. It skips when Chromium is not installed.

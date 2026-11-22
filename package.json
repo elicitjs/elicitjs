@@ -15,11 +15,13 @@
     "start": "node src/cli.js",
     "test": "vitest run",
     "inspect": "npx @modelcontextprotocol/inspector node src/cli.js",
-    "build:docs-index": "node scripts/build-docs-index.js"
+    "build:docs-index": "node scripts/build-docs-index.js",
+    "build:ui": "vite build -c ui/vite.config.js"
   },
   "author": "Alireza Karduni",
   "license": "MIT",
   "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "d3": "^7.9.0",
     "elicitjs": "file:../elicitjs",
@@ -38,6 +40,8 @@
     "README.md"
   ],
   "devDependencies": {
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^3.2.7"
   }
 }

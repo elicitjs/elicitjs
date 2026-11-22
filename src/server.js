@@ -12,6 +12,7 @@ import { registerSkillTools } from './tools/skill.js';
 import { registerKeywordTools } from './tools/keywords.js';
 import { registerDocsTools } from './tools/docs.js';
 import { registerSpecTools } from './tools/spec.js';
+import { registerShowTool } from './tools/show.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
@@ -20,7 +21,8 @@ export const INSTRUCTIONS = `ElicitJS draws charts whose gestures write back to 
 
 - Before the first spec, call elicit_skill once. It explains the JSON spec, the model and the workflow.
 - Write specs as JSON. Check a keyword with elicit_keywords before you rely on an option.
-- Run elicit_validate and fix everything it lists under "Fix". Then look with elicit_render, and answer the chart as a person would with elicit_simulate.
+- To put a chart in front of the person, call show with the spec when the host draws MCP App cards. It checks the spec itself, and what the person does comes back as context.
+- Otherwise, or to test a spec yourself: run elicit_validate and fix everything it lists under "Fix", look with elicit_render, and answer the chart as a person would with elicit_simulate.
 - The server keeps nothing between calls: pass the whole spec every time.`;
 
 /**
@@ -33,6 +35,7 @@ export function createServer({ local = true } = {}) {
     registerKeywordTools(server);
     registerDocsTools(server);
     registerSpecTools(server, { local });
+    registerShowTool(server);
 
     // The skills as resources, for hosts that surface them.
     for (const [name, text] of Object.entries(skills)) {
