@@ -156,8 +156,8 @@ export const api: ApiEntry[] = [
     signatures: [
       "geoPoint({ channels: { lon, lat, size, fill }, edits }) → Feature",
       "geoPolygon({ channels: { geometry, fill } }) → Feature",
-      "geoLine({ channels: { coordinates }, curve, showVertices }) → Feature  // one line per row",
-      "geoLine({ channels: { lon, lat, series, order }, connect }) → Feature  // one path across rows",
+      "geoLine({ channels: { lon, lat, series, order }, connect, showVertices }) → Feature  // one line across rows; a vertex is a row",
+      "geoLine({ channels: { coordinates }, curve }) → Feature  // one line per row, drawn from a list",
       "geoText({ channels: { lon, lat, text }, dx, dy, format }) → Feature",
       "geoRect({ channels: { west, south, east, north } }) → Feature",
     ],
@@ -165,14 +165,13 @@ export const api: ApiEntry[] = [
       {
         name: "showVertices",
         type: "boolean",
-        default: "row mode: false",
+        default: "handles where an edit reaches the row",
         desc: (
           <>
-            <code className="inline">geoLine</code> only. Draw a draggable circle at each
-            vertex. On by default for a <code className="inline">coordinates</code> line,
-            whose vertices it owns; off for a <code className="inline">lon</code>/
-            <code className="inline">lat</code> line, whose dots belong to a sibling{" "}
-            <code className="inline">geoPoint</code>.
+            <code className="inline">geoLine</code> only. A <code className="inline">lon</code>/
+            <code className="inline">lat</code> line shows a handle at each vertex an edit can
+            reach. <code className="inline">true</code> draws a dot at every vertex of either
+            form, and <code className="inline">false</code> draws none.
           </>
         ),
       },
@@ -236,7 +235,7 @@ export const api: ApiEntry[] = [
       {
         name: "coordinates",
         type: "[[lon,lat],…]",
-        desc: "geoLine vertex list (one line per row).",
+        desc: "geoLine vertex list, one line per row. Drawn as given; to edit vertices use lon / lat rows.",
       },
       {
         name: "text",
@@ -276,18 +275,16 @@ export const api: ApiEntry[] = [
   },
   {
     name: "edit.geo.*",
-    json: ['edit.geo.move', 'edit.geo.create', 'edit.geo.draw', 'edit.geo.dragVertex', 'edit.geo.removeVertex', 'edit.geo.brush', 'edit.geo.createRect'],
+    json: ['edit.geo.move', 'edit.geo.create', 'edit.geo.draw', 'edit.geo.brush', 'edit.geo.createRect'],
     summary: (
       <>
-        Geo-scoped edits (<code className="inline">scope: "geo"</code>). Invert the pointer through the chart projection.
+        Geo-scoped edits (<code className="inline">scope: "geo"</code>). Each is a universal edit on the map&rsquo;s channels: <code className="inline">move</code>, <code className="inline">create</code>, <code className="inline">line.draw</code> and <code className="inline">brushRect</code>. They write <code className="inline">lon</code>/<code className="inline">lat</code> through the chart projection, and a declared domain on those fields limits them. Delete a pin, a vertex or a box with <code className="inline">remove</code>.
       </>
     ),
     signatures: [
-      "edit.geo.move() — move a geoPoint",
+      "edit.geo.move() — drag a geoPoint, a geoText or a geoLine vertex",
       "edit.geo.create() — click to place a lon/lat row",
-      "edit.geo.draw({ minDist }) — drag to author a coordinates list (minDist: 8 px per vertex)",
-      "edit.geo.dragVertex() — move a geoLine vertex handle",
-      "edit.geo.removeVertex({ min }) — click a vertex away (min: 2 vertices kept)",
+      "edit.geo.draw({ minDist }) — drag to draw a geoLine, a row per vertex (minDist: 8 px between vertices)",
       "edit.geo.brush({ move, edgeInset }) — resize/move a geoRect",
       "edit.geo.createRect({ width, height, edgeInset }) — click open map to mint a bbox (degrees)",
     ],

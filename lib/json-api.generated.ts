@@ -154,8 +154,6 @@ export const JSON_KEYWORDS: Record<string, JsonKeyword> = {
   "edit.geo.move": {"type":"geo.move","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.geo.create": {"type":"geo.create","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.geo.draw": {"type":"geo.draw","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
-  "edit.geo.dragVertex": {"type":"geo.dragVertex","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
-  "edit.geo.removeVertex": {"type":"geo.removeVertex","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.geo.brush": {"type":"geo.brush","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.geo.createRect": {"type":"geo.createRect","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.hierarchy.nest": {"type":"hierarchy.nest","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},

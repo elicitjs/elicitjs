@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.3.0-alpha.0";
-export const API_GENERATED_AT = "2026-11-27T06:11:26.561Z";
+export const API_GENERATED_AT = "2026-11-28T19:51:45.647Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -31,7 +31,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "edit",
     "blurb": "Edits map a gesture back through a scale to write a column.",
-    "count": 55
+    "count": 53
   },
   {
     "namespace": "constraints",
@@ -2041,44 +2041,6 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "edit",
     "group": "edit.geo",
-    "name": "dragVertex",
-    "qualified": "edit.geo.dragVertex",
-    "call": "edit.geo.dragVertex(options)",
-    "own": [],
-    "universal": [
-      "type",
-      "name",
-      "gesture",
-      "channel",
-      "channels",
-      "when",
-      "pick",
-      "threshold",
-      "scope",
-      "into",
-      "constrain",
-      "guide",
-      "stage",
-      "advance",
-      "target",
-      "cardinality",
-      "inverts",
-      "viewport",
-      "spans",
-      "table",
-      "inline",
-      "multiline",
-      "defaults",
-      "apply",
-      "targets",
-      "cursor",
-      "grabs"
-    ],
-    "docs": "/editing"
-  },
-  {
-    "namespace": "edit",
-    "group": "edit.geo",
     "name": "draw",
     "qualified": "edit.geo.draw",
     "call": "edit.geo.draw(options)",
@@ -2122,46 +2084,8 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "move",
     "qualified": "edit.geo.move",
     "call": "edit.geo.move(options)",
-    "own": [],
-    "universal": [
-      "type",
-      "name",
-      "gesture",
-      "channel",
-      "channels",
-      "when",
-      "pick",
-      "threshold",
-      "scope",
-      "into",
-      "constrain",
-      "guide",
-      "stage",
-      "advance",
-      "target",
-      "cardinality",
-      "inverts",
-      "viewport",
-      "spans",
-      "table",
-      "inline",
-      "multiline",
-      "defaults",
-      "apply",
-      "targets",
-      "cursor",
-      "grabs"
-    ],
-    "docs": "/editing"
-  },
-  {
-    "namespace": "edit",
-    "group": "edit.geo",
-    "name": "removeVertex",
-    "qualified": "edit.geo.removeVertex",
-    "call": "edit.geo.removeVertex(options)",
     "own": [
-      "min"
+      "mode"
     ],
     "universal": [
       "type",
