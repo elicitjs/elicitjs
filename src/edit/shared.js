@@ -2,7 +2,7 @@
 // shared.js — the kit every edit factory builds on: the descriptor normalizer
 // (makeEdit) plus datum, series and inversion helpers.
 
-import { visualForChannel, axisOf } from '../core/encoding.js';
+import { visualForChannel, axisOf, screenAxisOf } from '../core/encoding.js';
 import { rangeExtent } from '../core/scales.js';
 import { schemaDefaults } from '../core/schema.js';
 import { warn } from '../core/dev.js';
@@ -407,6 +407,34 @@ export function invertChannel(ch, pointer, center = null) {
     const visual = visualForChannel(ch.name, pointer, center);
     if (visual === undefined) return undefined;
     return ch.scale.invertValue(visual);
+}
+
+/**
+ * Where a row sits on screen for a set of positional channels: each one's pixel
+ * along its screen axis. A paired channel (lon, lat) is placed with its partner
+ * among `channels`. Null when a channel cannot be placed; an axis no channel
+ * covers is 0.
+ * @param {import('../types').ResolvedChannel[]} channels
+ * @param {any} row
+ * @returns {{ x: number, y: number } | null}
+ */
+export function rowPixel(channels, row) {
+    const at = { x: 0, y: 0 };
+    for (const ch of channels) {
+        const axis = screenAxisOf(ch.name);
+        if (!axis || !ch.scale || !row) continue;
+        const scale = /** @type {any} */ (ch.scale);
+        let px;
+        if (scale.paired) {
+            const other = channels.find((o) => axisOf(o.name) === scale.paired);
+            px = other ? scale.encode(row[ch.field], undefined, row[other.field]) : undefined;
+        } else {
+            px = scale.encode(row[ch.field]);
+        }
+        if (typeof px !== 'number' || Number.isNaN(px)) return null;
+        at[axis] = px;
+    }
+    return at;
 }
 
 /**

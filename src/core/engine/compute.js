@@ -197,7 +197,8 @@ export function createCompute(chart, deps) {
         // Every column this edit writes is derived from the row's contents.
         if (derivedOnly) return null;
         const markChannels = ctx.markChannels;
-        if (edit.when && !addressed(edit, event) && !edit.when(ctx)) return null; // arbitration
+        // Arbitration. A plane stroke asked once, at its press (`event.latched`).
+        if (edit.when && !addressed(edit, event) && !(event && event.latched) && !edit.when(ctx)) return null;
 
         const result = edit.apply(ctx);
         if (result === undefined) return null;

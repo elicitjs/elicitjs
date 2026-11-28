@@ -1200,7 +1200,7 @@ export class D3Renderer {
       .style("pointer-events", "none")
       .attr("d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
-        return lineGenerator(d.curve)(d.points || []);
+        return lineGenerator(d.curve, d.closed)(d.points || []);
       });
     this._applyStyle(pathSel, {
       fill: "none",
@@ -1289,7 +1289,7 @@ export class D3Renderer {
       .style("pointer-events", "none")
       .attr("d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
-        return lineGenerator(d.curve)(d.points || []);
+        return lineGenerator(d.curve, d.closed)(d.points || []);
       });
     this._applyStyle(pathSel, {
       fill: "none",
@@ -1374,7 +1374,7 @@ export class D3Renderer {
       .attr("class", "effect")
       .style("pointer-events", "none")
       .attr("d", (/** @type {any} */ d) =>
-        d.d ? d.d : lineGenerator(d.curve)(d.points || []),
+        d.d ? d.d : lineGenerator(d.curve, d.closed)(d.points || []),
       );
     this._applyStyle(pathSel, effectPaint);
 
@@ -1534,7 +1534,7 @@ export class D3Renderer {
       .call(wire);
 
     layer.selectAll("path.mark-hit").data(strokes.filter((d) => d.type === "path")).join("path")
-      .attr("d", (/** @type {any} */ d) => d.d || lineGenerator(d.curve)(d.points || []))
+      .attr("d", (/** @type {any} */ d) => d.d || lineGenerator(d.curve, d.closed)(d.points || []))
       .style("fill", "none")
       .style("stroke", "transparent")
       .style("stroke-width", 2 * reach)
@@ -1615,7 +1615,7 @@ export class D3Renderer {
       )
       .attr("d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
-        return lineGenerator(d.curve)(d.points || []);
+        return lineGenerator(d.curve, d.closed)(d.points || []);
       });
     this._applyStyle(sel, {
       fill: "none",

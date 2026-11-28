@@ -46,10 +46,10 @@ export { when } from './when.js';
 // A scoped edit's `type` is its dotted path (`edit.line.draw()` -> 'line.draw'),
 // since drivers claim by type.
 
-import { anchor, newSeries, draw, sweep, removeSeries } from './line.js';
+import { anchor, newSeries, draw, sweep, removeSeries, moveSeries } from './line.js';
 
 // Line-scoped: need series grouping (`scope: 'line'`).
-export const line = { anchor, newSeries, draw, sweep, removeSeries };
+export const line = { anchor, newSeries, draw, sweep, removeSeries, moveSeries };
 
 import { scale as axisScale, zoom as axisZoom, pan as axisPan } from './axis.js';
 import { categories as scaleCategories } from './scale.js';
@@ -109,6 +109,7 @@ import {
     move as geoMove,
     create as geoCreate,
     draw as geoDraw,
+    moveSeries as geoMoveSeries,
     brush as geoBrush,
     createRect as geoCreateRect,
 } from './geo.js';
@@ -120,6 +121,7 @@ export const geo = {
     move: geoMove,
     create: geoCreate,
     draw: geoDraw,
+    moveSeries: geoMoveSeries,
     brush: geoBrush,
     createRect: geoCreateRect,
 };

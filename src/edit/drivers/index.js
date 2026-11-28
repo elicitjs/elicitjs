@@ -38,6 +38,7 @@ import { probeDriver } from './probe.js';
 import { axisDragDriver } from './axisDrag.js';
 import { slideDriver } from './slide.js';
 import { moveDriver } from './move.js';
+import { moveSeriesDriver } from './moveSeries.js';
 import { connectDriver } from './connect.js';
 import { nestDriver } from './nest.js';
 import { panDriver } from './pan.js';
@@ -92,7 +93,7 @@ import { panDriver } from './pan.js';
  */
 
 /** @type {Driver[]} */
-export const drivers = [planeDriver, nearestDriver, sweepDriver, drawDriver, brushDriver, brushRectDriver, probeDriver, axisDragDriver, slideDriver, moveDriver, connectDriver, nestDriver, panDriver];
+export const drivers = [planeDriver, nearestDriver, sweepDriver, drawDriver, brushDriver, brushRectDriver, probeDriver, axisDragDriver, slideDriver, moveDriver, moveSeriesDriver, connectDriver, nestDriver, panDriver];
 
 /**
  * Register a custom driver, or replace a built-in with the same `name`.

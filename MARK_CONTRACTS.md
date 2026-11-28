@@ -113,11 +113,11 @@ N/A = use a different edit family (documented).
 <td>—</td>
 </tr>
 <tr>
-<td><code>line</code> / <code>lineX</code> / <code>lineY</code> / <code>path</code></td>
+<td><code>line</code> / <code>lineX</code> / <code>lineY</code> / <code>path</code> / <code>polygon</code></td>
 <td>data</td>
-<td>x, y; series/order</td>
+<td>x, y; series/order (a row per vertex; <code>closed</code> joins the last to the first)</td>
 <td>natural (<code>edit.line.*</code>)</td>
-<td>per-datum circles; path for proximity</td>
+<td>per-datum circles; path for proximity; the inside of a closed path for <code>edit.line.moveSeries</code></td>
 <td><code>supportsSeries</code></td>
 </tr>
 <tr>
@@ -294,9 +294,9 @@ N/A = use a different edit family (documented).
 <tr>
 <td><code>geoPolygon</code></td>
 <td>data</td>
-<td>geometry</td>
-<td>none (rows come with the data)</td>
-<td>whole region</td>
+<td>geometry (a region per row, drawn only); or lon/lat rows (a row per vertex: a closed <code>geoLine</code>)</td>
+<td><code>edit.geo.draw</code> / <code>remove</code> on the row form</td>
+<td>geometry: whole region. Rows: a handle per vertex, and the inside for <code>edit.geo.moveSeries</code></td>
 <td><code>supportsGeo</code></td>
 </tr>
 <tr>

@@ -60,7 +60,7 @@ A spec has a few parts:
 | Export | What it holds |
 |---|---|
 | `Elicit` | `Elicit(spec)` returns a chart. `Elicit.dataset(spec)` returns a dataset that several charts can share. |
-| `plot.*` | Marks: `bar`, `rect`, `area`, `line`, `path`, `point`, `ellipse`, `curve`, `tick`, `rule`, `text`, `shape`, `face`, `composite`, `dotStack`, `waffle`, `needle`, `arc`, `donut`, `trend`, `trendBand`, `node`, `link`, `sticker`, and the `geo*` family. Most have `…X` / `…Y` forms that fix the orientation. |
+| `plot.*` | Marks: `bar`, `rect`, `area`, `line`, `path`, `polygon`, `point`, `ellipse`, `curve`, `tick`, `rule`, `text`, `shape`, `face`, `composite`, `dotStack`, `waffle`, `needle`, `arc`, `donut`, `trend`, `trendBand`, `node`, `link`, `sticker`, and the `geo*` family. Most have `…X` / `…Y` forms that fix the orientation. |
 | `edit.*` | Edits: `move`, `moveSpan`, `brushSpan`, `brushRect`, `resize`, `rotate`, `slide`, `cycle`, `create`, `remove`, `toggle`, `select`, `set`, `rank`, `editText`, `custom`. Scoped families: `edit.line`, `edit.stack`, `edit.waffle`, `edit.trend`, `edit.geo`, `edit.axis`, `edit.scale`, `edit.legend`, `edit.network`, `edit.hierarchy`. `edit.when` arbitrates edits that share a gesture. |
 | `constraints.*` | `clamp`, `snap`, `count`, `unique`, `maintainSum`, `ordering`, `monotonic`, `spacing`, `symmetric`, `follow`, `custom`. |
 | `elements.*` | Scale chrome: `axis`, `grid`, `legend` and `axisRadial`, with their `X` / `Y` / `Color` / `Size` / `Symbol` forms. An element with an edit rewrites the schema's domain. |

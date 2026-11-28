@@ -7,7 +7,7 @@
 //   geoBasemap  — inert GeoJSON chrome (background)
 //   geoTile     — inert raster tiles (Web Mercator only)
 //   geoPoint    — lon/lat circles
-//   geoPolygon  — GeoJSON geometries from rows
+//   geoPolygon  — GeoJSON geometries from rows, or a closed trail across rows (editable)
 //   geoLine     — a trail across rows (editable), or a per-row vertex list (drawn only)
 //   geoText     — labels at lon/lat
 //   geoRect     — geographic box (west/south/east/north)
@@ -17,7 +17,7 @@ import { MARK_OPTIONS } from '../vocabulary.js';
 import { textNodeAt, TEXT_RAW_CHANNELS } from './text.js';
 import { resolveFormat } from '../format.js';
 import { warn } from '../core/dev.js';
-import { projectPoint, projectBounds } from '../core/projection.js';
+import { projectPoint, projectBounds, ringPolygon } from '../core/projection.js';
 import { tileCover, tileUrl } from '../core/tiles.js';
 
 /** Series key for an ungrouped mark (one implicit series). */
@@ -315,13 +315,24 @@ export function geoPoint(options = {}) {
 }
 
 /**
- * Polygons / MultiPolygons from a geometry field on each row.
+ * A region on the map. Two forms, picked by the channels:
+ *
+ *   geometry   -> one region per row, from a GeoJSON Polygon / MultiPolygon cell.
+ *                 For regions you already have: drawn, and edited as whole rows.
+ *
+ *   lon / lat  -> one region across rows per `series`, a row per vertex: a geoLine
+ *                 with `closed: true`. `edit.geo.move` drags a vertex,
+ *                 `edit.geo.moveSeries` the whole region, `edit.geo.draw` adds one.
+ *
  * @param {any} [options]
  * @returns {import('../types').Mark}
  */
 export function geoPolygon(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'geoPolygon', allow: MARK_OPTIONS.geoPolygon });
-    const { channels = {} } = opts;
+    const { channels = {}, handles, handleSize, handleColor, showVertices } = opts;
+    if (channels.lon && channels.lat) {
+        return { ...geoLine({ ...options, handles, handleSize, handleColor, showVertices, closed: true }), type: 'geoPolygon' };
+    }
     const geomKey = fieldOf(channels, 'geometry') || 'geometry';
 
     return {
@@ -389,7 +400,8 @@ function orderRows(group, channels) {
  *   lon / lat               -> one trail across rows per `series`, ordered by the
  *                              `order` channel, else array order. A vertex is a row,
  *                              so `edit.geo.draw` adds rows and `edit.geo.move` drags
- *                              one by its handle.
+ *                              one by its handle. `closed` joins the last vertex to
+ *                              the first and fills the region (see geoPolygon).
  *
  *   coordinates / geometry  -> one line per row, from its vertex list ([[lon,lat], …])
  *                              or LineString geometry. For lines you already have:
@@ -406,6 +418,7 @@ export function geoLine(options = {}) {
         handles = true,
         handleSize,
         handleColor,
+        closed = false,
     } = opts;
     const coordsKey = fieldOf(channels, 'coordinates') || 'coordinates';
     const geomKey = fieldOf(channels, 'geometry') || null;
@@ -485,8 +498,10 @@ export function geoLine(options = {}) {
                         );
                     }
                     // A geographic line (great circles, antimeridian clipping) via
-                    // d3-geo; `points` stay for the pick layer and the canvas.
-                    const geometry = { type: 'LineString', coordinates: pts.map((p) => [p.lon, p.lat]) };
+                    // d3-geo; `points` stay for the pick layer and the canvas. Closed,
+                    // it is a ring wound so d3-geo fills the region and not the globe.
+                    const lonLat = pts.map((p) => /** @type {[number, number]} */ ([p.lon, p.lat]));
+                    const geometry = closed ? ringPolygon(lonLat) : { type: 'LineString', coordinates: lonLat };
                     const pathD = projection.path(geometry);
                     nodes.push({
                         type: 'path',
@@ -494,9 +509,15 @@ export function geoLine(options = {}) {
                         points: pts.map((p) => /** @type {[number, number]} */ ([p.x, p.y])),
                         curve: seriesCurve,
                         ...style,
-                        // No pointerEvents: the engine silences an uneditable trail,
-                        // keeping a sibling geoPoint's dots grabbable.
-                        fill: 'none',
+                        // A closed trail fills: the author's fill, else a tint of its stroke.
+                        ...(closed
+                            ? { closed: true, polygon: true, ...(channels.fill ? {} : { fill: style.stroke, fillOpacity: 0.15 }) }
+                            : { fill: 'none' }),
+                        // Chrome: the handles take the presses, and a whole-line drag
+                        // finds the line from the pointer.
+                        pointerEvents: 'none',
+                        // Lets proximity tell which line this is.
+                        series: group[0].series,
                     });
                 }
 

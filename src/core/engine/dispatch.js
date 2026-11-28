@@ -218,8 +218,14 @@ export function createDispatch(chart, deps) {
      * @param {import('../../types').Edit[]} [live] the arbitrated plane edits (else resolved here)
      * @returns {boolean}
      */
-    const dispatchPlaneEdits = (feature, event, live) =>
-        runDrivers(feature, event, live !== undefined ? live : livePlaneEdits(feature, event), null);
+    const dispatchPlaneEdits = (feature, event, live) => {
+        const edits = live !== undefined ? live : livePlaneEdits(feature, event);
+        // A stroke's later events go to the edits that accepted its press. `latched`
+        // tells the edit pass not to ask their `when` again: a `when` that reads the
+        // pointer (near, far) would otherwise stop a drag as soon as it moved.
+        const held = event.type === 'drag' || event.type === 'dragend';
+        return runDrivers(feature, held ? { ...event, latched: true } : event, edits, null);
+    };
 
     // The plane edits whose `when` accepts this gesture. A stroke latches the set at
     // dragstart, so a modifier released mid-drag can't strand a driver without its dragend.

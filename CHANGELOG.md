@@ -5,6 +5,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Added**
+- `path({ closed: true })` joins a line's last point to its first and fills the inside, and `plot.polygon` is that preset: a region with a row per vertex. On a map, `geoLine({ closed: true })`, or a `geoPolygon` with `lon`/`lat` channels.
+- `edit.line.moveSeries` drags a whole line, or a closed one by its inside. `edit.geo.moveSeries` is the same on a map.
 - `layout.network.layered`, `layout.network.tree` and `layout.network.force` place a network's nodes from its links: ranks for flowcharts and causal maps, a tidy (or radial) tree, and a stress layout for concept maps. `place: 'new'` (default) positions only rows with no position; `place: 'all'` redraws every row when the nodes or links change.
 - `layout.tidy` lines a hand layout up into rows and columns on any table.
 - Every layout takes `where: (d, i, rows) => boolean`, the rows it acts on; the others stay where they are. Network layouts also run on a hierarchy that declares a links table, so each group of a diagram can have its own layout.
@@ -20,6 +22,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `layout.contain` is now `layout.hierarchy.contain` (`{ "type": "hierarchy.contain" }`). A layout that needs a structure is scoped to it, and warns on a dataset of another structure.
 
 **Fixed**
+- A plane edit's `when` is asked once per stroke, at the press. A `when` that reads the pointer (`when.near`, `when.far`) no longer pauses a drag as it moves.
 - A geo mark that declares no `lon` or `lat` channel says so, and a map edit writes only channels the mark declares.
 - `brushRect` shows the right diagonal cursor on each corner.
 - A sticker's label turns with its body.

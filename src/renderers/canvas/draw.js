@@ -263,7 +263,7 @@ function path(ctx, node, defaults) {
     } else {
         // The d3 line generator draws into a Path2D, so curves match the SVG renderer.
         p = new Path2D();
-        lineGenerator(node.curve).context(/** @type {any} */(p))(node.points || []);
+        lineGenerator(node.curve, node.closed).context(/** @type {any} */(p))(node.points || []);
     }
     const s = styleOf(node, defaults);
     const box = node.fillGradient ? fillBox(node) : null;

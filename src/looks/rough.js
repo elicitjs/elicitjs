@@ -142,7 +142,7 @@ function outlinesOf(node) {
         return [{ points: turned(ellipsePoints(node.cx, node.cy, rx, ry), node), closed: true, smooth: true }];
     }
     if (node.type === 'path') {
-        const d = node.d || lineGenerator(node.curve)(node.points || []);
+        const d = node.d || lineGenerator(node.curve, node.closed)(node.points || []);
         const segments = d ? parsePath(d) : null;
         if (!segments) return null;
         // `flatten` drops the Z, so read which subpaths were closed from the segments.

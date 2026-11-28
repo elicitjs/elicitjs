@@ -202,6 +202,7 @@ export const plot: {
   lineX(options?: LineOptions): Mark;
   lineY(options?: LineOptions): Mark;
   path(options?: LineOptions): Mark;
+  polygon(options?: LineOptions): Mark;
   area(options?: AreaOptions): Mark;
   areaX(options?: AreaOptions): Mark;
   areaY(options?: AreaOptions): Mark;
@@ -311,6 +312,7 @@ export const edit: {
     draw(options?: DrawOptions): Edit;
     sweep(options?: MoveOptions): Edit;
     removeSeries(options?: AnchorOptions): Edit;
+    moveSeries(options?: EditOptions): Edit;
   };
   /**
    * Reshapes the DOMAIN of the scale a chart element draws (the schema), not the
@@ -370,6 +372,7 @@ export const edit: {
     move(options?: MoveOptions): Edit;
     create(options?: CreateOptions): Edit;
     draw(options?: GeoDrawOptions): Edit;
+    moveSeries(options?: EditOptions): Edit;
     brush(options?: GeoBrushOptions): Edit;
     createRect(options?: GeoCreateRectOptions): Edit;
   };

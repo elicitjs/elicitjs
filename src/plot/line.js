@@ -1,6 +1,8 @@
 // @ts-check
 import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handlesAreAffordance, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, hasAnyEdit, inkOf, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
+import { CLOSED_CURVES } from '../core/curves.js';
+import { warn } from '../core/dev.js';
 
 // line: a connected path over an ordered set of points. One mark covers a
 // you-draw-it curve, a multi-series chart, a connected scatter and a drawn path:
@@ -19,7 +21,8 @@ import { MARK_OPTIONS } from '../vocabulary.js';
 //   x: domain, y: value  -> lineY (time series)      x: value, y: domain -> lineX
 //
 // `line` resolves the value axis through `resolveValueAxis`; `lineY`/`lineX` force
-// one. `path` is the same mark with `connect: 'sequence'`.
+// one. `path` is the same mark with `connect: 'sequence'`, and `polygon` is a
+// `path` with `closed: true`: the last point joins the first and the inside fills.
 
 const SINGLE = '__single__'; // group key when no series field is set
 
@@ -37,7 +40,8 @@ function buildLine(options, defaultConnect = 'domain') {
         handles: handlesOpt,
         handleSize,
         handleColor,
-        connect = defaultConnect
+        connect = defaultConnect,
+        closed = false
     } = opts;
 
     const { xKey, yKey } = positionalKeys(channels);
@@ -111,6 +115,13 @@ function buildLine(options, defaultConnect = 'domain') {
                 // Curve resolves once per series, from its first row.
                 const seriesCurve = String(
                     rawChannel(channels, 'curve', group[0].d, curve, group[0].i, currentData));
+                if (closed && !CLOSED_CURVES[seriesCurve]) {
+                    warn(
+                        `line:closedcurve:${seriesCurve}`,
+                        `a closed path cannot run the "${seriesCurve}" curve round its join, so it is drawn ` +
+                        `with straight sides. The curves that close are ${Object.keys(CLOSED_CURVES).join(', ')}.`
+                    );
+                }
                 nodes.push({
                     type: 'path',
                     points: pts.map(p => /** @type {[number, number]} */([p.cx, p.cy])),
@@ -118,7 +129,11 @@ function buildLine(options, defaultConnect = 'domain') {
                     pointRows: pts.map((p) => p.i),
                     curve: seriesCurve,
                     ...style,
-                    fill: 'none',
+                    // A closed path fills: the author's fill, else a tint of its stroke.
+                    // Its outline is a polygon, so the pick layer can test the inside.
+                    ...(closed
+                        ? { closed: true, polygon: true, ...(channels.fill ? {} : { fill: style.stroke, fillOpacity: 0.15 }) }
+                        : { fill: 'none' }),
                     // Chrome: without this the path, drawn later, eats the handles' drags.
                     pointerEvents: 'none',
                     // Lets proximity tell which line this is.
@@ -190,4 +205,14 @@ export function lineX(options = {}) {
  */
 export function path(options = {}) {
     return buildLine(options, 'sequence');
+}
+
+/**
+ * A closed region: `path` with `closed: true`. One row per vertex, joined in array
+ * order, the last back to the first.
+ * @param {any} [options]
+ * @returns {import('../types').Mark}
+ */
+export function polygon(options = {}) {
+    return path({ ...options, closed: true });
 }

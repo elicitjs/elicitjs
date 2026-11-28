@@ -41,12 +41,12 @@ export const MARK_OPTIONS = {
     geoBasemap: ['geojson', 'stroke', 'strokeWidth', 'fill'],
     geoTile: ['url', 'subdomains', 'tileSize', 'minZoom', 'maxZoom', 'zoomOffset', 'attribution', 'attributionSize', 'opacity'],
     geoPoint: [],
-    geoPolygon: [],
-    geoLine: ['curve', 'handles', 'handleSize', 'handleColor', 'connect', 'showVertices'],
+    geoPolygon: ['handles', 'handleSize', 'handleColor', 'showVertices'],
+    geoLine: ['curve', 'handles', 'handleSize', 'handleColor', 'connect', 'showVertices', 'closed'],
     geoText: ['format'],
     geoRect: [],
     image: [],
-    line: ['orientation', 'curve', 'handles', 'handleSize', 'handleColor', 'connect'],
+    line: ['orientation', 'curve', 'handles', 'handleSize', 'handleColor', 'connect', 'closed'],
     link: [
         'curve', 'curvature', 'spread', 'arrow', 'arrowSize',
         'inset', 'sourceInset', 'targetInset', 'loopRadius', 'format',
@@ -158,6 +158,7 @@ export const EDIT_OPTIONS = {
     'line.draw': ['along', 'value', 'samples', 'minDist', 'series'],
     'line.sweep': ['mode'],
     'line.removeSeries': ['series'],
+    'line.moveSeries': [],
     'axis.scale': ['field', 'mode'],
     'axis.zoom': ['field', 'factor', 'limit', 'minSpan'],
     'axis.pan': ['field', 'limit'],
@@ -181,6 +182,7 @@ export const EDIT_OPTIONS = {
     'geo.move': ['mode'],
     'geo.create': [],
     'geo.draw': ['minDist'],
+    'geo.moveSeries': [],
     'geo.brush': ['move', 'edgeInset'],
     'geo.createRect': ['width', 'height', 'edgeInset'],
 };
@@ -244,11 +246,11 @@ export const LOOK_OPTIONS = {
 // factory call `ns.keyword(options)` is written `{ "type": "keyword", ...options }`,
 // and the namespace comes from where the descriptor sits.
 
-/** The bare mark behind a keyword (`barX` -> `bar`, `donut` -> `arc`), or null.
+/** The bare mark behind a keyword (`barX` -> `bar`, `donut` -> `arc`, `polygon` -> `line`), or null.
  *  @param {string} keyword @returns {string | null} */
 export function baseMark(keyword) {
     if (MARK_OPTIONS[keyword]) return keyword;
-    const alias = /** @type {Record<string, string>} */ ({ path: 'line', donut: 'arc' })[keyword];
+    const alias = /** @type {Record<string, string>} */ ({ path: 'line', polygon: 'line', donut: 'arc' })[keyword];
     if (alias) return alias;
     const bare = keyword.slice(0, -1);
     return /[XY]$/.test(keyword) && MARK_OPTIONS[bare] ? bare : null;

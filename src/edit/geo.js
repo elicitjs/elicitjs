@@ -2,12 +2,12 @@
 // edit/geo.js — geo edits (scope 'geo'). Longitude and latitude are a paired axis
 // (core/scales.js: createPairedScale), so a map edit is a universal edit with the
 // geographic channels named for it. Each one here is that preset: `move`, `create`,
-// `draw` and `brush` add no write path of their own.
+// `draw`, `moveSeries` and `brush` add no write path of their own.
 
 import { makeEdit, mintDatum, andWhen, invertChannel } from './shared.js';
 import { rectAt } from './pick.js';
 import { move as moveEdit, create as createEdit, brushRect } from './basic.js';
-import { draw as drawLine } from './line.js';
+import { draw as drawLine, moveSeries as moveLine } from './line.js';
 import { warn } from '../core/dev.js';
 
 const POINT = ['lon', 'lat'];
@@ -53,6 +53,16 @@ export function draw(options = {}) {
     return drawLine(/** @type {any} */ ({
         along: 'lon', value: 'lat', into: 'new', threshold: 24, scope: 'geo', ...options, type: 'geo.draw',
     }));
+}
+
+/**
+ * moveSeries — drag a whole map line, or a region by its inside.
+ * `line.moveSeries` on `lon` and `lat`.
+ * @param {import('../types').EditOptions} [options]
+ * @returns {import('../types').Edit}
+ */
+export function moveSeries(options = {}) {
+    return moveLine(/** @type {any} */ ({ channels: POINT, scope: 'geo', ...options, type: 'geo.moveSeries' }));
 }
 
 /**

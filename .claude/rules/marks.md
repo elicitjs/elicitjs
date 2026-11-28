@@ -11,7 +11,7 @@ The contract is the `Mark` interface in `src/types.d.ts` (prose at the top of `s
 
 ## Mark or option?
 
-Decide by the data model, not the look. A new mark when the data model changes; an option when only geometry does. `link` is a mark because its geometry joins another table. `dotStack` is a mark because one row = one token. A stacked bar is a channel (`stack`), not a mark, because one row is still one value and one rect. `barX`/`barY` are one factory.
+Decide by the data model, not the look. A new mark when the data model changes; an option when only geometry does. A closed region is `path({ closed: true })`, with `polygon` as its preset: still one row per vertex. `link` is a mark because its geometry joins another table. `dotStack` is a mark because one row = one token. A stacked bar is a channel (`stack`), not a mark, because one row is still one value and one rect. `barX`/`barY` are one factory.
 
 ## Adding a mark — checklist
 

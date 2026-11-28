@@ -491,7 +491,7 @@ export interface Edit {
   gesture: string;
   channels: string[] | null;
   when: ((ctx: EditContext) => boolean) | null;
-  pick: 'direct' | 'nearest' | 'plane' | 'sweep' | 'draw' | 'brush' | 'brushRect'
+  pick: 'direct' | 'nearest' | 'plane' | 'sweep' | 'draw' | 'brush' | 'brushRect' | 'moveSeries'
     | 'probe' | 'axisDrag' | 'slide' | 'pan' | (string & {});
   // null = universal (any mark). Otherwise the mark FAMILY this edit needs, which
   // is also where it lives in the API (the scope shows in the name: edit.line.*,
@@ -2166,9 +2166,11 @@ export interface FeatureNode {
   geoRings?: [number, number][][];
   // The row behind each vertex of a path (line, area), so a pointer read names the nearest row.
   pointRows?: number[];
-  // A filled path whose `points` is its outline polygon (a shape mark): the pick
-  // layer tests containment, and `cx`/`cy` is its centre.
+  // A filled path whose `points` is its outline polygon (a shape mark, a closed
+  // path): the pick layer tests containment, and `cx`/`cy` is its centre.
   polygon?: boolean;
+  // A path over `points` that joins its last point to its first.
+  closed?: boolean;
   // How a `shape`'s path was made from its centre: the unit outline, the radius
   // and the angle. With it the engine can draw the shape somewhere else, which is
   // what lets a mark with `motion: true` ease a path.
@@ -2253,6 +2255,9 @@ export interface Session {
   // edit owns both axes of one datum, and a field sits on exactly one of them —
   // and `startPx` is the grab pixel on that field's own axis (axisOf the channel).
   move?: { index: number, anchors: Record<string, { startPx: number, startValue: any }> } | null;
+  // moveSeries driver: the series grabbed, where the grab took hold (plot px) and
+  // that series' rows as they stood, each with its index.
+  moveSeries?: { series: any, grab: { x: number, y: number }, rows: [number, any][] } | null;
   // connect driver (edit.network.connect / rewire): the row the drag began on, the
   // port side it began at (null on a body), the press point — a release back on the
   // starting node is a loop only once the pointer has left it — and the drop keys
@@ -3508,13 +3513,20 @@ export interface GeoTileOptions extends MarkOptions {
   attributionSize?: number;
 }
 export type GeoPointOptions = MarkOptions;
-export type GeoPolygonOptions = MarkOptions;
+/** With `lon`/`lat` channels a geoPolygon is a closed geoLine, a row per vertex,
+ *  and takes its vertex options. With a `geometry` channel it draws GeoJSON. */
+export interface GeoPolygonOptions extends MarkOptions, HandleOptions {
+  /** Draw a dot at each vertex (default: a handle where an edit reaches the row). */
+  showVertices?: boolean;
+}
 export type GeoRectOptions = MarkOptions;
 export interface GeoLineOptions extends MarkOptions, HandleOptions {
   curve?: string;
   connect?: 'domain' | 'sequence';
-  /** Draw a handle at each vertex (default: on for per-row coordinate lists). */
+  /** Draw a dot at each vertex (default: a handle where an edit reaches the row). */
   showVertices?: boolean;
+  /** `lon`/`lat` form only: join the last vertex to the first and fill the region. */
+  closed?: boolean;
 }
 export interface GeoTextOptions extends MarkOptions {
   format?: Format;
@@ -3523,6 +3535,8 @@ export interface LineOptions extends MarkOptions, HandleOptions {
   orientation?: Orientation;
   curve?: string;
   connect?: 'domain' | 'sequence';
+  /** Join each line's last point to its first, and fill the region inside. */
+  closed?: boolean;
 }
 export interface NeedleOptions extends MarkOptions, HandleOptions {
   /** Needle length in px (else the `size` channel). */

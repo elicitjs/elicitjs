@@ -6333,6 +6333,50 @@ async function main() {
         check('geo: a click on open map adds a box of the stated size', boxes3.length === 3 && boxes3[2].name === 'new area'
             && close(boxes3[2].east - boxes3[2].west, 0.024, 1e-6) && close(boxes3[2].north - boxes3[2].south, 0.014, 1e-6),
             JSON.stringify(boxes3[2]));
+
+        // -- Closed regions: a row per vertex, on a map and on plain axes.
+        // The inside drags the whole region, a handle drags one vertex.
+        const centre = (hs) => ({ x: hs.reduce((t, h) => t + h.x, 0) / hs.length, y: hs.reduce((t, h) => t + h.y, 0) / hs.length });
+        const regionChecks = async (label, id, [u, v], drawsOutside) => {
+            await chartIn(id).scrollIntoViewIfNeeded();
+            await page.waitForTimeout(200);
+            const filled = await chartIn(id).evaluate((e) => {
+                const p = [...e.querySelectorAll('path.mark-line')].find((n) => /Z$/.test(n.getAttribute('d') || ''));
+                return p ? Number(getComputedStyle(p).fillOpacity) : null;
+            });
+            check(`${label}: a closed path is drawn closed, with a tinted fill`, filled != null && filled > 0 && filled < 1, String(filled));
+            const before = await rows(id);
+            const grips = await pieces(id, 'circle');
+            check(`${label}: a handle per vertex`, grips.length === before.length, `${grips.length} for ${before.length} rows`);
+            const first = grips.find((h) => h.index === 0);
+            await pull(first, { x: first.x - 14, y: first.y - 10 });
+            const reshaped = await rows(id);
+            check(`${label}: dragging a vertex moves that row only`,
+                reshaped[0][u] !== before[0][u] && reshaped[0][v] !== before[0][v]
+                && reshaped.slice(1).every((d, i) => d[u] === before[i + 1][u] && d[v] === before[i + 1][v]),
+                `${JSON.stringify(before[0])} -> ${JSON.stringify(reshaped[0])}`);
+            const mid = centre(await pieces(id, 'circle'));
+            await pull(mid, { x: mid.x + 36, y: mid.y + 18 });
+            const moved = await rows(id);
+            const du = moved[0][u] - reshaped[0][u], dv = moved[0][v] - reshaped[0][v];
+            check(`${label}: dragging the inside moves every vertex together`,
+                moved.length === reshaped.length && du > 0 && dv < 0
+                && moved.every((d, i) => close(d[u] - reshaped[i][u], du, Math.abs(du) * 0.02) && close(d[v] - reshaped[i][v], dv, Math.abs(dv) * 0.02)),
+                `${du}, ${dv}`);
+            const frameOfChart = await chartIn(id).boundingBox();
+            const from = { x: frameOfChart.x + 30, y: frameOfChart.y + frameOfChart.height - 40 };
+            await pull(from, { x: from.x + 90, y: from.y - 30 });
+            const after = await rows(id);
+            if (drawsOutside) {
+                check(`${label}: a drag on open map draws a second region, a vertex every few pixels`,
+                    after.length >= moved.length + 6 && new Set(after.map((d) => d.area)).size === 2, `${moved.length} -> ${after.length} rows`);
+            } else {
+                check(`${label}: a drag outside the region changes nothing`, JSON.stringify(after) === JSON.stringify(moved));
+            }
+        };
+        await regionChecks('geo region', 'regions', ['lon', 'lat'], true);
+        await open('/marks/line', '#closed .chart svg');
+        await regionChecks('polygon', 'closed', ['x', 'y'], false);
         }
 
         check('no page/console errors', errors.length === 0, errors.slice(0, 3).join(' | '));

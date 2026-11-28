@@ -9,57 +9,29 @@ MARK_CONTRACTS, LICENSE).
 
 ---
 
-## 1. `polygon` — a closed path
+## 1. `polygon` — a closed path (done 2026-11-28)
 
-**Add a closed variant of `path`, and a `polygon` preset over it.**
+`path` takes `closed: true`, and `polygon` is the preset over it, the way `donut`
+is over `arc`: one data model (a row per vertex, in array order), one more piece
+of geometry. On a map the same form is `geoLine({ closed: true })`, and a
+`geoPolygon` with `lon`/`lat` channels is that. The connector node still carries
+`points`, now with `closed` and `polygon`, so `edit/pick.js` measures the outline
+and tests the inside.
 
-*Still open (checked 2026-11-10): no `closed` option on `line`/`path`, no `polygon`
-export. `plot.shape` gained an outline `points` polygon and a point-in-polygon pick
-(`polygon: true`), which is the interior-hit piece this item needs — reuse it.*
+**Decided on the way.**
+- The inside is not a second handle on a row. `edit.line.moveSeries` (and its
+  preset `edit.geo.moveSeries`) is a plane edit: its driver finds the series under
+  the pointer and moves every row of it. A vertex press still goes to `move`.
+- A closed path with no `fill` takes a tint of its stroke.
+- Only `linear`, `catmullRom`, `basis` and `cardinal` close as curves. Another
+  curve warns and closes with straight sides.
 
-A polygon is currently only reachable through `geoPolygon`, which places its
-vertices through the chart's `projection`. There is no way to elicit a closed
-region in an ordinary cartesian chart — a lasso, a catchment, a hand-drawn area —
-even though `path` already draws the open version of exactly that geometry
-(`src/examples`' spatial-belief lasso is a `path` that visually wants closing).
-
-**Shape of the change: an OPTION, with a preset name over it.** The repo's own
-discriminator (CLAUDE.md, "Adding a new mark") is the DATA MODEL, not the visual:
-
-> A new mark when the data model changes; an option when only the geometry does.
-
-A closed polyline has the *same* data model as `path` — one row per vertex,
-ordered by creation, both axes free. Only the geometry changes (the last vertex
-joins the first, and the interior becomes fillable). So:
-
-```js
-path({ closed: true })      // the mechanism
-polygon({ … })              // the preset, = path({ closed: true })
-```
-
-This is the precedent `pie` and `donut` already set over `arc`: a preset that fixes
-one option and earns its own name because the thing it makes is worth naming. It
-also keeps the JSON grammar honest — `polygon` is one keyword with one meaning,
-rather than a second mark whose `build` duplicates `path`'s.
-
-**Work:**
-- `plot/line.js` — `closed` option on `buildLine`; join the last point to the
-  first when set. Add it to the `allow` list.
-- The connector node is already a `path` with `points`, so closing is a geometry
-  change in one place. Keep emitting `points` (not `d`): a polyline is the only
-  geometry `edit/pick.js` can measure, and it keeps the shape canvas-drawable.
-- `fill` becomes meaningful — today `line`/`path` force `fill: 'none'` on the
-  connector. A closed path should let the fill channel through.
-- Export `polygon` from `plot/index.js`; declare it in `src/index.d.ts`; add a row
-  to `MARK_CONTRACTS.md`.
-- Docs: `/marks/line` gains a closed example; consider a `/marks/polygon` section.
-
-**Check the hit path.** `distanceToMark`'s `'path'` case measures the min distance
-over consecutive segments, so a closed path is picked on its OUTLINE. Decide
-whether a filled polygon should also be grabbable in its INTERIOR — `hitTest`'s
-`containsPoint` would need a point-in-polygon test, the same way `mark.sector`
-handles a filled slice today. If yes, that is the one genuinely new piece of
-geometry in this item.
+**Still open:**
+- `moveSeries` clamps each vertex to the domain on its own, so a region released
+  past the edge is squashed there.
+- A closed path has no single row, so `cycle`, `select` and `remove` act on a
+  vertex. There is no "remove this region" on the inside (`line.removeSeries`
+  takes a vertex press).
 
 ---
 
@@ -91,8 +63,6 @@ reported no columns, and the column guard never ran.
   and every geo edit resolves its channels.
 
 **Still open:**
-- A closed region a person can edit on a map. With lines as rows it is item 1's
-  closed path under a projection.
 - `geo.createRect` has no cartesian counterpart (a click that mints a centred box).
 - Relative `move` on `lon`/`lat` warns and does nothing.
 - Axes or a graticule over `lon`/`lat`.
