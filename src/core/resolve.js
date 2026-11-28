@@ -8,7 +8,7 @@
 //   domain:               the union of the schema domains of every field on the
 //                         axis (an error bar's mean/lo/hi), else inferred from values
 
-import { createScale, adoptScale, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf } from "./scales.js";
+import { createScale, createPairedScale, adoptScale, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf } from "./scales.js";
 import {
   normalizeChannels,
   inferMeasureType,
@@ -18,9 +18,11 @@ import {
   channelRange,
   schemeRange,
   axisOf,
+  pairOf,
   offsetParentOf,
   frameSpecOf,
 } from "./encoding.js";
+import { createProjection } from "./projection.js";
 
 // Scales re-resolve every render; `warn` dedups once per key.
 import { warn as warnOnce } from "./dev.js";
@@ -185,6 +187,11 @@ export function resolveScales(features, tables, spec, dims) {
   /** @type {import('../types').ScaleMap} */
   const scales = {};
 
+  // The chart's projection. It rides on the scale map (a reserved key), and the
+  // paired lon/lat scales below go through it.
+  const projection = createProjection(spec.projection, dims);
+  if (projection) /** @type {any} */ (scales).projection = projection;
+
   // Which encoding this is among those sharing a channel (first-seen order). The
   // automatic colour path rotates scheme families by it; index 0 defers to the theme.
   /** @type {Record<string, number>} */
@@ -213,6 +220,22 @@ export function resolveScales(features, tables, spec, dims) {
           `schema; inferring its type and domain from data. Declare it in the Elicit ` +
           `spec's schema — the schema is the contract of the elicited dataset.`,
       );
+    }
+    // A paired axis (lon, lat) places through the projection, so it needs no
+    // range and infers no domain: only a declared domain limits it.
+    const pair = pairOf(channel);
+    if (pair) {
+      if (!projection) continue; // the geo marks report a missing projection
+      const declared = [];
+      for (const e of entries) if (e.domain) declared.push(e.domain);
+      const paired = createPairedScale(projection, pair, unionDomains("quantitative", declared) || null, dims);
+      paired.fields = a.fields;
+      paired.fieldRefs = a.fieldRefs;
+      scales[bucket] = paired;
+      for (const name of bucketMembers[bucket] || []) {
+        if (scales[name] === undefined) scales[name] = paired;
+      }
+      continue;
     }
     if (!entries.length && !hasData) {
       throw new Error(

@@ -113,11 +113,11 @@ N/A = use a different edit family (documented).
 <td>—</td>
 </tr>
 <tr>
-<td><code>line</code> / <code>lineX</code> / <code>lineY</code> / <code>path</code></td>
+<td><code>line</code> / <code>lineX</code> / <code>lineY</code> / <code>path</code> / <code>polygon</code></td>
 <td>data</td>
-<td>x, y; series/order</td>
+<td>x, y; series/order (a row per vertex; <code>closed</code> joins the last to the first)</td>
 <td>natural (<code>edit.line.*</code>)</td>
-<td>per-datum circles; path for proximity</td>
+<td>per-datum circles; path for proximity; the inside of a closed path for <code>edit.line.moveSeries</code></td>
 <td><code>supportsSeries</code></td>
 </tr>
 <tr>
@@ -279,32 +279,32 @@ N/A = use a different edit family (documented).
 <td><code>geoPoint</code></td>
 <td>data</td>
 <td>lon/lat</td>
-<td>natural (<code>edit.geo.*</code>)</td>
-<td>whole point</td>
+<td><code>edit.geo.create</code> / <code>remove</code></td>
+<td>whole point (<code>edit.geo.move</code>)</td>
 <td><code>supportsGeo</code> + projection</td>
 </tr>
 <tr>
 <td><code>geoLine</code></td>
 <td>data</td>
-<td>lon/lat rows or coordinates</td>
-<td>natural</td>
-<td>vertices when <code>showVertices</code>; shared <code>handles</code></td>
+<td>lon/lat rows (a row per vertex); or a coordinates cell, drawn only</td>
+<td><code>edit.geo.draw</code> / <code>remove</code> on the row form</td>
+<td>a handle per row where an edit reaches it; shared <code>handles</code></td>
 <td><code>supportsGeo</code> (+ series in row mode)</td>
 </tr>
 <tr>
 <td><code>geoPolygon</code></td>
 <td>data</td>
-<td>geometry</td>
-<td><code>edit.geo.draw</code></td>
-<td>vertices</td>
+<td>geometry (a region per row, drawn only); or lon/lat rows (a row per vertex: a closed <code>geoLine</code>)</td>
+<td><code>edit.geo.draw</code> / <code>remove</code> on the row form</td>
+<td>geometry: whole region. Rows: a handle per vertex, and the inside for <code>edit.geo.moveSeries</code></td>
 <td><code>supportsGeo</code></td>
 </tr>
 <tr>
 <td><code>geoRect</code></td>
 <td>data</td>
 <td>W/S/E/N</td>
-<td><code>edit.geo.brush</code> / <code>createRect</code></td>
-<td>edges/body via driver</td>
+<td><code>edit.geo.createRect</code> / <code>remove</code></td>
+<td>edges/corners/body (<code>edit.geo.brush</code>, the <code>brushRect</code> driver)</td>
 <td><code>supportsGeo</code></td>
 </tr>
 <tr>

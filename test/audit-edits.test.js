@@ -77,14 +77,6 @@ describe('Date columns stay Dates', () => {
 describe("an edit's own guard survives a caller's `when`", () => {
     const yes = () => true;
     const body = { node: { channel: 'body' }, pointer: { x: 0, y: 0 }, marks: [] };
-    it('geo.dragVertex', () => {
-        expect(edit.geo.dragVertex({ when: yes }).when(body)).toBe(false);
-        expect(edit.geo.dragVertex({ when: yes }).when({ node: { channel: 'vertex' } })).toBe(true);
-        expect(edit.geo.dragVertex({ when: () => false }).when({ node: { channel: 'vertex' } })).toBe(false);
-    });
-    it('geo.removeVertex', () => {
-        expect(edit.geo.removeVertex({ when: yes }).when(body)).toBe(false);
-    });
     it('geo.createRect', () => {
         const over = { pointer: { x: 5, y: 5 }, marks: [{ type: 'rect', index: 0, x: 0, y: 0, width: 10, height: 10 }] };
         expect(edit.geo.createRect({ when: yes }).when(over)).toBe(false);

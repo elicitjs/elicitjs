@@ -64,7 +64,6 @@ import type {
   GeoPointOptions,
   GeoPolygonOptions,
   GeoRectOptions,
-  GeoRemoveVertexOptions,
   GeoTextOptions,
   GeoTileOptions,
   GridOptions,
@@ -203,6 +202,7 @@ export const plot: {
   lineX(options?: LineOptions): Mark;
   lineY(options?: LineOptions): Mark;
   path(options?: LineOptions): Mark;
+  polygon(options?: LineOptions): Mark;
   area(options?: AreaOptions): Mark;
   areaX(options?: AreaOptions): Mark;
   areaY(options?: AreaOptions): Mark;
@@ -312,6 +312,7 @@ export const edit: {
     draw(options?: DrawOptions): Edit;
     sweep(options?: MoveOptions): Edit;
     removeSeries(options?: AnchorOptions): Edit;
+    moveSeries(options?: EditOptions): Edit;
   };
   /**
    * Reshapes the DOMAIN of the scale a chart element draws (the schema), not the
@@ -364,13 +365,14 @@ export const edit: {
   hierarchy: {
     nest(options?: HierarchyNestOptions): Edit;
   };
-  /** Placed through the chart's `projection`. */
+  /** Map edits: the universal edits with `lon`/`lat` (or a box's
+   *  `west`/`east`/`south`/`north`) named for them, inverted through the chart's
+   *  `projection`. A vertex of a geoLine is a row: `move` drags it, `remove` drops it. */
   geo: {
-    move(options?: EditOptions): Edit;
+    move(options?: MoveOptions): Edit;
     create(options?: CreateOptions): Edit;
     draw(options?: GeoDrawOptions): Edit;
-    dragVertex(options?: EditOptions): Edit;
-    removeVertex(options?: GeoRemoveVertexOptions): Edit;
+    moveSeries(options?: EditOptions): Edit;
     brush(options?: GeoBrushOptions): Edit;
     createRect(options?: GeoCreateRectOptions): Edit;
   };

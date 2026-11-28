@@ -46,10 +46,10 @@ export { when } from './when.js';
 // A scoped edit's `type` is its dotted path (`edit.line.draw()` -> 'line.draw'),
 // since drivers claim by type.
 
-import { anchor, newSeries, draw, sweep, removeSeries } from './line.js';
+import { anchor, newSeries, draw, sweep, removeSeries, moveSeries } from './line.js';
 
 // Line-scoped: need series grouping (`scope: 'line'`).
-export const line = { anchor, newSeries, draw, sweep, removeSeries };
+export const line = { anchor, newSeries, draw, sweep, removeSeries, moveSeries };
 
 import { scale as axisScale, zoom as axisZoom, pan as axisPan } from './axis.js';
 import { categories as scaleCategories } from './scale.js';
@@ -109,20 +109,19 @@ import {
     move as geoMove,
     create as geoCreate,
     draw as geoDraw,
-    dragVertex as geoDragVertex,
-    removeVertex as geoRemoveVertex,
+    moveSeries as geoMoveSeries,
     brush as geoBrush,
     createRect as geoCreateRect,
 } from './geo.js';
 
-// Geo-scoped: edits through the chart's `projection`. `move`/`create` exist only
-// because the projection is not yet a scale.
+// Geo-scoped: the universal edits with the geographic channels named for them
+// (`move`, `create`, `line.draw`, `brushRect`), plus `createRect`. A vertex of a
+// line is a row, so it drags with `move` and goes with `remove`.
 export const geo = {
     move: geoMove,
     create: geoCreate,
     draw: geoDraw,
-    dragVertex: geoDragVertex,
-    removeVertex: geoRemoveVertex,
+    moveSeries: geoMoveSeries,
     brush: geoBrush,
     createRect: geoCreateRect,
 };

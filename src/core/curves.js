@@ -19,11 +19,22 @@ export const CURVES = {
     monotoneY: d3.curveMonotoneY
 };
 
+// The curves that can run round a closed path. Any other closes with straight sides.
+/** @type {Record<string, any>} */
+export const CLOSED_CURVES = {
+    linear: d3.curveLinearClosed,
+    catmullRom: d3.curveCatmullRomClosed,
+    basis: d3.curveBasisClosed,
+    cardinal: d3.curveCardinalClosed
+};
+
 /**
  * @param {string} [name]
+ * @param {boolean} [closed] the path joins its last point to its first
  * @returns {any}
  */
-export function resolveCurve(name) {
+export function resolveCurve(name, closed = false) {
+    if (closed) return (name && CLOSED_CURVES[name]) || d3.curveLinearClosed;
     return (name && CURVES[name]) || d3.curveLinear;
 }
 
@@ -42,12 +53,14 @@ export function definedPoint(p) {
 
 /**
  * A `d3.line` over `[x, y]` points with this curve, breaking at undefined points.
- * Call `.context(ctx)` for canvas, or invoke it for an SVG `d`.
+ * Call `.context(ctx)` for canvas, or invoke it for an SVG `d`. `closed` joins the
+ * last point to the first (a node's `closed` flag).
  * @param {string} [curve]
+ * @param {boolean} [closed]
  * @returns {any}
  */
-export function lineGenerator(curve) {
-    return d3.line().defined(definedPoint).curve(resolveCurve(curve));
+export function lineGenerator(curve, closed = false) {
+    return d3.line().defined(definedPoint).curve(resolveCurve(curve, closed));
 }
 
 /**

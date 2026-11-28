@@ -6208,6 +6208,177 @@ async function main() {
 
         }
 
+        // ==== Maps: every geo gesture (/marks/geo) ================================
+        // Lon/lat come back through the projection. A mercator map is linear in
+        // longitude, so two seeded pins give the pixels per degree.
+        {
+        console.log('\nGeo gestures (/marks/geo)');
+        await open('/marks/geo', '#points .chart svg');
+        // The nth chart of a section, its rows, and where its pieces sit on the page.
+        const chartIn = (id, n = 0) => page.locator(`#${id} .chart > div`).nth(n);
+        const rows = (id, n = 0) => chartIn(id, n).evaluate((e) => e.__chart.getData());
+        const pieces = (id, type, n = 0) => chartIn(id, n).evaluate((e, type) => {
+            const c = e.__chart;
+            return c.scene().filter((s) => s.type === type && s.index != null && s.center).map((s) => {
+                const p = c.toClient(s.center);
+                const b = s.box ? [c.toClient({ x: s.box.x, y: s.box.y }), c.toClient({ x: s.box.x + s.box.width, y: s.box.y + s.box.height })] : null;
+                return { index: s.index, channel: s.channel, x: p.x, y: p.y, box: b && { x0: b[0].x, y0: b[0].y, x1: b[1].x, y1: b[1].y } };
+            });
+        }, type);
+        const pull = async (from, to) => {
+            await page.mouse.move(from.x, from.y);
+            await page.mouse.down();
+            await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+            await page.mouse.move(to.x, to.y, { steps: 4 });
+            await page.mouse.up();
+            await page.waitForTimeout(180);
+        };
+        const close = (a, b, tol) => Math.abs(a - b) <= tol;
+
+        // -- Pins: drag one, click to add one.
+        await chartIn('points').scrollIntoViewIfNeeded();
+        const pins0 = await rows('points');
+        const dots0 = await pieces('points', 'circle');
+        // Pixels per degree of longitude.
+        const k = (dots0[1].x - dots0[0].x) / (pins0[1].lon - pins0[0].lon);
+        await pull(dots0[0], { x: dots0[0].x + 40, y: dots0[0].y + 25 });
+        const pins1 = await rows('points');
+        check('geo: dragging a pin moves its lon by the pixels dragged',
+            pins1.length === 2 && close(pins1[0].lon, pins0[0].lon + 40 / k, 2 / k), `${pins0[0].lon} -> ${pins1[0].lon}`);
+        check('geo: dragging a pin down lowers its lat and leaves the other pin', pins1[0].lat < pins0[0].lat - 0.001
+            && pins1[1].lon === pins0[1].lon && pins1[1].lat === pins0[1].lat, JSON.stringify(pins1));
+        const empty = { x: dots0[1].x - 60, y: dots0[1].y + 70 };
+        await page.mouse.click(empty.x, empty.y);
+        await page.waitForTimeout(180);
+        const pins2 = await rows('points');
+        check('geo: a click on the map adds a pin there', pins2.length === 3
+            && close(pins2[2].lon, pins0[1].lon - 60 / k, 2 / k) && pins2[2].lat < pins0[1].lat, JSON.stringify(pins2[2]));
+
+        // -- A drawn line.
+        await chartIn('lines', 0).scrollIntoViewIfNeeded();
+        const frame = await chartIn('lines', 0).boundingBox();
+        const a = { x: frame.x + 120, y: frame.y + 150 }, b = { x: frame.x + 380, y: frame.y + 210 };
+        await page.mouse.move(a.x, a.y);
+        await page.mouse.down();
+        await page.mouse.move(b.x, b.y, { steps: 12 });
+        await page.mouse.up();
+        await page.waitForTimeout(180);
+        const drawn = await rows('lines', 0);
+        check('geo: a drag across the map draws one line, a row per vertex',
+            drawn.length >= 4 && new Set(drawn.map((d) => d.route)).size === 1, JSON.stringify(drawn).slice(0, 200));
+        check('geo: the drawn line runs east and south with the pointer', drawn.length >= 2
+            && drawn[drawn.length - 1].lon > drawn[0].lon + 100 / k
+            && drawn[drawn.length - 1].lat < drawn[0].lat, JSON.stringify([drawn[0], drawn[drawn.length - 1]]));
+        await page.mouse.move(a.x, a.y + 60);
+        await page.mouse.down();
+        await page.mouse.move(b.x, b.y + 60, { steps: 12 });
+        await page.mouse.up();
+        await page.waitForTimeout(180);
+        const strokes = await rows('lines', 0);
+        check('geo: a second stroke starts a second line', new Set(strokes.map((d) => d.route)).size === 2);
+        // The same mark carries geo.move: a press on a vertex moves it and draws nothing.
+        const knot = (await pieces('lines', 'circle', 0)).find((h) => h.index === 1);
+        await pull(knot, { x: knot.x, y: knot.y - 25 });
+        const reshaped = await rows('lines', 0);
+        check('geo: a press on a vertex of a drawn line moves that vertex and adds no row',
+            reshaped.length === strokes.length && reshaped[1].lat > strokes[1].lat + 0.001,
+            `${strokes.length} -> ${reshaped.length} rows, ${JSON.stringify(strokes[1])} -> ${JSON.stringify(reshaped[1])}`);
+
+        // -- A vertex of a seeded line is a row.
+        await chartIn('lines', 1).scrollIntoViewIfNeeded();
+        const line0 = await rows('lines', 1);
+        const handles = await pieces('lines', 'circle', 1);
+        check('geo: a seeded line shows a handle per vertex', handles.length === line0.length, `${handles.length} handles`);
+        const grip = handles.find((h) => h.index === 2);
+        await pull(grip, { x: grip.x + 10, y: grip.y - 30 });
+        const line1 = await rows('lines', 1);
+        check('geo: dragging a vertex up raises its lat', line1.length === line0.length && line1[2].lat > line0[2].lat + 0.001
+            && close(line1[2].lon, line0[2].lon + 10 / k, 2 / k), `${JSON.stringify(line0[2])} -> ${JSON.stringify(line1[2])}`);
+        check('geo: the other vertices stay put', line1.every((c, i) => i === 2 || (c.lon === line0[i].lon && c.lat === line0[i].lat)));
+
+        // -- A connected trail: its stops are a sibling geoPoint.
+        await chartIn('connected').scrollIntoViewIfNeeded();
+        const stops0 = await rows('connected');
+        const stopDots = await pieces('connected', 'circle');
+        const stop = stopDots.find((s) => s.index === 2);
+        await pull(stop, { x: stop.x + 30, y: stop.y });
+        const stops1 = await rows('connected');
+        check('geo: dragging a stop of a trail moves that row', stops1.length === 5
+            && close(stops1[2].lon, stops0[2].lon + 30 / k, 2 / k), `${stops0[2].lon} -> ${stops1[2].lon}`);
+
+        // -- Boxes: an edge, the body, a new one.
+        await chartIn('rects').scrollIntoViewIfNeeded();
+        const boxes0 = await rows('rects');
+        const hit = (await pieces('rects', 'rect')).find((r) => r.index === 0).box;
+        const midY = (hit.y0 + hit.y1) / 2;
+        await pull({ x: hit.x1 - 2, y: midY }, { x: hit.x1 + 28, y: midY });
+        const boxes1 = await rows('rects');
+        check('geo: dragging a box edge moves that edge only', close(boxes1[0].east, boxes0[0].east + 30 / k, 3 / k)
+            && boxes1[0].west === boxes0[0].west && boxes1[0].north === boxes0[0].north && boxes1[0].south === boxes0[0].south,
+            `${JSON.stringify(boxes0[0])} -> ${JSON.stringify(boxes1[0])}`);
+        const body = (await pieces('rects', 'rect')).find((r) => r.index === 1).box;
+        const mid = { x: (body.x0 + body.x1) / 2, y: (body.y0 + body.y1) / 2 };
+        await pull(mid, { x: mid.x + 24, y: mid.y + 16 });
+        const boxes2 = await rows('rects');
+        check('geo: dragging a box by its middle moves it and keeps its size',
+            close(boxes2[1].west, boxes0[1].west + 24 / k, 3 / k)
+            && close(boxes2[1].east - boxes2[1].west, boxes0[1].east - boxes0[1].west, 1e-6)
+            && boxes2[1].south < boxes0[1].south
+            && close(boxes2[1].north - boxes2[1].south, boxes0[1].north - boxes0[1].south, 1e-6),
+            `${JSON.stringify(boxes0[1])} -> ${JSON.stringify(boxes2[1])}`);
+        const rectFrame = await chartIn('rects').boundingBox();
+        await page.mouse.click(rectFrame.x + 60, rectFrame.y + rectFrame.height - 60);
+        await page.waitForTimeout(180);
+        const boxes3 = await rows('rects');
+        check('geo: a click on open map adds a box of the stated size', boxes3.length === 3 && boxes3[2].name === 'new area'
+            && close(boxes3[2].east - boxes3[2].west, 0.024, 1e-6) && close(boxes3[2].north - boxes3[2].south, 0.014, 1e-6),
+            JSON.stringify(boxes3[2]));
+
+        // -- Closed regions: a row per vertex, on a map and on plain axes.
+        // The inside drags the whole region, a handle drags one vertex.
+        const centre = (hs) => ({ x: hs.reduce((t, h) => t + h.x, 0) / hs.length, y: hs.reduce((t, h) => t + h.y, 0) / hs.length });
+        const regionChecks = async (label, id, [u, v], drawsOutside) => {
+            await chartIn(id).scrollIntoViewIfNeeded();
+            await page.waitForTimeout(200);
+            const filled = await chartIn(id).evaluate((e) => {
+                const p = [...e.querySelectorAll('path.mark-line')].find((n) => /Z$/.test(n.getAttribute('d') || ''));
+                return p ? Number(getComputedStyle(p).fillOpacity) : null;
+            });
+            check(`${label}: a closed path is drawn closed, with a tinted fill`, filled != null && filled > 0 && filled < 1, String(filled));
+            const before = await rows(id);
+            const grips = await pieces(id, 'circle');
+            check(`${label}: a handle per vertex`, grips.length === before.length, `${grips.length} for ${before.length} rows`);
+            const first = grips.find((h) => h.index === 0);
+            await pull(first, { x: first.x - 14, y: first.y - 10 });
+            const reshaped = await rows(id);
+            check(`${label}: dragging a vertex moves that row only`,
+                reshaped[0][u] !== before[0][u] && reshaped[0][v] !== before[0][v]
+                && reshaped.slice(1).every((d, i) => d[u] === before[i + 1][u] && d[v] === before[i + 1][v]),
+                `${JSON.stringify(before[0])} -> ${JSON.stringify(reshaped[0])}`);
+            const mid = centre(await pieces(id, 'circle'));
+            await pull(mid, { x: mid.x + 36, y: mid.y + 18 });
+            const moved = await rows(id);
+            const du = moved[0][u] - reshaped[0][u], dv = moved[0][v] - reshaped[0][v];
+            check(`${label}: dragging the inside moves every vertex together`,
+                moved.length === reshaped.length && du > 0 && dv < 0
+                && moved.every((d, i) => close(d[u] - reshaped[i][u], du, Math.abs(du) * 0.02) && close(d[v] - reshaped[i][v], dv, Math.abs(dv) * 0.02)),
+                `${du}, ${dv}`);
+            const frameOfChart = await chartIn(id).boundingBox();
+            const from = { x: frameOfChart.x + 30, y: frameOfChart.y + frameOfChart.height - 40 };
+            await pull(from, { x: from.x + 90, y: from.y - 30 });
+            const after = await rows(id);
+            if (drawsOutside) {
+                check(`${label}: a drag on open map draws a second region, a vertex every few pixels`,
+                    after.length >= moved.length + 6 && new Set(after.map((d) => d.area)).size === 2, `${moved.length} -> ${after.length} rows`);
+            } else {
+                check(`${label}: a drag outside the region changes nothing`, JSON.stringify(after) === JSON.stringify(moved));
+            }
+        };
+        await regionChecks('geo region', 'regions', ['lon', 'lat'], true);
+        await open('/marks/line', '#closed .chart svg');
+        await regionChecks('polygon', 'closed', ['x', 'y'], false);
+        }
+
         check('no page/console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
     } finally {
         await browser.close();

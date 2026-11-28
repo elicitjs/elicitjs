@@ -1,13 +1,14 @@
 // @ts-check
-// geo.js — geographic marks. Position goes through the chart's projection
-// (`scales.projection`), not x/y scales; style channels are ordinary. A basemap's
-// topology is a mark option; editable geometry lives in the dataset.
+// geo.js — geographic marks. `lon`/`lat` are a paired axis: a row places through
+// the chart's projection (`scales.projection`), and an edit inverts through the
+// paired scales the resolver builds from it. Style channels are ordinary. A
+// basemap's topology is a mark option; editable geometry lives in the dataset.
 //
 //   geoBasemap  — inert GeoJSON chrome (background)
 //   geoTile     — inert raster tiles (Web Mercator only)
 //   geoPoint    — lon/lat circles
-//   geoPolygon  — GeoJSON geometries from rows
-//   geoLine     — per-row vertex lists, or a trail across rows
+//   geoPolygon  — GeoJSON geometries from rows, or a closed trail across rows (editable)
+//   geoLine     — a trail across rows (editable), or a per-row vertex list (drawn only)
 //   geoText     — labels at lon/lat
 //   geoRect     — geographic box (west/south/east/north)
 
@@ -16,7 +17,7 @@ import { MARK_OPTIONS } from '../vocabulary.js';
 import { textNodeAt, TEXT_RAW_CHANNELS } from './text.js';
 import { resolveFormat } from '../format.js';
 import { warn } from '../core/dev.js';
-import { projectPoint, projectBounds } from '../core/projection.js';
+import { projectPoint, projectBounds, ringPolygon } from '../core/projection.js';
 import { tileCover, tileUrl } from '../core/tiles.js';
 
 /** Series key for an ungrouped mark (one implicit series). */
@@ -50,6 +51,43 @@ function projectionOf(scales) {
 function fieldOf(channels, name) {
     const spec = channels[name];
     return spec && spec.field != null ? spec.field : null;
+}
+
+/**
+ * A row's value on a geographic channel, in degrees: a column, a `{ datum }`
+ * constant or a `{ fn }` result. With no channel stated it reads the column of the
+ * channel's own name and says so.
+ * @param {Record<string, any>} channels
+ * @param {'lon' | 'lat'} name
+ * @param {any} d
+ * @param {number} i
+ * @param {any[]} data
+ * @param {string} mark the mark's keyword, for the messages
+ * @returns {any}
+ */
+function geoValue(channels, name, d, i, data, mark) {
+    const spec = channels[name];
+    if (!spec) {
+        if (d[name] != null) {
+            warn(
+                `${mark}:implicit:${name}`,
+                `${mark} places rows by "${name}" but declares no ${name} channel, so it reads the ` +
+                `column named "${name}". Say it: channels: { ${name}: { field: "${name}" } }. An edit ` +
+                `writes only the channels a mark declares.`
+            );
+        }
+        return d[name];
+    }
+    if (spec.datum !== undefined) return spec.datum;
+    if (spec.field == null && typeof spec.fn !== 'function' && spec.value !== undefined) {
+        warn(
+            `${mark}:value:${name}`,
+            `${mark}: channel "${name}" is { value: ${JSON.stringify(spec.value)} }. A \`{ value }\` is a pixel, ` +
+            `and a longitude or latitude has no pixel of its own: the pair goes through the projection ` +
+            `together. Read as degrees here. For a constant in degrees write { datum: ${JSON.stringify(spec.value)} }.`
+        );
+    }
+    return rawChannel(channels, name, d, undefined, i, data);
 }
 
 /**
@@ -238,8 +276,6 @@ export function geoPoint(options = {}) {
         ...markCommon(opts),
         type: 'geoPoint',
         channels,
-        // Coordinates are read raw (projected, never scaled).
-        rawChannels: ['lon', 'lat'],
         supportsGeo: true,
         lonKey,
         latKey,
@@ -258,9 +294,8 @@ export function geoPoint(options = {}) {
             const nodes = [];
             const geoDefaults = markDefaults(scales, 'geoPoint', { fill: themeOf(scales).ink });
             currentData.forEach((d, i) => {
-                // Read raw, so a field, `{ fn }`, `{ value }` or `{ datum }` all work.
-                const lon = rawChannel(channels, 'lon', d, d[lonKey], i, currentData);
-                const lat = rawChannel(channels, 'lat', d, d[latKey], i, currentData);
+                const lon = geoValue(channels, 'lon', d, i, currentData, 'geoPoint');
+                const lat = geoValue(channels, 'lat', d, i, currentData, 'geoPoint');
                 const pt = projectPoint(projection, lon, lat);
                 if (!pt) return;
                 const style = resolveStyle(scales, channels, d, geoDefaults, i, currentData);
@@ -280,13 +315,24 @@ export function geoPoint(options = {}) {
 }
 
 /**
- * Polygons / MultiPolygons from a geometry field on each row.
+ * A region on the map. Two forms, picked by the channels:
+ *
+ *   geometry   -> one region per row, from a GeoJSON Polygon / MultiPolygon cell.
+ *                 For regions you already have: drawn, and edited as whole rows.
+ *
+ *   lon / lat  -> one region across rows per `series`, a row per vertex: a geoLine
+ *                 with `closed: true`. `edit.geo.move` drags a vertex,
+ *                 `edit.geo.moveSeries` the whole region, `edit.geo.draw` adds one.
+ *
  * @param {any} [options]
  * @returns {import('../types').Mark}
  */
 export function geoPolygon(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'geoPolygon', allow: MARK_OPTIONS.geoPolygon });
-    const { channels = {} } = opts;
+    const { channels = {}, handles, handleSize, handleColor, showVertices } = opts;
+    if (channels.lon && channels.lat) {
+        return { ...geoLine({ ...options, handles, handleSize, handleColor, showVertices, closed: true }), type: 'geoPolygon' };
+    }
     const geomKey = fieldOf(channels, 'geometry') || 'geometry';
 
     return {
@@ -351,13 +397,15 @@ function orderRows(group, channels) {
 /**
  * A line over geographic positions. Two forms, picked by the channels:
  *
- *   coordinates / geometry  -> one line per row, from its vertex list ([[lon,lat], …])
- *                              or LineString geometry. Vertex handles carry
- *                              `channel: 'vertex'` + `vertexIndex` (edit.geo.dragVertex).
- *
  *   lon / lat               -> one trail across rows per `series`, ordered by the
- *                              `order` channel, else array order. Put draggable dots
- *                              on a sibling geoPoint.
+ *                              `order` channel, else array order. A vertex is a row,
+ *                              so `edit.geo.draw` adds rows and `edit.geo.move` drags
+ *                              one by its handle. `closed` joins the last vertex to
+ *                              the first and fills the region (see geoPolygon).
+ *
+ *   coordinates / geometry  -> one line per row, from its vertex list ([[lon,lat], …])
+ *                              or LineString geometry. For lines you already have:
+ *                              it is drawn, and its vertices are not edited.
  *
  * @param {any} [options]
  * @returns {import('../types').Mark}
@@ -370,6 +418,7 @@ export function geoLine(options = {}) {
         handles = true,
         handleSize,
         handleColor,
+        closed = false,
     } = opts;
     const coordsKey = fieldOf(channels, 'coordinates') || 'coordinates';
     const geomKey = fieldOf(channels, 'geometry') || null;
@@ -380,10 +429,9 @@ export function geoLine(options = {}) {
     const latKey = fieldOf(channels, 'lat') || 'lat';
     const seriesField = seriesFieldOf(channels);
     const connect = opts.connect || 'sequence';
-    // Per-row lines show their vertices; a trail's dots belong to a sibling geoPoint.
-    const showVertices = opts.showVertices != null ? opts.showVertices : !rowMode;
-    // Defaulted vertices are row handles (dropped where no edit reaches the row);
-    // explicit `showVertices: true` draws them as ink.
+    // A trail's vertices are row handles by default: dropped where no edit reaches
+    // the row. Explicit `showVertices: true` draws them as ink, on either form.
+    const showVertices = opts.showVertices != null ? opts.showVertices : rowMode;
     const vertexHandles = opts.showVertices == null;
 
     if (rowMode) {
@@ -392,7 +440,7 @@ export function geoLine(options = {}) {
             type: 'geoLine',
             channels,
             // Read raw (no scale), like `line`'s / `area`'s / `link`'s.
-            rawChannels: ['curve', 'series', 'order', 'lon', 'lat'],
+            rawChannels: ['curve', 'series', 'order'],
             supportsGeo: true,
             lonKey,
             latKey,
@@ -413,8 +461,8 @@ export function geoLine(options = {}) {
                 /** @type {{ d: any, i: number, x: number, y: number, lon: any, lat: any, series: any }[]} */
                 const placed = [];
                 currentData.forEach((d, i) => {
-                    const lon = rawChannel(channels, 'lon', d, d[lonKey], i, currentData);
-                    const lat = rawChannel(channels, 'lat', d, d[latKey], i, currentData);
+                    const lon = geoValue(channels, 'lon', d, i, currentData, 'geoLine');
+                    const lat = geoValue(channels, 'lat', d, i, currentData, 'geoLine');
                     const pt = projectPoint(projection, lon, lat);
                     if (!pt) return;
                     placed.push({ d, i, x: pt.x, y: pt.y, lon, lat, series: seriesField ? d[seriesField] : SINGLE });
@@ -450,8 +498,10 @@ export function geoLine(options = {}) {
                         );
                     }
                     // A geographic line (great circles, antimeridian clipping) via
-                    // d3-geo; `points` stay for the pick layer and the canvas.
-                    const geometry = { type: 'LineString', coordinates: pts.map((p) => [p.lon, p.lat]) };
+                    // d3-geo; `points` stay for the pick layer and the canvas. Closed,
+                    // it is a ring wound so d3-geo fills the region and not the globe.
+                    const lonLat = pts.map((p) => /** @type {[number, number]} */ ([p.lon, p.lat]));
+                    const geometry = closed ? ringPolygon(lonLat) : { type: 'LineString', coordinates: lonLat };
                     const pathD = projection.path(geometry);
                     nodes.push({
                         type: 'path',
@@ -459,9 +509,15 @@ export function geoLine(options = {}) {
                         points: pts.map((p) => /** @type {[number, number]} */ ([p.x, p.y])),
                         curve: seriesCurve,
                         ...style,
-                        // No pointerEvents: the engine silences an uneditable trail,
-                        // keeping a sibling geoPoint's dots grabbable.
-                        fill: 'none',
+                        // A closed trail fills: the author's fill, else a tint of its stroke.
+                        ...(closed
+                            ? { closed: true, polygon: true, ...(channels.fill ? {} : { fill: style.stroke, fillOpacity: 0.15 }) }
+                            : { fill: 'none' }),
+                        // Chrome: the handles take the presses, and a whole-line drag
+                        // finds the line from the pointer.
+                        pointerEvents: 'none',
+                        // Lets proximity tell which line this is.
+                        series: group[0].series,
                     });
                 }
 
@@ -537,7 +593,7 @@ export function geoLine(options = {}) {
                 }
 
                 if (showVertices && handleStyle.grabbable) {
-                    coords.forEach((c, vi) => {
+                    coords.forEach((c) => {
                         const pt = projectPoint(projection, c[0], c[1]);
                         if (!pt) return;
                         nodes.push({
@@ -550,9 +606,6 @@ export function geoLine(options = {}) {
                             strokeWidth: handleStyle.visible ? 1 : 0,
                             data: d,
                             index: i,
-                            channel: 'vertex',
-                            vertexIndex: vi,
-                            rowHandle: vertexHandles,
                         });
                     });
                 }
@@ -581,7 +634,7 @@ export function geoText(options = {}) {
         ...markCommon(opts),
         type: 'geoText',
         channels,
-        rawChannels: ['lon', 'lat', ...TEXT_RAW_CHANNELS],
+        rawChannels: TEXT_RAW_CHANNELS,
         supportsGeo: true,
         lonKey,
         latKey,
@@ -597,8 +650,8 @@ export function geoText(options = {}) {
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
             currentData.forEach((d, i) => {
-                const lon = rawChannel(channels, 'lon', d, d[lonKey], i, currentData);
-                const lat = rawChannel(channels, 'lat', d, d[latKey], i, currentData);
+                const lon = geoValue(channels, 'lon', d, i, currentData, 'geoText');
+                const lat = geoValue(channels, 'lat', d, i, currentData, 'geoText');
                 const pt = projectPoint(projection, lon, lat);
                 if (!pt) return;
                 nodes.push(textNodeAt(scales, channels, d, i, pt.x, pt.y, { format, data: currentData }));

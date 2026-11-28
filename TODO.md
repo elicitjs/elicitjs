@@ -9,95 +9,63 @@ MARK_CONTRACTS, LICENSE).
 
 ---
 
-## 1. `polygon` — a closed path
+## 1. `polygon` — a closed path (done 2026-11-28)
 
-**Add a closed variant of `path`, and a `polygon` preset over it.**
+`path` takes `closed: true`, and `polygon` is the preset over it, the way `donut`
+is over `arc`: one data model (a row per vertex, in array order), one more piece
+of geometry. On a map the same form is `geoLine({ closed: true })`, and a
+`geoPolygon` with `lon`/`lat` channels is that. The connector node still carries
+`points`, now with `closed` and `polygon`, so `edit/pick.js` measures the outline
+and tests the inside.
 
-*Still open (checked 2026-11-10): no `closed` option on `line`/`path`, no `polygon`
-export. `plot.shape` gained an outline `points` polygon and a point-in-polygon pick
-(`polygon: true`), which is the interior-hit piece this item needs — reuse it.*
+**Decided on the way.**
+- The inside is not a second handle on a row. `edit.line.moveSeries` (and its
+  preset `edit.geo.moveSeries`) is a plane edit: its driver finds the series under
+  the pointer and moves every row of it. A vertex press still goes to `move`.
+- A closed path with no `fill` takes a tint of its stroke.
+- Only `linear`, `catmullRom`, `basis` and `cardinal` close as curves. Another
+  curve warns and closes with straight sides.
 
-A polygon is currently only reachable through `geoPolygon`, which places its
-vertices through the chart's `projection`. There is no way to elicit a closed
-region in an ordinary cartesian chart — a lasso, a catchment, a hand-drawn area —
-even though `path` already draws the open version of exactly that geometry
-(`src/examples`' spatial-belief lasso is a `path` that visually wants closing).
-
-**Shape of the change: an OPTION, with a preset name over it.** The repo's own
-discriminator (CLAUDE.md, "Adding a new mark") is the DATA MODEL, not the visual:
-
-> A new mark when the data model changes; an option when only the geometry does.
-
-A closed polyline has the *same* data model as `path` — one row per vertex,
-ordered by creation, both axes free. Only the geometry changes (the last vertex
-joins the first, and the interior becomes fillable). So:
-
-```js
-path({ closed: true })      // the mechanism
-polygon({ … })              // the preset, = path({ closed: true })
-```
-
-This is the precedent `pie` and `donut` already set over `arc`: a preset that fixes
-one option and earns its own name because the thing it makes is worth naming. It
-also keeps the JSON grammar honest — `polygon` is one keyword with one meaning,
-rather than a second mark whose `build` duplicates `path`'s.
-
-**Work:**
-- `plot/line.js` — `closed` option on `buildLine`; join the last point to the
-  first when set. Add it to the `allow` list.
-- The connector node is already a `path` with `points`, so closing is a geometry
-  change in one place. Keep emitting `points` (not `d`): a polyline is the only
-  geometry `edit/pick.js` can measure, and it keeps the shape canvas-drawable.
-- `fill` becomes meaningful — today `line`/`path` force `fill: 'none'` on the
-  connector. A closed path should let the fill channel through.
-- Export `polygon` from `plot/index.js`; declare it in `src/index.d.ts`; add a row
-  to `MARK_CONTRACTS.md`.
-- Docs: `/marks/line` gains a closed example; consider a `/marks/polygon` section.
-
-**Check the hit path.** `distanceToMark`'s `'path'` case measures the min distance
-over consecutive segments, so a closed path is picked on its OUTLINE. Decide
-whether a filled polygon should also be grabbable in its INTERIOR — `hitTest`'s
-`containsPoint` would need a point-in-polygon test, the same way `mark.sector`
-handles a filled slice today. If yes, that is the one genuinely new piece of
-geometry in this item.
+**Still open:**
+- `moveSeries` clamps each vertex to the domain on its own, so a region released
+  past the edge is squashed there.
+- A closed path has no single row, so `cycle`, `select` and `remove` act on a
+  vertex. There is no "remove this region" on the inside (`line.removeSeries`
+  takes a vertex press).
 
 ---
 
-## 2. Geo: keep it a separate family (decided), but close two real gaps
+## 2. Geo: a coordinate family (done 2026-11-28)
 
-**Decision: `geo*` stays its own mark family with its own edits.** This reverses
-the earlier plan to make the projection a scale and fold `edit.geo.move` /
-`edit.geo.create` into the universal `move` / `create`.
+**Decision: `lon`/`lat` are a paired axis, and `edit.geo.*` stays as presets.** The
+geo marks and the geo scope keep their names. What went is the second write path.
 
-**Why.** A geographic mark is a separate mark everywhere else in this design
-space — Vega-Lite has `geoshape`, Observable Plot has `geo` — and readers arrive
-expecting that. More importantly it is honest about the data model: a geo mark is
-positioned by a PROJECTION, which is a 2-D map (lon, lat) → (x, y), not two
-independent 1-D scales. Presenting it as "just channels" would hide a real
-difference rather than remove one.
+**Why the earlier "separate family" decision was revised.** It said to revisit only
+for a concrete capability. One arrived: driving a map edit from outside the chart
+(`control(name, i).set({ lon, lat })`, and an agent after it). With `channels: null`
+on every geo edit there was nothing for `control` to encode, `chart.edits()`
+reported no columns, and the column guard never ran.
 
-Under that reading, `edit.geo.*` is not a duplicate namespace at all — it is the
-same "scope goes in the name" rule that already gives `edit.line.*`, `edit.stack.*`
-and `edit.waffle.*` their families. `edit.geo.move` sits beside `edit.line.draw`
-quite legitimately.
+**What it is now.**
+- A projection still maps (lon, lat) → (x, y) as one step, so the two are not
+  independent 1-D scales. They are a pair: `createPairedScale` (`core/scales.js`)
+  gives each the usual flags plus `paired`, `encode` takes the partner's value and
+  a gesture inverts off the whole pointer (`invertChannel`). Polar already works
+  this way about a centre.
+- `edit.geo.move`, `create`, `draw` and `brush` are `move`, `create`, `line.draw` and
+  `brushRect` with the geographic channels named. The precedent is `edit.line.sweep`,
+  a `move` with `pick: 'sweep'`. The scope stays because a universal edit names
+  cartesian channels by default.
+- An editable map line is a row per vertex, as every cartesian line is.
+  `geo.dragVertex` and `geo.removeVertex` are gone: they were `geo.move` and `remove`
+  on that row. The `coordinates` cell form draws a line you already have.
+- Both old gaps are closed: an undeclared `lon`/`lat` warns (the fallback stays),
+  and every geo edit resolves its channels.
 
-**What is still worth fixing** (much smaller than the scale refactor) — *both still
-open as of 2026-11-10*:
-
-1. **The implicit `lon`/`lat` read.** `geoPoint.build` does
-   `const lon = channels.lon ? d[lonKey] : d.lon` — reading a column the spec never
-   named. (Now spelled `fieldOf(channels, 'lon') || 'lon'` + `rawChannel`, in
-   `geoPoint`, `geoLine` and `geoPolygon` alike; still silent.) That is exactly the antipattern `categoryOf` warns about for every other
-   mark ("a mark places rows on the x axis but declares no x channel…"). Give the
-   geo marks the same diagnostic: warn once, keep the fallback. `src/plot/geo.js`.
-2. **`channels: null` on the geo edits.** It skips `resolveChannels` entirely, so
-   the "an edit writes to a COLUMN" guard never runs on them. A geo edit should
-   still resolve its lon/lat channels and drop any that aren't fields, so a geo
-   chart can't grow a column literally named `undefined`.
-
-Neither needs the paired-scale machinery. If the projection-as-scale idea comes
-back later, it should be motivated by a concrete capability (e.g. wanting `select`
-and `remove` to work on geo marks unchanged), not by symmetry alone.
+**Still open:**
+- `geo.createRect` has no cartesian counterpart (a click that mints a centred box).
+- Relative `move` on `lon`/`lat` warns and does nothing.
+- Axes or a graticule over `lon`/`lat`.
 
 ---
 
@@ -228,3 +196,12 @@ hittable still agree, and one shared WebGL context (`renderers/canvas/gl.js`).
 one or two built-in interaction looks; an example on `/looks` and `/effects`; a
 `verify:browser` check (press a bar: the pixels round it change, and settle after
 release).
+
+---
+
+## 7. Agent interfaces — proposal saved, not started
+
+*Written 2026-11-28.* How an agent in a chat host shows an ElicitJS chart, reads the
+answer and edits the live chart: the MCP Apps findings, the use cases, what the library
+needs (actor on changes, `ds.apply`, an actor-aware lock) and a roadmap. It lives in
+`../elicitjs-mcp/PROPOSAL.md`.

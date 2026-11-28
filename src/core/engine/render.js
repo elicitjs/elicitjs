@@ -1,7 +1,6 @@
 // @ts-check
 import { SceneGraph, paintOrder } from '../scene.js';
 import { resolveScales } from '../resolve.js';
-import { createProjection } from '../projection.js';
 import { parsePath, flatten } from '../../plot/shapes.js';
 import { isNodeLocked } from '../lock.js';
 import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../edit/route.js';
@@ -211,10 +210,8 @@ export function createRender(chart, deps) {
     const resolvePass = () => {
         chart.scales = resolveScales(features, chart.tables, liveSpec, dims);
         // Reserved non-Scale keys on the scale map, shared by build() and edit ctx:
-        // projection, theme, selection (first selected primary row, or null),
-        // selectionAll (every selected row per table), and schema.
-        const projection = createProjection(liveSpec.projection, dims);
-        if (projection) /** @type {any} */ (chart.scales).projection = projection;
+        // projection (set by resolveScales), theme, selection (first selected
+        // primary row, or null), selectionAll (every selected row per table), and schema.
         /** @type {any} */ (chart.scales).theme = theme;
         /** @type {any} */ (chart.scales).selection = selectionPrimary();
         /** @type {any} */ (chart.scales).selectionAll = selectionList;

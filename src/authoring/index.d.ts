@@ -923,9 +923,11 @@ export const EDIT_OPTIONS: Record<string, string[]>;
  *  @type {Record<string, string[]>} */
 export const CONSTRAINT_OPTIONS: Record<string, string[]>;
 /** Spatial layout processes (`spec.layout`): what every layout reads, then each one's own.
+ *  `where` picks the rows a layout acts on; `table` is ignored by a scoped layout.
  *  @type {string[]} */
 export const LAYOUT_UNIVERSAL_OPTIONS: string[];
-/** @type {Record<string, string[]>} */
+/** Keyed by type: a scoped layout's type is its dotted path (`network.layered`).
+ *  @type {Record<string, string[]>} */
 export const LAYOUT_OPTIONS: Record<string, string[]>;
 /** Looks (`spec.looks`, experimental): what every look reads, then each one's own.
  *  @type {string[]} */
@@ -1044,7 +1046,7 @@ export function nextCategory(data: any[], field: string | null | undefined, doma
  * Mint one new datum, the core every creator builds on. Layers, later wins:
  *   1. `schemaDefaults(ctx.schema)` — every declared field at its default.
  *   2. `defaults` — the creator's non-positional seed and any extent a rect needs.
- *   3. `seed` — values already resolved (geo lon/lat, a series key). Counts as placed.
+ *   3. `seed` — values already resolved (a box's four sides, a series key). Counts as placed.
  *   4. the inverted pointer, per positional channel.
  *   5. the identity key, when the table declares one (`nextCategory` placeholder).
  * Returns undefined when nothing could be placed, or when a closed key vocabulary
@@ -1354,13 +1356,15 @@ export function registerIcon(name: string, path: string): void;
 /**
  * Author a spatial layout process (`layout.custom`). Runs after the built-in
  * passes against `{ rows, tables, tree, nodeBox, extentOf, scales, width, height,
- * locked, anchors, yields, preview, shift, shiftTree, write }`.
+ * locked, anchors, yields, preview, shift, shiftTree, write }`. With `where`, it
+ * changes only the rows `where` picks.
  * @param {(ctx: import('../types.js').LayoutContext) => any} fn
- * @param {{ table?: string }} [options]
+ * @param {{ table?: string, where?: (d: any, i: number, rows: any[]) => boolean }} [options]
  * @returns {import('../types.js').LayoutSpec}
  */
 export function defineLayout(fn: (ctx: import("../types.js").LayoutContext) => any, options?: {
     table?: string;
+    where?: (d: any, i: number, rows: any[]) => boolean;
 }): import("../types.js").LayoutSpec;
 // ── from src/widgets/theme.js ───────────────────────────────────────────────
 /** The default widget tokens: `DEFAULT_THEME.widget`. */

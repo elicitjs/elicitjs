@@ -56,6 +56,11 @@ export function distanceToMark(mark, px, py) {
             const d = segDist(p.x, p.y, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
             if (d < best) best = d;
         }
+        // A closed path has one more side, from its last point back to its first.
+        if (mark.closed && pts.length > 2) {
+            const a = pts[pts.length - 1], b = pts[0];
+            best = Math.min(best, segDist(p.x, p.y, a[0], a[1], b[0], b[1]));
+        }
         return best;
     }
     return Infinity;

@@ -2,7 +2,7 @@
 // shared.js — the kit every edit factory builds on: the descriptor normalizer
 // (makeEdit) plus datum, series and inversion helpers.
 
-import { visualForChannel, axisOf } from '../core/encoding.js';
+import { visualForChannel, axisOf, screenAxisOf } from '../core/encoding.js';
 import { rangeExtent } from '../core/scales.js';
 import { schemaDefaults } from '../core/schema.js';
 import { warn } from '../core/dev.js';
@@ -224,7 +224,7 @@ export { schemaDefaults };
  * Mint one new datum, the core every creator builds on. Layers, later wins:
  *   1. `schemaDefaults(ctx.schema)` — every declared field at its default.
  *   2. `defaults` — the creator's non-positional seed and any extent a rect needs.
- *   3. `seed` — values already resolved (geo lon/lat, a series key). Counts as placed.
+ *   3. `seed` — values already resolved (a box's four sides, a series key). Counts as placed.
  *   4. the inverted pointer, per positional channel.
  *   5. the identity key, when the table declares one (`nextCategory` placeholder).
  * Returns undefined when nothing could be placed, or when a closed key vocabulary
@@ -402,9 +402,39 @@ export function discreteDomain(ch, schema) {
  */
 export function invertChannel(ch, pointer, center = null) {
     if (!ch || !ch.scale || !ch.scale.invertible) return undefined;
+    // A paired scale (lon, lat) reads its value off the whole pointer.
+    if (ch.scale.paired && ch.scale.invertPointer) return ch.scale.invertPointer(pointer);
     const visual = visualForChannel(ch.name, pointer, center);
     if (visual === undefined) return undefined;
     return ch.scale.invertValue(visual);
+}
+
+/**
+ * Where a row sits on screen for a set of positional channels: each one's pixel
+ * along its screen axis. A paired channel (lon, lat) is placed with its partner
+ * among `channels`. Null when a channel cannot be placed; an axis no channel
+ * covers is 0.
+ * @param {import('../types').ResolvedChannel[]} channels
+ * @param {any} row
+ * @returns {{ x: number, y: number } | null}
+ */
+export function rowPixel(channels, row) {
+    const at = { x: 0, y: 0 };
+    for (const ch of channels) {
+        const axis = screenAxisOf(ch.name);
+        if (!axis || !ch.scale || !row) continue;
+        const scale = /** @type {any} */ (ch.scale);
+        let px;
+        if (scale.paired) {
+            const other = channels.find((o) => axisOf(o.name) === scale.paired);
+            px = other ? scale.encode(row[ch.field], undefined, row[other.field]) : undefined;
+        } else {
+            px = scale.encode(row[ch.field]);
+        }
+        if (typeof px !== 'number' || Number.isNaN(px)) return null;
+        at[axis] = px;
+    }
+    return at;
 }
 
 /**

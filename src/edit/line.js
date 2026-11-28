@@ -5,10 +5,12 @@
 //   draw         — author a line by dragging, or reshape one near the press
 //   sweep        — repaint each point the pointer crosses (drag)
 //   removeSeries — delete a whole line (click)
+//   moveSeries   — drag a whole line or closed region (drag)
 
 import { warn } from '../core/dev.js';
-import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum } from './shared.js';
+import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, rowPixel, andWhen, claimPick } from './shared.js';
 import { nearestSeries, nearestMark, nearestMarkOnAxis, resolveThreshold } from './pick.js';
+import { SERIES_GRAB } from './drivers/moveSeries.js';
 import { resolveSamples } from '../core/samples.js';
 import { move } from './basic.js';
 
@@ -271,6 +273,60 @@ export function removeSeries(options = {}) {
             if (!sField) return ctx.data.filter((_, i) => i !== ctx.index);
             const key = seriesKeyOf(ctx.datum[sField]);
             return ctx.data.filter((d) => seriesKeyOf(d[sField]) !== key);
+        }
+    });
+}
+
+/**
+ * moveSeries — drag a whole line, or a closed region by its inside: every row of
+ * the series moves by the pointer's travel since the press. Each vertex is placed
+ * through its channels, so a declared domain still limits it. A press away from
+ * any line is left to the mark's other edits.
+ *   channels  : the positional channels moved (default x and y).
+ *   threshold : how near an open line counts as on it, in px (default 6).
+ * @param {import('../types').EditOptions} [options]
+ * @returns {import('../types').Edit}
+ */
+export function moveSeries(options = {}) {
+    const rest = claimPick(options, 'line.moveSeries', 'moveSeries');
+    const threshold = rest.threshold != null ? rest.threshold : SERIES_GRAB;
+    return makeEdit({
+        type: 'line.moveSeries',
+        gesture: 'drag',
+        inverts: true,
+        channels: ['x', 'y'],
+        scope: 'line',
+        ...rest,
+        threshold,
+        pick: 'moveSeries',
+        // Only where there is a line to grab, so a draw or a create beside it still fires.
+        when: andWhen(
+            (/** @type {import('../types').EditContext} */ ctx) =>
+                nearestSeries(ctx.marks || [], ctx.pointer.x, ctx.pointer.y, threshold) != null,
+            options.when,
+        ),
+        apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            const lock = ctx.session && /** @type {any} */ (ctx.session).moveSeries;
+            if (!lock) return undefined; // the driver sets it at dragstart
+            const dx = ctx.pointer.x - lock.grab.x;
+            const dy = ctx.pointer.y - lock.grab.y;
+            const data = ctx.data.slice();
+            let moved = false;
+            for (const [i, start] of lock.rows) {
+                if (!data[i] || (ctx.locked && ctx.locked(data[i], i))) continue;
+                // From where the row stood at the press, so a drag back restores it.
+                const at = rowPixel(ctx.channels, start);
+                if (!at) continue;
+                const pointer = { x: at.x + dx, y: at.y + dy };
+                const next = { ...data[i] };
+                for (const ch of ctx.channels) {
+                    const v = invertChannel(ch, pointer);
+                    if (v !== undefined) next[ch.field] = v;
+                }
+                data[i] = next;
+                moved = true;
+            }
+            return moved ? data : undefined;
         }
     });
 }

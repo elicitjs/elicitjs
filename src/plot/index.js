@@ -26,7 +26,7 @@ export { dotStack, dotStackX, dotStackY } from './dotStack.js';
 // ── Connected sequences ─────────────────────────────────────────────────────
 // `line` reads a value against a domain axis; `path` connects points in creation
 // order with both axes free (a lasso, a trace, a connected scatter).
-export { line, lineY, lineX, path } from './line.js';
+export { line, lineY, lineX, path, polygon } from './line.js';
 export { area, areaY, areaX } from './area.js';
 export { curve, curveX, curveY } from './curve.js';
 

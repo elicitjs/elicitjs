@@ -264,6 +264,20 @@ export function projectPoint(projection, lon, lat) {
 }
 
 /**
+ * A closed ring of `[lon, lat]` vertices as a GeoJSON Polygon. d3-geo reads a ring
+ * wound the other way as everything but the region, so a ring covering more than
+ * half the globe is reversed: a drawn region means the smaller side.
+ * @param {[number, number][]} coords the vertices, first not repeated
+ * @returns {{ type: 'Polygon', coordinates: [number, number][][] }}
+ */
+export function ringPolygon(coords) {
+    const ring = coords.length ? [...coords, coords[0]] : [];
+    const polygon = { type: /** @type {'Polygon'} */ ('Polygon'), coordinates: [ring] };
+    if (ring.length > 3 && d3.geoArea(/** @type {any} */ (polygon)) > 2 * Math.PI) polygon.coordinates = [ring.slice().reverse()];
+    return polygon;
+}
+
+/**
  * Invert a plot-pixel pointer to lon/lat. Returns null outside the projection.
  * @param {ProjectionContext | null | undefined} projection
  * @param {{ x: number, y: number }} pointer

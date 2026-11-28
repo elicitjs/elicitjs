@@ -210,8 +210,13 @@ export function createView(chart, deps) {
             channel,
             field: field != null ? field : null,
             table: feature ? feature.table : null,
-            encode: s ? (/** @type {any} */ v) => s.encode(v) : null,
-            invert: invertible ? (/** @type {number} */ px) => s.invertValue(px) : null,
+            // A paired scale (lon, lat) places with its partner's value and reads
+            // its own value off a whole point.
+            encode: s ? (/** @type {any} */ v, /** @type {any} */ partner) => s.encode(v, undefined, partner) : null,
+            invert: invertible
+                ? (/** @type {any} */ px) => (s.paired ? s.invertPointer(px) : s.invertValue(px))
+                : null,
+            paired: s && s.paired ? s.paired : null,
             domain: (s && typeof s.domain === 'function' ? [...s.domain()] : null)
                 || (fieldSpec && fieldSpec.domain ? [...fieldSpec.domain] : null),
             range: s && typeof s.range === 'function' ? [...s.range()] : null,

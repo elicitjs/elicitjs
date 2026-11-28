@@ -269,8 +269,16 @@ export interface CustomScaleProperties {
   // diverging). Not invertible — a colour can't be driven backwards — but its domain
   // is an interval, which is what a legend reads to draw a gradient with ticks.
   ramp?: boolean;
-  encode: (value: any, fallback?: any) => any;
+  // `partner` is the other value of a paired scale's row (see `paired`).
+  encode: (value: any, fallback?: any, partner?: any) => any;
   invertValue: (pixel: number) => any;
+  // A PAIRED scale places only together with its partner axis: longitude and
+  // latitude go through the projection as one step, so neither has a pixel of its
+  // own. Names the partner axis ('lat' on the lon scale). `encode` then needs the
+  // partner's value, `invertValue` answers nothing, and `invertPointer` reads this
+  // axis's value off a whole pointer.
+  paired?: 'lon' | 'lat';
+  invertPointer?: (pointer: { x: number; y: number }) => any;
   domain?: () => any[];
   // The schema fields unioned onto this axis, in first-seen order (stamped by
   // resolveScales). Metadata for an editable axis: a domain edit writes each of
@@ -363,8 +371,9 @@ export interface EditContext {
   // locked series, an axis drag's handle snapshot. Read (and, for pointer
   // tracking, mutated) across a single press-drag. Set by the edit's driver.
   session?: Session | null;
-  // Chart geographic projection when `ChartSpec.projection` is set. Geo edits
-  // invert the pointer through the same object geo marks use for apply/path.
+  // Chart geographic projection when `ChartSpec.projection` is set. The paired
+  // lon/lat scales in `channels` go through the same object geo marks draw with;
+  // an edit inverts through those, not through this.
   projection?: ProjectionContext | null;
   // The primary selected datum index (transient pipeline state — ui.selection),
   // or null. So an edit's apply/when can read or target the selection: edit.select
@@ -482,7 +491,7 @@ export interface Edit {
   gesture: string;
   channels: string[] | null;
   when: ((ctx: EditContext) => boolean) | null;
-  pick: 'direct' | 'nearest' | 'plane' | 'sweep' | 'draw' | 'brush' | 'brushRect' | 'geoBrush'
+  pick: 'direct' | 'nearest' | 'plane' | 'sweep' | 'draw' | 'brush' | 'brushRect' | 'moveSeries'
     | 'probe' | 'axisDrag' | 'slide' | 'pan' | (string & {});
   // null = universal (any mark). Otherwise the mark FAMILY this edit needs, which
   // is also where it lives in the API (the scope shows in the name: edit.line.*,
@@ -2157,9 +2166,11 @@ export interface FeatureNode {
   geoRings?: [number, number][][];
   // The row behind each vertex of a path (line, area), so a pointer read names the nearest row.
   pointRows?: number[];
-  // A filled path whose `points` is its outline polygon (a shape mark): the pick
-  // layer tests containment, and `cx`/`cy` is its centre.
+  // A filled path whose `points` is its outline polygon (a shape mark, a closed
+  // path): the pick layer tests containment, and `cx`/`cy` is its centre.
   polygon?: boolean;
+  // A path over `points` that joins its last point to its first.
+  closed?: boolean;
   // How a `shape`'s path was made from its centre: the unit outline, the radius
   // and the angle. With it the engine can draw the shape somewhere else, which is
   // what lets a mark with `motion: true` ease a path.
@@ -2196,8 +2207,6 @@ export interface Session {
   // draw driver: a fresh freehand stroke CONTINUES the last unlocked line rather
   // than starting one; the edit resolves the key on its first tick.
   drawContinue?: boolean | null;
-  // geo draw: index of the row whose coordinates list is being authored this stroke.
-  drawIndex?: number | null;
   lastDomain?: any;
   lastX?: number | null;
   lastY?: number | null;
@@ -2213,12 +2222,11 @@ export interface Session {
   // brushRect driver: the field(s) an edge/corner grab locked (1 for an edge,
   // 2 for a corner). The 2-D sibling of `field`.
   fields?: string[] | null;
-  // geoBrush driver: which geographic edge(s) the grab locked, plus the anchor it
-  // latched at dragstart — the pointer's lon/lat and the box as it stood then, so
-  // a body move translates by the geographic delta instead of recentering.
-  edges?: string[] | null;
-  grab?: { lon: number; lat: number } | null;
-  box0?: { west: number; south: number; east: number; north: number } | null;
+  // brushRect driver: where the grab took hold (plot px) and the row as it stood
+  // then, so a body drag of a box on a paired axis (a geoRect) moves it by the
+  // pointer's travel instead of recentring it.
+  grab?: { x: number; y: number } | null;
+  start?: Record<string, any> | null;
   // axisDrag driver: the dragstart-locked handle for an editable numeric axis —
   // which end is grabbed, the axis it runs along, the opposite (anchored) end's
   // pixel + value, the grabbed end's starting pixel + value, and (grow mode) the
@@ -2247,6 +2255,9 @@ export interface Session {
   // edit owns both axes of one datum, and a field sits on exactly one of them —
   // and `startPx` is the grab pixel on that field's own axis (axisOf the channel).
   move?: { index: number, anchors: Record<string, { startPx: number, startValue: any }> } | null;
+  // moveSeries driver: the series grabbed, where the grab took hold (plot px) and
+  // that series' rows as they stood, each with its index.
+  moveSeries?: { series: any, grab: { x: number, y: number }, rows: [number, any][] } | null;
   // connect driver (edit.network.connect / rewire): the row the drag began on, the
   // port side it began at (null on a body), the press point — a release back on the
   // starting node is a loop only once the pointer has left it — and the drop keys
@@ -3335,10 +3346,15 @@ export interface ChartScale {
   // The column the channel reads, and its table.
   field: string | null;
   table: string | null;
-  // Data value -> visual value (a pixel, a colour). null for a raw channel.
-  encode: ((value: any) => any) | null;
-  // Pixel -> data value. null unless `invertible`.
-  invert: ((pixel: number) => any) | null;
+  // Data value -> visual value (a pixel, a colour). null for a raw channel. A
+  // paired scale needs the row's value on its partner axis as `partner`.
+  encode: ((value: any, partner?: any) => any) | null;
+  // Pixel -> data value. null unless `invertible`. A paired scale takes the whole
+  // point, in inner pixels.
+  invert: ((pixel: number | Point) => any) | null;
+  // The axis this scale places with: 'lat' for a longitude, 'lon' for a latitude,
+  // which go through the projection together. null for a scale that places alone.
+  paired: 'lon' | 'lat' | null;
   // The value set (discrete) or [min, max] (continuous), and what it maps onto.
   domain: any[] | null;
   range: any[] | null;
@@ -3497,13 +3513,20 @@ export interface GeoTileOptions extends MarkOptions {
   attributionSize?: number;
 }
 export type GeoPointOptions = MarkOptions;
-export type GeoPolygonOptions = MarkOptions;
+/** With `lon`/`lat` channels a geoPolygon is a closed geoLine, a row per vertex,
+ *  and takes its vertex options. With a `geometry` channel it draws GeoJSON. */
+export interface GeoPolygonOptions extends MarkOptions, HandleOptions {
+  /** Draw a dot at each vertex (default: a handle where an edit reaches the row). */
+  showVertices?: boolean;
+}
 export type GeoRectOptions = MarkOptions;
 export interface GeoLineOptions extends MarkOptions, HandleOptions {
   curve?: string;
   connect?: 'domain' | 'sequence';
-  /** Draw a handle at each vertex (default: on for per-row coordinate lists). */
+  /** Draw a dot at each vertex (default: a handle where an edit reaches the row). */
   showVertices?: boolean;
+  /** `lon`/`lat` form only: join the last vertex to the first and fill the region. */
+  closed?: boolean;
 }
 export interface GeoTextOptions extends MarkOptions {
   format?: Format;
@@ -3512,6 +3535,8 @@ export interface LineOptions extends MarkOptions, HandleOptions {
   orientation?: Orientation;
   curve?: string;
   connect?: 'domain' | 'sequence';
+  /** Join each line's last point to its first, and fill the region inside. */
+  closed?: boolean;
 }
 export interface NeedleOptions extends MarkOptions, HandleOptions {
   /** Needle length in px (else the `size` channel). */
@@ -3632,10 +3657,6 @@ export interface StackCutOptions extends EditOptions {
   defaults?: Record<string, any>;
   /** The minted category's label, when the domain is `open`. */
   label?: string | ((n: number) => string);
-}
-export interface GeoRemoveVertexOptions extends EditOptions {
-  /** Refuse to drop below this many vertices. */
-  min?: number;
 }
 export interface GeoDrawOptions extends CreateOptions {
   /** Freehand pointer-sampling distance in px. */
