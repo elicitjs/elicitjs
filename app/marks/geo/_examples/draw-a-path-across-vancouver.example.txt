@@ -4,16 +4,21 @@ const chart = Elicit({
   projection: { type: "mercator", domain: vancouver, inset: 6 },
   data: [],
   schema: {
-    coordinates: { type: "categorical" },
+    route: { type: "categorical" },  // the series key: one per stroke
+    lon: { type: "quantitative", domain: [-123.27, -123.02] },
+    lat: { type: "quantitative", domain: [49.20, 49.32] },
   },
   marks: [
     geoBasemap({ geojson: vancouver, fill: "#EDF7F8", stroke: "#46596B", strokeWidth: 0.8 }),
     geoLine({
       stroke: "#EE7B5E", strokeWidth: 2.5, showVertices: true, handleSize: 4,
       channels: {
-        coordinates: { field: "coordinates", scale: null },
+        series: { field: "route" },
+        lon: { field: "lon" },
+        lat: { field: "lat" },
       },
-      edits: [edit.geo.draw()],
+      // Press a vertex to move it; drag anywhere else to draw.
+      edits: [edit.geo.draw(), edit.geo.move()],
     }),
   ],
 });

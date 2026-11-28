@@ -362,7 +362,7 @@ export const api: ApiEntry[] = [
         default: "sweep · existence",
         desc: (
           <>
-            <code className="inline">anchor</code>, <code className="inline">newSeries</code>, <code className="inline">draw</code>, <code className="inline">sweep</code>, <code className="inline">removeSeries</code> — author and reshape connected paths. Needs a series-grouping mark.
+            <code className="inline">anchor</code>, <code className="inline">newSeries</code>, <code className="inline">draw</code>, <code className="inline">sweep</code>, <code className="inline">removeSeries</code>, <code className="inline">moveSeries</code> — author, reshape and move connected paths. Needs a series-grouping mark.
           </>
         ),
       },
@@ -416,7 +416,7 @@ export const api: ApiEntry[] = [
         default: "geo",
         desc: (
           <>
-            <code className="inline">move</code>, <code className="inline">create</code>, <code className="inline">draw</code>, <code className="inline">dragVertex</code>, <code className="inline">removeVertex</code>, <code className="inline">brush</code>, <code className="inline">createRect</code> — placed through the chart&rsquo;s projection rather than through x/y scales.
+            <code className="inline">move</code>, <code className="inline">create</code>, <code className="inline">draw</code>, <code className="inline">moveSeries</code>, <code className="inline">brush</code>, <code className="inline">createRect</code> — the universal edits on a map&rsquo;s <code className="inline">lon</code>/<code className="inline">lat</code> channels, placed through the chart&rsquo;s projection.
           </>
         ),
       },

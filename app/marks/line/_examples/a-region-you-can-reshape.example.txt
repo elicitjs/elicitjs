@@ -1,0 +1,27 @@
+const chart = Elicit({
+  width: 420, height: 300,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  // One row per vertex, joined in row order.
+  data: [
+    { x: 25, y: 30 }, { x: 70, y: 22 }, { x: 82, y: 62 },
+    { x: 48, y: 80 }, { x: 18, y: 60 },
+  ],
+  schema: {
+    x: { type: "quantitative", domain: [0, 100] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  marks: [
+    polygon({
+      stroke: "#50AEB7", strokeWidth: 2,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+      },
+      edits: [
+        move({ channels: ["x", "y"] }),  // a vertex, by its handle
+        edit.line.moveSeries(),          // the whole region, by its inside
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

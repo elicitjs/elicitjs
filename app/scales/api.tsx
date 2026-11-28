@@ -195,7 +195,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A scale carries what it can <b>do</b> — <code className="inline">kind</code> (<code className="inline">band</code> | <code className="inline">point</code> | <code className="inline">continuous</code> | <code className="inline">discrete</code>) and <code className="inline">invertible</code> — sniffed from the scale object itself. Marks and edits branch on that, never on a type name, which is why an adopted d3 scale drags exactly like a built-in one.
+        A scale carries what it can <b>do</b> — <code className="inline">kind</code> (<code className="inline">band</code> | <code className="inline">point</code> | <code className="inline">continuous</code> | <code className="inline">discrete</code>) and <code className="inline">invertible</code> — sniffed from the scale object itself. Marks and edits branch on that, never on a type name, which is why an adopted d3 scale drags exactly like a built-in one. On a map, <code className="inline">lon</code> and <code className="inline">lat</code> are <code className="inline">paired</code>: the projection places them together, so <code className="inline">chart.scale('lon')</code> encodes a longitude with its latitude and inverts a whole point.
       </>
     ),
   },

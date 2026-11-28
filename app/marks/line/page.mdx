@@ -10,6 +10,7 @@ import sweepToDrawTheCurve from './_examples/sweep-to-draw-the-curve.example.txt
 import aCleanLineStillSweepable from './_examples/a-clean-line-still-sweepable.example.txt';
 import twoSeriesSweptIndependently from './_examples/two-series-swept-independently.example.txt';
 import a2dPathYouCanReshape from './_examples/a-2d-path-you-can-reshape.example.txt';
+import aRegionYouCanReshape from './_examples/a-region-you-can-reshape.example.txt';
 import doubleClickToSeedThenSweep from './_examples/double-click-to-seed-then-sweep.example.txt';
 import drawThenReshape from './_examples/draw-then-reshape.example.txt';
 import aGapWhereAValueIsMissing from './_examples/a-gap-where-a-value-is-missing.example.txt';
@@ -135,6 +136,23 @@ With `connect: "sequence"`, points connect in row order instead of domain order,
   try={(
     <>
       <b>Drag</b> a point anywhere, or <b>click</b> empty space to add the next anchor.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="closed" title="Closed regions (polygon)">
+
+`closed: true` joins a path's last point to its first and fills the inside. `polygon` is `path` with `closed: true`. Each vertex is a row, so `move` drags one by its handle and `remove` deletes one. `edit.line.moveSeries()` drags the whole region by its inside, and moves an open line when you press on it. The fill is the `fill` you give, or a tint of the stroke. The `linear`, `catmullRom`, `basis` and `cardinal` curves close; any other is drawn with straight sides.
+
+<Example
+  code={aRegionYouCanReshape}
+  title="A region you can reshape"
+  blurb="Five rows, one per vertex. The region stays inside the schema's x and y domains."
+  try={(
+    <>
+      <b>Drag</b> a vertex to reshape · <b>drag</b> the inside to move the region.
     </>
   )}
 />

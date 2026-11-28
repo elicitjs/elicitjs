@@ -155,9 +155,10 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       "geoPoint({ channels: { lon, lat, size, fill }, edits }) → Feature",
-      "geoPolygon({ channels: { geometry, fill } }) → Feature",
-      "geoLine({ channels: { coordinates }, curve, showVertices }) → Feature  // one line per row",
-      "geoLine({ channels: { lon, lat, series, order }, connect }) → Feature  // one path across rows",
+      "geoPolygon({ channels: { geometry, fill } }) → Feature  // one region per row, drawn from GeoJSON",
+      "geoPolygon({ channels: { lon, lat, series }, showVertices }) → Feature  // one region across rows; a vertex is a row",
+      "geoLine({ channels: { lon, lat, series, order }, connect, showVertices, closed }) → Feature  // one line across rows; a vertex is a row",
+      "geoLine({ channels: { coordinates }, curve }) → Feature  // one line per row, drawn from a list",
       "geoText({ channels: { lon, lat, text }, dx, dy, format }) → Feature",
       "geoRect({ channels: { west, south, east, north } }) → Feature",
     ],
@@ -165,14 +166,25 @@ export const api: ApiEntry[] = [
       {
         name: "showVertices",
         type: "boolean",
-        default: "row mode: false",
+        default: "handles where an edit reaches the row",
         desc: (
           <>
-            <code className="inline">geoLine</code> only. Draw a draggable circle at each
-            vertex. On by default for a <code className="inline">coordinates</code> line,
-            whose vertices it owns; off for a <code className="inline">lon</code>/
-            <code className="inline">lat</code> line, whose dots belong to a sibling{" "}
-            <code className="inline">geoPoint</code>.
+            <code className="inline">geoLine</code> only. A <code className="inline">lon</code>/
+            <code className="inline">lat</code> line shows a handle at each vertex an edit can
+            reach. <code className="inline">true</code> draws a dot at every vertex of either
+            form, and <code className="inline">false</code> draws none.
+          </>
+        ),
+      },
+      {
+        name: "closed",
+        type: "boolean",
+        default: "false",
+        desc: (
+          <>
+            <code className="inline">geoLine</code> with <code className="inline">lon</code>/
+            <code className="inline">lat</code> channels: join the last vertex to the first and fill
+            the region. A <code className="inline">geoPolygon</code> with those channels is this form.
           </>
         ),
       },
@@ -226,17 +238,17 @@ export const api: ApiEntry[] = [
       {
         name: "lon / lat",
         type: "quantitative",
-        desc: "Position in degrees. One dot per row on geoPoint, the anchor on geoText; on geoLine, connects the rows into one path.",
+        desc: "Position in degrees. One dot per row on geoPoint, the anchor on geoText; on geoLine, connects the rows into one path; on geoPolygon, into one closed region.",
       },
       {
         name: "geometry",
         type: "GeoJSON",
-        desc: "geoPolygon path geometry on each row.",
+        desc: "geoPolygon path geometry on each row. Drawn as given; to edit vertices use lon / lat rows.",
       },
       {
         name: "coordinates",
         type: "[[lon,lat],…]",
-        desc: "geoLine vertex list (one line per row).",
+        desc: "geoLine vertex list, one line per row. Drawn as given; to edit vertices use lon / lat rows.",
       },
       {
         name: "text",
@@ -276,18 +288,17 @@ export const api: ApiEntry[] = [
   },
   {
     name: "edit.geo.*",
-    json: ['edit.geo.move', 'edit.geo.create', 'edit.geo.draw', 'edit.geo.dragVertex', 'edit.geo.removeVertex', 'edit.geo.brush', 'edit.geo.createRect'],
+    json: ['edit.geo.move', 'edit.geo.create', 'edit.geo.draw', 'edit.geo.moveSeries', 'edit.geo.brush', 'edit.geo.createRect'],
     summary: (
       <>
-        Geo-scoped edits (<code className="inline">scope: "geo"</code>). Invert the pointer through the chart projection.
+        Geo-scoped edits (<code className="inline">scope: "geo"</code>). Each is a universal edit on the map&rsquo;s channels: <code className="inline">move</code>, <code className="inline">create</code>, <code className="inline">line.draw</code>, <code className="inline">line.moveSeries</code> and <code className="inline">brushRect</code>. They write <code className="inline">lon</code>/<code className="inline">lat</code> through the chart projection, and a declared domain on those fields limits them. Delete a pin, a vertex or a box with <code className="inline">remove</code>.
       </>
     ),
     signatures: [
-      "edit.geo.move() — move a geoPoint",
+      "edit.geo.move() — drag a geoPoint, a geoText or a geoLine vertex",
       "edit.geo.create() — click to place a lon/lat row",
-      "edit.geo.draw({ minDist }) — drag to author a coordinates list (minDist: 8 px per vertex)",
-      "edit.geo.dragVertex() — move a geoLine vertex handle",
-      "edit.geo.removeVertex({ min }) — click a vertex away (min: 2 vertices kept)",
+      "edit.geo.draw({ minDist }) — drag to draw a geoLine or geoPolygon, a row per vertex (minDist: 8 px between vertices)",
+      "edit.geo.moveSeries() — drag a whole geoLine, or a geoPolygon by its inside",
       "edit.geo.brush({ move, edgeInset }) — resize/move a geoRect",
       "edit.geo.createRect({ width, height, edgeInset }) — click open map to mint a bbox (degrees)",
     ],

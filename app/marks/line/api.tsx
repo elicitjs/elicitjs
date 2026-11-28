@@ -2,8 +2,8 @@ import type { ApiEntry } from '../../../lib/types';
 
 export const api: ApiEntry[] = [
   {
-    name: "line(options) · lineY(options) · lineX(options) · path(options)",
-    json: ['plot.line', 'plot.lineY', 'plot.lineX', 'plot.path'],
+    name: "line(options) · lineY(options) · lineX(options) · path(options) · polygon(options)",
+    json: ['plot.line', 'plot.lineY', 'plot.lineX', 'plot.path', 'plot.polygon'],
     summary: (
       <>
         Import from <code className="inline">elicit.plot</code>. One non-interactive connector path per series, drawn under one draggable <code className="inline">circle</code> handle per datum. <code className="inline">lineY</code>/<code className="inline">lineX</code> pin the value axis; <code className="inline">path</code> defaults to <code className="inline">connect: "sequence"</code>.
@@ -13,6 +13,7 @@ export const api: ApiEntry[] = [
       "line({ channels, orientation, curve, connect, handles, handleSize, handleColor, edits, id }) → Feature",
       "lineY(options) → Feature   // value on y (time series)",
       "path(options) → Feature   // connect: \"sequence\"",
+      "polygon(options) → Feature   // path with closed: true",
     ],
     options: [
       {
@@ -60,6 +61,16 @@ export const api: ApiEntry[] = [
         type: "'domain' | 'sequence'",
         default: "'domain'",
         desc: "How points connect when no order channel is given: sorted by the domain axis, or as drawn. The mode only — it names no column.",
+      },
+      {
+        name: "closed",
+        type: "boolean",
+        default: "false (true on polygon)",
+        desc: (
+          <>
+            Join each line&rsquo;s last point to its first and fill the inside: the <code className="inline">fill</code> you give, or a tint of the stroke. <code className="inline">edit.line.moveSeries()</code> drags the region by its inside.
+          </>
+        ),
       },
       {
         name: "curve",

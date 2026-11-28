@@ -16,12 +16,12 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.3.0-alpha.0";
-export const API_GENERATED_AT = "2026-11-27T06:11:26.561Z";
+export const API_GENERATED_AT = "2026-11-28T21:51:17.006Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
     "blurb": "Marks draw the rows of your dataset.",
-    "count": 53
+    "count": 54
   },
   {
     "namespace": "elements",
@@ -529,7 +529,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "handleSize",
       "handleColor",
       "connect",
-      "showVertices"
+      "showVertices",
+      "closed"
     ],
     "universal": [
       "channels",
@@ -568,7 +569,12 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "geoPolygon",
     "qualified": "plot.geoPolygon",
     "call": "plot.geoPolygon(options)",
-    "own": [],
+    "own": [
+      "handles",
+      "handleSize",
+      "handleColor",
+      "showVertices"
+    ],
     "universal": [
       "channels",
       "id",
@@ -681,7 +687,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "handles",
       "handleSize",
       "handleColor",
-      "connect"
+      "connect",
+      "closed"
     ],
     "universal": [
       "channels",
@@ -863,6 +870,25 @@ export const API_INDEX: ApiIndexEntry[] = [
       "contains"
     ],
     "docs": "/marks/point"
+  },
+  {
+    "namespace": "plot",
+    "group": "plot",
+    "name": "polygon",
+    "qualified": "plot.polygon",
+    "call": "plot.polygon(options)",
+    "own": [],
+    "universal": [
+      "channels",
+      "id",
+      "edits",
+      "table",
+      "tip",
+      "clip",
+      "motion",
+      "contains"
+    ],
+    "docs": "/marks/line"
   },
   {
     "namespace": "plot",
@@ -2041,44 +2067,6 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "edit",
     "group": "edit.geo",
-    "name": "dragVertex",
-    "qualified": "edit.geo.dragVertex",
-    "call": "edit.geo.dragVertex(options)",
-    "own": [],
-    "universal": [
-      "type",
-      "name",
-      "gesture",
-      "channel",
-      "channels",
-      "when",
-      "pick",
-      "threshold",
-      "scope",
-      "into",
-      "constrain",
-      "guide",
-      "stage",
-      "advance",
-      "target",
-      "cardinality",
-      "inverts",
-      "viewport",
-      "spans",
-      "table",
-      "inline",
-      "multiline",
-      "defaults",
-      "apply",
-      "targets",
-      "cursor",
-      "grabs"
-    ],
-    "docs": "/editing"
-  },
-  {
-    "namespace": "edit",
-    "group": "edit.geo",
     "name": "draw",
     "qualified": "edit.geo.draw",
     "call": "edit.geo.draw(options)",
@@ -2122,7 +2110,9 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "move",
     "qualified": "edit.geo.move",
     "call": "edit.geo.move(options)",
-    "own": [],
+    "own": [
+      "mode"
+    ],
     "universal": [
       "type",
       "name",
@@ -2157,12 +2147,10 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "edit",
     "group": "edit.geo",
-    "name": "removeVertex",
-    "qualified": "edit.geo.removeVertex",
-    "call": "edit.geo.removeVertex(options)",
-    "own": [
-      "min"
-    ],
+    "name": "moveSeries",
+    "qualified": "edit.geo.moveSeries",
+    "call": "edit.geo.moveSeries(options)",
+    "own": [],
     "universal": [
       "type",
       "name",
@@ -2361,6 +2349,44 @@ export const API_INDEX: ApiIndexEntry[] = [
       "minDist",
       "series"
     ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "into",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "spans",
+      "table",
+      "inline",
+      "multiline",
+      "defaults",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing/sweep"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.line",
+    "name": "moveSeries",
+    "qualified": "edit.line.moveSeries",
+    "call": "edit.line.moveSeries(options)",
+    "own": [],
     "universal": [
       "type",
       "name",
