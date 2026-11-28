@@ -18,6 +18,7 @@ import cycleFillOnSelectedLocalAreas from './_examples/cycle-fill-on-selected-lo
 import drawAPathAcrossVancouver from './_examples/draw-a-path-across-vancouver.example.txt';
 import reshapeASeededBroadwayIshLine from './_examples/reshape-a-seeded-broadway-ish-line.example.txt';
 import aRouteAcrossVancouver from './_examples/a-route-across-vancouver.example.txt';
+import aRegionYouCanReshape from './_examples/a-region-you-can-reshape.example.txt';
 import studyAreasOverTheCity from './_examples/study-areas-over-the-city.example.txt';
 
 export default function Layout({ children }) {
@@ -175,7 +176,7 @@ Attach both edits to the same mark that carries any other plane edit (such as `e
 
 <Section id="polygons" title="Recolour neighbourhoods">
 
-Editable regions are dataset rows with a geometry field: the basemap features you want answers for, copied into the data. The basemap underneath stays as it is.
+Regions you already have are dataset rows with a `geometry` field: the basemap features you want answers for, copied into the data. The basemap underneath stays as it is. To reshape a region, see [Regions you can reshape](#regions).
 
 <Example
   code={cycleFillOnSelectedLocalAreas}
@@ -231,6 +232,23 @@ For a line you already have, give `geoLine` a `coordinates` channel (a `[[lon, l
   try={(
     <>
       <b>Drag</b> a stop to reroute; <b>click</b> the map to append one.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="regions" title="Regions you can reshape">
+
+Give `geoPolygon` `lon`/`lat` channels and it draws a closed region across the rows, a row per vertex. A `series` channel draws one region per group. `edit.geo.move` drags a vertex, `edit.geo.moveSeries` drags the whole region by its inside, and `remove` deletes a vertex. `edit.geo.draw` adds a region: `when: when.far` keeps it to presses away from the regions already there. A `geoLine` takes the same form with `closed: true`.
+
+<Example
+  code={aRegionYouCanReshape}
+  title="A region you can reshape"
+  blurb="Four seeded rows make one region. Draw another anywhere outside it."
+  try={(
+    <>
+      <b>Drag</b> a vertex to reshape · <b>drag</b> the inside to move it · <b>drag</b> across open map to draw another.
     </>
   )}
 />

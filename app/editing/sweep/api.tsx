@@ -147,6 +147,30 @@ export const api: ApiEntry[] = [
     ],
   },
   {
+    name: "edit.line.moveSeries(options)",
+    json: ['edit.line.moveSeries'],
+    summary: (
+      <>
+        Drag a whole line. Press on a line, or inside a closed one, and every row of that series moves by the pointer&rsquo;s travel. Each vertex stays inside its field&rsquo;s domain. A press away from every line is left to the mark&rsquo;s other edits, so it sits beside <code className="inline">move</code> on the handles and a <code className="inline">draw</code> with <code className="inline">when: when.far</code>.
+      </>
+    ),
+    signature: "edit.line.moveSeries({ channels, threshold, when }) → Edit",
+    options: [
+      {
+        name: "channels",
+        type: "string[]",
+        default: "['x', 'y']",
+        desc: "The positional channels moved.",
+      },
+      {
+        name: "threshold",
+        type: "number",
+        default: "6",
+        desc: "How near an open line counts as on it, in px. A closed line is also grabbed anywhere inside.",
+      },
+    ],
+  },
+  {
     name: "edit.stack.cut(options)",
     json: ['edit.stack.cut'],
     summary: "Click inside a stacked segment to divide it into two. The new segment's category goes in the mark's `stack` field, taken from its schema domain; a mark with no `stack` channel refuses the cut and logs a warning.",
