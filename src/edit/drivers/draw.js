@@ -9,8 +9,7 @@ import { nearestSeries, pickThreshold } from '../pick.js';
 export const drawDriver = {
     name: 'draw',
     cursor: 'crosshair',
-    // `drawIndex` is geo draw's row for this stroke; cleared so the next stroke starts fresh.
-    sessionKeys: ['mode', 'drawSeries', 'drawContinue', 'drawIndex', 'lastDomain', 'lastX', 'lastY', 'px', 'py'],
+    sessionKeys: ['mode', 'drawSeries', 'drawContinue', 'lastDomain', 'lastX', 'lastY', 'px', 'py'],
     onEvent({ feature, event, edits, marks, data, session, runEdit }) {
         const threshold = pickThreshold(edits[0]);
         let changed = false;

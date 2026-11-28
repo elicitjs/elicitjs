@@ -28,6 +28,7 @@ paths:
 - A scoped edit's `type` is its dotted path (`edit.line.draw()` → `'line.draw'`). Bare types collided (`move` vs `geo.move`) and drivers claim by type; `check:exports` asserts this.
 - Add options to `EDIT_OPTIONS` in `src/vocabulary.js` under the dotted type and an options interface in `types.d.ts`.
 - Writing another table than the mark's → set `Edit.table` to the target role. `targetTableOf` is the one resolver; `ctx.data` (rows proposed) and `ctx.index`/`ctx.datum` (the touched row) stay apart.
+- A scoped edit that is a universal edit with channels or a pick fixed is a preset: call the universal factory and override `type` and `scope` (`edit.line.sweep` over `move`; `edit.geo.move`, `create`, `draw`, `brush` over `move`, `create`, `line.draw`, `brushRect`). Never give it its own `apply`; `test/geo-family.test.js` holds each geo preset equal to its universal edit. A vertex of a map line is a row, so there is no vertex edit.
 - Reuse `schemaDefaults`, `nextSeriesKey`, `markCenter`; for proximity use `nearestMark`/`nearestSeries`/`nearestMarkOnAxis` from `edit/pick.js`.
 - Keep create/remove symmetric, or make the gap deliberate.
 - A discrete edit reads its domain via `discreteDomain` (falls back to the schema), not `ch.scale.domain()` alone.

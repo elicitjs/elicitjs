@@ -64,7 +64,6 @@ import type {
   GeoPointOptions,
   GeoPolygonOptions,
   GeoRectOptions,
-  GeoRemoveVertexOptions,
   GeoTextOptions,
   GeoTileOptions,
   GridOptions,
@@ -364,13 +363,13 @@ export const edit: {
   hierarchy: {
     nest(options?: HierarchyNestOptions): Edit;
   };
-  /** Placed through the chart's `projection`. */
+  /** Map edits: the universal edits with `lon`/`lat` (or a box's
+   *  `west`/`east`/`south`/`north`) named for them, inverted through the chart's
+   *  `projection`. A vertex of a geoLine is a row: `move` drags it, `remove` drops it. */
   geo: {
-    move(options?: EditOptions): Edit;
+    move(options?: MoveOptions): Edit;
     create(options?: CreateOptions): Edit;
     draw(options?: GeoDrawOptions): Edit;
-    dragVertex(options?: EditOptions): Edit;
-    removeVertex(options?: GeoRemoveVertexOptions): Edit;
     brush(options?: GeoBrushOptions): Edit;
     createRect(options?: GeoCreateRectOptions): Edit;
   };

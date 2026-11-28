@@ -285,7 +285,6 @@ function isDatasetCreator(e) {
 export function warnCreateOnNonMark(feature, edits, scales) {
     for (const e of edits) {
         if (!isDatasetCreator(e)) continue;
-        if (feature.supportsGeo) continue; // geo places via the projection, not a channel scale
         const key = `${markLabel(feature)}:nomark:${e.type}`;
 
         if (feature.views === 'scale') {
@@ -438,7 +437,6 @@ export function warnDeadEditChannels(feature, edits, scales) {
         // A creator mints a whole row rather than inverting one channel, and has
         // its own guard (warnCreateOnNonMark).
         if (isDatasetCreator(e)) continue;
-        if (feature.supportsGeo) continue; // placed by the projection, not a channel scale
         const names = e.channels || [];
         if (!names.length) continue;
         /** @param {string} n */
@@ -471,7 +469,6 @@ export function warnDeadEditChannels(feature, edits, scales) {
  * @param {import('../types').Edit[]} edits the collected edits (placement channels injected)
  */
 export function warnMissingEditChannels(feature, edits) {
-    if (feature.supportsGeo) return; // geo edits invert through the projection
     for (const e of edits) {
         if (!e.inverts || isDatasetCreator(e)) continue;
         if (e.channels && e.channels.length) continue;

@@ -9,6 +9,8 @@
 //         'discrete'   value -> discrete output (ordinal, sequential ramp)
 //   temporal:   the domain holds Dates, so encode() coerces first
 //   invertible: a gesture on this channel can be inverted back to data
+//   paired:     it places only with a partner axis (lon with lat, through the
+//               projection); see createPairedScale
 // A new scale type is a case here and nowhere else.
 import * as d3 from 'd3';
 import { warn } from './dev.js';
@@ -140,6 +142,52 @@ export function adoptScale(scale, { range, positional, domain, declared } = {}) 
     }
     if (range && positional && typeof scale.range === 'function') scale.range(range);
     return stamp(scale);
+}
+
+/**
+ * One axis of a pair that places only together: longitude or latitude, through
+ * the chart's projection. It carries the capability flags every scale does, so
+ * edits and guards read it like any other, plus `paired` (its partner axis).
+ *   encode(value, fallback, partner) -> this axis's pixel for the pair
+ *   invertPointer(pointer)           -> this axis's value under the pointer,
+ *                                       clamped into a declared domain
+ * Alone it has no pixel, so `invertValue(pixel)` answers nothing.
+ * @param {import('../types').ProjectionContext} projection
+ * @param {{ partner: 'lon' | 'lat', component: 0 | 1 }} pair
+ * @param {any[] | null} domain the schema's declared domain, or null
+ * @param {{ width: number, height: number }} dims
+ * @returns {import('../types').Scale}
+ */
+export function createPairedScale(projection, pair, domain, dims) {
+    const { partner, component } = pair;
+    const lo = domain ? Math.min(...domain.map(Number)) : -Infinity;
+    const hi = domain ? Math.max(...domain.map(Number)) : Infinity;
+    /** @param {any} value @param {any} other @returns {[number, number]} */
+    const ordered = (value, other) => (component === 0 ? [+value, +other] : [+other, +value]);
+
+    const scale = /** @type {any} */ (() => undefined);
+    scale.kind = 'continuous';
+    scale.temporal = false;
+    scale.ramp = false;
+    scale.invertible = projection.invertible;
+    scale.paired = partner;
+    scale.domainConfig = domain || [];
+    scale.domain = () => (domain ? domain.slice() : []);
+    scale.range = () => (component === 0 ? [0, dims.width] : [dims.height, 0]);
+    scale.copy = () => createPairedScale(projection, pair, domain, dims);
+    scale.encode = (/** @type {any} */ value, /** @type {any} */ fallback, /** @type {any} */ other) => {
+        if (value == null || other == null) return fallback;
+        const p = projection.apply(ordered(value, other));
+        return p ? p[component] : fallback;
+    };
+    scale.invertValue = () => undefined;
+    scale.invertPointer = (/** @type {{ x: number, y: number }} */ pointer) => {
+        if (!pointer) return undefined;
+        const ll = projection.invert([pointer.x, pointer.y]);
+        if (!ll) return undefined;
+        return Math.max(lo, Math.min(hi, ll[component]));
+    };
+    return scale;
 }
 
 /**

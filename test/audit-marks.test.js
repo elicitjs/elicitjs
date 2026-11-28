@@ -76,7 +76,7 @@ const geoFrame = {
 const route = [{ coordinates: [[-5, -5], [0, 5], [5, -5]] }];
 
 describe('geoLine vertices', () => {
-    const vertices = (el) => nodesOf(el, 'circle').filter((n) => n.channel === 'vertex');
+    const vertices = (el) => nodesOf(el, 'circle');
     it('draw none under handles: false', async () => {
         const el = await mount({ ...geoFrame, data: route, marks: [plot.geoLine({ handles: false, showVertices: true, channels: { coordinates: { field: 'coordinates', scale: null } } })] });
         expect(vertices(el).length).toBe(0);

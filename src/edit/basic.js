@@ -4,9 +4,42 @@
 // mapping the gesture back to data through the channel's scale.
 
 import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, claimPick, invertAlongTrack } from './shared.js';
-import { axisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
+import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType } from '../core/schema.js';
+
+const warnRelativePaired = () => warn(
+    'move:relative:paired',
+    'move({ mode: "relative" }) is on a longitude or latitude channel. Those place through the ' +
+    'projection as a pair, so there is no offset along one of them to keep, and the drag writes ' +
+    'nothing. Use the default mode: "absolute".'
+);
+
+/**
+ * Move a box on a paired axis (a geoRect's west/east or south/north) by the
+ * pointer's travel since the grab, keeping its size and staying inside a declared
+ * domain. Undefined when the pointer or the grab is off the projection.
+ * @param {import('../types').ResolvedChannel[]} pair the two ends
+ * @param {{ x: number, y: number }} pointer
+ * @param {{ x: number, y: number }} grab
+ * @param {Record<string, any>} start the row at dragstart
+ * @returns {Record<string, number> | undefined}
+ */
+function translatePaired(pair, pointer, grab, start) {
+    const scale = /** @type {any} */ (pair[0].scale);
+    const now = scale.invertPointer(pointer);
+    const then = scale.invertPointer(grab);
+    if (now === undefined || then === undefined) return undefined;
+    let delta = now - then;
+    const from = pair.map((ch) => Number(start[ch.field]));
+    if (from.some((v) => !Number.isFinite(v))) return undefined;
+    const domain = scale.domain();
+    if (domain.length) {
+        const lo = Math.min(...domain), hi = Math.max(...domain);
+        delta = Math.max(lo - Math.min(...from), Math.min(hi - Math.max(...from), delta));
+    }
+    return { [pair[0].field]: from[0] + delta, [pair[1].field]: from[1] + delta };
+}
 
 const warnRelativeLength = () => warn(
     'move:relative:length',
@@ -61,6 +94,7 @@ export function move(options = {}) {
                     continue;
                 }
                 if (relative) {
+                    if (ch.scale && ch.scale.paired) { warnRelativePaired(); continue; }
                     const a = anchor && anchor[ch.field];
                     const axis = axisOf(ch.name);
                     if (!a || !(axis || a.radial) || !ch.scale || !ch.scale.invertible) continue;
@@ -158,7 +192,8 @@ export function brushSpan(options = {}) {
 /**
  * brushRect — 2-D brushSpan: grab an edge to resize one side, a corner to resize
  * two, or the body to move the rect. The brushRect driver locks the zone at
- * dragstart in `ctx.session.zone` / `ctx.session.fields`.
+ * dragstart in `ctx.session.zone` / `ctx.session.fields`. The four channels are a
+ * rect's x1/x2/y1/y2 by default; `edit.geo.brush` names a geoRect's instead.
  *
  * Options (read by the driver):
  *   resize — 'both' (default) | 'x' | 'y' | 'none'. Which axes resize.
@@ -188,9 +223,9 @@ export function brushRect(options = {}) {
             const datum = ctx.datum;
             if (!zone || !datum) return undefined;
 
-            // Group the resolved endpoint channels by axis into [lo, hi] pairs.
-            const xPair = ctx.channels.filter((ch) => axisOf(ch.name) === 'x');
-            const yPair = ctx.channels.filter((ch) => axisOf(ch.name) === 'y');
+            // Group the resolved endpoint channels by screen axis into [lo, hi] pairs.
+            const xPair = ctx.channels.filter((ch) => screenAxisOf(ch.name) === 'x');
+            const yPair = ctx.channels.filter((ch) => screenAxisOf(ch.name) === 'y');
             const node = resolveMarkNode(ctx);
 
             if (zone === 'canonicalize') {
@@ -208,11 +243,20 @@ export function brushRect(options = {}) {
             }
 
             if (zone === 'body') {
-                // Recenter both spans on the pointer.
+                // Recenter both spans on the pointer. A box on a paired axis has no
+                // pixel span of its own, so it moves by the pointer's travel instead.
                 const out = { ...datum };
                 let placed = false;
+                const st = /** @type {any} */ (ctx.session);
                 for (const [a, b] of [xPair, yPair]) {
                     if (!a || !b) continue;
+                    if (a.scale && a.scale.paired) {
+                        const moved = st.grab && st.start ? translatePaired([a, b], ctx.pointer, st.grab, st.start) : undefined;
+                        if (!moved) continue;
+                        Object.assign(out, moved);
+                        placed = true;
+                        continue;
+                    }
                     const span = recenterSpan(node, a, b, ctx.pointer, ctx.datum);
                     if (!span) continue;
                     out[a.field] = span.a;

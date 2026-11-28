@@ -279,32 +279,32 @@ N/A = use a different edit family (documented).
 <td><code>geoPoint</code></td>
 <td>data</td>
 <td>lon/lat</td>
-<td>natural (<code>edit.geo.*</code>)</td>
-<td>whole point</td>
+<td><code>edit.geo.create</code> / <code>remove</code></td>
+<td>whole point (<code>edit.geo.move</code>)</td>
 <td><code>supportsGeo</code> + projection</td>
 </tr>
 <tr>
 <td><code>geoLine</code></td>
 <td>data</td>
-<td>lon/lat rows or coordinates</td>
-<td>natural</td>
-<td>vertices when <code>showVertices</code>; shared <code>handles</code></td>
+<td>lon/lat rows (a row per vertex); or a coordinates cell, drawn only</td>
+<td><code>edit.geo.draw</code> / <code>remove</code> on the row form</td>
+<td>a handle per row where an edit reaches it; shared <code>handles</code></td>
 <td><code>supportsGeo</code> (+ series in row mode)</td>
 </tr>
 <tr>
 <td><code>geoPolygon</code></td>
 <td>data</td>
 <td>geometry</td>
-<td><code>edit.geo.draw</code></td>
-<td>vertices</td>
+<td>none (rows come with the data)</td>
+<td>whole region</td>
 <td><code>supportsGeo</code></td>
 </tr>
 <tr>
 <td><code>geoRect</code></td>
 <td>data</td>
 <td>W/S/E/N</td>
-<td><code>edit.geo.brush</code> / <code>createRect</code></td>
-<td>edges/body via driver</td>
+<td><code>edit.geo.createRect</code> / <code>remove</code></td>
+<td>edges/corners/body (<code>edit.geo.brush</code>, the <code>brushRect</code> driver)</td>
 <td><code>supportsGeo</code></td>
 </tr>
 <tr>

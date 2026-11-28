@@ -184,25 +184,63 @@ export const DEFAULT_DASHES = ['', '4 2', '1 2', '6 3 1 3', '8 4'];
 // position; its pixel range comes from the mark (`Mark.radiusRange`). `count` is an
 // axis in the mark's own unit (a waffle cell, a dotStack token), its own bucket so
 // it never unions with y. The map stays static: the resolver accumulates the
-// mark's hints per bucket. See .claude/rules/scales-and-encoding.md.
-/** @type {Record<string, 'x' | 'y' | 'theta' | 'radius' | 'count'>} */
+// mark's hints per bucket. `lon`/`lat` are the geographic position, a pair that
+// goes through the chart's projection together; `west`/`east` and `south`/`north`
+// are a box's span endpoints on them. See .claude/rules/scales-and-encoding.md.
+/** @type {Record<string, 'x' | 'y' | 'theta' | 'radius' | 'count' | 'lon' | 'lat'>} */
 const AXIS_OF = {
     x: 'x', x1: 'x', x2: 'x',
     y: 'y', y1: 'y', y2: 'y',
     theta: 'theta', theta2: 'theta',
     radius: 'radius',
     count: 'count',
+    lon: 'lon', west: 'lon', east: 'lon',
+    lat: 'lat', south: 'lat', north: 'lat',
 };
 
 /**
  * The positional axis a channel shares its scale with ('x', 'y', 'theta',
- * 'radius' or 'count'), or undefined for a non-positional channel (fill, size,
- * opacity, angle, ...).
+ * 'radius', 'count', 'lon' or 'lat'), or undefined for a non-positional channel
+ * (fill, size, opacity, angle, ...).
  * @param {string} channelName
- * @returns {'x' | 'y' | 'theta' | 'radius' | 'count' | undefined}
+ * @returns {'x' | 'y' | 'theta' | 'radius' | 'count' | 'lon' | 'lat' | undefined}
  */
 export function axisOf(channelName) {
     return AXIS_OF[channelName];
+}
+
+// ── Paired axes: two values that only place together ───────────────────────
+// A projection maps (lon, lat) to (x, y) as one step, so neither axis has a pixel
+// of its own. Each names its partner and which component of the pair it is.
+/** @type {Record<string, { partner: 'lon' | 'lat', component: 0 | 1 }>} */
+const PAIR_OF = {
+    lon: { partner: 'lat', component: 0 },
+    lat: { partner: 'lon', component: 1 },
+};
+
+/**
+ * The pairing of a channel's axis (its partner axis and its component of the
+ * pair), or undefined for an axis that places alone.
+ * @param {string} channelName
+ * @returns {{ partner: 'lon' | 'lat', component: 0 | 1 } | undefined}
+ */
+export function pairOf(channelName) {
+    const axis = AXIS_OF[channelName];
+    return axis ? PAIR_OF[axis] : undefined;
+}
+
+/**
+ * The screen direction a channel's span runs along: 'x' for the x family and for
+ * longitude, 'y' for the y family and for latitude. Undefined for any other
+ * channel. A box is grabbed by its screen edges whichever family placed it.
+ * @param {string} channelName
+ * @returns {'x' | 'y' | undefined}
+ */
+export function screenAxisOf(channelName) {
+    const axis = AXIS_OF[channelName];
+    if (axis === 'x' || axis === 'lon') return 'x';
+    if (axis === 'y' || axis === 'lat') return 'y';
+    return undefined;
 }
 
 // ── Offset channels: a second category nested inside the first ─────────────

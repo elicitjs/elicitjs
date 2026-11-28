@@ -60,7 +60,7 @@ import { warn, warningsEnabled } from '../core/dev.js';
 // A channel's scale is looked up through `scaleFor` (keyed by channel and field).
 import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf } from '../core/scales.js';
 import { MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, ELEMENT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
-import { frameSpecOf } from '../core/encoding.js';
+import { frameSpecOf, axisOf, pairOf } from '../core/encoding.js';
 
 /**
  * Evaluate a derived channel's `fn(d, i, data)` in visual space. A null datum, a
@@ -717,6 +717,27 @@ export function orderSeries(group, connect, domainAxis, channels) {
         return [...group].sort((a, b) => Number(a[key]) - Number(b[key]));
     }
     return group;
+}
+
+/**
+ * The pixel of a span endpoint along its screen axis, whichever family places it:
+ * `x1`/`y2` through its own scale, a box's `west`/`north` through the projection
+ * with the row's value on the partner axis. Undefined when it cannot be placed.
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @param {string} name
+ * @param {any} datum
+ * @returns {number | undefined}
+ */
+export function encodeEdge(scales, channels, name, datum) {
+    const pair = pairOf(name);
+    if (!pair) return encodeChannel(scales, channels, name, datum);
+    const spec = channels[name];
+    const scale = spec && spec.field != null ? scaleFor(scales, name, spec.field) : null;
+    if (!scale || !scale.paired || !datum) return undefined;
+    // Any field channel on the partner axis gives the row's other coordinate.
+    const other = Object.keys(channels).find((n) => axisOf(n) === pair.partner && channels[n] && channels[n].field != null);
+    return other ? scale.encode(datum[spec.field], undefined, datum[channels[other].field]) : undefined;
 }
 
 /**

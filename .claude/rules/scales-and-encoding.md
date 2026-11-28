@@ -28,7 +28,10 @@ paths:
 ## Coordinate families
 
 - `axisOf` is a static channel → axis map. Never make it mark-aware; use a per-bucket hint instead.
-- Cartesian: `x`, `y`, span partners `x1/x2`, `y1/y2`. Polar: `theta`, `theta2` (axis element `axisRadial`), and `radius`. Count: `count`.
+- Cartesian: `x`, `y`, span partners `x1/x2`, `y1/y2`. Polar: `theta`, `theta2` (axis element `axisRadial`), and `radius`. Count: `count`. Geographic: `lon`, `lat`, a box's span partners `west/east`, `south/north`.
+- `lon`/`lat` are a paired axis (`pairOf` in `core/encoding.js`): the projection places them together, so `resolveScales` builds each a `createPairedScale` with the flag `paired` (its partner axis). Alone it has no pixel: `encode(value, fallback, partner)` needs the row's other value and `invertValue` answers nothing. A gesture inverts off the whole pointer, in `invertChannel` (`edit/shared.js`); read a span end's pixel with `encodeEdge` (`plot/mark.js`). Read the `paired` flag, never the channel name.
+- Only a declared `lon`/`lat` domain clamps an edit. None is inferred from the data: the projection sets what is visible, and a pin must be able to leave the box of the existing pins.
+- A geo mark places a row with `projectPoint` on values read by `geoValue` (`plot/geo.js`): a field, `{ datum }` or `{ fn }`. `{ value }` is a pixel, which a pair has none of, so it warns. Use `screenAxisOf` where the question is which way a span runs on screen.
 - `radius` is a radial position whose pixel range the mark owns: the mark declares `Mark.radiusRange = { inner, outer }`, `resolveScales` accumulates it per bucket, and `channelRange` resolves it through `radiusExtent` — the same rule `arc.build` fits its ring with. Not legendable.
 - `count` gets its own bucket (never unions with y). Its screen direction comes from `Mark.countAxis`, accumulated per bucket like `discretePref` and read by `channelRange`.
 - `theta` is a position (a needle's bearing, an arc's sweep); `angle` is a rotation in place. `angle` is a style shorthand, not positional, not legendable. Whether `theta` is scaled is the mark's statement: `needle` scales it, `arc` lists it in `rawChannels` because it normalizes its own magnitudes.

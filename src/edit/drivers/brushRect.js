@@ -1,29 +1,33 @@
 // @ts-check
-// brushRect driver — edge / corner / body editing of a rect's x1/x2 and y1/y2.
-// Classifies the grab once at dragstart and locks it in the session; at dragend
-// re-runs the edit with `zone: 'canonicalize'`. Reads the edit's `resize` and
-// `move` options; a disabled resize zone falls back to `body`.
+// brushRect driver — edge / corner / body editing of a box: a rect's x1/x2 and
+// y1/y2, or a geoRect's west/east and south/north. Classifies the grab once at
+// dragstart and locks it in the session, with the pointer and the row as they
+// stood; at dragend re-runs the edit with `zone: 'canonicalize'`. Reads the edit's
+// `resize` and `move` options; a disabled resize zone falls back to `body`.
 
 import { edgeInsetOf, rectAt } from '../pick.js';
 import { brushDrag, brushRelease } from './brush.js';
-import { encodeChannel } from '../../plot/mark.js';
+import { encodeEdge } from '../../plot/mark.js';
+import { screenAxisOf } from '../../core/encoding.js';
 
 /**
- * Which field currently sits at the low- and high-pixel edge of one axis's span.
- * Resolved from pixels, since x1 may hold the larger value after a crossover.
+ * Which field currently sits at the low- and high-pixel edge of one screen axis's
+ * span. Resolved from pixels, since x1 may hold the larger value after a crossover.
  * @param {any} feature
  * @param {import('../../types').ScaleMap} scales
  * @param {any} datum
+ * @param {string[]} names the edit's channels
  * @param {'x' | 'y'} axis
  * @returns {{ loField: string, hiField: string } | null}
  */
-function edgeFields(feature, scales, datum, axis) {
+function edgeFields(feature, scales, datum, names, axis) {
     const ch = feature.channels || {};
-    const s1 = ch[axis + '1'];
-    const s2 = ch[axis + '2'];
+    const [n1, n2] = names.filter((n) => screenAxisOf(n) === axis);
+    const s1 = ch[n1];
+    const s2 = ch[n2];
     if (!s1 || !s2 || !s1.field || !s2.field || !datum) return null;
-    const p1 = encodeChannel(scales, ch, axis + '1', datum);
-    const p2 = encodeChannel(scales, ch, axis + '2', datum);
+    const p1 = encodeEdge(scales, ch, n1, datum);
+    const p2 = encodeEdge(scales, ch, n2, datum);
     if (p1 == null || p2 == null) return null;
     const loField = p1 <= p2 ? s1.field : s2.field;
     const hiField = p1 <= p2 ? s2.field : s1.field;
@@ -37,35 +41,41 @@ function edgeFields(feature, scales, datum, axis) {
  * @param {import('../../types').ScaleMap} scales
  * @param {any} datum
  * @param {any} node the rect's scene node
+ * @param {string[]} names the edit's channels
  * @param {number} px @param {number} py
  * @param {number} edgeInset
  * @param {'both' | 'x' | 'y' | 'none'} resize
  * @param {boolean} move
- * @returns {{ zone: 'corner' | 'edgeX' | 'edgeY' | 'body', fields: string[] } | null}
+ * @returns {{ zone: 'corner' | 'edgeX' | 'edgeY' | 'body', fields: string[], falling?: boolean } | null}
  */
-function classifyZone2D(feature, scales, datum, node, px, py, edgeInset, resize, move) {
+function classifyZone2D(feature, scales, datum, node, names, px, py, edgeInset, resize, move) {
     const left = node.x, right = node.x + node.width;
     const top = node.y, bottom = node.y + node.height;
 
     const allowX = (resize === 'both' || resize === 'x');
     const allowY = (resize === 'both' || resize === 'y');
-    const xf = allowX ? edgeFields(feature, scales, datum, 'x') : null;
-    const yf = allowY ? edgeFields(feature, scales, datum, 'y') : null;
+    const xf = allowX ? edgeFields(feature, scales, datum, names, 'x') : null;
+    const yf = allowY ? edgeFields(feature, scales, datum, names, 'y') : null;
 
     /** @type {string | null} */
     let xEdge = null;
+    let onLeft = false;
     if (xf) {
         const dl = Math.abs(px - left), dr = Math.abs(px - right);
-        if (Math.min(dl, dr) <= edgeInset) xEdge = dl <= dr ? xf.loField : xf.hiField;
+        onLeft = dl <= dr;
+        if (Math.min(dl, dr) <= edgeInset) xEdge = onLeft ? xf.loField : xf.hiField;
     }
     /** @type {string | null} */
     let yEdge = null;
+    let onTop = false;
     if (yf) {
         const dt = Math.abs(py - top), db = Math.abs(py - bottom);
-        if (Math.min(dt, db) <= edgeInset) yEdge = dt <= db ? yf.loField : yf.hiField;
+        onTop = dt <= db;
+        if (Math.min(dt, db) <= edgeInset) yEdge = onTop ? yf.loField : yf.hiField;
     }
 
-    if (xEdge && yEdge) return { zone: 'corner', fields: [xEdge, yEdge] };
+    // `falling`: the top-left or bottom-right corner, whose diagonal falls to the right.
+    if (xEdge && yEdge) return { zone: 'corner', fields: [xEdge, yEdge], falling: onLeft === onTop };
     if (xEdge) return { zone: 'edgeX', fields: [xEdge] };
     if (yEdge) return { zone: 'edgeY', fields: [yEdge] };
     if (move) return { zone: 'body', fields: [] };
@@ -74,14 +84,15 @@ function classifyZone2D(feature, scales, datum, node, px, py, edgeInset, resize,
 
 /**
  * CSS cursor for a classified brushRect zone.
- * @param {'corner' | 'edgeX' | 'edgeY' | 'body' | null} zone
+ * @param {{ zone: 'corner' | 'edgeX' | 'edgeY' | 'body', falling?: boolean } | null} z
  * @returns {string}
  */
-function cursorForZone(zone) {
-    if (zone === 'corner') return 'nwse-resize';
-    if (zone === 'edgeX') return 'ew-resize';
-    if (zone === 'edgeY') return 'ns-resize';
-    if (zone === 'body') return 'move';
+function cursorForZone(z) {
+    if (!z) return 'default';
+    if (z.zone === 'corner') return z.falling ? 'nwse-resize' : 'nesw-resize';
+    if (z.zone === 'edgeX') return 'ew-resize';
+    if (z.zone === 'edgeY') return 'ns-resize';
+    if (z.zone === 'body') return 'move';
     return 'default';
 }
 
@@ -89,7 +100,7 @@ function cursorForZone(zone) {
 export const brushRectDriver = {
     name: 'brushRect',
     options: ['edgeInset', 'resize', 'move'],
-    sessionKeys: ['px', 'py', 'hoverIndex', 'activeIndex', 'zone', 'fields', 'cursor'],
+    sessionKeys: ['px', 'py', 'hoverIndex', 'activeIndex', 'zone', 'fields', 'grab', 'start', 'cursor'],
     // Writes hoverIndex/activeIndex (no threshold, so no catchment ring is drawn).
     selects: true,
     onEvent({ feature, event, edits, marks, data, scales, session, runEdit }) {
@@ -97,35 +108,43 @@ export const brushRectDriver = {
         const edgeInset = edgeInsetOf(edit);
         const resize = /** @type {any} */ (edit).resize || 'both';
         const move = /** @type {any} */ (edit).move !== false;
+        const names = edit.channels || [];
         let changed = false;
 
-        if (event.type === 'hover') {
-            const hit = rectAt(marks, event.x, event.y, edgeInset);
-            const node = hit != null ? marks.find((m) => m.index === hit) : null;
+        /** @param {number} px @param {number} py */
+        const classifyAt = (px, py) => {
+            const hit = rectAt(marks, px, py, edgeInset);
+            // The rect is the hit target; a geoRect also draws a ring for the same row.
+            const node = hit != null ? marks.find((m) => m.index === hit && m.type === 'rect') : null;
             const zone = (hit != null && node)
-                ? classifyZone2D(feature, scales, data[hit], node, event.x, event.y, edgeInset, resize, move)
+                ? classifyZone2D(feature, scales, data[hit], node, names, px, py, edgeInset, resize, move)
                 : null;
+            return { hit, zone };
+        };
+
+        if (event.type === 'hover') {
+            const { hit, zone } = classifyAt(event.x, event.y);
             session.set({
                 px: event.x, py: event.y,
                 hoverIndex: hit,
-                cursor: cursorForZone(zone ? zone.zone : null)
+                cursor: cursorForZone(zone)
             });
             changed = true;
         } else if (event.type === 'hoverout') {
             session.clear();
             changed = true;
         } else if (event.type === 'dragstart') {
-            const hit = rectAt(marks, event.x, event.y, edgeInset);
-            const node = hit != null ? marks.find((m) => m.index === hit) : null;
-            const zone = (hit != null && node)
-                ? classifyZone2D(feature, scales, data[hit], node, event.x, event.y, edgeInset, resize, move)
-                : null;
+            const { hit, zone } = classifyAt(event.x, event.y);
             session.set({
                 px: event.x, py: event.y,
                 hoverIndex: hit, activeIndex: hit,
                 zone: zone ? zone.zone : null,
                 fields: zone ? zone.fields : null,
-                cursor: cursorForZone(zone ? zone.zone : null)
+                // Where the grab took hold and the row as it stood: a body drag of a
+                // box on a paired axis moves it by the pointer's travel from here.
+                grab: { x: event.x, y: event.y },
+                start: hit != null && data[hit] ? { ...data[hit] } : null,
+                cursor: cursorForZone(zone)
             });
             changed = true;
         } else if (event.type === 'drag') {
@@ -133,7 +152,7 @@ export const brushRectDriver = {
             changed = true;
         } else if (event.type === 'dragend') {
             const info = brushRelease(session, edit, runEdit);
-            if (info) info.cursor = 'default';
+            if (info) { info.cursor = 'default'; info.grab = null; info.start = null; }
             changed = true;
         }
         return changed;

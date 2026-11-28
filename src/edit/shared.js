@@ -224,7 +224,7 @@ export { schemaDefaults };
  * Mint one new datum, the core every creator builds on. Layers, later wins:
  *   1. `schemaDefaults(ctx.schema)` — every declared field at its default.
  *   2. `defaults` — the creator's non-positional seed and any extent a rect needs.
- *   3. `seed` — values already resolved (geo lon/lat, a series key). Counts as placed.
+ *   3. `seed` — values already resolved (a box's four sides, a series key). Counts as placed.
  *   4. the inverted pointer, per positional channel.
  *   5. the identity key, when the table declares one (`nextCategory` placeholder).
  * Returns undefined when nothing could be placed, or when a closed key vocabulary
@@ -402,6 +402,8 @@ export function discreteDomain(ch, schema) {
  */
 export function invertChannel(ch, pointer, center = null) {
     if (!ch || !ch.scale || !ch.scale.invertible) return undefined;
+    // A paired scale (lon, lat) reads its value off the whole pointer.
+    if (ch.scale.paired && ch.scale.invertPointer) return ch.scale.invertPointer(pointer);
     const visual = visualForChannel(ch.name, pointer, center);
     if (visual === undefined) return undefined;
     return ch.scale.invertValue(visual);

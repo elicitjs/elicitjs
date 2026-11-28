@@ -63,41 +63,39 @@ geometry in this item.
 
 ---
 
-## 2. Geo: keep it a separate family (decided), but close two real gaps
+## 2. Geo: a coordinate family (done 2026-11-28)
 
-**Decision: `geo*` stays its own mark family with its own edits.** This reverses
-the earlier plan to make the projection a scale and fold `edit.geo.move` /
-`edit.geo.create` into the universal `move` / `create`.
+**Decision: `lon`/`lat` are a paired axis, and `edit.geo.*` stays as presets.** The
+geo marks and the geo scope keep their names. What went is the second write path.
 
-**Why.** A geographic mark is a separate mark everywhere else in this design
-space — Vega-Lite has `geoshape`, Observable Plot has `geo` — and readers arrive
-expecting that. More importantly it is honest about the data model: a geo mark is
-positioned by a PROJECTION, which is a 2-D map (lon, lat) → (x, y), not two
-independent 1-D scales. Presenting it as "just channels" would hide a real
-difference rather than remove one.
+**Why the earlier "separate family" decision was revised.** It said to revisit only
+for a concrete capability. One arrived: driving a map edit from outside the chart
+(`control(name, i).set({ lon, lat })`, and an agent after it). With `channels: null`
+on every geo edit there was nothing for `control` to encode, `chart.edits()`
+reported no columns, and the column guard never ran.
 
-Under that reading, `edit.geo.*` is not a duplicate namespace at all — it is the
-same "scope goes in the name" rule that already gives `edit.line.*`, `edit.stack.*`
-and `edit.waffle.*` their families. `edit.geo.move` sits beside `edit.line.draw`
-quite legitimately.
+**What it is now.**
+- A projection still maps (lon, lat) → (x, y) as one step, so the two are not
+  independent 1-D scales. They are a pair: `createPairedScale` (`core/scales.js`)
+  gives each the usual flags plus `paired`, `encode` takes the partner's value and
+  a gesture inverts off the whole pointer (`invertChannel`). Polar already works
+  this way about a centre.
+- `edit.geo.move`, `create`, `draw` and `brush` are `move`, `create`, `line.draw` and
+  `brushRect` with the geographic channels named. The precedent is `edit.line.sweep`,
+  a `move` with `pick: 'sweep'`. The scope stays because a universal edit names
+  cartesian channels by default.
+- An editable map line is a row per vertex, as every cartesian line is.
+  `geo.dragVertex` and `geo.removeVertex` are gone: they were `geo.move` and `remove`
+  on that row. The `coordinates` cell form draws a line you already have.
+- Both old gaps are closed: an undeclared `lon`/`lat` warns (the fallback stays),
+  and every geo edit resolves its channels.
 
-**What is still worth fixing** (much smaller than the scale refactor) — *both still
-open as of 2026-11-10*:
-
-1. **The implicit `lon`/`lat` read.** `geoPoint.build` does
-   `const lon = channels.lon ? d[lonKey] : d.lon` — reading a column the spec never
-   named. (Now spelled `fieldOf(channels, 'lon') || 'lon'` + `rawChannel`, in
-   `geoPoint`, `geoLine` and `geoPolygon` alike; still silent.) That is exactly the antipattern `categoryOf` warns about for every other
-   mark ("a mark places rows on the x axis but declares no x channel…"). Give the
-   geo marks the same diagnostic: warn once, keep the fallback. `src/plot/geo.js`.
-2. **`channels: null` on the geo edits.** It skips `resolveChannels` entirely, so
-   the "an edit writes to a COLUMN" guard never runs on them. A geo edit should
-   still resolve its lon/lat channels and drop any that aren't fields, so a geo
-   chart can't grow a column literally named `undefined`.
-
-Neither needs the paired-scale machinery. If the projection-as-scale idea comes
-back later, it should be motivated by a concrete capability (e.g. wanting `select`
-and `remove` to work on geo marks unchanged), not by symmetry alone.
+**Still open:**
+- A closed region a person can edit on a map. With lines as rows it is item 1's
+  closed path under a projection.
+- `geo.createRect` has no cartesian counterpart (a click that mints a centred box).
+- Relative `move` on `lon`/`lat` warns and does nothing.
+- Axes or a graticule over `lon`/`lat`.
 
 ---
 
@@ -228,3 +226,12 @@ hittable still agree, and one shared WebGL context (`renderers/canvas/gl.js`).
 one or two built-in interaction looks; an example on `/looks` and `/effects`; a
 `verify:browser` check (press a bar: the pixels round it change, and settle after
 release).
+
+---
+
+## 7. Agent interfaces — proposal saved, not started
+
+*Written 2026-11-28.* How an agent in a chat host shows an ElicitJS chart, reads the
+answer and edits the live chart: the MCP Apps findings, the use cases, what the library
+needs (actor on changes, `ds.apply`, an actor-aware lock) and a roadmap. It lives in
+`../elicitjs-mcp/PROPOSAL.md`.

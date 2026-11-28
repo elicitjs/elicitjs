@@ -166,9 +166,20 @@ export function createChartApi(chart, deps) {
                 }
                 return value; // scalar applies to the sole channel
             };
+            // A paired axis (lon, lat) has no pixel alone: gather both values, taking
+            // one the caller left out from the row, and place them together below.
+            /** @type {Record<string, { scale: any, value: any, given: boolean }>} */
+            const paired = {};
             for (const ch of resolved) {
                 if (!ch.scale || !ch.scale.invertible) continue;
                 const v = valueFor(ch);
+                if (ch.scale.paired) {
+                    const axis = /** @type {string} */ (axisOf(ch.name));
+                    if (!paired[axis] || v !== undefined) {
+                        paired[axis] = { scale: ch.scale, value: v !== undefined ? v : (datum ? datum[ch.field] : undefined), given: v !== undefined };
+                    }
+                    continue;
+                }
                 if (v === undefined) continue;
                 const visual = ch.scale.encode(v);
                 const p = pointerForChannel(ch.name, visual, center);
@@ -179,6 +190,19 @@ export function createChartApi(chart, deps) {
                 if (a !== 'y') x = p.x;
                 if (a !== 'x') y = p.y;
                 encoded = true;
+            }
+            const sides = Object.values(paired);
+            if (sides.length === 2 && sides.some((p) => p.given)) {
+                const [a, b] = sides;
+                const pa = a.scale.encode(a.value, undefined, b.value);
+                const pb = b.scale.encode(b.value, undefined, a.value);
+                if (pa !== undefined && pb !== undefined) {
+                    // Each scale answers its own screen coordinate of the pair.
+                    const lonFirst = a.scale.paired === 'lat';
+                    x = lonFirst ? pa : pb;
+                    y = lonFirst ? pb : pa;
+                    encoded = true;
+                }
             }
             return { x, y, encoded };
         };

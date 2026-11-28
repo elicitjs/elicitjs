@@ -109,20 +109,17 @@ import {
     move as geoMove,
     create as geoCreate,
     draw as geoDraw,
-    dragVertex as geoDragVertex,
-    removeVertex as geoRemoveVertex,
     brush as geoBrush,
     createRect as geoCreateRect,
 } from './geo.js';
 
-// Geo-scoped: edits through the chart's `projection`. `move`/`create` exist only
-// because the projection is not yet a scale.
+// Geo-scoped: the universal edits with the geographic channels named for them
+// (`move`, `create`, `line.draw`, `brushRect`), plus `createRect`. A vertex of a
+// line is a row, so it drags with `move` and goes with `remove`.
 export const geo = {
     move: geoMove,
     create: geoCreate,
     draw: geoDraw,
-    dragVertex: geoDragVertex,
-    removeVertex: geoRemoveVertex,
     brush: geoBrush,
     createRect: geoCreateRect,
 };

@@ -247,7 +247,7 @@ function createChart(dataset, spec) {
      * @param {any} node
      */
     const handleKey = (node) => (node
-        ? `${node.index}\0${node.channel ?? ''}\0${node.side ?? ''}\0${node.vertexIndex ?? ''}`
+        ? `${node.index}\0${node.channel ?? ''}\0${node.side ?? ''}`
         : '');
 
     // Caller-facing observers: `change` per committed edit, `stage` on setStage,
