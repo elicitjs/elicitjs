@@ -6,17 +6,17 @@ import { point } from '../plot/index.js';
 import { move } from '../edit/index.js';
 import { clamp, snap } from '../constraints/index.js';
 import { sliderTrack, prompt } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 
 /**
- * @param {import('../types').WidgetOptions & { domain?: [number, number], step?: number,
- *   value?: number, format?: (v: any) => string }} [opts]
+ * @param {import('../types').SliderOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function slider(opts = {}) {
+    warnUnknownWidgetOptions('slider', opts);
     const {
         question,
-        domain = [0, 1],
+        domain = [0, 100],
         step,
         value,
         format,

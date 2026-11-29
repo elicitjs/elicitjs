@@ -9,11 +9,11 @@ import { movedFields, numOf, shifted } from './shared.js';
 //   constraints: [follow({ field: ['lo', 'hi'], lead: 'mean' })]
 
 /**
- * @param {{ field?: string | string[], lead?: string }} [options]
+ * @param {{ field?: string | string[], lead?: string, table?: string }} [options]
  * @returns {import('../types').Constraint}
  */
 export function follow(options = {}) {
-    const { field, lead } = constraintOptions('follow', options);
+    const { field, lead, table } = constraintOptions('follow', options);
     const followers = Array.isArray(field) ? field : (field != null ? [field] : []);
     if (!lead || !followers.length) {
         warn(
@@ -22,7 +22,7 @@ export function follow(options = {}) {
             "follow({ field: ['lo', 'hi'], lead: 'mean' }). Without them the constraint " +
             'accepts every edit unchanged.'
         );
-        return defineConstraint(() => undefined, { type: 'follow', options: { lead }, field: followers });
+        return defineConstraint(() => undefined, { type: 'follow', options: { lead }, field: followers, table });
     }
 
     return defineConstraint(
@@ -43,6 +43,6 @@ export function follow(options = {}) {
             }
             return Object.keys(out).length ? out : undefined;
         },
-        { type: 'follow', options: { lead }, field: followers }
+        { type: 'follow', options: { lead }, field: followers, table }
     );
 }

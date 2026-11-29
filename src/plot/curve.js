@@ -19,8 +19,8 @@
 // baked into the path (renderers don't rotate paths).
 //
 // `curveY` spans x and sits on y; `curveX` spans y and sits on x; bare `curve`
-// reads the declared channels. The span is an endpoint pair, or a centre channel
-// plus `length` in px.
+// reads the declared channels. The span is an endpoint pair (a missing end is the
+// baseline), or a centre channel plus `length` in px.
 //
 // Emits the visible path plus a wide transparent hit path with sampled `points`
 // (see hitpath.js). Both carry `cx`/`cy` at the chord midpoint. The hit path
@@ -28,7 +28,7 @@
 
 import {
     encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions,
-    themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue } from './mark.js';
+    themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { HIT_WIDTH, sampleQuadratic } from './hitpath.js';
 
@@ -97,12 +97,11 @@ export function curve(options = {}) {
                 const style = resolveStyle(scales, channels, d, defaults, i, currentData);
                 const at = encodeChannel(scales, channels, valueAxis, d, valueFull / 2, i, currentData);
 
-                // The chord's two ends: an explicit endpoint pair, else a `length`
-                // centred on the span axis' own channel.
+                // The chord's two ends: an endpoint pair (a missing end is the
+                // baseline), else a `length` centred on the span axis' own channel.
                 let a, b;
-                if (channels[`${spanAxis}1`] && channels[`${spanAxis}2`]) {
-                    a = encodeChannel(scales, channels, `${spanAxis}1`, d, spanFull * 0.25, i, currentData);
-                    b = encodeChannel(scales, channels, `${spanAxis}2`, d, spanFull * 0.75, i, currentData);
+                if (hasSpan(channels, spanAxis)) {
+                    [a, b] = spanEnds(scales, channels, spanAxis, d, i, currentData);
                 } else {
                     const centre = encodeChannel(scales, channels, spanAxis, d, spanFull / 2, i, currentData);
                     const half = (length != null ? length : Math.min(width, height) * 0.25) / 2;

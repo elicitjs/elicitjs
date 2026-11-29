@@ -33,7 +33,7 @@
 // categories and is the field `edit.stack.cut` names a new slice in. Without it,
 // slices follow data order.
 
-import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, handlesAreAffordance, markCommon} from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, handleRule, markCommon} from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { arcSpan, arcPath, polarToXY } from './polar.js';
@@ -58,17 +58,13 @@ export function arc(options = {}) {
         arc: arcOpt,
         start,
         end,
-        // Rim dots between slices (node.edge). Drawn only when a stack edit is wired.
-        handles = true,
+        // Rim dots between slices (node.edge). Unset: drawn when a stack edit is wired.
+        handles: handlesOpt,
         handleSize,
         handleColor,
     } = opts;
 
     const markEdits = edits || [];
-    // Boundary handles address a row pair, so only stack edits arm them.
-    const editable = markEdits.some((/** @type {any} */ e) => e && e.scope === 'stack');
-    // Rim dots are row handles: dropped where no live edit reaches the row.
-    const rowHandle = handlesAreAffordance(opts.handles, { edits: markEdits, channels });
 
     const [spanStart, spanEnd] = arcSpan({
         arc: arcOpt || 'full',
@@ -103,7 +99,14 @@ export function arc(options = {}) {
          * @param {any} [ctx]
          * @returns {import('../types').FeatureNode[]}
          */
-        build: (currentData, scales, width, height, ctx) => {
+        build(currentData, scales, width, height, ctx) {
+            // Read at build time: a composite merges edits into a part after the factory runs.
+            const editsNow = { edits: (this && this.edits) || markEdits, channels };
+            const { handles, rowHandle } = handleRule(handlesOpt, editsNow);
+            // Boundary handles address a row pair, so only stack edits arm them;
+            // `handles: true` draws them anyway, as ink when nothing edits the arc.
+            const drawBoundaries = handlesOpt === true
+                || editsNow.edits.some((/** @type {any} */ e) => e && e.scope === 'stack');
             // One donut per distinct x/y position (one bucket when neither is bound).
             // Slices follow the stack field's order, else data order.
             const fieldSchema = stackFieldSchema(stackField, scales, ctx);
@@ -225,7 +228,7 @@ export function arc(options = {}) {
 
                 // Boundary handles: n-1 per donut of n slices. The seam at spanStart is
                 // the fixed anchor, so it gets no handle.
-                if (editable && handleStyle.grabbable && total > 0 && nSlices > 1) {
+                if (drawBoundaries && handleStyle.grabbable && total > 0 && nSlices > 1) {
                     for (let local = 0; local < nSlices - 1; local++) {
                         // Centred in the pad gap, which runs the span's own way.
                         const angle = edgeAngle[local] + dir * pad / 2;

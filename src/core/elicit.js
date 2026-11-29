@@ -5,6 +5,7 @@ import { collectEdits } from '../edit/route.js';
 import { clipVisible } from '../edit/pick.js';
 import { autoEditGuides } from '../edit/guide.js';
 import { D3Renderer } from '../renderers/d3-renderer/index.js';
+import { CanvasRenderer } from '../renderers/canvas/index.js';
 import { resolveEffects } from './effects.js';
 import { hasNeighbours } from './neighbours.js';
 import { resolveTheme } from './theme.js';
@@ -57,6 +58,22 @@ function chartOf(dataset, spec) {
     return createChart(dataset, spec);
 }
 
+/** The renderers a spec names by string, in JS and JSON alike. */
+const RENDERERS = { svg: D3Renderer, canvas: CanvasRenderer };
+
+/**
+ * `spec.renderer`: a name ('svg' | 'canvas') or a renderer instance. Unset is SVG.
+ * @param {any} asked
+ * @returns {import('../types').Renderer}
+ */
+function rendererOf(asked) {
+    if (asked == null) return new D3Renderer();
+    if (typeof asked !== 'string') return asked;
+    if (Object.prototype.hasOwnProperty.call(RENDERERS, asked)) return new RENDERERS[/** @type {'svg' | 'canvas'} */ (asked)]();
+    warn('renderer:name', `renderer: "${asked}" names no renderer, so the chart draws in SVG. Renderers are: ${Object.keys(RENDERERS).map((n) => `"${n}"`).join(', ')}, or a renderer instance.`);
+    return new D3Renderer();
+}
+
 /**
  * Builds one chart over a dataset (core/dataset.js) and attaches it.
  * @param {import('./dataset.js').Dataset} dataset
@@ -81,8 +98,9 @@ function createChart(dataset, spec) {
         overflow = 'hidden',
         // Browser focus ring on editable marks; off by default (keyboard still works).
         focusOutline = false,
-        renderer = new D3Renderer()
     } = spec;
+    // 'svg' (default), 'canvas', or a renderer instance.
+    const renderer = rendererOf(spec.renderer);
 
     // A side the author leaves out keeps its default.
     const margins = { ...DEFAULT_MARGINS, ...(spec.margins || {}) };
@@ -206,7 +224,7 @@ function createChart(dataset, spec) {
         nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill,
     } = createNodes(chart, {
-        features, schemaSpec, ui, specLayout: spec.layout || [], markContains, constraintsIn,
+        features, schemaSpec, ui, specLayout: spec.layout || [], markContains, constraintsIn, checkRows,
         nodesTableName, hierarchyNodes, isLockedIn,
         settleTurn: (stroking) => port.settleTurn(stroking),
     });
@@ -272,7 +290,7 @@ function createChart(dataset, spec) {
     // Multi-stage elicitation (engine/stages.js): `activeEdits` is the single gate
     // the dispatch/editable/plane-on-top paths run their edits through.
     const stages = createStages({
-        spec, ui, listeners, update: () => update(),
+        spec, features, ui, listeners, update: () => update(),
         // A stage change drops the hover with the other transients.
         clearSelection: () => { commitSelectionEdit({ clear: true }); commitHover(null); },
     });

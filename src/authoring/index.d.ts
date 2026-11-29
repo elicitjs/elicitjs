@@ -236,9 +236,11 @@ export function warnUnknownElementOptions(element: string, options: any, allow: 
 export const STANDARD_STYLE_CHANNELS: string[];
 /**
  * The default handle radius. A mark's `handles` option is one of:
- *   true    drawn and grabbable (the default)
+ *   unset   drawn where an edit reaches the row (the default)
+ *   true    drawn and grabbable; drawn as ink when nothing edits the mark
  *   false   neither drawn nor grabbable
  *   'hit'   invisible but grabbable, where the shape itself is the affordance
+ * `handleRule` turns the option into what a mark draws.
  * @type {{ size: number }}
  */
 export const HANDLE_DEFAULTS: {
@@ -372,21 +374,14 @@ export function polarToXY(cx: number, cy: number, r: number, deg: number): {
     y: number;
 };
 /**
- * Resolve a mark's arc span in degrees from `orient` / `arc` / `start` / `end`.
- *   orient: 'top'|'right'|'bottom'|'left'  — semicircle facing that side
- *   arc: 'semi' (default, same as orient:'top') | 'full'
- * Explicit start/end win over named presets.
- * @param {{
- *   arc?: 'semi' | 'full',
- *   orient?: 'top' | 'right' | 'bottom' | 'left',
- *   start?: number,
- *   end?: number
- * }} opts
+ * Resolve a mark's arc span in degrees from `arc` / `start` / `end`.
+ *   arc: 'semi' (default: left → top → right) | 'full'
+ * Explicit start/end win over the named arc.
+ * @param {{ arc?: 'semi' | 'full', start?: number, end?: number }} opts
  * @returns {[number, number]}
  */
 export function arcSpan(opts?: {
     arc?: "semi" | "full";
-    orient?: "top" | "right" | "bottom" | "left";
     start?: number;
     end?: number;
 }): [number, number];
@@ -433,12 +428,6 @@ export function angularBand(scale: any, value: any): [number, number] | null;
  * @returns {[number, number][]}
  */
 export function needleTriangle(cx: number, cy: number, length: number, deg: number, baseWidth?: number): [number, number][];
-/**
- * Named semicircle orientations (math degrees, 0° = +x, CCW). The arc sits on
- * the named side; the open side faces the opposite way — NYT gauges use `top`.
- * @type {Record<string, [number, number]>}
- */
-export const ORIENT_SPAN: Record<string, [number, number]>;
 // ── from src/plot/trendGeometry.js ──────────────────────────────────────────
 /**
  * Merge author channels over the defaults and stamp `scale: null` on every
@@ -718,8 +707,8 @@ export type LinkShapeOptions = {
     grid?: import("../plot/linkRouter.js").RoutingGrid | undefined;
 };
 /**
- * The link shapes, keyed by kind. `smooth` builds the same shape as `bezier`;
- * `loop` is used only for a row referencing one node twice.
+ * The link shapes, keyed by kind. `loop` is internal: it is used only for a row
+ * referencing one node twice, never named by an author.
  *
  * `anchors` says what the `seg` passed to `build` means: `'chord'`, the chord already
  * inset; `'box'`, the two node centres, with the boxes in `opts`.
@@ -857,10 +846,10 @@ export function wrapText(text: string, opts?: {
 }): string[];
 /**
  * The box a padded note of text occupies: `measureBlock` plus padding and minimums.
- * This is `sticker`'s sizing rule, shared so a link can dock to a note's edge
- * without reading another mark's geometry:
+ * This is `sticker`'s sizing rule; use it in a `{ fn }` channel to size a mark to
+ * its text the way a sticker is sized:
  *
- *   link({ channels: { nodeWidth: { fn: d => noteBox(d.label).width } } })
+ *   rect({ channels: { width: { fn: d => noteBox(d.label).width } } })
  *
  * Defaults match `sticker`'s; change both together.
  *
@@ -911,16 +900,24 @@ export const ELEMENT_OPTIONS: Record<string, string[]>;
 /** Each guide's options beyond the universal ones.
  *  @type {Record<string, string[]>} */
 export const GUIDE_OPTIONS: Record<string, string[]>;
-/** The options `makeEdit` reads on every edit. Others come from `EDIT_OPTIONS` or
- *  a driver's `Driver.options`.
+/** The options every widget reads. `stage` is per widget: `lineCone` owns its stages.
+ *  @type {string[]} */
+export const WIDGET_UNIVERSAL_OPTIONS: string[];
+/** Each widget's options beyond the universal ones. The seed is `value`, the range `domain`.
+ *  @type {Record<string, string[]>} */
+export const WIDGET_OPTIONS: Record<string, string[]>;
+/** The options every edit honours: the descriptor fields the engine reads off any
+ *  edit. Options only some edits read are in `EDIT_OPTIONS`; a driver's own knobs
+ *  are in its `Driver.options`.
  *  @type {string[]} */
 export const EDIT_UNIVERSAL_OPTIONS: string[];
 /** Each edit's options beyond `EDIT_UNIVERSAL_OPTIONS`, keyed by its dotted `type`.
  *  A type with no entry is not validated.
  *  @type {Record<string, string[]>} */
 export const EDIT_OPTIONS: Record<string, string[]>;
-/** Constraints: the options each reads. `field` is one name or an ordered list,
- *  and omitting it means "the column the dispatching edit writes".
+/** Constraints: the options each reads beyond `CONSTRAINT_UNIVERSAL_OPTIONS`.
+ *  `field` is one name or an ordered list, and omitting it means "the column the
+ *  dispatching edit writes".
  *  @type {Record<string, string[]>} */
 export const CONSTRAINT_OPTIONS: Record<string, string[]>;
 /** Spatial layout processes (`spec.layout`): what every layout reads, then each one's own.
@@ -962,28 +959,16 @@ export const SPEC_OPAQUE: string[];
 /** The library's own namespaces, which `compile` resolves keywords in.
  *  @type {import('../json/keywords.js').Namespaces} */
 export const NAMESPACES: import("../json/keywords.js").Namespaces;
-// ── from src/plot/axis.js ───────────────────────────────────────────────────
+// ── from src/core/format.js ─────────────────────────────────────────────────
 /**
- * `axis`'s option list, on top of the universal chart-element options
- * (id / edit / edits / field). Keep in sync with the destructure in `axis`.
- * @type {string[]}
+ * Resolve a format option into a `(value) => string` function.
+ *   - function  → used as-is
+ *   - string    → d3.format(specifier)
+ *   - falsy     → String(v) (null/undefined → '')
+ * @param {string | ((v: any) => string) | null | undefined} format
+ * @returns {(v: any) => string}
  */
-export const AXIS_OPTIONS: string[];
-/**
- * `grid`'s option list. Keep in sync with the destructure in `grid`.
- * @type {string[]}
- */
-export const GRID_OPTIONS: string[];
-// ── from src/plot/legend.js ─────────────────────────────────────────────────
-/**
- * `legend`'s option list, on top of the universal chart-element options
- * (id / edit / edits / field). Keep in sync with the destructure in `legend`.
- * @type {string[]}
- */
-export const LEGEND_OPTIONS: string[];
-// ── from src/plot/axisRadial.js ─────────────────────────────────────────────
-/** @type {string[]} */
-export const AXIS_RADIAL_OPTIONS: string[];
+export function resolveFormat(format: string | ((v: any) => string) | null | undefined): (v: any) => string;
 // ── from src/edit/shared.js ─────────────────────────────────────────────────
 /**
  * Strip a `pick` an edit bound to one driver cannot honour, and warn.
@@ -1327,23 +1312,6 @@ export type Driver = {
  * @param {Driver} driver
  */
 export function registerDriver(driver: Driver): void;
-// ── from src/constraints/define.js ──────────────────────────────────────────
-/**
- * Author a constraint from a rule over the data-only context (`constraints.custom`).
- * The rule returns a value, an object, replacement rows, or `false` to reject;
- * the active datum, field, domain and result handling are done for you.
- * @param {(ctx: import('../types.js').ConstraintContext) => any} reducer
- * @param {{ type?: string, field?: string | string[], options?: Record<string, any>,
- *   table?: string, guide?: (ctx: any) => any[] }} [meta]
- * @returns {import('../types.js').ConstraintSpec}
- */
-export function defineConstraint(reducer: (ctx: import("../types.js").ConstraintContext) => any, meta?: {
-    type?: string;
-    field?: string | string[];
-    options?: Record<string, any>;
-    table?: string;
-    guide?: (ctx: any) => any[];
-}): import("../types.js").ConstraintSpec;
 // ── from src/ui/icons.js ────────────────────────────────────────────────────
 /**
  * Register an icon under `name`, so a `ui` part takes `icon: name`. `path` is
@@ -1353,31 +1321,7 @@ export function defineConstraint(reducer: (ctx: import("../types.js").Constraint
  * @returns {void}
  */
 export function registerIcon(name: string, path: string): void;
-// ── from src/layout/define.js ───────────────────────────────────────────────
-/**
- * Author a spatial layout process (`layout.custom`). Runs after the built-in
- * passes against `{ rows, tables, tree, nodeBox, extentOf, scales, width, height,
- * locked, anchors, yields, preview, shift, shiftTree, write }`. With `where`, it
- * changes only the rows `where` picks.
- * @param {(ctx: import('../types.js').LayoutContext) => any} fn
- * @param {{ table?: string, where?: (d: any, i: number, rows: any[]) => boolean }} [options]
- * @returns {import('../types.js').LayoutSpec}
- */
-export function defineLayout(fn: (ctx: import("../types.js").LayoutContext) => any, options?: {
-    table?: string;
-    where?: (d: any, i: number, rows: any[]) => boolean;
-}): import("../types.js").LayoutSpec;
-// ── from src/widgets/theme.js ───────────────────────────────────────────────
-/** The default widget tokens: `DEFAULT_THEME.widget`. */
-export const THEME: any;
 // ── from src/widgets/shared.js ──────────────────────────────────────────────
-/**
- * Resolve a widget's theme the way the engine resolves `spec.theme`: DEFAULT_THEME,
- * then the setTheme() base, then the widget's `theme` option.
- * @param {import('../types.js').ThemeSpec | undefined} [theme]
- * @returns {import('../types.js').Theme}
- */
-export function widgetTheme(theme?: import("../types.js").ThemeSpec | undefined): import("../types.js").Theme;
 /**
  * A widget's look: its tokens, the design they name, and the theme to put on the
  * spec. The spec's theme carries the resolved widget tokens, so a guide (which

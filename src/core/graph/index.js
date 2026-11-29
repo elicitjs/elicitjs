@@ -59,7 +59,7 @@ export function placeNetwork(layout, input) {
     /** The rows that keep their place. */
     const keep = (/** @type {number} */ i) => locked.has(i) || (!all && !unplaced.has(i));
 
-    if (layout.type === 'network.force') {
+    if (layout.algorithm === 'force') {
         const fixed = new Set(ids.filter((i) => keep(i) || (all && held.has(i))).map((i) => /** @type {number} */ (local.get(i))));
         const start = ids.map((i) => (unplaced.has(i) ? null : { x: /** @type {Box} */ (boxes[i]).cx, y: /** @type {Box} */ (boxes[i]).cy }));
         const { points, fresh } = stress(start, subEdges, { length: opt.length, fixed });
@@ -75,7 +75,7 @@ export function placeNetwork(layout, input) {
 
     /** @type {Point[]} */
     let points;
-    if (layout.type === 'network.tree') {
+    if (layout.algorithm === 'tree') {
         const res = tidyTree(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap });
         if (res.spanning) {
             warn(
@@ -85,8 +85,11 @@ export function placeNetwork(layout, input) {
             );
         }
         points = res.points;
-    } else {
+    } else if (layout.algorithm === 'layered') {
         points = layered(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap });
+    } else {
+        warn(`layout:${layout.type}:algorithm`, `layout.${layout.type}() names no network algorithm this engine has ("${layout.algorithm}"), so it places nothing.`);
+        return out;
     }
 
     // A drawing bigger than the plot would be cut off: say so.

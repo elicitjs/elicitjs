@@ -1,22 +1,23 @@
 // @ts-check
-// choice.js: multiple choice. Several answers, up to `max`.
+// choice.js: multiple choice. Several answers, up to `maxChoices`.
 // Plain-chart twin: a mark + toggle({ pick: 'probe' }) + unique + count.
 
 import { toggle } from '../edit/index.js';
 import { unique, count } from '../constraints/index.js';
 import { options as optionsGuide, prompt } from './theme.js';
-import { widgetLook, tileLayout } from './shared.js';
+import { widgetLook, tileLayout, warnUnknownWidgetOptions } from './shared.js';
 import { answerMark } from './parts.js';
 
 /**
- * @param {import('../types').WidgetOptions & { options?: any[], max?: number, value?: any[] }} [opts]
+ * @param {import('../types').MultipleChoiceOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function multipleChoice(opts = {}) {
+    warnUnknownWidgetOptions('multipleChoice', opts);
     const {
         question,
         options = [],
-        max = Infinity,
+        maxChoices = Infinity,
         value = [],
         onChange,
         width = 560,
@@ -29,7 +30,7 @@ export function multipleChoice(opts = {}) {
 
     /** @type {any[]} */
     const constraints = [unique({ field: 'choice', strategy: 'reject' })];
-    if (max !== Infinity) constraints.push(count({ max, strategy: 'reject' }));
+    if (maxChoices !== Infinity) constraints.push(count({ max: maxChoices, strategy: 'reject' }));
 
     // The design says whether the options stack as a list or run in a row.
     const layout = design.list ? 'list' : 'row';

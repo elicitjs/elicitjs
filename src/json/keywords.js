@@ -8,20 +8,16 @@
  * @typedef {Record<string, Map<string, Function>>} KeywordTables
  */
 
-/** The `format` members that are not formatter factories. */
-const NOT_FORMATS = ['resolveFormat'];
-
 /**
  * A namespace's functions by name.
  * @param {Record<string, any>} ns
- * @param {string[]} [skip]
  * @returns {Map<string, Function>}
  */
-function flat(ns, skip = []) {
+function flat(ns) {
     /** @type {Map<string, Function>} */
     const out = new Map();
     for (const [name, member] of Object.entries(ns || {})) {
-        if (typeof member === 'function' && !skip.includes(name)) out.set(name, member);
+        if (typeof member === 'function') out.set(name, member);
     }
     return out;
 }
@@ -60,6 +56,6 @@ export function keywordTables(ns) {
         widgets: flat(ns.widgets),
         edit: scoped(ns.edit),
         when: flat(ns.edit && ns.edit.when),
-        format: flat(ns.format, NOT_FORMATS),
+        format: flat(ns.format),
     };
 }

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // Regressions from the network / geo / layout audit pass. One test per fix.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, layout, constraints, setWarnings } from '../src/index.js';
+import { scopeTakes } from '../src/core/fit.js';
 import { tidyTree } from '../src/core/graph/tree.js';
 import { stress } from '../src/core/graph/stress.js';
 import { tileUrl } from '../src/core/tiles.js';
@@ -422,5 +423,211 @@ describe('geoTile', () => {
             expect(tileUrl('https://tile.example/{z}/{x}/{y}.png', tile, [])).toBe('https://tile.example/1/0/0.png');
         });
         expect(quiet).toEqual([]);
+    });
+});
+
+// ── breaking round: network, geo, layout ────────────────────────────────────
+describe('geoLine takes no connect or curve', () => {
+    const trail = [{ lon: -5, lat: -5 }, { lon: 5, lat: 5 }];
+    const lonLat = { lon: { field: 'lon' }, lat: { field: 'lat' } };
+    const schema = { lon: { type: 'quantitative' }, lat: { type: 'quantitative' }, coordinates: { type: 'categorical' } };
+
+    it('warns on connect and curve as unknown options', async () => {
+        const seen = await warningsOf(async () => { plot.geoLine({ connect: 'domain', curve: 'basis', channels: lonLat }); });
+        expect(seen.some((m) => /geoLine\(\{ connect: … \}\) is not an option/.test(m))).toBe(true);
+        expect(seen.some((m) => /geoLine\(\{ curve: … \}\) is not an option/.test(m))).toBe(true);
+    });
+    it('warns on a curve channel and draws a plain path', async () => {
+        let el;
+        const seen = await warningsOf(async () => {
+            el = mount({ ...map, schema, data: trail, marks: [plot.geoLine({ channels: { ...lonLat, curve: { value: 'basis' } } })] });
+            await tick();
+        });
+        expect(seen.some((m) => /a `curve` channel does not apply/.test(m))).toBe(true);
+        expect(nodesOf(el, 'path').every((n) => n.curve === undefined)).toBe(true);
+    });
+    it('closed on the coordinates form warns', async () => {
+        const seen = await warningsOf(async () => { plot.geoLine({ closed: true, channels: { coordinates: { field: 'coordinates' } } }); });
+        expect(seen.some((m) => /closed.*applies to the lon\/lat form/.test(m))).toBe(true);
+    });
+});
+
+describe('geoLine and geoPolygon vertex handles follow line', () => {
+    const trail = [{ lon: -5, lat: -5 }, { lon: 5, lat: 5 }, { lon: 5, lat: -5 }];
+    const schema = { lon: { type: 'quantitative' }, lat: { type: 'quantitative' } };
+    const lonLat = { lon: { field: 'lon' }, lat: { field: 'lat' } };
+    const circles = async (spec) => { const el = mount(spec); await tick(); return nodesOf(el, 'circle'); };
+
+    it('draw none with no edit, and row handles where an edit reaches the row', async () => {
+        expect((await circles({ ...map, schema, data: trail, marks: [plot.geoLine({ channels: lonLat })] })).length).toBe(0);
+        const edited = await circles({ ...map, schema, data: trail, marks: [plot.geoLine({ channels: lonLat, edits: [edit.geo.move()] })] });
+        expect(edited.length).toBe(3);
+        expect(edited.every((n) => n.rowHandle === true)).toBe(true);
+    });
+    it('handles: true draws them as ink on an uneditable mark; false and "hit" as on line', async () => {
+        const ink = await circles({ ...map, schema, data: trail, marks: [plot.geoPolygon({ handles: true, channels: lonLat })] });
+        expect(ink.length).toBe(3);
+        expect(ink.every((n) => !n.rowHandle && n.fill !== 'transparent')).toBe(true);
+        expect((await circles({ ...map, schema, data: trail, marks: [plot.geoLine({ handles: false, channels: lonLat, edits: [edit.geo.move()] })] })).length).toBe(0);
+        const hit = await circles({ ...map, schema, data: trail, marks: [plot.geoLine({ handles: 'hit', channels: lonLat, edits: [edit.geo.move()] })] });
+        expect(hit.length).toBe(3);
+        expect(hit.every((n) => n.fill === 'transparent')).toBe(true);
+    });
+    it('showVertices is gone, and handle options on a geometry geoPolygon warn', async () => {
+        const seen = await warningsOf(async () => {
+            plot.geoLine({ showVertices: true, channels: lonLat });
+            plot.geoPolygon({ handles: true, handleSize: 4, channels: { geometry: { field: 'g' } } });
+        });
+        expect(seen.some((m) => /geoLine\(\{ showVertices: … \}\) is not an option/.test(m))).toBe(true);
+        expect(seen.some((m) => /geoPolygon\(\{ handles, handleSize \}\).*no vertex rows/.test(m))).toBe(true);
+    });
+});
+
+describe('link curve names', () => {
+    it('"smooth" is gone: it meets the unknown-curve warning', async () => {
+        const seen = await warningsOf(async () => {
+            mount(network([{ id: 'a', x: 50, y: 50 }, { id: 'b', x: 250, y: 150 }], pairs([['a', 'b']]), [], {
+                marks: [plot.link({ id: 'links', curve: 'smooth' }), boxMark()],
+            }));
+            await tick();
+        });
+        expect(seen.some((m) => /curve: "smooth", which it doesn't know/.test(m))).toBe(true);
+        expect(LINK_SHAPES.smooth).toBeUndefined();
+        expect(LINK_SHAPES.loop).toBeDefined();
+    });
+});
+
+describe('layout `in`, `where` and `gap`', () => {
+    const flat = (layouts) => ({
+        ...frame,
+        schema: { x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+        data: [{ x: 100, y: 100 }, { x: 110, y: 100 }],
+        marks: [plot.rect({ channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { value: 60, scale: null }, height: { value: 30, scale: null } } })],
+        layout: layouts,
+    });
+
+    it('takes "all" on every layout that has `in`, and warns on any other word the same way', async () => {
+        const seen = await warningsOf(async () => {
+            for (const f of [layout.row, layout.column, layout.grid, layout.pack, layout.dodge, layout.tidy]) f({ in: 'all' });
+        });
+        expect(seen).toEqual([]);
+        const bad = await warningsOf(async () => { layout.row({ in: 'lanes' }); layout.tidy({ in: 'lanes' }); });
+        expect(bad.filter((m) => /is not a valid scope/.test(m)).length).toBe(2);
+    });
+    it('on a flat table, "containers" and a predicate warn the same way for every layout and do nothing', async () => {
+        let el;
+        const seen = await warningsOf(async () => {
+            el = mount(flat([layout.dodge({ in: 'containers' }), layout.tidy({ in: () => true }), layout.row({ in: 'containers' })]));
+            await tick();
+        });
+        const said = seen.filter((m) => /which is not a hierarchy, so there are no containers/.test(m));
+        expect(said.length).toBe(3);
+        expect(el.getData()).toEqual([{ x: 100, y: 100 }, { x: 110, y: 100 }]);
+    });
+    it('reads one rule for which sibling group a layout takes', () => {
+        const rows = [{ id: 'g' }, { id: 'a' }];
+        expect(scopeTakes(layout.row({ in: 'all' }), null, rows, true)).toBe(true);
+        expect(scopeTakes(layout.row({ in: 'all' }), 0, rows, true)).toBe(true);
+        expect(scopeTakes(layout.row(), null, rows, true)).toBe(false);
+        expect(scopeTakes(layout.dodge(), null, rows, true)).toBe(true);
+        expect(scopeTakes(layout.tidy({ in: (d) => d.id === 'g' }), 0, rows, true)).toBe(true);
+        expect(scopeTakes(layout.tidy({ in: (d) => d.id === 'g' }), 1, rows, true)).toBe(false);
+        expect(scopeTakes(layout.row(), null, rows, false)).toBe(true);
+    });
+    it('validates `where` on dodge and hierarchy.contain', async () => {
+        const seen = await warningsOf(async () => { layout.dodge({ where: 'big' }); layout.hierarchy.contain({ where: 3 }); });
+        expect(seen.filter((m) => /takes a function \(d, i, rows\) => boolean/.test(m)).length).toBe(2);
+        expect(layout.dodge({ where: 'big' }).options.where).toBeUndefined();
+    });
+    it('coerces `gap` in one place, with a warning', async () => {
+        let made;
+        const seen = await warningsOf(async () => { made = [layout.dodge({ gap: -4 }), layout.row({ gap: '6' }), layout.network.force({ gap: NaN })]; });
+        expect(made.map((l) => l.options.gap)).toEqual([8, 8, 8]);
+        expect(seen.filter((m) => /takes a number of px/.test(m)).length).toBe(3);
+    });
+});
+
+describe('layout.hierarchy.contain({ where }) picks padding and fit only', () => {
+    const schema = {
+        structure: 'hierarchy',
+        tables: {
+            nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] }, w: { type: 'quantitative' }, h: { type: 'quantitative' } },
+            nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+        },
+    };
+    const chart = (extra = {}) => mount({
+        ...frame, schema,
+        data: { nodes: [{ id: 'a', x: 100, y: 150, w: 40, h: 20 }, { id: 'b', x: 300, y: 150, w: 80, h: 60 }], nesting: [] },
+        marks: [plot.rect({
+            id: 'boxes',
+            channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+            edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
+        })],
+        layout: [layout.hierarchy.contain({ where: (d) => d.id === 'g', fit: true })],
+        ...extra,
+    });
+    const dropAOnB = (el) => {
+        const node = { index: 0, featureId: 'boxes' };
+        el.emit({ type: 'dragstart', node, x: 100, y: 150 });
+        el.emit({ type: 'drag', node, x: 300, y: 150 });
+        el.emit({ type: 'dragend', node, x: 300, y: 150 });
+    };
+
+    it('a node it does not pick still takes a drop', () => {
+        const el = chart();
+        dropAOnB(el);
+        expect(el.getData().nesting).toContainEqual({ child: 'a', parent: 'b' });
+    });
+    it('constraints.contain declares `holds` from `parent`', () => {
+        const parent = (d) => d.id === 'g';
+        expect(constraints.contain({ parent }).holds).toBe(parent);
+        expect(constraints.contain({ maxDepth: 2 }).holds).toBeUndefined();
+    });
+    it('constraints.contain decides who may hold others', () => {
+        const el = chart({ constraints: [constraints.contain({ parent: (d) => d.id === 'g' })] });
+        dropAOnB(el);
+        expect(el.getData().nesting).toEqual([]);
+    });
+});
+
+describe('a layout keeps the dataset\'s constraints', () => {
+    const spec = (rules) => ({
+        ...frame,
+        schema: { x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+        data: [{ x: 200, y: 110 }, { x: 200, y: 110 }],
+        constraints: rules,
+        marks: [plot.rect({ channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { value: 60, scale: null }, height: { value: 30, scale: null } } })],
+        layout: [layout.dodge()],
+    });
+
+    it('a clamp holds over the rows a dodge settled', async () => {
+        const el = mount(spec([constraints.clamp({ field: 'y', min: 100, max: 120 })]));
+        await tick();
+        const ys = el.getData().map((d) => d.y);
+        expect(ys.every((y) => y >= 100 && y <= 120)).toBe(true);
+        expect(ys[0]).not.toBe(ys[1]);
+    });
+    it('a rule that rejects them leaves the layout\'s rows, with one warning', async () => {
+        let el;
+        const seen = await warningsOf(async () => {
+            el = mount(spec([constraints.custom((ctx) => (ctx.data.some((d, i) => d !== ctx.oldData[i]) ? false : undefined))]));
+            await tick();
+        });
+        expect(seen.filter((m) => /constraints reject, so the layout's rows/.test(m)).length).toBe(1);
+        const [a, b] = el.getData();
+        expect(a.y !== b.y || a.x !== b.x).toBe(true);
+    });
+});
+
+describe('layouts declare their pass', () => {
+    it('the engine reads `pass`, `arrange` and `algorithm`, never the type', () => {
+        expect(layout.dodge().pass).toBe('dodge');
+        expect(layout.tidy().pass).toBe('tidy');
+        expect(layout.custom(() => {}).pass).toBe('custom');
+        expect(layout.hierarchy.contain().pass).toBe('contain');
+        expect(layout.grid()).toMatchObject({ pass: 'slot', arrange: 'grid' });
+        expect(layout.network.tree()).toMatchObject({ pass: 'network', algorithm: 'tree' });
+        expect(layout.network.layered()).toMatchObject({ pass: 'network', algorithm: 'layered' });
+        expect(layout.network.force()).toMatchObject({ pass: 'network', algorithm: 'force' });
     });
 });

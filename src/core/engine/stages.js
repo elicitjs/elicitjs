@@ -5,9 +5,11 @@ import { warn } from '../dev.js';
 /**
  * Multi-stage elicitation: an edit with a numeric `stage` is active only in that
  * stage (null = always). `activeEdits` is the one gate every edit path uses.
+ * "Done" is one past the last stage any edit declares; `nextStage` stops there.
  *
  * @param {{
  *   spec: import('../../types').ChartSpec,
+ *   features: any[],
  *   ui: any,
  *   listeners: { stage: Set<Function> },
  *   clearSelection: () => void,
@@ -45,6 +47,15 @@ export function createStages(deps) {
         for (const cb of listeners.stage) cb(currentStage, stageLabelOf(currentStage));
     };
 
+    // One past the last stage any edit declares (0 when none does).
+    const doneStage = () => {
+        let last = -1;
+        for (const f of deps.features) {
+            for (const e of collectEdits(f)) if (e.stage != null && e.stage > last) last = e.stage;
+        }
+        return last + 1;
+    };
+
     // Change the stage and re-render.
     /** @param {number} stage */
     const setStage = (stage) => {
@@ -63,7 +74,8 @@ export function createStages(deps) {
             getStage,
             getStageLabel: () => stageLabelOf(currentStage),
             setStage,
-            nextStage: () => setStage(currentStage + 1),
+            // Stops at "done": a finished chart stays finished.
+            nextStage: () => { if (currentStage < doneStage()) setStage(currentStage + 1); },
         },
     };
 }

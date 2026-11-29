@@ -73,6 +73,7 @@ import type {
   LabeledValueOptions,
   LegendEditOptions,
   LegendElementOptions,
+  LegendColorOptions,
   UiPart,
   UiContext,
   ContextMenuOptions,
@@ -115,6 +116,7 @@ import type {
   ProximityGuideOptions,
   RankingOptions,
   RectOptions,
+  RemoveSeriesOptions,
   RegionGuideOptions,
   RegionWidgetOptions,
   RemainingGuideOptions,
@@ -251,7 +253,7 @@ export const elements: {
   gridX(options?: GridOptions): ChartElement;
   gridY(options?: GridOptions): ChartElement;
   legend(options?: LegendElementOptions): ChartElement;
-  legendColor(options?: LegendElementOptions): ChartElement;
+  legendColor(options?: LegendColorOptions): ChartElement;
   legendSize(options?: LegendElementOptions): ChartElement;
   legendSymbol(options?: LegendElementOptions): ChartElement;
 };
@@ -311,7 +313,7 @@ export const edit: {
     newSeries(options?: NewSeriesOptions): Edit;
     draw(options?: DrawOptions): Edit;
     sweep(options?: MoveOptions): Edit;
-    removeSeries(options?: AnchorOptions): Edit;
+    removeSeries(options?: RemoveSeriesOptions): Edit;
     moveSeries(options?: EditOptions): Edit;
   };
   /**
@@ -319,7 +321,8 @@ export const edit: {
    * dataset. Works on any element that draws one — an axis or a legend.
    */
   scale: {
-    /** Returns THREE edits — one authoring act, three descriptors. Spread it. */
+    /** Returns three edits of type 'scale.categories', told apart by `action`
+     *  ('add' | 'rename' | 'remove'). Spread it. */
     categories(options?: ScaleCategoriesOptions): Edit[];
   };
   /** Axis-only: drags a positional RANGE, which only an axis has. */
@@ -387,7 +390,7 @@ export const edit: {
 export const constraints: {
   /** The extension point: author a rule against a data-only context. One word for
    *  "author your own X" in every grammar namespace — cf. `edit.custom`,
-   *  `guides.custom`. (`authoring.defineConstraint` is the same function.) */
+   *  `guides.custom`. */
   custom(
     fn: (ctx: ConstraintContext) => ConstraintResult,
     meta?: { type?: string; field?: string | string[]; options?: Record<string, unknown>; table?: string; guide?: (ctx: any) => any[] },
@@ -554,8 +557,6 @@ export const format: {
   /** Wrap another format with a leading / trailing string. */
   prefix(prefix: string, inner?: string): (v: any) => string;
   suffix(suffix: string, inner?: string): (v: any) => string;
-  /** Resolve a specifier string (or a function) to a formatter. */
-  resolveFormat(format?: string | ((v: any) => any)): (v: any) => string;
 };
 
 /**

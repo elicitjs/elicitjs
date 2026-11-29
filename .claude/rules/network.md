@@ -39,6 +39,7 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 - Each end is a port `{ side, offset }`. `side: null` slides: it docks where the centre-to-centre ray leaves the box (`perimeterPort`), so it moves continuously. A side pins it at that edge (`anchorOn`; offset is a clockwise fraction, which is what lets `±bow` separate a reciprocal pair).
 - Nothing chooses a side for a portless node. Earlier choosers flipped edges as nodes crossed a decision boundary. Two facing sliding ends close a jog via `alignFacing`.
 - The grid search (`routingGrid` + `searchGrid`) is a repair, run only when the plain Z/C/L route crosses a box, falling back to the plain route if no path exists. `link.build` builds boxes and grid once per build.
+- The public curves are `LinkCurve` (`LINK_CURVES`). `loop` is an internal kind for a self-loop only; an author's `curve: 'loop'` warns.
 - Chord kinds dock at the box perimeter; a `bezier` leaving a pinned edge takes its normal as the tangent (arm capped when facing away).
 - Loops dock on their node's box (`loopSides`). A loop never lands on the port the drag started from, and on the starting body only once the pointer moved (`session.fromPoint`).
 - `inset` is a buffer off the node's shape; an end at a port takes none.
@@ -63,6 +64,9 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 ## Layouts that place nodes
 
 - `layout.network.*` (`src/layout/index.js`) runs in the GRAPH pass of `settleLayout` (`core/fit.js`), before SPACE. The algorithms in `core/graph/` are pure: boxes and index pairs in, centres out. Keep them free of rows, scales and marks.
+- A layout declares its step (`pass`) and, for a network one, its `algorithm`; the engine reads those, never `type`. A new network layout is a factory with a new `algorithm` and its case in `placeNetwork`. `in`, `where` and size options (`pixels`) are validated once, in `src/layout/define.js`; `in` is matched once (`scopeTakes`).
+- The rows a layout settles run through the table's constraints (`keepConstraints` in `engine/nodes.js`). A rejection keeps the layout's rows and warns once.
+- `layout.hierarchy.contain({ where })` picks the containers that take its padding and fit. Who may hold others (`containsRule`) is `constraints.contain` or a mark's `contains`, never a layout.
 - Edges come from `linkEdges` (`engine/nodes.js`): the link mark's `source`/`target` fields, else the links table's first two `ref` columns.
 - They run on a commit or a release, never mid-stroke or in a preview, and a write to the links table re-settles the nodes (`layoutTableFor`).
 - They need a links table, not the `network` structure: a hierarchy that declares links takes them too. `where` (universal to every layout) picks the nodes; rows it doesn't pick and links to them are left out. In a hierarchy, the rows that arrived with no position are noted before PLACE fills them in (`arrivedUnplaced`), and a drawing keeps the middle of the rows it moves, so a group stays in its container.

@@ -12,6 +12,18 @@ const defaultsFor = (e) => /** @type {{ label: string, icon?: string, tone?: 'da
             : { label: e.name || e.type });
 
 /**
+ * Does a drawn piece match a SceneQuery, as `chart.scene(query)` would? A glyph's
+ * id matches its parts.
+ * @param {import('../../types').SceneView} view
+ * @param {import('../../types').SceneQuery} q
+ */
+const matchesQuery = (view, q) => (q.mark == null || view.mark === q.mark || rootOf(view.mark) === q.mark)
+    && (q.table == null || view.table === q.table)
+    && (q.index == null || view.index === q.index)
+    && (q.channel == null || view.channel === q.channel)
+    && (q.side == null || view.side === q.side);
+
+/**
  * Turn the author's entries into menu rows for one right-click.
  * @param {import('../../types').UiContext} ctx
  * @param {import('../../types').MenuEntry[]} entries
@@ -29,9 +41,15 @@ export function resolveEntries(ctx, entries, target) {
         if (entry.separator) { out.push({ separator: true }); continue; }
         if (entry.heading != null && entry.edit == null && entry.channel == null) { out.push({ heading: entry.heading }); continue; }
 
-        // Where the entry shows: empty space, or pieces of one mark.
+        // Where the entry shows: empty space, or the pieces a SceneQuery matches.
         if (entry.on === 'plane' && onRow) continue;
-        if (entry.on != null && entry.on !== 'plane' && !(view && (view.mark === entry.on || rootOf(view.mark) === entry.on))) continue;
+        if (entry.on != null && entry.on !== 'plane') {
+            if (typeof entry.on !== 'object') {
+                warn(`ui:menu:on:${String(entry.on)}`, `ui.contextMenu: an item's \`on\` is 'plane' or a SceneQuery, so ${JSON.stringify(entry.on)} matches nothing. For a mark write on: { mark: ${JSON.stringify(entry.on)} }.`);
+                continue;
+            }
+            if (!(view && matchesQuery(view, entry.on))) continue;
+        }
 
         const info = entry.edit != null ? findEdit(chart, 'contextMenu', { name: entry.edit }) : null;
         if (entry.edit != null && !info) continue;

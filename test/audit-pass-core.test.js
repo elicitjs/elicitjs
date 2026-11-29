@@ -8,6 +8,7 @@ import { createTables } from '../src/core/engine/tables.js';
 import { resolveScales } from '../src/core/resolve.js';
 import { createScale, baselineOf } from '../src/core/scales.js';
 import { normalizeSchema } from '../src/core/schema.js';
+import { createDataset } from '../src/core/dataset.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const mounted = [];
@@ -442,5 +443,192 @@ describe('baselineOf', () => {
         const boxes = bars.filter((v) => v.box).map((v) => v.box);
         expect(boxes.length).toBeGreaterThan(0);
         for (const b of boxes) expect(Object.values(b).every((n) => typeof n !== 'number' || Number.isFinite(n))).toBe(true);
+    });
+});
+
+// ── Breaking-changes round: data and constraints ────────────────────────────
+
+describe('constraints: renamed options', () => {
+    it('monotonic reads `direction`; the old `dir` warns as unknown', () => {
+        const rule = constraints.monotonic({ field: 'y', along: 'x', direction: 'down' });
+        const rows = [{ x: 0, y: 5 }, { x: 1, y: 9 }];
+        // The moved point keeps its value and pushes the earlier one up.
+        const out = applyConstraint(rule, rows, rows, { activeIndex: 1, field: 'y' });
+        expect(out.map((d) => d.y)).toEqual([9, 9]);
+        const w = captureWarnings(() => constraints.monotonic({ dir: 'down' }));
+        expect(w.some((m) => m.includes('dir') && m.includes('direction'))).toBe(true);
+        const bad = captureWarnings(() => constraints.monotonic({ direction: 'sideways' }));
+        expect(bad.some((m) => m.includes("'up' or 'down'"))).toBe(true);
+    });
+
+    it("ordering refuses with strategy 'reject'; 'block' warns", () => {
+        const rule = constraints.ordering({ field: ['lo', 'hi'], strategy: 'reject' });
+        const before = [{ lo: 1, hi: 5 }];
+        expect(applyConstraint(rule, [{ lo: 7, hi: 5 }], before, { activeIndex: 0 })).toBe(false);
+        const w = captureWarnings(() => constraints.ordering({ field: ['lo', 'hi'], strategy: 'block' }));
+        expect(w.some((m) => m.includes("'reject'"))).toBe(true);
+    });
+});
+
+describe('count leaves context rows out', () => {
+    it('counts only answer rows, and replace keeps every context row', () => {
+        const ds = createDataset({
+            schema: xy,
+            data: [{ x: 0, y: 1 }, { x: 1, y: 2 }, { x: 2, y: 3 }, { x: 5, y: 4 }],
+            context: (d) => d.x < 3,
+            constraints: [constraints.count({ max: 1 })],
+        });
+        const checked = ds.checkRows('data', [...ds.tables.data, { x: 6, y: 5 }], {});
+        expect(checked.map((d) => d.x)).toEqual([0, 1, 2, 6]);
+        // One answer row is within max: 1, though the table holds four rows.
+        expect(ds.checkRows('data', ds.tables.data.slice(), {})).toHaveLength(4);
+    });
+});
+
+describe('every constraint takes `table`', () => {
+    const network = {
+        structure: 'network',
+        tables: {
+            nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 100] } },
+            links: { source: { type: 'ref' }, target: { type: 'ref' }, w: { type: 'quantitative', domain: [0, 10] } },
+        },
+    };
+
+    it('a built-in rule reaches a non-primary table, by role or by name', () => {
+        for (const table of ['links']) {
+            const ds = Elicit.dataset({
+                schema: network,
+                data: { nodes: [{ id: 'a', x: 1 }, { id: 'b', x: 2 }], links: [{ source: 'a', target: 'b', w: 1 }] },
+                constraints: [constraints.snap({ field: 'w', step: 2, table })],
+            });
+            ds.set('w', 2.9, { table: 'links', index: 0 });
+            expect(ds.getData().links[0].w).toBe(2);
+        }
+    });
+
+    it('every factory validates `table` as one of its options', () => {
+        const w = captureWarnings(() => {
+            constraints.clamp({ table: 'links' });
+            constraints.count({ max: 3, table: 'links' });
+            constraints.contain({ table: 'nesting' });
+            constraints.custom(() => undefined, { table: 'links' });
+        });
+        expect(w).toEqual([]);
+        expect(constraints.count({ max: 3, table: 'links' }).table).toBe('links');
+        expect(constraints.contain().table).toBe('nesting');
+    });
+});
+
+describe("an edit's `table` takes a name or a role", () => {
+    const schemaSpec = normalizeSchema({
+        structure: 'network',
+        tables: {
+            claims: { role: 'nodes', fields: { id: { type: 'categorical', key: true } } },
+            supports: { role: 'links', fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+        },
+    });
+    const { targetTableOf } = createTables({ tables: { claims: [], supports: [] }, contextRows: {} }, { spec: {}, schemaSpec });
+    const feature = { table: 'claims' };
+
+    it('resolves a role and a name to the same table, and warns on neither', () => {
+        expect(targetTableOf(feature, { type: 'network.connect', table: 'links' })).toBe('supports');
+        expect(targetTableOf(feature, { type: 'network.connect', table: 'supports' })).toBe('supports');
+        let got;
+        const w = captureWarnings(() => { got = targetTableOf(feature, { type: 'create', table: 'edges' }); });
+        expect(got).toBe('claims');
+        expect(w.some((m) => m.includes('"edges"') && m.includes('names no table or role'))).toBe(true);
+    });
+});
+
+describe('writes outside a field domain: one rule', () => {
+    const schema = {
+        g: { type: 'categorical', domain: ['a', 'b'] },
+        o: { type: 'categorical', domain: ['a'], open: true },
+        y: { type: 'quantitative', domain: [0, 100] },
+    };
+    const seed = () => [{ g: 'a', o: 'a', y: 10 }];
+
+    it('ds.set refuses a closed category and warns, clamps a range, grows an open domain', () => {
+        const ds = Elicit.dataset({ schema, data: seed() });
+        const w = captureWarnings(() => { expect(ds.set('g', 'z')).toBe(false); });
+        expect(w.some((m) => m.includes('not in the field\'s domain'))).toBe(true);
+        expect(ds.getData()[0].g).toBe('a');
+        expect(ds.set('y', 250)).toBe(true);
+        expect(ds.getData()[0].y).toBe(100);
+        expect(ds.set('o', 'new')).toBe(true);
+        expect(ds.getData()[0].o).toBe('new');
+    });
+
+    it('the set() edit follows the same rule', async () => {
+        const chart = mount({
+            schema, data: seed(),
+            marks: [plot.point({
+                channels: { x: { field: 'g' }, y: { field: 'y' } },
+                edits: [edit.set({ name: 'g', channels: ['x'] }), edit.set({ name: 'y', channels: ['y'] })],
+            })],
+        });
+        await tick();
+        const w = captureWarnings(() => chart.control('g', 0).set('z'));
+        expect(chart.getData()[0].g).toBe('a');
+        expect(w.some((m) => m.includes('not in the domain'))).toBe(true);
+        chart.control('y', 0).set(-40);
+        expect(chart.getData()[0].y).toBe(0);
+    });
+
+    it('setDomain checks the shape against the field type', () => {
+        const ds = Elicit.dataset({ schema, data: seed() });
+        const w = captureWarnings(() => {
+            expect(ds.setDomain('y', [0, 50, 100])).toBe(false);
+            expect(ds.setDomain('y', ['lo', 'hi'])).toBe(false);
+            expect(ds.setDomain('g', ['a', 'a'])).toBe(false);
+        });
+        // Deduped per field: one for y, one for g.
+        expect(w.filter((m) => m.includes('setDomain'))).toHaveLength(2);
+        expect(ds.setDomain('y', [0, 50])).toBe(true);
+        expect(ds.setDomain('g', ['a', 'b', 'c'])).toBe(true);
+    });
+});
+
+describe('a temporal column holds Dates', () => {
+    it('coerces seeded strings and setData strings', () => {
+        const ds = Elicit.dataset({
+            schema: { t: { type: 'temporal' }, y: { type: 'quantitative', domain: [0, 1] } },
+            data: [{ t: '2020-01-01', y: 0 }, { t: new Date('2021-01-01'), y: 1 }],
+        });
+        const rows = ds.getData();
+        expect(rows.every((d) => d.t instanceof Date)).toBe(true);
+        expect(rows[0].t.getTime()).toBe(new Date('2020-01-01').getTime());
+        ds.setData([{ t: '2022-06-01', y: 0.5 }]);
+        expect(ds.getData()[0].t).toBeInstanceOf(Date);
+    });
+});
+
+describe('contain checks the seed', () => {
+    const schema = {
+        structure: 'hierarchy',
+        tables: {
+            nodes: { id: { type: 'categorical', key: true }, kind: { type: 'categorical', domain: ['lane', 'card'] } },
+            nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+        },
+    };
+    const nodes = [{ id: 'L', kind: 'lane' }, { id: 'C', kind: 'card' }, { id: 'D', kind: 'card' }, { id: 'E', kind: 'card' }];
+
+    it('keeps rows that break it, names them once, and still judges new edits', () => {
+        let ds;
+        const w = captureWarnings(() => {
+            ds = createDataset({
+                schema,
+                data: { nodes, nesting: [{ child: 'D', parent: 'C' }, { child: 'C', parent: 'L' }] },
+                constraints: [constraints.contain({ parent: (d) => d.kind === 'lane' })],
+            });
+        });
+        expect(ds.api.getData().nesting).toHaveLength(2);
+        expect(w.filter((m) => m.includes('contain') && m.includes('row 0'))).toHaveLength(1);
+        // A new break is refused; one that keeps to the rule is not.
+        expect(ds.checkRows('nesting', [...ds.tables.nesting, { child: 'E', parent: 'D' }], {})).toBe(null);
+        expect(ds.checkRows('nesting', [...ds.tables.nesting, { child: 'E', parent: 'L' }], {})).toHaveLength(3);
+        const again = captureWarnings(() => ds.api.setData({ nodes, nesting: [{ child: 'E', parent: 'C' }] }));
+        expect(again.some((m) => m.includes('contain') && m.includes('row 0'))).toBe(true);
+        expect(ds.api.getData().nesting).toEqual([{ child: 'E', parent: 'C' }]);
     });
 });

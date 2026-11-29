@@ -677,6 +677,86 @@ export function coerceToType(value, field) {
 }
 
 /**
+ * Store every temporal column as Dates: a seeded ISO string or epoch number goes
+ * through `coerceToType`, so the column holds one type. A value it cannot read is
+ * left for `validateDataset` to report. Rows are changed in place (they are the
+ * dataset's own clones), which keeps context rows' identity.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {Record<string, import('../types').Datum[]>} tables
+ * @returns {void}
+ */
+export function coerceTables(spec, tables) {
+    for (const [name, table] of Object.entries(spec.tables)) {
+        const temporal = Object.keys(table.fields).filter((f) => table.fields[f] && table.fields[f].type === 'temporal');
+        if (!temporal.length) continue;
+        for (const row of tables[name] || []) {
+            if (!row || typeof row !== 'object') continue;
+            for (const f of temporal) {
+                const v = row[f];
+                if (v == null || v instanceof Date) continue;
+                const d = coerceToType(v, table.fields[f]);
+                if (d instanceof Date) row[f] = d;
+            }
+        }
+    }
+}
+
+/**
+ * Fit a value a write produced to its field's declared domain. A closed discrete
+ * domain refuses a value outside it; a declared continuous domain clamps it, as a
+ * pointer edit does; an `open` domain (or none) takes it. `null` ("unset") always
+ * fits. `value` is already in the field's stored form (`coerceToType`).
+ * @param {any} value
+ * @param {import('../types').FieldSchema | undefined} field
+ * @returns {{ ok: boolean, value: any }}
+ */
+export function fitToDomain(value, field) {
+    const domain = field && field.domain;
+    if (value == null || !field || field.open || !Array.isArray(domain) || !domain.length) return { ok: true, value };
+    const type = field.type;
+    if (type === 'quantitative' || type === 'temporal') {
+        if (domain.length < 2) return { ok: true, value };
+        const n = value instanceof Date ? value.getTime() : Number(value);
+        const bounds = domain.map((d) => (d instanceof Date ? d.getTime() : Number(d)));
+        const lo = Math.min(...bounds);
+        const hi = Math.max(...bounds);
+        if (!Number.isFinite(n) || !Number.isFinite(lo) || !Number.isFinite(hi)) return { ok: true, value };
+        const c = Math.min(hi, Math.max(lo, n));
+        if (c === n) return { ok: true, value };
+        return { ok: true, value: value instanceof Date ? new Date(c) : c };
+    }
+    if (type === 'categorical' || type === 'ordinal') {
+        return domain.includes(value) ? { ok: true, value } : { ok: false, value };
+    }
+    return { ok: true, value };
+}
+
+/**
+ * What is wrong with a domain for a field's type, or null when it fits: a
+ * continuous field takes [min, max] (numbers, or Dates / numbers for temporal);
+ * a discrete one takes a list of values.
+ * @param {any} domain
+ * @param {import('../types').FieldSchema | undefined} field
+ * @returns {string | null}
+ */
+export function domainProblem(domain, field) {
+    if (!Array.isArray(domain)) return 'a domain is an array';
+    const type = field && field.type;
+    if (type === 'quantitative') {
+        if (domain.length !== 2 || !domain.every((d) => typeof d === 'number' && Number.isFinite(d))) {
+            return 'a quantitative field takes [min, max], two finite numbers';
+        }
+    } else if (type === 'temporal') {
+        const ok = (/** @type {any} */ d) => (d instanceof Date && !Number.isNaN(d.getTime()))
+            || (typeof d === 'number' && Number.isFinite(d));
+        if (domain.length !== 2 || !domain.every(ok)) return 'a temporal field takes [start, end], two Dates';
+    } else if (type === 'categorical' || type === 'ordinal') {
+        if (new Set(domain).size !== domain.length) return `a ${type} field takes a list of distinct values`;
+    }
+    return null;
+}
+
+/**
  * Is a value outside a declared domain? A continuous domain is [min, max]; a
  * discrete one is the allowed value list.
  * @param {any} value

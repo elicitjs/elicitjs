@@ -25,7 +25,7 @@ import { composite } from './composite.js';
 import { rect } from './rect.js';
 import { text } from './text.js';
 import { noteBox } from '../core/measure.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 
 /**
  * Channels that belong to the label. Everything else (fill, stroke, …) is the box's.
@@ -48,13 +48,13 @@ export function sticker(options = {}) {
     const opts = normalizeMarkOptions(options, {
         mark: 'sticker',
         // Raw options, not channels: they describe the box and must not reach the label.
-        except: ['padding', 'radius', 'maxWidth', 'minWidth', 'lineHeight'],
+        except: ['padding', 'cornerRadius', 'maxWidth', 'minWidth', 'lineHeight'],
         allow: MARK_OPTIONS.sticker,
     });
     const {
         channels = {},
         padding = 10,
-        radius = 6,
+        cornerRadius = 6,
         maxWidth = 160,
         minWidth = 60,
         minHeight = 0,
@@ -118,7 +118,7 @@ export function sticker(options = {}) {
     };
 
     /** @type {Record<string, any>} */
-    const bodyChannels = { ...body, ...shared, rx: { value: radius } };
+    const bodyChannels = { ...body, ...shared, cornerRadius: { value: cornerRadius } };
     // The body carries `text` without drawing it, so `editText` on the body has a
     // column to write; without it the typed string would be dropped.
     if (channels.text) bodyChannels.text = withoutEdit(channels.text);

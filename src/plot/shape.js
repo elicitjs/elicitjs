@@ -1,8 +1,8 @@
 // @ts-check
 // shape — one path per row, centred at (x, y): a d3 symbol name or an SVG path.
-// The shape comes from the `symbol` channel (an ordinal scale onto names or
-// paths), else the `path` option (a constant or a function of the row; default
-// 'circle'). `size` is the radius of the box it fits; `angle` rotates it.
+// The shape comes from the `symbol` channel: a field through an ordinal scale onto
+// names or paths, or the `symbol` shorthand (a constant or a function of the row).
+// Default 'circle'. `size` is the radius of the box it fits; `angle` rotates it.
 // Size, angle and position are baked into `d` (a path node carries no `angle`),
 // plus an outline `points` polygon and `cx`/`cy` for picking.
 import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, encodeAngle, resolveSymbol, missingValue } from './mark.js';
@@ -16,7 +16,7 @@ import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.js';
  */
 export function shape(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'shape', allow: MARK_OPTIONS.shape });
-    const { channels: declared = {}, path = 'circle' } = opts;
+    const { channels: declared = {} } = opts;
     // A symbol channel with no range of its own takes the named-shape vocabulary
     // (point's default range is text glyphs, which this mark cannot draw).
     const channels = declared.symbol && declared.symbol.field != null && declared.symbol.scale == null
@@ -31,7 +31,7 @@ export function shape(options = {}) {
         const unit = unitShape(spec == null ? 'circle' : String(spec));
         if (unit) return unit;
         warn(
-            `shape:path:unparsed:${String(spec).slice(0, 24)}`,
+            `shape:symbol:unparsed:${String(spec).slice(0, 24)}`,
             `shape(): "${String(spec).slice(0, 40)}" is not a shape name (${DEFAULT_SHAPES.join(', ')}) ` +
             `or an SVG path this mark can read; drawing a circle instead.`
         );
@@ -80,10 +80,7 @@ export function shape(options = {}) {
                 const cy = encodeChannel(scales, channels, 'y', d, height / 2, i, currentData);
                 const size = Math.max(0, +encodeChannel(scales, channels, 'size', d, 6, i, currentData) || 0);
                 const angle = encodeAngle(scales, channels, 'angle', d, 0, i, currentData);
-                const spec = channels.symbol
-                    ? resolveSymbol(scales, channels, d, i, currentData)
-                    : (typeof path === 'function' ? path(d, i, currentData) : path);
-                const unit = unitOf(spec);
+                const unit = unitOf(resolveSymbol(scales, channels, d, i, currentData));
                 const { d: pathD, points } = placeShape(unit, cx, cy, size, angle || 0);
                 return {
                     type: 'path',

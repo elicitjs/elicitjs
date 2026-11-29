@@ -28,7 +28,7 @@ import { roleAllows } from './port.js';
 import { nodeChannelsOf, nodeBoxesOf } from './nodeBox.js';
 import { HIT_WIDTH } from './hitpath.js';
 import { isDirected } from '../core/schema.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
 
 // Apex offset (fraction of the chord) between adjacent links of one pair under `curvature: 'auto'`.

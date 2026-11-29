@@ -12,7 +12,7 @@ afterEach(() => { vi.useRealTimers(); });
 const DESIGN_THEMES = [undefined, 'survey', 'surveyBlocks', 'surveyLines'];
 const OPTIONS = {
     likert: { options: ['a', 'b', 'c'], value: 'b', question: 'Q' },
-    multipleChoice: { options: ['a', 'b', 'c'], value: ['a'], max: 2, question: 'Q' },
+    multipleChoice: { options: ['a', 'b', 'c'], value: ['a'], maxChoices: 2, question: 'Q' },
     slider: { domain: [0, 100], value: 40 },
     matrix: { questions: ['q1', 'q2'], options: ['x', 'y', 'z'], value: [{ question: 'q1', option: 'y' }] },
     ranking: { items: ['Cost', 'Speed', 'Quality'] },
@@ -159,8 +159,8 @@ describe('an answer in each design', () => {
         }
     });
     for (const theme of ['survey', 'surveyBlocks', 'surveyLines']) {
-        it(`multiple choice toggles a row and holds to max in ${theme}`, () => {
-            const spec = widgets.multipleChoice({ options: ['a', 'b', 'c'], max: 2, width: 360, theme });
+        it(`multiple choice toggles a row and holds to maxChoices in ${theme}`, () => {
+            const spec = widgets.multipleChoice({ options: ['a', 'b', 'c'], maxChoices: 2, width: 360, theme });
             const el = mount(spec);
             const plotHeight = spec.height - spec.margins.top - spec.margins.bottom;
             const rowY = (i) => plotHeight * (i + 0.5) / 3;

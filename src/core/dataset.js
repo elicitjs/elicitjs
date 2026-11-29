@@ -1,5 +1,5 @@
 // @ts-check
-import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType } from './schema.js';
+import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, domainProblem } from './schema.js';
 import { nestingOf, enforceTree } from './hierarchy.js';
 import { warn } from './dev.js';
 import { createTables } from './engine/tables.js';
@@ -85,11 +85,13 @@ export function createDataset(spec, makeChart) {
         tables: normalizeData(structuredClone(spec.data ?? null), schemaSpec),
         contextRows: {},
     };
+    // A temporal column holds Dates, whatever the seed spelled them as.
+    coerceTables(schemaSpec, state.tables);
 
     const accessors = createTables(state, { spec, schemaSpec });
     const {
         seedContext, isContextRow, recountSeed, shapeData, primaryRows, reportedRows,
-        rowIndexOf, reportedIndexOf, isLockedIn, checkRows,
+        rowIndexOf, reportedIndexOf, isLockedIn, checkRows, auditRows,
     } = accessors;
 
     // Context rows (spec.context) are decided once, over the seed.
@@ -101,6 +103,8 @@ export function createDataset(spec, makeChart) {
     validateTables(schemaSpec, state.tables);
     // A hierarchy must be a tree: drop the rows validateTables flagged.
     enforceTree(schemaSpec, state.tables);
+    // Name the seed rows a constraint already rejects (kept as they are).
+    auditRows();
 
     /** @type {ChartHook[]} */
     const charts = [];
@@ -231,6 +235,7 @@ export function createDataset(spec, makeChart) {
     const setData = (data) => {
         // A bare array is the primary table; an object names its tables.
         const next = normalizeData(structuredClone(data ?? null), schemaSpec);
+        coerceTables(schemaSpec, next);
         // Keep the context rows (same objects, so membership survives) ahead of
         // the new rows.
         for (const name of Object.keys(state.contextRows)) {
@@ -245,6 +250,7 @@ export function createDataset(spec, makeChart) {
             enforceRefs(schemaSpec, state.tables);
             enforceTree(schemaSpec, state.tables);
         }
+        auditRows();
         recountSeed();
         layout.pending = true;
         for (const c of charts) c.drop('reseed');
@@ -272,6 +278,14 @@ export function createDataset(spec, makeChart) {
         const next = domain == null ? (seed && seed.domain) : domain;
         if (!Array.isArray(next)) {
             warn(`setDomain:domain:${field}`, `setDomain("${field}"): no domain to set (none declared to restore).`);
+            return false;
+        }
+        const problem = domainProblem(next, t.fields[field]);
+        if (problem) {
+            warn(
+                `setDomain:shape:${table}.${field}`,
+                `setDomain("${field}", ${JSON.stringify(next)}): ${problem}, so the domain is not set.`
+            );
             return false;
         }
         history.endTxn();
@@ -311,14 +325,26 @@ export function createDataset(spec, makeChart) {
             return false;
         }
         // The value in the form the field stores (a typed "250" is the number 250).
-        const stored = coerceToType(value, t.fields[field]);
-        if (stored === undefined) {
+        const coerced = coerceToType(value, t.fields[field]);
+        if (coerced === undefined) {
             warn(
                 `set:value:${table}.${field}`,
                 `set("${field}", ${JSON.stringify(value)}): a ${t.fields[field].type} field cannot hold this value.`
             );
             return false;
         }
+        // Outside the declared domain: a closed list refuses it, a range clamps it.
+        const fit = fitToDomain(coerced, t.fields[field]);
+        if (!fit.ok) {
+            warn(
+                `set:domain:${table}.${field}`,
+                `set("${field}", ${JSON.stringify(value)}): the value is not in the field's domain ` +
+                `${JSON.stringify(t.fields[field].domain)}, so nothing is written. Add it to the domain, ` +
+                `or declare the field open: true.`
+            );
+            return false;
+        }
+        const stored = fit.value;
         if (sameCell(rows[i][field], stored)) return false;
         const locked = isLockedIn(table);
         if (locked && locked(rows[i], i)) return false;

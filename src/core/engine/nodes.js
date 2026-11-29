@@ -4,8 +4,7 @@ import { portRolesOf } from '../../plot/port.js';
 import { boxBounds } from '../../plot/linkRouter.js';
 import { isDirected } from '../schema.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
-import { settleLayout, paddingOf, fitAxesOf, DEFAULT_GAP } from '../fit.js';
-import { SLOTTED } from '../arrange.js';
+import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.js';
 import { warn } from '../dev.js';
 import { markLabel } from '../guards.js';
 
@@ -22,6 +21,7 @@ import { markLabel } from '../guards.js';
  *   specLayout: import('../../types').LayoutSpec[],
  *   markContains: { feature: any, where: ((row: any, i: number, rows: any[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[],
  *   constraintsIn: (table: string) => import('../../types').Constraint[],
+ *   checkRows: (table: string, rows: any[], context?: any) => any[] | null,
  *   nodesTableName: string | null,
  *   hierarchyNodes: string | null,
  *   isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
@@ -30,7 +30,7 @@ import { markLabel } from '../guards.js';
  */
 export function createNodes(chart, deps) {
     const {
-        features, schemaSpec, ui, specLayout, markContains, constraintsIn,
+        features, schemaSpec, ui, specLayout, markContains, constraintsIn, checkRows,
         nodesTableName, hierarchyNodes, isLockedIn,
     } = deps;
 
@@ -165,14 +165,10 @@ export function createNodes(chart, deps) {
     // ── Container eligibility (hierarchy only) ──────────────────────────────
     const nesting = nestingOf(schemaSpec);
     const nestingConstraints = nesting ? constraintsIn(nesting.table) : [];
+    // A nesting constraint that limits which nodes may hold others declares `holds`.
     const constraintParents = nestingConstraints
-        .filter((c) => c && typeof c === 'object' && c.type === 'contain' && c.options && typeof c.options.parent === 'function')
-        .map((c) => /** @type {(row: any, i: number, rows: any[]) => boolean} */ (/** @type {any} */ (c).options.parent));
-
-    const hierarchyLayouts = hierarchyNodes ? (layoutsByTable.get(hierarchyNodes) || []) : [];
-    const layoutContainWheres = hierarchyLayouts
-        .filter((l) => l.type === 'hierarchy.contain' && l.options && typeof l.options.where === 'function')
-        .map((l) => /** @type {(row: any, i: number, rows: any[]) => boolean} */ ((l.options || {}).where));
+        .filter((c) => c && typeof c === 'object' && typeof c.holds === 'function')
+        .map((c) => /** @type {(row: any, i: number, rows: any[]) => boolean} */ (/** @type {any} */ (c).holds));
 
     /** Does `mark.contains` entry `m` accept row `i` (it must box the row and pass `where`)? */
     const markContainsMatches = (/** @type {typeof markContains[0]} */ m, /** @type {any} */ row, /** @type {number} */ i, /** @type {any[]} */ rows) => {
@@ -183,18 +179,15 @@ export function createNodes(chart, deps) {
     };
 
     /**
-     * Which rows may hold others: respects `constraints.contain({ parent })`,
-     * `mark.contains`, and (when neither restricts) `layout.hierarchy.contain({ where })`.
-     * Null when nothing restricts which nodes may be containers (any node may).
+     * Which rows may hold others: `constraints.contain({ parent })` and `mark.contains`.
+     * A layout never decides it (`layout.hierarchy.contain({ where })` only picks
+     * which containers take its padding and fit). Null when nothing restricts it.
      * @type {((row: any, i: number, rows: any[]) => boolean) | null}
      */
-    const containsRule = hierarchyNodes && (constraintParents.length || markContains.length || layoutContainWheres.length)
+    const containsRule = hierarchyNodes && (constraintParents.length || markContains.length)
         ? (row, i, rows) => {
             if (constraintParents.length && !constraintParents.every((fn) => !!fn(row, i, rows))) return false;
             if (markContains.length && !markContains.some((m) => markContainsMatches(m, row, i, rows))) return false;
-            if (!constraintParents.length && !markContains.length && layoutContainWheres.length) {
-                return layoutContainWheres.some((fn) => !!fn(row, i, rows));
-            }
             return true;
         }
         : null;
@@ -302,22 +295,25 @@ export function createNodes(chart, deps) {
             }
             : null;
 
-        const containLayouts = list.filter((l) => l.type === 'hierarchy.contain');
-        const arrangeLayouts = list.filter((l) => SLOTTED.includes(l.type));
-        const dodgeLayouts = list.filter((l) => l.type === 'dodge');
-        const customLayouts = list.filter((l) => l.type === 'custom' && typeof l.apply === 'function')
+        // Each layout joins the pass it declares.
+        const containLayouts = list.filter((l) => l.pass === 'contain');
+        const arrangeLayouts = list.filter((l) => l.pass === 'slot');
+        const dodgeLayouts = list.filter((l) => l.pass === 'dodge');
+        const customLayouts = list.filter((l) => l.pass === 'custom' && typeof l.apply === 'function')
             .map((l) => ({ fn: /** @type {any} */ (l.apply), where: l.options && typeof l.options.where === 'function' ? l.options.where : null }));
-        const graphLayouts = list.filter((l) => l.structure === 'network' || l.type === 'tidy');
+        const graphLayouts = list.filter((l) => l.pass === 'network' || l.pass === 'tidy');
 
-        // Warn once if a non-hierarchy table scopes an arrangement to `'containers'`.
+        // A flat table has no containers: `in` that names them picks nothing. One warning for every layout.
         if (!isHierarchy) {
-            for (const l of [...arrangeLayouts, ...dodgeLayouts]) {
-                if (l.options && l.options.in === 'containers') {
-                    warn(
-                        `layout:${l.type}:containers:${table}`,
-                        `layout.${l.type}({ in: "containers" }) applies to table "${table}", which is not a hierarchy, so there are no containers.`
-                    );
-                }
+            for (const l of list) {
+                const scope = l.options ? l.options.in : undefined;
+                if (scope !== 'containers' && typeof scope !== 'function') continue;
+                warn(
+                    `layout:${l.type}:in:${table}`,
+                    `layout.${l.type}({ in: ${typeof scope === 'function' ? 'fn' : '"containers"'} }) applies to table "${table}", ` +
+                    'which is not a hierarchy, so there are no containers and the layout does nothing. ' +
+                    'Leave `in` unset (or "all") to lay out every row.'
+                );
             }
         }
 
@@ -363,22 +359,11 @@ export function createNodes(chart, deps) {
             ? (parentIndex, rows) => {
                 let hit = null;
                 for (const l of arrangeLayouts) {
+                    if (!scopeTakes(l, parentIndex, rows, isHierarchy)) continue;
                     const opt = l.options || {};
-                    const scope = opt.in;
-                    if (!isHierarchy) {
-                        if (scope === 'containers' || typeof scope === 'function') continue;
-                    } else {
-                        if (scope === undefined || scope === 'containers') {
-                            if (parentIndex === null) continue;
-                        } else if (scope === 'roots') {
-                            if (parentIndex !== null) continue;
-                        } else if (typeof scope === 'function') {
-                            if (parentIndex === null || !scope(rows[parentIndex], parentIndex, rows)) continue;
-                        }
-                    }
                     hit = {
-                        arrange: l.type,
-                        gap: typeof opt.gap === 'number' && Number.isFinite(opt.gap) ? Math.max(0, opt.gap) : DEFAULT_GAP,
+                        arrange: /** @type {string} */ (l.arrange),
+                        gap: typeof opt.gap === 'number' ? opt.gap : DEFAULT_GAP,
                         columns: typeof opt.columns === 'number' && opt.columns >= 1 ? Math.floor(opt.columns) : null,
                         keep: /** @type {'angle' | 'distance'} */ (opt.keep === 'angle' ? 'angle' : 'distance'),
                         where: typeof opt.where === 'function' ? opt.where : null,
@@ -398,17 +383,10 @@ export function createNodes(chart, deps) {
                 /** @type {number | null} */
                 let gap = null;
                 for (const l of dodgeLayouts) {
+                    if (!scopeTakes(l, parentIndex, rows, isHierarchy)) continue;
                     const opt = l.options || {};
-                    const scope = opt.in;
-                    if (!isHierarchy) {
-                        if (scope === 'containers' || typeof scope === 'function') continue;
-                    } else {
-                        if (scope === 'roots' && parentIndex !== null) continue;
-                        if (scope === 'containers' && parentIndex === null) continue;
-                        if (typeof scope === 'function' && (parentIndex === null || !scope(rows[parentIndex], parentIndex, rows))) continue;
-                    }
                     if (typeof opt.where === 'function' && !opt.where(row, i, rows)) continue;
-                    gap = typeof opt.gap === 'number' && Number.isFinite(opt.gap) ? Math.max(0, opt.gap) : DEFAULT_GAP;
+                    gap = typeof opt.gap === 'number' ? opt.gap : DEFAULT_GAP;
                 }
                 return gap;
             }
@@ -417,10 +395,10 @@ export function createNodes(chart, deps) {
         tableConfigs.set(table, {
             hosts, extentRule, containOf, arrangeOf, dodgeRule, customLayouts, isHierarchy,
             graph: graphLayouts.length
-                ? { layouts: graphLayouts, edgesOf: graphLayouts.some((l) => l.structure === 'network') ? linkEdges : null }
+                ? { layouts: graphLayouts, edgesOf: graphLayouts.some((l) => l.pass === 'network') ? linkEdges : null }
                 : null,
             // A network layout places nodes by their links, so a change to the links re-settles it.
-            follows: graphLayouts.some((l) => l.structure === 'network') && schemaSpec.byRole.links ? [schemaSpec.byRole.links] : [],
+            follows: graphLayouts.some((l) => l.pass === 'network') && schemaSpec.byRole.links ? [schemaSpec.byRole.links] : [],
         });
     }
 
@@ -453,6 +431,34 @@ export function createNodes(chart, deps) {
     chart.strokeRow = null;
 
     /**
+     * The rows a layout settled, run through the table's constraints so a `clamp`
+     * holds. If a constraint rejects them, the layout's rows stand and one warning says so.
+     * @param {string} table @param {any[]} was the rows before settling @param {any[]} rows
+     * @returns {any[]}
+     */
+    const keepConstraints = (table, was, rows) => {
+        if (rows === was || !constraintsIn(table).length) return rows;
+        // The columns the layout wrote, so a rule with no `field` of its own covers them.
+        /** @type {Set<string>} */
+        const fields = new Set();
+        rows.forEach((row, i) => {
+            const old = was ? was[i] : undefined;
+            if (row === old || !row) return;
+            for (const k of Object.keys(row)) if (!old || row[k] !== old[k]) fields.add(k);
+        });
+        if (!fields.size) return rows;
+        const list = [...fields];
+        const checked = checkRows(table, rows, { field: list[0], fields: list });
+        if (checked) return checked;
+        warn(
+            `layout:constraints:${table}`,
+            `a layout settled rows of "${table}" that the dataset's constraints reject, so the layout's rows ` +
+            'are kept as they are. Loosen the constraint, or the layout (its `where`, `gap` or size).'
+        );
+        return rows;
+    };
+
+    /**
      * The settled rows for one table (committed, or a proposal's overlay).
      * @param {Record<string, any[]>} from
      * @param {any[] | null} before @param {Set<number> | null} frozen
@@ -465,7 +471,8 @@ export function createNodes(chart, deps) {
         const cfg = tableConfigs.get(table);
         if (!cfg) return (from && from[table]) || [];
         const spacing = !!dodge && (!chart.stroking || !!dodge.preview);
-        return settleLayout({
+        const was = (from && from[table]) || [];
+        return keepConstraints(table, was, settleLayout({
             spec: schemaSpec,
             table,
             tables: from,
@@ -491,7 +498,7 @@ export function createNodes(chart, deps) {
             holds: cfg.isHierarchy ? containsRule : null,
             extents: cfg.extentRule,
             graph: cfg.graph,
-        });
+        }));
     };
 
     /**

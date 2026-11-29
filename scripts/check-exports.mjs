@@ -153,8 +153,8 @@ for (const ns of NAMESPACES) {
 // time; the per-factory interfaces in src/types.d.ts are what a TypeScript caller
 // is allowed to pass. Both directions matter: an option typed but never read is a
 // silent no-op with a green typecheck, and one read but never typed is an API
-// nobody can call. `widgets`, `format` and `authoring` carry no vocabulary yet
-// and are skipped; so is any member whose options parameter is not an object.
+// nobody can call. `format` and `authoring` carry no vocabulary and are skipped;
+// so is any member whose options parameter is not an object.
 const vocab = await import(path.join(root, 'src/vocabulary.js'));
 const { baseMark, baseElement } = vocab;
 const VOCAB = {
@@ -163,9 +163,10 @@ const VOCAB = {
     guides: { universal: vocab.GUIDE_UNIVERSAL_OPTIONS, of: (m) => vocab.GUIDE_OPTIONS[m] || null },
     looks: { universal: vocab.LOOK_UNIVERSAL_OPTIONS, of: (m) => vocab.LOOK_OPTIONS[m] || null },
     layout: { universal: vocab.LAYOUT_UNIVERSAL_OPTIONS, of: (m) => vocab.LAYOUT_OPTIONS[m] || null },
-    constraints: { universal: [], of: (m) => vocab.CONSTRAINT_OPTIONS[m] || null },
-    edit: { universal: vocab.EDIT_UNIVERSAL_OPTIONS, of: (m) => vocab.EDIT_OPTIONS[m === 'scale.categories' ? 'scale.addCategory' : m] || null },
+    constraints: { universal: vocab.CONSTRAINT_UNIVERSAL_OPTIONS, of: (m) => vocab.CONSTRAINT_OPTIONS[m] || null },
+    edit: { universal: vocab.EDIT_UNIVERSAL_OPTIONS, of: (m) => vocab.EDIT_OPTIONS[m] || null },
     ui: { universal: [], of: (m) => vocab.UI_OPTIONS[m] || null },
+    widgets: { universal: vocab.WIDGET_UNIVERSAL_OPTIONS, of: (m) => vocab.WIDGET_OPTIONS[m] || null },
 };
 
 /**
@@ -325,7 +326,6 @@ for (const ns of ['plot', 'elements', 'guides', 'looks', 'layout', 'constraints'
     const nsSymbol = checker.getExportsOfModule(moduleSymbol).find((sym) => sym.getName() === ns);
     if (!nsSymbol) continue;
     for (const [member, symbol] of members(nsSymbol)) {
-        if (ns === 'format' && member === 'resolveFormat') continue;
         const sig = typeOf(symbol).getCallSignatures()[0];
         if (!sig) continue;
         const params = sig.getParameters();

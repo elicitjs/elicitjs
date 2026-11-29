@@ -279,8 +279,12 @@ describe('an unknown shape', () => {
         expect(warningsOf(() => { plot.point({ shape: 'square' }); plot.point({ shape: 'circle' }); plot.point(); })).toEqual([]);
     });
     it('warns on waffle', () => {
-        expect(warningsOf(() => plot.waffle({ shape: 'square' })).some((w) => /waffle\(\{ shape: "square" \}\)/.test(w))).toBe(true);
-        expect(warningsOf(() => { for (const shape of ['rect', 'circle', 'symbol']) plot.waffle({ shape }); plot.waffle(); })).toEqual([]);
+        expect(warningsOf(() => plot.waffle({ shape: 'triangle' })).some((w) => /waffle\(\{ shape: "triangle" \}\)/.test(w))).toBe(true);
+        expect(warningsOf(() => { for (const shape of ['square', 'circle']) plot.waffle({ shape }); plot.waffle(); })).toEqual([]);
+    });
+    it('names the replacement for a waffle\'s old values', () => {
+        expect(warningsOf(() => plot.waffle({ shape: 'rect' })).some((w) => /'square'/.test(w))).toBe(true);
+        expect(warningsOf(() => plot.waffle({ shape: 'symbol' })).some((w) => /`symbol` channel/.test(w))).toBe(true);
     });
 });
 
@@ -325,5 +329,120 @@ describe('the raw-channel warning', () => {
         const seen = warningsOf(() => rawChannel({ curve: { datum: 'step' } }, 'curve', {}, 'linear'));
         expect(seen.length).toBe(1);
         expect(seen[0]).not.toMatch(/text mark/);
+    });
+});
+
+describe('a corner radius is cornerRadius', () => {
+    const cat = { schema: cats, data: [{ c: 'a', v: 40 }, { c: 'b', v: 70 }] };
+    const bars = { x: { field: 'c' }, y: { field: 'v' } };
+    it('on bar, as an option and a theme token', async () => {
+        const own = nodesOf(await mount({ ...cat, marks: [plot.barY({ cornerRadius: 4, channels: bars })] }), 'rect');
+        expect(own.every((n) => n.rx === 4)).toBe(true);
+        const themed = nodesOf(await mount({ ...cat, theme: { marks: { bar: { cornerRadius: 3 } } }, marks: [plot.barY({ channels: bars })] }), 'rect');
+        expect(themed.every((n) => n.rx === 3)).toBe(true);
+    });
+    it('on rect, as an option and a channel', async () => {
+        const own = nodesOf(await mount({ ...cat, marks: [plot.rect({ cornerRadius: 5, channels: bars })] }), 'rect');
+        expect(own.every((n) => n.rx === 5)).toBe(true);
+        const chan = nodesOf(await mount({ ...cat, marks: [plot.rect({ channels: { ...bars, cornerRadius: { value: 6 } } })] }), 'rect');
+        expect(chan.every((n) => n.rx === 6)).toBe(true);
+    });
+    it('on sticker', async () => {
+        const el = await mount({ schema: xy, data: [{ x: 1, y: 50, t: 'hi' }], marks: [plot.sticker({ cornerRadius: 9, channels: { ...at, text: { field: 't' } } })] });
+        expect(nodesOf(el, 'rect').every((n) => n.rx === 9)).toBe(true);
+    });
+    it('the old names warn', async () => {
+        expect(warningsOf(() => plot.barY({ rx: 3 })).some((w) => /rx/.test(w))).toBe(true);
+        expect(warningsOf(() => plot.rect({ rx: 3 })).some((w) => /rx/.test(w))).toBe(true);
+        expect(warningsOf(() => plot.sticker({ radius: 3 })).some((w) => /radius/.test(w))).toBe(true);
+        expect(warningsOf(() => plot.rect({ channels: { rx: { value: 3 } } })).some((w) => /`cornerRadius`/.test(w))).toBe(true);
+        const { seen } = await mountWarned({ ...cat, theme: { marks: { bar: { rx: 3 } } }, marks: [plot.barY({ channels: bars })] });
+        expect(seen.some((w) => /marks\.bar\.cornerRadius/.test(w))).toBe(true);
+    });
+});
+
+describe('shape takes its shape from symbol', () => {
+    it('the symbol shorthand draws one shape for every row', async () => {
+        const el = await mount({ schema: xy, data: [{ x: 1, y: 50 }], marks: [plot.shape({ symbol: 'M0,0 L2,0 L1,2 Z', channels: at })] });
+        const [node] = nodesOf(el, 'path');
+        expect(node.points.length).toBe(3);
+    });
+    it('a path option warns as unknown', () => {
+        expect(warningsOf(() => plot.shape({ path: 'star' })).some((w) => /path/.test(w))).toBe(true);
+    });
+});
+
+describe('one handles rule', () => {
+    const tschema = { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] }, intercept: { type: 'quantitative' }, slope: { type: 'quantitative' }, s: { type: 'quantitative' } };
+    const tdata = [{ intercept: 2, slope: 0.5, s: 1 }];
+    const line = { intercept: { field: 'intercept' }, slope: { field: 'slope' } };
+    const circles = (el) => nodesOf(el, 'circle').filter((n) => n.stroke !== 'transparent' || n.fill !== 'transparent');
+
+    it('needle: the hub is ink, always drawn and never a row handle', async () => {
+        const schema = { v: { type: 'quantitative', domain: [0, 100] } };
+        const data = [{ v: 40 }];
+        const hubs = async (o) => nodesOf(await mount({ schema, data, marks: [plot.needle(o)] }), 'circle');
+        const inert = await hubs({ channels: { theta: { field: 'v' } } });
+        const edited = await hubs({ channels: { theta: { field: 'v', edit: edit.rotate() } } });
+        expect(inert.length).toBe(1);
+        expect(edited.length).toBe(1);
+        expect(inert[0].rowHandle).toBeUndefined();
+        expect(edited[0].rowHandle).toBeUndefined();
+        // Default: handle paint, as before. `false` and 'hit' paint it in the needle's ink.
+        expect(inert[0].fill).toBe(edited[0].fill);
+        const plain = await hubs({ handles: false, fill: 'red', channels: { theta: { field: 'v' } } });
+        expect(plain.length).toBe(1);
+        expect(plain[0].fill).toBe('red');
+    });
+    it('trendBand: grips show with an edit unless handles is false', async () => {
+        const band = (o) => plot.trendBand({ ...o, channels: { ...line, interceptSpread: { field: 's', edit: edit.trend.interceptSpread() } } });
+        expect(circles(await mount({ schema: tschema, data: tdata, marks: [band({})] })).length).toBeGreaterThan(0);
+        expect(circles(await mount({ schema: tschema, data: tdata, marks: [band({ handles: false })] })).length).toBe(0);
+    });
+    it('trend: an inert trend draws grips only for handles: true', async () => {
+        expect(circles(await mount({ schema: tschema, data: tdata, marks: [plot.trend({ channels: line })] })).length).toBe(0);
+        const ink = circles(await mount({ schema: tschema, data: tdata, marks: [plot.trend({ handles: true, channels: line })] }));
+        expect(ink.length).toBeGreaterThan(0);
+        expect(ink.every((n) => n.rowHandle === false)).toBe(true);
+    });
+    it('a stacked bar and a pie draw boundary dots for handles: true without an edit', async () => {
+        const schema = { c: { type: 'categorical', domain: ['a'] }, k: { type: 'categorical', domain: ['p', 'q'] }, v: { type: 'quantitative', domain: [0, 100] } };
+        const data = [{ c: 'a', k: 'p', v: 30 }, { c: 'a', k: 'q', v: 20 }];
+        const stacked = (o) => plot.barY({ ...o, channels: { x: { field: 'c' }, y: { field: 'v' }, stack: { field: 'k' } } });
+        expect(circles(await mount({ schema, data, marks: [stacked({})] })).length).toBe(0);
+        expect(circles(await mount({ schema, data, marks: [stacked({ handles: true })] })).length).toBe(1);
+        expect(circles(await mount({ schema, data, marks: [stacked({ edits: [edit.stack.edge()] })] })).length).toBe(1);
+        const pie = (o) => plot.arc({ ...o, channels: { theta: { field: 'v' }, stack: { field: 'k' } } });
+        expect(circles(await mount({ schema, data, marks: [pie({})] })).length).toBe(0);
+        expect(circles(await mount({ schema, data, marks: [pie({ handles: true })] })).length).toBe(1);
+    });
+});
+
+describe('a span with one end given', () => {
+    const cat = { schema: { c: { type: 'categorical', domain: ['a'] }, v: { type: 'quantitative', domain: [0, 100] } }, data: [{ c: 'a', v: 50 }] };
+    // Inner plot 300x200: v = 50 is y = 100, the baseline (0) is y = 200.
+    it('bar runs from the baseline to the given end', async () => {
+        const [node] = nodesOf(await mount({ ...cat, marks: [plot.barY({ channels: { x: { field: 'c' }, y2: { field: 'v' } } })] }), 'rect');
+        expect(node.y).toBeCloseTo(100);
+        expect(node.height).toBeCloseTo(100);
+    });
+    it('rect runs from the baseline to the given end', async () => {
+        const [node] = nodesOf(await mount({ ...cat, marks: [plot.rect({ channels: { x: { field: 'c' }, y2: { field: 'v' } } })] }), 'rect');
+        expect(node.y).toBeCloseTo(100);
+        expect(node.height).toBeCloseTo(100);
+    });
+    it('area fills from the baseline to the given end', async () => {
+        const data = [{ x: 0, v: 50 }, { x: 3, v: 50 }];
+        const schema = { x: { type: 'quantitative', domain: [0, 3] }, v: { type: 'quantitative', domain: [0, 100] } };
+        const [node] = nodesOf(await mount({ schema, data, marks: [plot.areaY({ channels: { x: { field: 'x' }, y2: { field: 'v' } } })] }), 'path');
+        const ys = node.points.map((p) => p[1]);
+        expect(Math.min(...ys)).toBeCloseTo(100);
+        expect(Math.max(...ys)).toBeCloseTo(200);
+    });
+    it('tick spans from the baseline to the given end', async () => {
+        const schema = { x: { type: 'quantitative', domain: [0, 3] }, y: { type: 'quantitative', domain: [0, 100] } };
+        const [node] = nodesOf(await mount({ schema, data: [{ x: 2, y: 50 }], marks: [plot.tickY({ channels: { x2: { field: 'x' }, y: { field: 'y' } } })] }), 'line');
+        expect(Math.min(node.x1, node.x2)).toBeCloseTo(0);
+        expect(Math.max(node.x1, node.x2)).toBeCloseTo(200);
     });
 });

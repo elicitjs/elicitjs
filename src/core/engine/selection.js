@@ -1,14 +1,16 @@
 // @ts-check
-import { isBareForm, fieldsOf } from '../schema.js';
+import { fieldsOf } from '../schema.js';
 import { sameValue } from '../../edit/shared.js';
 import { warn } from '../dev.js';
 
 /**
  * Selection: which rows the reader has picked, and the API that drives it.
  *
- * Keys are qualified by table (node 3 is not link 3). The public API is
- * index-based and means the primary table. Selection is not belief data: it
- * fires `select`, never `change`, and bypasses undo.
+ * Keys are qualified by table (node 3 is not link 3). The public API names a row
+ * of the primary table by its bare index and a row of another table as
+ * `{ table, index }`. The primary selection is the first of these: the lowest
+ * selected index. Selection is not belief data: it fires `select`, never
+ * `change`, and bypasses undo.
  *
  * A key names a row by its index, so when a table's rows are replaced the keys
  * follow their rows to the new indices (`follow`).
@@ -110,7 +112,7 @@ export function createSelection(state, deps) {
             }
         }
         if (!moves.size) return false;
-        // Rebuilt in place and in order: the set is shared, and the first key is the primary.
+        // Rebuilt in place: the set is shared.
         const keys = [...selected];
         selected.clear();
         for (const key of keys) {
@@ -132,13 +134,15 @@ export function createSelection(state, deps) {
         return out;
     };
 
-    // The first live selected index in the primary table, or null. A stale index
+    // The lowest live selected index in the primary table, or null. A stale index
     // (row since removed) is skipped.
     const selectionPrimary = () => {
+        const n = primaryRows().length;
+        let low = null;
         for (const i of selectionIn(schemaSpec.primary)) {
-            if (i >= 0 && i < primaryRows().length) return i;
+            if (i >= 0 && i < n && (low == null || i < low)) low = i;
         }
-        return null;
+        return low;
     };
 
     // Every live selected index in one table, ascending.
@@ -153,17 +157,24 @@ export function createSelection(state, deps) {
     const reportedSelection = (table = schemaSpec.primary) => /** @type {number[]} */ (
         selectionList(table).map((i) => reportedIndexOf(table, i)).filter((i) => i != null)
     );
-    // Notify a selection change.
+    // Every selected row as the API names it: the primary table's as bare
+    // indices, then each other table's as { table, index }, each ascending.
+    /** @returns {import('../../types').RowRef[]} */
+    const selectedRefs = () => {
+        /** @type {import('../../types').RowRef[]} */
+        const out = [...reportedSelection()];
+        for (const table of Object.keys(schemaSpec.tables || {})) {
+            if (table === schemaSpec.primary) continue;
+            for (const index of reportedSelection(table)) out.push({ table, index });
+        }
+        return out;
+    };
+
+    // Notify a selection change: (primary, all), the primary being all[0].
     const notifySelect = () => {
-        const list = reportedSelection();
-        const primary = list.length ? list[0] : null;
-        // Single-table charts report bare indices, as getSelectionAll does;
-        // multi-table ones report {table, index}, table by table.
-        const all = isBareForm(schemaSpec)
-            ? list
-            : Object.keys(schemaSpec.tables).flatMap((table) =>
-                reportedSelection(table).map((index) => ({ table, index })));
-        for (const cb of listeners.select) cb(primary, /** @type {any} */ (all));
+        const all = selectedRefs();
+        const primary = all.length ? all[0] : null;
+        for (const cb of listeners.select) cb(primary, all);
     };
 
     // Commit a selection edit to `selected`, skipping constraints and undo.
@@ -205,11 +216,11 @@ export function createSelection(state, deps) {
     // ── The public selection API ──────────────────────────────────────────────
     // Each goes through applySelection, like the edit.select gesture.
 
-    // The first selected index, or null.
-    const getSelection = () => { const list = reportedSelection(); return list.length ? list[0] : null; };
+    // The primary selection (the lowest index), or null.
+    const getSelection = () => { const all = selectedRefs(); return all.length ? all[0] : null; };
 
-    // Every selected index, ascending.
-    const getSelectionAll = () => reportedSelection();
+    // Every selected row: the primary table's indices, then other tables' refs.
+    const getSelectionAll = () => selectedRefs();
 
     // Change the selection from outside a dispatch and render. Returns whether it moved.
     /** @param {{ index?: number | null, exclusive?: boolean, toggle?: boolean, clear?: boolean }} sel */
@@ -219,48 +230,63 @@ export function createSelection(state, deps) {
         return moved;
     };
 
-    // A reported index -> its row in the primary table, or -1 when it names no
-    // row (not a whole number, or out of range). The one check for every route in.
-    /** @param {any} index @returns {number} */
-    const rowOf = (index) => (Number.isInteger(index) && index >= 0 && index < reportedRows(schemaSpec.primary).length
-        ? rowIndexOf(schemaSpec.primary, index)
-        : -1);
+    // A row reference (a bare index in the primary table, or { table, index }) ->
+    // { table, index } with the table's own row index, or null when it names no
+    // row (not a whole number, out of range, an unknown table). The one check
+    // for every route in.
+    /** @param {any} ref @returns {{ table: string, index: number } | null} */
+    const rowOf = (ref) => {
+        const named = ref != null && typeof ref === 'object';
+        const table = named ? ref.table : schemaSpec.primary;
+        const index = named ? ref.index : ref;
+        if (typeof table !== 'string' || !(schemaSpec.tables || {})[table]) return null;
+        if (!Number.isInteger(index) || index < 0 || index >= reportedRows(table).length) return null;
+        return { table, index: rowIndexOf(table, index) };
+    };
+
+    /** How a row reference reads in a message. @param {any} ref */
+    const show = (ref) => (typeof ref === 'number' ? String(ref) : JSON.stringify(ref));
 
     // Select exactly the given row (or array of rows), replacing the selection.
     // `null`, an out-of-range index or an empty array clears it.
-    /** @param {number | number[] | null} index */
-    const select = (index) => {
+    /** @param {import('../../types').RowRef | import('../../types').RowRef[] | null} ref */
+    const select = (ref) => {
         // Reported indices in, table indices from here on (see reportedRows).
-        if (Array.isArray(index)) {
-            const list = index.map(rowOf).filter((i) => i >= 0);
-            if (!list.length) return driveSelection({ index: null, clear: true });
-            // One commit: `select` fires and the chart renders once.
-            const before = [...selected].join(',');
-            applySelection({ index: list[0], exclusive: true, toggle: false });
-            for (const i of list.slice(1)) applySelection({ index: i, exclusive: false, toggle: false });
-            if ([...selected].join(',') === before) return false;
-            notifySelect();
-            deps.update();
-            return true;
+        const given = Array.isArray(ref) ? ref : ref == null ? [] : [ref];
+        const rows = /** @type {{ table: string, index: number }[]} */ (given.map(rowOf).filter(Boolean));
+        // An out-of-range index clears, as documented; a table that is not there is a mistake.
+        const stray = /** @type {any} */ (given.find((r) => r != null && typeof r === 'object' && !(schemaSpec.tables || {})[r.table]));
+        if (stray) {
+            warn('select:table', `select(${show(stray)}): the dataset has no table "${stray.table}", so that row was not selected. ` +
+                `Its tables are ${Object.keys(schemaSpec.tables || {}).map((t) => `"${t}"`).join(', ')}.`);
         }
-        const i = rowOf(index);
-        return driveSelection({ index: i < 0 ? null : i, exclusive: true, toggle: false, clear: i < 0 });
+        if (!rows.length) return driveSelection({ index: null, clear: true });
+        // One commit: `select` fires and the chart renders once.
+        const before = [...selected].join(',');
+        follow();
+        rows.forEach((r, k) => applySelection({ index: r.index, exclusive: k === 0, toggle: false }, r.table));
+        if ([...selected].join(',') === before) return false;
+        notifySelect();
+        deps.update();
+        return true;
     };
 
     // Add or remove one row, leaving the rest selected.
-    /** @param {number} index */
-    const toggleSelection = (index) => {
-        const i = rowOf(index);
-        if (i < 0) {
+    /** @param {import('../../types').RowRef} ref */
+    const toggleSelection = (ref) => {
+        const r = rowOf(ref);
+        if (!r) {
             warn(
                 'toggleSelection:index',
-                `toggleSelection(${typeof index === 'number' ? index : JSON.stringify(index)}): there is no such row. ` +
-                `The index counts the rows getData() reports, from 0 ` +
-                `(${reportedRows(schemaSpec.primary).length} now), so nothing was selected.`
+                `toggleSelection(${show(ref)}): there is no such row. A bare index counts the rows ` +
+                `getData() reports in the primary table, from 0 (${reportedRows(schemaSpec.primary).length} now); ` +
+                `{ table, index } names a row of another table. Nothing was selected.`
             );
             return false;
         }
-        return driveSelection({ index: i, exclusive: false, toggle: true });
+        const moved = commitSelectionEdit({ index: r.index, exclusive: false, toggle: true }, r.table);
+        if (moved) deps.update();
+        return moved;
     };
 
     // Select every row of the primary table.

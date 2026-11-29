@@ -23,7 +23,7 @@ import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, rawChan
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { measureBlock } from '../core/measure.js';
 import { turn } from './linkRouter.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 
 /**
  * Map a Plot-style lineAnchor to an SVG dominant-baseline.

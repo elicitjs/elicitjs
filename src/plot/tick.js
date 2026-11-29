@@ -1,6 +1,6 @@
 // @ts-check
 import { isBand, bandSpan } from '../core/scales.js';
-import { encodeChannel, categoryOf, categorySlot, encodeAngle, resolveStyle, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue } from './mark.js';
+import { encodeChannel, categoryOf, categorySlot, encodeAngle, resolveStyle, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 
 // tick: a line segment at a value on one axis, spanning the other axis (a
@@ -29,16 +29,9 @@ import { MARK_OPTIONS } from '../vocabulary.js';
  * @returns {[number, number]}
  */
 function resolveSpan(spanAxis, scale, channels, scales, datum, key, fullLength, inset, length, index, data) {
-    // An explicit endpoint pair wins over the band (a glyph part in local units
-    // has no band).
-    const lo = channels[`${spanAxis}1`];
-    const hi = channels[`${spanAxis}2`];
-    if (lo && hi) {
-        return [
-            encodeChannel(scales, channels, `${spanAxis}1`, datum, 0, index, data),
-            encodeChannel(scales, channels, `${spanAxis}2`, datum, fullLength, index, data),
-        ];
-    }
+    // An explicit endpoint wins over the band (a glyph part in local units has no
+    // band); a missing end is the baseline.
+    if (hasSpan(channels, spanAxis)) return spanEnds(scales, channels, spanAxis, datum, index, data);
     // A fixed-length tick with a positional channel on the span axis: centre on
     // the datum (scatter / composite glyph), not on the band or plot midpoint.
     if (length != null && channels[spanAxis]) {

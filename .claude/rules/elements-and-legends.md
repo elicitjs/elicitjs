@@ -19,7 +19,9 @@ paths:
 - `resolveChannels` (`edit/route.js`) falls back for an element: it reads `owner.field` first (a legend's encoding field, an axis's pin), then `scale.fields[0]`.
 - `elementEdits` (`plot/mark.js`) is the one reader of an element's `edit` and `edits`.
 - Validate options with `warnUnknownElementOptions(name, options, ALLOW)`. Don't route elements through `normalizeMarkOptions` (it accepts style shorthands that make no sense on an axis). Option lists are `ELEMENT_OPTIONS` in `src/vocabulary.js`.
-- Implicit layers: `axes` (`core/axes.js`) default on; `legends` default off (a legend reserves space).
+- Implicit layers: `axes` (`core/axes.js`) default on; `legends` default off (a legend reserves space). Only a composed axis replaces a channel's implicit axis; a composed grid replaces only its implicit grid.
+- `axisRadial` takes no edits: `edit`, `edits`, `field`, `table` warn. Its span is the theta scale's range, and its chrome resolves through `chromeOf` like `axis`.
+- `legendColor` draws `fill` or `stroke`; any other `channel` warns and draws `fill`.
 - An element's edit is a direct edit claimed by capability; never one that raises the plane.
 
 ## Legends

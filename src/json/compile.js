@@ -296,10 +296,10 @@ export function createCompiler(namespaces) {
             if (isRef(value)) return resolveRef(value, signatureOf(['spec'], key), key);
             // GeoJSON lives under `projection.domain`, so it is taken whole.
             if (key === 'projection') return value;
+            // A renderer is named the same in JS, so the name passes through.
             if (key === 'renderer' && typeof value === 'string') {
-                const Renderer = own(namespaces.renderers, value);
-                if (!Renderer) fail(key, `unknown renderer "${value}". Renderers are: ${Object.keys(namespaces.renderers).join(', ')}.`);
-                return new Renderer();
+                if (!own(namespaces.renderers, value)) fail(key, `unknown renderer "${value}". Renderers are: ${Object.keys(namespaces.renderers).join(', ')}.`);
+                return value;
             }
             if (key === 'axes' && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>

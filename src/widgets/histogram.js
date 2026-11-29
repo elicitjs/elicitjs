@@ -6,20 +6,20 @@ import { barY } from '../plot/index.js';
 import { move } from '../edit/index.js';
 import { clamp } from '../constraints/index.js';
 import { prompt, barTracks } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 import { barPaint } from './parts.js';
 
 /**
- * @param {import('../types').WidgetOptions & { bins?: string[], max?: number,
- *   values?: number[] }} [opts]
+ * @param {import('../types').HistogramOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function histogram(opts = {}) {
+    warnUnknownWidgetOptions('histogram', opts);
     const {
         question = 'How often?',
         bins = ['0-1', '1-2', '2-3', '3-4', '4+'],
-        max = 40,
-        values,
+        domain = [0, 40],
+        value,
         onChange,
         width = 480,
         height = 280,
@@ -31,7 +31,7 @@ export function histogram(opts = {}) {
 
     const data = bins.map((bin, i) => ({
         bin,
-        n: values && values[i] != null ? values[i] : 0
+        n: value && value[i] != null ? value[i] : domain[0]
     }));
 
     return {
@@ -41,10 +41,10 @@ export function histogram(opts = {}) {
         margins: { top: 40, right: 24, bottom: 40, left: 40 },
         schema: {
             bin: { type: 'categorical', domain: bins },
-            n: { type: 'quantitative', domain: [0, max] }
+            n: { type: 'quantitative', domain }
         },
         data,
-        constraints: [clamp({ min: 0, max, field: 'n' })],
+        constraints: [clamp({ min: domain[0], max: domain[1], field: 'n' })],
         onChange,
         guides: [prompt(question), barTracks()],
         marks: [

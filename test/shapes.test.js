@@ -80,8 +80,8 @@ describe('plot.shape', () => {
         el.control('m', 0).set(6);
         expect(el.getData()[0].x).toBeCloseTo(6, 3);
     });
-    it('takes a path option (constant or function) and falls back loudly', async () => {
-        const el = chart({ marks: [plot.shape({ path: (d) => (d.kind === 'cow' ? 'M0,0 L2,0 L1,2 Z' : 'nonsense'), channels: { x: { field: 'x' }, y: { field: 'y' } } })] });
+    it('takes the symbol shorthand (constant or function) and falls back loudly', async () => {
+        const el = chart({ marks: [plot.shape({ symbol: (d) => (d.kind === 'cow' ? 'M0,0 L2,0 L1,2 Z' : 'nonsense'), channels: { x: { field: 'x' }, y: { field: 'y' } } })] });
         await tick();
         expect(el.dom().querySelectorAll('path.mark-line').length).toBe(2);
     });

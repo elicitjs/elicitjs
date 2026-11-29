@@ -6,7 +6,7 @@
 // `opts.key` / `options.key` member access in the factory's file.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { MARK_OPTIONS, MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, GUIDE_OPTIONS, GUIDE_UNIVERSAL_OPTIONS, UI_OPTIONS } from '../src/vocabulary.js';
+import { MARK_OPTIONS, MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, GUIDE_OPTIONS, GUIDE_UNIVERSAL_OPTIONS, UI_OPTIONS, CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS, WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../src/vocabulary.js';
 
 const FILE = {
     arc: 'arc', area: 'area', bar: 'bar', composite: 'composite', curve: 'curve', dotStack: 'dotStack',
@@ -108,6 +108,25 @@ describe('guide option vocabularies match the factory bodies', () => {
     }
 });
 
+// ── constraints: the same contract, over src/constraints ────────────────────
+// Each factory destructures its options from `constraintOptions('<name>', options)`.
+// `custom` takes a rule and a meta object, not options, so it is skipped.
+describe('constraint option vocabularies match the factory bodies', () => {
+    for (const [name, allow] of Object.entries(CONSTRAINT_OPTIONS)) {
+        if (name === 'custom') continue;
+        it(`${name}`, () => {
+            const src = readFileSync(new URL(`../src/constraints/${name}.js`, import.meta.url), 'utf8');
+            const m = src.match(new RegExp(`const \\{([^}]*)\\} = constraintOptions\\('${name}', options\\);`));
+            expect(m, `${name} validates its options with constraintOptions`).toBeTruthy();
+            const reads = new Set(m[1].split(',').map((p) => p.trim().split(/[:=\s]/)[0]).filter(Boolean));
+            const known = [...CONSTRAINT_UNIVERSAL_OPTIONS, ...allow];
+            const undeclared = [...reads].filter((k) => !known.includes(k));
+            const unread = known.filter((k) => !reads.has(k));
+            expect({ undeclared, unread }).toEqual({ undeclared: [], unread: [] });
+        });
+    }
+});
+
 // ── ui parts: the same contract, over src/ui ────────────────────────────────
 const UI_FILE = { contextMenu: 'parts/contextMenu', actions: 'parts/actions', handles: 'parts/handles', network: 'network' };
 
@@ -123,6 +142,45 @@ describe('ui option vocabularies match the part bodies', () => {
             const unread = allow.filter((k) => !reads.has(k));
             expect({ undeclared, unread }).toEqual({ undeclared: [], unread: [] });
             expect(src).toContain(`warnUnknownUiOptions('${name}'`);
+        });
+    }
+});
+
+// ── widgets: the same contract, over src/widgets ───────────────────────────
+const WIDGET_FILE = {
+    likert: 'likert', multipleChoice: 'choice', slider: 'slider', matrix: 'matrix', lineCone: 'lineCone',
+    ranking: 'ranking', allocation: 'allocation', probabilityTokens: 'probabilityTokens', interval: 'interval',
+    histogram: 'histogram', region: 'region', thermometer: 'thermometer', labeledValue: 'labeledValue',
+};
+
+/** Option names a widget reads off `opts` (its own `options` option is not the bag). */
+function widgetReadsOf(src) {
+    const keys = new Set();
+    for (const m of src.matchAll(/const \{([\s\S]*?)\} = opts;/g)) {
+        // Drop comments and array / object defaults, whose commas are not keys.
+        const body = m[1].replace(/(^|\s)\/\/[^\n]*/g, '$1').replace(/\[[^\]]*\]/g, '').replace(/\{[^}]*\}/g, '');
+        for (const part of body.split(',')) {
+            const k = part.trim().split(/[:=\s]/)[0];
+            if (k) keys.add(k);
+        }
+    }
+    for (const m of src.matchAll(/\bopts\.(\w+)/g)) keys.add(m[1]);
+    return keys;
+}
+
+describe('widget option vocabularies match the widget bodies', () => {
+    it('every widget has a source file listed', () => {
+        expect(Object.keys(WIDGET_OPTIONS).sort()).toEqual(Object.keys(WIDGET_FILE).sort());
+    });
+    for (const [name, allow] of Object.entries(WIDGET_OPTIONS)) {
+        it(`${name}`, () => {
+            const src = readFileSync(new URL(`../src/widgets/${WIDGET_FILE[name]}.js`, import.meta.url), 'utf8');
+            const reads = widgetReadsOf(src);
+            const known = [...WIDGET_UNIVERSAL_OPTIONS, ...allow];
+            const undeclared = [...reads].filter((k) => !known.includes(k));
+            const unread = known.filter((k) => !reads.has(k));
+            expect({ undeclared, unread }).toEqual({ undeclared: [], unread: [] });
+            expect(src).toContain(`warnUnknownWidgetOptions('${name}'`);
         });
     }
 });

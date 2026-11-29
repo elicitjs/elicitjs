@@ -12,7 +12,8 @@ import { themeOf, axisToken } from '../core/theme.js';
 import { measureText } from '../core/measure.js';
 import { warnUnknownElementOptions, resolveHandles, elementEdits } from './mark.js';
 import { warn } from '../core/dev.js';
-import { resolveFormat, time as timeFormat } from '../format.js';
+import { time as timeFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 
 /**
  * `axis`'s option list, on top of the universal chart-element options
@@ -155,12 +156,12 @@ const linesOf = (label) => String(label).split('\n');
 
 /**
  * The axis's chrome for one scale: the option, else the theme's per-kind token,
- * else the axis-wide token. Shared by `measureTitle` and `build`.
+ * else the axis-wide token. Shared by `measureTitle`, `build` and `axisRadial`.
  * @param {any} o the axis options
  * @param {any} scales
  * @param {any} scale
  */
-function chromeOf(o, scales, scale) {
+export function chromeOf(o, scales, scale) {
     const thm = themeOf(scales);
     const tok = (/** @type {string} */ name) => axisToken(thm, scale, name);
     const fontSize = o.fontSize ?? tok('fontSize');

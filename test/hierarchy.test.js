@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { normalizeSchema } from '../src/core/schema.js';
 import { nestingOf, treeOf, treeProblems, enforceTree } from '../src/core/hierarchy.js';
-import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, layout, constraints, setWarnings } from '../src/index.js';
 
 setWarnings(false);
 
@@ -587,6 +587,8 @@ describe('dodge', () => {
         const el = Elicit({
             width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
             schema: boxSchema, data,
+            // Which rows may hold others is the dataset's rule, not the layout's.
+            constraints: [constraints.contain({ parent: (d) => d.id.startsWith('g') })],
             marks: [plot.rect({
                 id: 'boxes',
                 channels: {
@@ -896,6 +898,7 @@ describe('arranged contents', () => {
         const el = Elicit({
             width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
             schema: boxSchema, data, marks: [laneMark()], layout: lay,
+            constraints: [constraints.contain({ parent: (d) => d.id.startsWith('L') })],
         });
         document.body.appendChild(el.dom());
         return el;
@@ -1023,6 +1026,7 @@ describe('arranged contents', () => {
                 edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
                 channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 'r', scale: null } },
             })],
+            constraints: [constraints.contain({ parent: (d) => d.id === 'S' })],
             layout: [
                 layout.hierarchy.contain({ where: (d) => d.id === 'S', padding: 6, fit: true }),
                 layout.pack({ gap: 4 }),

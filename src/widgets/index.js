@@ -18,4 +18,6 @@ export { labeledValue } from './labeledValue.js';
 
 // The widget guides (options, cell grid, slider track, prompt, quadrants) are
 // `guides.*`. How every widget is drawn is a design (designs.js), named by
-// `theme.widget.design`; `registerDesign`, `widgetLook` and `THEME` are `authoring.*`.
+// `theme.widget.design`; `registerDesign` and `widgetLook` are `authoring.*`.
+// Every widget takes its seed as `value` and its range as `domain`; its options
+// are `WIDGET_OPTIONS` (vocabulary.js), and an unknown one warns.

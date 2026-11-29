@@ -6,24 +6,31 @@ import { warn } from '../core/dev.js';
 // monotonic: a field only goes one way along `along`, per series.
 //
 //   monotonic({ field: 'p', along: 'x' })              // non-decreasing in x
-//   monotonic({ field: 'p', along: 'x', dir: 'down' }) // non-increasing
+//   monotonic({ field: 'p', along: 'x', direction: 'down' }) // non-increasing
 //
 // Repairs by pushing the rows the moved point crossed. Rows are ordered by
 // `along`, not array position.
 
 /**
- * @param {{ field?: string, along?: string, dir?: 'up' | 'down',
- *   series?: string | null }} [options]
+ * @param {{ field?: string, along?: string, direction?: 'up' | 'down',
+ *   series?: string | null, table?: string }} [options]
  *   field   the value that must not reverse (default: the column the edit writes).
  *   along   the axis it runs along (default 'x').
- *   dir     'up' = non-decreasing (default), 'down' = non-increasing.
+ *   direction  'up' = non-decreasing (default), 'down' = non-increasing.
  *   series  group rows by this field first, so each line is judged on its own.
+ *   table   the table the rule is about, by name or role (default: the primary table).
  * @returns {import('../types').Constraint}
  */
 export function monotonic(options = {}) {
-    const { field: named, along = 'x', dir = 'up', series = null } = constraintOptions('monotonic', options);
+    const { field: named, along = 'x', direction = 'up', series = null, table } = constraintOptions('monotonic', options);
     const field = oneField('monotonic', named);
-    const up = dir !== 'down';
+    if (direction !== 'up' && direction !== 'down') {
+        warn(
+            `monotonic:direction:${direction}`,
+            `monotonic({ direction: ${JSON.stringify(direction)} }): direction is 'up' or 'down'. Using 'up'.`
+        );
+    }
+    const up = direction !== 'down';
 
     return defineConstraint(
         ({ data, activeIndex, field, locked, schema }) => {
@@ -94,6 +101,6 @@ export function monotonic(options = {}) {
 
             return touched ? next : undefined;
         },
-        { type: 'monotonic', options: { dir, along, series }, field }
+        { type: 'monotonic', options: { direction, along, series }, field, table }
     );
 }

@@ -21,8 +21,10 @@ paths:
 - A part writes through `chart.control`, `chart.emit` and `chart.set` only. No new write path.
 - Two rules decide which: adding or removing a row, connecting, re-pointing and dragging need a NAMED edit of the spec (`findEdit` in `ui/bind.js` warns for an unnamed one). A value in an existing cell needs none: `valueOf` uses a declared value edit on the channel when there is one, else `chart.set`.
 - Several writes that are one action (a new row then its category, a width and a centre) go inside one `chart.transaction()`.
-- Find an edit by what it declares (`cardinality`, `table`, `pick`, `gesture`) before its `type`. `type` is for the edits no capability tells apart (`network.connect`, `rewire`, `reverse`).
+- Find an edit by what it declares (`cardinality`, `table`, `pick`, `gesture`) before its `type`. `type` is for the edits no capability tells apart (`network.connect`, `rewire`, `reverse`); edits that share a type differ by `action` (`scale.categories`' add / rename / remove), which `chart.edits()` reports.
 - A part never names a data column in its options. It names a mark and a channel, and reads the field off `chart.scale`.
+- Where a part takes `on`, it is a `SceneQuery` and every key of it counts (`ui.actions`, `ui.handles`, a `contextMenu` item, which also takes `'plane'`).
+- A part asks `chart.destroyed` whether the chart is gone; nothing reads a DOM attribute for it.
 
 ## The layer
 

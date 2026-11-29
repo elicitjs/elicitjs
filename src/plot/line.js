@@ -1,5 +1,5 @@
 // @ts-check
-import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handlesAreAffordance, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, hasAnyEdit, inkOf, missingValue } from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { CLOSED_CURVES } from '../core/curves.js';
 import { warn } from '../core/dev.js';
@@ -72,8 +72,7 @@ function buildLine(options, defaultConnect = 'domain') {
         build(currentData, scales, width, height) {
             // Decided at build time: a composite merges edits into a part after the factory runs.
             const editsNow = { edits: this && this.edits, channels: (this && this.channels) || channels };
-            const handles = handlesOpt !== undefined ? handlesOpt : hasAnyEdit(editsNow);
-            const rowHandle = handlesAreAffordance(handlesOpt, editsNow);
+            const { handles, rowHandle } = handleRule(handlesOpt, editsNow);
 
             // The value axis: explicit orientation, else the non-band axis, else
             // value-on-y. An edit's channel does not decide it.

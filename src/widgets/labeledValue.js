@@ -6,14 +6,14 @@ import { text } from '../plot/index.js';
 import { move, editText } from '../edit/index.js';
 import { clamp } from '../constraints/index.js';
 import { prompt } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 
 /**
- * @param {import('../types').WidgetOptions & { input?: 'number' | 'text', value?: any,
- *   domain?: [number, number], label?: string }} [opts]
+ * @param {import('../types').LabeledValueOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function labeledValue(opts = {}) {
+    warnUnknownWidgetOptions('labeledValue', opts);
     const {
         question = 'Set the value',
         input = 'number',

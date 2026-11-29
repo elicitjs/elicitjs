@@ -6,7 +6,7 @@
 import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, claimPick, invertAlongTrack, seriesKeyOf } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
-import { coerceToType } from '../core/schema.js';
+import { coerceToType, fitToDomain } from '../core/schema.js';
 
 const warnRelativePaired = () => warn(
     'move:relative:paired',
@@ -436,15 +436,14 @@ export function resize(options = {}) {
  *   pivot: 'plot' (default) — plot centre; 'mark' — markCentre of the hit node
  *   fold:  true (default) — fold into (-90, 90] for direction-agnostic lines;
  *          false — full-circle degrees for gauges/dials
- *   pick:  'plane' (default) updates the whole dataset; 'direct' updates the
- *          hit datum only (needle handle); 'probe' keeps the hover/click flow
+ *   pick:  'plane' (default) or 'direct' (a needle handle). A gesture that
+ *          targets a row writes that row only; one with no row writes every row.
  *   relativeTo: another angular channel; the value is the absolute angle from it.
  * @param {import('../types').RotateOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function rotate(options = {}) {
     const { relativeTo, pivot = 'plot', fold = true, ...rest } = options;
-    const pick = rest.pick || 'plane';
     const pointerAngle = (/** @type {import('../types').EditContext} */ ctx) => {
         let cx = (ctx.width || 0) / 2;
         let cy = (ctx.height || 0) / 2;
@@ -490,11 +489,12 @@ export function rotate(options = {}) {
                 const delta = Math.abs(deg - refDeg);
                 return { ...d, [ch.field]: scale.invertValue(delta) };
             };
-            // Direct-pick (needle): write the hit datum only.
-            if (pick === 'direct') {
+            // A targeted row (a grabbed needle, a row the driver chose): that row only.
+            if (ctx.index != null) {
                 if (!ctx.datum) return undefined;
                 return writeOne(ctx.datum);
             }
+            // No row targeted: the whole table turns together.
             if (!ctx.data.length) return undefined;
             return ctx.data.map(writeOne);
         }
@@ -649,10 +649,29 @@ export function remove(options = {}) {
 function writeValue(ctx) {
     const ch = ctx.channels[0];
     if (!ch || !ch.field || ctx.value === undefined || !ctx.datum) return undefined;
+    const spec = ctx.schema ? ctx.schema[ch.field] : undefined;
     // Coerce to the field's measure; refuse a value the measure can't hold.
-    const value = coerceToType(ctx.value, ctx.schema ? ctx.schema[ch.field] : undefined);
-    if (value === undefined) return undefined;
-    return { ...ctx.datum, [ch.field]: value };
+    const value = coerceToType(ctx.value, spec);
+    if (value === undefined) {
+        warn(
+            `${ctx.edit ? ctx.edit.type : 'set'}:value:${ch.field}`,
+            `${ctx.edit ? ctx.edit.type : 'set'}(): a ${spec && spec.type} field "${ch.field}" cannot hold ` +
+            `${JSON.stringify(ctx.value)}, so nothing is written.`
+        );
+        return undefined;
+    }
+    // Outside the declared domain: a closed list refuses it, a range clamps it.
+    const fit = fitToDomain(value, spec);
+    if (!fit.ok) {
+        warn(
+            `${ctx.edit ? ctx.edit.type : 'set'}:domain:${ch.field}`,
+            `${ctx.edit ? ctx.edit.type : 'set'}(): ${JSON.stringify(value)} is not in the domain of ` +
+            `"${ch.field}" (${JSON.stringify(spec && spec.domain)}), so nothing is written. Add it to the ` +
+            `domain, or declare the field open: true.`
+        );
+        return undefined;
+    }
+    return { ...ctx.datum, [ch.field]: fit.value };
 }
 
 /**
@@ -688,7 +707,7 @@ export function set(options = {}) {
  *
  * `multiline: true` uses a textarea where Enter inserts a newline
  * (Cmd/Ctrl+Enter or blur commits; Escape cancels).
- * @param {import('../types').EditOptions} [options]
+ * @param {import('../types').EditTextOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function editText(options = {}) {

@@ -12,10 +12,10 @@
 //   geoText     — labels at lon/lat
 //   geoRect     — geographic box (west/south/east/north)
 
-import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, resolveHandles, markCommon, rawChannel, orderFieldOf, seriesKeyOf } from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, resolveHandles, handlePaint, handlesAreAffordance, hasAnyEdit, inkOf, markCommon, rawChannel, orderFieldOf, seriesKeyOf } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { textNodeAt, TEXT_RAW_CHANNELS } from './text.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
 import { projectPoint, projectBounds, ringPolygon } from '../core/projection.js';
 import { tileCover, tileUrl } from '../core/tiles.js';
@@ -366,9 +366,19 @@ export function geoPoint(options = {}) {
  */
 export function geoPolygon(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'geoPolygon', allow: MARK_OPTIONS.geoPolygon });
-    const { channels = {}, handles, handleSize, handleColor, showVertices } = opts;
+    const { channels = {}, handles, handleSize, handleColor } = opts;
     if (channels.lon && channels.lat) {
-        return { ...geoLine({ ...options, handles, handleSize, handleColor, showVertices, closed: true }), type: 'geoPolygon' };
+        return { ...geoLine({ ...options, handles, handleSize, handleColor, closed: true }), type: 'geoPolygon' };
+    }
+    // A region from a geometry cell has no vertex rows, so nothing to put a handle on.
+    const given = { handles, handleSize, handleColor };
+    const handleKeys = Object.keys(given).filter((k) => /** @type {any} */ (given)[k] !== undefined);
+    if (handleKeys.length) {
+        warn(
+            'geoPolygon:geometry:handles',
+            `geoPolygon({ ${handleKeys.join(', ')} }): a region drawn from a \`geometry\` cell has no vertex rows, ` +
+            'so it draws no handles. Handles apply to the lon/lat form, where each vertex is a row.'
+        );
     }
     const geomKey = fieldOf(channels, 'geometry') || 'geometry';
 
@@ -446,19 +456,35 @@ function orderRows(group, channels) {
  *                              or LineString geometry. For lines you already have:
  *                              it is drawn, and its vertices are not edited.
  *
+ * Vertex handles follow `line`'s rule: unset, they draw where an edit reaches the
+ * row; `true` draws them (as ink when nothing edits the mark); `false` hides them;
+ * `'hit'` keeps them grabbable but unseen. A map line follows the projection, so it
+ * takes no `curve`.
+ *
  * @param {any} [options]
  * @returns {import('../types').Mark}
  */
 export function geoLine(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'geoLine', allow: MARK_OPTIONS.geoLine });
     const {
-        channels = {},
-        curve = 'linear',
-        handles = true,
+        channels: authored = {},
+        // Unset: handles draw only when an edit can grab them.
+        handles: handlesOpt,
         handleSize,
         handleColor,
         closed = false,
     } = opts;
+    // A map line runs along great circles, so a curve has nothing to bend.
+    let channels = authored;
+    if (authored.curve) {
+        warn(
+            'geoLine:curve',
+            'geoLine: a map line follows the projection (great circles, clipped at the antimeridian), ' +
+            'so a `curve` channel does not apply to it and is ignored.'
+        );
+        const { curve: _curve, ...rest } = authored;
+        channels = rest;
+    }
     const coordsKey = fieldOf(channels, 'coordinates') || 'coordinates';
     const geomKey = fieldOf(channels, 'geometry') || null;
 
@@ -467,33 +493,53 @@ export function geoLine(options = {}) {
     const lonKey = fieldOf(channels, 'lon') || 'lon';
     const latKey = fieldOf(channels, 'lat') || 'lat';
     const seriesField = seriesFieldOf(channels);
-    const connect = opts.connect || 'sequence';
-    // A trail's vertices are row handles by default: dropped where no edit reaches
-    // the row. Explicit `showVertices: true` draws them as ink, on either form.
-    const showVertices = opts.showVertices != null ? opts.showVertices : rowMode;
-    const vertexHandles = opts.showVertices == null;
+    if (!rowMode && closed) {
+        warn(
+            'geoLine:closed:coordinates',
+            'geoLine({ closed }) applies to the lon/lat form, where each vertex is a row. A line from a ' +
+            '`coordinates` or `geometry` cell is drawn as given, so `closed` is ignored (use geoPolygon for a region).'
+        );
+    }
+    /**
+     * The vertex handles' paint and whether they are an affordance, decided at
+     * build time: a composite merges edits into a part after the factory runs.
+     * @param {any} self the mark as built
+     * @param {import('../types').ScaleMap} scales
+     */
+    const vertexStyle = (self, scales) => {
+        const editsNow = { edits: self && self.edits, channels: (self && self.channels) || channels };
+        // A vertex of a cell's line is not a row, so no edit reaches it: unset draws
+        // none, and `true` draws them as ink.
+        const handles = handlesOpt !== undefined ? handlesOpt : rowMode && hasAnyEdit(editsNow);
+        return {
+            style: resolveHandles(scales, { handles, handleSize, handleColor }),
+            rowHandle: rowMode && handlesAreAffordance(handlesOpt, editsNow),
+        };
+    };
 
     if (rowMode) {
         return {
             ...markCommon(opts),
             type: 'geoLine',
             channels,
+            handles: handlesOpt,
             // Read raw (no scale), like `line`'s / `area`'s / `link`'s.
-            rawChannels: ['curve', 'series', 'order'],
+            rawChannels: ['series', 'order'],
             supportsGeo: true,
             lonKey,
             latKey,
             xKey: lonKey,
             yKey: latKey,
             seriesKey: seriesField,
-            connect,
+            // A trail joins its rows in order: a line edit extends it freehand.
+            connect: 'sequence',
             supportsSeries: true,
             /**
              * @param {any[]} currentData
              * @param {import('../types').ScaleMap} scales
              * @returns {import('../types').FeatureNode[]}
              */
-            build: (currentData, scales) => {
+            build(currentData, scales) {
                 const projection = projectionOf(scales);
                 if (!projection) return [];
 
@@ -518,7 +564,7 @@ export function geoLine(options = {}) {
 
                 /** @type {import('../types').FeatureNode[]} */
                 const nodes = [];
-                const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor });
+                const { style: handleStyle, rowHandle } = vertexStyle(this, scales);
                 for (const group of groups.values()) {
                     if (group.length < 2) continue; // nothing to connect
                     const pts = orderRows(group, channels);
@@ -526,16 +572,6 @@ export function geoLine(options = {}) {
                         stroke: '#1d4ed8',
                         strokeWidth: 2,
                     }, group[0].i, currentData);
-                    // `curve` resolves once per series, against its first row.
-                    const seriesCurve = String(
-                        rawChannel(channels, 'curve', group[0].d, curve, group[0].i, currentData));
-                    if (seriesCurve !== 'linear') {
-                        warn(
-                            'geoLine:curve',
-                            'geoLine: a trail follows the projection (great circles, clipped at the ' +
-                            'antimeridian), so `curve` does not apply to it and is ignored.'
-                        );
-                    }
                     // A geographic line (great circles, antimeridian clipping) via
                     // d3-geo; `points` stay for the pick layer and the canvas. Closed,
                     // it is a ring wound so d3-geo fills the region and not the globe.
@@ -546,7 +582,6 @@ export function geoLine(options = {}) {
                         type: 'path',
                         ...(pathD ? { d: pathD } : {}),
                         points: pts.map((p) => /** @type {[number, number]} */ ([p.x, p.y])),
-                        curve: seriesCurve,
                         ...style,
                         // A closed trail fills: the author's fill, else a tint of its stroke.
                         ...(closed
@@ -560,19 +595,19 @@ export function geoLine(options = {}) {
                     });
                 }
 
-                if (showVertices && handleStyle.grabbable) {
+                if (handleStyle.grabbable) {
                     placed.forEach((p) => {
+                        const paint = resolveStyle(scales, channels, p.d, { stroke: '#1d4ed8' }, p.i, currentData);
                         nodes.push({
                             type: 'circle',
                             cx: p.x,
                             cy: p.y,
                             r: handleStyle.size,
-                            fill: handleStyle.fill,
-                            stroke: handleStyle.stroke,
-                            strokeWidth: handleStyle.visible ? 1 : 0,
+                            ...handlePaint(handleStyle, handleColor || inkOf(paint.stroke)),
                             data: p.d,
                             index: p.i,
-                            rowHandle: vertexHandles,
+                            // Dropped by the engine where no live edit reaches the row.
+                            rowHandle,
                         });
                     });
                 }
@@ -586,6 +621,7 @@ export function geoLine(options = {}) {
         type: 'geoLine',
         channels,
         supportsGeo: true,
+        handles: handlesOpt,
         coordinatesKey: coordsKey,
         geometryKey: geomKey,
         supportsSeries: false,
@@ -594,12 +630,12 @@ export function geoLine(options = {}) {
          * @param {import('../types').ScaleMap} scales
          * @returns {import('../types').FeatureNode[]}
          */
-        build: (currentData, scales) => {
+        build(currentData, scales) {
             const projection = projectionOf(scales);
             if (!projection) return [];
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
-            const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor });
+            const { style: handleStyle, rowHandle } = vertexStyle(this, scales);
             currentData.forEach((d, i) => {
                 // The row's line as GeoJSON: a MultiLineString keeps its parts apart.
                 /** @type {{ type: string, coordinates: any[] } | null} */
@@ -644,7 +680,7 @@ export function geoLine(options = {}) {
                     }
                 }
 
-                if (showVertices && handleStyle.grabbable) {
+                if (handleStyle.grabbable) {
                     coords.forEach((c) => {
                         const pt = projectPoint(projection, c[0], c[1]);
                         if (!pt) return;
@@ -653,11 +689,10 @@ export function geoLine(options = {}) {
                             cx: pt.x,
                             cy: pt.y,
                             r: handleStyle.size,
-                            fill: handleStyle.visible ? (handleColor || style.stroke || handleStyle.fill) : 'transparent',
-                            stroke: handleStyle.stroke,
-                            strokeWidth: handleStyle.visible ? 1 : 0,
+                            ...handlePaint(handleStyle, handleColor || inkOf(style.stroke)),
                             data: d,
                             index: i,
+                            rowHandle,
                         });
                     });
                 }

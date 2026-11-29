@@ -1,6 +1,6 @@
 // @ts-check
 import { baselineOf, isBand } from '../core/scales.js';
-import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handlesAreAffordance, markCommon, resolveValueAxis, orientationOf, missingValue } from './mark.js';
+import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, resolveValueAxis, orientationOf, missingValue, hasSpan, spanEnds } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackFieldSchema, stackOrder, orderMembers, checkStackChannel } from './stack.js';
@@ -15,7 +15,7 @@ import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackField
 // band-kind scale, then which of x/y is bound) unless `orientation` is given.
 //
 // A span (x1/x2 or y1/y2) places the bar between two values instead of from the
-// baseline. The `stack` channel stacks rows that share a band, in the order of
+// baseline; with one end given, the other is the baseline. The `stack` channel stacks rows that share a band, in the order of
 // its field's categories. Without it, rows that share a band overlap (warned).
 
 /**
@@ -91,20 +91,20 @@ export function bar(options = {}) {
         edits,
         orientation: orientationOption,
         // Dots on the interior boundaries between stacked segments (node.edge),
-        // grabbed by edit.stack.*. Drawn only when a stack edit is wired.
-        handles = true,
+        // grabbed by edit.stack.*. Unset: drawn when a stack edit is wired.
+        handles: handlesOpt,
         handleSize,
         handleColor,
         // { stops, direction }, stamped on each rect as `fillGradient`.
         gradient,
-        // Corner radius in px; defaults to the theme's `marks.bar.rx`.
-        rx: rxOpt,
+        // Corner radius in px; defaults to the theme's `marks.bar.cornerRadius`.
+        cornerRadius: cornerOpt,
     } = opts;
 
     const { xKey, yKey } = positionalKeys(channels);
-    // Span mode: both endpoint channels declared on that axis.
-    const hasXSpan = !!(channels.x1 && channels.x2);
-    const hasYSpan = !!(channels.y1 && channels.y2);
+    // Span mode: an endpoint channel declared on that axis.
+    const hasXSpan = hasSpan(channels, 'x');
+    const hasYSpan = hasSpan(channels, 'y');
     // The `stack` channel switches stacking on and names each segment.
     const stackField = stackFieldOf(channels);
     const doStack = !!stackField && !hasXSpan && !hasYSpan;
@@ -116,10 +116,6 @@ export function bar(options = {}) {
     }
 
     const markEdits = edits || [];
-    // Boundary handles address a row pair (loIndex/hiIndex), so only stack edits use them.
-    const hasStackEdit = markEdits.some((/** @type {any} */ e) => e && e.scope === 'stack');
-    // Boundary dots are row handles: dropped where no live edit reaches the row.
-    const rowHandle = handlesAreAffordance(opts.handles, { edits: markEdits, channels });
 
     return {
         ...markCommon(opts),
@@ -141,8 +137,15 @@ export function bar(options = {}) {
          * @param {any} [ctx]
          * @returns {import('../types').FeatureNode[]}
          */
-        build: (currentData, scales, _width, _height, ctx) => {
+        build(currentData, scales, _width, _height, ctx) {
             const { x: xScale, y: yScale } = scales;
+            // Read at build time: a composite merges edits into a part after the factory runs.
+            const editsNow = { edits: (this && this.edits) || markEdits, channels };
+            const { handles, rowHandle } = handleRule(handlesOpt, editsNow);
+            // Boundary handles address a row pair (loIndex/hiIndex), so only stack edits use
+            // them; `handles: true` draws them anyway, as ink when nothing edits the bar.
+            const drawBoundaries = handlesOpt === true
+                || editsNow.edits.some((/** @type {any} */ e) => e && e.scope === 'stack');
 
             const orientation = orientationOf(resolveValueAxis(channels, scales, { orientation: orientationOption }));
 
@@ -151,7 +154,7 @@ export function bar(options = {}) {
             const valueChannel = horizontal ? 'x' : 'y';
             const catKey = horizontal ? yKey : xKey;
             const valueKey = horizontal ? xKey : yKey;
-            const hasSpan = horizontal ? hasXSpan : hasYSpan;
+            const spanned = horizontal ? hasXSpan : hasYSpan;
             const baseline = baselineOf(horizontal ? xScale : yScale);
 
             // A bound category needs a band, and the value axis cannot be one. Not a
@@ -177,7 +180,7 @@ export function bar(options = {}) {
                 ? stackOffsets(currentData, channels, catChannel, catKey, valueKey, stackField,
                     stackOrder(currentData, /** @type {string} */ (stackField), fieldSchema))
                 : null;
-            if (!stacks && !hasSpan) warnOverlap(currentData, channels, catChannel, valueChannel, catKey);
+            if (!stacks && !spanned) warnOverlap(currentData, channels, catChannel, valueChannel, catKey);
             // A stack adds parts up from the baseline; a negative one has no interval.
             if (stacks && currentData.some((d) => d && Number(d[valueKey]) < 0)) {
                 warn(`bar:stack:negative:${opts.id || valueKey}`,
@@ -191,7 +194,10 @@ export function bar(options = {}) {
             const barDefaults = markDefaults(scales, 'bar', doStack
                 ? { fill: themeOf(scales).ink, stroke: themeOf(scales).handleStroke, strokeWidth: 1 }
                 : { fill: themeOf(scales).ink });
-            const rx = rxOpt ?? barDefaults.rx;
+            if (barDefaults.rx !== undefined) {
+                warn('bar:theme:rx', 'theme: a bar\'s corner radius token is `marks.bar.cornerRadius`; `marks.bar.rx` is not read.');
+            }
+            const rx = cornerOpt ?? barDefaults.cornerRadius;
 
             const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor });
 
@@ -217,9 +223,8 @@ export function bar(options = {}) {
                 // The category's band, or its sub-band under an offset.
                 const { start: bandStart, width: thickness } = categorySlot(scales, channels, catChannel, d, catKey, i, currentData);
                 let lo, hi;
-                if (hasSpan) {
-                    const v1 = encodeChannel(scales, channels, `${valueChannel}1`, d, baseline, i, currentData);
-                    const v2 = encodeChannel(scales, channels, `${valueChannel}2`, d, baseline, i, currentData);
+                if (spanned) {
+                    const [v1, v2] = spanEnds(scales, channels, valueChannel, d, i, currentData, { base: baseline });
                     lo = Math.min(v1, v2);
                     hi = Math.max(v1, v2);
                 } else if (stacks) {
@@ -253,7 +258,7 @@ export function bar(options = {}) {
 
             // Boundary handles: n-1 per band of n segments (the baseline and total
             // are not boundaries). Each carries the pair it separates and the stack stamp.
-            if (stacks && hasStackEdit && handleStyle.grabbable) {
+            if (stacks && drawBoundaries && handleStyle.grabbable) {
                 /** @type {Set<number[]>} */
                 const seen = new Set();
                 for (const entry of stacks.values()) {

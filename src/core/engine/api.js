@@ -405,6 +405,8 @@ export function createChartApi(chart, deps) {
         // A copy of the resolved theme, made on each read, so a caller's change
         // to it reaches no one else.
         get theme() { return copyOf(theme); },
+        // Has destroy() run? Read-only; the `ui` layer refuses a destroyed chart.
+        get destroyed() { return destroyed; },
         // Multi-stage controls (see engine/stages.js).
         getStage: stages.api.getStage,
         getStageLabel: stages.api.getStageLabel,
@@ -428,8 +430,6 @@ export function createChartApi(chart, deps) {
             if (frame) { cancelAnimationFrame(frame); frame = 0; }
             stopMotion();
             if (typeof renderer.destroy === 'function') renderer.destroy();
-            // What the `ui` layer reads to refuse a destroyed chart.
-            container.setAttribute('data-elicit-destroyed', '');
         },
     };
 }

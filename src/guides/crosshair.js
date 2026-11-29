@@ -4,7 +4,7 @@
 import { GUIDE_OPTIONS } from '../vocabulary.js';
 import { warnUnknownGuideOptions, plainValue } from './shared.js';
 import { measureText } from '../core/measure.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 
 /**
  * @param {{ x?: boolean, y?: boolean, readout?: boolean, stroke?: string, strokeDash?: string,

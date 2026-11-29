@@ -78,22 +78,22 @@ const route = [{ coordinates: [[-5, -5], [0, 5], [5, -5]] }];
 describe('geoLine vertices', () => {
     const vertices = (el) => nodesOf(el, 'circle');
     it('draw none under handles: false', async () => {
-        const el = await mount({ ...geoFrame, data: route, marks: [plot.geoLine({ handles: false, showVertices: true, channels: { coordinates: { field: 'coordinates', scale: null } } })] });
+        const el = await mount({ ...geoFrame, data: route, marks: [plot.geoLine({ handles: false, channels: { coordinates: { field: 'coordinates', scale: null } } })] });
         expect(vertices(el).length).toBe(0);
     });
     it('stay grabbable but unpainted under handles: "hit"', async () => {
-        const el = await mount({ ...geoFrame, data: route, marks: [plot.geoLine({ handles: 'hit', showVertices: true, channels: { coordinates: { field: 'coordinates', scale: null } } })] });
+        const el = await mount({ ...geoFrame, data: route, marks: [plot.geoLine({ handles: 'hit', channels: { coordinates: { field: 'coordinates', scale: null } } })] });
         const vs = vertices(el);
         expect(vs.length).toBe(3);
         expect(vs.every((n) => n.fill === 'transparent' && n.stroke === 'none')).toBe(true);
     });
     it('ring with the theme handle stroke', async () => {
-        const el = await mount({ ...geoFrame, theme: { handleStroke: '#123456' }, data: route, marks: [plot.geoLine({ showVertices: true, channels: { coordinates: { field: 'coordinates', scale: null } } })] });
+        const el = await mount({ ...geoFrame, theme: { handleStroke: '#123456' }, data: route, marks: [plot.geoLine({ handles: true, channels: { coordinates: { field: 'coordinates', scale: null } } })] });
         expect(vertices(el).every((n) => n.stroke === '#123456')).toBe(true);
     });
     it('follow the same contract when connecting rows', async () => {
         const rows = [{ lon: -5, lat: -5 }, { lon: 5, lat: 5 }];
-        const spec = (o) => ({ ...geoFrame, theme: { handleStroke: '#123456' }, data: rows, marks: [plot.geoLine({ showVertices: true, ...o, channels: { lon: { field: 'lon' }, lat: { field: 'lat' } } })] });
+        const spec = (o) => ({ ...geoFrame, theme: { handleStroke: '#123456' }, data: rows, marks: [plot.geoLine({ handles: true, ...o, channels: { lon: { field: 'lon' }, lat: { field: 'lat' } } })] });
         expect(nodesOf(await mount(spec({})), 'circle').every((n) => n.stroke === '#123456')).toBe(true);
         expect(nodesOf(await mount(spec({ handles: false })), 'circle').length).toBe(0);
     });

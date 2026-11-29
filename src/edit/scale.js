@@ -90,11 +90,21 @@ function stepResize(ctx, delta) {
 }
 
 /**
+ * Stamp which part of `categories` an edit is. Set after `makeEdit`, so it is a
+ * descriptor field, not an option.
+ * @param {'add' | 'rename' | 'remove'} action
+ * @param {import('../types').Edit} edit
+ * @returns {import('../types').Edit}
+ */
+const withAction = (action, edit) => ({ ...edit, action });
+
+/**
  * edit.scale.categories — edit a categorical scale's domain through the element's
- * affordance nodes. Returns three direct-pick edits, each guarded by node kind:
- *   add    (commit on the "+" node)      — append the typed name to the domain
- *   rename (commit on a label / swatch)  — relabel the category and matching rows
- *   remove (click on a "×" node)         — drop the category and delete matching rows
+ * affordance nodes. Returns three direct-pick edits of type 'scale.categories',
+ * told apart by `action` and each guarded by node kind:
+ *   'add'    (commit on the "+" node)      — append the typed name to the domain
+ *   'rename' (commit on a label / swatch)  — relabel the category and matching rows
+ *   'remove' (click on a "×" node)         — drop the category and delete matching rows
  * Rename and remove write every field on the scale, in every table it spans.
  *
  * `mode`: 'rescale' (default) keeps the chart size; 'grow' keeps band size and
@@ -121,8 +131,8 @@ export function categories(options = {}) {
     /** @param {import('../types').EditContext} ctx @returns {Record<string, any[]>} */
     const tablesOf = (ctx) => /** @type {any} */ (ctx).tables || { [/** @type {any} */ (ctx).table]: ctx.data };
 
-    const add = makeEdit({
-        type: 'scale.addCategory',
+    const add = withAction('add', makeEdit({
+        type: 'scale.categories',
         gesture: 'commit',
         pick: 'direct',
         scope: 'scale',
@@ -144,10 +154,10 @@ export function categories(options = {}) {
             if (grow) { const r = stepResize(ctx, +1); if (r) result.resize = r; }
             return result;
         }
-    });
+    }));
 
-    const rename = makeEdit({
-        type: 'scale.renameCategory',
+    const rename = withAction('rename', makeEdit({
+        type: 'scale.categories',
         gesture: 'commit',
         pick: 'direct',
         scope: 'scale',
@@ -171,10 +181,10 @@ export function categories(options = {}) {
                 /** @type {any} */ (ctx).table, tablesOf(ctx)
             );
         }
-    });
+    }));
 
-    const remove = makeEdit({
-        type: 'scale.removeCategory',
+    const remove = withAction('remove', makeEdit({
+        type: 'scale.categories',
         gesture: 'click',
         pick: 'direct',
         scope: 'scale',
@@ -199,7 +209,7 @@ export function categories(options = {}) {
             if (grow) { const r = stepResize(ctx, -1); if (r) result.resize = r; }
             return result;
         }
-    });
+    }));
 
     return [add, rename, remove];
 }

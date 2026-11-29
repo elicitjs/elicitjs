@@ -28,36 +28,16 @@ export function polarToXY(cx, cy, r, deg) {
 }
 
 /**
- * Named semicircle orientations (math degrees, 0° = +x, CCW). The arc sits on
- * the named side; the open side faces the opposite way — NYT gauges use `top`.
- * @type {Record<string, [number, number]>}
- */
-export const ORIENT_SPAN = {
-    top: [180, 0],       // left → top → right (default semi; opens down)
-    right: [-90, 90],    // bottom → right → top (opens left)
-    bottom: [0, -180],   // right → bottom → left (opens up)
-    left: [90, 270],     // top → left → bottom (opens right)
-};
-
-/**
- * Resolve a mark's arc span in degrees from `orient` / `arc` / `start` / `end`.
- *   orient: 'top'|'right'|'bottom'|'left'  — semicircle facing that side
- *   arc: 'semi' (default, same as orient:'top') | 'full'
- * Explicit start/end win over named presets.
- * @param {{
- *   arc?: 'semi' | 'full',
- *   orient?: 'top' | 'right' | 'bottom' | 'left',
- *   start?: number,
- *   end?: number
- * }} opts
+ * Resolve a mark's arc span in degrees from `arc` / `start` / `end`.
+ *   arc: 'semi' (default: left → top → right) | 'full'
+ * Explicit start/end win over the named arc.
+ * @param {{ arc?: 'semi' | 'full', start?: number, end?: number }} opts
  * @returns {[number, number]}
  */
 export function arcSpan(opts = {}) {
     if (opts.start != null && opts.end != null) return [opts.start, opts.end];
     if (opts.arc === 'full') return [-180, 180];
-    if (opts.orient && ORIENT_SPAN[opts.orient]) return ORIENT_SPAN[opts.orient];
-    // Default semi = top (NYT / dashboard / speedometer left→right).
-    return ORIENT_SPAN.top;
+    return [180, 0];
 }
 
 /**

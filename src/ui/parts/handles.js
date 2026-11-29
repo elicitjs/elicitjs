@@ -27,10 +27,9 @@ const SNAP = 15;
 export function handles(options = {}) {
     warnUnknownUiOptions('handles', options, UI_OPTIONS.handles);
     const { on = {}, resize = true, rotate = false, move = false } = options;
-    // `on` names a mark and nothing else: grips show on whichever row the pointer is near.
-    for (const key of Object.keys(on || {})) {
-        if (key !== 'mark') warn(`ui:option:handles:on.${key}`, `ui.handles: \`on\` takes only \`mark\`, so "${key}" is ignored. The grips show on the row the pointer is near.`);
-    }
+    // `on` is a SceneQuery: it picks the mark and the rows that get grips. A row
+    // is picked when any piece of it matches; the grips sit on its body.
+    const narrowed = Object.keys(on || {}).some((k) => k !== 'mark');
     return {
         type: 'handles',
         mount(ctx) {
@@ -50,9 +49,9 @@ export function handles(options = {}) {
             const asked = /** @type {('resize' | 'rotate' | 'move')[]} */ ([resize && 'resize', rotate && 'rotate', move && 'move'].filter(Boolean));
             // The mark: the one named, else the first that binds what any asked grip needs.
             const marks = on.mark != null ? [on.mark]
-                : [...new Set(chart.scene().filter((v) => v.index != null).map((v) => rootOf(v.mark)))];
+                : [...new Set(chart.scene(on).filter((v) => v.index != null).map((v) => rootOf(v.mark)))];
             const mark = marks.find((m) => asked.some((k) => can[k](m)));
-            const where = on.mark != null ? `mark "${on.mark}"` : 'no mark';
+            const where = on.mark != null ? `mark "${on.mark}"` : (narrowed ? 'no mark the `on` query matches' : 'no mark');
             const NEEDS = {
                 resize: `a field on its "width" or "height" channel, so there is nothing to resize. Bind one: width: { field, scale: { range } }`,
                 rotate: `a field on its "angle" channel, so there is nothing to turn. Bind one: angle: { field }`,
@@ -358,7 +357,10 @@ export function handles(options = {}) {
                 if (e.type !== 'move') return;
                 // A drag elsewhere on the chart: out of its way.
                 if (/** @type {any} */ (e.event).buttons) { setActive(null); return; }
-                const bodies = chart.scene({ mark }).filter((v) => v.index != null && v.box && v.channel == null && !v.locked);
+                // The rows `on` picks, read each move: rows come and go.
+                const picked = narrowed ? new Set(chart.scene({ ...on, mark }).map((v) => v.index)) : null;
+                const bodies = chart.scene({ mark }).filter((v) => v.index != null && v.box && v.channel == null && !v.locked
+                    && (!picked || picked.has(v.index)));
                 const near = nearestView(bodies, e.point, reach);
                 setActive(near && near.index != null ? near.index : null);
             }));

@@ -9,14 +9,14 @@ import { groupRows, rewrap, oneField } from './shared.js';
 // Repairs by pushing neighbours away from the moved row.
 
 /**
- * @param {{ field?: string, min?: number, series?: string | null }} [options]
+ * @param {{ field?: string, min?: number, series?: string | null, table?: string }} [options]
  *   field   the field whose values must stay apart (default: the column the edit writes).
  *   min     the smallest allowed gap, in data units (default 1).
  *   series  group rows by this field first, so each line is judged on its own.
  * @returns {import('../types').Constraint}
  */
 export function spacing(options = {}) {
-    const { field: named, min = 1, series = null } = constraintOptions('spacing', options);
+    const { field: named, min = 1, series = null, table } = constraintOptions('spacing', options);
     const field = oneField('spacing', named);
 
     return defineConstraint(
@@ -79,6 +79,6 @@ export function spacing(options = {}) {
 
             return touched ? next : undefined;
         },
-        { type: 'spacing', options: { min, series }, field }
+        { type: 'spacing', options: { min, series }, field, table }
     );
 }

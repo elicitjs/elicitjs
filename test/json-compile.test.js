@@ -76,7 +76,8 @@ describe('a descriptor takes its namespace from where it sits', () => {
     });
     it('flattens a factory that returns a list', () => {
         const spec = compile({ marks: [{ type: 'point', edits: [{ type: 'scale.categories' }, { type: 'move' }] }] });
-        expect(spec.marks[0].edits.map((e) => e.type)).toEqual(['scale.addCategory', 'scale.renameCategory', 'scale.removeCategory', 'move']);
+        expect(spec.marks[0].edits.map((e) => e.type)).toEqual(['scale.categories', 'scale.categories', 'scale.categories', 'move']);
+        expect(spec.marks[0].edits.map((e) => e.action)).toEqual(['add', 'rename', 'remove', undefined]);
     });
     it('names `when` and `format` members, and calls the ones that take arguments', () => {
         const spec = compile({
@@ -94,8 +95,8 @@ describe('a descriptor takes its namespace from where it sits', () => {
         expect(spec.axes.x.tickFormat(2)).toBe('2.0 km');
         expect(spec.axes.y.tickFormat).toBe('.0%');
     });
-    it('builds a renderer from its name', () => {
-        expect(compile({ renderer: 'canvas' }).renderer.constructor.name).toBe('CanvasRenderer');
+    it('keeps a renderer name, as a JavaScript spec writes it', () => {
+        expect(compile({ renderer: 'canvas' }).renderer).toBe('canvas');
     });
 });
 
@@ -139,7 +140,7 @@ describe('data is never entered', () => {
         const spec = compile(json({
             data: [row],
             schema: { fn: { type: 'categorical' } },
-            theme: { marks: { bar: { rx: 2 } } },
+            theme: { marks: { bar: { cornerRadius: 2 } } },
             marks: [{
                 type: 'point',
                 channels: { x: { value: { fn: 'literal' } }, y: { datum: { expr: 'literal' } } },
@@ -147,7 +148,7 @@ describe('data is never entered', () => {
             }],
         }));
         expect(spec.data).toEqual([row]);
-        expect(spec.theme).toEqual({ marks: { bar: { rx: 2 } } });
+        expect(spec.theme).toEqual({ marks: { bar: { cornerRadius: 2 } } });
         expect(spec.marks[0].channels.x.value).toEqual({ fn: 'literal' });
         expect(spec.marks[0].channels.y.datum).toEqual({ expr: 'literal' });
     });
@@ -178,7 +179,7 @@ describe('what the grammar cannot place is refused, with its path', () => {
         [{ marks: [{ channels: {} }] }, 'marks[0]: a descriptor needs a "type"'],
         [{ marks: ['bar'] }, 'marks[0]: expected { "type": … }'],
         [{ guides: [{ type: 'bar' }] }, 'guides[0]: unknown guides keyword "bar"'],
-        [{ marks: [{ type: 'bar', rx: { fn: 'f' } }] }, 'marks[0].rx: this option takes no function'],
+        [{ marks: [{ type: 'bar', cornerRadius: { fn: 'f' } }] }, 'marks[0].cornerRadius: this option takes no function'],
         [{ guides: [{ type: 'proximity', stroke: { expr: "'red'" } }] }, 'guides[0].stroke: this option takes no function'],
         [{ marks: [{ type: 'bar', fill: { fn: 'missing' } }] }, 'marks[0].fill: no function is registered as "missing"'],
         [{ marks: [{ type: 'bar', channels: { fill: { expr: 'datum.x >' } } }] }, 'marks[0].channels.fill.expr: expr "datum.x >"'],

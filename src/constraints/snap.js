@@ -18,11 +18,11 @@ function decimalsOf(x) {
 }
 
 /**
- * @param {{ step?: number, origin?: number, field?: string | string[] }} [options]
+ * @param {{ step?: number, origin?: number, field?: string | string[], table?: string }} [options]
  * @returns {import('../types').Constraint}
  */
 export function snap(options = {}) {
-    const { step = 1, origin = 0, field } = constraintOptions('snap', options);
+    const { step = 1, origin = 0, field, table } = constraintOptions('snap', options);
     const originMs = /** @type {any} */ (origin) instanceof Date ? /** @type {any} */ (origin).getTime() : origin;
     // A grid point has no more decimals than the step and origin do. Rounding to
     // that drops float noise: 3 * 0.1 is 0.30000000000000004.
@@ -49,6 +49,6 @@ export function snap(options = {}) {
             }
             return touched ? out : undefined;
         },
-        { type: 'snap', options: { step, origin }, field }
+        { type: 'snap', options: { step, origin }, field, table }
     );
 }

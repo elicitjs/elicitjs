@@ -280,6 +280,8 @@ export function createView(chart, deps) {
                     mark: feature.id,
                     table: feature.table != null ? feature.table : null,
                     cardinality: edit.cardinality || null,
+                    // Edits that share a type tell themselves apart by `action`.
+                    ...(edit.action != null ? { action: edit.action } : {}),
                     available,
                 });
             }

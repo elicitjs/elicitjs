@@ -56,7 +56,7 @@ paths:
 
 ## Clipping
 
-- The clip rect is computed only in `clipRect` (`core/scene.js`): plot rect grown by `clip: { pad }`. It goes to renderers as `RenderContext.clip` and to `clipVisible` (engine hit/tip pass, canvas hit test), so drawn and hittable can't disagree.
+- The clip rect is computed only in `clipRect` (`core/scene.js`): plot rect grown by `clip: { padding }`. It goes to renderers as `RenderContext.clip` and to `clipVisible` (engine hit/tip pass, canvas hit test), so drawn and hittable can't disagree.
 - Clipping turns on when any edit declares `viewport: true`; `spec.clip` overrides. Elements and `clip: false` marks are stamped `unclipped` and paint in the `chrome` bucket (`partitionScene`). That stamp is the only escape mechanism.
 
 ## Renderers

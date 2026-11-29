@@ -11,11 +11,11 @@ import { warn } from '../core/dev.js';
 //   strategy 'replace'           -> keep the touched row, drop the resident
 
 /**
- * @param {{ field?: string | string[], max?: number, strategy?: 'reject' | 'replace' }} [options]
+ * @param {{ field?: string | string[], max?: number, strategy?: 'reject' | 'replace', table?: string }} [options]
  * @returns {import('../types').Constraint}
  */
 export function unique(options = {}) {
-    const { field, max = 1, strategy = 'reject' } = constraintOptions('unique', options);
+    const { field, max = 1, strategy = 'reject', table } = constraintOptions('unique', options);
 
     return defineConstraint(
         ({ data, oldData, activeIndex, fields, field: written }) => {
@@ -71,6 +71,6 @@ export function unique(options = {}) {
             }
             return data.filter((_, i) => !drop.has(i));
         },
-        { type: 'unique', options: { field, max, strategy }, field }
+        { type: 'unique', options: { field, max, strategy }, field, table }
     );
 }

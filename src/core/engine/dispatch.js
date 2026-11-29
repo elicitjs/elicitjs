@@ -89,6 +89,10 @@ export function createDispatch(chart, deps) {
     // moved. A drag keeps the hover it started with.
     const publishHover = () => (hoverLink() === true && !ui.grab ? commitHover(hoveredRow()) : false);
 
+    // The direct edits whose `when` accepted the current stroke's press, by feature.
+    /** @type {Record<string, import('../../types').Edit[]>} */
+    let strokeDirect = {};
+
     // Run every direct edit on the touched mark whose `gesture` matches.
     /**
      * @param {any} feature
@@ -106,6 +110,20 @@ export function createDispatch(chart, deps) {
         // The inline editor's commit carries typed text: only a typed edit takes it.
         if (event.type === 'commit' && !event.editName && direct.some(e => e.inline)) {
             direct = direct.filter(e => e.inline);
+        }
+        // A stroke asks each edit's `when` once, at its press, and keeps the edits
+        // that accepted it until the release; its later events carry `latched`, as
+        // a plane stroke's do. A keyboard step is a whole stroke at once: not latched.
+        if (!event.nudge) {
+            if (event.type === 'dragstart') {
+                direct = direct.filter(e => arbitrates(feature, e, event));
+                strokeDirect = { [feature.id]: direct };
+            } else if ((event.type === 'drag' || event.type === 'dragend') && strokeDirect[feature.id]) {
+                const held = strokeDirect[feature.id];
+                direct = direct.filter(e => held.some(h => sameEdit(h, e)));
+                if (event.type === 'dragend') delete strokeDirect[feature.id];
+                event = { ...event, latched: true };
+            }
         }
 
         // Direct edits with a driver (e.g. relative `slide`) run their lifecycle on

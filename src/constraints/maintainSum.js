@@ -39,11 +39,11 @@ function sumOf(data, field, take) {
 }
 
 /**
- * @param {{ total?: number, field?: string, strategy?: 'cap' | 'normalize' | 'redistribute' }} options
+ * @param {{ total?: number, field?: string, strategy?: 'cap' | 'normalize' | 'redistribute', table?: string }} options
  * @returns {import('../types').Constraint}
  */
 export function maintainSum(options = {}) {
-    const { total, field: named, strategy = 'cap' } = constraintOptions('maintainSum', options);
+    const { total, field: named, strategy = 'cap', table } = constraintOptions('maintainSum', options);
     const field = oneField('maintainSum', named);
     if (typeof total !== 'number') {
         warn(
@@ -51,7 +51,7 @@ export function maintainSum(options = {}) {
             'maintainSum() needs the total the rows must sum to — maintainSum({ total: 100 }). ' +
             'Without one the constraint accepts every edit unchanged.'
         );
-        return defineConstraint(() => undefined, { type: 'maintainSum', options: { total, strategy }, field });
+        return defineConstraint(() => undefined, { type: 'maintainSum', options: { total, strategy }, field, table });
     }
 
     if (strategy === 'normalize') {
@@ -70,7 +70,7 @@ export function maintainSum(options = {}) {
                     return n == null || fixed(d, i) ? d : { ...d, [field]: n * scale };
                 });
             },
-            { type: 'maintainSum', options: { total, strategy }, field }
+            { type: 'maintainSum', options: { total, strategy }, field, table }
         );
     }
 
@@ -101,7 +101,7 @@ export function maintainSum(options = {}) {
                     return { ...d, [field]: others !== 0 ? v * (remain / others) : remain / givers };
                 });
             },
-            { type: 'maintainSum', options: { total, strategy }, field }
+            { type: 'maintainSum', options: { total, strategy }, field, table }
         );
     }
 
@@ -120,6 +120,6 @@ export function maintainSum(options = {}) {
             const headroom = Math.max(0, total - sumOthers);
             return Math.min(value, headroom);
         },
-        { type: 'maintainSum', options: { total, strategy: 'cap' }, field }
+        { type: 'maintainSum', options: { total, strategy: 'cap' }, field, table }
     );
 }

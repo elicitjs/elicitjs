@@ -15,8 +15,8 @@
 //   'samples'  `samples` lines drawn from the family; `distribution` is 'normal'
 //              (bounds = `sigma` envelope) or 'uniform'.
 //
-// The band nodes are inert and painted in the background layer. `handles` defaults
-// to false (unlike `trend`); when on, the spread grips follow trend's `grip`:
+// The band nodes are inert and painted in the background layer. The spread grips
+// draw where an edit reaches the row (or as `handles` says), and follow trend's `grip`:
 //   circle at `anchor`      → channel:'interceptSpread'
 //   circle at each edge end → channel:'slopeSpread' (grip: 'end', the default)
 //   circle at `probe`       → channel:'slopeSpread' (grip: 'probe')
@@ -24,7 +24,7 @@
 // Declare a plane/probe edit on the band or the line, not both, or it runs twice
 // per gesture (see warnDuplicatePlaneEdits).
 
-import { resolveStyle, normalizeMarkOptions, markDefaults, themeOf, encodeValue, positionalKeys, resolveHandles, handlePaint, handlesAreAffordance, markCommon, missingValue } from './mark.js';
+import { resolveStyle, normalizeMarkOptions, markDefaults, themeOf, encodeValue, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import {
     trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, valueAt,
@@ -52,7 +52,7 @@ export function trendBand(options = {}) {
         anchor: anchorOpt,
         probe: probeOpt,
         grip = 'end',
-        handles = false,
+        handles: handlesOpt,
         handleSize,
         handleColor
     } = opts;
@@ -61,8 +61,6 @@ export function trendBand(options = {}) {
 
     const channels = trendChannels(opts.channels || {});
     const anchors = { anchor: anchorOpt, probe: probeOpt };
-    // Spread grips are row handles unless an inert band asks for them as ink.
-    const rowHandle = handlesAreAffordance(opts.handles, { edits, channels });
 
     return {
         ...markCommon(opts),
@@ -81,8 +79,10 @@ export function trendBand(options = {}) {
          * @param {number} height
          * @returns {import('../types').FeatureNode[]}
          */
-        build: (currentData, scales, width, height) => {
+        build(currentData, scales, width, height) {
             if (!scales.x || !scales.y) return [];
+            // Read at build time: a composite merges edits into a part after the factory runs.
+            const { handles, rowHandle } = handleRule(handlesOpt, { edits: (this && this.edits) || edits, channels });
             const { anchor, probe } = anchorsOf(scales, anchors);
 
             /** @type {import('../types').FeatureNode[]} */

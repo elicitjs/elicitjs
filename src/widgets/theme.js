@@ -8,16 +8,12 @@
 import { custom } from '../guides/index.js';
 import { warnUnknownGuideOptions } from '../guides/shared.js';
 import { GUIDE_OPTIONS } from '../vocabulary.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 import { bandwidthOf } from '../core/scales.js';
-import { DEFAULT_THEME } from '../core/theme.js';
 import { lookOf } from './designs.js';
 
 /** Stamp the guide's own keyword (not `custom`), since a spec names it. @param {string} type @param {import('../types').Guide} g */
 const typed = (type, g) => Object.assign(g, { type });
-
-/** The default widget tokens: `DEFAULT_THEME.widget`. */
-export const THEME = /** @type {any} */ (DEFAULT_THEME).widget;
 
 /** The categories of a band/point scale, in domain order. @param {any} scale */
 const categoriesOf = (scale) => (scale && Array.isArray(scale.domainConfig) ? scale.domainConfig : []);
@@ -54,15 +50,16 @@ const edgesOf = (scale, cats, fallback) => {
  * The options of a choice: one per category of the chart's discrete axis, drawn
  * in the theme's design (rings on a track by default). They run in a row when
  * the categories are on x, and stack as a list when they are on y.
- * @param {{ labelOffset?: number, radius?: number, control?: 'radio' | 'check' }} [options]
+ * `size` is a ring's radius in px; unset, the design's `radius` token.
+ * @param {{ labelOffset?: number, size?: number, control?: 'radio' | 'check' }} [options]
  */
 export function options(options = {}) {
     warnUnknownGuideOptions('options', options, GUIDE_OPTIONS.options);
-    const { labelOffset = 30, radius: radiusOpt, control = 'radio' } = options;
+    const { labelOffset = 30, size, control = 'radio' } = options;
     return typed('options', custom((/** @type {any} */ ctx) => {
         const { scales, width, height } = ctx;
         const look = lookOf(ctx);
-        const t = radiusOpt != null ? { ...look.t, radius: radiusOpt } : look.t;
+        const t = size != null ? { ...look.t, radius: size } : look.t;
         const axis = categoriesOf(scales.x).length ? 'x' : (categoriesOf(scales.y).length ? 'y' : null);
         if (!axis) return [];
         const scale = scales[axis];
@@ -93,12 +90,13 @@ export function options(options = {}) {
 
 /**
  * A question matrix's cell grid: a cell per (question, option), column headers
- * above and row labels in the left margin. Cells are drawn in the theme's design.
- * @param {{ pad?: number }} [options]
+ * above and row labels in the left margin. Cells are drawn in the theme's design,
+ * inset by `padding` px.
+ * @param {{ padding?: number }} [options]
  */
 export function cellGrid(options = {}) {
     warnUnknownGuideOptions('cellGrid', options, GUIDE_OPTIONS.cellGrid);
-    const { pad = 3 } = options;
+    const { padding = 3 } = options;
     return typed('cellGrid', custom((/** @type {any} */ ctx) => {
         const { scales, width, height } = ctx;
         const { t, design } = lookOf(ctx);
@@ -121,7 +119,7 @@ export function cellGrid(options = {}) {
             for (const c of cols) {
                 const cx = scales.x.encode(c), cy = scales.y.encode(r);
                 nodes.push(...design.option({
-                    x: cx - bw / 2 + pad, y: cy - bh / 2 + pad, width: bw - 2 * pad, height: bh - 2 * pad, cx, cy,
+                    x: cx - bw / 2 + padding, y: cy - bh / 2 + padding, width: bw - 2 * padding, height: bh - 2 * padding, cx, cy,
                     label: String(c), selected: answered(r, c), control: 'radio', layout: 'cell',
                     index: i, count: rows.length, next: null, labelOffset: 0,
                 }, t));

@@ -8,7 +8,7 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 // With no `total`, the target is read from the chart's `maintainSum` constraint.
 
 import { resolveGuideOptions, warnUnknownGuideOptions } from './shared.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
 import { collectEdits, resolveChannels } from '../edit/route.js';
 

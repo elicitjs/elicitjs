@@ -281,8 +281,8 @@ describe('grid, panel, legend and text', () => {
         expect(t.getAttribute('font-family')).toBe('Georgia, serif');
     });
 
-    it('bar takes rx', async () => {
-        const el = bars({}, { rx: 3 });
+    it('bar takes cornerRadius', async () => {
+        const el = bars({}, { cornerRadius: 3 });
         await tick();
         expect(nodes(el, 'rect.mark').every((d) => d.rx === 3)).toBe(true);
     });

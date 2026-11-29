@@ -27,12 +27,12 @@ export function attach(chart, parts) {
         warn('ui:chart', 'ui.attach(chart, parts): `chart` must be a chart, as `Elicit(spec)` returns.');
         return { detach() {} };
     }
-    const host = chart.dom();
     // A destroyed chart draws no more frames and fires no `destroy` to detach on.
-    if (host.hasAttribute('data-elicit-destroyed')) {
+    if (chart.destroyed) {
         warn('ui:attach:destroyed', 'ui.attach(chart, parts): this chart was destroyed, so nothing was attached. Attach to a live chart.');
         return { detach() {} };
     }
+    const host = chart.dom();
     const doc = host.ownerDocument;
     const layer = doc.createElement('div');
     layer.className = 'elicit-ui';

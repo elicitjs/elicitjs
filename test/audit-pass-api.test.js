@@ -3,7 +3,7 @@
 // the JSON layer, the `ui` layer and the widgets.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
-    Elicit, plot, edit, ui, widgets, format, compile, recorder, setWarnings,
+    Elicit, plot, edit, elements, ui, widgets, format, compile, recorder, setWarnings,
 } from '../src/index.js';
 import { compileExpr, liftExpr } from '../src/json/expr.js';
 import { flowSpec, px, steps, tick, frame, fire } from './ui-fixtures.js';
@@ -343,11 +343,8 @@ describe('ui.handles', () => {
         expect(el.getData().steps[0].w).toBe(200);
     });
 
-    it('warns for an `on` key it does not read', async () => {
-        const w = await warningsOf(() => { ui.handles({ on: { mark: 'note', index: 1 } }); });
-        expect(w).toHaveLength(1);
-        expect(w[0]).toContain('"index" is ignored');
-        expect(await warningsOf(() => { ui.handles({ on: { mark: 'note' } }); ui.handles(); })).toEqual([]);
+    it('reads every key of its `on` query without a warning', async () => {
+        expect(await warningsOf(() => { ui.handles({ on: { mark: 'note', index: 1 } }); ui.handles({ on: { mark: 'note' } }); ui.handles(); })).toEqual([]);
     });
 });
 
@@ -400,14 +397,14 @@ describe('widgets', () => {
         expect(widgets.region().data).toEqual([{ x1: 3, x2: 7, y1: 3, y2: 7 }]);
         const w = await warningsOf(async () => {
             const a = mount(widgets.interval({ domain: [0, 1] }));
-            const b = mount(widgets.region({ xDomain: [0, 1], yDomain: [100, 200] }));
+            const b = mount(widgets.region({ domain: { x: [0, 1], y: [100, 200] } }));
             await tick();
             expect(a.getData()[0]).toMatchObject({ mean: 0.5, lo: 0.3, hi: 0.7 });
             expect(b.getData()[0]).toEqual({ x1: 0.3, x2: 0.7, y1: 130, y2: 170 });
         });
         expect(w).toEqual([]);
         // A value the author states is kept.
-        expect(widgets.interval({ domain: [0, 10], mean: 4 }).data[0]).toMatchObject({ mean: 4, lo: 3, hi: 7 });
+        expect(widgets.interval({ domain: [0, 10], value: { mean: 4 } }).data[0]).toMatchObject({ mean: 4, lo: 3, hi: 7 });
     });
 
     it('labeledValue gates retyping with the same stage as dragging', async () => {
@@ -416,5 +413,162 @@ describe('widgets', () => {
         expect(el.edits().map((e) => [e.type, e.available])).toEqual([['editText', false], ['move', false]]);
         el.setStage(1);
         expect(el.edits().every((e) => e.available)).toBe(true);
+    });
+});
+
+// ── Breaking round: one widget contract, the public surface ─────────────────
+describe('widgets take one vocabulary', () => {
+    it('seed every widget with `value` and bound it with `domain`', () => {
+        expect(widgets.allocation({ categories: ['a', 'b'], value: [70, 30] }).data.map((d) => d.share)).toEqual([70, 30]);
+        const hist = widgets.histogram({ bins: ['x', 'y'], domain: [0, 10], value: [4] });
+        expect(hist.data.map((d) => d.n)).toEqual([4, 0]);
+        expect(hist.schema.n.domain).toEqual([0, 10]);
+        expect(widgets.region({ value: { x1: 1 } }).data[0]).toEqual({ x1: 1, x2: 7, y1: 3, y2: 7 });
+        expect(widgets.lineCone({ value: { r: 0.5 } }).data).toEqual([{ r: 0.5, spread: 0 }]);
+        expect(widgets.slider().schema.value.domain).toEqual([0, 100]);
+    });
+
+    it('multipleChoice caps the picks with maxChoices', () => {
+        const spec = widgets.multipleChoice({ options: ['a', 'b', 'c'], maxChoices: 1 });
+        expect(spec.constraints.map((c) => c.type)).toEqual(['unique', 'count']);
+    });
+
+    it('warns once for an option a widget does not read, naming the ones it does', async () => {
+        const w = await warningsOf(() => {
+            widgets.multipleChoice({ max: 2 });
+            widgets.histogram({ values: [1], max: 10 });
+            widgets.region({ xDomain: [0, 1] });
+            widgets.lineCone({ stage: 1 });
+        });
+        expect(w).toHaveLength(5);
+        expect(w[0]).toContain('widgets.multipleChoice({ max: … })');
+        expect(w[0]).toContain('maxChoices');
+        expect(w.some((m) => m.includes('widgets.lineCone({ stage: … })'))).toBe(true);
+        expect(await warningsOf(() => { widgets.likert({ options: ['a'], value: 'a', stage: 0 }); })).toEqual([]);
+    });
+
+    it('probabilityTokens removes a token on Alt-click only', () => {
+        const remove = widgets.probabilityTokens().marks[0].edits.find((e) => e.type === 'remove');
+        expect(remove.when({ event: { altKey: true } })).toBe(true);
+        expect(remove.when({ event: {} })).toBe(false);
+        // An Alt-click must not also drop a new token.
+        const create = widgets.probabilityTokens().marks[0].edits.find((e) => e.type === 'create');
+        expect(create.when({ event: { altKey: true } })).toBe(false);
+        expect(create.when({ event: {} })).toBe(true);
+    });
+});
+
+describe('renderer by name', () => {
+    it('takes "canvas" in a JavaScript spec and warns for an unknown name', async () => {
+        const el = mount({ ...barSpec(), renderer: 'canvas' });
+        await tick();
+        expect(el.dom().querySelector('canvas')).not.toBeNull();
+        const w = await warningsOf(() => { mount({ ...barSpec(), renderer: 'webgl' }); });
+        expect(w.some((m) => m.includes('"webgl"') && m.includes('"svg", "canvas"'))).toBe(true);
+    });
+    it('records a name as the same name', () => {
+        const rec = recorder();
+        expect(rec.toJSON({ renderer: 'canvas' }).json.renderer).toBe('canvas');
+    });
+});
+
+describe('hover names a row as the selection does', () => {
+    it('a primary-table row is a bare index, another table\'s is { table, index }', async () => {
+        const el = mount(flowSpec());
+        await tick();
+        const heard = [];
+        el.on('hover', (h) => heard.push(h));
+        expect(el.hover(1)).toBe(true);
+        expect(el.getHover()).toBe(1);
+        expect(el.hover({ table: 'flows', index: 0 })).toBe(true);
+        expect(el.getHover()).toEqual({ table: 'flows', index: 0 });
+        expect(el.hover({ table: 'steps', index: 2 })).toBe(true);
+        expect(el.getHover()).toBe(2);
+        expect(heard).toEqual([1, { table: 'flows', index: 0 }, 2]);
+        const w = await warningsOf(() => { el.hover({ table: 'nope', index: 0 }); });
+        expect(el.getHover()).toBe(null);
+        expect(w.some((m) => m.includes('no table "nope"'))).toBe(true);
+    });
+});
+
+describe('chart.edits() reports an edit\'s action', () => {
+    it('scale.categories edits carry add / rename / remove; others carry none', async () => {
+        const spec = barSpec();
+        spec.marks = [...spec.marks, elements.axisX({ id: 'xaxis', edits: edit.scale.categories() })];
+        const el = mount(spec);
+        await tick();
+        const cats = el.edits({ mark: 'xaxis' }).filter((e) => e.type === 'scale.categories');
+        expect(cats.map((e) => e.action)).toEqual(['add', 'rename', 'remove']);
+        expect(el.edits({ mark: 'bars' }).every((e) => !('action' in e))).toBe(true);
+    });
+});
+
+describe('chart.destroyed', () => {
+    it('is false until destroy() runs, and read-only', async () => {
+        const el = mount(barSpec());
+        expect(el.destroyed).toBe(false);
+        el.destroy();
+        expect(el.destroyed).toBe(true);
+        expect(el.dom().hasAttribute('data-elicit-destroyed')).toBe(false);
+        expect(() => { 'use strict'; el.destroyed = false; }).toThrow();
+    });
+});
+
+describe('ui.network finds an edit whatever its table is called', () => {
+    // flowSpec's tables are named steps / flows, with the roles nodes / links.
+    for (const table of ['steps', 'nodes']) {
+        it(`offers Remove for a node edit with table: "${table}"`, async () => {
+            const spec = flowSpec();
+            spec.marks[1] = plot.sticker({
+                id: 'note',
+                edits: [edit.remove({ name: 'delete', gesture: 'commit', table })],
+                channels: {
+                    x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' },
+                    width: { field: 'w', scale: { range: [60, 200] } },
+                },
+            });
+            const el = mount(spec);
+            await tick();
+            ui.attach(el, [ui.network()]);
+            fire(el.dom(), 'contextmenu', px(steps()[1]));
+            const rows = [...el.dom().querySelectorAll('.elicit-ui-menu [role^=menuitem]')].map((r) => r.textContent);
+            expect(rows).toContain('Remove');
+        });
+    }
+});
+
+describe('ui `on` is a SceneQuery everywhere', () => {
+    const S = steps();
+    const grips = (el) => [...el.dom().querySelectorAll('.elicit-ui-handle:not([hidden])')];
+
+    it('ui.handles puts grips only on the rows its query picks', async () => {
+        const el = mount(flowSpec());
+        await tick();
+        ui.attach(el, [ui.handles({ on: { mark: 'note', index: 1 } })]);
+        fire(el.dom(), 'pointermove', px(S[0]));
+        await frame();
+        expect(grips(el)).toHaveLength(0);
+        fire(el.dom(), 'pointermove', px(S[1]));
+        await frame();
+        expect(grips(el).length).toBeGreaterThan(0);
+    });
+
+    it('a contextMenu item takes a SceneQuery, and a bare string warns', async () => {
+        const menuLabels = (el) => [...document.querySelectorAll('.elicit-ui-menu [role="menuitem"]')].map((b) => b.textContent);
+        const el = mount(flowSpec());
+        await tick();
+        ui.attach(el, [ui.contextMenu({ items: [
+            { label: 'On the second', on: { mark: 'note', index: 1 }, onSelect: () => {} },
+            { label: 'On any note', on: { mark: 'note' }, onSelect: () => {} },
+        ] })]);
+        fire(el.dom(), 'contextmenu', px(S[0]));
+        expect(menuLabels(el)).toEqual(['On any note']);
+        const w = await warningsOf(() => {
+            const items = [{ label: 'Old', on: 'note', onSelect: () => {} }];
+            const b = mount(flowSpec());
+            ui.attach(b, [ui.contextMenu({ items })]);
+            return tick().then(() => fire(b.dom(), 'contextmenu', px(S[0])));
+        });
+        expect(w.some((m) => m.includes('on: { mark: "note" }'))).toBe(true);
     });
 });

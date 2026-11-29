@@ -35,9 +35,13 @@ Decide by the data model, not the look. A new mark when the data model changes; 
 
 ## Handles
 
-- `resolveHandles` (`plot/mark.js`) is the one source of a handle's radius (`HANDLE_DEFAULTS.size`), paint (`theme.handle`/`theme.handleStroke`) and visibility. `handles: true | false | 'hit'` = drawn+grabbable / neither / invisible-but-grabbable. Every mark that draws a handle takes `handleSize` and `handleColor`. No hard-coded radius or colour.
+- `resolveHandles` (`plot/mark.js`) is the one source of a handle's radius (`HANDLE_DEFAULTS.size`), paint (`theme.handle`/`theme.handleStroke`) and visibility. `handleRule` is the one `handles` rule: unset = drawn where an edit reaches the row; `true | false | 'hit'` = drawn+grabbable (ink when nothing edits the mark) / neither / invisible-but-grabbable. Read it in `build()`, from `this.edits`: a composite merges edits into a part after the factory runs. Every mark that draws a handle takes `handleSize` and `handleColor`. No hard-coded radius or colour.
 - A handle whose travel isn't a scale stamps `node.dm` (the descriptor `linearInvert` inverts through), which `guide: { track: true }` draws.
-- A node drawn only to be grabbed is stamped `rowHandle: true`; the engine drops it where no active edit reaches the row (locked, context, or not-yet-live stage). Don't stamp nodes that are the data's ink (a point's circle, a needle's hub). Gate on `handlesAreAffordance`: explicit `handles: true` on an uneditable mark draws the dots as ink.
+- A node drawn only to be grabbed is stamped `rowHandle: true`; the engine drops it where no active edit reaches the row (locked, context, or not-yet-live stage). Don't stamp nodes that are the data's ink (a point's circle, a needle's hub): they always draw and stay out of `handleRule`; a needle's `handles` only picks the hub's paint (handle paint, or its own ink for `false` / `'hit'`). `handleRule` returns the stamp (`handlesAreAffordance`): explicit `handles: true` on an uneditable mark draws the dots as ink.
+
+## Spans
+
+- A mark that takes an `x1`/`x2` (`y1`/`y2`) pair spans from one end alone: `hasSpan` says a span is declared, `spanEnds` reads both ends and puts a missing one at the baseline. Bar, rect, tick, area, curve and rule use them; don't restate the rule in a mark. `resolveValueAxis` picks the axis from the half pair.
 
 ## Counting marks (`waffle`, `dotStack`)
 
@@ -62,7 +66,7 @@ Decide by the data model, not the look. A new mark when the data model changes; 
 
 ## Shapes
 
-- `plot.shape` draws one path per row from a `symbol` channel (d3 shape names or SVG path strings) or a `path` option. `plot/shapes.js` keeps unit form; `placeShape` bakes size, angle and position into `d`, plus an outline `points` polygon (`polygon: true`) and `cx`/`cy`. No `angle` on the node; never `d` without `points`. Declares `nodeBox`. `point` draws `symbol` as text and warns if it resolves to a path.
+- `plot.shape` draws one path per row from the `symbol` channel (d3 shape names or SVG path strings; the shorthand sets one shape or a function of the row). There is no `path` option. `plot/shapes.js` keeps unit form; `placeShape` bakes size, angle and position into `d`, plus an outline `points` polygon (`polygon: true`) and `cx`/`cy`. No `angle` on the node; never `d` without `points`. Declares `nodeBox`. `point` draws `symbol` as text and warns if it resolves to a path.
 
 ## Tracks
 

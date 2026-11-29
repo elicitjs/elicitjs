@@ -124,12 +124,12 @@ function fromFlint(f) {
 
     // A dark outline on every filled mark (Flint `marks.outline`, source 'ink').
     const outline = marks.outline ? { stroke: text.primary, strokeWidth: marks.outline.weight } : {};
-    const rx = marks.cornerRadius;
+    const cornerRadius = marks.cornerRadius;
     const pointSize = marks.pointSize != null ? radiusOf(marks.pointSize) : undefined;
     // A dark surface takes the dark themes' chrome where the default would vanish.
     const dark = isDark(f.surface);
     const markOverrides = defined({
-        bar: rx != null || marks.outline ? defined({ rx, ...outline }) : undefined,
+        bar: cornerRadius != null || marks.outline ? defined({ cornerRadius, ...outline }) : undefined,
         rect: marks.outline ? outline : undefined,
         point: pointSize != null || marks.outline ? defined({ size: pointSize, ...outline }) : undefined,
         line: marks.strokeWeight != null ? { strokeWidth: marks.strokeWeight } : undefined,
@@ -797,9 +797,9 @@ export const themes = {
         // Hover and selection keep the `color: 'auto'` trace; only the drop target
         // is fixed, in the lab's blue.
         effects: {
-            target: { outline: { color: DD.blue, width: 2.5, pad: 3, opacity: 0.9 } }
+            target: { outline: { color: DD.blue, width: 2.5, padding: 3, opacity: 0.9 } }
         },
-        marks: { bar: { rx: 3 }, rect: { rx: 2 } },
+        marks: { bar: { cornerRadius: 3 }, rect: { cornerRadius: 2 } },
         ui: { ink: DD.grey900, muted: DD.grey500, border: DD.grey200, accent: DD.blue, danger: DD.coralDark },
         widget: {
             accent: DD.blue,

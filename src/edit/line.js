@@ -259,7 +259,7 @@ export function sweep(options = {}) {
 /**
  * removeSeries — delete every row in the target datum's series.
  *   gesture : default 'click'; split with `when` if another click edit shares the mark.
- * @param {import('../types').AnchorOptions} [options]
+ * @param {import('../types').RemoveSeriesOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function removeSeries(options = {}) {

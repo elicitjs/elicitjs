@@ -3,16 +3,17 @@
 // Plain-chart twin: dotStack + probe-create/remove + count.
 
 import { dotStackY } from '../plot/index.js';
-import { create, remove } from '../edit/index.js';
+import { create, remove, when } from '../edit/index.js';
 import { count } from '../constraints/index.js';
 import { prompt } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 
 /**
- * @param {import('../types').WidgetOptions & { bins?: string[], maxTokens?: number }} [opts]
+ * @param {import('../types').ProbabilityTokensOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function probabilityTokens(opts = {}) {
+    warnUnknownWidgetOptions('probabilityTokens', opts);
     const {
         question = 'Place tokens to express probability',
         bins = ['Low', 'Med', 'High'],
@@ -48,8 +49,8 @@ export function probabilityTokens(opts = {}) {
                 edits: [
                     // A tentative token: the ghost shows where it would drop; a click
                     // (or drag-release) commits. Alt-click removes an existing one.
-                    create({ pick: 'probe', channels: ['x'], advance: false, stage }),
-                    remove({ pick: 'direct', stage })
+                    create({ pick: 'probe', channels: ['x'], advance: false, when: when.noAlt, stage }),
+                    remove({ pick: 'direct', when: when.alt, stage })
                 ]
             })
         ]

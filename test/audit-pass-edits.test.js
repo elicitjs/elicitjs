@@ -4,7 +4,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { createCompute } from '../src/core/engine/compute.js';
 import { normalizeSchema } from '../src/core/schema.js';
-import { sameRows } from '../src/edit/shared.js';
+import { sameRows, UNVERIFIED } from '../src/edit/shared.js';
+import { driverFor } from '../src/edit/drivers/index.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
@@ -644,5 +645,205 @@ describe('one arrow key is one step of the edit', () => {
         expect(el.undo()).toBe(true);
         expect(el.undo()).toBe(true);
         expect(el.canUndo()).toBe(false);
+    });
+});
+
+// ── Breaking round, Section D ────────────────────────────────────────────────
+
+describe('edit.scale.categories reports one type', () => {
+    it('three edits of type scale.categories, told apart by action', () => {
+        const made = edit.scale.categories();
+        expect(made.map((e) => e.type)).toEqual(['scale.categories', 'scale.categories', 'scale.categories']);
+        expect(made.map((e) => e.action)).toEqual(['add', 'rename', 'remove']);
+        expect(made.map((e) => e.gesture)).toEqual(['commit', 'commit', 'click']);
+    });
+});
+
+describe('per-edit options warn on an edit that ignores them', () => {
+    /** Mount each edit on its own chart, let it render, and return the warnings. */
+    async function warnedFor(edits) {
+        setWarnings(true);
+        const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+            for (const e of edits) scatter([e]);
+            await tick();
+        } finally { setWarnings(false); }
+        const out = spy.mock.calls.map((c) => String(c[0]));
+        spy.mockRestore();
+        return out;
+    }
+    it('defaults, into, inline, multiline and spans are not universal', async () => {
+        const w = await warnedFor([
+            edit.move({ defaults: { s: 3 } }),
+            edit.resize({ channels: ['size'], into: 'new' }),
+            edit.set({ channels: ['x'], inline: true }),
+            edit.remove({ multiline: true }),
+            edit.slide({ channels: ['x'], spans: true }),
+        ]);
+        for (const [type, key] of [['move', 'defaults'], ['resize', 'into'], ['set', 'inline'], ['remove', 'multiline'], ['slide', 'spans']]) {
+            expect(w.some((m) => m.includes(`${type}()`) && m.includes(`\`${key}\``) && m.includes('not an option')), key).toBe(true);
+        }
+    });
+    it('the edits that read them take them silently', async () => {
+        const w = await warnedFor([
+            edit.create({ defaults: { s: 3 } }),
+            edit.toggle({ defaults: { s: 3 } }),
+            edit.editText({ channels: ['x'], multiline: true, inline: true }),
+            edit.brushSpan({ spans: true }),
+            edit.custom(() => undefined, { inline: true, into: 'new', defaults: {}, spans: true, multiline: true }),
+        ]);
+        expect(w.filter((m) => m.includes('not an option'))).toEqual([]);
+    });
+    it('no built-in factory trips its own vocabulary', () => {
+        const families = Object.entries(edit).filter(([k, v]) => k !== 'when' && v && typeof v === 'object');
+        const all = [
+            ...Object.entries(edit).filter(([k, v]) => typeof v === 'function' && k !== 'custom').map(([, f]) => f),
+            ...families.flatMap(([, fam]) => Object.values(fam)),
+        ];
+        for (const f of all) {
+            for (const e of [f({})].flat()) {
+                const driver = driverFor(e);
+                const known = new Set((driver && driver.options) || []);
+                const stamped = (e[UNVERIFIED] || []).filter((k) => !known.has(k));
+                expect(stamped, e.type).toEqual([]);
+            }
+        }
+    });
+});
+
+describe('one primary selection: the lowest index', () => {
+    it('getSelection, the select event and ctx.selection agree, whatever the order rows were picked', async () => {
+        let seen;
+        const { el } = scatter([
+            edit.select({ multi: true }),
+            edit.custom((ctx) => { seen = ctx.selection; return undefined; }, { name: 'peek', gesture: 'commit' }),
+        ]);
+        await tick();
+        const heard = [];
+        el.on('select', (first, all) => heard.push([first, all]));
+        el.select(2);
+        el.toggleSelection(0);
+        expect(el.getSelection()).toBe(0);
+        expect(el.getSelectionAll()).toEqual([0, 2]);
+        expect(heard[heard.length - 1]).toEqual([0, [0, 2]]);
+        el.control('peek', 1).set(1);
+        expect(seen).toBe(0);
+    });
+});
+
+describe('a selected row is named by one shape', () => {
+    const network = () => {
+        const el = Elicit({
+            width: 300, height: 300, axes: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
+                    links: { source: { type: 'ref' }, target: { type: 'ref' } },
+                },
+            },
+            data: {
+                nodes: [{ id: 'a', x: 1, y: 1 }, { id: 'b', x: 5, y: 5 }, { id: 'c', x: 9, y: 9 }],
+                links: [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }],
+            },
+            marks: [
+                plot.link({ channels: { source: { field: 'source' }, target: { field: 'target' } } }),
+                plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } }),
+            ],
+        });
+        document.body.appendChild(el.dom());
+        return el;
+    };
+    it('a primary row is a bare index, another table\'s is { table, index }', async () => {
+        const el = network();
+        await tick();
+        const heard = [];
+        el.on('select', (first, all) => heard.push([first, all]));
+        el.select([{ table: 'links', index: 1 }, 2, { table: 'nodes', index: 0 }]);
+        expect(el.getSelectionAll()).toEqual([0, 2, { table: 'links', index: 1 }]);
+        expect(el.getSelection()).toBe(0);
+        expect(heard[heard.length - 1]).toEqual([0, [0, 2, { table: 'links', index: 1 }]]);
+        el.toggleSelection({ table: 'links', index: 0 });
+        el.toggleSelection(0);
+        expect(el.getSelectionAll()).toEqual([2, { table: 'links', index: 0 }, { table: 'links', index: 1 }]);
+    });
+    it('with no primary row selected, the primary is the first other row', async () => {
+        const el = network();
+        await tick();
+        el.select({ table: 'links', index: 1 });
+        expect(el.getSelection()).toEqual({ table: 'links', index: 1 });
+    });
+    it('an unknown table warns', async () => {
+        const el = network();
+        await tick();
+        const w = warnings(() => { el.select({ table: 'edges', index: 0 }); });
+        expect(w.some((m) => m.includes('no table "edges"'))).toBe(true);
+        const t = warnings(() => { el.toggleSelection({ table: 'edges', index: 0 }); });
+        expect(t.some((m) => m.includes('toggleSelection'))).toBe(true);
+        expect(el.getSelectionAll()).toEqual([]);
+    });
+});
+
+describe('a direct edit\'s when is latched for the stroke', () => {
+    it('a modifier pressed mid-drag neither starts nor stops an edit', async () => {
+        const { el } = scatter([
+            edit.move({ channels: ['x', 'y'], when: edit.when.noShift }),
+            edit.resize({ channels: ['size'], when: edit.when.shift }),
+        ]);
+        await tick();
+        const node = nodeOf(el, 'circle.mark', 0);
+        el.emit({ type: 'dragstart', node, x: 200, y: 200, rawEvent: { shiftKey: false } });
+        el.emit({ type: 'drag', node, x: 240, y: 200, rawEvent: { shiftKey: true } });
+        el.emit({ type: 'dragend', node, x: 240, y: 200, rawEvent: { shiftKey: true } });
+        expect(el.getData()[0]).toMatchObject({ x: 60, y: 50, s: 12 });
+    });
+});
+
+describe('rotate writes the row it targeted', () => {
+    const dial = (pick) => {
+        const el = Elicit({
+            width: 200, height: 200, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: { a: { type: 'quantitative', domain: [-90, 90] }, x: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ a: 0, x: 2 }, { a: 0, x: 8 }],
+            marks: [plot.point({ channels: { x: { field: 'x' }, angle: { field: 'a', scale: { range: [-90, 90] } } }, edits: [edit.rotate({ channels: ['angle'], pick, name: 'turn' })] })],
+        });
+        document.body.appendChild(el.dom());
+        return el;
+    };
+    it('a row-targeted gesture turns one row', async () => {
+        const el = dial('direct');
+        await tick();
+        const node = nodeOf(el, 'circle.mark', 1);
+        el.emit({ type: 'dragstart', node, x: 200, y: 0 });
+        el.emit({ type: 'drag', node, x: 200, y: 0 });
+        el.emit({ type: 'dragend', node, x: 200, y: 0 });
+        const [a, b] = el.getData();
+        expect(a.a).toBe(0);
+        expect(b.a).not.toBe(0);
+    });
+    it('a plane gesture with no row turns every row', async () => {
+        const el = dial('plane');
+        await tick();
+        el.emit({ type: 'dragstart', x: 200, y: 0 });
+        el.emit({ type: 'drag', x: 200, y: 0 });
+        el.emit({ type: 'dragend', x: 200, y: 0 });
+        const [a, b] = el.getData();
+        expect(a.a).not.toBe(0);
+        expect(b.a).toBe(a.a);
+    });
+});
+
+describe('nextStage stops at done', () => {
+    it('one past the last stage any edit declares', async () => {
+        const { el } = scatter([edit.move({ channels: ['x'], stage: 0 }), edit.move({ channels: ['y'], stage: 1 })]);
+        await tick();
+        const seen = [];
+        el.on('stage', (n) => seen.push(n));
+        el.nextStage();
+        el.nextStage();
+        el.nextStage();
+        el.nextStage();
+        expect(el.getStage()).toBe(2);
+        expect(seen).toEqual([1, 2]);
     });
 });

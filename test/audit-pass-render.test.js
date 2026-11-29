@@ -46,7 +46,7 @@ describe('a legend reserves by its side', () => {
     const tight = { axes: false, margins: { top: 10, right: 10, bottom: 10, left: 10 } };
 
     it('a vertical legend on top stays above the plot', async () => {
-        const c = mount({ ...tight, marks: [bar({ fill: { field: 'g', legend: { anchor: 'top', orient: 'vertical' } } })] });
+        const c = mount({ ...tight, marks: [bar({ fill: { field: 'g', legend: { anchor: 'top', orientation: 'vertical' } } })] });
         await tick();
         const swatches = [...c.dom().querySelectorAll('rect.bg-rect')];
         expect(swatches).toHaveLength(5);
@@ -55,7 +55,7 @@ describe('a legend reserves by its side', () => {
     });
 
     it('a horizontal legend on the right stays inside the chart', async () => {
-        const c = mount({ ...tight, marks: [bar({ fill: { field: 'g', legend: { anchor: 'right', orient: 'horizontal' } } })] });
+        const c = mount({ ...tight, marks: [bar({ fill: { field: 'g', legend: { anchor: 'right', orientation: 'horizontal' } } })] });
         await tick();
         const { left } = origin(c);
         const plotW = num(c.dom().querySelector('rect.plane'), 'width');
@@ -361,7 +361,7 @@ describe('dark themes', () => {
 });
 
 describe('guides.proximity', () => {
-    const ring = (theme, options = {}) => guides.proximity({ target: 'm', ...options })
+    const ring = (theme, options = {}) => guides.proximity({ mark: 'm', ...options })
         .build([], {}, 0, 0, { ui: { session: { m: { px: 10, py: 10, threshold: 20 } } }, theme })[0];
 
     it('takes its paint from the theme', () => {
@@ -477,5 +477,162 @@ describe('the single-surface pointer state machine', () => {
         // The button came up outside the window: the next move has none held.
         fire('pointermove', 51, 51, { pointerType: 'mouse', buttons: 0 });
         expect(types()).toEqual(['dragstart', 'dragend']);
+    });
+});
+
+// ── Breaking round: elements, guides, drawing ──────────────────────────────
+
+describe('legend orientation', () => {
+    it('`orientation` sets the direction; `orient` is unknown and warns', async () => {
+        const lg = elements.legendColor({ anchor: 'right', orientation: 'horizontal' });
+        expect(lg.orientation).toBe('horizontal');
+        expect(elements.legendColor({ anchor: 'right' }).orientation).toBe('vertical');
+        const seen = await warned(() => { elements.legendColor({ orient: 'horizontal' }); });
+        expect(seen.some((m) => m.includes('orient: …'))).toBe(true);
+    });
+});
+
+describe('legendColor pins a colour channel', () => {
+    it('keeps fill or stroke', () => {
+        expect(elements.legendColor().channel).toBe('fill');
+        expect(elements.legendColor({ channel: 'stroke' }).channel).toBe('stroke');
+    });
+
+    it('warns on any other channel and draws fill', async () => {
+        let lg;
+        const seen = await warned(() => { lg = elements.legendColor({ channel: 'size' }); });
+        expect(lg.channel).toBe('fill');
+        expect(seen.some((m) => m.includes('legendColor({ channel: "size" })'))).toBe(true);
+    });
+});
+
+describe('axisRadial', () => {
+    const needleData = [{ n: 0 }];
+    const needleSchema = { n: { type: 'quantitative', domain: [0, 100] } };
+    const gauge = (opts = {}, spec = {}) => {
+        const c = Elicit({
+            width: 400, height: 300, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: needleSchema, data: needleData,
+            marks: [
+                elements.axisRadial({ ticks: 2, channels: { theta: { field: 'n' } }, ...opts }),
+                plot.needle({ channels: { theta: { field: 'n' } } }),
+            ],
+            ...spec,
+        });
+        document.body.appendChild(c.dom());
+        return c;
+    };
+    const label = (c, text) => [...c.dom().querySelectorAll('text')].find((t) => t.textContent === text);
+
+    it('outerRadius and tickPadding place the labels; fill colours them', async () => {
+        const c = gauge({ outerRadius: 80, tickPadding: 20, fill: '#ff0000' });
+        await tick();
+        // 0 sits at 180°: left of the centre (200, 150) by outerRadius + tickPadding.
+        const zero = label(c, '0');
+        expect(num(zero, 'x')).toBeCloseTo(100, 0);
+        expect(zero.getAttribute('fill')).toBe('#ff0000');
+    });
+
+    it('takes the theme axis tokens, as axis does', async () => {
+        const c = gauge({ outerRadius: 80 }, { theme: { axis: { labelFill: '#00aa00', continuous: { stroke: '#0000ff' } } } });
+        await tick();
+        expect(label(c, '0').getAttribute('fill')).toBe('#00aa00');
+        const spine = [...c.dom().querySelectorAll('path')].find((p) => p.getAttribute('stroke') === '#0000ff');
+        expect(spine).toBeTruthy();
+    });
+
+    it('the span is the theta scale range', async () => {
+        const c = gauge({ outerRadius: 80, tickPadding: 20, channels: { theta: { field: 'n', scale: { range: [-90, 90] } } } });
+        await tick();
+        // 0 at -90°: straight below the centre.
+        const zero = label(c, '0');
+        expect(num(zero, 'x')).toBeCloseTo(200, 0);
+        expect(num(zero, 'y')).toBeCloseTo(250, 0);
+    });
+
+    it('the removed options and the edit options warn', async () => {
+        let el;
+        const seen = await warned(() => {
+            el = elements.axisRadial({ radius: 80, orient: 'top', arc: 'full', start: 0, end: 90, labelFill: 'red', labelOffset: 3, edit: edit.move(), field: 'n', table: 'data' });
+        });
+        for (const k of ['radius', 'orient', 'arc', 'start', 'end', 'labelFill', 'labelOffset', 'edit', 'field', 'table']) {
+            expect(seen.some((m) => m.includes(`axisRadial({ ${k}: … })`)), k).toBe(true);
+        }
+        expect(el.edits).toBeUndefined();
+    });
+});
+
+describe('inset options are `padding`, a radius is `size`', () => {
+    it('guides.options({ size }) sets the ring radius', async () => {
+        const c = mount({ axes: false, marks: [plot.point({ channels: { x: { field: 'k' }, y: { value: 10 } } })], guides: [guides.options({ size: 11 })] });
+        await tick();
+        const rings = [...c.dom().querySelectorAll('circle')].filter((n) => n.getAttribute('fill') === 'none');
+        expect(rings.length).toBe(3);
+        expect(rings.every((n) => num(n, 'r') === 11)).toBe(true);
+    });
+
+    it('guides.cellGrid({ padding }) insets each cell', async () => {
+        const cells = async (padding) => {
+            const c = mount({ axes: false, marks: [plot.point({ channels: { x: { field: 'k' }, y: { field: 'g' } } })], guides: [guides.cellGrid({ padding })] });
+            await tick();
+            return [...c.dom().querySelectorAll('circle, rect')].map((n) => [num(n, 'r'), num(n, 'width')]);
+        };
+        expect(JSON.stringify(await cells(0))).not.toBe(JSON.stringify(await cells(10)));
+    });
+
+    it('an effect outline takes `padding`; `pad` warns', async () => {
+        const { outlineNodes, resolveEffects } = await import('../src/core/effects.js');
+        const [o] = outlineNodes({ type: 'circle', cx: 0, cy: 0, r: 5, fill: '#50AEB7' }, { outline: { width: 2, padding: 4, color: 'auto' } });
+        expect(o.r).toBe(9);
+        expect(resolveEffects().target.outline.padding).toBe(3);
+        const seen = await warned(() => { resolveEffects({ hovered: { outline: { pad: 2 } } }); });
+        expect(seen.some((m) => m.includes('outline.pad'))).toBe(true);
+    });
+
+    it('`clip: { pad }` warns and names `padding`', async () => {
+        const seen = await warned(async () => { mount({ marks: [bar()], clip: { pad: 4 } }); await tick(); });
+        expect(seen.some((m) => m.includes('padding'))).toBe(true);
+    });
+});
+
+describe('guides.proximity({ mark })', () => {
+    it('draws the named mark\'s catchment', () => {
+        const nodes = guides.proximity({ mark: 'm' })
+            .build([], {}, 0, 0, { ui: { session: { m: { px: 10, py: 10, threshold: 20 } } }, theme: resolveTheme({}) });
+        expect(nodes.length).toBeGreaterThan(0);
+    });
+
+    it('`target` is unknown and warns', async () => {
+        const seen = await warned(() => { guides.proximity({ target: 'm' }); });
+        expect(seen.some((m) => m.includes('target'))).toBe(true);
+        expect(seen.some((m) => m.includes('needs `mark`'))).toBe(true);
+    });
+});
+
+describe('a composed grid keeps the implicit axis', () => {
+    const axisTexts = (c) => bgTexts(c).map((t) => t.textContent);
+
+    it('gridX alone: the x axis still draws', async () => {
+        const c = mount({ marks: [bar()], elements: [elements.gridX()] });
+        await tick();
+        expect(axisTexts(c)).toEqual(expect.arrayContaining(['a', 'b', 'c']));
+    });
+
+    it('a composed axisX still replaces the implicit one', async () => {
+        const c = mount({ marks: [bar()], elements: [elements.axisX({ tickFormat: (v) => `k:${v}` })] });
+        await tick();
+        const t = axisTexts(c);
+        expect(t).toEqual(expect.arrayContaining(['k:a']));
+        expect(t).not.toContain('a');
+    });
+
+    it('a composed grid stands in for axes.x.grid, and says so', async () => {
+        let c;
+        const seen = await warned(async () => {
+            c = mount({ marks: [bar()], axes: { x: { grid: true } }, elements: [elements.gridX()] });
+            await tick();
+        });
+        expect(seen.some((m) => m.includes('axes.x.grid'))).toBe(true);
+        expect(axisTexts(c)).toEqual(expect.arrayContaining(['a']));
     });
 });

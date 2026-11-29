@@ -136,7 +136,7 @@ export function legend(options = {}) {
         channel = 'fill',
         anchor = 'right',
         // Default: vertical on the sides, horizontal top/bottom.
-        orient: orientOpt,
+        orientation: orientationOpt,
         // Swatch geometry; unset, the theme's `guide.legend` tokens (14 / 6).
         swatchSize: swatchSizeOpt,
         gap: gapOpt,
@@ -162,8 +162,8 @@ export function legend(options = {}) {
         id,
     } = options;
 
-    const orient = orientOpt || (anchor === 'left' || anchor === 'right' ? 'vertical' : 'horizontal');
-    const vertical = orient === 'vertical';
+    const orientation = orientationOpt || (anchor === 'left' || anchor === 'right' ? 'vertical' : 'horizontal');
+    const vertical = orientation === 'vertical';
     const edits = elementEdits(options, channel);
     const editable = edits.length > 0;
     // A domain edit (edit.scale.categories) adds a typable swatch, "×" and "+". Kept
@@ -225,7 +225,7 @@ export function legend(options = {}) {
         views: 'scale',
         channel,
         anchor,
-        orient,
+        orientation,
         layer: 'background',
         // `field` is read by resolveChannels ahead of `scale.fields[0]`.
         edits,
@@ -770,8 +770,23 @@ function buildRamp(nodes, o) {
     }
 }
 
-/** @param {any} [options] @returns {import('../types').Mark} */
-export const legendColor = (options = {}) => legend({ ...options, channel: options.channel || 'fill' });
+/**
+ * A colour legend: `channel` is `'fill'` (default) or `'stroke'`. Any other warns
+ * and draws `fill`.
+ * @param {any} [options] @returns {import('../types').Mark}
+ */
+export const legendColor = (options = {}) => {
+    let channel = options.channel ?? 'fill';
+    if (channel !== 'fill' && channel !== 'stroke') {
+        warn(
+            `legendColor:channel:${channel}`,
+            `legendColor({ channel: "${channel}" }): a colour legend draws "fill" or "stroke", ` +
+            `so it draws "fill". For another channel use legend({ channel: "${channel}" }).`
+        );
+        channel = 'fill';
+    }
+    return legend({ ...options, channel });
+};
 /** @param {any} [options] @returns {import('../types').Mark} */
 export const legendSize = (options = {}) => legend({ ...options, channel: 'size' });
 /** @param {any} [options] @returns {import('../types').Mark} */

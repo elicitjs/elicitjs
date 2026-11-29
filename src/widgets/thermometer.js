@@ -6,14 +6,15 @@ import { barY } from '../plot/index.js';
 import { move } from '../edit/index.js';
 import { clamp, snap } from '../constraints/index.js';
 import { prompt, barTracks } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 import { barPaint } from './parts.js';
 
 /**
- * @param {import('../types').WidgetOptions & { domain?: [number, number], step?: number, value?: number }} [opts]
+ * @param {import('../types').ThermometerOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function thermometer(opts = {}) {
+    warnUnknownWidgetOptions('thermometer', opts);
     const {
         question = 'Set the value',
         domain = [0, 100],

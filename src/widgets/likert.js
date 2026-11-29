@@ -5,14 +5,15 @@
 import { create } from '../edit/index.js';
 import { count } from '../constraints/index.js';
 import { options as optionsGuide, prompt } from './theme.js';
-import { widgetLook, tileLayout } from './shared.js';
+import { widgetLook, tileLayout, warnUnknownWidgetOptions } from './shared.js';
 import { answerMark } from './parts.js';
 
 /**
- * @param {import('../types').WidgetOptions & { options?: any[], value?: any }} [opts]
+ * @param {import('../types').LikertOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function likert(opts = {}) {
+    warnUnknownWidgetOptions('likert', opts);
     const {
         question,
         options = [],

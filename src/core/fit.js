@@ -34,6 +34,30 @@ const EPSILON = 0.01;
 /** The gap `dodge` and slot arrangements keep when none is stated, in px. */
 export const DEFAULT_GAP = 8;
 
+/** Where a layout works when its `in` is unset, by pass. */
+const DEFAULT_IN = { slot: 'containers', dodge: 'all', tidy: 'all' };
+
+/**
+ * Does a layout's `in` take the sibling group under `parentIndex` (null = the roots)?
+ * One rule for every layout that has `in`. A flat table is one group, its roots:
+ * `'containers'` and a predicate take nothing there (the engine warns once).
+ * @param {import('../types').LayoutSpec} layout
+ * @param {number | null} parentIndex
+ * @param {any[]} rows
+ * @param {boolean} isHierarchy
+ * @returns {boolean}
+ */
+export function scopeTakes(layout, parentIndex, rows, isHierarchy) {
+    const given = layout.options ? layout.options.in : undefined;
+    if (!isHierarchy) return given === undefined || given === 'all' || given === 'roots';
+    const scope = given === undefined ? /** @type {Record<string, string>} */ (DEFAULT_IN)[layout.pass] || 'all' : given;
+    if (scope === 'all') return true;
+    if (scope === 'roots') return parentIndex === null;
+    if (parentIndex === null) return false;
+    if (scope === 'containers') return true;
+    return typeof scope === 'function' && !!scope(rows[parentIndex], parentIndex, rows);
+}
+
 /** How many rounds of pushing apart one group gets before it is left as it stands. */
 const DODGE_PASSES = 40;
 
@@ -326,7 +350,7 @@ export function settleLayout({
     // spot inside its container: a network layout with `place: 'new'` places them.
     /** @type {Set<number>} */
     const arrivedUnplaced = new Set();
-    if (graph && graph.layouts.some((l) => l.structure === 'network')) {
+    if (graph && graph.layouts.some((l) => l.pass === 'network')) {
         const xs = channelIO(scales, hosts[0].channels, 'x');
         const ys = channelIO(scales, hosts[0].channels, 'y');
         rows.forEach((row, i) => {
@@ -501,7 +525,7 @@ export function settleLayout({
             if (box) shiftTree(i, p.x - box.cx, p.y - box.cy);
         };
         for (const l of graph.layouts) during(l.type, () => {
-            if (l.type === 'tidy') {
+            if (l.pass === 'tidy') {
                 tidyRows(l, lockedRows, moveTo);
                 return;
             }
@@ -567,21 +591,15 @@ export function settleLayout({
      */
     function tidyRows(l, lockedRows, moveTo) {
         const opt = l.options || {};
-        const scope = opt.in;
         /** @type {number[][]} */
         const groups = [];
-        if (!isHierarchy) {
-            groups.push(work.map((_, i) => i));
-        } else {
-            const roots = work.map((_, i) => i).filter((i) => tree.parentOf(i) === null);
-            if (scope === undefined || scope === 'all' || scope === 'roots') groups.push(roots);
-            if (scope !== 'roots') {
-                work.forEach((row, i) => {
-                    if (!tree.hasChildren(i)) return;
-                    if (typeof scope === 'function' && !scope(row, i, work)) return;
-                    groups.push(tree.childrenOf(i));
-                });
-            }
+        if (scopeTakes(l, null, work, isHierarchy)) {
+            groups.push(work.map((_, i) => i).filter((i) => !isHierarchy || tree.parentOf(i) === null));
+        }
+        if (isHierarchy) {
+            work.forEach((_, i) => {
+                if (tree.hasChildren(i) && scopeTakes(l, i, work, true)) groups.push(tree.childrenOf(i));
+            });
         }
         for (const group of groups) {
             const ids = group.filter((i) => work[i] && extentOf(i) && (typeof opt.where !== 'function' || opt.where(work[i], i, work)));

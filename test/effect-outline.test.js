@@ -60,7 +60,7 @@ describe('outline geometry', () => {
     });
 
     it('still pads when asked', () => {
-        const [o] = outlineNodes({ type: 'circle', cx: 0, cy: 0, r: 5, fill: '#50AEB7' }, { outline: { width: 2, pad: 4, color: 'auto' } });
+        const [o] = outlineNodes({ type: 'circle', cx: 0, cy: 0, r: 5, fill: '#50AEB7' }, { outline: { width: 2, padding: 4, color: 'auto' } });
         expect(o.r).toBe(9);
     });
 });
@@ -91,7 +91,7 @@ describe('text outline', () => {
     });
 
     it('places the box by textAnchor and lineAnchor', () => {
-        const fx = resolveEffects({ hovered: { outline: { pad: 0 } } });
+        const fx = resolveEffects({ hovered: { outline: { padding: 0 } } });
         const [o] = outlineNodes({ ...label, textAnchor: 'start', lineAnchor: 'top' }, fx.hovered);
         expect(o.x).toBeLessThan(100);
         expect(o.x).toBeGreaterThan(95);
