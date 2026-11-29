@@ -28,7 +28,7 @@ export default function Layout({ children }) {
 
 <Section id="chart-elements" title="Chart elements are not data marks">
 
-`axis`, `grid`, `legend` and `axisRadial` are exported on `elicit.elements.*`. Pass them in `elements: […]` on the spec, or in `marks`. See [Mark & element contracts](/concepts/contracts).
+`axis`, `grid`, `legend` and `axisRadial` are members of `elements`. Pass them in `elements: […]` on the spec, or in `marks`. See [Mark & element contracts](/concepts/contracts).
 
 A data mark views the dataset's columns through a `channels` map. A chart element views **one scale**, named by a singular `channel` (`'x'`, `'fill'`, `'theta'`). It has no fields of its own. `axisRadial` is the exception: it can take `x`/`y` channels to place one ring per row.
 
@@ -42,7 +42,7 @@ Both halves have an implicit layer on the spec: `axes` for the positional scales
 
 </Section>
 
-<Section id="elements-ns" title="elicit.elements and ElicitSpec.elements">
+<Section id="elements-ns" title="elements and ElicitSpec.elements">
 
 Compose axes with `elements.axisX`, `elements.axisY` and `elements.gridY`. Pass them in `elements: […]` on the spec, or in `marks`.
 

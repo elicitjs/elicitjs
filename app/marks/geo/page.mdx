@@ -41,7 +41,7 @@ A bare projection name such as `projection: "mercator"` fits the whole world. Po
 
 For globe or regional projections such as `"orthographic"` or `"conic-conformal"`, pass `rotate: [-lon, -lat]` in the `projection` options object to centre on `[lon, lat]`.
 
-`lon` and `lat` are projected raw rather than through x/y scales, so their `schema` entries only need `{ type: "quantitative" }`. Add a `clamp` constraint only when you want to bound where pins may be dragged.
+`lon` and `lat` are placed through the projection, so their `schema` entries only need `{ type: "quantitative" }`. Declare a `domain` on either to bound where a pin can be dropped or dragged.
 
 <Example
   code={frameByBbox}

@@ -6,12 +6,12 @@ export const api: ApiEntry[] = [
     json: ['plot.link'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. One line per row of the
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One line per row of the
         links table, drawn between the two nodes it references.
       </>
     ),
     signatures: [
-      "link({ channels, curve, curvature, spread, arrow, arrowSize, inset, sourceInset, targetInset, loopRadius, cornerRadius, sourceSide, targetSide, sourceOffset, targetOffset, labelBackground, labelPadding, labelRadius, labelOpacity, format, handles, handleSize, handleColor, table, edits, id }) → Feature",
+      "link({ channels, curve, curvature, spread, arrow, arrowSize, inset, sourceInset, targetInset, loopRadius, cornerRadius, sourceSide, targetSide, sourceOffset, targetOffset, labelBackground, labelPadding, labelRadius, labelOpacity, format, handles, handleSize, handleColor, table, edits, id }) → Mark",
     ],
     options: [
       {
@@ -258,14 +258,14 @@ export const api: ApiEntry[] = [
     json: ['plot.node'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. A dot with a label, as one
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A dot with a label, as one
         mark — a preset over <code className="inline">composite</code>, so it desugars into
         an ordinary <code className="inline">point</code> and{" "}
         <code className="inline">text</code>. Not network-specific: point it at any table.
       </>
     ),
     signatures: [
-      "node({ channels, dy, shape, size, format, table, edits, id }) → Feature[]",
+      "node({ channels, dy, shape, size, format, table, edits, id }) → Mark[]",
     ],
     options: [
       {

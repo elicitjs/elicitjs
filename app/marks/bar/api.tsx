@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.bar', 'plot.barY', 'plot.barX'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>.{' '}
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>.{' '}
         <code className="inline">bar</code> infers orientation from which axis is a
         band; <code className="inline">barY</code> forces vertical,{' '}
         <code className="inline">barX</code> horizontal. All three share these
@@ -14,9 +14,9 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      'bar({ channels, orientation, edits, id }) → Feature',
-      'barY(options) → Feature   // orientation: "vertical"',
-      'barX(options) → Feature   // orientation: "horizontal"',
+      'bar({ channels, orientation, edits, id }) → Mark',
+      'barY(options) → Mark   // orientation: "vertical"',
+      'barX(options) → Mark   // orientation: "horizontal"',
     ],
     options: [
       {
@@ -156,7 +156,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one <code className="inline">rect</code> per datum,
+        A <b>mark</b> emitting one <code className="inline">rect</code> per datum,
         styled through the standard surface.
       </>
     ),

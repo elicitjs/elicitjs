@@ -46,7 +46,7 @@ By default, the mark's centre snaps to the pointer. On marks with area, such as 
 
 Press <kbd>Tab</kbd> to focus a mark, then press the **arrow keys** to nudge its value by 1% of the scale domain. <kbd>Shift</kbd>+arrow nudges by 10%.
 
-A nudge runs through the same edit, clamping and constraints as a drag. Set `focusOutline: true` to show the browser's native focus ring.
+A nudge runs through the same edit, clamping and constraints as a drag. It works for a direct `move()`, `slide()` or `resize()`, for a `rotate()` about its own mark, and for the brush edits. Set `focusOutline: true` to show the browser's native focus ring.
 
 <Example
   code={keyboardNudge}

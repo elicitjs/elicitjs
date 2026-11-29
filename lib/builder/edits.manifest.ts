@@ -30,7 +30,7 @@ function optionsOf(entry: ApiEntry | undefined): ApiOption[] {
 const COMMON_EDIT_OPTIONS: ApiOption[] = [
   { name: 'gesture', type: "'drag' | 'click' | 'dblclick'", default: "'drag'", desc: 'Triggering gesture.' },
   { name: 'pick', type: "'direct' | 'nearest' | 'plane' | 'probe' | 'sweep' | 'draw' | 'brush'", default: "'direct'", desc: 'Target pick strategy.' },
-  { name: 'threshold', type: 'number', default: '0', desc: 'Proximity catchment radius in px.' },
+  { name: 'threshold', type: 'number', default: '40', desc: 'Proximity catchment radius in px.' },
   { name: 'stage', type: 'number', default: '—', desc: 'Stage index when this edit is active.' },
   { name: 'guide', type: 'boolean', default: 'false', desc: 'Self-draw constraint bounds and tracks.' },
 ];
@@ -266,7 +266,6 @@ export const ALL_EDITS: EditManifestEntry[] = [
     scope: 'network',
     options: [
       { name: 'threshold', type: 'number', default: '28', desc: 'Docking radius in px.' },
-      { name: 'selfLoops', type: 'boolean', default: 'false', desc: 'Allow self-connecting links.' },
       ...COMMON_EDIT_OPTIONS,
     ],
   },
@@ -314,7 +313,7 @@ export const ALL_EDITS: EditManifestEntry[] = [
     docHref: '/editing/axis',
     scope: 'axis',
     options: [
-      { name: 'mode', type: "'inplace' | 'grow'", default: "'inplace'", desc: 'Resize chart or rescale bands.' },
+      { name: 'mode', type: "'rescale' | 'grow'", default: "'rescale'", desc: 'Resize chart or rescale bands.' },
     ],
   },
   {
@@ -324,7 +323,7 @@ export const ALL_EDITS: EditManifestEntry[] = [
     docHref: '/editing/axis',
     scope: 'axis',
     options: [
-      { name: 'mode', type: "'inplace' | 'grow'", default: "'inplace'", desc: 'Resize chart or rescale domain.' },
+      { name: 'mode', type: "'rescale' | 'grow'", default: "'rescale'", desc: 'Resize chart or rescale domain.' },
     ],
   },
 ];

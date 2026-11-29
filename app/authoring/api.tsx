@@ -2,7 +2,7 @@ import type { ApiEntry } from '../../lib/types';
 
 export const api: ApiEntry[] = [
   {
-    name: "Mark SDK — elicit.plot",
+    name: "Mark SDK",
     json: false,
     summary: (
       <>
@@ -17,12 +17,12 @@ export const api: ApiEntry[] = [
     ],
     options: [
       {
-        name: "build(data, scales, width, height)",
+        name: "build(data, scales, width, height, ctx?)",
         type: "required",
         default: "—",
         desc: (
           <>
-            Emit <code className="inline">FeatureNode[]</code> (<code className="inline">circle</code> / <code className="inline">rect</code> / <code className="inline">line</code> / <code className="inline">path</code> / <code className="inline">text</code>). Resolve every position and style through <code className="inline">encodeChannel</code> / <code className="inline">resolveStyle</code> — never call <code className="inline">scale(d[key])</code> by hand.
+            Emit <code className="inline">FeatureNode[]</code> (<code className="inline">circle</code> / <code className="inline">rect</code> / <code className="inline">line</code> / <code className="inline">path</code> / <code className="inline">text</code>). Resolve every position and style through <code className="inline">encodeChannel</code> / <code className="inline">resolveStyle</code> — never call <code className="inline">scale(d[key])</code> by hand. A mark that joins another table reads it from <code className="inline">ctx</code>: <code className="inline">tables</code>, <code className="inline">schema</code> and its own <code className="inline">table</code>.
           </>
         ),
       },
@@ -43,10 +43,10 @@ export const api: ApiEntry[] = [
         desc: "What the mark needs for discrete data (bar → band interval; point/line → tick). Leave unset for span-only marks (rule).",
       },
       {
-        name: "channels / edits / constraints / id",
+        name: "channels / edits / id",
         type: "passthrough",
         default: "—",
-        desc: "Accept them on the factory and pass them through. Dropping edits or constraints silently disables interaction or invariants.",
+        desc: "Accept them on the factory and pass them through. A mark that drops edits can’t be edited. Constraints go on the spec: a mark given constraints logs a warning.",
       },
       {
         name: "xKey / yKey",
@@ -72,7 +72,7 @@ export const api: ApiEntry[] = [
     ),
   },
   {
-    name: "Edit SDK — elicit.edit",
+    name: "Edit SDK",
     json: false,
     summary: (
       <>
@@ -158,7 +158,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "scope",
-        type: "'line' | 'scale' | 'legend' | 'network' | 'geo'",
+        type: "'line' | 'stack' | 'waffle' | 'trend' | 'network' | 'geo' | 'axis' | 'legend' | 'scale'",
         default: "null",
         desc: (
           <>

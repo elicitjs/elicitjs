@@ -3,6 +3,7 @@ import type { ApiEntry } from '../../lib/types';
 export const api: ApiEntry[] = [
   {
     name: "Channel spec",
+    json: ['channel'],
     summary: (
       <>
         Each entry in a mark’s <code className="inline">channels</code> is one channel: a field, a constant, or a raw field — plus an optional co-located <code className="inline">edit</code>. No <code className="inline">domain</code> here; a domain belongs to the data, not to a mark’s view of it.

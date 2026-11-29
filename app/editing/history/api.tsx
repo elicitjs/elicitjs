@@ -135,7 +135,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        The nudge is a <b>driver</b>, not a branch in the engine — which is why it works for every mark and every drag-style edit, including ones you write yourself with <code className="inline">makeEdit</code>.
+        A nudge steps the value once, as a short drag would. It works for a direct <code className="inline">move()</code>, <code className="inline">slide()</code> or <code className="inline">resize()</code>, for a <code className="inline">rotate()</code> about its own mark, and for the brush edits.
       </>
     ),
   },

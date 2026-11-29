@@ -61,11 +61,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "structure",
-        type: "'table' | 'network'",
+        type: "'table' | 'network' | 'hierarchy'",
         default: "'table'",
         desc: (
           <>
-            Which tables the dataset has. <code className="inline">"table"</code> is one, and its schema is the bare field map above. <code className="inline">"network"</code> is two, under <code className="inline">tables</code> — see <a href="/marks/network">Network</a>.
+            Which tables the dataset has. <code className="inline">"table"</code> is one, and its schema is the bare field map above. <code className="inline">"network"</code> is two, under <code className="inline">tables</code> — see <a href="/marks/network">Network</a>. <code className="inline">"hierarchy"</code> is a nodes table and a nesting table, with an optional links table — see <a href="/marks/hierarchy">Hierarchy</a>.
           </>
         ),
       },
@@ -85,7 +85,7 @@ export const api: ApiEntry[] = [
         default: "the table's name",
         desc: (
           <>
-            Which role in the structure this table fills (<code className="inline">nodes</code>, <code className="inline">links</code>). Separate from the name, so an argument map can call its tables <code className="inline">claims</code> and <code className="inline">supports</code> and marks still find them.
+            Which role in the structure this table fills (<code className="inline">nodes</code>, <code className="inline">links</code>, <code className="inline">nesting</code>). Separate from the name, so an argument map can call its tables <code className="inline">claims</code> and <code className="inline">supports</code> and marks still find them.
           </>
         ),
       },
@@ -102,7 +102,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        With a schema, a feature resolves scales and draws axes from <b>no starter data</b>; <code className="inline">create</code> seeds every declared field before the pointer places the positional ones.
+        With a schema, a mark resolves scales and draws axes from <b>no starter data</b>; <code className="inline">create</code> seeds every declared field before the pointer places the positional ones.
       </>
     ),
   },

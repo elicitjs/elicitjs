@@ -6,13 +6,13 @@ export const api: ApiEntry[] = [
     json: ['plot.area', 'plot.areaY', 'plot.areaX'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. One filled path per series, with an optional draggable handle per datum. <code className="inline">areaY</code> fills to the y baseline, <code className="inline">areaX</code> to the x baseline; bare <code className="inline">area</code> infers the value axis.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One filled path per series, with an optional draggable handle per datum. <code className="inline">areaY</code> fills to the y baseline, <code className="inline">areaX</code> to the x baseline; bare <code className="inline">area</code> infers the value axis.
       </>
     ),
     signatures: [
-      "area({ channels, orientation, curve, connect, handles, handleSize, handleColor, edits, id }) → Feature",
-      "areaY(options) → Feature   // value on y",
-      "areaX(options) → Feature   // value on x",
+      "area({ channels, orientation, curve, connect, handles, handleSize, handleColor, edits, id }) → Mark",
+      "areaY(options) → Mark   // value on y",
+      "areaX(options) → Mark   // value on x",
     ],
     options: [
       {
@@ -154,6 +154,6 @@ export const api: ApiEntry[] = [
         ),
       },
     ],
-    returns: "A feature emitting one filled path per series plus optional handle circles.",
+    returns: "A mark emitting one filled path per series plus optional handle circles.",
   },
 ];

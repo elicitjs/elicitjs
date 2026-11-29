@@ -39,12 +39,14 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Writes a spec built in JavaScript as JSON. It returns the namespaces <code className="inline">plot</code>, <code className="inline">elements</code>, <code className="inline">edit</code>, <code className="inline">constraints</code>, <code className="inline">layout</code>, <code className="inline">guides</code>, <code className="inline">looks</code>, <code className="inline">widgets</code> and <code className="inline">format</code>. Build the spec from them, then call <code className="inline">toJSON(spec)</code>.
+        Writes a spec built in JavaScript as JSON. It returns the namespaces <code className="inline">plot</code>, <code className="inline">elements</code>, <code className="inline">edit</code>, <code className="inline">constraints</code>, <code className="inline">layout</code>, <code className="inline">guides</code>, <code className="inline">looks</code>, <code className="inline">widgets</code> and <code className="inline">format</code>. Build the spec from them, then call <code className="inline">toJSON(spec)</code>. While recording, a factory returns its JSON descriptor. <code className="inline">live(fn)</code> runs <code className="inline">fn</code> with the factories building for real, for a function the spec keeps that calls one. <code className="inline">stop()</code> ends the recording, and the factories build for real from then on.
       </>
     ),
     signatures: [
       "recorder({ functions? }) → Recorder",
       "recorder.toJSON(spec) → { json, functions }",
+      "recorder.live(fn) → the value fn returns",
+      "recorder.stop() → void",
     ],
     options: [
       {

@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        The entry point (<code className="inline">elicit.Elicit</code>). Builds a dataset and one chart over it from one spec, and returns the <b>chart</b>. Append <code className="inline">chart.dom()</code> to the page. The spec takes the dataset keys and the chart keys below. For several charts over one dataset, call <code className="inline">Elicit.dataset</code> and <code className="inline">ds.chart</code> instead — see <a href="/dataset">Datasets &amp; linked charts</a>.
+        The entry point: <code className="inline">{'import { Elicit } from "elicitjs"'}</code>. Builds a dataset and one chart over it from one spec, and returns the <b>chart</b>. Append <code className="inline">chart.dom()</code> to the page. The spec takes the dataset keys and the chart keys below. For several charts over one dataset, call <code className="inline">Elicit.dataset</code> and <code className="inline">ds.chart</code> instead — see <a href="/dataset">Datasets &amp; linked charts</a>.
       </>
     ),
     signatures: [
@@ -114,7 +114,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "elements",
-        type: "Feature[]",
+        type: "ChartElement[]",
         default: "[]",
         desc: (
           <>
@@ -175,12 +175,32 @@ export const api: ApiEntry[] = [
         ),
       },
       {
+        name: "layout",
+        type: "LayoutSpec[]",
+        default: "none",
+        desc: (
+          <>
+            Spatial layouts. Each settles the marks in pixels after an edit and writes the result back to the rows. See <a href="/layout">Layout</a>.
+          </>
+        ),
+      },
+      {
+        name: "clip",
+        type: "boolean | { pad }",
+        default: "on with edit.axis.zoom or edit.axis.pan",
+        desc: (
+          <>
+            Confine the marks to the plot rect, so a zoomed mark stops at the axes. <code className="inline">pad</code> grows the rect by that many pixels. See <a href="/editing/axis#clip">Clip to the plot</a>.
+          </>
+        ),
+      },
+      {
         name: "focusOutline",
         type: "boolean",
         default: "false",
         desc: (
           <>
-            Browser focus ring on editable marks. Off by default — Tab / arrow keys still work. See <a href="/editing/history#keyboard">History &amp; keyboard</a>.
+            Browser focus ring on editable marks. Off by default — Tab / arrow keys still work. See <a href="/editing/gestures#keyboard">Keyboard nudging</a>.
           </>
         ),
       },
@@ -204,7 +224,11 @@ export const api: ApiEntry[] = [
         name: "effects",
         type: "object",
         default: "defaults",
-        desc: "Interaction-feedback layer (grab / select), kept off mark paint channels.",
+        desc: (
+          <>
+            Feedback for interaction state: <code className="inline">hovered</code>, <code className="inline">selected</code>, <code className="inline">target</code> and <code className="inline">grabbed</code>. See <a href="/effects">Hover &amp; selection effects</a>.
+          </>
+        ),
       },
       {
         name: "legends",
@@ -266,7 +290,11 @@ export const api: ApiEntry[] = [
         name: "renderer",
         type: "Renderer",
         default: "D3Renderer",
-        desc: "The scene-graph renderer; swappable for Canvas/WebGL.",
+        desc: (
+          <>
+            Draws the scene and reports gestures. The default draws SVG; <code className="inline">new CanvasRenderer()</code> draws to a canvas. See <a href="/renderers">Renderers</a>.
+          </>
+        ),
       },
     ],
   },
@@ -285,8 +313,10 @@ export const api: ApiEntry[] = [
       "ds.setData(data) → void",
       "ds.setDomain(field, domain, { table? }) → boolean",
       "ds.set(field, value, { index?, table? }) → boolean",
-      "ds.on(\"change\" | \"select\", cb) → () => void",
+      "ds.on(\"change\" | \"select\" | \"hover\", cb) → () => void",
       "ds.undo() · ds.redo() · ds.canUndo() · ds.canRedo()",
+      "ds.transaction() → () => void",
+      "ds.hover(i) · ds.getHover()",
       "ds.select(i) · selectWhere · toggleSelection · selectAll · clearSelection",
       "ds.getSelection() · ds.getSelectionAll()",
     ],
@@ -357,7 +387,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            <code className="inline">change</code> fires once per commit with the new data; <code className="inline">select</code> fires when the <a href="/editing/selection">selection</a> moves. Returns a function that removes the listener.
+            <code className="inline">change</code> fires once per commit with the new data; <code className="inline">select</code> fires when the <a href="/editing/selection">selection</a> moves; <code className="inline">hover</code> fires when the <a href="/dataset#hover">linked hover</a> moves. Returns a function that removes the listener.
           </>
         ),
       },
@@ -367,7 +397,27 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Step one <b>gesture</b>, whichever chart it happened in, and report whether they moved. See <a href="/editing/history">History & keyboard</a>.
+            Step one <b>gesture</b>, whichever chart it happened in, and report whether they moved. See <a href="/editing/history">History &amp; undo</a>.
+          </>
+        ),
+      },
+      {
+        name: "transaction()",
+        type: "→ () => void",
+        default: "—",
+        desc: (
+          <>
+            Hold one undo step open. Every write until you call the returned function undoes as one step. See <a href="/editing/external-controls#transaction">Several writes, one undo step</a>.
+          </>
+        ),
+      },
+      {
+        name: "hover(i) / getHover()",
+        type: "→ boolean / row",
+        default: "—",
+        desc: (
+          <>
+            Set and read the hovered row, which every chart with a linked hover shows. <code className="inline">hover(null)</code> clears it. See <a href="/dataset#hover">Linked hover</a>.
           </>
         ),
       },
@@ -405,9 +455,12 @@ export const api: ApiEntry[] = [
     signatures: [
       "chart.dom() → HTMLDivElement",
       "chart.dataset → Dataset",
-      "chart.on(\"change\" | \"select\" | \"stage\", cb) → () => void",
+      "chart.on(\"change\" | \"select\" | \"hover\" | \"stage\" | \"render\" | \"destroy\", cb) → () => void",
       "chart.getStage() · chart.setStage(i) · chart.nextStage() · chart.getStageLabel()",
-      "chart.control(name, index?) → EditControl",
+      "chart.control(name, target?) → EditControl",
+      "chart.scene(query?) · chart.hit(point) · chart.scale(channel) · chart.edits(query?)",
+      "chart.metrics() · chart.toInner(point) · chart.toClient(point)",
+      "chart.theme → Theme",
       "chart.emit(event) → void",
       "chart.destroy() → void",
     ],
@@ -429,12 +482,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "on(\"stage\", cb)",
+        name: "on(\"stage\" | \"render\" | \"destroy\", cb)",
         type: "→ unsubscribe",
         default: "—",
         desc: (
           <>
-            Fires when this chart&rsquo;s <a href="/editing/probe#basics">stage</a> changes. <code className="inline">change</code> and <code className="inline">select</code> are the dataset&rsquo;s.
+            <code className="inline">stage</code> fires when this chart&rsquo;s <a href="/editing/probe#basics">stage</a> changes. <code className="inline">render</code> fires after every frame the chart draws, and <code className="inline">destroy</code> once when <code className="inline">destroy()</code> is called. <code className="inline">change</code>, <code className="inline">select</code> and <code className="inline">hover</code> are the dataset&rsquo;s.
           </>
         ),
       },
@@ -449,12 +502,42 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "control(name, index?)",
+        name: "control(name, target?)",
         type: "→ EditControl",
         default: "—",
         desc: (
           <>
-            Replay a gesture on this chart through a named edit (a slider, a picker). Same dispatch as the pointer — constraints, undo, and <code className="inline">change</code> all run. See <a href="/editing/external-controls">External controls</a>.
+            Replay a gesture on this chart through a named edit (a slider, a picker). Same dispatch as the pointer — constraints, undo, and <code className="inline">change</code> all run. <code className="inline">target</code> is a row index (default <code className="inline">0</code>), or <code className="inline">{'{ index, channel, side }'}</code> to name <a href="/editing/external-controls#targets">one handle of a row</a>. See <a href="/editing/external-controls">External controls</a>.
+          </>
+        ),
+      },
+      {
+        name: "scene() / hit() / scale() / edits()",
+        type: "→ views",
+        default: "—",
+        desc: (
+          <>
+            Read what the chart draws: the drawn pieces, the piece at a point, a channel&rsquo;s scale, and the edits that can run now. Every value is a copy. See <a href="/editing/external-controls#reading">Reading the chart</a>.
+          </>
+        ),
+      },
+      {
+        name: "metrics() / toInner(point) / toClient(point)",
+        type: "→ ChartMetrics / Point",
+        default: "—",
+        desc: (
+          <>
+            The chart&rsquo;s size and margins, and the conversion between viewport pixels (<code className="inline">clientX</code>, <code className="inline">clientY</code>) and plot pixels.
+          </>
+        ),
+      },
+      {
+        name: "theme",
+        type: "Theme",
+        default: "—",
+        desc: (
+          <>
+            A copy of the chart&rsquo;s resolved theme: the defaults, then <code className="inline">setTheme()</code>, then <code className="inline">spec.theme</code>.
           </>
         ),
       },

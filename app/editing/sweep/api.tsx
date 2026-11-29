@@ -9,7 +9,7 @@ export const api: ApiEntry[] = [
         You-draw-it painting: a drag repaints the value of every point the pointer crosses. A <code className="inline">move</code> under the sweep driver, so it inverts the pointer through the same scale.
       </>
     ),
-    signature: "edit.line.sweep({ guide, series, when, stage }) → Edit",
+    signature: "edit.line.sweep({ guide, when, stage }) → Edit",
     options: [
       {
         name: "guide",

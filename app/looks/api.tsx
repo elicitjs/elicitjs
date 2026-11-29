@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['looks.rough', 'looks.sketch', 'looks.cartoon', 'looks.halftone', 'looks.custom'],
     summary: (
       <>
-        Import from <code className="inline">elicit.looks</code> and pass in the chart&rsquo;s <code className="inline">looks: [...]</code>. A look changes how the chart is drawn and nothing else. <code className="inline">rough</code> draws in both renderers; the others are shaders and need <code className="inline">CanvasRenderer</code>.
+        Import <code className="inline">looks</code> from <code className="inline">elicitjs</code> and pass in the chart&rsquo;s <code className="inline">looks: [...]</code>. A look changes how the chart is drawn and nothing else. <code className="inline">rough</code> draws in both renderers; the others are shaders and need <code className="inline">CanvasRenderer</code>.
       </>
     ),
     signatures: [

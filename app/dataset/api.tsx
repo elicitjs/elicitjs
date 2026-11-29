@@ -58,7 +58,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot;)</code> and the <a href="/editing/selection">selection</a> methods. See <a href="/start#api">Getting started</a> for each.
+        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. See <a href="/start#api">Getting started</a> for each.
       </>
     ),
   },
@@ -67,7 +67,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        A chart over the dataset. It takes every spec key the dataset doesn&rsquo;t: <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, stages. Append <code className="inline">chart.dom()</code> to the page.
+        A chart over the dataset. It takes every spec key the dataset doesn&rsquo;t: <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, <code className="inline">layout</code>, stages. Append <code className="inline">chart.dom()</code> to the page.
       </>
     ),
     signatures: [
@@ -76,7 +76,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>Chart</b>: <code className="inline">dom()</code>, <code className="inline">dataset</code>, <code className="inline">control</code>, <code className="inline">emit</code>, <code className="inline">on(&quot;stage&quot;)</code>, the <a href="/editing/probe#basics">stage</a> methods and <code className="inline">destroy()</code>, plus the dataset&rsquo;s methods.
+        A <b>Chart</b>: <code className="inline">dom()</code>, <code className="inline">dataset</code>, <code className="inline">control</code>, <code className="inline">emit</code>, <code className="inline">on(&quot;stage&quot; | &quot;render&quot; | &quot;destroy&quot;)</code>, the <a href="/editing/probe#basics">stage</a> methods, the <a href="/editing/external-controls#reading">read methods</a> and <code className="inline">destroy()</code>, plus the dataset&rsquo;s methods.
       </>
     ),
   },

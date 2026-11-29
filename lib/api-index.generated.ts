@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.3.0-alpha.0";
-export const API_GENERATED_AT = "2026-11-28T21:51:17.006Z";
+export const API_GENERATED_AT = "2026-11-29T01:54:10.317Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -68,12 +68,12 @@ export const API_TOP_LEVEL = [
   {
     "name": "CanvasRenderer",
     "kind": "function",
-    "docs": null
+    "docs": "/renderers"
   },
   {
     "name": "D3Renderer",
     "kind": "function",
-    "docs": null
+    "docs": "/renderers"
   },
   {
     "name": "DEFAULT_THEME",
@@ -1982,7 +1982,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/geo"
   },
   {
     "namespace": "edit",
@@ -2020,7 +2020,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/geo"
   },
   {
     "namespace": "edit",
@@ -2062,7 +2062,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/geo"
   },
   {
     "namespace": "edit",
@@ -2102,7 +2102,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/geo"
   },
   {
     "namespace": "edit",
@@ -2142,7 +2142,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/geo"
   },
   {
     "namespace": "edit",
@@ -2180,7 +2180,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/geo"
   },
   {
     "namespace": "edit",
@@ -3243,7 +3243,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/trend"
   },
   {
     "namespace": "edit",
@@ -3284,7 +3284,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/trend"
   },
   {
     "namespace": "edit",
@@ -3325,7 +3325,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/trend"
   },
   {
     "namespace": "edit",
@@ -3366,7 +3366,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/trend"
   },
   {
     "namespace": "edit",
@@ -3404,7 +3404,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/editing"
+    "docs": "/marks/waffle"
   },
   {
     "namespace": "edit",
@@ -4519,7 +4519,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "format.number(options)",
     "own": [],
     "universal": [],
-    "docs": "/scales"
+    "docs": "/json"
   },
   {
     "namespace": "format",
@@ -4529,7 +4529,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "format.percent(options)",
     "own": [],
     "universal": [],
-    "docs": "/scales"
+    "docs": "/json"
   },
   {
     "namespace": "format",
@@ -4539,7 +4539,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "format.prefix(options)",
     "own": [],
     "universal": [],
-    "docs": "/scales"
+    "docs": "/json"
   },
   {
     "namespace": "format",
@@ -4549,7 +4549,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "format.resolveFormat(options)",
     "own": [],
     "universal": [],
-    "docs": "/scales"
+    "docs": "/json"
   },
   {
     "namespace": "format",
@@ -4559,7 +4559,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "format.si(options)",
     "own": [],
     "universal": [],
-    "docs": "/scales"
+    "docs": "/json"
   },
   {
     "namespace": "format",
@@ -4569,7 +4569,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "format.suffix(options)",
     "own": [],
     "universal": [],
-    "docs": "/scales"
+    "docs": "/json"
   },
   {
     "namespace": "format",
@@ -4579,6 +4579,6 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "format.time(options)",
     "own": [],
     "universal": [],
-    "docs": "/scales"
+    "docs": "/json"
   }
 ];

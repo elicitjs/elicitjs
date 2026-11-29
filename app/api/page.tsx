@@ -132,6 +132,16 @@ export default function ApiPage() {
               <code className="inline">{group}</code>
             </h2>
             {meta ? <p className="intro">{meta.blurb}</p> : null}
+            {meta && rows[0].universal.length ? (
+              <div className="api-index-opts mb-3">
+                <span className="api-index-nodocs">every member also takes</span>
+                {rows[0].universal.map((o) => (
+                  <code key={o} className="api-opt">
+                    {o}
+                  </code>
+                ))}
+              </div>
+            ) : null}
             <div className="api-index-grid">
               {rows.map((e) => (
                 <div className="api-index-item" key={e.qualified}>

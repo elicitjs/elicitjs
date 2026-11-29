@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['plot.trend'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. A single-datum parametric line; the line itself is non-interactive and each handle is a draggable circle claimed by its own parameter.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A single-datum parametric line; the line itself is non-interactive and each handle is a draggable circle claimed by its own parameter.
       </>
     ),
     signatures: [
-      "trend({ channels, anchor, grip, probe, handles, handleSize, handleColor, id }) → Feature",
+      "trend({ channels, anchor, grip, probe, handles, handleSize, handleColor, id }) → Mark",
     ],
     options: [
       {
@@ -71,7 +71,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting the <code className="inline">line</code> (edge-to-edge through the plot) plus handle <code className="inline">circle</code>s tagged <code className="inline">intercept</code> / <code className="inline">slope</code> — one at the anchor, and one at each end of the line under the default grip. If the chart's <code className="inline">axes</code> is left unspecified, chart axes cross at the origin; state it explicitly with <code className="inline">axes: {'{'} origin: true | false {'}'}</code> either way.
+        A <b>mark</b> emitting the <code className="inline">line</code> (edge-to-edge through the plot) plus handle <code className="inline">circle</code>s tagged <code className="inline">intercept</code> / <code className="inline">slope</code> — one at the anchor, and one at each end of the line under the default grip. If the chart's <code className="inline">axes</code> is left unspecified, chart axes cross at the origin; state it explicitly with <code className="inline">axes: {'{'} origin: true | false {'}'}</code> either way.
       </>
     ),
   },
@@ -80,11 +80,11 @@ export const api: ApiEntry[] = [
     json: ['plot.trendBand'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. The uncertainty around a parametric line: every line the belief’s ranges allow, drawn as one envelope, a stack of nested envelopes, or a fan of samples. Declares no edits of its own — put them on the mark the reader grabs.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. The uncertainty around a parametric line: every line the belief’s ranges allow, drawn as one envelope, a stack of nested envelopes, or a fan of samples. Declares no edits of its own — put them on the mark the reader grabs.
       </>
     ),
     signatures: [
-      "trendBand({ channels, render, levels, samples, seed, sigma, distribution, anchor, grip, probe, handles, handleSize, id }) → Feature",
+      "trendBand({ channels, render, levels, samples, seed, sigma, distribution, anchor, grip, probe, handles, handleSize, handleColor, id }) → Mark",
     ],
     options: [
       {
@@ -142,6 +142,12 @@ export const api: ApiEntry[] = [
         desc: "Handle circle radius.",
       },
       {
+        name: "handleColor",
+        type: "string",
+        default: "theme",
+        desc: "Handle circle paint.",
+      },
+      {
         name: "fillOpacity",
         type: "number",
         default: "0.18",
@@ -172,7 +178,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one <code className="inline">path</code> (region), <code className="inline">levels</code> paths (gradient), or <code className="inline">samples</code> <code className="inline">line</code>s — all inert and painted in the background layer — plus the optional spread handles.
+        A <b>mark</b> emitting one <code className="inline">path</code> (region), <code className="inline">levels</code> paths (gradient), or <code className="inline">samples</code> <code className="inline">line</code>s — all inert and painted in the background layer — plus the optional spread handles.
       </>
     ),
   },

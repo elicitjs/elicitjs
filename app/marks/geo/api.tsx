@@ -62,7 +62,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "geoBasemap({ geojson, fill, stroke, strokeWidth, id }) → Feature",
+      "geoBasemap({ geojson, fill, stroke, strokeWidth, id }) → Mark",
     ],
     options: [
       {
@@ -88,8 +88,8 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "geoTile() → Feature  // OSM standard + attribution",
-      "geoTile({ url, subdomains, tileSize, opacity, attribution, attributionSize, minZoom, maxZoom, zoomOffset, id }) → Feature",
+      "geoTile() → Mark  // OSM standard + attribution",
+      "geoTile({ url, subdomains, tileSize, opacity, attribution, attributionSize, minZoom, maxZoom, zoomOffset, id }) → Mark",
     ],
     options: [
       {
@@ -143,24 +143,24 @@ export const api: ApiEntry[] = [
         desc: "Edge length of one tile in px. Set it for a server that serves retina tiles.",
       },
     ],
-    returns: "A Feature emitting image nodes into the background layer, keyed by {z}/{x}/{y} so on-screen tiles survive a re-render without re-fetching.",
+    returns: "A mark emitting image nodes into the background layer, keyed by {z}/{x}/{y} so on-screen tiles survive a re-render without re-fetching.",
   },
   {
     name: "geoPoint / geoPolygon / geoLine / geoText / geoRect",
     json: ['plot.geoPoint', 'plot.geoPolygon', 'plot.geoLine', 'plot.geoText', 'plot.geoRect'],
     summary: (
       <>
-        Editable overlays. Import from <code className="inline">elicit.plot</code>. <code className="inline">geoText</code> is <code className="inline">text</code> with the projection doing the placement — it shares the node shape, so <code className="inline">editText</code> / <code className="inline">cycle</code> / <code className="inline">rotate</code> work on it unchanged.
+        Editable overlays. Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">geoText</code> is <code className="inline">text</code> with the projection doing the placement — it shares the node shape, so <code className="inline">editText</code> / <code className="inline">cycle</code> / <code className="inline">rotate</code> work on it unchanged.
       </>
     ),
     signatures: [
-      "geoPoint({ channels: { lon, lat, size, fill }, edits }) → Feature",
-      "geoPolygon({ channels: { geometry, fill } }) → Feature  // one region per row, drawn from GeoJSON",
-      "geoPolygon({ channels: { lon, lat, series }, showVertices }) → Feature  // one region across rows; a vertex is a row",
-      "geoLine({ channels: { lon, lat, series, order }, connect, showVertices, closed }) → Feature  // one line across rows; a vertex is a row",
-      "geoLine({ channels: { coordinates }, curve }) → Feature  // one line per row, drawn from a list",
-      "geoText({ channels: { lon, lat, text }, dx, dy, format }) → Feature",
-      "geoRect({ channels: { west, south, east, north } }) → Feature",
+      "geoPoint({ channels: { lon, lat, size, fill }, edits }) → Mark",
+      "geoPolygon({ channels: { geometry, fill } }) → Mark  // one region per row, drawn from GeoJSON",
+      "geoPolygon({ channels: { lon, lat, series }, showVertices }) → Mark  // one region across rows; a vertex is a row",
+      "geoLine({ channels: { lon, lat, series, order }, connect, showVertices, closed }) → Mark  // one line across rows; a vertex is a row",
+      "geoLine({ channels: { coordinates }, curve }) → Mark  // one line per row, drawn from a list",
+      "geoText({ channels: { lon, lat, text }, dx, dy, format }) → Mark",
+      "geoRect({ channels: { west, south, east, north } }) → Mark",
     ],
     options: [
       {
@@ -284,7 +284,7 @@ export const api: ApiEntry[] = [
         desc: "Ordinary style scales (not projected).",
       },
     ],
-    returns: "Features emitting path / circle / text / rect nodes in projected pixel space.",
+    returns: "Marks emitting path / circle / text / rect nodes in projected pixel space.",
   },
   {
     name: "edit.geo.*",

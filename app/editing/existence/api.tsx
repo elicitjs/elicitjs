@@ -12,8 +12,8 @@ export const api: ApiEntry[] = [
       {
         name: "channels",
         type: "string[]",
-        default: "['x','y']",
-        desc: "Positional channels to place from the pointer.",
+        default: "['x','y','xOffset','yOffset']",
+        desc: "Positional channels to place from the pointer. The mark's own channels decide which of them apply.",
       },
       {
         name: "defaults",

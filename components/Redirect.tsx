@@ -12,6 +12,7 @@ import { useEffect } from 'react';
  * `/editing/axis/#pan`.
  *
  * The meta refresh covers readers without JavaScript; it cannot carry the hash.
+ * It sits in <noscript> so it never runs ahead of the effect that can.
  */
 export function Redirect({ to }: { to: string }) {
   useEffect(() => {
@@ -22,7 +23,9 @@ export function Redirect({ to }: { to: string }) {
 
   return (
     <>
-      <meta httpEquiv="refresh" content={`0; url=${to}`} />
+      <noscript>
+        <meta httpEquiv="refresh" content={`0; url=${to}`} />
+      </noscript>
       <meta name="robots" content="noindex" />
       <p style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
         This page has moved to <a href={to}>{to}</a>.

@@ -9,7 +9,7 @@ export type ConstraintManifestEntry = {
 
 // `constraints.*` doesn't get one `api.tsx` entry per function (the doc page
 // tables every built-in in one flattened row set) — this small, stable manifest
-// (9 constraints, `src/constraints/index.js`) hand-grounds their scalar options
+// (`src/constraints/index.js`, without `contain` and `custom`) hand-grounds their scalar options
 // in the same `{ name, type, default, desc }` shape `OptionField` already reads,
 // so it plugs into the same generic renderer as marks/edits/scales.
 export const CONSTRAINTS: ConstraintManifestEntry[] = [
@@ -18,15 +18,15 @@ export const CONSTRAINTS: ConstraintManifestEntry[] = [
     options: [
       { name: 'min', type: 'number', default: '—', desc: 'Lower bound (falls back to the field’s schema domain).' },
       { name: 'max', type: 'number', default: '—', desc: 'Upper bound (falls back to the field’s schema domain).' },
-      { name: 'field', type: 'string', default: "'y'", desc: 'The data field to bound.' },
+      { name: 'field', type: 'string', default: 'the edited column', desc: 'The data field to bound.' },
     ],
   },
   {
     name: 'maintainSum', label: 'maintainSum', docHref: '/constraints',
     options: [
       { name: 'total', type: 'number', default: '—', desc: 'Target total for the field.' },
-      { name: 'field', type: 'string', default: "'y'", desc: 'The data field to sum.' },
-      { name: 'mode', type: "'cap' | 'normalize' | 'redistribute'", default: "'cap'", desc: 'How the touched datum and its siblings compensate.' },
+      { name: 'field', type: 'string', default: 'the edited column', desc: 'The data field to sum.' },
+      { name: 'strategy', type: "'cap' | 'normalize' | 'redistribute'", default: "'cap'", desc: 'How the touched datum and its siblings compensate.' },
     ],
   },
   {
@@ -39,7 +39,7 @@ export const CONSTRAINTS: ConstraintManifestEntry[] = [
   {
     name: 'unique', label: 'unique', docHref: '/constraints',
     options: [
-      { name: 'field', type: 'string', default: "'x'", desc: 'Category key.' },
+      { name: 'field', type: 'string', default: 'the edited column', desc: 'Category key.' },
       { name: 'max', type: 'number', default: '1', desc: 'How many rows may share a key.' },
       { name: 'strategy', type: "'reject' | 'replace'", default: "'reject'", desc: 'Reject the new row, or replace the resident.' },
     ],
@@ -49,21 +49,34 @@ export const CONSTRAINTS: ConstraintManifestEntry[] = [
     options: [
       { name: 'step', type: 'number', default: '1', desc: 'Grid size to quantize the field to.' },
       { name: 'origin', type: 'number', default: '0', desc: 'Grid origin.' },
-      { name: 'field', type: 'string', default: "'y'", desc: 'The data field to quantize.' },
+      { name: 'field', type: 'string', default: 'the edited column', desc: 'The data field to quantize.' },
     ],
   },
   {
     name: 'ordering', label: 'ordering', docHref: '/constraints',
     options: [
-      { name: 'lower', type: 'string', default: '—', desc: 'The lesser of two fields on one row (two-field sugar for `fields`).' },
-      { name: 'upper', type: 'string', default: '—', desc: 'The greater of two fields on one row.' },
-      { name: 'mode', type: "'push' | 'block'", default: "'push'", desc: '`push` repairs by moving neighbours; `block` rejects instead.' },
+      { name: 'field', type: 'string', default: 'lo, mean, hi', desc: 'The row’s columns in the order they must keep, separated by commas.' },
+      { name: 'strategy', type: "'push' | 'block'", default: "'push'", desc: '`push` repairs by moving neighbours; `block` rejects instead.' },
+    ],
+  },
+  {
+    name: 'follow', label: 'follow', docHref: '/constraints',
+    options: [
+      { name: 'field', type: 'string', default: 'lo, hi', desc: 'The columns that move with the lead, separated by commas.' },
+      { name: 'lead', type: 'string', default: 'mean', desc: 'The column they follow.' },
+    ],
+  },
+  {
+    name: 'symmetric', label: 'symmetric', docHref: '/constraints',
+    options: [
+      { name: 'field', type: 'string', default: 'lo, hi', desc: 'The two columns to mirror, separated by a comma.' },
+      { name: 'about', type: 'string', default: 'mean', desc: 'The centre column they mirror about.' },
     ],
   },
   {
     name: 'monotonic', label: 'monotonic', docHref: '/constraints',
     options: [
-      { name: 'field', type: 'string', default: "'y'", desc: 'The value that may never reverse.' },
+      { name: 'field', type: 'string', default: 'the edited column', desc: 'The value that may never reverse.' },
       { name: 'along', type: 'string', default: "'x'", desc: 'The axis rows are sorted by.' },
       { name: 'dir', type: "'up' | 'down'", default: "'up'", desc: 'Non-decreasing or non-increasing.' },
       { name: 'series', type: 'string', default: '—', desc: 'Group rows by this field first, so each series is judged on its own.' },
@@ -72,7 +85,7 @@ export const CONSTRAINTS: ConstraintManifestEntry[] = [
   {
     name: 'spacing', label: 'spacing', docHref: '/constraints',
     options: [
-      { name: 'field', type: 'string', default: "'x'", desc: 'Adjacent values of this field stay apart.' },
+      { name: 'field', type: 'string', default: 'the edited column', desc: 'Adjacent values of this field stay apart.' },
       { name: 'min', type: 'number', default: '1', desc: 'Minimum gap, in data units.' },
       { name: 'series', type: 'string', default: '—', desc: 'Group rows by this field first.' },
     ],

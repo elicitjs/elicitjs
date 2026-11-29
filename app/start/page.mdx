@@ -76,6 +76,25 @@ A mark names its columns in `channels`. `x: { field: "cat" }` encodes `cat` on t
 
 </Section>
 
+<Section id="examples" title="Reading the examples">
+
+The examples on this site name each mark, element, constraint and universal edit bare: `barY(...)`, `axisX(...)`, `clamp(...)`, `move()`. In your code they are members of the namespaces you import. Destructure them to write the same short form:
+
+```javascript
+import { Elicit, plot, elements, edit, constraints } from "elicitjs";
+
+const { barY } = plot;
+const { axisX } = elements;
+const { clamp } = constraints;
+const { move, when } = edit;
+```
+
+Scoped edits, guides, layouts, looks and widgets keep their namespace in the examples, as in `edit.line.draw()`, `guides.rule()` and `widgets.likert()`.
+
+`mount(node)` is the docs page's helper: it places the node beside the code. In your page, write `parent.append(chart.dom())`.
+
+</Section>
+
 <Section id="editable" title="Make it editable">
 
 An edit is the inverse of encoding. A channel encodes data to pixels through a scale. An `edit` on that channel maps a gesture back through the same scale, and writes the column the channel names.

@@ -6,14 +6,14 @@ export const api: ApiEntry[] = [
     json: ['plot.line', 'plot.lineY', 'plot.lineX', 'plot.path', 'plot.polygon'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. One non-interactive connector path per series, drawn under one draggable <code className="inline">circle</code> handle per datum. <code className="inline">lineY</code>/<code className="inline">lineX</code> pin the value axis; <code className="inline">path</code> defaults to <code className="inline">connect: "sequence"</code>.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One non-interactive connector path per series, drawn under one draggable <code className="inline">circle</code> handle per datum. <code className="inline">lineY</code>/<code className="inline">lineX</code> pin the value axis; <code className="inline">path</code> defaults to <code className="inline">connect: "sequence"</code>.
       </>
     ),
     signatures: [
-      "line({ channels, orientation, curve, connect, handles, handleSize, handleColor, edits, id }) → Feature",
-      "lineY(options) → Feature   // value on y (time series)",
-      "path(options) → Feature   // connect: \"sequence\"",
-      "polygon(options) → Feature   // path with closed: true",
+      "line({ channels, orientation, curve, connect, handles, handleSize, handleColor, edits, id }) → Mark",
+      "lineY(options) → Mark   // value on y (time series)",
+      "path(options) → Mark   // connect: \"sequence\"",
+      "polygon(options) → Mark   // path with closed: true",
     ],
     options: [
       {
@@ -156,7 +156,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> with <code className="inline">supportsSeries: true</code>. Emits one <code className="inline">path</code> per series (<code className="inline">pointerEvents:"none"</code>) plus one indexed <code className="inline">circle</code> handle per datum, each tagged with its <code className="inline">series</code>.
+        A <b>mark</b> with <code className="inline">supportsSeries: true</code>. Emits one <code className="inline">path</code> per series (<code className="inline">pointerEvents:"none"</code>) plus one indexed <code className="inline">circle</code> handle per datum, each tagged with its <code className="inline">series</code>.
       </>
     ),
   },

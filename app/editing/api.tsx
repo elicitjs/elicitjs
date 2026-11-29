@@ -6,15 +6,15 @@ export const api: ApiEntry[] = [
     json: ['edit'],
     summary: (
       <>
-        Every edit factory (<code className="inline">elicit.edit.*</code>) returns this shape, built by <code className="inline">makeEdit</code>. The named factories are presets over it: each fixes a <code className="inline">gesture</code> and an <code className="inline">apply</code> — the inversion that turns the gesture back into data. <code className="inline">apply(ctx)</code> is pure: given the context it returns a datum (direct edit), a full array (whole-dataset edit), or <code className="inline">undefined</code> (no-op).
+        Every edit factory (<code className="inline">edit.*</code>) returns this shape, built by <code className="inline">makeEdit</code>. The named factories are presets over it: each fixes a <code className="inline">gesture</code> and an <code className="inline">apply</code> — the inversion that turns the gesture back into data. <code className="inline">apply(ctx)</code> is pure: given the context it returns a datum (direct edit), a full array (whole-dataset edit), or <code className="inline">undefined</code> (no-op).
       </>
     ),
     options: [
       {
         name: "gesture",
-        type: "'drag'|'click'|'dblclick'|'commit'",
+        type: "'drag'|'click'|'dblclick'|'commit'|'wheel'",
         default: "'drag'",
-        desc: "The raw gesture that triggers the edit. 'commit' is a typed string arriving from an inline editor.",
+        desc: "The raw gesture that triggers the edit. 'commit' is a value arriving from an inline editor or an external control. 'wheel' is a wheel tick over the plot.",
       },
       {
         name: "channels",
@@ -38,7 +38,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "pick",
-        type: "'direct'|'nearest'|'plane'|'probe'|'sweep'|'draw'|'brush'|'brushRect'",
+        type: "'direct'|'nearest'|'plane'|'probe'|'sweep'|'draw'|'brush'|'brushRect'|'moveSeries'|'slide'|'pan'|'axisDrag'|string",
         default: "'direct'",
         desc: (
           <>
@@ -49,16 +49,16 @@ export const api: ApiEntry[] = [
       {
         name: "threshold",
         type: "number",
-        default: "0",
+        default: "40",
         desc: (
           <>
-            Proximity radius (px) for <code className="inline">nearest</code>-style picks.
+            Proximity radius (px) for <code className="inline">nearest</code>-style picks. <code className="inline">edit.line.moveSeries</code> defaults to <code className="inline">6</code>, and an axis handle to <code className="inline">14</code>.
           </>
         ),
       },
       {
         name: "scope",
-        type: "null | 'line' | 'scale' | 'legend' | 'network' | 'geo'",
+        type: "null | 'line' | 'stack' | 'waffle' | 'trend' | 'network' | 'geo' | 'axis' | 'legend' | 'scale'",
         default: "null",
         desc: "The mark capability this edit needs. A mismatch warns instead of silently doing nothing.",
       },
@@ -142,7 +142,7 @@ export const api: ApiEntry[] = [
         name: "table",
         type: "string",
         default: "the mark's table",
-        desc: "Which table this edit writes to, by name. Only meaningful on a multi-table schema.",
+        desc: "Which table this edit writes to, by role (nodes, links, nesting). A mark names its table by name; an edit names it by role. Only meaningful on a multi-table schema.",
       },
       {
         name: "target",
@@ -294,7 +294,7 @@ export const api: ApiEntry[] = [
     name: "Edit catalogue",
     summary: (
       <>
-        Universal edits import bare (<code className="inline">elicit.edit.move</code>). A scoped family sits under the subject it is about, and that dotted path is also the edit&rsquo;s <code className="inline">type</code>: <code className="inline">edit.line.draw()</code> is <code className="inline">{'{'} type: "line.draw" {'}'}</code>.
+        Universal edits sit on <code className="inline">edit</code> itself (<code className="inline">edit.move</code>). A scoped family sits under the subject it is about, and that dotted path is also the edit&rsquo;s <code className="inline">type</code>: <code className="inline">edit.line.draw()</code> is <code className="inline">{'{'} type: "line.draw" {'}'}</code>.
       </>
     ),
     options: [
@@ -319,14 +319,30 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "cycle · toggle · set · rank",
+        name: "cycle · toggle",
         type: "click",
-        default: "gestures · selection",
+        default: "gestures",
         desc: (
           <>
-            Discrete value. <code className="inline">cycle</code> advances a channel to its next domain value, <code className="inline">toggle</code> flips a row in or out, <code className="inline">set</code> writes a fixed value, <code className="inline">rank</code> reorders rows.
+            Discrete value. <code className="inline">cycle</code> advances a channel to its next domain value, and <code className="inline">toggle</code> flips a row in or out.
           </>
         ),
+      },
+      {
+        name: "set",
+        type: "commit",
+        default: "gestures · external controls",
+        desc: (
+          <>
+            Write a value into the channel&rsquo;s field. Its input is the value itself, so an external control drives it.
+          </>
+        ),
+      },
+      {
+        name: "rank",
+        type: "drag",
+        default: "gestures",
+        desc: "Drag a row to a new place in the order.",
       },
       {
         name: "create · remove",
@@ -367,12 +383,22 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "edit.axis.scale · edit.scale.categories",
-        type: "scale",
+        name: "edit.axis.scale · zoom · pan",
+        type: "axis",
         default: "axis",
         desc: (
           <>
-            Reshape the <b>domain</b> rather than the dataset: drag a positional range, or add, rename and remove categories. <code className="inline">categories()</code> returns three edits — spread it.
+            Reshape a positional <b>domain</b> rather than the dataset: drag an axis end, zoom with the wheel, or drag the plot to pan.
+          </>
+        ),
+      },
+      {
+        name: "edit.scale.categories",
+        type: "scale",
+        default: "axis · legend",
+        desc: (
+          <>
+            Add, rename and remove categories, on an axis or a legend. <code className="inline">categories()</code> returns three edits — spread it.
           </>
         ),
       },
@@ -409,6 +435,12 @@ export const api: ApiEntry[] = [
         type: "network",
         default: "network",
         desc: "Build a network's topology. Nodes themselves are plain create / remove.",
+      },
+      {
+        name: "edit.hierarchy.nest",
+        type: "drag",
+        default: "hierarchy",
+        desc: "Drag a node into a container, or out of one. It writes the nesting table.",
       },
       {
         name: "edit.geo.*",

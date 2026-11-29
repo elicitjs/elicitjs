@@ -160,9 +160,16 @@ function guidesLiteral(state: BuilderState): Raw[] | undefined {
   });
 }
 
+/** `field: "lo, mean, hi"` names several columns: a constraint takes them as a list. */
+function fieldList(options: Record<string, OptionValue>): Record<string, OptionValue> {
+  const { field } = options;
+  if (typeof field !== 'string' || !field.includes(',')) return options;
+  return { ...options, field: field.split(',').map((f) => f.trim()).filter(Boolean) };
+}
+
 function constraintsLiteral(state: BuilderState): Raw[] | undefined {
   if (!state.constraints || state.constraints.length === 0) return undefined;
-  return state.constraints.map((c) => callLiteral(c.name, c.options));
+  return state.constraints.map((c) => callLiteral(c.name, fieldList(c.options)));
 }
 
 function scalesLiteral(state: BuilderState): Record<string, unknown> | undefined {

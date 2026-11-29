@@ -110,7 +110,7 @@ export const api: ApiEntry[] = [
       {
         name: "increase",
         type: "'left'|'right'|'up'|'down'",
-        default: "'left' / 'up'",
+        default: "'right' / 'up'",
         desc: "The direction that raises the value (left/right for axis x, up/down for axis y).",
       },
       {

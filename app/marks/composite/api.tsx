@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['plot.composite'],
     summary: (
       <>
-        A glyph: a group of marks over the shared dataset. Import from <code className="inline">elicit.plot</code>. Returns an <b>array of features</b>, which <code className="inline">Elicit</code> flattens into its <code className="inline">marks</code> list. In <b>box mode</b> — switched on by a part stating a <code className="inline">frame:</code> channel — the composite&rsquo;s own <code className="inline">x</code> / <code className="inline">y</code> / <code className="inline">size</code> place and size a per-row box, and the parts are placed inside it.
+        A glyph: a group of marks over the shared dataset. Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. Returns an <b>array of marks</b>, which <code className="inline">Elicit</code> flattens into its <code className="inline">marks</code> list. In <b>box mode</b> — switched on by a part stating a <code className="inline">frame:</code> channel — the composite&rsquo;s own <code className="inline">x</code> / <code className="inline">y</code> / <code className="inline">size</code> place and size a per-row box, and the parts are placed inside it.
       </>
     ),
     signatures: [
-      "composite({ parts, channels, edits, discreteScale, id }) → Feature[]",
+      "composite({ parts, channels, edits, discreteScale, id }) → Mark[]",
     ],
     options: [
       {
@@ -128,7 +128,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        An <b>array of features</b> — the parts, with ids assigned, composite channels merged in. In box mode the array is led by the <b>box</b>, which carries the composite&rsquo;s x/y/size and covers the whole glyph — so a <code className="inline">move()</code> / <code className="inline">resize()</code> on those channels picks the glyph up from anywhere on it. Nothing about the glyph reaches the engine: it sees ordinary marks reading the one dataset.
+        An <b>array of marks</b> — the parts, with ids assigned, composite channels merged in. In box mode the array is led by the <b>box</b>, which carries the composite&rsquo;s x/y/size and covers the whole glyph — so a <code className="inline">move()</code> / <code className="inline">resize()</code> on those channels picks the glyph up from anywhere on it. Nothing about the glyph reaches the engine: it sees ordinary marks reading the one dataset.
       </>
     ),
   },

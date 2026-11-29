@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['layout.hierarchy.contain', 'layout.dodge', 'layout.row', 'layout.column', 'layout.grid', 'layout.pack', 'layout.tidy'],
     summary: (
       <>
-        Import from <code className="inline">elicit.layout</code> and pass in the{" "}
+        Import <code className="inline">layout</code> from <code className="inline">elicitjs</code> and pass in the{" "}
         <code className="inline">Elicit</code> spec&rsquo;s{" "}
         <code className="inline">layout: [...]</code>. Each rule settles mark boxes in
         pixel space and writes the resulting positions and sizes back to the dataset.
@@ -186,27 +186,56 @@ export const api: ApiEntry[] = [
     json: ['layout.custom'],
     summary: (
       <>
-        Author your own pixel-space layout pass. Runs after built-in layout rules and
-        writes any mutated box coordinates back into the dataset.
+        Author your own pixel-space layout pass. It runs after the built-in layouts,
+        and the rows it moves are written back to the dataset.
       </>
     ),
     signatures: [
-      "layout.custom(({ boxes, rows, tree, width, height, scales, padding, locked, anchors, spacing, preview }) => void, { table?, where? }) → Layout",
+      "layout.custom(({ rows, tables, tree, nodeBox, extentOf, scales, width, height, locked, anchors, yields, preview, shift, shiftTree, write }) => rows | void, { table?, where? }) → Layout",
     ],
     options: [
       {
         name: "fn",
-        type: "(ctx) => void",
+        type: "(ctx) => rows | void",
         default: "required",
         desc: (
           <>
-            Mutates <code className="inline">box.cx</code>,{" "}
-            <code className="inline">box.cy</code>,{" "}
-            <code className="inline">box.hw</code> or{" "}
-            <code className="inline">box.hh</code> on entries of{" "}
-            <code className="inline">ctx.boxes</code> in plot pixels.
+            Reads a row&rsquo;s drawn box with <code className="inline">ctx.nodeBox(i)</code> and
+            moves it with <code className="inline">ctx.shift(i, dx, dy)</code>, in plot pixels, or
+            sets its fields with <code className="inline">ctx.write(i, patch)</code>. It can also
+            return a new array of rows.
           </>
         ),
+      },
+      {
+        name: "ctx.nodeBox(i) / ctx.extentOf(i)",
+        type: "→ { cx, cy, hw, hh } | null",
+        default: "—",
+        desc: "The row’s drawn box, and the space its whole glyph takes, in plot pixels.",
+      },
+      {
+        name: "ctx.shift(i, dx, dy) / ctx.shiftTree(i, dx, dy)",
+        type: "→ void",
+        default: "—",
+        desc: "Move a row by a pixel delta, alone or with every row nested inside it. A locked row stays where it is.",
+      },
+      {
+        name: "ctx.write(i, patch)",
+        type: "→ void",
+        default: "—",
+        desc: "Merge fields into a row.",
+      },
+      {
+        name: "ctx.rows / ctx.tables / ctx.tree",
+        type: "Datum[] / Record<name, Datum[]> / tree",
+        default: "—",
+        desc: "The rows as the earlier layouts left them, every table, and the hierarchy’s containment.",
+      },
+      {
+        name: "ctx.locked / ctx.anchors / ctx.yields / ctx.preview",
+        type: "fn | null / Set / Set | null / boolean",
+        default: "—",
+        desc: "Which rows are locked, which hold their place, which the gesture moved, and whether a drag is still going.",
       },
       {
         name: "table",

@@ -6,13 +6,13 @@ export const api: ApiEntry[] = [
     json: ['plot.tick', 'plot.tickY', 'plot.tickX'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. <code className="inline">tick</code> infers the value axis from which axis is a band; <code className="inline">tickY</code> marks a value on y (spans the x band), <code className="inline">tickX</code> on x.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">tick</code> infers the value axis from which axis is a band; <code className="inline">tickY</code> marks a value on y (spans the x band), <code className="inline">tickX</code> on x.
       </>
     ),
     signatures: [
-      "tick({ channels, orientation, inset, length, edits, id }) → Feature",
-      "tickY(options) → Feature   // value on y",
-      "tickX(options) → Feature   // value on x",
+      "tick({ channels, orientation, inset, length, edits, id }) → Mark",
+      "tickY(options) → Mark   // value on y",
+      "tickX(options) → Mark   // value on x",
     ],
     options: [
       {
@@ -87,7 +87,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one <code className="inline">line</code> per datum (a bar with zero thickness).
+        A <b>mark</b> emitting one <code className="inline">line</code> per datum (a bar with zero thickness).
       </>
     ),
   },

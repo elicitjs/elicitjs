@@ -4,30 +4,24 @@ export const api: ApiEntry[] = [
   {
     name: 'edit.legend.category()',
     json: ['edit.legend.category'],
-    summary: 'Turn legend swatches into click targets that set a categorical field on target rows.',
+    summary: 'Turn legend swatches into click targets that set a categorical field on the legend’s target rows.',
     signature: 'edit.legend.category(options?)',
-    options: [
-      {
-        name: 'row',
-        type: 'number | number[] | Function',
-        default: 'chart selection (or row 0 for 1-row data)',
-        desc: 'Which row or rows to update when a swatch is clicked. Defaults to the current selection.',
-      },
-    ],
+    returns: (
+      <>
+        An <b>Edit</b> for a legend. It takes the universal edit options and none of its own. The legend&rsquo;s <a href="/marks/legend#api"><code className="inline">row</code></a> option names the rows a click writes. With no <code className="inline">row</code>, it writes the selection, or the sole row of a one-row table. With neither, a click writes nothing.
+      </>
+    ),
   },
   {
     name: 'edit.legend.value()',
     json: ['edit.legend.value'],
     summary: 'Add a draggable handle to a continuous gradient colour ramp.',
     signature: 'edit.legend.value(options?)',
-    options: [
-      {
-        name: 'row',
-        type: 'number | Function',
-        default: '0',
-        desc: 'Target row whose numeric value is updated when dragging the ramp handle.',
-      },
-    ],
+    returns: (
+      <>
+        An <b>Edit</b> for a legend. It takes the universal edit options and none of its own. The handle writes the same target rows as <code className="inline">edit.legend.category()</code>: the legend&rsquo;s <code className="inline">row</code>, else the selection, else the sole row of a one-row table.
+      </>
+    ),
   },
   {
     name: 'edit.scale.categories()',

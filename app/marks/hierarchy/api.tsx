@@ -61,8 +61,9 @@ export const api: ApiEntry[] = [
     summary: (
       <>
         Pure-data membership rule over a hierarchy&rsquo;s{" "}
-        <code className="inline">nesting</code> table. Gates drops and{" "}
-        <code className="inline">setData</code>.
+        <code className="inline">nesting</code> table. It guards every edit and{" "}
+        <code className="inline">ds.set</code>. The seed and{" "}
+        <code className="inline">setData</code> are taken as given.
       </>
     ),
     signatures: [

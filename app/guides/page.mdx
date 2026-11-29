@@ -61,11 +61,11 @@ Bounds follow the edit's axis. The same `clamp` draws horizontal lines on a y-ed
 `guides.remaining()` states how much of a budget is still unallocated — the count a reader needs while placing tokens or splitting a total.
 
 ```js
-guides.remaining({ field: "y", unit: "token" })   // "3 tokens left"
-guides.remaining({ field: "y", total: 100 })      // "45 of 100 left"
+guides.remaining({ field: "y", total: 20, unit: "token" })   // "3 tokens left"
+guides.remaining({ field: "y", total: 100 })                 // "45 of 100 left"
 ```
 
-Pass no `total` and it reads the target from the chart's own `maintainSum` constraint, so the number you enforce and the number you show cannot drift apart. Set `unit` for the countable phrasing, `anchor` (`"top-right"` by default) for the corner, and `label` for a function of `(remaining, used, total)` when you want your own wording.
+Pass no `total` and it reads the target from the chart's own `maintainSum` constraint, so the number you enforce and the number you show cannot drift apart. With neither a `total` nor a `maintainSum` on the field, the guide draws nothing. Set `unit` for the countable phrasing, `anchor` (`"top-right"` by default) for the corner, and `label` for a function of `(remaining, used, total)` when you want your own wording.
 
 <Example
   code={howMuchIsLeftToAllocate}

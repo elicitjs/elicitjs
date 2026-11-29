@@ -127,16 +127,10 @@ export const api: ApiEntry[] = [
     signature: 'edit.stack.edge(options?) → Edit',
     options: [
       {
-        name: 'guide',
-        type: 'boolean',
+        name: '—',
+        type: 'EditOptions',
         default: '—',
-        desc: 'Highlight the boundary under the pointer.',
-      },
-      {
-        name: 'threshold',
-        type: 'number',
-        default: '0',
-        desc: 'Proximity radius in px for grabbing a boundary away from the seam itself.',
+        desc: 'The universal edit options. You grab the boundary handle itself, so it reads no threshold and draws no guide.',
       },
     ],
   },

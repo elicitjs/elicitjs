@@ -128,7 +128,7 @@ Legendable channels are `fill`, `stroke`, `size`, `symbol`, `opacity`, `theta`, 
 
 <Section id="picker" title="A category picker">
 
-Pass `edit: edit.legend.category()` to make each swatch a click target that sets the channel's field on the target row (the first, by default).
+Pass `edit: edit.legend.category()` to make each swatch a click target that sets the channel's field on the target row. The target is the legend's `row`, else the selection, else the sole row of a one-row table.
 
 <Example
   code={categoryPicker}

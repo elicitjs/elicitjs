@@ -6,13 +6,13 @@ export const api: ApiEntry[] = [
     json: ['plot.rect', 'plot.rectX', 'plot.rectY'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. <code className="inline">rect</code> spans both axes; <code className="inline">rectX</code> forces value on x (y a span/band), <code className="inline">rectY</code> forces value on y. All three share these options.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">rect</code> spans both axes; <code className="inline">rectX</code> forces value on x (y a span/band), <code className="inline">rectY</code> forces value on y. All three share these options.
       </>
     ),
     signatures: [
-      "rect({ channels, orientation, width, height, rx, edits, id }) → Feature",
-      "rectX(options) → Feature   // value on x",
-      "rectY(options) → Feature   // value on y",
+      "rect({ channels, orientation, width, height, rx, edits, id }) → Mark",
+      "rectX(options) → Mark   // value on x",
+      "rectY(options) → Mark   // value on y",
     ],
     options: [
       {
@@ -38,10 +38,10 @@ export const api: ApiEntry[] = [
       {
         name: "orientation",
         type: "'vertical' | 'horizontal'",
-        default: "auto",
+        default: "—",
         desc: (
           <>
-            Which axis the value runs along (<code className="inline">'vertical'</code> = y). Inferred from each axis’s own span, band or value; a band scale or the lone bound channel; <code className="inline">rectY / rectX</code> pin it.
+            Draws one axis from the baseline to the value (<code className="inline">'vertical'</code> = y). <code className="inline">rectY / rectX</code> set it. Bare <code className="inline">rect</code> reads each axis from its own channels: a span, a band or a value.
           </>
         ),
       },
@@ -129,7 +129,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one <code className="inline">rect</code> per datum.
+        A <b>mark</b> emitting one <code className="inline">rect</code> per datum.
       </>
     ),
   },

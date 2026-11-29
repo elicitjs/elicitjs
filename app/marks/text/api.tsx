@@ -6,13 +6,13 @@ export const api: ApiEntry[] = [
     json: ['plot.text', 'plot.textX', 'plot.textY'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. <code className="inline">text</code> positions from x AND y; <code className="inline">textX</code> / <code className="inline">textY</code> are 1-D labels along one axis (the other parks at centre).
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">text</code> positions from x AND y; <code className="inline">textX</code> / <code className="inline">textY</code> are 1-D labels along one axis (the other parks at centre).
       </>
     ),
     signatures: [
-      "text({ channels, orientation, format, wrap, lineHeight, edits, id }) → Feature",
-      "textX(options) → Feature   // value on x",
-      "textY(options) → Feature   // value on y",
+      "text({ channels, orientation, format, wrap, lineHeight, edits, id }) → Mark",
+      "textX(options) → Mark   // value on x",
+      "textY(options) → Mark   // value on y",
     ],
     options: [
       {
@@ -28,10 +28,10 @@ export const api: ApiEntry[] = [
       {
         name: "orientation",
         type: "'vertical' | 'horizontal'",
-        default: "auto",
+        default: "—",
         desc: (
           <>
-            Which axis the value runs along (<code className="inline">'vertical'</code> = y). Inferred from a band scale or the lone bound channel; <code className="inline">textY / textX</code> pin it.
+            Places the label along one axis and parks it at the plot centre on the other (<code className="inline">'vertical'</code> = y). <code className="inline">textY / textX</code> set it. Bare <code className="inline">text</code> places each axis through its own channel, and at the centre where a channel is unbound.
           </>
         ),
       },
@@ -57,11 +57,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "wrap",
-        type: "number | fn",
+        type: "number | true | fn",
         default: "—",
         desc: (
           <>
-            Wrap the label at this pixel width. A function <code className="inline">(d, i, data) ={'>'} number</code> gives a per-datum width, for a label that has to fit the box it sits in.
+            Wrap the label at this pixel width. <code className="inline">true</code> wraps at the plot width. A function <code className="inline">(d, i, data) ={'>'} number</code> gives a per-datum width, for a label that has to fit the box it sits in.
           </>
         ),
       },
@@ -142,7 +142,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one <code className="inline">text</code> per datum.
+        A <b>mark</b> emitting one <code className="inline">text</code> per datum.
       </>
     ),
   },

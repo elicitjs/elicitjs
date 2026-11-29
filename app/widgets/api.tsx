@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['widgets.allocation', 'widgets.histogram', 'widgets.interval', 'widgets.labeledValue', 'widgets.likert', 'widgets.lineCone', 'widgets.matrix', 'widgets.multipleChoice', 'widgets.probabilityTokens', 'widgets.ranking', 'widgets.region', 'widgets.slider', 'widgets.thermometer'],
     summary: (
       <>
-        Import from <code className="inline">elicit.widgets</code>. Each returns an <code className="inline">ElicitSpec</code>; pass it straight to <code className="inline">Elicit</code>. The chart draws one dataset, so <code className="inline">getData()</code> reads the answer.
+        Import <code className="inline">widgets</code> from <code className="inline">elicitjs</code>. Each returns an <code className="inline">ElicitSpec</code>; pass it straight to <code className="inline">Elicit</code>. The chart draws one dataset, so <code className="inline">getData()</code> reads the answer.
       </>
     ),
     signatures: [
@@ -83,7 +83,7 @@ export const api: ApiEntry[] = [
         default: "[0, 100] / —",
         desc: (
           <>
-            <code className="inline">slider</code>, <code className="inline">thermometer</code>, <code className="inline">labeledValue</code>, <code className="inline">interval</code>: the value range, and the increment answers snap to.
+            <code className="inline">slider</code>, <code className="inline">thermometer</code>, <code className="inline">labeledValue</code>, <code className="inline">interval</code>: the value range, and the increment answers snap to. A <code className="inline">slider</code>&rsquo;s range defaults to <code className="inline">[0, 1]</code>.
           </>
         ),
       },
@@ -123,7 +123,7 @@ export const api: ApiEntry[] = [
         default: "['A','B','C','D'] / 100",
         desc: (
           <>
-            <code className="inline">allocation</code>: what the budget is split between, and how much there is. The remainder is drawn for you.
+            <code className="inline">allocation</code>: what the budget is split between, and how much there is. Drag one bar and the others give way to keep the total.
           </>
         ),
       },

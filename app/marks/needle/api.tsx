@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['plot.needle'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. One needle (+ hub) per datum.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One needle (+ hub) per datum.
       </>
     ),
     signatures: [
-      "needle({ channels, length, handles, handleSize, handleColor, baseWidth, tipWidth, id }) → Feature",
+      "needle({ channels, length, handles, handleSize, handleColor, baseWidth, tipWidth, id }) → Mark",
     ],
     options: [
       {
@@ -99,7 +99,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting a filled needle <code className="inline">path</code> and hub <code className="inline">circle</code> per datum.
+        A <b>mark</b> emitting a filled needle <code className="inline">path</code> and hub <code className="inline">circle</code> per datum.
       </>
     ),
   },

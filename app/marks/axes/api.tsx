@@ -57,11 +57,11 @@ export const api: ApiEntry[] = [
     json: ['elements.axis', 'elements.axisX', 'elements.axisY'],
     summary: (
       <>
-        A spine, ticks, labels and an optional title for one channel’s scale. Import from <code className="inline">elicit.elements</code>, or reach it through the <code className="inline">axes</code> option above.
+        A spine, ticks, labels and an optional title for one channel’s scale. Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>, or reach it through the <code className="inline">axes</code> option above.
       </>
     ),
     signatures: [
-      "axisX({ ticks, tickFormat, title, anchor, transform, grid, … }) → Feature",
+      "axisX({ ticks, tickFormat, title, anchor, transform, grid, … }) → ChartElement",
     ],
     options: [
       {
@@ -131,7 +131,7 @@ export const api: ApiEntry[] = [
       {
         name: "titleAngle",
         type: "number",
-        default: "-90 left · 90 right",
+        default: "90 left · -90 right",
         desc: "Rotation of the title in degrees. 0 lays a y title flat. On an x axis the title is flat unless set.",
       },
       {
@@ -221,7 +221,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A background <b>feature</b> emitting <code className="inline">line</code> + <code className="inline">text</code> nodes; redraws as the domain grows.
+        A chart <b>element</b> emitting <code className="inline">line</code> + <code className="inline">text</code> nodes; redraws as the domain grows.
       </>
     ),
   },
@@ -230,7 +230,7 @@ export const api: ApiEntry[] = [
     json: ['elements.grid', 'elements.gridX', 'elements.gridY'],
     summary: "Full-span gridlines across the plot, one per tick.",
     signatures: [
-      "gridY({ ticks, tickValues, stroke, strokeWidth }) → Feature",
+      "gridY({ ticks, tickValues, stroke, strokeWidth }) → ChartElement",
     ],
     options: [
       {
@@ -282,7 +282,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A background <b>feature</b> emitting one full-span <code className="inline">line</code> per tick.
+        A chart <b>element</b> emitting one full-span <code className="inline">line</code> per tick.
       </>
     ),
   },
@@ -295,8 +295,8 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "ruleY({ channels: { y: { datum: 50 } } }) → Feature   // reference line at y = 50",
-      "ruleX({ channels: { x, y1, y2 } }) → Feature          // span per datum",
+      "ruleY({ channels: { y: { datum: 50 } } }) → Mark   // reference line at y = 50",
+      "ruleX({ channels: { x, y1, y2 } }) → Mark          // span per datum",
     ],
     options: [
       {
@@ -371,7 +371,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one non-interactive <code className="inline">line</code> per rule (full-extent, or a span segment).
+        A <b>mark</b> emitting one non-interactive <code className="inline">line</code> per rule (full-extent, or a span segment).
       </>
     ),
   },

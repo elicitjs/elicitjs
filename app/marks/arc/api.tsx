@@ -6,12 +6,12 @@ export const api: ApiEntry[] = [
     json: ['plot.arc', 'plot.donut'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. <code className="inline">donut</code> is <code className="inline">arc</code> with a default inner radius. A full pie is just <code className="inline">arc()</code>.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">donut</code> is <code className="inline">arc</code> with a default inner radius. A full pie is just <code className="inline">arc()</code>.
       </>
     ),
     signatures: [
-      "arc({ channels, outerRadius, innerRadius, padAngle, arc, start, end, handles, handleSize, handleColor, edits, id }) → Feature",
-      "donut(options) → Feature",
+      "arc({ channels, outerRadius, innerRadius, padAngle, arc, start, end, handles, handleSize, handleColor, edits, id }) → Mark",
+      "donut(options) → Mark",
     ],
     options: [
       {
@@ -135,7 +135,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one filled <code className="inline">path</code> per row.
+        A <b>mark</b> emitting one filled <code className="inline">path</code> per row.
       </>
     ),
   },

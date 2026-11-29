@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['elements.axisRadial'],
     summary: (
       <>
-        Import from <code className="inline">elicit.elements</code>. A curved axis for a polar scale: an arc spine with ticks and labels, and optional coloured bands behind it.
+        Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>. A curved axis for a polar scale: an arc spine with ticks and labels, and optional coloured bands behind it.
       </>
     ),
     signatures: [
-      "axisRadial({ channel, radius, bands, ticks, orient, arc, start, end, … }) → Feature",
+      "axisRadial({ channel, radius, bands, ticks, orient, arc, start, end, … }) → ChartElement",
     ],
     options: [
       {
@@ -145,7 +145,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting background <code className="inline">path</code>/<code className="inline">line</code>/<code className="inline">text</code> nodes.
+        A chart <b>element</b> emitting background <code className="inline">path</code>/<code className="inline">line</code>/<code className="inline">text</code> nodes.
       </>
     ),
   },

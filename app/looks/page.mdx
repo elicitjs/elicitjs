@@ -75,7 +75,7 @@ A shader look runs over the chart's pixels once it is painted. It needs the canv
 - `looks.cartoon()` flattens colour into `levels` steps and inks an `outline` where colour changes, in the colour `ink`.
 - `looks.halftone()` redraws the chart as dots `size` px apart, on a screen turned by `angle` degrees.
 
-The built-in shaders move a pixel by less than 4px, so a mark is drawn where the pointer hits it.
+`sketch` and `cartoon` move a pixel by less than 4px, so a mark is drawn where the pointer hits it. So does `halftone` up to a `size` of about 5.7. At a larger `size`, a dot can sit more than 4px from its mark, which is further than a press reaches.
 
 <Example
   code={sketchBars}

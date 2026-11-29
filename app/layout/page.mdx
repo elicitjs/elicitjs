@@ -217,16 +217,32 @@ A layout places the nodes, and the link mark's `curve` draws the links between t
 
 <Section id="custom" title="Custom pixel-space layouts">
 
-`layout.custom(fn, { table? })` runs a pixel-space pass after the built-in rules. `fn` receives `{ boxes, rows, tree, width, height, scales, padding, locked, anchors, spacing, preview }` and mutates each box's `cx`, `cy`, `hw`, `hh` in place; the engine inverts the modified boxes back into data columns.
+`layout.custom(fn, { table?, where? })` runs your own pass after the built-in layouts. `fn` reads each row's drawn box and moves the row in plot pixels. The move is written back to the row's columns through the channels' scales.
 
 ```js
 layout: [
-  layout.custom(({ boxes, width }) => {
-    for (const box of boxes) {
-      if (box) box.cx = Math.max(box.hw, Math.min(width - box.hw, box.cx));
-    }
+  // Keep every box inside the plot's left and right edges.
+  layout.custom(({ rows, nodeBox, shift, width }) => {
+    rows.forEach((row, i) => {
+      const box = nodeBox(i);
+      if (!box) return;
+      const cx = Math.max(box.hw, Math.min(width - box.hw, box.cx));
+      shift(i, cx - box.cx, 0);
+    });
   }),
 ]
 ```
+
+`fn` receives one context:
+
+- `rows` and `tables` are the rows as the earlier layouts left them.
+- `nodeBox(i)` is row `i`'s drawn box, `{ cx, cy, hw, hh }` in plot pixels, or `null` when no mark draws the row. `extentOf(i)` is the space the whole glyph takes, label included.
+- `shift(i, dx, dy)` moves a row by a pixel delta. `shiftTree(i, dx, dy)` also moves every row nested inside it.
+- `write(i, patch)` merges fields into a row.
+- `width`, `height` and `scales` describe the plot.
+- `tree` is the hierarchy's containment: `parentOf(i)`, `childrenOf(i)`.
+- `locked(row, i)` tells a locked row. `anchors` is the set of rows that hold their place, and `yields` the set the gesture moved. `preview` is `true` while a drag is still going.
+
+`shift` and `write` leave a locked row as it is, and a row outside `where`. `fn` can also return a new array of rows.
 
 </Section>

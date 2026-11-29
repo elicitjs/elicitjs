@@ -91,6 +91,21 @@ export function DataMarksTable() {
             </td>
           </tr>
           <tr>
+            <td><code className="inline">image</code></td>
+            <td>natural</td>
+            <td>
+              the picture; a row with no <code className="inline">src</code> draws nothing
+            </td>
+          </tr>
+          <tr>
+            <td><code className="inline">track</code></td>
+            <td>natural</td>
+            <td>
+              anywhere on the route; <code className="inline">move</code> on{' '}
+              <code className="inline">length</code> reads the place along it
+            </td>
+          </tr>
+          <tr>
             <td>
               <code className="inline">curve</code> / <code className="inline">curveX</code> /{' '}
               <code className="inline">curveY</code>
@@ -111,12 +126,15 @@ export function DataMarksTable() {
           <tr>
             <td>
               <code className="inline">line</code> / <code className="inline">path</code> /{' '}
-              <code className="inline">area</code> (+ X/Y)
+              <code className="inline">polygon</code> / <code className="inline">area</code> (+ X/Y)
             </td>
             <td>
               natural (<code className="inline">edit.line.*</code>)
             </td>
-            <td>per-datum / edge circles</td>
+            <td>
+              per-datum / edge circles; the inside of a closed path for{' '}
+              <code className="inline">edit.line.moveSeries</code>
+            </td>
           </tr>
           <tr>
             <td>

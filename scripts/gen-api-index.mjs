@@ -92,10 +92,12 @@ function harvestDocLinks() {
   // factory shows its signature (`clamp({ min, max })`, `bar(options) · barY(…)`);
   // an entry that documents an option is a bare word (`orientation`, `clamp`).
   //
-  //   call  an identifier immediately followed by `(` — this page documents the thing
-  //   bare  the leading identifier of a `·`/`/`-separated part — `axis · axisX · axisY`
-  //   weak  any other identifier in any headline — a mention, kept as a last resort
+  //   call    an identifier immediately followed by `(` — this page documents the thing
+  //   family  an ENTRY headline `edit.geo.*` — this page documents every member under it
+  //   bare    the leading identifier of a `·`/`/`-separated part — `axis · axisX · axisY`
+  //   weak    any other identifier in any headline — a mention, kept as a last resort
   const call = new Map();
+  const family = new Map();
   const bare = new Map();
   const weak = new Map();
   const walk = (dir) => {
@@ -114,6 +116,12 @@ function harvestDocLinks() {
       const add = (map, name) => {
         if (!map.has(name)) map.set(name, route);
       };
+      // An entry's own headline sits at four spaces; an option row's is deeper. Only
+      // an entry headline names a family, so a catalogue row that lists `edit.geo.*`
+      // on another page does not claim it.
+      for (const m of src.matchAll(/^ {4}name:\s*['"]([^'"]+)['"]/gm)) {
+        for (const f of m[1].matchAll(/([A-Za-z][A-Za-z0-9.]*)\.\*/g)) add(family, f[1]);
+      }
       for (const m of src.matchAll(/name:\s*['"]([^'"]+)['"]/g)) {
         const headline = m[1];
         const ID = "[A-Za-z][A-Za-z0-9]*(?:\\.[A-Za-z][A-Za-z0-9]*)*";
@@ -129,9 +137,9 @@ function harvestDocLinks() {
     }
   };
   walk(path.join(docsRoot, "app"));
-  return { call, bare, weak };
+  return { call, family, bare, weak };
 }
-const { call: callLinks, bare: bareLinks, weak: weakLinks } = harvestDocLinks();
+const { call: callLinks, family: familyLinks, bare: bareLinks, weak: weakLinks } = harvestDocLinks();
 
 // Heuristics get a handful wrong, and a curated map is more honest than another
 // tier. These are names that appear in a call-shaped MENTION on some other page
@@ -146,6 +154,11 @@ const OVERRIDES = {
   Elicit: "/start",
   // Not a grammar namespace: its parts are documented on their own page.
   ui: "/ui",
+  // Documented in the waffle page's prose, under no headline of its own.
+  "edit.waffle.fill": "/marks/waffle",
+  // /renderers has no API table to harvest.
+  D3Renderer: "/renderers",
+  CanvasRenderer: "/renderers",
 };
 
 // A namespace's own landing page, used when a member has no entry of its own.
@@ -158,7 +171,8 @@ const NAMESPACE_FALLBACK = {
   guides: "/guides",
   looks: "/looks",
   widgets: "/widgets",
-  format: "/scales",
+  // The one page that lists the helpers, as the descriptors a JSON spec writes.
+  format: "/json",
 };
 
 // Resolution order: the page that has this name as an entry SUBJECT, then the
@@ -171,10 +185,14 @@ function linkFor(qualified, name, ns) {
   // page" is a better answer for `constraints.clamp` than "a page with an option
   // called clamp". Bare beats weak, and plot has no landing page — so a mark with
   // only a bare match (`rule · ruleX · ruleY`) still lands on the right page.
+  // A family headline (`edit.geo.*` on /marks/geo) sits between the two: it names
+  // the page for every member under it, so it beats the namespace's landing page.
+  const parent = qualified.slice(0, qualified.lastIndexOf("."));
   return (
     OVERRIDES[qualified] ||
     callLinks.get(qualified) ||
     callLinks.get(name) ||
+    familyLinks.get(parent) ||
     NAMESPACE_FALLBACK[ns] ||
     bareLinks.get(qualified) ||
     bareLinks.get(name) ||

@@ -6,13 +6,13 @@ export const api: ApiEntry[] = [
     json: ['guides.rule', 'guides.region', 'guides.remaining', 'guides.proximity'],
     summary: (
       <>
-        Import from <code className="inline">elicit.guides</code> and pass in the chart’s <code className="inline">guides: [...]</code>. All position in <b>data space</b> through the same <code className="inline">scale.encode()</code> a mark uses, so they compose across scale types. Non-interactive.
+        Import <code className="inline">guides</code> from <code className="inline">elicitjs</code> and pass in the chart’s <code className="inline">guides: [...]</code>. All position in <b>data space</b> through the same <code className="inline">scale.encode()</code> a mark uses, so they compose across scale types. Non-interactive.
       </>
     ),
     signatures: [
       "guides.rule({ x?, y?, label, stroke, strokeDash, strokeWidth, opacity }) → Guide",
       "guides.region({ x?, y?, fill, opacity }) → Guide",
-      "guides.remaining({ field, total?, unit?, format?, anchor?, label?, fill?, fontSize? }) → Guide",
+      "guides.remaining({ field?, total?, unit?, format?, anchor?, label?, fill?, fontSize? }) → Guide",
       "guides.proximity({ target, stroke, strokeDash, strokeWidth, opacity }) → Guide",
       "guides.custom((ctx) => FeatureNode[]) → Guide",
       "",
@@ -53,8 +53,8 @@ export const api: ApiEntry[] = [
       {
         name: "remaining.field / total",
         type: "string | (ctx) => string  ·  number | (ctx) => number",
-        default: "'y' · from constraints",
-        desc: "The column being allocated, and the target sum. Omit `total` and it reads the target from the chart's `maintainSum` constraint, so the total you enforce and the total you show stay one number.",
+        default: "the maintainSum's column · from constraints",
+        desc: "The column being allocated, and the target sum. Omit `field` and it reads the `maintainSum`'s column, else the one column the chart's edits write. Omit `total` and it reads the target from the `maintainSum`, so the total you enforce and the total you show stay one number. With neither, it draws nothing and warns.",
       },
       {
         name: "remaining.unit / anchor / label",
@@ -78,7 +78,7 @@ export const api: ApiEntry[] = [
         name: "proximity.target",
         type: "string",
         default: "—",
-        desc: "The `id` of the feature whose proximity catchment to draw — a dashed ring at the pointer, the radius within which it reaches for a mark. Prefer `guide: { catchment: true }` on the edit itself, which needs no id.",
+        desc: "The `id` of the mark whose proximity catchment to draw — a dashed ring at the pointer, the radius within which it reaches for a mark. Prefer `guide: { catchment: true }` on the edit itself, which needs no id.",
       },
       {
         name: "proximity.stroke / strokeDash / strokeWidth / opacity",

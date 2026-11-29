@@ -479,7 +479,12 @@ export function ExampleLive({
   }, []);
   const current = history.current.stack[history.current.at];
 
+  // A new `code` from the parent starts over. The first run has nothing to
+  // replace: the state above was made from the same `baseCode`.
+  const loadedCode = useRef(baseCode);
   useEffect(() => {
+    if (loadedCode.current === baseCode) return;
+    loadedCode.current = baseCode;
     history.current = { stack: [baseCode], at: 0, last: 0 };
     syncHistory();
     setEvalCode(baseCode);

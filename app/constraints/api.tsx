@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['constraints.clamp', 'constraints.maintainSum', 'constraints.count', 'constraints.unique', 'constraints.snap', 'constraints.ordering', 'constraints.monotonic', 'constraints.spacing', 'constraints.follow', 'constraints.symmetric', 'constraints.contain'],
     summary: (
       <>
-        Import from <code className="inline">elicit.constraints</code> and pass on the <code className="inline">Elicit</code> spec’s <code className="inline">constraints: [...]</code>. That is the only place they go: a constraint gates every edit from every mark, so writing one inside a mark would say something the engine does not mean. All are pure data invariants — they run on every commit and never see pixels.
+        Import <code className="inline">constraints</code> from <code className="inline">elicitjs</code> and pass on the <code className="inline">Elicit</code> spec’s <code className="inline">constraints: [...]</code>. That is the only place they go: a constraint gates every edit from every mark, so writing one inside a mark would say something the engine does not mean. All are pure data invariants — they run on every commit and never see pixels.
       </>
     ),
     signatures: [
@@ -27,7 +27,7 @@ export const api: ApiEntry[] = [
         name: "clamp.min / max",
         type: "number",
         default: "field domain",
-        desc: "Bounds the active datum’s field to [min, max]; an omitted bound falls back to the field’s declared domain.",
+        desc: "Bounds every cell the edit changed to [min, max]. An omitted bound falls back to the field’s declared domain.",
       },
       {
         name: "clamp.field",
@@ -60,8 +60,8 @@ export const api: ApiEntry[] = [
       {
         name: "count.max",
         type: "number",
-        default: "∞",
-        desc: "Maximum number of data rows.",
+        default: "required",
+        desc: "Maximum number of data rows. The rule judges an edit that adds rows. Without `max` it does nothing and warns.",
       },
       {
         name: "count.strategy",
@@ -246,9 +246,31 @@ export const api: ApiEntry[] = [
       },
       {
         name: "meta.field",
+        type: "string | string[]",
+        default: "the edited column",
+        desc: "The column the rule is about, or an ordered list of them. Left out, the rule reads the column the edit writes.",
+      },
+      {
+        name: "meta.table",
         type: "string",
-        default: "'y'",
-        desc: "The field the invariant governs (for value rules + guides).",
+        default: "the primary table",
+        desc: "The table the rule is about, by role or name.",
+      },
+      {
+        name: "meta.type",
+        type: "string",
+        default: "'custom'",
+        desc: "The rule’s name, as its descriptor reports it.",
+      },
+      {
+        name: "meta.options",
+        type: "object",
+        default: "{}",
+        desc: (
+          <>
+            The rule&rsquo;s own settings, kept on the descriptor so a <code className="inline">guide</code> can read them.
+          </>
+        ),
       },
       {
         name: "meta.guide",

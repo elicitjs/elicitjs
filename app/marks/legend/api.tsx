@@ -6,18 +6,18 @@ export const api: ApiEntry[] = [
     json: ['elements.legendColor', 'elements.legendSize', 'elements.legendSymbol', 'legend'],
     summary: (
       <>
-        A key for one <b>encoding</b> — a (channel, field) pair. Ask for it on the channel (<code className="inline">fill: {'{'} field, legend: true {'}'}</code>), chart-wide with <code className="inline">legends: true</code>, or by composing an element. The shape follows the channel: swatches, a colour ramp, graduated circles for <code className="inline">size</code>, a fan for <code className="inline">angle</code>, a weight stack for <code className="inline">strokeWidth</code>. It <b>reserves space</b> on its side, shrinking the plot so it never overlaps the marks. Elements import from <code className="inline">elicit.elements</code>.
+        A key for one <b>encoding</b> — a (channel, field) pair. Ask for it on the channel (<code className="inline">fill: {'{'} field, legend: true {'}'}</code>), chart-wide with <code className="inline">legends: true</code>, or by composing an element. The shape follows the channel: swatches, a colour ramp, graduated circles for <code className="inline">size</code>, a fan for <code className="inline">theta</code>, a weight stack for <code className="inline">strokeWidth</code>. It <b>reserves space</b> on its side, shrinking the plot so it never overlaps the marks. Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>.
       </>
     ),
     signatures: [
       "fill: { field, legend: true | { anchor, title, edit, … } | false }",
       "legends: true   ·   legends: { fill: { anchor: 'top' }, size: false }",
-      "legendColor({ field, anchor, … }) → Feature   ·   legendSize · legendSymbol",
+      "legendColor({ field, anchor, … }) → ChartElement   ·   legendSize · legendSymbol",
     ],
     options: [
       {
         name: "channel",
-        type: "'fill'|'stroke'|'size'|'symbol'|'opacity'|'angle'|'strokeWidth'",
+        type: "'fill'|'stroke'|'size'|'symbol'|'opacity'|'theta'|'strokeWidth'|'strokeDash'",
         default: "'fill'",
         desc: "Which channel’s scale to draw (pinned by legendColor/legendSize/legendSymbol). Implied when you declare the legend on the channel. Any other channel warns — an axis is the key for x/y.",
       },

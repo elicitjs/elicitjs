@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['plot.waffle', 'plot.waffleY', 'plot.waffleX'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. <code className="inline">waffleY</code> grows blocks upward (category on x), <code className="inline">waffleX</code> rightward (category on y). Bare <code className="inline">waffle</code> reads the direction from the channel map: the category's axis is the band, and <code className="inline">count</code> runs along the other one.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">waffleY</code> grows blocks upward (category on x), <code className="inline">waffleX</code> rightward (category on y). Bare <code className="inline">waffle</code> reads the direction from the channel map: the category's axis is the band, and <code className="inline">count</code> runs along the other one.
       </>
     ),
     signatures: [
-      "waffleY({ channels, orientation, unit, multiple, shape, showEmpty, emptyFill, gap, edits, id }) → Feature",
+      "waffleY({ channels, orientation, unit, multiple, shape, showEmpty, emptyFill, gap, edits, id }) → Mark",
     ],
     options: [
       {
@@ -111,7 +111,7 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one cell node (<code className="inline">rect</code> or <code className="inline">circle</code>) per cell; every cell carries the datum, so the whole block is one drag/click target.
+        A <b>mark</b> emitting one cell node (<code className="inline">rect</code> or <code className="inline">circle</code>) per cell; every cell carries the datum, so the whole block is one drag/click target.
       </>
     ),
   },

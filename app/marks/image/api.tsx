@@ -21,7 +21,7 @@ export const api: ApiEntry[] = [
     json: ['plot.image'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. One picture per row, like an <code className="inline">{'<img>'}</code>, centred at <code className="inline">x</code>, <code className="inline">y</code> in a square of side <code className="inline">2 * size</code>.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One picture per row, like an <code className="inline">{'<img>'}</code>, centred at <code className="inline">x</code>, <code className="inline">y</code> in a square of side <code className="inline">2 * size</code>.
       </>
     ),
     signatures: [

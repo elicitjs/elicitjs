@@ -43,7 +43,7 @@ export const api: ApiEntry[] = [
       {
         name: "field",
         type: "string",
-        default: "first on axis",
+        default: "every field on the axis",
         desc: "The categorical field whose domain (and rows, on rename/remove) to edit. Unset, every field on the scale is written.",
       },
       {

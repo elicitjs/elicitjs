@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['plot.dotStack', 'plot.dotStackY', 'plot.dotStackX'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. The category axis is a band/point scale over the discrete slots. <code className="inline">dotStackY</code> stacks upward (slots on x), <code className="inline">dotStackX</code> rightward (slots on y). Bare <code className="inline">dotStack</code> reads the direction from the channel map: the slot channel's axis is the category, and tokens stack along the other one.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. The category axis is a band/point scale over the discrete slots. <code className="inline">dotStackY</code> stacks upward (slots on x), <code className="inline">dotStackX</code> rightward (slots on y). Bare <code className="inline">dotStack</code> reads the direction from the channel map: the slot channel's axis is the category, and tokens stack along the other one.
       </>
     ),
     signatures: [
-      "dotStack({ channels, orientation, size, gap, ghost, label, edits, id }) → Feature",
+      "dotStack({ channels, orientation, size, gap, ghost, label, edits, id }) → Mark",
     ],
     options: [
       {
@@ -77,7 +77,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one <code className="inline">circle</code> per token, plus optional ghost rings and count labels.
+        A <b>mark</b> emitting one <code className="inline">circle</code> per token, plus optional ghost rings and count labels.
       </>
     ),
   },

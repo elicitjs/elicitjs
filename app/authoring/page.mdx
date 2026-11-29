@@ -23,7 +23,7 @@ export default function Layout({ children }) {
 
 <Section id="custom-mark" title="A custom mark">
 
-A mark is a view over the chart’s dataset. The factory returns a feature object, and its only required method is `build(data, scales, width, height)`.
+A mark is a view over the chart’s dataset. The factory returns a feature object, and its only required method is `build(data, scales, width, height, ctx?)`.
 
 - Call `normalizeMarkOptions` first.
 - Resolve every channel through `encodeChannel` and `resolveStyle`.

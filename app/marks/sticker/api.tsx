@@ -6,14 +6,14 @@ export const api: ApiEntry[] = [
     json: ['plot.sticker'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. A rounded box with text
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A rounded box with text
         inside, sized by the text. A preset over{" "}
         <code className="inline">composite</code>, so it desugars into an ordinary{" "}
         <code className="inline">rect</code> and <code className="inline">text</code>.
       </>
     ),
     signatures: [
-      "sticker({ channels, padding, radius, maxWidth, minWidth, minHeight, lineHeight, fontFamily, format, table, edits, id }) → Feature[]",
+      "sticker({ channels, padding, radius, maxWidth, minWidth, minHeight, lineHeight, fontFamily, format, table, edits, id }) → Mark[]",
     ],
     options: [
       {

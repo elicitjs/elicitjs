@@ -209,7 +209,7 @@ A widget returns a whole spec, so it sits under `widget`. Chart keys beside it o
 - **Live objects.** A d3 scale or projection instance is registered and named with `{ "fn": "<name>" }`. A `ScaleSpec` or a projection name is plain JSON.
 - **Callbacks after the chart exists.** `chart.on(…)`, `chart.control(…)` and `ds.set(…)` are calls on the chart.
 
-`compile` takes these keys as written and reads nothing inside them: `data`, `schema`, `theme`, `defaults`, `geojson`, a projection's `domain`, and a channel's `value` and `datum`. A row may hold a column called `type` or `fn`.
+`compile` takes these keys as written and reads nothing inside them: `data`, `schema`, `theme`, `defaults`, `geojson`, `options`, a projection's `domain`, and a channel's `value` and `datum`. A row may hold a column called `type` or `fn`.
 
 A function reference in an option that takes no function is an error, as is an unknown `type`. The message gives the path, such as `marks[0].channels.fill.expr`.
 

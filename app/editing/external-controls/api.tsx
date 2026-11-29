@@ -164,7 +164,7 @@ export const api: ApiEntry[] = [
     options: [
       { name: "scene(query?)", type: "→ SceneView[]", default: "every piece", desc: (<>One view per drawn piece, in paint order: <code className="inline">{'{ mark, table, index, type, channel, side, box, center, angle, datum, hovered, selected, grabbed, visible, editable, locked }'}</code>. <code className="inline">query</code> is <code className="inline">{'{ mark, table, index, channel, side }'}</code>. <code className="inline">index</code> counts the rows <code className="inline">getData()</code> reports. <code className="inline">visible</code> is <code className="inline">false</code> for a port or a link end the chart is hiding.</>) },
       { name: "hit(point, { reach }?)", type: "→ SceneView | null", default: "reach: 0", desc: "The topmost visible piece at a point, or the nearest within reach pixels." },
-      { name: "scale(channel, { mark, index }?)", type: "→ object | null", default: "the chart's shared scale", desc: (<><code className="inline">{'{ channel, field, table, encode, invert, domain, range, kind, temporal, invertible }'}</code>. <code className="inline">invert</code> is <code className="inline">null</code> on a scale that can&rsquo;t be read back. <code className="inline">null</code> when nothing binds a field on the channel.</>) },
+      { name: "scale(channel, { mark, index }?)", type: "→ object | null", default: "the chart's shared scale", desc: (<><code className="inline">{'{ channel, field, table, encode, invert, paired, domain, range, kind, temporal, invertible }'}</code>. <code className="inline">invert</code> is <code className="inline">null</code> on a scale that can&rsquo;t be read back. <code className="inline">paired</code> names the partner axis of a map&rsquo;s <code className="inline">lon</code> or <code className="inline">lat</code>, and is <code className="inline">null</code> on any other scale. <code className="inline">null</code> when nothing binds a field on the channel.</>) },
       { name: "edits(query?)", type: "→ EditInfo[]", default: "every edit", desc: (<><code className="inline">{'{ name, type, gesture, pick, channels, fields, mark, table, cardinality, available }'}</code>. <code className="inline">available</code> is whether it can run now: its stage is current, the row is unlocked and, on a port, a link could land somewhere.</>) },
       { name: "metrics()", type: "→ object", default: "—", desc: (<>The chart&rsquo;s size and margins in chart pixels. <code className="inline">scale</code> is CSS pixels per chart pixel: 1 unless <code className="inline">responsive: "scale"</code> stretches the drawing.</>) },
       { name: "toInner(point) · toClient(point)", type: "→ { x, y }", default: "—", desc: "Convert between the page's viewport pixels and plot pixels." },
@@ -233,12 +233,13 @@ export const api: ApiEntry[] = [
       <>
         Low-level: inject a renderer-shaped gesture event directly. <code className="inline">x</code>/
         <code className="inline">y</code> are inner (margin-subtracted) pixels. Prefer{' '}
-        <code className="inline">control</code>, which computes pixels from a data value for you.
+        <code className="inline">control</code>, which computes pixels from a data value for you. An event from <code className="inline">chart.emit</code> names no row, so it is a plane gesture: a click that a <code className="inline">create()</code> answers, a drag that a sweep answers. To aim at one row, use <code className="inline">control(name, index)</code>.
       </>
     ),
     signatures: [
-      "chart.emit({ type: \"commit\", node, value })",
-      "chart.emit({ type: \"dragstart\", node });  chart.emit({ type: \"drag\", node, x, y });  chart.emit({ type: \"dragend\", node })",
+      "chart.emit({ type: \"click\", x: 120, y: 80 })                    // a plane gesture",
+      "chart.control(name, index).set(value)                           // a value, on one row",
+      "chart.control(name, index).emit({ type: \"drag\", x, y })         // a pointer event, on one row",
     ],
   },
 ];

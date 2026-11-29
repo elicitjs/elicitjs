@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['plot.point'],
     summary: (
       <>
-        Import from <code className="inline">elicit.plot</code>. A circle or square per datum; every channel — positional or not — resolves through the global scales.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A circle or square per datum; every channel — positional or not — resolves through the global scales.
       </>
     ),
     signatures: [
-      "point({ channels, shape, edits, id }) → Feature",
+      "point({ channels, shape, edits, id }) → Mark",
     ],
     options: [
       {
@@ -131,7 +131,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>feature</b> emitting one <code className="inline">circle</code> or <code className="inline">rect</code> per datum.
+        A <b>mark</b> emitting one <code className="inline">circle</code> or <code className="inline">rect</code> per datum.
       </>
     ),
   },
