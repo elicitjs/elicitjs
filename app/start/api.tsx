@@ -186,11 +186,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "clip",
-        type: "boolean | { pad }",
+        type: "boolean | { padding }",
         default: "on with edit.axis.zoom or edit.axis.pan",
         desc: (
           <>
-            Confine the marks to the plot rect, so a zoomed mark stops at the axes. <code className="inline">pad</code> grows the rect by that many pixels. See <a href="/editing/axis#clip">Clip to the plot</a>.
+            Confine the marks to the plot rect, so a zoomed mark stops at the axes. <code className="inline">padding</code> grows the rect by that many pixels. See <a href="/editing/axis#clip">Clip to the plot</a>.
           </>
         ),
       },
@@ -288,11 +288,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "renderer",
-        type: "Renderer",
-        default: "D3Renderer",
+        type: "'svg' | 'canvas' | Renderer",
+        default: "'svg'",
         desc: (
           <>
-            Draws the scene and reports gestures. The default draws SVG; <code className="inline">new CanvasRenderer()</code> draws to a canvas. See <a href="/renderers">Renderers</a>.
+            Draws the scene and reports gestures. <code className="inline">&apos;svg&apos;</code> draws SVG; <code className="inline">&apos;canvas&apos;</code> draws to a canvas. A JSON spec takes the same names. A renderer instance of your own works too. See <a href="/renderers">Renderers</a>.
           </>
         ),
       },
@@ -316,7 +316,7 @@ export const api: ApiEntry[] = [
       "ds.on(\"change\" | \"select\" | \"hover\", cb) → () => void",
       "ds.undo() · ds.redo() · ds.canUndo() · ds.canRedo()",
       "ds.transaction() → () => void",
-      "ds.hover(i) · ds.getHover()",
+      "ds.hover(row) · ds.getHover()",
       "ds.select(i) · selectWhere · toggleSelection · selectAll · clearSelection",
       "ds.getSelection() · ds.getSelectionAll()",
     ],
@@ -412,12 +412,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "hover(i) / getHover()",
+        name: "hover(row) / getHover()",
         type: "→ boolean / row",
         default: "—",
         desc: (
           <>
-            Set and read the hovered row, which every chart with a linked hover shows. <code className="inline">hover(null)</code> clears it. See <a href="/dataset#hover">Linked hover</a>.
+            Set and read the hovered row, which every chart with a linked hover shows. A row of the primary table is its index, another table&apos;s row is <code className="inline">{"{ table, index }"}</code>. <code className="inline">hover(null)</code> clears it. See <a href="/dataset#hover">Linked hover</a>.
           </>
         ),
       },
@@ -433,9 +433,9 @@ export const api: ApiEntry[] = [
       },
       {
         name: "getSelection() / getSelectionAll()",
-        type: "→ number | number[]",
+        type: "→ row | row[]",
         default: "—",
-        desc: "The selected row, and every selected row when the selection is multiple.",
+        desc: "The selected row (the lowest index), and every selected row. A row of the primary table is its index; a row of another table is { table, index }.",
       },
     ],
     returns: (
@@ -463,6 +463,7 @@ export const api: ApiEntry[] = [
       "chart.theme → Theme",
       "chart.emit(event) → void",
       "chart.destroy() → void",
+      "chart.destroyed → boolean",
     ],
     options: [
       {
@@ -556,6 +557,12 @@ export const api: ApiEntry[] = [
         type: "void",
         default: "—",
         desc: "Detach the chart from its dataset and stop its observers. Call it when you unmount the chart — a resize-observing chart outlives its node otherwise. Other charts on the dataset keep working.",
+      },
+      {
+        name: "destroyed",
+        type: "boolean",
+        default: "false",
+        desc: "True once destroy() has run. Read-only.",
       },
     ],
   },

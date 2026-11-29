@@ -49,12 +49,14 @@ export const api: ApiEntry[] = [
       {
         name: 'handles / handleSize / handleColor',
         type: "boolean | 'hit' / number / string",
-        default: 'true / 5 / theme',
+        default: 'true with a stack edit / 5 / theme',
         desc: (
           <>
-            Boundary dots on a stacked bar, drawn once a{' '}
+            Boundary dots on a stacked bar. Unset, they draw once a{' '}
             <code className="inline">edit.stack.*</code> edit is wired.{' '}
-            <code className="inline">'hit'</code> keeps them grabbable but invisible.
+            <code className="inline">true</code> always draws them, as ink on a bar with no edit.{' '}
+            <code className="inline">'hit'</code> keeps them grabbable but invisible.{' '}
+            <code className="inline">false</code> is neither drawn nor grabbable.
           </>
         ),
       },
@@ -70,6 +72,17 @@ export const api: ApiEntry[] = [
             <code className="inline">direction</code> is <code className="inline">'vertical'</code>{' '}
             (default, bottom to top) or <code className="inline">'horizontal'</code> (left to
             right).
+          </>
+        ),
+      },
+      {
+        name: 'cornerRadius',
+        type: 'number',
+        default: 'theme (0)',
+        desc: (
+          <>
+            Corner radius in px. Defaults to the theme&rsquo;s{' '}
+            <code className="inline">marks.bar.cornerRadius</code>.
           </>
         ),
       },
@@ -116,7 +129,7 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             Explicit vertical span (barY) — draw between two values instead of from
-            the baseline.
+            the baseline. With one end given, the other is the baseline.
           </>
         ),
       },

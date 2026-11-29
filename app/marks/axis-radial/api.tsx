@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['elements.axisRadial'],
     summary: (
       <>
-        Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>. A curved axis for a polar scale: an arc spine with ticks and labels, and optional coloured bands behind it.
+        Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>. A curved axis for a polar scale: an arc spine with ticks and labels, and optional coloured bands behind it. It takes no edits: <code className="inline">edit</code>, <code className="inline">edits</code>, <code className="inline">field</code> and <code className="inline">table</code> warn.
       </>
     ),
     signatures: [
-      "axisRadial({ channel, radius, bands, ticks, orient, arc, start, end, … }) → ChartElement",
+      "axisRadial({ channel, outerRadius, bands, ticks, tickPadding, fill, … }) → ChartElement",
     ],
     options: [
       {
@@ -24,10 +24,14 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "radius",
+        name: "outerRadius",
         type: "number",
         default: "42% of min(w,h)",
-        desc: "Arc radius in px. Ignored with channel: 'radius', whose rings sit at the scale's own extent.",
+        desc: (
+          <>
+            Arc radius in px. The arc spans the <code className="inline">theta</code> scale&rsquo;s <code className="inline">range</code>. Ignored with <code className="inline">channel: &apos;radius&apos;</code>, whose rings sit at the scale&rsquo;s own extent.
+          </>
+        ),
       },
       {
         name: "bands",
@@ -62,40 +66,24 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "tickSize / labelOffset",
+        name: "tickSize / tickPadding",
         type: "number",
-        default: "6 / 14",
+        default: "theme (6) / 14",
         desc: "Tick length (px, inward) and label distance beyond the rim.",
       },
       {
-        name: "fontSize / labelFill",
+        name: "fontSize / fill",
         type: "…",
-        default: "10 / '#374151'",
+        default: "theme (10 / '#374151')",
         desc: "Tick-label size and colour.",
       },
       {
         name: "stroke / strokeWidth",
         type: "…",
-        default: "'#6b7280' / 1.25",
-        desc: "Spine + tick colour / width.",
-      },
-      {
-        name: "orient",
-        type: "'top' | 'right' | 'bottom' | 'left'",
-        default: "'top'",
+        default: "theme ('#6b7280') / 1.25",
         desc: (
           <>
-            Semicircle facing that side. Keep <code className="inline">scale.range</code> in sync (<code className="inline">top</code> → <code className="inline">[180, 0]</code>).
-          </>
-        ),
-      },
-      {
-        name: "arc / start / end",
-        type: "'semi' | 'full' / number",
-        default: "'semi'",
-        desc: (
-          <>
-            <code className="inline">full</code> or an explicit degree span; the scale’s numeric <code className="inline">range</code> wins when set.
+            Spine and tick colour, and width. Unset options take the theme&rsquo;s <code className="inline">axis</code> tokens, as on <code className="inline">axis</code>.
           </>
         ),
       },

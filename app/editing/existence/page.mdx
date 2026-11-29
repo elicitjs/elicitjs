@@ -135,7 +135,7 @@ A locked row is still part of your answer: `getData()` returns it. When the give
 
 Context rows belong to the same table, so they share its columns and schema. Every mark over the table draws them, and they are read-only, like locked rows. `getData()` and `onChange` leave them out, so a one-table chart still reports a bare array of your answers. The selection API and `control()` count reported rows only, so `getData()[i]` and `select(i)` name the same row.
 
-The predicate runs once, over the rows in `data`. A row you add or drag later stays part of your answer, even when the predicate would accept it. `setData(rows)` replaces your answers and keeps the context rows. Constraints see context rows too, because they are rows of the table.
+The predicate runs once, over the rows in `data`. A row you add or drag later stays part of your answer, even when the predicate would accept it. `setData(rows)` replaces your answers and keeps the context rows. Constraints see context rows too, because they are rows of the table. `count` leaves them out: its `max` is the number of answer rows.
 
 When the reference rows carry other columns (an observed `price` beside your `lo` and `hi`), declare all of them in the schema. Each row fills its own columns, and a mark skips a row whose value is missing. Reference data unrelated to the answer is a [guide](/guides).
 

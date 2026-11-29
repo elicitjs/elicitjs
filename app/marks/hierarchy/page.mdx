@@ -134,8 +134,8 @@ tables: {
 
 Containment splits cleanly into two pieces: **eligibility** (a pure-data invariant) and **geometry** (a pixel-space layout rule).
 
-- `constraints.contain({ parent, child, maxDepth, maxChildren })` decides which rows may hold others, which may sit inside a container, and how deep or full a container may get. It guards every edit and `ds.set`. The seed and `setData` are taken as given.
-- `layout.hierarchy.contain({ where, padding, fit })` sets the room between a container's edge and its contents, and whether the container sizes itself to fit them (`fit: true`, `"x"`, `"y"`, or `false`).
+- `constraints.contain({ parent, child, maxDepth, maxChildren })` decides which rows may hold others, which may sit inside a container, and how deep or full a container may get. It guards every edit and `ds.set`. Rows in the seed or `setData` that break it are kept, and one warning names them; an edit is refused only for a break it adds.
+- `layout.hierarchy.contain({ where, padding, fit })` sets the room between a container's edge and its contents, and whether the container sizes itself to fit them (`fit: true`, `"x"`, `"y"`, or `false`). `where` picks the containers that take this padding and fit. Which rows may take a drop is still `constraints.contain` or a mark's `contains`.
 
 ```js
 constraints: [
@@ -242,7 +242,7 @@ Add an arrangement rule to `layout` to place contents in slots or packed cluster
 | `layout.grid({ columns, gap, in })` | Equal cells, the size of the largest node, `columns` to a row. |
 | `layout.pack({ gap, keep, in })` | Drawn together where you drop them, touching. |
 
-In a hierarchy, `row`, `column`, `grid` and `pack` default to `in: "containers"`. Pass `in: "roots"` to arrange top-level nodes, or `in: (d) => …` to arrange different container kinds differently — for example `layout.row({ in: "roots" })` beside `layout.column({ in: (d) => d.kind === "lane" })`.
+In a hierarchy, `row`, `column`, `grid` and `pack` default to `in: "containers"`. Pass `in: "roots"` to arrange top-level nodes, `in: "all"` for both, or `in: (d) => …` to arrange different container kinds differently — for example `layout.row({ in: "roots" })` beside `layout.column({ in: (d) => d.kind === "lane" })`.
 
 In a row, column or grid, the order of the contents is the answer. Drag a node within its container to reorder it. Drop one into a container and it takes the nearest slot. While you drag, the other nodes open a space where it will land. On release, every node snaps to its slot.
 

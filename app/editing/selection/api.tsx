@@ -42,32 +42,32 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Selection has its own small API beside <code className="inline">getData</code>/<code className="inline">setData</code>, and its own <code className="inline">select</code> event. Every route — a mark click, an external control, the keyboard — goes through the same commit, so the selection is always in one shape. Indices are rows of the primary table.
+        Selection has its own small API beside <code className="inline">getData</code>/<code className="inline">setData</code>, and its own <code className="inline">select</code> event. Every route — a mark click, an external control, the keyboard — goes through the same commit, so the selection is always in one shape. A row of the primary table is its index; a row of another table is <code className="inline">{"{ table, index }"}</code>. Indices count the rows <code className="inline">getData()</code> reports.
       </>
     ),
     signatures: [
-      "chart.getSelection() → number | null      ·   chart.getSelectionAll() → number[]",
-      "chart.select(i | number[] | null) → boolean",
-      "chart.toggleSelection(i) → boolean        ·   chart.selectAll() → boolean",
+      "chart.getSelection() → row | null         ·   chart.getSelectionAll() → row[]",
+      "chart.select(row | row[] | null) → boolean      // row: index | { table, index }",
+      "chart.toggleSelection(row) → boolean      ·   chart.selectAll() → boolean",
       "chart.selectWhere(field, value, { all }) → boolean",
       "chart.clearSelection() → boolean          ·   chart.on('select', (first, all) => …)",
     ],
     options: [
       {
         name: "getSelection / getSelectionAll",
-        type: "() => number | null / number[]",
+        type: "() => row | null / row[]",
         default: "—",
-        desc: "The first selected row, and every selected row. getSelection stays scalar when several are selected, so code written against a single selection keeps working. A stale index (its row was removed) reads as null.",
+        desc: "The primary selection, and every selected row. getSelectionAll lists the primary table's indices in ascending order, then each other table's rows as { table, index }. getSelection is the first of them: the lowest selected index. It stays scalar when several are selected. A row that was removed drops out.",
       },
       {
         name: "select",
-        type: "(index | number[] | null)",
+        type: "(row | row[] | null)",
         default: "—",
-        desc: "Replace the selection. An array selects exactly those rows in one commit; null, an empty array, or an out-of-range index clears.",
+        desc: "Replace the selection. An array selects exactly those rows in one commit; null, an empty array, or an out-of-range index clears. A table the dataset lacks warns.",
       },
       {
         name: "toggleSelection / selectAll",
-        type: "(index) / ()",
+        type: "(row) / ()",
         default: "—",
         desc: "Add or remove one row, leaving the rest alone (the external counterpart of a shift-click); or take every row.",
       },
@@ -87,7 +87,7 @@ export const api: ApiEntry[] = [
         name: "on('select')",
         type: "(first, all) => void",
         default: "—",
-        desc: "Fires whenever the selection moves. No data changed, so this is not a change event.",
+        desc: "Fires whenever the selection moves, with getSelection() and getSelectionAll(). No data changed, so this is not a change event.",
       },
     ],
   },

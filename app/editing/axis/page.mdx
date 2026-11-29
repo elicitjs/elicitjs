@@ -134,14 +134,14 @@ A zoomed or panned chart clips its marks to the plot area, axis to axis. A mark 
 
 Clipping is on by default whenever an axis carries `edit.axis.zoom()` or `edit.axis.pan()`. Set `clip: false` on the spec to turn it off, or `clip: true` to clip a chart with neither.
 
-`clip: { pad: 6 }` clips to the plot area grown by 6 pixels, so a point on the edge of the domain draws whole. Pass one number for every side, or `{ top, right, bottom, left }` for each side. A `pad` turns clipping on.
+`clip: { padding: 6 }` clips to the plot area grown by 6 pixels, so a point on the edge of the domain draws whole. Pass one number for every side, or `{ top, right, bottom, left }` for each side. A `padding` turns clipping on.
 
 Set `clip: false` on a mark to draw it past the clip, such as a label in the margin. Its marks take a press and show a tip out there too. On a `composite`, it applies to every part.
 
 <Example
   code={clipPadAndLabels}
   title="Pad the clip, label in the margin"
-  blurb="clip: { pad: 6 } on the spec and clip: false on the text mark."
+  blurb="clip: { padding: 6 } on the spec and clip: false on the text mark."
   try={(
     <>
       <b>Scroll</b> to zoom · <b>drag</b> the plot to pan · <b>drag</b> the last point and its label follows.
@@ -174,7 +174,7 @@ A plain wheel zooms every axis carrying `edit.axis.zoom()`. Give each a `when` t
 
 `chart.setDomain(field, domain)` writes a field's domain. It takes the same path as a wheel tick or a pan: one undo step, a `change` notification, and every scale reflows. Pass `null` to restore the domain declared in the schema.
 
-`setDomain` returns `false` and logs a warning when the table declares no such field. Pass `{ table }` to name a field of a table other than the primary one.
+`setDomain` returns `false` and logs a warning when the table declares no such field, or when the domain doesn't fit the field's type. A numeric or temporal field takes `[min, max]`; a categorical or ordinal one takes a list of distinct values. Pass `{ table }` to name a field of a table other than the primary one.
 
 It writes the domain as given. Clamp to the declared domain yourself when zooming out, as the buttons above do:
 

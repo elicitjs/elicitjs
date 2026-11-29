@@ -185,7 +185,7 @@ ${links}
     sticker({
       fill: "#ECF3F9",
       stroke: "#1D4467",
-      radius: 7,
+      cornerRadius: 7,
       maxWidth: 100,
       channels: {
         x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },

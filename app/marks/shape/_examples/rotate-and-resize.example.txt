@@ -18,7 +18,7 @@ const chart = Elicit({
   constraints: [clamp({ field: "speed", min: 2, max: 30 })],
   marks: [
     shape({
-      path: arrow,
+      symbol: arrow,
       fill: "#50AEB7",
       channels: {
         x: { field: "x" },

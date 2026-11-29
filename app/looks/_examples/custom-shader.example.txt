@@ -8,7 +8,7 @@ vec4 look(vec2 uv) {
 }`;
 const chart = Elicit({
   width: 380, height: 260,
-  renderer: new CanvasRenderer(),
+  renderer: "canvas",
   margins: { top: 14, right: 14, bottom: 26, left: 30 },
   looks: [looks.custom(wave, { uniforms: { strength: 2.5, tint: [1, 0.3, 0.6] } })],
   data: [

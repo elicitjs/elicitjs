@@ -160,7 +160,7 @@ export function DataMarksTable() {
             <td><code className="inline">needle</code></td>
             <td>N/A</td>
             <td>
-              hub + path (<code className="inline">handles</code> contract)
+              the path and its hub; <code className="inline">handles</code> sets the hub&rsquo;s paint
             </td>
           </tr>
           <tr>
@@ -220,15 +220,17 @@ export function ParametricTable() {
               x/y are <b>axes</b>; intercept/slope are params
             </td>
             <td>
-              circles at <code className="inline">anchor</code> / <code className="inline">probe</code>
+              a circle at <code className="inline">anchor</code>, and slope circles at the line&rsquo;s
+              ends (or one at <code className="inline">probe</code> under{' '}
+              <code className="inline">grip: &quot;probe&quot;</code>)
             </td>
           </tr>
           <tr>
             <td><code className="inline">trendBand</code></td>
             <td>
-              <code className="inline">handles</code> defaults <b>false</b> (line usually owns edits)
+              the spread around a <code className="inline">trend</code>; a view of the same rows
             </td>
-            <td>opt-in spread handles</td>
+            <td>spread grips where an edit reaches the row</td>
           </tr>
           <tr>
             <td><code className="inline">face</code></td>
@@ -326,7 +328,7 @@ export function ElementsTable() {
           </tr>
           <tr>
             <td><code className="inline">axisRadial</code></td>
-            <td>domain editing out of scope</td>
+            <td>none; <code className="inline">edit</code>, <code className="inline">edits</code>, <code className="inline">field</code> and <code className="inline">table</code> warn</td>
             <td>inert; optional x/y placement for per-row rings</td>
           </tr>
         </tbody>

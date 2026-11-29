@@ -1,6 +1,6 @@
 const chart = Elicit({
   width: 380, height: 250,
-  renderer: new CanvasRenderer(),
+  renderer: "canvas",
   looks: [looks.sketch({ amount: 2, grain: 0.5 })],
   margins: { top: 16, right: 16, bottom: 30, left: 64 },
   data: [

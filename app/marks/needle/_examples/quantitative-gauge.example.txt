@@ -9,7 +9,7 @@ const chart = Elicit({
       id: "gauge",
       parts: [
         axisRadial({
-          orient: "top", radius: 100, ticks: 5,
+          outerRadius: 100, ticks: 5,
           channels: { theta: { field: "n", scale: { range: [180, 0] } } },
         }),
         needle({

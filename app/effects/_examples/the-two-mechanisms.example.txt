@@ -44,7 +44,7 @@ mount(Elicit({
   margins: { top: 14, right: 14, bottom: 26, left: 30 },
   data: rows, schema,
   effects: {
-    hovered:  { outline: { color: "#20555A", width: 2, pad: 7, dash: "3 3", opacity: 0.9 } },
+    hovered:  { outline: { color: "#20555A", width: 2, padding: 7, dash: "3 3", opacity: 0.9 } },
     selected: false,
   },
   marks: [ dots() ],

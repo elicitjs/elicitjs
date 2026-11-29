@@ -135,7 +135,7 @@ export const api: ApiEntry[] = [
         type: "linear",
         desc: (
           <>
-            An endpoint <b>pair</b> on the value axis: fill between the two fields instead of down to the baseline (a confidence band, a fan chart). They share the value axis&rsquo;s scale, so they resolve exactly like <code className="inline">y</code>, and declaring a pair picks the value axis on its own. Handles appear on <b>both</b> edges. Same span/baseline split <code className="inline">bar</code> and <code className="inline">rect</code> make, spelled the same way.
+            An endpoint <b>pair</b> on the value axis: fill between the two fields instead of down to the baseline (a confidence band, a fan chart). They share the value axis&rsquo;s scale, so they resolve exactly like <code className="inline">y</code>, and declaring a pair picks the value axis on its own. With one end given, the other is the baseline. Handles appear on each declared edge. Same span/baseline split <code className="inline">bar</code> and <code className="inline">rect</code> make, spelled the same way.
           </>
         ),
       },

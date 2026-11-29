@@ -5,8 +5,8 @@ const chart = Elicit({
   // element props (filter / opacity / fill / stroke / strokeWidth / cursor) that
   // ride as CSS over the mark's own paint, plus an `outline` overlay.
   effects: {
-    hovered:  { outline: { color: "#50AEB7", width: 2, pad: 8, opacity: 0.7 } },
-    selected: { outline: { color: "#50AEB7", width: 4, pad: 8, opacity: 1 } },
+    hovered:  { outline: { color: "#50AEB7", width: 2, padding: 8, opacity: 0.7 } },
+    selected: { outline: { color: "#50AEB7", width: 4, padding: 8, opacity: 1 } },
     grabbed:  { filter: "brightness(1.08)" },
   },
   data: [{ x: 25, y: 35 }, { x: 55, y: 68 }, { x: 78, y: 30 }],

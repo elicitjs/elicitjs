@@ -52,7 +52,7 @@ const chart = Elicit({
     sticker({
       id: "note",
       stroke: "rgba(70, 89, 107, 0.25)",
-      radius: 8,
+      cornerRadius: 8,
       edits: [
         editText({ multiline: true }),
         create({ name: "add", gesture: "commit", defaults: { label: "New note", w: 110 } }),

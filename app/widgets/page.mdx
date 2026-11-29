@@ -60,7 +60,7 @@ A point on a band of options, a `create({ pick: "probe" })` edit, and `count({ m
 
 <Section id="choice" title="Multiple choice">
 
-`toggle()` combines create and remove in one gesture. Click an empty option to pick it, and click your pick to take it back. `count()` caps the number of picks.
+`toggle()` combines create and remove in one gesture. Click an empty option to pick it, and click your pick to take it back. `maxChoices` caps the number of picks with `count()`.
 
 <Example
   code={asAWidgetPick2}
@@ -228,7 +228,7 @@ Take colours and sizes from the tokens `t`, so a theme can change them. `authori
 
 <Section id="more" title="More instruments">
 
-Allocation, tokens, intervals, histograms, regions, thermometers and labelled values. Each accepts `question`, `onChange`, `stage` and `theme`. Starting answers use options specific to each widget, such as `value`, `values`, `bins` or `mean` / `lo` / `hi`.
+Allocation, tokens, intervals, histograms, regions, thermometers and labelled values. Each accepts `question`, `onChange`, `stage` and `theme`. Every widget takes its starting answer as `value` and its range as `domain`: `interval` starts from `value: { mean, lo, hi }`, `region` from `value: { x1, x2, y1, y2 }` inside `domain: { x, y }`.
 
 <Example
   code={allocation}

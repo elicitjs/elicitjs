@@ -284,7 +284,7 @@ function buildChartExpr(state: BuilderState): string {
       }
     }
     if (state.layout.renderer && state.layout.renderer !== 'd3') {
-      specEntries.renderer = raw('CanvasRenderer');
+      specEntries.renderer = 'canvas';
     }
     const m = state.layout;
     if (m.marginTop || m.marginRight || m.marginBottom || m.marginLeft) {

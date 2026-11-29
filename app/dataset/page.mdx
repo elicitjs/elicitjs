@@ -108,6 +108,8 @@ A chart with no edits is a view. It redraws on every commit like any other chart
 
 `ds.set(field, value, { index, table })` writes one cell from your own code: a slider, an input or a script. `index` counts the rows `getData()` reports, from 0, and defaults to 0. `table` defaults to the primary table. The value is stored as the field's type, so a slider's `"40"` becomes the number `40`.
 
+A value outside the field's declared domain follows one rule, for `ds.set` and for the `set()` and `editText()` edits. A closed categorical or ordinal domain refuses it and logs a warning. A numeric or temporal domain clamps it to its ends, as a drag does. An `open` domain takes it.
+
 The write runs the dataset's constraints and then the lock, as an edit does. An edit's own `constrain` doesn't run, because no edit is involved. Each `set` is one undo step, fires `change` once and redraws every chart.
 
 `set` returns `true` when it commits. It returns `false` when a constraint rejects the value, the row is locked or the value is unchanged. An undeclared field, an index out of range or a value the field's type can't hold also logs a warning.
@@ -171,7 +173,7 @@ ds.chart({ marks, effects: { hovered: { link: "receive" } } });
 
 `effects.hovered.others` styles the faded rows, and `others: false` keeps the outline alone. See [Highlight and mute](/effects#mute).
 
-`ds.getHover()` returns the hovered row, and `ds.on("hover", cb)` fires when it changes. The row is an index, or `{ table, index }` on a dataset with several tables. `ds.hover(index)` sets it from outside a chart, such as a table row beside the charts, and `ds.hover(null)` clears it.
+`ds.getHover()` returns the hovered row, and `ds.on("hover", cb)` fires when it changes. A row of the primary table is its index; a row of another table is `{ table, index }`, as in the selection. `ds.hover(row)` sets it from outside a chart, such as a table row beside the charts, in either form, and `ds.hover(null)` clears it.
 
 For a highlight that stays, use the selection: `edit.select()` on the mark and `effects: { selected: { others: { opacity: 0.25 } } }`.
 

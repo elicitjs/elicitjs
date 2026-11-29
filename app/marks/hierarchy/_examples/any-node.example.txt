@@ -32,7 +32,7 @@ const chart = Elicit({
   layout: [layout.dodge()],
   marks: [
     rect({
-      rx: 6,
+      cornerRadius: 6,
       fill: "#E3F1DF",
       stroke: "#5C9A4B",
       // Every node may hold others: drop one on another to make a group.

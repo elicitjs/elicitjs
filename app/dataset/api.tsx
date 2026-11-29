@@ -85,7 +85,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Write one cell from outside any chart. Runs the dataset&rsquo;s constraints, then the lock. One undo step; fires <code className="inline">change</code> and redraws every chart.
+        Write one cell from outside any chart. Runs the dataset&rsquo;s constraints, then the lock. One undo step; fires <code className="inline">change</code> and redraws every chart. A value outside a closed categorical domain is refused with a warning; one outside a numeric or temporal domain is clamped to it.
       </>
     ),
     signatures: [
@@ -118,17 +118,18 @@ export const api: ApiEntry[] = [
     ),
   },
   {
-    name: "ds.hover(index) / ds.getHover()",
+    name: "ds.hover(row) / ds.getHover()",
     json: false,
     summary: (
       <>
-        The dataset&rsquo;s hovered row, which every chart with a <a href="#hover">linked hover</a> shows. It is interface state: no <code className="inline">change</code> event and no undo step.
+        The dataset&rsquo;s hovered row, which every chart with a <a href="#hover">linked hover</a> shows. It is interface state: no <code className="inline">change</code> event and no undo step. A row is named as the <a href="/editing/selection">selection</a> names it: a row of the primary table by its index, a row of another table as <code className="inline">{"{ table, index }"}</code>.
       </>
     ),
     signatures: [
-      "ds.hover(2)          // hover row 2 of the primary table",
-      "ds.hover(null)       // clear it",
-      "ds.getHover()        // 2, or { table, index } with several tables, or null",
+      "ds.hover(2)                           // hover row 2 of the primary table",
+      "ds.hover({ table: \"links\", index: 0 }) // a row of another table",
+      "ds.hover(null)                        // clear it",
+      "ds.getHover()                         // 2, { table, index }, or null",
       "ds.on(\"hover\", (row) => { … })",
     ],
     returns: (

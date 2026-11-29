@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         name: "channel",
         type: "'fill'|'stroke'|'size'|'symbol'|'opacity'|'theta'|'strokeWidth'|'strokeDash'",
         default: "'fill'",
-        desc: "Which channel’s scale to draw (pinned by legendColor/legendSize/legendSymbol). Implied when you declare the legend on the channel. Any other channel warns — an axis is the key for x/y.",
+        desc: "Which channel’s scale to draw. legendSize and legendSymbol pin it; legendColor takes 'fill' (default) or 'stroke' and warns on any other. Implied when you declare the legend on the channel. Any other channel warns — an axis is the key for x/y.",
       },
       {
         name: "anchor",
@@ -28,7 +28,7 @@ export const api: ApiEntry[] = [
         desc: "Which side to sit on. Left/right stack vertically; top/bottom lay out in a row.",
       },
       {
-        name: "orient",
+        name: "orientation",
         type: "'vertical' | 'horizontal'",
         default: "from anchor",
         desc: "Override the swatch/ramp direction independently of the side.",

@@ -116,7 +116,7 @@ The default `mode: "relative"` changes the value by the distance dragged since t
 
 <Section id="multi" title="Discrete — cycle, and combining gestures">
 
-`cycle()` steps an ordinal channel to the next value in its domain on a `click`. When several edits share a mark, `when` picks which one fires by modifier key.
+`cycle()` steps an ordinal channel to the next value in its domain on a `click`. When several edits share a mark, `when` picks which one fires by modifier key. A drag is decided at the press: pressing or releasing Shift mid-drag does not switch edits.
 
 <Example
   code={moveShiftResizeClickCycle}

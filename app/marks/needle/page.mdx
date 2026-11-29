@@ -18,7 +18,7 @@ export default function Layout({ children }) {
 
 # Needle
 
-<Lead>`needle` draws a tapered pointer and hub for a gauge or dial. Its value is on the `theta` channel, and the `theta` scale's `range` sets the sweep in degrees: the default `[180, 0]` runs left to right through the top. Set `orient`, `arc` or `start`/`end` on the companion `axisRadial`, and keep its range matched to the needle's. `x`/`y` place the pivot, for many small needles in one chart.</Lead>
+<Lead>`needle` draws a tapered pointer and hub for a gauge or dial. Its value is on the `theta` channel, and the `theta` scale's `range` sets the sweep in degrees: the default `[180, 0]` runs left to right through the top. A companion `axisRadial` draws the same `theta` scale, so give it the needle's range. `x`/`y` place the pivot, for many small needles in one chart.</Lead>
 
 <ApiReference entries={api} />
 
@@ -39,8 +39,8 @@ A gauge combines `axisRadial` for the ticks, `needle`, and `text`. The default r
 
 <Example
   code={rightFacingOrientRight}
-  title={"Right-facing (orient: \"right\")"}
-  blurb={"Same data; axisRadial takes orient: \"right\" and the needle's scale.range is [-90, 90]."}
+  title={"Right-facing"}
+  blurb={"Same data; the needle and axisRadial share the theta range [-90, 90]."}
 />
 
 </Section>
@@ -64,7 +64,7 @@ Each row is a pivot: `x` is categorical, `y` quantitative, and `theta` a third n
 
 <Section id="dial" title="Full-circle dial">
 
-For a full 360° knob, set the `theta` range to `[-180, 180]` and `arc: "full"` on `axisRadial`. `rotate({ fold: false })` lets the needle travel the whole circle.
+For a full 360° knob, set the `theta` range to `[-180, 180]` on the needle and on `axisRadial`. `rotate({ fold: false })` lets the needle travel the whole circle.
 
 <Example
   code={quantitativeDial}

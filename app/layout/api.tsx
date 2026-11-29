@@ -26,7 +26,13 @@ export const api: ApiEntry[] = [
         name: "contain.where",
         type: "(d, i, rows) => boolean",
         default: "all containers",
-        desc: <>Matches which container rows this padding and fit apply to.</>,
+        desc: (
+          <>
+            Picks the containers this padding and fit apply to. Which rows may take a drop is{" "}
+            <code className="inline">constraints.contain</code> or a mark&rsquo;s{" "}
+            <code className="inline">contains</code>.
+          </>
+        ),
       },
       {
         name: "contain.padding",
@@ -69,11 +75,12 @@ export const api: ApiEntry[] = [
       {
         name: "in",
         type: "'all' | 'roots' | 'containers' | ((parent, i, rows) => boolean)",
-        default: "'all' (dodge) / 'containers' (row, column, grid, pack)",
+        default: "'all' (dodge, tidy) / 'containers' (row, column, grid, pack)",
         desc: (
           <>
             Scopes a rule to a level of a hierarchy: top-level roots, every container,
-            both, or containers matching a predicate.
+            both, or containers matching a predicate. On a flat table,{" "}
+            <code className="inline">"containers"</code> and a predicate match nothing and log a warning.
           </>
         ),
       },
@@ -81,7 +88,7 @@ export const api: ApiEntry[] = [
         name: "gap",
         type: "number",
         default: "8",
-        desc: <>Space in px between slots in <code className="inline">row</code>, <code className="inline">column</code>, <code className="inline">grid</code> or <code className="inline">pack</code>.</>,
+        desc: <>Space in px between slots in <code className="inline">row</code>, <code className="inline">column</code>, <code className="inline">grid</code> or <code className="inline">pack</code>. A negative or non-number <code className="inline">gap</code> on any layout logs a warning and takes the default.</>,
       },
       {
         name: "grid.columns",

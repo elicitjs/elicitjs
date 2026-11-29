@@ -30,7 +30,7 @@ const chart = Elicit({
       parts: [
         // The body spans the plot and takes the drag.
         rect({
-          height: 40, rx: 10, fill: "#ffffff", stroke: "#d5dbe5",
+          height: 40, cornerRadius: 10, fill: "#ffffff", stroke: "#d5dbe5",
           channels: { y: { field: "rank", edit: rank({ cursor: "grab" }) } },
         }),
         // The rank and the label are inert, so a press on them reaches the body.

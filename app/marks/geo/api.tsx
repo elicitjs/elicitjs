@@ -156,26 +156,13 @@ export const api: ApiEntry[] = [
     signatures: [
       "geoPoint({ channels: { lon, lat, size, fill }, edits }) → Mark",
       "geoPolygon({ channels: { geometry, fill } }) → Mark  // one region per row, drawn from GeoJSON",
-      "geoPolygon({ channels: { lon, lat, series }, showVertices }) → Mark  // one region across rows; a vertex is a row",
-      "geoLine({ channels: { lon, lat, series, order }, connect, showVertices, closed }) → Mark  // one line across rows; a vertex is a row",
-      "geoLine({ channels: { coordinates }, curve }) → Mark  // one line per row, drawn from a list",
+      "geoPolygon({ channels: { lon, lat, series }, handles, handleSize, handleColor }) → Mark  // one region across rows; a vertex is a row",
+      "geoLine({ channels: { lon, lat, series, order }, handles, handleSize, handleColor, closed }) → Mark  // one line across rows; a vertex is a row",
+      "geoLine({ channels: { coordinates }, handles }) → Mark  // one line per row, drawn from a list",
       "geoText({ channels: { lon, lat, text }, dx, dy, format }) → Mark",
       "geoRect({ channels: { west, south, east, north } }) → Mark",
     ],
     options: [
-      {
-        name: "showVertices",
-        type: "boolean",
-        default: "handles where an edit reaches the row",
-        desc: (
-          <>
-            <code className="inline">geoLine</code> only. A <code className="inline">lon</code>/
-            <code className="inline">lat</code> line shows a handle at each vertex an edit can
-            reach. <code className="inline">true</code> draws a dot at every vertex of either
-            form, and <code className="inline">false</code> draws none.
-          </>
-        ),
-      },
       {
         name: "closed",
         type: "boolean",
@@ -185,40 +172,25 @@ export const api: ApiEntry[] = [
             <code className="inline">geoLine</code> with <code className="inline">lon</code>/
             <code className="inline">lat</code> channels: join the last vertex to the first and fill
             the region. A <code className="inline">geoPolygon</code> with those channels is this form.
-          </>
-        ),
-      },
-      {
-        name: "curve",
-        type: "string",
-        default: "'linear'",
-        desc: (
-          <>
-            <code className="inline">geoLine</code> interpolation between vertices, e.g.{" "}
-            <code className="inline">"catmullRom"</code>.
-          </>
-        ),
-      },
-      {
-        name: "connect",
-        type: "'sequence' | 'domain'",
-        default: "'sequence'",
-        desc: (
-          <>
-            <code className="inline">geoLine</code> row order when no{" "}
-            <code className="inline">order</code> channel is given. A route follows the rows
-            as written, so this is the opposite default to <code className="inline">line</code>.
+            On the <code className="inline">coordinates</code> form it logs a warning.
           </>
         ),
       },
       {
         name: "handles / handleSize / handleColor",
         type: "boolean | 'hit' / number / string",
-        default: "true / 5 / theme",
+        default: "handles where an edit reaches the row / 5 / the line's stroke",
         desc: (
           <>
-            <code className="inline">geoLine</code> vertex grips, as on{" "}
-            <code className="inline">line</code>.
+            Vertex handles on <code className="inline">geoLine</code> and a{" "}
+            <code className="inline">lon</code>/<code className="inline">lat</code>{" "}
+            <code className="inline">geoPolygon</code>, as on <code className="inline">line</code>.{" "}
+            <code className="inline">true</code> draws one at every vertex,{" "}
+            <code className="inline">false</code> draws none, and{" "}
+            <code className="inline">"hit"</code> keeps them grabbable but unseen. A line from a{" "}
+            <code className="inline">coordinates</code> cell draws them only when you set{" "}
+            <code className="inline">handles</code>. A <code className="inline">geometry</code>{" "}
+            <code className="inline">geoPolygon</code> has no vertex rows, so these options log a warning there.
           </>
         ),
       },
@@ -299,7 +271,7 @@ export const api: ApiEntry[] = [
       "edit.geo.create() — click to place a lon/lat row",
       "edit.geo.draw({ minDist }) — drag to draw a geoLine or geoPolygon, a row per vertex (minDist: 8 px between vertices)",
       "edit.geo.moveSeries() — drag a whole geoLine, or a geoPolygon by its inside",
-      "edit.geo.brush({ move, edgeInset }) — resize/move a geoRect",
+      "edit.geo.brush({ resize, move, edgeInset }) — resize/move a geoRect (resize: 'both' | 'x' | 'y' | 'none')",
       "edit.geo.createRect({ width, height, edgeInset }) — click open map to mint a bbox (degrees)",
     ],
   },

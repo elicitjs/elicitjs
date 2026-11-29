@@ -56,7 +56,7 @@ const chart = Elicit({
   ],
   marks: [
     rect({
-      rx: 5,
+      cornerRadius: 5,
       stroke: "#46596B",
       edits: [
         move({ channels: ["x", "y"], mode: "relative" }),

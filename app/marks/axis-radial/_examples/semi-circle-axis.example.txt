@@ -6,7 +6,7 @@ const chart = Elicit({
   schema: { n: { type: "quantitative", domain: [0, 100] } },
   marks: [
     axisRadial({
-      orient: "top", radius: 90, ticks: 6, title: "score",
+      outerRadius: 90, ticks: 6, title: "score",
       channels: { theta: { field: "n", scale: { range: [180, 0] } } },
     }),
   ],

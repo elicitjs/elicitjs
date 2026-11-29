@@ -10,19 +10,29 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "clamp({ min, max, field }) → Constraint",
-      "maintainSum({ total, field, strategy }) → Constraint",
-      "count({ max, strategy }) → Constraint",
-      "unique({ field, max, strategy }) → Constraint",
-      "snap({ field, step, origin }) → Constraint",
-      "ordering({ field, strategy }) → Constraint",
-      "monotonic({ field, along, dir, series }) → Constraint",
-      "spacing({ field, min, series }) → Constraint",
-      "follow({ field, lead }) → Constraint",
-      "symmetric({ field, about }) → Constraint",
-      "contain({ parent, child, maxDepth, maxChildren }) → Constraint",
+      "clamp({ min, max, field, table }) → Constraint",
+      "maintainSum({ total, field, strategy, table }) → Constraint",
+      "count({ max, strategy, table }) → Constraint",
+      "unique({ field, max, strategy, table }) → Constraint",
+      "snap({ field, step, origin, table }) → Constraint",
+      "ordering({ field, strategy, table }) → Constraint",
+      "monotonic({ field, along, direction, series, table }) → Constraint",
+      "spacing({ field, min, series, table }) → Constraint",
+      "follow({ field, lead, table }) → Constraint",
+      "symmetric({ field, about, table }) → Constraint",
+      "contain({ parent, child, maxDepth, maxChildren, table }) → Constraint",
     ],
     options: [
+      {
+        name: "table",
+        type: "string",
+        default: "the primary table",
+        desc: (
+          <>
+            Every constraint takes it: the table the rule is about, by name or by role. <code className="inline">contain</code> defaults to the <code className="inline">nesting</code> role. A name that matches no table warns, and the rule runs on the primary table.
+          </>
+        ),
+      },
       {
         name: "clamp.min / max",
         type: "number",
@@ -61,13 +71,13 @@ export const api: ApiEntry[] = [
         name: "count.max",
         type: "number",
         default: "required",
-        desc: "Maximum number of data rows. The rule judges an edit that adds rows. Without `max` it does nothing and warns.",
+        desc: "Maximum number of data rows. Context rows are not counted. The rule judges an edit that adds rows. Without `max` it does nothing and warns.",
       },
       {
         name: "count.strategy",
         type: "'replace' | 'reject'",
         default: "'replace'",
-        desc: "Over the limit: drop the oldest (keep newest max) or refuse the interaction.",
+        desc: "Over the limit: drop the oldest rows (keep the newest max, and every context row) or refuse the interaction.",
       },
       {
         name: "unique.field",
@@ -105,11 +115,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "ordering.strategy",
-        type: "'push' | 'block'",
+        type: "'push' | 'reject'",
         default: "'push'",
         desc: (
           <>
-            <code className="inline">push</code> repairs — the field you dragged wins and its neighbours give way, so the interval <i>moves</i>. <code className="inline">block</code> rejects instead, for an elicitation where the bounds are given and only the estimate inside them moves.
+            <code className="inline">push</code> repairs — the field you dragged wins and its neighbours give way, so the interval <i>moves</i>. <code className="inline">reject</code> refuses the edit instead, for an elicitation where the bounds are given and only the estimate inside them moves.
           </>
         ),
       },
@@ -124,7 +134,7 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "monotonic.dir",
+        name: "monotonic.direction",
         type: "'up' | 'down'",
         default: "'up'",
         desc: (
@@ -187,7 +197,8 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             Limits on nesting depth (root = 0) and on direct children per container. Targets the{" "}
-            <code className="inline">nesting</code> table automatically.
+            <code className="inline">nesting</code> table automatically. Rows in <code className="inline">data</code> or{" "}
+            <code className="inline">setData()</code> that break the rule are kept, and one warning names them. An edit is refused only for a break it adds.
           </>
         ),
       },
@@ -203,7 +214,7 @@ export const api: ApiEntry[] = [
     json: ['constraints.custom'],
     summary: (
       <>
-        Author your own. One word for “author your own X” in every grammar namespace — cf. <code className="inline">edit.custom</code> and <code className="inline">guides.custom</code>. (<code className="inline">authoring.defineConstraint</code> is the same function, under the name a mark author reaches for.) Every constraint is a descriptor — <code className="inline">{'{ type, field?, options, apply }'}</code> — and <code className="inline">field</code> left out means the column the dispatching edit writes, so a one-column instrument names nothing twice. The rule gets a pure-data context and returns the shape that’s natural.
+        Author your own. One word for “author your own X” in every grammar namespace — cf. <code className="inline">edit.custom</code> and <code className="inline">guides.custom</code>. Every constraint is a descriptor — <code className="inline">{'{ type, field?, options, apply }'}</code> — and <code className="inline">field</code> left out means the column the dispatching edit writes, so a one-column instrument names nothing twice. The rule gets a pure-data context and returns the shape that’s natural.
       </>
     ),
     signatures: [

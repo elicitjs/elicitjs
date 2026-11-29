@@ -70,7 +70,7 @@ A part names its edit, so the edit's `when` is not asked. `when` chooses between
 - `{ edit, channel }` lists the same values over empty space. Choosing one adds a row there with that value, as one undo step.
 - `{ label, onSelect }` is a row of your own. `onSelect` receives `{ view, point }`.
 
-An entry shows only where it applies, so one list serves the plane and every mark. `on` narrows it further: `"plane"`, or a mark's `id`. With no `items`, the menu offers what the spec's named edits allow.
+An entry shows only where it applies, so one list serves the plane and every mark. `on` narrows it further: `"plane"`, or a [scene query](/editing/external-controls#reading) such as `{ mark: "note" }`. With no `items`, the menu offers what the spec's named edits allow.
 
 Arrow keys move through the menu, Enter chooses and Escape closes it. The menu opens above the page, so a box around the chart that scrolls or clips its content does not cut it off. Scrolling the page closes it.
 
@@ -146,7 +146,7 @@ An item with `edit` drives that edit on the row. A click edit fires at once. A d
 
 <Section id="handles" title="Handles">
 
-`ui.handles({ on })` puts a grip on each side a mark sizes from data: left and right where it binds `width` to a field, top and bottom where it binds `height`. Dragging a grip moves that side and holds the opposite side still. The width and the position change together as one undo step. Escape during the drag puts the box back, and the arrow keys step a focused grip.
+`ui.handles({ on })` puts a grip on each side a mark sizes from data: left and right where it binds `width` to a field, top and bottom where it binds `height`. Dragging a grip moves that side and holds the opposite side still. The width and the position change together as one undo step. Escape during the drag puts the box back, and the arrow keys step a focused grip. `on` is a scene query, as in `ui.actions`: `{ mark: "note" }` names the mark, and `{ mark: "note", index: 0 }` keeps the grips to one row.
 
 The size channel needs a continuous scale with a pixel `range`, which also sets the smallest and largest size.
 

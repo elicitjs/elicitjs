@@ -13,7 +13,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "sticker({ channels, padding, radius, maxWidth, minWidth, minHeight, lineHeight, fontFamily, format, table, edits, id }) → Mark[]",
+      "sticker({ channels, padding, cornerRadius, maxWidth, minWidth, minHeight, lineHeight, fontFamily, format, table, edits, id }) → Mark[]",
     ],
     options: [
       {
@@ -43,7 +43,7 @@ export const api: ApiEntry[] = [
         desc: <>Space between the text and the box’s edge, in px.</>,
       },
       {
-        name: "radius",
+        name: "cornerRadius",
         type: "number",
         default: "6",
         desc: <>Corner radius in px. Set <code className="inline">0</code> for square corners.</>,

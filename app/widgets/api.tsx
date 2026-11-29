@@ -11,17 +11,17 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       "likert({ question, options, value, onChange }) → ElicitSpec",
-      "multipleChoice({ question, options, max, value, onChange }) → ElicitSpec",
+      "multipleChoice({ question, options, maxChoices, value, onChange }) → ElicitSpec",
       "slider({ question, domain, step, value, format, onChange }) → ElicitSpec",
       "thermometer({ question, domain, step, value, onChange }) → ElicitSpec",
       "matrix({ question, questions, options, value, onChange }) → ElicitSpec",
       "ranking({ question, items, onChange }) → ElicitSpec",
-      "allocation({ question, categories, total, values, onChange }) → ElicitSpec",
-      "histogram({ question, bins, max, values, onChange }) → ElicitSpec",
+      "allocation({ question, categories, total, value, onChange }) → ElicitSpec",
+      "histogram({ question, bins, domain, value, onChange }) → ElicitSpec",
       "probabilityTokens({ question, bins, maxTokens, onChange }) → ElicitSpec",
-      "interval({ question, category, mean, lo, hi, domain, symmetric, onChange }) → ElicitSpec",
-      "region({ question, xDomain, yDomain, x1, x2, y1, y2, onChange }) → ElicitSpec",
-      "lineCone({ question, x, y, r, spread, render, samples, seed, onChange }) → ElicitSpec",
+      "interval({ question, category, value: { mean, lo, hi }, domain, symmetric, onChange }) → ElicitSpec",
+      "region({ question, domain: { x, y }, value: { x1, x2, y1, y2 }, onChange }) → ElicitSpec",
+      "lineCone({ question, x, y, value: { r, spread }, render, samples, seed, onChange }) → ElicitSpec",
       "labeledValue({ question, input, value, domain, label, onChange }) → ElicitSpec",
     ],
     options: [
@@ -43,7 +43,7 @@ export const api: ApiEntry[] = [
         default: "per widget",
         desc: (
           <>
-            The ordinary spec options, passed through. Every widget takes them, so a survey can size and theme its instruments in one place. See <a href="/theming">Theming</a> and <a href="/editing/probe#basics">Stages</a>.
+            The ordinary spec options, passed through. Every widget takes them, so a survey can size and theme its instruments in one place. <code className="inline">lineCone</code> has two stages of its own, so it takes no <code className="inline">stage</code>. An option a widget does not read logs a warning. See <a href="/theming">Theming</a> and <a href="/editing/probe#basics">Stages</a>.
           </>
         ),
       },
@@ -58,22 +58,22 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "value / values",
-        type: "any / any[]",
+        name: "value",
+        type: "any",
         default: "—",
         desc: (
           <>
-            The starting answer. Singular where there is one (<code className="inline">likert</code>, <code className="inline">slider</code>, <code className="inline">thermometer</code>, <code className="inline">labeledValue</code>); plural where there is one per category (<code className="inline">allocation</code>, <code className="inline">histogram</code>).
+            The starting answer, on every widget that takes one. One value for <code className="inline">likert</code>, <code className="inline">slider</code>, <code className="inline">thermometer</code> and <code className="inline">labeledValue</code>. A list for <code className="inline">multipleChoice</code> and <code className="inline">matrix</code>, and one number per category for <code className="inline">allocation</code> and <code className="inline">histogram</code>. An object for <code className="inline">interval</code> (<code className="inline">{"{ mean, lo, hi }"}</code>), <code className="inline">region</code> (<code className="inline">{"{ x1, x2, y1, y2 }"}</code>) and <code className="inline">lineCone</code> (<code className="inline">{"{ r, spread }"}</code>); a key you leave out keeps its default. <code className="inline">ranking</code> and <code className="inline">probabilityTokens</code> take none.
           </>
         ),
       },
       {
-        name: "max",
+        name: "maxChoices",
         type: "number",
         default: "∞",
         desc: (
           <>
-            <code className="inline">multipleChoice</code>: how many picks are allowed, over the limit rejected. <code className="inline">histogram</code>: the top of the count axis.
+            <code className="inline">multipleChoice</code>: how many picks are allowed. A pick over the limit is rejected.
           </>
         ),
       },
@@ -83,7 +83,7 @@ export const api: ApiEntry[] = [
         default: "[0, 100] / —",
         desc: (
           <>
-            <code className="inline">slider</code>, <code className="inline">thermometer</code>, <code className="inline">labeledValue</code>, <code className="inline">interval</code>: the value range, and the increment answers snap to. A <code className="inline">slider</code>&rsquo;s range defaults to <code className="inline">[0, 1]</code>.
+            The value range, on every widget that has one: <code className="inline">slider</code>, <code className="inline">thermometer</code>, <code className="inline">labeledValue</code>, <code className="inline">interval</code>, and <code className="inline">histogram</code>&rsquo;s count axis (default <code className="inline">[0, 40]</code>). <code className="inline">region</code> takes one per axis, <code className="inline">{"{ x, y }"}</code> (default <code className="inline">[0, 10]</code> each). <code className="inline">step</code> is the increment a <code className="inline">slider</code> or <code className="inline">thermometer</code> answer snaps to.
           </>
         ),
       },
@@ -138,12 +138,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "category / mean / lo / hi",
-        type: "string / number",
-        default: "'estimate' / 50 / 30 / 70",
+        name: "category",
+        type: "string",
+        default: "'estimate'",
         desc: (
           <>
-            <code className="inline">interval</code>: what is being estimated, and the starting estimate with its bounds.
+            <code className="inline">interval</code>: what is being estimated. Its starting estimate and bounds are <code className="inline">value</code>, which defaults to 50%, 30% and 70% of the domain.
           </>
         ),
       },
@@ -158,22 +158,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "xDomain / yDomain / x1 / x2 / y1 / y2",
-        type: "[min,max] / number",
-        default: "[0,10] / 3 · 7",
+        name: "x / y",
+        type: "string",
+        default: "'x' / 'y'",
         desc: (
           <>
-            <code className="inline">region</code>: the two axes, and the starting corners of the box.
-          </>
-        ),
-      },
-      {
-        name: "x / y / r / spread",
-        type: "string / number",
-        default: "'x' / 'y' / 0 / 0",
-        desc: (
-          <>
-            <code className="inline">lineCone</code>: the two variable names labelled on the quadrant frame, and the starting correlation and its width.
+            <code className="inline">lineCone</code>: the two variable names labelled on the quadrant frame. The starting correlation and its width are <code className="inline">value</code>, 0 and 0 by default.
           </>
         ),
       },

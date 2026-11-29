@@ -151,7 +151,7 @@ The values the library provides are written by name:
 
 - **`when`** takes a predicate's name: `"when": "shift"`. The predicates are `shift`, `noShift`, `alt`, `noAlt`, `near` and `far`. Those with an argument are descriptors: `{ "type": "modifier", "key": "metaKey" }`, `{ "type": "noModifier", "key": "metaKey" }` and `{ "type": "nearWithin", "threshold": 12 }`.
 - **`format`** and **`tickFormat`** take a d3-format string, as in JavaScript. A `format.*` helper is a descriptor: `{ "type": "time", "specifier": "%b %Y" }`, `{ "type": "percent", "specifier": ".0%" }`, `{ "type": "prefix", "prefix": "$", "inner": ",.0f" }`.
-- **`renderer`** takes `"svg"` or `"canvas"`.
+- **`renderer`** takes `"svg"` or `"canvas"`, the same names a JavaScript spec takes.
 - **`theme`**, `projection`, `curve` and a scale's `scheme` take the names they take in JavaScript.
 
 Write a date as an ISO string. `compile` turns the strings in a `temporal` field's rows into dates.

@@ -45,7 +45,7 @@ export default function Layout({ children }) {
 
 Use `control` when the write should act like the gesture: an edit's own `constrain`, a click edit such as `cycle`, a rotate about the mark. Give the edit a `name`, then call `chart.control(name)`.
 
-An edit maps a gesture to data by *inverting* a channel's scale. `control(name).set(value)` runs that scale *forward* to find the gesture, then runs the ordinary edit. A value edit (`set`, `editText`) takes the value directly, with no pixel step. `control(name).accepts()` reports what the channel's scale allows, so a picker or slider can offer only valid values.
+An edit maps a gesture to data by *inverting* a channel's scale. `control(name).set(value)` runs that scale *forward* to find the gesture, then runs the ordinary edit. A value edit (`set`, `editText`) takes the value directly, with no pixel step. A value outside a closed categorical domain is refused with a warning; one outside a numeric or temporal domain is clamped to it. `control(name).accepts()` reports what the channel's scale allows, so a picker or slider can offer only valid values.
 
 A control names its edit, so the edit's `when` is not asked: `when` chooses between pointer gestures. Constraints, the lock and the edit's stage still apply. For an edit only a control should fire, give it `gesture: "commit"`, a gesture no pointer makes, and drive it with `.fire()`.
 

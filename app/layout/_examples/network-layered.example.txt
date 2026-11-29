@@ -58,7 +58,7 @@ const chart = Elicit({
     sticker({
       fill: "#ECF3F9",
       stroke: "#1D4467",
-      radius: 8,
+      cornerRadius: 8,
       channels: {
         x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
         y: { field: "y" },

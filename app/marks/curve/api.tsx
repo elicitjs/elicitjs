@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "Channels",
         default: "{}",
-        desc: "The chord endpoints (x1/x2 or y1/y2), the position on the other axis, curvature, angle, plus the standard style channels.",
+        desc: "The chord endpoints (x1/x2 or y1/y2; with one end given, the other is the baseline), the position on the other axis, curvature, angle, plus the standard style channels.",
       },
       {
         name: "orientation",

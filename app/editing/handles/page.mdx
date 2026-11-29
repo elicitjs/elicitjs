@@ -23,7 +23,7 @@ export default function Layout({ children }) {
 
 A line or area has no separate node per point to grab. Handles supply one.
 
-`handles: true` draws a circular grip on each vertex. `handles: 'hit'` draws no circles but keeps the enlarged hit targets along the path, so the chart stays uncluttered and still easy to drag. `handles: false` draws no handles, so an edit that targets them, such as a sweep or a nearest pick, has nothing to grab, and the chart warns.
+Unset, a mark draws its handles where an edit reaches the row. `handles: true` draws a circular grip on each vertex, as ink when nothing edits the mark. `handles: 'hit'` draws no circles but keeps the enlarged hit targets along the path, so the chart stays uncluttered and still easy to drag. `handles: false` draws no handles, so an edit that targets them, such as a sweep or a nearest pick, has nothing to grab, and the chart warns.
 
 On a `line` or `area`, a grip is filled with the row's resolved `fill` when the mark encodes one, otherwise its `stroke`. It is ringed with the theme's `handleStroke`. On a multi-series chart, each line's grips match it. `handleColor` sets one fill for every grip.
 

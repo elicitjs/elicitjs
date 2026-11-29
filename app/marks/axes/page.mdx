@@ -44,7 +44,7 @@ Both halves have an implicit layer on the spec: `axes` for the positional scales
 
 <Section id="elements-ns" title="elements and ElicitSpec.elements">
 
-Compose axes with `elements.axisX`, `elements.axisY` and `elements.gridY`. Pass them in `elements: […]` on the spec, or in `marks`.
+Compose axes with `elements.axisX`, `elements.axisY` and `elements.gridY`. Pass them in `elements: […]` on the spec, or in `marks`. A composed axis replaces that channel's implicit axis. A composed grid replaces only the implicit grid, so the axis still draws unless `axes` turns it off.
 
 <Example
   code={elementsNamespace}

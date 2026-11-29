@@ -20,7 +20,7 @@ const chart = Elicit({
 
     // The connector: lon/lat channels -> one path across the rows, in `stop` order.
     geoLine({
-      stroke: "#EE7B5E", strokeWidth: 2, curve: "linear",
+      stroke: "#EE7B5E", strokeWidth: 2,
       channels: {
         lon: { field: "lon" },
         lat: { field: "lat" },

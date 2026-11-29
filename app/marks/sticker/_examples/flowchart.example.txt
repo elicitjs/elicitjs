@@ -59,7 +59,7 @@ const chart = Elicit({
       fill: "#F9F4EC",
       stroke: "#C99128",
       maxWidth: 130,
-      radius: 8,
+      cornerRadius: 8,
       edits: [
         editText({ multiline: true }),
         create({ defaults: { label: "New step" } }),

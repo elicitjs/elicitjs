@@ -32,7 +32,7 @@ export const CONSTRAINTS: ConstraintManifestEntry[] = [
   {
     name: 'count', label: 'count', docHref: '/constraints',
     options: [
-      { name: 'max', type: 'number', default: '∞', desc: 'Maximum number of data rows.' },
+      { name: 'max', type: 'number', default: '∞', desc: 'Maximum number of data rows, context rows not counted.' },
       { name: 'strategy', type: "'replace' | 'reject'", default: "'replace'", desc: 'Over the limit: drop the oldest, or refuse the interaction.' },
     ],
   },
@@ -56,7 +56,7 @@ export const CONSTRAINTS: ConstraintManifestEntry[] = [
     name: 'ordering', label: 'ordering', docHref: '/constraints',
     options: [
       { name: 'field', type: 'string', default: 'lo, mean, hi', desc: 'The row’s columns in the order they must keep, separated by commas.' },
-      { name: 'strategy', type: "'push' | 'block'", default: "'push'", desc: '`push` repairs by moving neighbours; `block` rejects instead.' },
+      { name: 'strategy', type: "'push' | 'reject'", default: "'push'", desc: '`push` repairs by moving neighbours; `reject` refuses the edit instead.' },
     ],
   },
   {
@@ -78,7 +78,7 @@ export const CONSTRAINTS: ConstraintManifestEntry[] = [
     options: [
       { name: 'field', type: 'string', default: 'the edited column', desc: 'The value that may never reverse.' },
       { name: 'along', type: 'string', default: "'x'", desc: 'The axis rows are sorted by.' },
-      { name: 'dir', type: "'up' | 'down'", default: "'up'", desc: 'Non-decreasing or non-increasing.' },
+      { name: 'direction', type: "'up' | 'down'", default: "'up'", desc: 'Non-decreasing or non-increasing.' },
       { name: 'series', type: 'string', default: '—', desc: 'Group rows by this field first, so each series is judged on its own.' },
     ],
   },

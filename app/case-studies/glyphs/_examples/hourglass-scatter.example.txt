@@ -16,8 +16,8 @@ const hourglass = (channels) => composite({
       y2: { field: "weeks", frame: [0, -0.8], edit: move({ mode: "relative", when: when.noShift }) },
       fill: { value: "#eab308" },
     } }),
-    shape({ path: MASK, channels: { size: { frame: 0.82 }, fill: { value: "#ffffff" }, stroke: { value: "none" } } }),
-    shape({ path: GLASS, channels: {
+    shape({ symbol: MASK, channels: { size: { frame: 0.82 }, fill: { value: "#ffffff" }, stroke: { value: "none" } } }),
+    shape({ symbol: GLASS, channels: {
       size: { frame: 0.8 }, fill: { value: "none" },
       stroke: { value: "#64748b" }, strokeWidth: { value: 1.5 },
     } }),

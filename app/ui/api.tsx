@@ -43,7 +43,7 @@ export const api: ApiEntry[] = [
       { name: "entry.values", type: "any[]", default: "the scale's domain", desc: "The choices, for a channel whose scale lists none." },
       { name: "entry.label", type: "string | false", default: "by kind", desc: <>The row&rsquo;s text, or the heading over a channel&rsquo;s values. <code className="inline">false</code> drops the heading.</> },
       { name: "entry.icon · entry.tone", type: "icon · \"danger\"", default: "by kind", desc: "An icon before the label; the removing colour." },
-      { name: "entry.on", type: "\"plane\" | mark id", default: "where it applies", desc: "Show the entry only over empty space, or only on one mark." },
+      { name: "entry.on", type: "\"plane\" | SceneQuery", default: "where it applies", desc: <>Show the entry only over empty space, or only on the pieces a <a href="/editing/external-controls#reading">scene query</a> matches: <code className="inline">{'{ mark: "note" }'}</code>.</> },
       { name: "entry.onSelect", type: "(target) => void", default: "—", desc: <>A row of your own, with <code className="inline">label</code>.</> },
       { name: "entry.separator · entry.heading", type: "true · string", default: "—", desc: "A rule between groups; a caption over the rows that follow." },
     ],
@@ -60,7 +60,7 @@ export const api: ApiEntry[] = [
       "ui.actions({ on: { mark: \"note\" }, items: [{ edit: \"delete\", icon: \"trash\", label: \"Remove\", tone: \"danger\" }] })",
     ],
     options: [
-      { name: "on", type: "{ mark?, table?, channel?, side? }", default: "every row's pieces", desc: "Which drawn pieces get the icons." },
+      { name: "on", type: "{ mark?, table?, index?, channel?, side? }", default: "every row's pieces", desc: "Which drawn pieces get the icons." },
       { name: "items", type: "ActionItem[]", default: "[]", desc: <>Each has <code className="inline">icon</code> and <code className="inline">label</code>, then <code className="inline">edit</code> (a named edit) or <code className="inline">onClick(view)</code>. <code className="inline">show(view)</code> leaves an icon out for some pieces; <code className="inline">tone: "danger"</code> marks one that removes.</> },
       { name: "reach", type: "number", default: "24", desc: "How near the pointer must come, in pixels." },
       { name: "placement", type: "\"top-right\" | \"top\" | \"right\" | …", default: "\"top-right\"", desc: "The side or corner of the piece the icons sit on." },
@@ -85,7 +85,7 @@ export const api: ApiEntry[] = [
       "ui.handles({ on: { mark: \"note\" }, rotate: true, move: true })",
     ],
     options: [
-      { name: "on", type: "{ mark? }", default: "the first mark that sizes from data", desc: <>The mark to put grips on, by <code className="inline">id</code>.</> },
+      { name: "on", type: "{ mark?, table?, index?, channel?, side? }", default: "every row of the first mark that sizes from data", desc: <>Which mark and rows get grips, as a scene query. A row gets them when any piece of it matches; the grips sit on its body.</> },
       { name: "resize", type: "boolean", default: "true", desc: <>Grips on the left and right where the mark binds <code className="inline">width</code>, on the top and bottom where it binds <code className="inline">height</code>. A grip moves its own side and holds the opposite one still.</> },
       { name: "rotate", type: "boolean", default: "false", desc: <>A grip above the box that turns it about its centre, writing the mark&rsquo;s <code className="inline">angle</code> field. Shift snaps to 15&deg;.</> },
       { name: "move", type: "boolean", default: "false", desc: <>A grip below the box that moves it, writing the mark&rsquo;s <code className="inline">x</code> and <code className="inline">y</code> fields.</> },

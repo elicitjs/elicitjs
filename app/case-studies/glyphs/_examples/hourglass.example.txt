@@ -34,19 +34,19 @@ const chart = Elicit({
           fill: { value: "#eab308" },
         } }),
         // The mask, then the glass outline over it.
-        shape({ path: MASK, channels: { size: { frame: 0.82 }, fill: { value: "#ffffff" }, stroke: { value: "none" } } }),
-        shape({ path: GLASS, channels: {
+        shape({ symbol: MASK, channels: { size: { frame: 0.82 }, fill: { value: "#ffffff" }, stroke: { value: "none" } } }),
+        shape({ symbol: GLASS, channels: {
           size: { frame: 0.8 }, fill: { value: "none" },
           stroke: { value: "#64748b" }, strokeWidth: { value: 2.5 },
         } }),
         // The wooden caps.
         rect({ channels: {
           x1: { frame: -0.52 }, x2: { frame: 0.52 }, y1: { frame: 0.8 }, y2: { frame: 0.88 },
-          rx: { value: 4 }, fill: { value: "#78350f" },
+          cornerRadius: { value: 4 }, fill: { value: "#78350f" },
         } }),
         rect({ channels: {
           x1: { frame: -0.52 }, x2: { frame: 0.52 }, y1: { frame: -0.88 }, y2: { frame: -0.8 },
-          rx: { value: 4 }, fill: { value: "#78350f" },
+          cornerRadius: { value: 4 }, fill: { value: "#78350f" },
         } }),
         // The answer, read off the same field.
         text({ channels: {

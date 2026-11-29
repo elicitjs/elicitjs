@@ -15,8 +15,8 @@ const chart = Elicit({
   },
   marks: [
     axisRadial({
-      orient: "top", radius: 110, bands: true, bandWidth: 22,
-      tickSize: 0, labelOffset: 18, fontSize: 8,
+      outerRadius: 110, bands: true, bandWidth: 22,
+      tickSize: 0, tickPadding: 18, fontSize: 8,
       channels: {
         theta: { field: "chance", scale: { range: [180, 0] } },
         // ColorBrewer RdBu is red→blue; reverse so D (left) is blue and R (right)

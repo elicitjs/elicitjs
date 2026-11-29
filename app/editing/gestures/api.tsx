@@ -166,7 +166,7 @@ export const api: ApiEntry[] = [
         default: "'plane'",
         desc: (
           <>
-            <code className="inline">plane</code> turns the whole dataset; <code className="inline">direct</code> turns the touched datum alone (a needle handle).
+            How the gesture finds its row. A gesture on a row turns that row alone (<code className="inline">direct</code>, a needle handle); a <code className="inline">plane</code> drag with no row turns every row.
           </>
         ),
       },

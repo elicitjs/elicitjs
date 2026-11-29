@@ -13,7 +13,7 @@ export const api: ApiEntry[] = [
       "guides.rule({ x?, y?, label, stroke, strokeDash, strokeWidth, opacity }) → Guide",
       "guides.region({ x?, y?, fill, opacity }) → Guide",
       "guides.remaining({ field?, total?, unit?, format?, anchor?, label?, fill?, fontSize? }) → Guide",
-      "guides.proximity({ target, stroke, strokeDash, strokeWidth, opacity }) → Guide",
+      "guides.proximity({ mark, stroke, strokeDash, strokeWidth, opacity }) → Guide",
       "guides.custom((ctx) => FeatureNode[]) → Guide",
       "",
       "// any option may be a function of the guide context:",
@@ -75,7 +75,7 @@ export const api: ApiEntry[] = [
         desc: "Readout colour and size.",
       },
       {
-        name: "proximity.target",
+        name: "proximity.mark",
         type: "string",
         default: "—",
         desc: "The `id` of the mark whose proximity catchment to draw — a dashed ring at the pointer, the radius within which it reaches for a mark. Prefer `guide: { catchment: true }` on the edit itself, which needs no id.",
@@ -304,8 +304,8 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       "guides.prompt(text, { y }) → Guide            // the question, in the top margin",
-      "guides.options({ labelOffset, radius, control }) → Guide   // a choice's options",
-      "guides.cellGrid({ pad }) → Guide              // a matrix's cells + headers",
+      "guides.options({ labelOffset, size, control }) → Guide   // a choice's options",
+      "guides.cellGrid({ padding }) → Guide          // a matrix's cells + headers",
       "guides.sliderTrack({ format }) → Guide        // a track with end labels",
       "guides.quadrants({ x, y }) → Guide            // centred axes + four end labels",
     ],
@@ -317,10 +317,10 @@ export const api: ApiEntry[] = [
         desc: "Lift the prompt clear of whatever sits below it — column headers, an axis title.",
       },
       {
-        name: "options.radius / labelOffset",
+        name: "options.size / labelOffset",
         type: "number",
-        default: "—",
-        desc: "Ring radius, and the label's distance below it.",
+        default: "design / 30",
+        desc: "Ring radius in px, and the label's distance below it.",
       },
       {
         name: "options.control",
@@ -329,10 +329,10 @@ export const api: ApiEntry[] = [
         desc: "One answer or several: which control a box design draws in each option.",
       },
       {
-        name: "cellGrid.pad",
+        name: "cellGrid.padding",
         type: "number",
-        default: "—",
-        desc: "Gap between cells, in px.",
+        default: "3",
+        desc: "Each cell's inset from its band, in px.",
       },
       {
         name: "sliderTrack.format",

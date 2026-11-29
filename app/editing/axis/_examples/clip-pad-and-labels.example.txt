@@ -1,4 +1,4 @@
-// Daily highs that touch both ends of the scale. `pad` lets a point on the
+// Daily highs that touch both ends of the scale. `padding` lets a point on the
 // edge draw whole; `clip: false` keeps the latest reading's label in the margin.
 const data = d3.range(30).map((day) => ({
   day,
@@ -16,7 +16,7 @@ const chart = Elicit({
   },
   data,
   // Clip to the plot, grown by 6 px on every side.
-  clip: { pad: 6 },
+  clip: { padding: 6 },
   axes: {
     x: { edits: [edit.axis.zoom({ minSpan: 5 }), edit.axis.pan()] },
   },

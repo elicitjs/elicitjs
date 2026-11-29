@@ -214,6 +214,7 @@ function optionsFor(ns, bare, dotted) {
       guides: vocab.GUIDE_UNIVERSAL_OPTIONS,
       looks: vocab.LOOK_UNIVERSAL_OPTIONS,
       edit: vocab.EDIT_UNIVERSAL_OPTIONS,
+      constraints: vocab.CONSTRAINT_UNIVERSAL_OPTIONS,
       layout: vocab.LAYOUT_UNIVERSAL_OPTIONS,
     }[ns] || [];
   const own = {

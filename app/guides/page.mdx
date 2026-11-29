@@ -220,8 +220,8 @@ The rules hide when the pointer leaves the plot. Gestures pass through them. On 
 The [widgets](/widgets) draw their chrome with guides you can also use in your own spec:
 
 - `guides.prompt(text, { y })` draws the question in the top margin.
-- `guides.options({ labelOffset, radius, control })` draws a choice's options, one per category, in the theme's [design](/widgets#designs): rings and labels by default.
-- `guides.cellGrid({ pad })` draws a matrix's cells and headers.
+- `guides.options({ labelOffset, size, control })` draws a choice's options, one per category, in the theme's [design](/widgets#designs): rings and labels by default. `size` is a ring's radius in px.
+- `guides.cellGrid({ padding })` draws a matrix's cells and headers, each cell inset by `padding` px.
 - `guides.sliderTrack({ format })` draws a slider's track with end labels.
 - `guides.quadrants({ x, y })` draws centred axes with a label at each end.
 

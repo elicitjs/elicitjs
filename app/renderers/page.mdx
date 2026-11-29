@@ -14,7 +14,7 @@ export default function Layout({ children }) {
 
 <Lead>A mark produces plain-data **scene nodes**: a circle at `cx,cy`, a rect, a path. The engine hands the whole scene to a **renderer**, which draws the nodes and reports gestures back. The renderer is the only link between the engine and the screen, so marks, edits, scales, guides and constraints behave the same under any renderer. Set it with `renderer:` on the spec.</Lead>
 
-The default is `new D3Renderer()`, an SVG backend. `new CanvasRenderer()` implements the same contract (`render(context)` in, `onEvent` out) and draws to a `<canvas>`. The examples below run on canvas, and every pointer edit behaves as it does under SVG, because the interaction model lives in the engine. [What each renderer supports](#supports) lists where the two differ.
+The default is `renderer: "svg"`, an SVG backend (`D3Renderer`). `renderer: "canvas"` (`CanvasRenderer`) implements the same contract (`render(context)` in, `onEvent` out) and draws to a `<canvas>`. A JSON spec takes the same two names. Any object that meets the contract works as well, given as an instance. The examples below run on canvas, and every pointer edit behaves as it does under SVG, because the interaction model lives in the engine. [What each renderer supports](#supports) lists where the two differ.
 
 <Section id="direct" title="Direct-pick drag, on canvas">
 
@@ -23,7 +23,7 @@ Under SVG, the browser picks the element under the pointer. A canvas is a single
 <Example
   code={canvasDragABar}
   title="Drag a value (canvas)"
-  blurb="renderer: new CanvasRenderer(). y carries edit: move(); the direct-pick target is hit-tested geometrically against the scene nodes."
+  blurb="renderer: 'canvas'. y carries edit: move(); the direct-pick target is hit-tested geometrically against the scene nodes."
   try={(
     <>
       <b>Drag</b> a bar up or down.

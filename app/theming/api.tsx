@@ -125,7 +125,7 @@ export const api: ApiEntry[] = [
         name: "marks",
         type: "Record<mark, style>",
         default: "{}",
-        desc: <>Sparse per-mark default overrides, keyed by mark name — e.g. <code className="inline">{'{ bar: { fill: "crimson" } }'}</code>. Beyond paint, <code className="inline">bar.rx</code> and <code className="inline">rect.rx</code> set a corner radius and <code className="inline">point.size</code> a radius.</>,
+        desc: <>Sparse per-mark default overrides, keyed by mark name — e.g. <code className="inline">{'{ bar: { fill: "crimson" } }'}</code>. Beyond paint, <code className="inline">bar.cornerRadius</code> and <code className="inline">rect.cornerRadius</code> set a corner radius and <code className="inline">point.size</code> a radius.</>,
       },
     ],
   },

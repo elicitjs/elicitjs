@@ -32,7 +32,7 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            Arbitration — whether this edit claims the gesture (e.g. only on Shift). See <code className="inline">edit.when</code>.
+            Arbitration — whether this edit claims the gesture (e.g. only on Shift). A drag is asked once, at the press, and keeps its answer until the release. See <code className="inline">edit.when</code>.
           </>
         ),
       },
@@ -129,20 +129,10 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "into",
-        type: "'nearest' | 'new'",
-        default: "null",
-        desc: (
-          <>
-            Where a path-authoring gesture writes: extend the closest series, or start a fresh one. See <a href="/editing/sweep">Sweep and draw</a>.
-          </>
-        ),
-      },
-      {
         name: "table",
         type: "string",
         default: "the mark's table",
-        desc: "Which table this edit writes to, by role (nodes, links, nesting). A mark names its table by name; an edit names it by role. Only meaningful on a multi-table schema.",
+        desc: "Which table this edit writes to, by role (nodes, links, nesting) or by name, as a constraint's table. A name that matches no table warns, and the edit writes its mark's table. Only meaningful on a multi-table schema.",
       },
       {
         name: "target",

@@ -10,7 +10,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "rect({ channels, orientation, width, height, rx, edits, id }) → Mark",
+      "rect({ channels, orientation, width, height, cornerRadius, edits, id }) → Mark",
       "rectX(options) → Mark   // value on x",
       "rectY(options) → Mark   // value on y",
     ],
@@ -56,12 +56,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "rx",
+        name: "cornerRadius",
         type: "number",
-        default: "0",
+        default: "theme (0)",
         desc: (
           <>
-            Corner radius in px. Also available per datum as a <code className="inline">rx</code> channel.
+            Corner radius in px. Also available per datum as a <code className="inline">cornerRadius</code> channel. Defaults to the theme&rsquo;s <code className="inline">marks.rect.cornerRadius</code>.
           </>
         ),
       },
@@ -96,12 +96,12 @@ export const api: ApiEntry[] = [
       {
         name: "x1 / x2",
         type: "linear",
-        desc: "Horizontal span endpoints. Share x’s resolved scale.",
+        desc: "Horizontal span endpoints. Share x’s resolved scale. With one end given, the other is the baseline.",
       },
       {
         name: "y1 / y2",
         type: "linear",
-        desc: "Vertical span endpoints. Share y’s resolved scale.",
+        desc: "Vertical span endpoints. Share y’s resolved scale. With one end given, the other is the baseline.",
       },
       {
         name: "x / y",

@@ -80,10 +80,12 @@ chart.selectAll();
 chart.selectWhere("group", "North", { all: true });   // a whole category
 chart.clearSelection();
 
-chart.getSelection();                            // 0  (the first, or null)
+chart.getSelection();                            // 0  (the lowest, or null)
 chart.getSelectionAll();                         // [0, 2]
 chart.on("select", (first, all) => …);
 ```
+
+A row of the primary table is its index. On a network or hierarchy, a row of another table is `{ table, index }`: `chart.select({ table: "links", index: 1 })`, and `getSelectionAll()` returns `[0, 2, { table: "links", index: 1 }]`.
 
 `selectWhere` takes the first match by default. Pass `{ all: true }` for every row of a category, which is usually what a control that names a value wants.
 

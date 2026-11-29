@@ -5,7 +5,7 @@ const chart = Elicit({
   theme: {
     extends: "swiss",
     ink: "#2B5D87",                      // Swiss blue instead of signal red
-    marks: { bar: { rx: 2 } },
+    marks: { bar: { cornerRadius: 2 } },
     title: { fontStyle: "italic" },
   },
   title: "Budget split",

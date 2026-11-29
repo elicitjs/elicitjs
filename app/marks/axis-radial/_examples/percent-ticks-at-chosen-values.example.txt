@@ -7,10 +7,10 @@ const chart = Elicit({
   schema: { p: { type: "quantitative", domain: [0, 1] } },
   marks: [
     axisRadial({
-      orient: "top", radius: 95,
+      outerRadius: 95,
       tickValues: [0, 0.25, 0.5, 0.75, 1],
       tickFormat: ".0%",
-      labelFill: "#50AEB7", fontSize: 11,
+      fill: "#50AEB7", fontSize: 11,
       stroke: "#B7DEE1", tickSize: 8,
       channels: { theta: { field: "p", scale: { range: [180, 0] } } },
     }),

@@ -11,7 +11,7 @@ const chart = Elicit({
   marks: [
     geoBasemap({ geojson: vancouver, fill: "#EDF7F8", stroke: "#46596B", strokeWidth: 0.8 }),
     geoLine({
-      stroke: "#EE7B5E", strokeWidth: 2.5, showVertices: true, handleSize: 4,
+      stroke: "#EE7B5E", strokeWidth: 2.5, handleSize: 4,
       channels: {
         series: { field: "route" },
         lon: { field: "lon" },

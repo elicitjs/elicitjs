@@ -130,7 +130,7 @@ export const TILES: Tile[] = [
       width: 280, height: 280, axes: false, margins: { top: 16, right: 16, bottom: 16, left: 16 },
       data: [{ n: 0.35 }], schema: { n: { type: 'quantitative', domain: [0, 1] } },
       marks: [
-        El.axisRadial({ arc: 'full', radius: 100, ticks: 8, channels: { theta: { field: 'n', scale: { range: [-180, 180] } } } }),
+        El.axisRadial({ outerRadius: 100, ticks: 8, channels: { theta: { field: 'n', scale: { range: [-180, 180] } } } }),
         P.needle({ length: 84, fill: '#EE7B5E', channels: { theta: { field: 'n', scale: { range: [-180, 180] }, edit: Ed.rotate({ pivot: 'mark', fold: false, pick: 'direct' }) } } }),
         P.text({ fontSize: 18, format: '.0%', dy: 38, channels: { text: { field: 'n' }, textAnchor: { value: 'middle' }, lineAnchor: { value: 'middle' } } }),
       ],
@@ -203,10 +203,10 @@ export const TILES: Tile[] = [
         P.rect({ channels: { x1: { frame: -0.42 }, x2: { frame: 0.42 }, y1: { frame: 0 }, y2: { field: 'weeks', frame: [0, 0.8], edit: Ed.move({ mode: 'relative' }) }, fill: { value: '#eab308' } } }),
         P.rect({ channels: { x1: { frame: -0.42 }, x2: { frame: 0.42 }, y1: { frame: -0.8 }, y2: { field: 'weeks', frame: [0, -0.8], edit: Ed.move({ mode: 'relative' }) }, fill: { value: '#eab308' } } }),
         // A box with the glass cut out, painted in the card's colour, trims the sand to the bulbs.
-        P.shape({ path: MASK, channels: { size: { frame: 0.82 }, fill: { value: card }, stroke: { value: 'none' } } }),
-        P.shape({ path: GLASS, channels: { size: { frame: 0.8 }, fill: { value: 'none' }, stroke: { value: line }, strokeWidth: { value: 2.5 } } }),
-        P.rect({ channels: { x1: { frame: -0.52 }, x2: { frame: 0.52 }, y1: { frame: 0.8 }, y2: { frame: 0.88 }, rx: { value: 4 }, fill: { value: '#78350f' } } }),
-        P.rect({ channels: { x1: { frame: -0.52 }, x2: { frame: 0.52 }, y1: { frame: -0.88 }, y2: { frame: -0.8 }, rx: { value: 4 }, fill: { value: '#78350f' } } }),
+        P.shape({ symbol: MASK, channels: { size: { frame: 0.82 }, fill: { value: card }, stroke: { value: 'none' } } }),
+        P.shape({ symbol: GLASS, channels: { size: { frame: 0.8 }, fill: { value: 'none' }, stroke: { value: line }, strokeWidth: { value: 2.5 } } }),
+        P.rect({ channels: { x1: { frame: -0.52 }, x2: { frame: 0.52 }, y1: { frame: 0.8 }, y2: { frame: 0.88 }, cornerRadius: { value: 4 }, fill: { value: '#78350f' } } }),
+        P.rect({ channels: { x1: { frame: -0.52 }, x2: { frame: 0.52 }, y1: { frame: -0.88 }, y2: { frame: -0.8 }, cornerRadius: { value: 4 }, fill: { value: '#78350f' } } }),
         P.text({ channels: { y: { frame: 1 }, text: { fn: (d: any) => `${d.weeks} week${d.weeks === 1 ? '' : 's'}` }, fontSize: { value: 16 } } }),
       ] })],
     }),
@@ -297,7 +297,7 @@ export const TILES: Tile[] = [
       layout: [L.hierarchy.contain({ padding: { top: 26 } }), L.dodge()],
       marks: [
         P.rect({
-          rx: 6, stroke: '#46596B',
+          cornerRadius: 6, stroke: '#46596B',
           edits: [Ed.move({ channels: ['x', 'y'], mode: 'relative' }), Ed.hierarchy.nest()],
           channels: {
             x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null },

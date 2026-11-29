@@ -628,7 +628,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
               edit: { id: createId('e'), name: 'edit.waffle.fill', options: {} },
             },
           },
-          options: { unit: 1, multiple: 5, shape: 'rect', showEmpty: true, emptyFill: '#EEF3F7' },
+          options: { unit: 1, multiple: 5, shape: 'square', showEmpty: true, emptyFill: '#EEF3F7' },
           style: { fill: '#50AEB7' },
           edits: [],
         },
@@ -670,7 +670,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
           enabled: true,
           orientation: 'auto',
           channels: { angle: { field: 'sentiment', isField: true } },
-          options: { arc: 'semi', radius: 95, ticks: 6 },
+          options: { outerRadius: 95, ticks: 6 },
           style: {},
           edits: [],
         },
@@ -681,7 +681,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
           enabled: true,
           orientation: 'auto',
           channels: {
-            angle: {
+            theta: {
               field: 'sentiment',
               isField: true,
               edit: {
@@ -691,7 +691,7 @@ export const STARTER_TEMPLATES: StarterTemplate[] = [
               },
             },
           },
-          options: { orient: 'top', arc: 'semi', length: 85, handleSize: 7 },
+          options: { length: 85, handleSize: 7 },
           style: { fill: '#EE7B5E' },
           edits: [],
         },

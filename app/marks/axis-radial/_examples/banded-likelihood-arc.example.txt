@@ -13,8 +13,8 @@ const chart = Elicit({
   },
   marks: [
     axisRadial({
-      orient: "top", radius: 110, bands: true, bandWidth: 28,
-      labelOffset: 16, fontSize: 8,
+      outerRadius: 110, bands: true, bandWidth: 28,
+      tickPadding: 16, fontSize: 8,
       channels: {
         theta: { field: "chance", scale: { range: [180, 0] } },
         // RdBu is red→blue natively; reverse for the D→R (blue→red) reading.

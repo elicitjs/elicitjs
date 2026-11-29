@@ -22,8 +22,8 @@ const chart = Elicit({
     // A mini radial axis rings each pivot, so every needle shows the 0→100 span
     // it encodes. Same x/y channels as the needle → one ring per row.
     axisRadial({
-      radius: 22, ticks: 0, tickSize: 0, labelOffset: 6, fontSize: 7,
-      start: 180, end: 0, stroke: "#BCC9D4",
+      outerRadius: 22, ticks: 0, tickSize: 0, tickPadding: 6, fontSize: 7,
+      stroke: "#BCC9D4",
       channels: {
         x: { field: "g" },
         y: { field: "layer" },

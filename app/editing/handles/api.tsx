@@ -12,8 +12,8 @@ export const api: ApiEntry[] = [
       {
         name: 'handles',
         type: 'boolean | "hit"',
-        default: 'true',
-        desc: '"hit" keeps the enlarged grab target without drawing a circle. false is neither drawn nor grabbable, so a sweep or nearest pick on the mark has nothing to target (the chart warns).',
+        default: 'true with an edit',
+        desc: 'Unset, a handle draws where an edit reaches the row. true always draws it, as ink on a mark with no edit. "hit" keeps the enlarged grab target without drawing a circle. false is neither drawn nor grabbable, so a sweep or nearest pick on the mark has nothing to target (the chart warns).',
       },
       {
         name: 'handleSize',

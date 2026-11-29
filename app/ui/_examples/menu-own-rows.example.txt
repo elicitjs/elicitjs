@@ -28,7 +28,7 @@ ui.attach(chart, [
       { separator: true },
       // A row of your own. `on` keeps it to the bars.
       {
-        on: "bar",
+        on: { mark: "bar" },
         label: "Match the average",
         onSelect: ({ view }) => chart.set("hours", Math.round(mean()), { index: view.index }),
       },

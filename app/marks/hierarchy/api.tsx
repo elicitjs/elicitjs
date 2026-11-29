@@ -62,14 +62,20 @@ export const api: ApiEntry[] = [
       <>
         Pure-data membership rule over a hierarchy&rsquo;s{" "}
         <code className="inline">nesting</code> table. It guards every edit and{" "}
-        <code className="inline">ds.set</code>. The seed and{" "}
-        <code className="inline">setData</code> are taken as given.
+        <code className="inline">ds.set</code>. Rows in the seed or{" "}
+        <code className="inline">setData</code> that break it are kept, and one warning names them. An edit is refused only for a break it adds.
       </>
     ),
     signatures: [
-      "constraints.contain({ parent?, child?, maxDepth?, maxChildren? }) → Constraint",
+      "constraints.contain({ parent?, child?, maxDepth?, maxChildren?, table? }) → Constraint",
     ],
     options: [
+      {
+        name: "table",
+        type: "string",
+        default: "'nesting'",
+        desc: <>The nesting table, by role or by name.</>,
+      },
       {
         name: "parent",
         type: "(d, i, rows) => boolean",

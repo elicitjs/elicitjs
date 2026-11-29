@@ -52,7 +52,7 @@ export const api: ApiEntry[] = [
       "const chart = Elicit({ stage: 0, ... });",
       "chart.getStage() → number",
       "chart.setStage(n)            // set, emit \"stage\", re-render",
-      "chart.nextStage()            // setStage(current + 1)",
+      "chart.nextStage()            // setStage(current + 1), stopping at done: one past the last stage an edit declares",
       "chart.on(\"stage\", (n) => …)  // subscribe; returns an unsubscribe fn",
     ],
     options: [

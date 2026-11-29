@@ -45,10 +45,8 @@ export const api: ApiEntry[] = [
             are right-angled elbows drawn between node centres; <code className="inline">orthogonal</code>
             is the flowchart elbow, docked to each node&rsquo;s box edge.{" "}
             <code className="inline">arc</code> is a quadratic bow and{" "}
-            <code className="inline">bezier</code> a cubic with square tangents.{" "}
-            <code className="inline">"smooth"</code> is an alias of{" "}
-            <code className="inline">bezier</code>. A link whose source and target are the
-            same node draws a loop whatever you set here.
+            <code className="inline">bezier</code> a cubic with square tangents. A link
+            whose source and target are the same node draws a loop whatever you set here.
           </>
         ),
       },

@@ -34,8 +34,8 @@ export const api: ApiEntry[] = [
       {
         name: "handles",
         type: "boolean | \"hit\"",
-        default: "true",
-        desc: "Draw the grab handles. Turn them off when the line is driven from the plane instead; \"hit\" keeps them grabbable but invisible.",
+        default: "true with an edit",
+        desc: "Unset, the grips draw where an edit reaches the row. true always draws them, as ink on a trend with no edit. Turn them off with false when the line is driven from the plane. \"hit\" keeps them grabbable but invisible.",
       },
       {
         name: "handleSize",
@@ -132,8 +132,8 @@ export const api: ApiEntry[] = [
       {
         name: "handles",
         type: "boolean | \"hit\"",
-        default: "false",
-        desc: "Draw a grab on each spread: the intercept's at the anchor, the slope's on the upper edge (see grip).",
+        default: "true with an edit",
+        desc: "A grip on each spread: the intercept's at the anchor, the slope's on the upper edge (see grip). As on trend: unset, they draw where an edit reaches the row; false hides them; \"hit\" keeps them grabbable but invisible.",
       },
       {
         name: "handleSize",

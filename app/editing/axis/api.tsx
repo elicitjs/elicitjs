@@ -59,7 +59,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        An <b>array of Edits</b> (add / rename / remove), all <code className="inline">target: "domain"</code>. Rename relabels matching rows; remove deletes them. In grow mode, add/remove also carry a chart <code className="inline">resize</code>.
+        An <b>array of three Edits</b>, all <code className="inline">type: "scale.categories"</code> and <code className="inline">target: "domain"</code>. Each one&rsquo;s <code className="inline">action</code> says which it is: <code className="inline">"add"</code>, <code className="inline">"rename"</code> or <code className="inline">"remove"</code>. Rename relabels matching rows; remove deletes them. In grow mode, add/remove also carry a chart <code className="inline">resize</code>.
       </>
     ),
   },
@@ -162,14 +162,14 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       "Elicit({ clip: true | false, … })",
-      "Elicit({ clip: { pad: 6 }, … })",
-      "Elicit({ clip: { pad: { top: 4, bottom: 4 } }, … })",
+      "Elicit({ clip: { padding: 6 }, … })",
+      "Elicit({ clip: { padding: { top: 4, bottom: 4 } }, … })",
       "text({ clip: false, … })   // on a mark",
     ],
     options: [
       {
         name: "clip",
-        type: "boolean | { pad }",
+        type: "boolean | { padding }",
         default: "on with zoom or pan",
         desc: (
           <>
@@ -178,7 +178,7 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "pad",
+        name: "padding",
         type: "number | { top, right, bottom, left }",
         default: "0",
         desc: "Pixels past the plot area the marks still draw: one number for every side, or a number per side.",
@@ -230,7 +230,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        <code className="inline">true</code> when it wrote the domain. <code className="inline">false</code>, with a warning, when the table declares no such field or there is no declared domain to restore.
+        <code className="inline">true</code> when it wrote the domain. <code className="inline">false</code>, with a warning, when the table declares no such field, there is no declared domain to restore, or the domain does not fit the field&rsquo;s type: <code className="inline">[min, max]</code> for a numeric or temporal field, a list of distinct values for a categorical one.
       </>
     ),
   },

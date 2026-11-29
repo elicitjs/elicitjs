@@ -47,7 +47,7 @@ export const GUIDES: GuideManifestEntry[] = [
     label: 'guides.proximity() — Pick Catchment Ring',
     docHref: '/guides',
     options: [
-      { name: 'target', type: 'string', default: '—', desc: 'The id of the mark whose catchment to draw.' },
+      { name: 'mark', type: 'string', default: '—', desc: 'The id of the mark whose catchment to draw.' },
       { name: 'stroke', type: 'string', default: '—', desc: 'Ring colour.' },
     ],
   },

@@ -6,20 +6,20 @@ export const api: ApiEntry[] = [
     json: ['plot.shape'],
     summary: (
       <>
-        One SVG path per row, centred at <code className="inline">x</code>/<code className="inline">y</code>. The shape comes from a <code className="inline">symbol</code> channel or the <code className="inline">path</code> option. It takes every universal edit, is picked inside its body, and declares a node box for a <a href="/marks/network">network</a>.
+        One SVG path per row, centred at <code className="inline">x</code>/<code className="inline">y</code>. The shape comes from the <code className="inline">symbol</code> channel. It takes every universal edit, is picked inside its body, and declares a node box for a <a href="/marks/network">network</a>.
       </>
     ),
     signatures: [
-      "shape({ channels, path, edits, id, table, tip }) → Mark",
+      "shape({ channels, symbol, edits, id, table, tip }) → Mark",
     ],
     options: [
       {
-        name: "path",
+        name: "symbol",
         type: "string | (d, i, data) => string",
         default: "'circle'",
         desc: (
           <>
-            The shape when no <code className="inline">symbol</code> channel is declared: a shape name, an SVG path, or a function of the row returning either. A string that is neither draws a circle and logs a warning.
+            Shorthand for a constant <code className="inline">symbol</code> channel: a shape name, an SVG path, or a function of the row returning either. A string that is neither draws a circle and logs a warning.
           </>
         ),
       },
@@ -71,7 +71,7 @@ export const api: ApiEntry[] = [
         type: "ordinal",
         desc: (
           <>
-            The shape per row. A field maps onto the named shapes <code className="inline">circle</code>, <code className="inline">square</code>, <code className="inline">triangle</code>, <code className="inline">diamond</code>, <code className="inline">star</code>, <code className="inline">cross</code>, <code className="inline">wye</code> by default, or onto <code className="inline">{'scale: { range: [...] }'}</code> — names or SVG path strings. Overrides <code className="inline">path</code>.
+            The shape per row. A field maps onto the named shapes <code className="inline">circle</code>, <code className="inline">square</code>, <code className="inline">triangle</code>, <code className="inline">diamond</code>, <code className="inline">star</code>, <code className="inline">cross</code>, <code className="inline">wye</code> by default, or onto <code className="inline">{'scale: { range: [...] }'}</code> — names or SVG path strings. Default <code className="inline">circle</code>.
           </>
         ),
       },

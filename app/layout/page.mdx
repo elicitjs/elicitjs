@@ -34,6 +34,8 @@ export default function Layout({ children }) {
 
 While you drag, overlapping or slotted neighbours preview live and ease with `motion`; the settled positions commit once on release.
 
+The rows a layout settles then run through the dataset's constraints for that table, so a `clamp` still holds. If a constraint rejects them, the layout's rows are kept and a warning says so.
+
 </Section>
 
 <Section id="dodge" title="dodge — keep marks apart">
@@ -87,12 +89,14 @@ On a flat table or a network, every row in the table takes part.
 
 <Section id="composing" title="Composing levels in a hierarchy">
 
-In a [hierarchy](/marks/hierarchy), `in` scopes each rule to a level of the tree:
+In a [hierarchy](/marks/hierarchy), `in` scopes each rule to a level of the tree. `dodge`, `tidy`, `row`, `column`, `grid` and `pack` all take the same values:
 
 - `"containers"` — inside every container (the default for `row`, `column`, `grid` and `pack`).
 - `"roots"` — top-level nodes only.
-- `"all"` — both roots and containers (the default for `dodge`).
+- `"all"` — both roots and containers (the default for `dodge` and `tidy`).
 - `(parent, i, rows) => boolean` — only inside containers matching the predicate.
+
+A flat table's rows are all roots. There, `"containers"` and a predicate match nothing, so the layout does nothing and logs a warning.
 
 Combine rules in `layout: [...]` to arrange roots one way and container contents another. `layout.hierarchy.contain({ padding, fit })` accepts `fit: true`, `"x"`, `"y"`, or `false` so containers can grow on a single axis while holding a fixed width.
 

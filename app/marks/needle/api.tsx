@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
         default: "true",
         desc: (
           <>
-            <code className="inline">'hit'</code> keeps the hub grabbable but draws no circle. <code className="inline">false</code> is neither drawn nor grabbable.
+            The hub always draws. <code className="inline">true</code> paints it as a handle. <code className="inline">false</code> or <code className="inline">'hit'</code> paints it in the needle&rsquo;s own fill and stroke.
           </>
         ),
       },

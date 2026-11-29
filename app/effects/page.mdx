@@ -69,10 +69,10 @@ and the mark's paint returns when it ends. Every prop paints in both
 `filter`; in any other it logs a warning.
 
 **`outline`** draws an overlay on the mark's edge, above every other layer. It takes
-`color`, `darken`, `fallback`, `width`, `pad`, `dash` and `opacity`, and traces
+`color`, `darken`, `fallback`, `width`, `padding`, `dash` and `opacity`, and traces
 whatever shape the mark is: a ring on a circle or ellipse, the box on a rect (with its
 corner radius), the segment on a tick, the path itself on an arc slice, line or
-polygon. `pad` moves the trace out from the edge, and is 0 by default.
+polygon. `padding` moves the trace out from the edge, and is 0 by default.
 
 A text label gets no outline by default. The cursor change is its feedback. Set
 `outline` for a state in `effects` and labels get a box around the text in that state.

@@ -73,10 +73,10 @@ export const api: ApiEntry[] = [
       {
         name: "handles",
         type: "boolean | 'hit'",
-        default: "true",
+        default: "true with a stack edit",
         desc: (
           <>
-            <code className="inline">'hit'</code> keeps each boundary grabbable but draws no dot. <code className="inline">false</code> is neither drawn nor grabbable.
+            Unset, the boundary dots draw once an <code className="inline">edit.stack.*</code> edit is wired. <code className="inline">true</code> always draws them, as ink on a pie with no edit. <code className="inline">'hit'</code> keeps each boundary grabbable but draws no dot. <code className="inline">false</code> is neither drawn nor grabbable.
           </>
         ),
       },

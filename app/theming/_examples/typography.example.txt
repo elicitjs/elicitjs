@@ -17,7 +17,7 @@ const chart = Elicit({
     c: { type: "quantitative", domain: [0, 100] },
   },
   marks: [
-    barY({ rx: 3, channels: { x: { field: "claim" }, y: { field: "c", edit: move() } } }),
+    barY({ cornerRadius: 3, channels: { x: { field: "claim" }, y: { field: "c", edit: move() } } }),
     text({
       dy: -10, fontWeight: "bold", fill: "white",
       channels: { x: { field: "claim" }, y: { datum: 0 }, text: { field: "claim" } },

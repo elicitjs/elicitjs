@@ -47,7 +47,7 @@ const chart = Elicit({
   layout: [layout.dodge()],
   marks: [
     rect({
-      rx: 6,
+      cornerRadius: 6,
       stroke: "#46596B",
       // Shorthand on the mark: groups hold others and fit round their contents.
       contains: { where: (d) => d.kind === "group", padding: 18, fit: true },

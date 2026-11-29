@@ -65,9 +65,13 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
       },
       {
         name: "shape",
-        type: "'rect' | 'circle'",
-        default: "'rect'",
-        desc: "Cell shape — square cells or dots.",
+        type: "'square' | 'circle'",
+        default: "'square'",
+        desc: (
+          <>
+            Cell shape: square cells or dots, as on <code className="inline">point</code>. A <code className="inline">symbol</code> channel draws a glyph in each cell instead.
+          </>
+        ),
       },
       {
         name: "showEmpty",

@@ -72,7 +72,7 @@ export const MARKS: MarkManifestEntry[] = [
     factoryNames: { auto: 'waffle', x: 'waffleX', y: 'waffleY' },
     buildable: true,
     channels: ['x', 'y', 'count'],
-    defaultOptions: { unit: 1, shape: 'rect', showEmpty: true },
+    defaultOptions: { unit: 1, shape: 'square', showEmpty: true },
     defaultStyle: { fill: '#50AEB7' },
   },
   {
@@ -191,7 +191,7 @@ export const MARKS: MarkManifestEntry[] = [
     factoryNames: { auto: 'sticker' },
     buildable: true,
     channels: ['x', 'y', 'text'],
-    defaultOptions: { padding: 8, radius: 6 },
+    defaultOptions: { padding: 8, cornerRadius: 6 },
     defaultStyle: { fill: '#F8DDA0', stroke: '#C99128' },
   },
 
@@ -216,7 +216,6 @@ export const MARKS: MarkManifestEntry[] = [
     factoryNames: { auto: 'needle' },
     buildable: true,
     channels: ['theta', 'x', 'y'],
-    defaultOptions: { orient: 'top', arc: 'semi' },
     defaultStyle: { fill: '#EE7B5E' },
   },
   {

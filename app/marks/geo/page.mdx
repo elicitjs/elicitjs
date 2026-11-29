@@ -221,7 +221,7 @@ A `geoLine` with `lon`/`lat` channels draws one line across the rows, so each ve
 
 <Section id="connected" title="Connected scatter over the map">
 
-A `geoLine` and a `geoPoint` over the same rows draw a trail and its stops. Dragging a stop re-derives the trail. Rows connect in array order (`connect: "sequence"`, the default). An `order` channel sorts them by a column, and a `series` channel draws one trail per group.
+A `geoLine` and a `geoPoint` over the same rows draw a trail and its stops. Dragging a stop re-derives the trail. Rows connect in array order. An `order` channel sorts them by a column, and a `series` channel draws one trail per group.
 
 For a line you already have, give `geoLine` a `coordinates` channel (a `[[lon, lat], …]` list on each row) or a `geometry` channel (a GeoJSON `LineString`). It draws one line per row.
 

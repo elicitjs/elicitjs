@@ -87,7 +87,7 @@ export const house = (ink: Ink) => P.composite({
       stroke: { fn: (d: any) => (wallTop(d) > y + 0.42 ? ink.line : 'none') },
       strokeWidth: { value: 1.2 },
     } }))),
-    P.shape({ path: ROOF, channels: {
+    P.shape({ symbol: ROOF, channels: {
       y: { field: 'share', frame: on(0.36), edit: Ed.move({ mode: 'relative' }) }, size: { frame: 0.74 },
       fill: { value: '#EE7B5E' }, stroke: { value: ink.line }, strokeWidth: { value: 2 },
     } }),
@@ -351,7 +351,7 @@ export const STEPS: Step[] = [
                 edit: move() },
         } }),
         // the roof rides on the walls
-        shape({ path: ROOF, channels: {
+        shape({ symbol: ROOF, channels: {
           y: { field: "share", frame: [-0.14, 2.86],
                edit: move() },
         } }),

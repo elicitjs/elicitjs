@@ -147,7 +147,7 @@ Positional scales are shared across the interface. Two tables that encode differ
 
 <Section id="temporal" title="A temporal axis">
 
-`type: "temporal"` on a field. Dates place, drag, and invert like any continuous axis.
+`type: "temporal"` on a field. Dates place, drag, and invert like any continuous axis. A temporal column holds `Date`s: an ISO string or epoch number in `data` or `setData()` is stored as a `Date`, so `getData()` returns `Date`s.
 
 <Example
   code={beliefsOverTime}

@@ -18,7 +18,7 @@ const chart = Elicit({
     },
   },
   marks: [
-    rectX({ rx: 2, channels: {
+    rectX({ cornerRadius: 2, channels: {
       y: { field: "team", scale: { padding: 0 } },
       x: { field: "n", edit: move() },
       height: { value: 22 },

@@ -14,7 +14,6 @@ const chart = Elicit({
     // The band is a VIEW. It draws the spreads; the handles below write them.
     trendBand({
       fill: "#8A78C0",
-      handles: true,
       channels: {
         interceptSpread: { field: "aSd", edit: edit.trend.interceptSpread() },
         slopeSpread:     { field: "bSd", edit: edit.trend.slopeSpread() },
