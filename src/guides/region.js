@@ -7,7 +7,8 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 //   elicit.guides.region({ x: ["Agree", "Strongly agree"] })
 //   elicit.guides.region({ y: ({ data }) => [min(data), max(data)] })
 
-import { resolveGuideOptions, warnUnknownGuideOptions } from './shared.js';
+import { resolveGuideOptions, warnUnknownGuideOptions, placeable } from './shared.js';
+import { isBand, bandStartOf, bandwidthOf } from '../core/scales.js';
 
 /**
  * @param {{ x?: any, y?: any, fill?: any, opacity?: any, stroke?: any, label?: any }} [options]
@@ -28,7 +29,8 @@ export function region(options = {}) {
                 x, y, fill = rt.fill || '#64748b', opacity = rt.opacity ?? 0.1,
                 stroke, label,
             } = resolveGuideOptions(options, ctx);
-            const labelFill = ctx.theme?.guide?.rule?.labelFill || ctx.theme?.label || '#374151';
+            // The label ink: the axis labels', so it follows a dark theme.
+            const labelFill = ctx.theme?.guide?.rule?.labelFill || ctx.theme?.axis?.labelFill || '#374151';
             const fontSize = ctx.theme?.guide?.rule?.fontSize || 11;
 
             /** @type {import('../types').FeatureNode[]} */
@@ -49,17 +51,30 @@ export function region(options = {}) {
                 }
             };
 
-            if (Array.isArray(y) && scales.y) {
-                const a = scales.y.encode(y[0]);
-                const b = scales.y.encode(y[1]);
-                band(0, Math.min(a, b), width, Math.abs(b - a));
-            }
+            /**
+             * A [lo, hi] pair's pixel span, or null when an end has no position.
+             * On a band scale it runs from the first band's start to the last
+             * band's end, so the named categories are covered whole.
+             * @param {'x' | 'y'} axis @param {any} scale @param {any[]} pair
+             * @returns {[number, number] | null}
+             */
+            const span = (axis, scale, pair) => {
+                if (!placeable('region', axis, scale, pair[0]) || !placeable('region', axis, scale, pair[1])) return null;
+                if (isBand(scale)) {
+                    const a = bandStartOf(scale, pair[0]);
+                    const b = bandStartOf(scale, pair[1]);
+                    return [Math.min(a, b), Math.max(a, b) + bandwidthOf(scale, 0)];
+                }
+                const a = scale.encode(pair[0]);
+                const b = scale.encode(pair[1]);
+                return [Math.min(a, b), Math.max(a, b)];
+            };
 
-            if (Array.isArray(x) && scales.x) {
-                const a = scales.x.encode(x[0]);
-                const b = scales.x.encode(x[1]);
-                band(Math.min(a, b), 0, Math.abs(b - a), height);
-            }
+            const ys = Array.isArray(y) && scales.y ? span('y', scales.y, y) : null;
+            if (ys) band(0, ys[0], width, ys[1] - ys[0]);
+
+            const xs = Array.isArray(x) && scales.x ? span('x', scales.x, x) : null;
+            if (xs) band(xs[0], 0, xs[1] - xs[0], height);
 
             return nodes;
         }

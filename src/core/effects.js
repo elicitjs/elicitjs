@@ -14,7 +14,7 @@ import { warn } from './dev.js';
 //
 // Every state takes the same vocabulary; `false` disables it:
 //   { filter, opacity, fill, stroke, strokeWidth, cursor,
-//     outline: { color, darken, width, pad, dash, opacity },
+//     outline: { color, darken, width, padding, dash, opacity },
 //     others: { filter, opacity, fill, stroke, strokeWidth },
 //     neighbours }
 //
@@ -35,16 +35,16 @@ export const DEFAULT_EFFECTS = {
     // Pre-press: an outline on the mark's edge in a darker shade of its own colour,
     // lighter and thinner than `selected`.
     hovered: {
-        outline: { color: 'auto', darken: 0.6, width: 3, pad: 0, dash: null, opacity: 1 },
+        outline: { color: 'auto', darken: 0.6, width: 3, padding: 0, dash: null, opacity: 1 },
     },
     // Committed selection: the same trace, a deeper shade and thicker.
     selected: {
-        outline: { color: 'auto', darken: 1.5, width: 3.5, pad: 0, dash: null, opacity: 1 },
+        outline: { color: 'auto', darken: 1.5, width: 3.5, padding: 0, dash: null, opacity: 1 },
     },
     // Where the dragged thing would land if released now (a container about to
     // take a node).
     target: {
-        outline: { color: '#2563eb', width: 2.5, pad: 3, dash: null, opacity: 0.9 },
+        outline: { color: '#2563eb', width: 2.5, padding: 3, dash: null, opacity: 0.9 },
     },
     // Mid-drag. An element effect, so it survives the re-render each drag tick.
     grabbed: { filter: 'brightness(0.82)' },
@@ -105,6 +105,9 @@ export function resolveEffects(user = {}, base = DEFAULT_EFFECTS) {
         const s = out[state];
         if (state !== 'hovered' && s.link != null) {
             warn(`effects:link:${state}`, `effects.${state}.link: only "hovered" takes "link"; ignored. The selection is always shared by the charts of a dataset.`);
+        }
+        if (s.outline && s.outline.pad !== undefined) {
+            warn(`effects:outline:pad:${state}`, `effects.${state}.outline.pad: the outline's gap is \`padding\`; \`pad\` is ignored.`);
         }
         if (s.others && s.others.outline) {
             warn(`effects:others:outline:${state}`, `effects.${state}.others.outline: "others" restyles the other rows (opacity, filter, fill, stroke, strokeWidth) and draws no outline; ignored.`);
@@ -263,7 +266,7 @@ export function outlineNodes(mark, state) {
         );
     }
     const { width, dash, opacity } = state.outline;
-    const pad = state.outline.pad || 0;
+    const pad = state.outline.padding || 0;
     // A stroked-only node is re-stroked wider than itself so the trace engulfs the
     // stroke; a filled shape takes the plain width on its edge.
     const strokeOnly = !readColor(mark.fill) && mark.type !== 'text';
@@ -340,7 +343,7 @@ export function outlineNodes(mark, state) {
     return [];
 }
 
-// Space between a label's glyphs and its outline box, px, before `pad`.
+// Space between a label's glyphs and its outline box, px, before `padding`.
 const TEXT_OUTLINE_GAP = 2;
 
 /**

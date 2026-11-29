@@ -1,7 +1,7 @@
 // @ts-check
 import { baselineOf } from '../core/scales.js';
 import { claimEdge } from '../edit/shared.js';
-import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handlesAreAffordance, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, hasAnyEdit, inkOf, missingValue } from './mark.js';
+import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue, hasSpan, spanEnds } from './mark.js';
 import { areaGenerator } from '../core/curves.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 
@@ -13,6 +13,7 @@ import { MARK_OPTIONS } from '../vocabulary.js';
 //   areaX  — value on x (fill across to the x baseline)
 //
 // A span (y1/y2 or x1/x2) fills between two fields instead: an uncertainty band.
+// With one end given, the other is the baseline.
 // Handles sit on both edges. Pair with ordering({ fields: ['lo','hi'] }) to keep
 // the band from turning inside out.
 //
@@ -62,8 +63,8 @@ export function area(options = {}) {
 
     const { xKey, yKey } = positionalKeys(declaredChannels);
     const seriesField = seriesFieldOf(declaredChannels);
-    const hasXSpan = !!(declaredChannels.x1 && declaredChannels.x2);
-    const hasYSpan = !!(declaredChannels.y1 && declaredChannels.y2);
+    const hasXSpan = hasSpan(declaredChannels, 'x');
+    const hasYSpan = hasSpan(declaredChannels, 'y');
     const spanPair = hasYSpan ? ['y1', 'y2'] : hasXSpan ? ['x1', 'x2'] : null;
     const { channels, edits } = claimSpanEdges(spanPair, declaredChannels, rawEdits);
 
@@ -92,8 +93,7 @@ export function area(options = {}) {
         build(currentData, scales, width, height) {
             // Decided at build time: a composite merges edits into a part after the factory runs.
             const editsNow = { edits: this && this.edits, channels: (this && this.channels) || channels };
-            const handles = handlesOpt !== undefined ? handlesOpt : hasAnyEdit(editsNow);
-            const rowHandle = handlesAreAffordance(handlesOpt, editsNow);
+            const { handles, rowHandle } = handleRule(handlesOpt, editsNow);
             const { x: xScale, y: yScale } = scales;
             // A y1/y2 pair is the value (the band's edges), so extent: 'value'.
             const valueAxis = resolveValueAxis(channels, scales, { orientation: opts.orientation, extent: 'value' });
@@ -101,13 +101,20 @@ export function area(options = {}) {
 
             /** @type {Map<any, { d: any, i: number }[]>} */
             const groups = new Map();
+            // Each series' tag: its first raw value, as `line` tags its nodes.
+            /** @type {Map<any, any>} */
+            const tags = new Map();
             // Skip rows with no domain value rather than break the band there.
             const alongAxis = valueAxis === 'y' ? 'x' : 'y';
             currentData.forEach((d, i) => {
                 if (missingValue(channels, alongAxis, d)) return;
                 const key = seriesField != null ? seriesKeyOf(d[seriesField]) : SINGLE;
                 let bucket = groups.get(key);
-                if (!bucket) { bucket = []; groups.set(key, bucket); }
+                if (!bucket) {
+                    bucket = [];
+                    groups.set(key, bucket);
+                    tags.set(key, seriesField != null ? d[seriesField] : undefined);
+                }
                 bucket.push({ d, i });
             });
 
@@ -121,7 +128,8 @@ export function area(options = {}) {
             const xBase = baselineOf(xScale, 0);
 
             const domainAxis = valueAxis === 'y' ? 'x' : 'y';
-            for (const [series, rows] of groups) {
+            for (const [key, rows] of groups) {
+                const series = tags.get(key);
                 const groupRows = rows || [];
                 // Order by domain-axis pixel position, as `line` does (orderSeries).
                 const placed = groupRows.map(({ d, i }) => ({
@@ -145,26 +153,21 @@ export function area(options = {}) {
                 // value gives a null edge, which breaks the band (core/curves.js `defined`).
                 /** @type {any[]} */
                 let samples;
+                /** @param {any} d @param {number} i @returns {[any, any]} the near and far edge */
+                const edges = (d, i) => (spanMode
+                    ? spanEnds(scales, channels, valueAxis, d, i, currentData,
+                        { base: valueAxis === 'y' ? yBase : xBase, missing: null })
+                    : [valueAxis === 'y' ? yBase : xBase, encodeChannel(scales, channels, valueAxis, d, null, i, currentData)]);
                 if (valueAxis === 'y') {
-                    samples = sorted.map(({ d, i, cx }) => ({
-                        x: cx,
-                        y1: spanMode
-                            ? encodeChannel(scales, channels, 'y2', d, null, i, currentData)
-                            : encodeChannel(scales, channels, 'y', d, null, i, currentData),
-                        y0: spanMode
-                            ? encodeChannel(scales, channels, 'y1', d, null, i, currentData)
-                            : yBase,
-                    }));
+                    samples = sorted.map(({ d, i, cx }) => {
+                        const [y0, y1] = edges(d, i);
+                        return { x: cx, y1, y0 };
+                    });
                 } else {
-                    samples = sorted.map(({ d, i, cy }) => ({
-                        y: cy,
-                        x1: spanMode
-                            ? encodeChannel(scales, channels, 'x2', d, null, i, currentData)
-                            : encodeChannel(scales, channels, 'x', d, null, i, currentData),
-                        x0: spanMode
-                            ? encodeChannel(scales, channels, 'x1', d, null, i, currentData)
-                            : xBase,
-                    }));
+                    samples = sorted.map(({ d, i, cy }) => {
+                        const [x0, x1] = edges(d, i);
+                        return { y: cy, x1, x0 };
+                    });
                 }
                 // d3.area draws both edges so the curve runs the same way on each.
                 // `points` is the outline polygon the pick layer measures.
@@ -194,7 +197,7 @@ export function area(options = {}) {
                         curve: seriesCurve,
                         ...style,
                         strokeWidth: style.strokeWidth != null ? style.strokeWidth : 1,
-                        series: series === SINGLE ? undefined : series,
+                        series,
                         pointerEvents: 'none'
                     });
                 }
@@ -225,7 +228,7 @@ export function area(options = {}) {
                                 data: d,
                                 index: i,
                                 channel: ch,
-                                series: series === SINGLE ? undefined : series,
+                                series,
                                 rowHandle, // dropped where no live edit reaches the row
                             });
                         }

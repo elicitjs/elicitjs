@@ -30,7 +30,10 @@ function cursorOf(node) {
  */
 export function bindPointerEvents(surface, getCtx) {
     /** @type {any} */
-    let gesture = null;      // { mode, node?, sx, sy, dragging, moved, pointerType }
+    let gesture = null;      // { mode, node?, sx, sy, dragging, moved, pointerType, pointerId }
+    // While a gesture is open it belongs to one pointer; a second finger is ignored.
+    /** @param {any} e */
+    const foreign = (e) => !!gesture && e.pointerId !== gesture.pointerId;
     // A finger's reach in scene px, from the last press (0 for a mouse). The click
     // and dblclick that trail a tap carry it too.
     let reach = 0;
@@ -163,21 +166,22 @@ export function bindPointerEvents(surface, getCtx) {
     on('pointerdown', (e) => {
         // Only the primary button starts a gesture; a right-press is the page's.
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (foreign(e)) return;
         const ctx = getCtx();
         const [x, y] = toInner(e);
         reach = reachOf(e);
         // A finger has no hover, so a press shows what pointer guides read.
         if (ctx.tracksPointer) track(e, x, y);
-        const pointerType = e.pointerType;
+        const { pointerType, pointerId } = e;
 
         if (ctx.planeOnTop) {
             // Plane modes: the driver picks its own target from the coordinates.
-            gesture = { mode: 'plane', sx: x, sy: y, dragging: false, pointerType };
+            gesture = { mode: 'plane', sx: x, sy: y, dragging: false, pointerType, pointerId };
         } else {
             const node = pick(ctx, x, y, false, reach);
             if (node) {
                 // dragstart on press, so the undo transaction brackets the whole stroke.
-                gesture = { mode: 'direct', node, sx: x, sy: y, moved: false, pointerType };
+                gesture = { mode: 'direct', node, sx: x, sy: y, moved: false, pointerType, pointerId };
                 ctx.onEvent({ type: 'dragstart', x, y, node, rawEvent: e });
             } else {
                 // Empty space: let the native click fire a plane click.
@@ -195,13 +199,15 @@ export function bindPointerEvents(surface, getCtx) {
     });
 
     on('pointermove', (e) => {
+        if (foreign(e)) return;
         const ctx = getCtx();
         const [x, y] = toInner(e);
         at = { x, y };
         if (ctx.tracksPointer) track(e, x, y);
 
-        // No button held with a gesture open: the release was lost, so end the gesture.
-        if (gesture && e.pointerType === 'mouse' && e.buttons === 0) { endGesture(e, x, y); return; }
+        // No button held with a gesture open: the release was lost, so end the
+        // gesture as abandoned (never a click).
+        if (gesture && e.pointerType === 'mouse' && e.buttons === 0) { endGesture(e, x, y, false); return; }
 
         if (!gesture) {
             if (ctx.planeOnTop) {
@@ -236,17 +242,20 @@ export function bindPointerEvents(surface, getCtx) {
     });
 
     on('pointerup', (e) => {
+        if (foreign(e)) return;
         const [x, y] = toInner(e);
         endGesture(e, x, y);
     });
 
     // A cancelled pointer never delivers pointerup; end the stroke.
     on('pointercancel', (e) => {
+        if (foreign(e)) return;
         const [x, y] = toInner(e);
         endGesture(e, x, y, false);
     });
 
     on('pointerleave', (e) => {
+        if (foreign(e)) return;
         unwatchModifiers();
         const ctx = getCtx();
         if (ctx.tracksPointer) { track.cancel(); ctx.onEvent({ type: 'pointerleave', rawEvent: e }); }

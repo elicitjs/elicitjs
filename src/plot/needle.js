@@ -13,10 +13,12 @@
 //   })
 //
 // The pivot defaults to the plot centre; x/y channels place it. `length` (or the
-// `size` channel) sets the length. `handles: false` emits no hub.
+// `size` channel) sets the length. The hub is the needle's ink and always draws;
+// `handles` only sets its paint: handle paint (default, `true`) or the needle's own
+// ink (`false`, `'hit'`). It is never stamped `rowHandle`.
 // arc/orient/start/end and an `angle` channel do nothing here and warn.
 
-import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, markCommon, missingValue } from './mark.js';
+import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { needleTriangle, polarToXY } from './polar.js';
@@ -76,7 +78,7 @@ export function needle(options = {}) {
     const {
         channels = {},
         length: lengthOpt,
-        // The hub is the handle.
+        // The hub's paint: handle paint unless false / 'hit'.
         handles = true,
         handleSize,
         handleColor,
@@ -107,6 +109,7 @@ export function needle(options = {}) {
         build: (currentData, scales, width, height) => {
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
+            const asHandle = handles !== false && handles !== 'hit';
             const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor });
 
             currentData.forEach((/** @type {any} */ d, /** @type {number} */ i) => {
@@ -134,23 +137,21 @@ export function needle(options = {}) {
                     cx, cy,
                     data: d,
                     index: i,
-                    cursor: handleStyle.grabbable ? 'grab' : undefined,
+                    cursor: asHandle ? 'grab' : undefined,
                 });
 
-                // The hub: none for `handles: false`; invisible for 'hit'.
-                if (handleStyle.grabbable) {
-                    nodes.push({
-                        type: 'circle',
-                        cx, cy,
-                        r: handleStyle.size,
-                        fill: handleStyle.fill,
-                        stroke: handleStyle.stroke,
-                        strokeWidth: handleStyle.strokeWidth,
-                        data: d,
-                        index: i,
-                        cursor: 'grab',
-                    });
-                }
+                // The hub is ink: it always draws, in handle paint or the needle's own.
+                nodes.push({
+                    type: 'circle',
+                    cx, cy,
+                    r: handleStyle.size,
+                    ...(asHandle
+                        ? handlePaint(handleStyle)
+                        : { fill: style.fill, stroke: style.stroke, strokeWidth: style.strokeWidth }),
+                    data: d,
+                    index: i,
+                    ...(asHandle ? { cursor: 'grab' } : {}),
+                });
             });
 
             return nodes;

@@ -385,11 +385,13 @@ export function reverse(options = {}) {
                 );
                 return undefined;
             }
+            const d = ctx.datum;
+            // The reversed link must not double one already there (the table's `multi`).
+            if (linked(ctx, fields, d[fields.target], d[fields.source], ctx.index ?? null)) return undefined;
             // Each end keeps its node's port: the side and offset columns swap
             // with the ends. An end with no column of its own gives the other a null.
             const channels = /** @type {any} */ (ctx.markChannels || {});
             const offset = (/** @type {string} */ ch) => (channels[ch] && channels[ch].field != null ? channels[ch].field : null);
-            const d = ctx.datum;
             /** @param {string | null} a @param {string | null} b */
             const swapped = (a, b) => ({
                 ...(a ? { [a]: b ? d[b] : null } : {}),

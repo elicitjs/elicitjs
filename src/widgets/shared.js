@@ -8,16 +8,26 @@
 //   Elicit(likert({ question, options, theme: 'survey' }))
 
 import { resolveTheme } from '../core/theme.js';
+import { warn } from '../core/dev.js';
+import { WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { designOf } from './designs.js';
 
 /**
- * Resolve a widget's theme the way the engine resolves `spec.theme`: DEFAULT_THEME,
- * then the setTheme() base, then the widget's `theme` option.
- * @param {import('../types').ThemeSpec | undefined} [theme]
- * @returns {import('../types').Theme}
+ * Warn about an option a widget does not read.
+ * @param {string} widget
+ * @param {any} opts
  */
-export function widgetTheme(theme) {
-    return resolveTheme(theme);
+export function warnUnknownWidgetOptions(widget, opts) {
+    if (!opts || typeof opts !== 'object') return;
+    const known = [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])];
+    for (const key of Object.keys(opts)) {
+        if (known.includes(key)) continue;
+        warn(
+            `widgetopt:${widget}:${key}`,
+            `widgets.${widget}({ ${key}: … }) is not an option this widget reads, so it is ignored. ` +
+            `${widget} options are: ${[...known].sort().join(', ')}.`,
+        );
+    }
 }
 
 /**

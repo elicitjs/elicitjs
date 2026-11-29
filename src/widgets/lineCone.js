@@ -13,7 +13,7 @@ import { composite, trend, trendBand } from '../plot/index.js';
 import { trend as editTrend } from '../edit/index.js';
 import { clamp } from '../constraints/index.js';
 import { quadrants, prompt } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 
 // Minimum margins for the prompt and axis labels; the square plot fits inside the rest.
 const MIN_MARGINS = { top: 56, right: 92, bottom: 52, left: 92 };
@@ -42,18 +42,16 @@ function squareMargins(width, height) {
 /**
  * `lineCone` owns its own two stages (slope, then spread), so it takes no `stage`
  * option; every other WidgetOptions field applies.
- * @param {Omit<import('../types').WidgetOptions, 'stage'> & { x?: string, y?: string,
- *   r?: number, spread?: number, samples?: number, seed?: number,
- *   render?: 'region' | 'gradient' | 'samples' }} [opts]
+ * @param {import('../types').LineConeOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function lineCone(opts = {}) {
+    warnUnknownWidgetOptions('lineCone', opts);
     const {
         question,
         x = 'x',
         y = 'y',
-        r = 0,
-        spread = 0,
+        value = {},
         samples = 60,
         seed = 7,
         render = 'samples',
@@ -62,6 +60,7 @@ export function lineCone(opts = {}) {
         height = 400,
         theme
     } = opts;
+    const { r = 0, spread = 0 } = value;
     const look = widgetLook(theme);
 
     return {

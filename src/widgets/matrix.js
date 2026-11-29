@@ -5,14 +5,15 @@
 import { toggle } from '../edit/index.js';
 import { unique } from '../constraints/index.js';
 import { cellGrid, prompt } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 import { answerMark } from './parts.js';
 
 /**
- * @param {import('../types').WidgetOptions & { questions?: any[], options?: any[], value?: any[] }} [opts]
+ * @param {import('../types').MatrixOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function matrix(opts = {}) {
+    warnUnknownWidgetOptions('matrix', opts);
     const {
         question,
         questions = [],
@@ -49,7 +50,7 @@ export function matrix(opts = {}) {
         onChange,
         axes: false,
         // A design whose answer fills the cell draws its cells edge to edge.
-        guides: [prompt(question || '', { y: -38 }), cellGrid(design.tiles ? { pad: 0 } : {})],
+        guides: [prompt(question || '', { y: -38 }), cellGrid(design.tiles ? { padding: 0 } : {})],
         marks: [
             answerMark({
                 id: 'matrix', t, design, layout: 'cell', control: 'radio',

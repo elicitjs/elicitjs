@@ -11,7 +11,7 @@ import { ELEMENT_OPTIONS } from '../vocabulary.js';
 
 import * as d3 from 'd3';
 import { themeOf } from '../core/theme.js';
-import { tickData } from './axis.js';
+import { tickData, tickFormatter } from './axis.js';
 import { warnUnknownElementOptions, resolveHandles, elementEdits } from './mark.js';
 import { warn } from '../core/dev.js';
 import { scaleFor } from '../core/scales.js';
@@ -136,7 +136,7 @@ export function legend(options = {}) {
         channel = 'fill',
         anchor = 'right',
         // Default: vertical on the sides, horizontal top/bottom.
-        orient: orientOpt,
+        orientation: orientationOpt,
         // Swatch geometry; unset, the theme's `guide.legend` tokens (14 / 6).
         swatchSize: swatchSizeOpt,
         gap: gapOpt,
@@ -162,8 +162,8 @@ export function legend(options = {}) {
         id,
     } = options;
 
-    const orient = orientOpt || (anchor === 'left' || anchor === 'right' ? 'vertical' : 'horizontal');
-    const vertical = orient === 'vertical';
+    const orientation = orientationOpt || (anchor === 'left' || anchor === 'right' ? 'vertical' : 'horizontal');
+    const vertical = orientation === 'vertical';
     const edits = elementEdits(options, channel);
     const editable = edits.length > 0;
     // A domain edit (edit.scale.categories) adds a typable swatch, "×" and "+". Kept
@@ -176,7 +176,8 @@ export function legend(options = {}) {
 
     // Filled by core/legends.js each render: `offset` from the plot edge to the
     // legend's near edge, `size` its extent across the side.
-    const place = { offset: 0, size: 0 };
+    // `wrap` is the plot width a horizontal legend was measured to wrap at.
+    const place = { offset: 0, size: 0, wrap: 0 };
 
     /** Swatch geometry and title weight: option > theme legend token > default.
      *  @param {any} thm */
@@ -206,10 +207,9 @@ export function legend(options = {}) {
             // Ticks from a linear proxy over [lo, hi]; a colour ramp has no ticks of its own.
             const dom = scale.domain();
             const lin = d3.scaleLinear().domain([Math.min(...dom.map(numOf)), Math.max(...dom.map(numOf))]);
-            values = lin.ticks(ticks);
-            format = typeof tickFormat === 'string' ? d3.format(tickFormat)
-                : typeof tickFormat === 'function' ? tickFormat
-                    : lin.tickFormat(ticks);
+            // An array for `ticks` lists the values, as on an axis.
+            values = Array.isArray(ticks) ? ticks.map(numOf) : lin.ticks(ticks);
+            format = tickFormatter(scale, tickFormat) || lin.tickFormat(Array.isArray(ticks) ? ticks.length : ticks);
         } else {
             values = scale.domain();
             format = tickFormat ? tickData(scale, { tickFormat }).format : (/** @type {any} */ v) => `${v}`;
@@ -225,7 +225,7 @@ export function legend(options = {}) {
         views: 'scale',
         channel,
         anchor,
-        orient,
+        orientation,
         layer: 'background',
         // `field` is read by resolveChannels ahead of `scale.fields[0]`.
         edits,
@@ -326,7 +326,9 @@ export function legend(options = {}) {
             const handleSize = handleStyle.size;
             const handleStroke = handleStyle.stroke;
             const { form, values, format, labelW, fontSize } = readScale(scale, thm);
-            const across = place.size || (this.measure(scales) || { width: 0, height: 0 })[vertical ? 'width' : 'height'];
+            // A side band is as wide as the legend; a top or bottom band as tall.
+            const onSide = anchor === 'left' || anchor === 'right';
+            const across = place.size || (this.measure(scales) || { width: 0, height: 0 })[onSide ? 'width' : 'height'];
 
             // Top-left of the content box, in the reserved band outside the plot.
             let cx0 = 0, cy0 = 0;
@@ -391,7 +393,7 @@ export function legend(options = {}) {
                     ...shared, rampLength, rampThickness, handleColor, handleSize, handleStroke,
                 });
             } else {
-                buildSwatches(nodes, { ...shared, domain, swatchSize: swatchBox(channel, scale, domain, swatchSize), gap, labelW, plotWidth: width });
+                buildSwatches(nodes, { ...shared, domain, swatchSize: swatchBox(channel, scale, domain, swatchSize), gap, labelW, plotWidth: place.wrap || width });
             }
             return nodes;
         },
@@ -555,7 +557,8 @@ function swatchNode({ channel, x, y, size, encoded, stroke, ink, interactive, ra
         }
         return {
             type: 'text', x: x + size / 2, y: y + size / 2, text: String(encoded),
-            fontSize: size, textAnchor: 'middle', dominantBaseline: 'central', ...base,
+            // The legend ink, so a glyph follows the theme like its label.
+            fill: ink, fontSize: size, textAnchor: 'middle', dominantBaseline: 'central', ...base,
         };
     }
     if (channel === 'size') {
@@ -767,8 +770,23 @@ function buildRamp(nodes, o) {
     }
 }
 
-/** @param {any} [options] @returns {import('../types').Mark} */
-export const legendColor = (options = {}) => legend({ ...options, channel: options.channel || 'fill' });
+/**
+ * A colour legend: `channel` is `'fill'` (default) or `'stroke'`. Any other warns
+ * and draws `fill`.
+ * @param {any} [options] @returns {import('../types').Mark}
+ */
+export const legendColor = (options = {}) => {
+    let channel = options.channel ?? 'fill';
+    if (channel !== 'fill' && channel !== 'stroke') {
+        warn(
+            `legendColor:channel:${channel}`,
+            `legendColor({ channel: "${channel}" }): a colour legend draws "fill" or "stroke", ` +
+            `so it draws "fill". For another channel use legend({ channel: "${channel}" }).`
+        );
+        channel = 'fill';
+    }
+    return legend({ ...options, channel });
+};
 /** @param {any} [options] @returns {import('../types').Mark} */
 export const legendSize = (options = {}) => legend({ ...options, channel: 'size' });
 /** @param {any} [options] @returns {import('../types').Mark} */

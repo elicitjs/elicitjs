@@ -182,7 +182,7 @@ export const DEFAULT_THEME = {
     },
 
     // Sparse per-mark overrides keyed by mark name (`marks: { bar: { fill: 'crimson' } }`).
-    // A few marks read geometry here too: `bar.rx`, `rect.rx`, `point.size`.
+    // A few marks read geometry here too: `bar.cornerRadius`, `rect.cornerRadius`, `point.size`.
     marks: {}
 };
 

@@ -2,7 +2,7 @@
 // shared.js — the kit every edit factory builds on: the descriptor normalizer
 // (makeEdit) plus datum, series and inversion helpers.
 
-import { visualForChannel, axisOf, screenAxisOf } from '../core/encoding.js';
+import { visualForChannel, pointerForChannel, axisOf, screenAxisOf } from '../core/encoding.js';
 import { rangeExtent } from '../core/scales.js';
 import { schemaDefaults } from '../core/schema.js';
 import { warn } from '../core/dev.js';
@@ -305,6 +305,35 @@ export function markCenter(node) {
     return null;
 }
 
+/**
+ * Are two cell values the same? A Date by its time, an array or object by its
+ * contents.
+ * @param {any} a
+ * @param {any} b
+ * @returns {boolean}
+ */
+export function sameValue(a, b) {
+    if (Object.is(a, b)) return true;
+    if (a instanceof Date || b instanceof Date) {
+        return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+    }
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return false;
+    return keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+}
+
+/**
+ * Do two tables hold the same rows, in the same order?
+ * @param {any[]} a
+ * @param {any[]} b
+ * @returns {boolean}
+ */
+export function sameRows(a, b) {
+    return a === b || (a.length === b.length && a.every((d, i) => sameValue(d, b[i])));
+}
+
 // One keyboard step on a continuous axis, as a fraction of its pixel range.
 const NUDGE_FRACTION = 0.01;
 const NUDGE_FRACTION_COARSE = 0.1;
@@ -338,6 +367,32 @@ export function nudgeTarget(scale, at, dir, coarse = false) {
     const [lo, hi] = rangeExtent(scale);
     const step = (hi - lo) * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
     return Math.max(lo, Math.min(hi, at + dir * step));
+}
+
+/**
+ * How far one keyboard step moves the pointer along an axis, for an edit that
+ * reads the pointer's travel (a relative drag, a slide's track). The next
+ * category on a discrete axis; else a fraction of the axis, not clamped to it,
+ * since the pointer may leave the plot. `extent` is the axis length in px, used
+ * when the axis has no scale.
+ * @param {any} scale the axis scale (may be null / non-invertible)
+ * @param {number} at current pixel position on that axis
+ * @param {-1 | 0 | 1} dir step direction in pixel space
+ * @param {boolean} coarse a bigger step (Shift)
+ * @param {number} extent the axis length in px
+ * @returns {number} the signed travel in px
+ */
+export function nudgeTravel(scale, at, dir, coarse, extent) {
+    if (!dir) return 0;
+    if (scale && scale.invertible && (scale.kind === 'band' || scale.kind === 'point')) {
+        return nudgeTarget(scale, at, dir, coarse) - at;
+    }
+    let length = extent;
+    if (scale && scale.invertible) {
+        const [lo, hi] = rangeExtent(scale);
+        length = hi - lo;
+    }
+    return dir * length * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
 }
 
 // A domain position as a number (a Date as its timestamp).
@@ -407,6 +462,79 @@ export function invertChannel(ch, pointer, center = null) {
     const visual = visualForChannel(ch.name, pointer, center);
     if (visual === undefined) return undefined;
     return ch.scale.invertValue(visual);
+}
+
+/**
+ * The pointer at which an edit's channels read `value`: each value encoded
+ * through its channel's scale and placed where the edit would invert it. The
+ * inverse of `invertChannel`, for external control and the keyboard.
+ *
+ * `value` is a scalar, or a `{ channel | field: v }` map for several channels.
+ * An axis no channel covers keeps `at.x` / `at.y`. `encoded` is false when no
+ * channel could carry a value; `bad` names a channel whose scale has no pixel
+ * for its value.
+ * @param {import('../types').ResolvedChannel[]} channels the edit's resolved channels
+ * @param {any} value
+ * @param {{ x: number, y: number, center: { cx: number, cy: number } | null, datum?: any }} at
+ *   the pointer to start from, the mark's centre (a radial channel's pivot) and
+ *   the row (a paired channel's other value)
+ * @returns {{ x: number, y: number, encoded: boolean, bad: { channel: any, value: any } | null }}
+ */
+export function pointerForValue(channels, value, at) {
+    const { center, datum } = at;
+    let { x, y } = at;
+    let encoded = false;
+    /** @type {{ channel: any, value: any } | null} */
+    let bad = null;
+    const valueFor = (/** @type {any} */ ch) => {
+        if (value != null && typeof value === 'object' && !(value instanceof Date)) {
+            if (ch.name in value) return value[ch.name];
+            if (ch.field != null && ch.field in value) return value[ch.field];
+            return undefined;
+        }
+        return value; // scalar applies to the sole channel
+    };
+    // A paired axis (lon, lat) has no pixel alone: gather both values, taking
+    // one the caller left out from the row, and place them together below.
+    /** @type {Record<string, { scale: any, value: any, given: boolean }>} */
+    const paired = {};
+    for (const ch of channels) {
+        const scale = /** @type {any} */ (ch.scale);
+        if (!scale || !scale.invertible) continue;
+        const v = valueFor(ch);
+        if (scale.paired) {
+            const axis = /** @type {string} */ (axisOf(ch.name));
+            if (!paired[axis] || v !== undefined) {
+                paired[axis] = { scale, value: v !== undefined ? v : (datum ? datum[ch.field] : undefined), given: v !== undefined };
+            }
+            continue;
+        }
+        if (v === undefined) continue;
+        const visual = v === null ? NaN : scale.encode(v);
+        const p = pointerForChannel(ch.name, visual, center);
+        if (!p) continue;
+        if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) { bad = { channel: ch, value: v }; continue; }
+        // A positional channel sets its own coordinate; a pivot channel
+        // (radius, bearing) sets both.
+        const a = axisOf(ch.name);
+        if (a !== 'y') x = p.x;
+        if (a !== 'x') y = p.y;
+        encoded = true;
+    }
+    const sides = Object.values(paired);
+    if (sides.length === 2 && sides.some((p) => p.given)) {
+        const [a, b] = sides;
+        const pa = a.scale.encode(a.value, undefined, b.value);
+        const pb = b.scale.encode(b.value, undefined, a.value);
+        if (pa !== undefined && pb !== undefined) {
+            // Each scale answers its own screen coordinate of the pair.
+            const lonFirst = a.scale.paired === 'lat';
+            x = lonFirst ? pa : pb;
+            y = lonFirst ? pb : pa;
+            encoded = true;
+        }
+    }
+    return { x, y, encoded, bad };
 }
 
 /**

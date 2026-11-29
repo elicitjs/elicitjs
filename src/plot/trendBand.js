@@ -15,8 +15,8 @@
 //   'samples'  `samples` lines drawn from the family; `distribution` is 'normal'
 //              (bounds = `sigma` envelope) or 'uniform'.
 //
-// The band nodes are inert and painted in the background layer. `handles` defaults
-// to false (unlike `trend`); when on, the spread grips follow trend's `grip`:
+// The band nodes are inert and painted in the background layer. The spread grips
+// draw where an edit reaches the row (or as `handles` says), and follow trend's `grip`:
 //   circle at `anchor`      → channel:'interceptSpread'
 //   circle at each edge end → channel:'slopeSpread' (grip: 'end', the default)
 //   circle at `probe`       → channel:'slopeSpread' (grip: 'probe')
@@ -24,7 +24,7 @@
 // Declare a plane/probe edit on the band or the line, not both, or it runs twice
 // per gesture (see warnDuplicatePlaneEdits).
 
-import { resolveStyle, normalizeMarkOptions, markDefaults, themeOf, encodeValue, positionalKeys, resolveHandles, handlesAreAffordance, markCommon, missingValue } from './mark.js';
+import { resolveStyle, normalizeMarkOptions, markDefaults, themeOf, encodeValue, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import {
     trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, valueAt,
@@ -52,7 +52,7 @@ export function trendBand(options = {}) {
         anchor: anchorOpt,
         probe: probeOpt,
         grip = 'end',
-        handles = false,
+        handles: handlesOpt,
         handleSize,
         handleColor
     } = opts;
@@ -61,8 +61,6 @@ export function trendBand(options = {}) {
 
     const channels = trendChannels(opts.channels || {});
     const anchors = { anchor: anchorOpt, probe: probeOpt };
-    // Spread grips are row handles unless an inert band asks for them as ink.
-    const rowHandle = handlesAreAffordance(opts.handles, { edits, channels });
 
     return {
         ...markCommon(opts),
@@ -81,8 +79,10 @@ export function trendBand(options = {}) {
          * @param {number} height
          * @returns {import('../types').FeatureNode[]}
          */
-        build: (currentData, scales, width, height) => {
+        build(currentData, scales, width, height) {
             if (!scales.x || !scales.y) return [];
+            // Read at build time: a composite merges edits into a part after the factory runs.
+            const { handles, rowHandle } = handleRule(handlesOpt, { edits: (this && this.edits) || edits, channels });
             const { anchor, probe } = anchorsOf(scales, anchors);
 
             /** @type {import('../types').FeatureNode[]} */
@@ -121,6 +121,9 @@ export function trendBand(options = {}) {
                 const style = resolveStyle(scales, channels, d, bandDefaults, i, currentData);
                 const paint = style.fill || bandDefaults.fill;
                 const alpha = style.fillOpacity;
+                // `opacity` fades every form; a dash belongs to the sampled fan's lines.
+                const fade = style.opacity != null ? { opacity: style.opacity } : {};
+                const dash = style.strokeDasharray != null ? { strokeDasharray: style.strokeDasharray } : {};
                 // A zero-width band draws nothing (handles still draw).
                 const flat = params.aLo === params.aHi && params.bLo === params.bHi;
 
@@ -135,6 +138,8 @@ export function trendBand(options = {}) {
                             strokeWidth: style.strokeWidth != null ? style.strokeWidth : 1,
                             // Per line, so more samples darken the overlap.
                             strokeOpacity: style.strokeOpacity,
+                            ...dash,
+                            ...fade,
                             pointerEvents: 'none',
                             background: true
                         });
@@ -151,6 +156,7 @@ export function trendBand(options = {}) {
                             fill: paint,
                             fillOpacity: perLevel,
                             stroke: 'none',
+                            ...fade,
                             pointerEvents: 'none',
                             background: true
                         });
@@ -165,6 +171,7 @@ export function trendBand(options = {}) {
                             fill: paint,
                             fillOpacity: alpha,
                             stroke: 'none',
+                            ...fade,
                             pointerEvents: 'none',
                             background: true
                         });
@@ -181,7 +188,7 @@ export function trendBand(options = {}) {
                         type: 'circle',
                         cx, cy,
                         r: handleStyle.size,
-                        fill: handleStyle.visible ? (handleColor || paint) : 'transparent',
+                        ...handlePaint(handleStyle, handleColor || paint),
                         // anchor/probe/grip ride along for the spread edits (see plot/trend.js).
                         data: d, index: i, channel, anchor, probe, grip,
                         rowHandle, // dropped where no live edit reaches the row

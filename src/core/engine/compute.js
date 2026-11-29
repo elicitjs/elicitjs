@@ -1,5 +1,6 @@
 // @ts-check
 import { resolveChannels } from '../../edit/route.js';
+import { sameRows } from '../../edit/shared.js';
 import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.js';
 import { axisOf } from '../encoding.js';
 import { treeOf } from '../hierarchy.js';
@@ -180,8 +181,12 @@ export function createCompute(chart, deps) {
      * @param {any} event
      * @returns {boolean}
      */
-    const arbitrates = (feature, edit, event) =>
-        !edit.when || addressed(edit, event) || !!edit.when(editContext(feature, edit, event, null).ctx);
+    const arbitrates = (feature, edit, event) => {
+        if (!edit.when || addressed(edit, event)) return true;
+        // A gesture on a mark is asked about that mark's row.
+        const index = event && event.node && event.node.index != null ? event.node.index : null;
+        return !!edit.when(editContext(feature, edit, event, index).ctx);
+    };
 
     /**
      * @param {any} feature
@@ -222,6 +227,8 @@ export function createCompute(chart, deps) {
             const checked = checkRows(forTable, rows, {
                 activeIndex: own ? activeIndexOf(rows) : null,
                 field: own && resolved[0] ? resolved[0].field : undefined,
+                // Every column the edit writes; `field` is the first of them.
+                fields: own && resolved.length ? resolved.map((c) => c.field) : undefined,
                 scales: chart.scales, markChannels,
             }, own ? edit.constrain : []);
             if (!checked) return null;
@@ -268,7 +275,9 @@ export function createCompute(chart, deps) {
         }
 
         // A whole-dataset edit (create appends, remove filters) returns an array; a
-        // mark edit returns the new datum, spliced in at `index`.
+        // mark edit returns the new datum, spliced in at `index`. With no row to
+        // take it, a datum writes nothing.
+        if (!Array.isArray(result) && index == null) return null;
         const newData = Array.isArray(result)
             ? result
             : currentData.map((d, i) => (i === index ? result : d));
@@ -297,9 +306,14 @@ export function createCompute(chart, deps) {
         if (proposed.kind === 'selection') {
             return commitSelectionEdit(proposed.selection, targetTableOf(feature, edit));
         }
-        recordHistory();
-        // Replace the table the edit writes, which may not be the one its mark draws.
+        // The table the edit writes, which may not be the one its mark draws.
         const targetTable = targetTableOf(feature, edit);
+        // The rows it already holds: accepted, with nothing to undo or announce.
+        if (sameRows(proposed.rows, chart.tables[targetTable] || [])) {
+            ui.preview = null;
+            return true;
+        }
+        recordHistory();
         const settleTarget = targetTable === schemaSpec.byRole.nesting ? hierarchyNodes
             : layoutTableFor(targetTable);
         const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
@@ -314,6 +328,8 @@ export function createCompute(chart, deps) {
             }, settleTarget);
         }
         ui.preview = null;
+        // Rows may have moved under the selection.
+        commitSelectionEdit(null);
         notifyChange();
         return true;
     };
@@ -360,6 +376,8 @@ export function createCompute(chart, deps) {
         if (touchedRows) enforceRefs(schemaSpec, chart.tables);
         if (result.resize) applyResize(result.resize);
         ui.preview = null;
+        // A category removal deletes rows, which moves the ones after them.
+        if (touchedRows) commitSelectionEdit(null);
         notifyChange();
         return true;
     };

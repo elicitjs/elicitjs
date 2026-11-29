@@ -3,15 +3,17 @@
 // the one place a constraint runs.
 //
 // A constraint is a data invariant over one table's rows, checked on every commit:
-//   { type, field?, options, table?, guide?, apply(ctx) }
+//   { type, field?, options, table?, guide?, audit?, holds?, apply(ctx) }
 // `apply` returns a number (the active datum's `field`), an object (merged into
 // the active datum), an array (replacement rows), `false` (reject) or
 // `true` / `undefined` (accept). `field` omitted is the column the dispatching
-// edit writes. A bare function `(newData, oldData, ctx) => rows | boolean` also works.
+// edit writes (every column, for an edit that writes several). `table` is a table
+// name or role (default: the primary table); every factory takes it. A bare function
+// `(newData, oldData, ctx) => rows | boolean` also works.
 
 import { scaleFor } from '../core/scales.js';
 import { warn, warningsEnabled } from '../core/dev.js';
-import { CONSTRAINT_OPTIONS } from '../vocabulary.js';
+import { CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 
 /**
  * The declared data range of a field, from the scale of the channel that encodes it.
@@ -42,7 +44,7 @@ const MISTAKEN_CONSTRAINT_OPTIONS = {
   fields: 'the columns a rule is about are `field`, singular, which takes one name or an ordered list: ordering({ field: ["lo", "mean", "hi"] }).',
   lower: 'ordering takes its columns as one ordered list: ordering({ field: ["lo", "hi"] }).',
   upper: 'ordering takes its columns as one ordered list: ordering({ field: ["lo", "hi"] }).',
-  mode: 'what a constraint does when its rule is broken is `strategy` (cap | normalize | redistribute | push | block | reject | replace).',
+  mode: 'what a constraint does when its rule is broken is `strategy` (cap | normalize | redistribute | push | reject | replace).',
 };
 
 /**
@@ -54,7 +56,7 @@ const MISTAKEN_CONSTRAINT_OPTIONS = {
  */
 export function constraintOptions(type, options) {
   if (!options || !warningsEnabled()) return options;
-  const allow = CONSTRAINT_OPTIONS[type] || [];
+  const allow = [...CONSTRAINT_UNIVERSAL_OPTIONS, ...(CONSTRAINT_OPTIONS[type] || [])];
   for (const key of Object.keys(options)) {
     if (allow.includes(key)) continue;
     const fix = MISTAKEN_CONSTRAINT_OPTIONS[key];
@@ -74,7 +76,7 @@ export function constraintOptions(type, options) {
  * not a change.
  * @param {any} a @param {any} b @returns {boolean}
  */
-function sameCell(a, b) {
+export function sameCell(a, b) {
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
   }
@@ -117,7 +119,9 @@ export function changedCells(ctx) {
 /**
  * Normalize a constraint spec into the descriptor (the counterpart of `makeEdit`).
  * @param {{ type: string, field?: string | string[], options?: Record<string, any>,
- *   table?: string, guide?: (ctx: any) => any[], apply: (ctx: import('../types').ConstraintContext) => any }} spec
+ *   table?: string, guide?: (ctx: any) => any[], audit?: (ctx: import('../types').ConstraintContext) => number[],
+ *   holds?: (row: any, i: number, rows: any[]) => boolean,
+ *   apply: (ctx: import('../types').ConstraintContext) => any }} spec
  * @returns {import('../types').ConstraintSpec}
  */
 export function makeConstraint(spec) {
@@ -127,6 +131,8 @@ export function makeConstraint(spec) {
     options: spec.options || {},
     ...(spec.table != null ? { table: spec.table } : {}),
     ...(typeof spec.guide === 'function' ? { guide: spec.guide } : {}),
+    ...(typeof spec.audit === 'function' ? { audit: spec.audit } : {}),
+    ...(typeof spec.holds === 'function' ? { holds: spec.holds } : {}),
     apply: spec.apply,
   };
 }
@@ -137,7 +143,8 @@ export function makeConstraint(spec) {
  * the active datum, field, domain and result handling are done for you.
  * @param {(ctx: import('../types').ConstraintContext) => any} reducer
  * @param {{ type?: string, field?: string | string[], options?: Record<string, any>,
- *   table?: string, guide?: (ctx: any) => any[] }} [meta]
+ *   table?: string, guide?: (ctx: any) => any[], audit?: (ctx: import('../types').ConstraintContext) => number[],
+ *   holds?: (row: any, i: number, rows: any[]) => boolean }} [meta]
  * @returns {import('../types').ConstraintSpec}
  */
 export function defineConstraint(reducer, meta = {}) {
@@ -151,7 +158,7 @@ export function defineConstraint(reducer, meta = {}) {
  * @param {import('../types').Constraint} constraint
  * @param {any[]} newData
  * @param {any[]} oldData
- * @param {any} context the engine's { activeIndex, scales, markChannels, tables, table, field }
+ * @param {any} context the engine's { activeIndex, scales, markChannels, tables, table, field, fields }
  * @returns {any[] | boolean | undefined}
  */
 export function applyConstraint(constraint, newData, oldData, context) {
@@ -159,13 +166,18 @@ export function applyConstraint(constraint, newData, oldData, context) {
   const c = constraint;
   context = context || {};
   const own = Array.isArray(c.field) ? c.field[0] : c.field;
-  const field = own != null ? own : context.field;
+  // With no `field` of its own, the rule covers every column the edit writes
+  // (`context.fields`); `field` stays the first of them.
+  const written = Array.isArray(context.fields) && context.fields.length
+    ? context.fields.filter((/** @type {any} */ f) => f != null)
+    : (context.field != null ? [context.field] : []);
+  const field = own != null ? own : (context.field != null ? context.field : written[0]);
 
   const activeIndex = context.activeIndex != null ? context.activeIndex : null;
   const hasActive = activeIndex != null && activeIndex >= 0 && activeIndex < newData.length;
   const active = hasActive ? newData[activeIndex] : undefined;
 
-  const fields = Array.isArray(c.field) ? c.field : (field != null ? [field] : []);
+  const fields = Array.isArray(c.field) ? c.field : (own != null ? [own] : written);
   /** @type {Record<string, number[] | undefined>} */
   const domains = {};
   // A column's range: the scale's when the dispatching mark encodes it, else the
@@ -190,6 +202,7 @@ export function applyConstraint(constraint, newData, oldData, context) {
     schema: context.schema,
     schemaSpec: context.schemaSpec,
     locked: context.locked || null,
+    isContext: context.isContext || null,
   };
 
   const result = c.apply(ctx);

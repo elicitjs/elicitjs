@@ -6,14 +6,15 @@
 import { rank } from '../edit/index.js';
 import { measureBlock } from '../core/measure.js';
 import { prompt, rankSlots } from './theme.js';
-import { widgetLook, tileLayout } from './shared.js';
+import { widgetLook, tileLayout, warnUnknownWidgetOptions } from './shared.js';
 import { card } from './parts.js';
 
 /**
- * @param {import('../types').WidgetOptions & { items?: string[] }} [opts]
+ * @param {import('../types').RankingOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function ranking(opts = {}) {
+    warnUnknownWidgetOptions('ranking', opts);
     const {
         question = 'Rank these items',
         items = ['A', 'B', 'C', 'D'],

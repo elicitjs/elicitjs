@@ -3,10 +3,10 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, claimPick, invertAlongTrack } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, claimPick, invertAlongTrack, seriesKeyOf } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
-import { coerceToType } from '../core/schema.js';
+import { coerceToType, fitToDomain } from '../core/schema.js';
 
 const warnRelativePaired = () => warn(
     'move:relative:paired',
@@ -337,7 +337,18 @@ export function slide(options = {}) {
         );
         delete rest.pick;
     }
-    return makeEdit({
+    // An absolute slide's track for one mark: the pixels where the value is the
+    // domain's start and its end, oriented so `increase` grows the value.
+    /** @param {{ cx: number, cy: number }} c @param {any} ch */
+    const trackOf = (c, ch) => {
+        const span = slideExtent(extent, ch);
+        const centre = axis === 'x' ? c.cx : c.cy;
+        return {
+            pxLo: towardSmaller ? centre + span : centre - span,
+            pxHi: towardSmaller ? centre - span : centre + span,
+        };
+    };
+    const made = makeEdit({
         type: 'slide',
         // Interpolates across the domain without the scale's invert, so it works
         // on a colour ramp. A string, not `true`: the dead-channel guard skips it.
@@ -367,17 +378,31 @@ export function slide(options = {}) {
                 return { ...ctx.datum, [ch.field]: v };
             }
 
-            // absolute: a track centred on the mark, oriented so `increase` grows the value.
+            // absolute: a track centred on the mark.
             const c = markCenter(resolveMarkNode(ctx));
             if (!c) return undefined;
-            const centre = axis === 'x' ? c.cx : c.cy;
-            const pxLo = towardSmaller ? centre + span : centre - span; // value = loVal here
-            const pxHi = towardSmaller ? centre - span : centre + span; // value = hiVal here
+            const { pxLo, pxHi } = trackOf(c, ch);
             const v = linearInvert(px, pxLo, pxHi, loVal, hiVal);
             if (v === undefined) return undefined;
             return { ...ctx.datum, [ch.field]: v };
         }
     });
+    if (mode !== 'absolute') return made;
+    // Where on its track the row's value sits: the pointer a keyboard step starts
+    // from, so it steps from the value instead of the mark's centre. Added after
+    // makeEdit: it is the edit's own inverse, not an option.
+    const pointerAt = (/** @type {{ channels: import('../types').ResolvedChannel[], datum: any, node: any }} */ ctx) => {
+        const ch = ctx.channels[0];
+        const c = markCenter(ctx.node);
+        const v = ch && ctx.datum ? ctx.datum[ch.field] : null;
+        if (!c || typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+        const [loVal, hiVal] = channelDomain(ch);
+        if (hiVal === loVal) return undefined;
+        const { pxLo, pxHi } = trackOf(c, ch);
+        const px = pxLo + ((v - loVal) / (hiVal - loVal)) * (pxHi - pxLo);
+        return axis === 'x' ? { x: px, y: c.cy } : { x: c.cx, y: px };
+    };
+    return /** @type {any} */ ({ ...made, pointerAt });
 }
 
 /**
@@ -411,15 +436,14 @@ export function resize(options = {}) {
  *   pivot: 'plot' (default) — plot centre; 'mark' — markCentre of the hit node
  *   fold:  true (default) — fold into (-90, 90] for direction-agnostic lines;
  *          false — full-circle degrees for gauges/dials
- *   pick:  'plane' (default) updates the whole dataset; 'direct' updates the
- *          hit datum only (needle handle); 'probe' keeps the hover/click flow
+ *   pick:  'plane' (default) or 'direct' (a needle handle). A gesture that
+ *          targets a row writes that row only; one with no row writes every row.
  *   relativeTo: another angular channel; the value is the absolute angle from it.
  * @param {import('../types').RotateOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function rotate(options = {}) {
     const { relativeTo, pivot = 'plot', fold = true, ...rest } = options;
-    const pick = rest.pick || 'plane';
     const pointerAngle = (/** @type {import('../types').EditContext} */ ctx) => {
         let cx = (ctx.width || 0) / 2;
         let cy = (ctx.height || 0) / 2;
@@ -465,11 +489,12 @@ export function rotate(options = {}) {
                 const delta = Math.abs(deg - refDeg);
                 return { ...d, [ch.field]: scale.invertValue(delta) };
             };
-            // Direct-pick (needle): write the hit datum only.
-            if (pick === 'direct') {
+            // A targeted row (a grabbed needle, a row the driver chose): that row only.
+            if (ctx.index != null) {
                 if (!ctx.datum) return undefined;
                 return writeOne(ctx.datum);
             }
+            // No row targeted: the whole table turns together.
             if (!ctx.data.length) return undefined;
             return ctx.data.map(writeOne);
         }
@@ -477,9 +502,36 @@ export function rotate(options = {}) {
 }
 
 /**
+ * The values `cycle` steps through. A continuous scale's domain is two ends, not
+ * a list, so there the list is the field's own declared categories, and a field
+ * with none has nothing to step through.
+ * @param {import('../types').ResolvedChannel} ch
+ * @param {Record<string, any> | undefined} schema the target table's field map
+ * @returns {any[] | null}
+ */
+function cycleDomain(ch, schema) {
+    const scale = /** @type {any} */ (ch.scale);
+    // A colour ramp is continuous too, though it cannot invert.
+    if (!scale || !(scale.kind === 'continuous' || scale.ramp)) return discreteDomain(ch, schema);
+    const spec = schema && ch.field != null ? schema[ch.field] : null;
+    // The field's data type, not a scale type.
+    const listed = spec && ['categorical', 'ordinal'].includes(spec.type)
+        && Array.isArray(spec.domain) && spec.domain.length;
+    if (listed) return spec.domain;
+    warn(
+        `cycle:continuous:${ch.field}`,
+        `cycle() is on channel "${ch.name}", whose field "${ch.field}" is continuous: it has a range, ` +
+        `not a list of values to step through, so the click writes nothing. Use slide() or move() ` +
+        `for a number, or declare the field categorical or ordinal with a domain.`
+    );
+    return null;
+}
+
+/**
  * cycle — on click, advance the channel to the next value in its domain.
  * The domain comes from `discreteDomain`, which falls back to the schema when
- * the channel has no scale.
+ * the channel has no scale. A continuous channel has no list to step through:
+ * it warns and writes nothing.
  * @param {import('../types').EditOptions} [options]
  * @returns {import('../types').Edit}
  */
@@ -491,7 +543,7 @@ export function cycle(options = {}) {
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             if (!ch || !ctx.datum) return undefined;
-            const domain = discreteDomain(ch, ctx.schema);
+            const domain = cycleDomain(ch, ctx.schema);
             if (!domain || !domain.length) return undefined;
             const i = domain.indexOf(ctx.datum[ch.field]);
             return { ...ctx.datum, [ch.field]: domain[(i + 1) % domain.length] };
@@ -559,7 +611,8 @@ export function toggle(options = {}) {
             if (!datum) return undefined; // no positionable channel: no slot named
 
             const keys = ctx.channels.map((ch) => ch.field);
-            const occupant = ctx.data.findIndex((d) => keys.every((k) => d[k] === datum[k]));
+            // Compared as keys, so two Dates for one moment are one slot.
+            const occupant = ctx.data.findIndex((d) => keys.every((k) => seriesKeyOf(d[k]) === seriesKeyOf(datum[k])));
             return occupant >= 0
                 ? ctx.data.filter((_, i) => i !== occupant)
                 : [...ctx.data, datum];
@@ -596,10 +649,29 @@ export function remove(options = {}) {
 function writeValue(ctx) {
     const ch = ctx.channels[0];
     if (!ch || !ch.field || ctx.value === undefined || !ctx.datum) return undefined;
+    const spec = ctx.schema ? ctx.schema[ch.field] : undefined;
     // Coerce to the field's measure; refuse a value the measure can't hold.
-    const value = coerceToType(ctx.value, ctx.schema ? ctx.schema[ch.field] : undefined);
-    if (value === undefined) return undefined;
-    return { ...ctx.datum, [ch.field]: value };
+    const value = coerceToType(ctx.value, spec);
+    if (value === undefined) {
+        warn(
+            `${ctx.edit ? ctx.edit.type : 'set'}:value:${ch.field}`,
+            `${ctx.edit ? ctx.edit.type : 'set'}(): a ${spec && spec.type} field "${ch.field}" cannot hold ` +
+            `${JSON.stringify(ctx.value)}, so nothing is written.`
+        );
+        return undefined;
+    }
+    // Outside the declared domain: a closed list refuses it, a range clamps it.
+    const fit = fitToDomain(value, spec);
+    if (!fit.ok) {
+        warn(
+            `${ctx.edit ? ctx.edit.type : 'set'}:domain:${ch.field}`,
+            `${ctx.edit ? ctx.edit.type : 'set'}(): ${JSON.stringify(value)} is not in the domain of ` +
+            `"${ch.field}" (${JSON.stringify(spec && spec.domain)}), so nothing is written. Add it to the ` +
+            `domain, or declare the field open: true.`
+        );
+        return undefined;
+    }
+    return { ...ctx.datum, [ch.field]: fit.value };
 }
 
 /**
@@ -635,7 +707,7 @@ export function set(options = {}) {
  *
  * `multiline: true` uses a textarea where Enter inserts a newline
  * (Cmd/Ctrl+Enter or blur commits; Escape cancels).
- * @param {import('../types').EditOptions} [options]
+ * @param {import('../types').EditTextOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function editText(options = {}) {

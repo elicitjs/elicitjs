@@ -23,7 +23,7 @@ import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, rawChan
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { measureBlock } from '../core/measure.js';
 import { turn } from './linkRouter.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 
 /**
  * Map a Plot-style lineAnchor to an SVG dominant-baseline.
@@ -123,8 +123,16 @@ export function text(options = {}) {
     const opts = normalizeMarkOptions(options, {
         mark: 'text', allow: MARK_OPTIONS.text,
     });
-    const { channels = {}, format: formatOpt, wrap, lineHeight } = opts;
+    const { channels = {}, format: formatOpt, wrap: wrapOpt, lineHeight } = opts;
     const format = resolveFormat(formatOpt);
+    /**
+     * The wrap width for one row, in px: `true` is the plot width.
+     * @param {any} d @param {number} i @param {any[]} rows @param {number} width
+     */
+    const wrapAt = (d, i, rows, width) => {
+        const w = typeof wrapOpt === 'function' ? wrapOpt(d, i, rows) : wrapOpt;
+        return w === true ? width : w;
+    };
 
     return {
         ...markCommon(opts),
@@ -149,7 +157,7 @@ export function text(options = {}) {
                 if (missingValue(channels, 'x', d) || missingValue(channels, 'y', d)) return [];
                 const { x, y } = anchorOf(d, i, currentData, scales, width, height);
                 return [textNodeAt(scales, channels, d, i, x, y, {
-                    format, data: currentData, wrap, lineHeight,
+                    format, data: currentData, wrap: wrapAt(d, i, currentData, width), lineHeight,
                 })];
             });
         },
@@ -169,7 +177,7 @@ export function text(options = {}) {
             const dy = +rawChannel(channels, 'dy', d, 0, i, rows) || 0;
             const fontSize = +rawChannel(channels, 'fontSize', d, 12, i, rows) || 12;
             const block = measureBlock(format(rawChannel(channels, 'text', d, '', i, rows)), {
-                maxWidth: typeof wrap === 'function' ? wrap(d, i, rows) : wrap,
+                maxWidth: wrapAt(d, i, rows, width),
                 fontSize,
                 fontWeight: rawChannel(channels, 'fontWeight', d, undefined, i, rows),
                 fontFamily: rawChannel(channels, 'fontFamily', d, undefined, i, rows)

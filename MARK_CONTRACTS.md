@@ -22,7 +22,12 @@ Live docs: sibling repo `elicitjs-docs` → `/concepts/contracts`.
 **create/remove:** natural = `edit.create` / `edit.remove` (or scoped siblings) make sense.
 N/A = use a different edit family (documented).
 
-**handles:** `true` / `false` / `'hit'` unless noted.
+**handles:** one rule on every mark that draws handles (`handleRule` in `plot/mark.js`). Unset: a
+handle draws where an edit reaches the row. `true`: drawn (as ink when nothing edits the mark).
+`false`: neither drawn nor grabbable. `'hit'`: grabbable but invisible.
+
+**spans:** a mark that takes an `x1`/`x2` (`y1`/`y2`) pair draws a span from one end alone; the
+missing end is the baseline (`spanEnds` in `plot/mark.js`).
 
 ---
 
@@ -49,11 +54,19 @@ N/A = use a different edit family (documented).
 <td><code>discreteScale: point</code></td>
 </tr>
 <tr>
+<td><code>shape</code></td>
+<td>data</td>
+<td>x, y, size (the radius of the box it fits), <b>symbol</b> (a shape name or an SVG path; a field maps onto the named shapes, the shorthand sets one shape or a function of the row; default <code>'circle'</code>), angle, image</td>
+<td>natural</td>
+<td>whole outline (size, angle and position baked into <code>d</code>, plus an outline <code>points</code> polygon and <code>cx</code>/<code>cy</code>)</td>
+<td><code>discreteScale: point</code>; declares <code>nodeBox</code></td>
+</tr>
+<tr>
 <td><code>bar</code> / <code>barX</code> / <code>barY</code></td>
 <td>data</td>
 <td>band + value (or x1/x2, y1/y2 span); <code>stack</code> channel (raw) stacks</td>
 <td>remove ok; create awkward (aggregates). Stacked: <code>edit.stack.cut</code> / <code>merge</code></td>
-<td>whole bar; stacked also boundary dots (<code>node.edge</code>)</td>
+<td>whole bar; stacked also boundary dots (<code>node.edge</code>) with a stack edit, or <code>handles: true</code></td>
 <td>band on category; <code>supportsStack</code> when stacked; warns when rows share a band unstacked</td>
 </tr>
 <tr>
@@ -147,7 +160,7 @@ N/A = use a different edit family (documented).
 <tr>
 <td><code>waffle</code> / <code>waffleX</code> / <code>waffleY</code></td>
 <td>data</td>
-<td>band (one positional channel) + <code>count</code>; unit grid</td>
+<td>band (one positional channel) + <code>count</code>; unit grid; <code>shape</code> <code>'square'</code> | <code>'circle'</code> (a <code>symbol</code> channel draws glyph cells)</td>
 <td>N/A → <code>edit.waffle.fill</code></td>
 <td>cells (<code>node.grid</code>, <code>node.effectShape</code>)</td>
 <td>discrete on x or y; <code>supportsWaffle</code></td>
@@ -155,9 +168,9 @@ N/A = use a different edit family (documented).
 <tr>
 <td><code>needle</code></td>
 <td>data</td>
-<td><code>angle</code> belief; optional x/y pivot</td>
+<td><code>theta</code> belief (the sweep is the theta scale's range); optional x/y pivot</td>
 <td>N/A</td>
-<td>hub + path; shared <code>handles</code></td>
+<td>path + hub; the hub is ink and always draws (never <code>rowHandle</code>). <code>handles</code> only sets its paint: handle paint by default, the needle's own ink for <code>false</code> / <code>'hit'</code></td>
 <td>—</td>
 </tr>
 <tr>
@@ -165,7 +178,7 @@ N/A = use a different edit family (documented).
 <td>data</td>
 <td><code>theta</code> magnitudes (raw; the mark normalizes them); optional x/y; optional <code>stack</code> (raw) orders slices</td>
 <td><code>edit.stack.cut</code> / <code>merge</code></td>
-<td>rim boundary dots (<code>node.edge</code>)</td>
+<td>rim boundary dots (<code>node.edge</code>) with a stack edit, or <code>handles: true</code></td>
 <td><code>supportsStack</code></td>
 </tr>
 <tr>
@@ -196,7 +209,7 @@ N/A = use a different edit family (documented).
 <tr>
 <td><code>link</code></td>
 <td>data (a <b>JOIN</b> — the only mark whose geometry comes from another table)</td>
-<td>source/target name the <code>ref</code> columns (default: the link table's two, in declaration order); x/y override the NODE placement channels; <b><code>curve</code></b>, <b><code>arrow</code></b> and <b><code>sourceSide</code>/<code>targetSide</code></b> read raw, so any of them can be a column — but each is a mark option first, which is what keeps a drawing preference out of the elicited data unless the spec asks for it. <b><code>nodeWidth</code>/<code>nodeHeight</code></b> resolve against the NODE row (like x/y) and are what <code>curve: "orthogonal"</code> docks to; for an auto-sized sticker, <code>{ fn: d =&gt; noteBox(d.label).width }</code>. TWO SURFACES, one channel map: <code>stroke</code>/<code>strokeWidth</code> are the LINE (and an arrowhead's fill), <code>fill</code> is the LABEL — the stroke family never reaches the text, or a 2px connector outlines every glyph of its own label</td>
+<td>source/target name the <code>ref</code> columns (default: the link table's two, in declaration order); x/y override the NODE placement channels; <b><code>curve</code></b>, <b><code>arrow</code></b> and <b><code>sourceSide</code>/<code>targetSide</code></b> read raw, so any of them can be a column — but each is a mark option first, which is what keeps a drawing preference out of the elicited data unless the spec asks for it. The ends dock to the node mark's own box (<code>Mark.nodeBox</code>), which a link never restates. TWO SURFACES, one channel map: <code>stroke</code>/<code>strokeWidth</code> are the LINE (and an arrowhead's fill), <code>fill</code> is the LABEL — the stroke family never reaches the text, or a 2px connector outlines every glyph of its own label</td>
 <td><code>edit.network.connect</code> (on the NODE mark) / plain <code>remove</code></td>
 <td>fat transparent HIT path first (sampled <code>points</code>) so the BODY is grabbable; endpoint circles only where <code>source</code>/<code>target</code> carries an edit, <code>channel</code>-tagged for <code>claimEdge</code>; every node states <code>editBox</code> (a path has no x/y, so the inline editor had nowhere to mount); <code>labelBackground</code> adds a plate under the label, emitted before it</td>
 <td><code>tableRole: 'links'</code>, <code>supportsNetwork</code>; reads <code>directed</code> off the links table for arrows and separation</td>
@@ -239,15 +252,15 @@ N/A = use a different edit family (documented).
 <td>parametric</td>
 <td>x/y = <b>axes</b>; intercept/slope params (defaults field names)</td>
 <td>N/A</td>
-<td>circles at <code>anchor</code> / <code>probe</code> (<code>channel</code> tags); line inert</td>
+<td>an intercept circle at <code>anchor</code>, and slope circles at the line's ends (<code>grip: 'end'</code>, default) or one at <code>probe</code> (<code>grip: 'probe'</code>); <code>channel</code> tags; line inert</td>
 <td>continuous x+y; <code>supportsTrend</code></td>
 </tr>
 <tr>
 <td><code>trendBand</code></td>
 <td>parametric</td>
-<td>same + spreads; <b>handles default false</b></td>
+<td>same + spreads</td>
 <td>N/A</td>
-<td>opt-in spread handles</td>
+<td>spread grips where an edit reaches the row; shared <code>handles</code></td>
 <td>continuous x+y; <code>supportsTrend</code></td>
 </tr>
 <tr>
@@ -375,10 +388,10 @@ N/A = use a different edit family (documented).
 <tr>
 <td><code>axisRadial</code></td>
 <td>element</td>
-<td>angle scale chrome; optional x/y/fill <b>placement</b> channels for per-row rings</td>
+<td>theta scale chrome (the span is the scale's range); optional x/y/fill <b>placement</b> channels for per-row rings</td>
 <td>N/A</td>
 <td>inert</td>
-<td>domain editing out of scope</td>
+<td>none: <code>edit</code>, <code>edits</code>, <code>field</code>, <code>table</code> warn</td>
 </tr>
 </tbody>
 </table>

@@ -38,7 +38,7 @@ describe('ui.contextMenu', () => {
     });
 
     it('leaves the browser\'s menu alone where it has nothing to offer', async () => {
-        const el = await mount(flowSpec({ named: false }), [ui.contextMenu({ items: [{ label: 'Only here', on: 'note' }] })]);
+        const el = await mount(flowSpec({ named: false }), [ui.contextMenu({ items: [{ label: 'Only here', on: { mark: 'note' } }] })]);
         const e = fire(el.dom(), 'contextmenu', { x: 380, y: 280 });
         expect(e.defaultPrevented).toBe(false);
         expect(menuOf(el)).toBeNull();

@@ -1,10 +1,9 @@
 // @ts-check
 import { SceneGraph, paintOrder } from '../scene.js';
 import { resolveScales } from '../resolve.js';
-import { parsePath, flatten } from '../../plot/shapes.js';
 import { isNodeLocked } from '../lock.js';
 import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../edit/route.js';
-import { hitTestAny, pointInPolygon } from '../../edit/pick.js';
+import { hitTestAny } from '../../edit/pick.js';
 import { portKey } from '../../plot/port.js';
 import { needsPlaneOnTop } from '../../edit/drivers/index.js';
 import { stateEffectNodes, outlineNodes, effectStyleFor, othersOf } from '../effects.js';
@@ -182,7 +181,6 @@ export function createRender(chart, deps) {
         if (hasLegends || hasAxisTitles) {
             const provisional = resolveScales(features, chart.tables, liveSpec, dims);
             /** @type {any} */ (provisional).theme = theme; // measure reads legend font tokens
-            if (hasLegends) legendBands = reserveLegends(features, provisional, authorMargins, 8, dims);
             for (const f of features) {
                 if (!f || !f.isAxis || typeof f.measureTitle !== 'function') continue;
                 const side = f.anchor || (f.channel === 'y' ? 'left' : 'bottom');
@@ -190,6 +188,15 @@ export function createRender(chart, deps) {
                 const need = f.measureTitle(provisional) || 0;
                 const short = need - /** @type {any} */ (authorMargins)[side];
                 if (short > axisBands[side]) axisBands[side] = short;
+            }
+            if (hasLegends) {
+                // A legend sits past the axis's own room, and wraps at the plot that leaves.
+                const past = {
+                    top: authorMargins.top + axisBands.top, right: authorMargins.right + axisBands.right,
+                    bottom: authorMargins.bottom + axisBands.bottom, left: authorMargins.left + axisBands.left,
+                };
+                const plot = { width: Math.max(0, dims.width - axisBands.left - axisBands.right), height: Math.max(0, dims.height - axisBands.top - axisBands.bottom) };
+                legendBands = reserveLegends(features, provisional, past, 8, plot);
             }
         }
         chart.effectiveMargins = {
@@ -555,22 +562,7 @@ export function createRender(chart, deps) {
             const hits = [];
             for (let i = features.length - 1; i >= 0; i--) {
                 const nodesAt = visibleAt(featureNodes[features[i].id] || [], ui.pointer.x, ui.pointer.y);
-                let hit = hitTestAny(nodesAt, ui.pointer.x, ui.pointer.y);
-                // Geo regions: even-odd test against the projected rings in screen space.
-                if (!hit && features[i].supportsGeo) {
-                    const ptr = /** @type {{ x: number, y: number }} */ (ui.pointer);
-                    for (let k = nodesAt.length - 1; k >= 0; k--) {
-                        const n = nodesAt[k];
-                        if (!n || !n.geoShape || typeof n.d !== 'string') continue;
-                        if (!n.geoRings) {
-                            const segs = parsePath(n.d);
-                            n.geoRings = segs ? flatten(segs) : [];
-                        }
-                        let inside = false;
-                        for (const ring of n.geoRings) if (pointInPolygon(ring, ptr.x, ptr.y)) inside = !inside;
-                        if (inside) { hit = n; break; }
-                    }
-                }
+                const hit = hitTestAny(nodesAt, ui.pointer.x, ui.pointer.y);
                 if (!hit) continue;
                 // A path has no row of its own: use its nearest vertex's row.
                 let index = hit.index;

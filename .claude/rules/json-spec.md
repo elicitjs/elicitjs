@@ -14,6 +14,7 @@ paths:
 - A factory call `ns.keyword(options)` is `{ "type": "keyword", ...options }`. The namespace comes from where the descriptor sits (`SPEC_SLOTS`), never from the keyword: `rule` and `custom` exist in several.
 - A function is `{ "fn": "<registered name>" }` or `{ "expr": "<expression>" }`. A channel and a `custom` descriptor carry `fn` / `expr` directly.
 - `when` takes a predicate's name; one that takes arguments is a descriptor. `format` / `tickFormat` keep a string as a d3 specifier.
+- `renderer` is `'svg'` or `'canvas'` in JSON and JavaScript alike: `compile` checks the name and passes it through, and the engine builds the renderer (`rendererOf`, `core/elicit.js`).
 - A widget sits under `widget`, with chart keys beside it.
 
 ## The walk is table-directed

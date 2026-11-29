@@ -10,6 +10,9 @@
 // height, stage } and returns FeatureNodes. Each is tagged `guide` with
 // `pointerEvents: 'none'`; `background: true` draws a node behind the marks.
 
+import { GUIDE_OPTIONS } from '../vocabulary.js';
+import { warnUnknownGuideOptions } from './shared.js';
+
 /**
  * @param {(ctx: any) => import('../types').FeatureNode[]} build
  * @param {{ tracksPointer?: boolean }} [options] `tracksPointer`: the builder
@@ -17,6 +20,7 @@
  * @returns {import('../types').Guide}
  */
 export function custom(build, options = {}) {
+    warnUnknownGuideOptions('custom', options, GUIDE_OPTIONS.custom);
     return {
         views: 'state',
         type: 'custom',

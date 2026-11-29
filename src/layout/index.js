@@ -5,41 +5,28 @@
 // The root layouts work on any table. A layout that needs a structure is scoped:
 // `layout.network.*` places a network's nodes, `layout.hierarchy.*` a hierarchy's.
 
-import { makeLayout, layoutOptions, defineLayout } from './define.js';
+import { makeLayout, layoutOptions, defineLayout, scopeOption, rowTest, pixels } from './define.js';
 import { KEEPS } from '../core/arrange.js';
 import { DIRECTIONS, PLACES } from '../core/graph/index.js';
 import { warn } from '../core/dev.js';
 
 export { defineLayout as custom };
 
-const VALID_IN = ['all', 'roots', 'containers'];
 const VALID_FIT = [true, false, 'x', 'y'];
 
-/**
- * Validate `in` scope option.
- * @param {string} type
- * @param {any} scope
- * @param {string[]} allowed
- */
-function checkIn(type, scope, allowed) {
-    if (scope === undefined || typeof scope === 'function') return scope;
-    if (typeof scope === 'string' && allowed.includes(scope)) return scope;
-    warn(
-        `layout:${type}:in`,
-        `layout.${type}({ in: ${JSON.stringify(scope)} }) is not a valid scope. ` +
-        `Use ${allowed.map((s) => `"${s}"`).join(', ')}, or a predicate function (d, i, rows) => boolean.`
-    );
-    return undefined;
-}
+/** The gap `dodge` and slot arrangements keep when none is stated, in px. */
+const DEFAULT_GAP = 8;
 
 /**
- * Container enclosure geometry: inner `padding`, optional auto-sizing (`fit`),
- * walls for fixed containers, and subtree carry/placement.
+ * Container enclosure geometry: inner `padding` and optional auto-sizing (`fit`)
+ * for the containers `where` picks. Which rows may hold others is not its call:
+ * that is `constraints.contain` or a mark's `contains`.
  * @param {import('../types').ContainLayoutOptions} [options]
  * @returns {import('../types').LayoutSpec}
  */
 function contain(options = {}) {
-    const { where, padding, fit = false } = scopedOptions('hierarchy.contain', options);
+    const type = 'hierarchy.contain';
+    const { where, padding, fit = false } = scopedOptions(type, options);
     let resolvedFit = fit;
     if (!VALID_FIT.includes(/** @type {any} */ (fit))) {
         warn(
@@ -49,9 +36,10 @@ function contain(options = {}) {
         resolvedFit = false;
     }
     return makeLayout({
-        type: 'hierarchy.contain',
+        type,
+        pass: 'contain',
         structure: 'hierarchy',
-        options: { where, padding, fit: resolvedFit },
+        options: { where: rowTest(type, where), padding, fit: resolvedFit },
     });
 }
 
@@ -78,12 +66,6 @@ function scopedOptions(type, options) {
 }
 
 /**
- * A finite, non-negative number, else the default.
- * @param {any} v @param {number} fallback
- */
-const size = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback);
-
-/**
  * One of `allowed`, else the first, with a warning.
  * @param {string} type @param {string} key @param {any} value @param {string[]} allowed
  * @returns {string}
@@ -99,20 +81,6 @@ function oneOf(type, key, value, allowed) {
 }
 
 /**
- * A row predicate (`where`), or undefined with a warning when it is not a function.
- * @param {string} type @param {any} where
- * @returns {((d: any, i: number, rows: any[]) => boolean) | undefined}
- */
-function rowTest(type, where) {
-    if (where === undefined || typeof where === 'function') return where;
-    warn(
-        `layout:${type}:where`,
-        `layout.${type}({ where }) takes a function (d, i, rows) => boolean. Every node takes part.`
-    );
-    return undefined;
-}
-
-/**
  * A layered drawing for flowcharts and causal maps: every link runs one way down
  * the ranks, nodes in a rank are ordered to cut crossings.
  * @param {import('../types').LayeredLayoutOptions} [options]
@@ -123,11 +91,13 @@ function layered(options = {}) {
     const { direction, gap, rankGap, place, where } = scopedOptions(type, options);
     return makeLayout({
         type,
+        pass: 'network',
+        algorithm: 'layered',
         structure: 'network',
         options: {
             direction: oneOf(type, 'direction', direction, DIRECTIONS),
-            gap: size(gap, 24),
-            rankGap: size(rankGap, 48),
+            gap: pixels(type, 'gap', gap, 24),
+            rankGap: pixels(type, 'rankGap', rankGap, 48),
             place: oneOf(type, 'place', place, PLACES),
             where: rowTest(type, where),
         },
@@ -145,11 +115,13 @@ function tree(options = {}) {
     const { direction, gap, rankGap, place, where } = scopedOptions(type, options);
     return makeLayout({
         type,
+        pass: 'network',
+        algorithm: 'tree',
         structure: 'network',
         options: {
             direction: oneOf(type, 'direction', direction, [...DIRECTIONS, 'radial']),
-            gap: size(gap, 12),
-            rankGap: size(rankGap, 40),
+            gap: pixels(type, 'gap', gap, 12),
+            rankGap: pixels(type, 'rankGap', rankGap, 40),
             place: oneOf(type, 'place', place, PLACES),
             where: rowTest(type, where),
         },
@@ -167,10 +139,12 @@ function force(options = {}) {
     const { length, gap, place, where } = scopedOptions(type, options);
     return makeLayout({
         type,
+        pass: 'network',
+        algorithm: 'force',
         structure: 'network',
         options: {
-            length: size(length, 100) || 100,
-            gap: size(gap, 8),
+            length: pixels(type, 'length', length, 100) || 100,
+            gap: pixels(type, 'gap', gap, 8),
             place: oneOf(type, 'place', place, PLACES),
             where: rowTest(type, where),
         },
@@ -188,11 +162,16 @@ export const network = { layered, tree, force };
  */
 export function tidy(options = {}) {
     const { snap, gap, where, in: scope, table } = layoutOptions('tidy', options);
-    const validIn = checkIn('tidy', scope, VALID_IN);
     return makeLayout({
         type: 'tidy',
+        pass: 'tidy',
         table,
-        options: { snap: size(snap, 16), gap: size(gap, 8), where: rowTest('tidy', where), in: validIn },
+        options: {
+            snap: pixels('tidy', 'snap', snap, 16),
+            gap: pixels('tidy', 'gap', gap, DEFAULT_GAP),
+            where: rowTest('tidy', where),
+            in: scopeOption('tidy', scope),
+        },
     });
 }
 
@@ -204,11 +183,27 @@ export function tidy(options = {}) {
  */
 export function dodge(options = {}) {
     const { gap, where, in: scope, table } = layoutOptions('dodge', options);
-    const validIn = checkIn('dodge', scope, VALID_IN);
     return makeLayout({
         type: 'dodge',
+        pass: 'dodge',
         table,
-        options: { gap, where, in: validIn },
+        options: { gap: pixels('dodge', 'gap', gap, DEFAULT_GAP), where: rowTest('dodge', where), in: scopeOption('dodge', scope) },
+    });
+}
+
+/**
+ * A slot arrangement's descriptor: `arrange` names its slots in core/arrange.js.
+ * @param {string} type @param {Record<string, any>} options @param {Record<string, any>} [extra]
+ * @returns {import('../types').LayoutSpec}
+ */
+function slotted(type, options, extra = {}) {
+    const { gap, in: scope, where, table } = options;
+    return makeLayout({
+        type,
+        pass: 'slot',
+        arrange: type,
+        table,
+        options: { gap: pixels(type, 'gap', gap, DEFAULT_GAP), in: scopeOption(type, scope), where: rowTest(type, where), ...extra },
     });
 }
 
@@ -218,13 +213,7 @@ export function dodge(options = {}) {
  * @returns {import('../types').LayoutSpec}
  */
 export function row(options = {}) {
-    const { gap, in: scope, where, table } = layoutOptions('row', options);
-    const validIn = checkIn('row', scope, ['roots', 'containers']);
-    return makeLayout({
-        type: 'row',
-        table,
-        options: { gap, in: validIn, where: rowTest('row', where) },
-    });
+    return slotted('row', layoutOptions('row', options));
 }
 
 /**
@@ -233,13 +222,7 @@ export function row(options = {}) {
  * @returns {import('../types').LayoutSpec}
  */
 export function column(options = {}) {
-    const { gap, in: scope, where, table } = layoutOptions('column', options);
-    const validIn = checkIn('column', scope, ['roots', 'containers']);
-    return makeLayout({
-        type: 'column',
-        table,
-        options: { gap, in: validIn, where: rowTest('column', where) },
-    });
+    return slotted('column', layoutOptions('column', options));
 }
 
 /**
@@ -248,13 +231,8 @@ export function column(options = {}) {
  * @returns {import('../types').LayoutSpec}
  */
 export function grid(options = {}) {
-    const { columns, gap, in: scope, where, table } = layoutOptions('grid', options);
-    const validIn = checkIn('grid', scope, ['roots', 'containers']);
-    return makeLayout({
-        type: 'grid',
-        table,
-        options: { columns, gap, in: validIn, where: rowTest('grid', where) },
-    });
+    const checked = layoutOptions('grid', options);
+    return slotted('grid', checked, { columns: checked.columns });
 }
 
 /**
@@ -264,19 +242,14 @@ export function grid(options = {}) {
  * @returns {import('../types').LayoutSpec}
  */
 export function pack(options = {}) {
-    const { gap, keep, in: scope, where, table } = layoutOptions('pack', options);
-    let resolvedKeep = keep;
+    const checked = layoutOptions('pack', options);
+    let keep = checked.keep;
     if (keep !== undefined && !KEEPS.includes(keep)) {
         warn(
             'layout:pack:keep',
             `layout.pack({ keep: ${JSON.stringify(keep)} }): use one of ${KEEPS.map((k) => `"${k}"`).join(', ')}. Packing by "distance".`
         );
-        resolvedKeep = 'distance';
+        keep = 'distance';
     }
-    const validIn = checkIn('pack', scope, ['roots', 'containers']);
-    return makeLayout({
-        type: 'pack',
-        table,
-        options: { gap, keep: resolvedKeep, in: validIn, where: rowTest('pack', where) },
-    });
+    return slotted('pack', checked, { keep });
 }

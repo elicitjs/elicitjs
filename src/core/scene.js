@@ -90,10 +90,10 @@ const CLIP_SIDES = ['top', 'right', 'bottom', 'left'];
 
 /**
  * The rect marks are confined to under `spec.clip`, in plot-local px, or null when
- * the chart does not clip. `clip` is `true`, `false`, or `{ pad }` (a number or per
- * side). `auto` is what an unset `clip` resolves to. The renderers and the hit
+ * the chart does not clip. `clip` is `true`, `false`, or `{ padding }` (a number or
+ * per side). `auto` is what an unset `clip` resolves to. The renderers and the hit
  * filter (`clipVisible`) both read this, so drawn and grabbable agree.
- * @param {boolean | { pad?: number | { top?: number, right?: number, bottom?: number, left?: number } } | null | undefined} clip
+ * @param {boolean | { padding?: number | { top?: number, right?: number, bottom?: number, left?: number } } | null | undefined} clip
  * @param {boolean} auto
  * @param {number} width   inner plot width
  * @param {number} height  inner plot height
@@ -102,11 +102,11 @@ const CLIP_SIDES = ['top', 'right', 'bottom', 'left'];
 export function clipRect(clip, auto, width, height) {
     const on = clip == null ? auto : clip !== false;
     if (!on) return null;
-    const pad = clip && typeof clip === 'object' ? clip.pad : 0;
+    const padding = clip && typeof clip === 'object' ? clip.padding : 0;
     /** @type {Record<string, number>} */
     const side = {};
     for (const s of CLIP_SIDES) {
-        const v = typeof pad === 'number' ? pad : (pad && /** @type {any} */ (pad)[s]);
+        const v = typeof padding === 'number' ? padding : (padding && /** @type {any} */ (padding)[s]);
         side[s] = Number.isFinite(v) ? v : 0;
     }
     return {
@@ -119,18 +119,18 @@ export function clipRect(clip, auto, width, height) {
 
 /**
  * The spelling problems `clipRect` would otherwise absorb in silence: an unknown
- * key, or a `pad` that is neither a number nor a map of sides.
+ * key, or a `padding` that is neither a number nor a map of sides.
  * @param {any} clip
  * @returns {string | null} a message, or null when the spelling is fine
  */
 export function clipProblem(clip) {
     if (clip == null || typeof clip === 'boolean') return null;
-    if (typeof clip !== 'object' || Array.isArray(clip)) return 'clip is true, false, or { pad }.';
-    const extra = Object.keys(clip).filter((k) => k !== 'pad');
-    if (extra.length) return `clip has no option ${extra.map((k) => `"${k}"`).join(', ')}; it takes { pad }.`;
-    const { pad } = clip;
-    if (pad == null || Number.isFinite(pad)) return null;
-    if (typeof pad !== 'object' || Array.isArray(pad)) return 'clip.pad is a number of pixels, or { top, right, bottom, left }.';
-    const bad = Object.keys(pad).filter((k) => !CLIP_SIDES.includes(k) || !Number.isFinite(pad[k]));
-    return bad.length ? `clip.pad sides are top, right, bottom and left, each a number of pixels (got ${bad.map((k) => `"${k}"`).join(', ')}).` : null;
+    if (typeof clip !== 'object' || Array.isArray(clip)) return 'clip is true, false, or { padding }.';
+    const extra = Object.keys(clip).filter((k) => k !== 'padding');
+    if (extra.length) return `clip has no option ${extra.map((k) => `"${k}"`).join(', ')}; it takes { padding }.`;
+    const { padding } = clip;
+    if (padding == null || Number.isFinite(padding)) return null;
+    if (typeof padding !== 'object' || Array.isArray(padding)) return 'clip.padding is a number of pixels, or { top, right, bottom, left }.';
+    const bad = Object.keys(padding).filter((k) => !CLIP_SIDES.includes(k) || !Number.isFinite(padding[k]));
+    return bad.length ? `clip.padding sides are top, right, bottom and left, each a number of pixels (got ${bad.map((k) => `"${k}"`).join(', ')}).` : null;
 }

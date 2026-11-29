@@ -6,7 +6,7 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 //   elicit.guides.rule({ x: "Neutral" })             // vertical line at a category
 //   elicit.guides.rule({ y: ({ data }) => d3.mean(data, (d) => d.y), label: "mean" })
 
-import { resolveGuideOptions, warnUnknownGuideOptions } from './shared.js';
+import { resolveGuideOptions, warnUnknownGuideOptions, placeable } from './shared.js';
 
 /**
  * @param {{ x?: any, y?: any, stroke?: any, strokeDash?: any, strokeWidth?: any, opacity?: any, label?: any }} [options]
@@ -31,7 +31,8 @@ export function rule(options = {}) {
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
 
-            if (y !== undefined && scales.y) {
+            // A value with no finite position (a mean of no rows) draws nothing.
+            if (y !== undefined && scales.y && placeable('rule', 'y', scales.y, y)) {
                 const py = scales.y.encode(y);
                 nodes.push({
                     type: 'line', x1: 0, x2: width, y1: py, y2: py,
@@ -45,7 +46,7 @@ export function rule(options = {}) {
                 });
             }
 
-            if (x !== undefined && scales.x) {
+            if (x !== undefined && scales.x && placeable('rule', 'x', scales.x, x)) {
                 const px = scales.x.encode(x);
                 nodes.push({
                     type: 'line', x1: px, x2: px, y1: 0, y2: height,

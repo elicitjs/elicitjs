@@ -43,6 +43,8 @@ export function scaleFor(scales, channel, field) {
 }
 
 const CONTINUOUS_TYPES = new Set(['linear', 'log', 'pow', 'sqrt', 'symlog', 'time', 'utc']);
+/** The scale types `createScale` builds; any other name falls to linear. */
+export const SCALE_TYPES = ['linear', 'log', 'symlog', 'pow', 'sqrt', 'time', 'band', 'point', 'ordinal', 'sequential', 'diverging'];
 const RAMP_TYPES = new Set(['sequential', 'diverging']);
 
 /**
@@ -576,6 +578,7 @@ export function invertOnScale(scale, pixel) {
 /**
  * Pixel baseline (value origin) of a value scale — where a bar starts from.
  * Uses 0 when in the domain, clamped into the range so bars never escape it.
+ * A scale that cannot place 0 (log) takes the range end nearest zero.
  * With no scale on that axis (a `{ fn }`-only value channel resolves none) the
  * caller's fallback stands in, rather than a crash in `range()`.
  * @param {any} valueScale
@@ -585,7 +588,16 @@ export function invertOnScale(scale, pixel) {
 export function baselineOf(valueScale, fallback = 0) {
     if (!valueScale || typeof valueScale.range !== 'function') return fallback;
     const [lo, hi] = rangeExtent(valueScale);
-    const zero = valueScale(0);
+    let zero = valueScale(0);
+    // A log scale has no pixel for 0. Zero lies past the end of the domain
+    // nearest it, so the baseline is that end of the range.
+    if (valueScale.kind === 'continuous' && !Number.isFinite(zero)) {
+        const domain = valueScale.domain();
+        const range = valueScale.range();
+        const first = Math.abs(Number(domain[0]));
+        const last = Math.abs(Number(domain[domain.length - 1]));
+        zero = last < first ? range[range.length - 1] : range[0];
+    }
     return Math.max(lo, Math.min(hi, zero));
 }
 

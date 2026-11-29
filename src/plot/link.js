@@ -28,7 +28,7 @@ import { roleAllows } from './port.js';
 import { nodeChannelsOf, nodeBoxesOf } from './nodeBox.js';
 import { HIT_WIDTH } from './hitpath.js';
 import { isDirected } from '../core/schema.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
 
 // Apex offset (fraction of the chord) between adjacent links of one pair under `curvature: 'auto'`.
@@ -468,7 +468,16 @@ export function link(options = {}) {
                 let kind = selfLoop
                     ? 'loop'
                     : String(rawChannel(channels, 'curve', d, curve, index, currentData));
-                if (!LINK_SHAPES[kind]) {
+                if (kind === 'loop' && !selfLoop) {
+                    // A loop is drawn for a link from a node to itself, never asked for.
+                    warn(
+                        'link:curve:loop',
+                        'link() got curve: "loop" on a link between two different nodes. A loop is what a link ' +
+                        'from a node to itself draws; it is not a curve to choose. Use one of ' +
+                        `${LINK_CURVES.map((c) => `"${c}"`).join(', ')}. Drawing a straight line.`
+                    );
+                    kind = 'line';
+                } else if (!LINK_SHAPES[kind]) {
                     warn(
                         `link:curve:${kind}`,
                         `link() got curve: "${kind}", which it doesn't know. Use one of ` +
@@ -559,9 +568,12 @@ export function link(options = {}) {
                         shapeOpts.sourceGap = startGap;
                         shapeOpts.targetGap = endGap;
                     } else {
-                        // Above the centre, a pair separated by the bow's sign.
+                        // Above the centre, the next below, then nested: by the loop's
+                        // rank on its node. A negative `curvature` starts below.
                         delete shapeOpts.loopOut;
-                        shapeOpts.nest = Math.floor(Math.max(0, loopRank[index]) / 2);
+                        const rank = Math.max(0, loopRank[index]);
+                        shapeOpts.nest = Math.floor(rank / 2);
+                        bow = (rank % 2 ? -1 : 1) * (!autoBows && bow < 0 ? -1 : 1);
                     }
                 } else if (sized || sourcePort.side || targetPort.side) {
                     // A chord kind docks at the box: clipped where it leaves each node

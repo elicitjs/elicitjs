@@ -4098,14 +4098,22 @@ async function main() {
             dirHeads === 3, `${dirHeads} heads`);
         const dirBefore = await nwData('directed');
         const dirPts = await nwBodies('directed');
+        // a→b and b→a are a pair: reversing either would double the other, so the
+        // edit refuses it. b→c (the third link) is free to turn.
         await page.keyboard.down('Alt');
         await page.mouse.click(dirPts[0].x, dirPts[0].y);
         await page.keyboard.up('Alt');
         await page.waitForTimeout(300);
+        const dirPair = await nwData('directed');
+        check('network: alt-click refuses a reversal that would double a link',
+            JSON.stringify(dirPair.links) === JSON.stringify(dirBefore.links), JSON.stringify(dirPair.links));
+        await page.keyboard.down('Alt');
+        await page.mouse.click(dirPts[2].x, dirPts[2].y);
+        await page.keyboard.up('Alt');
+        await page.waitForTimeout(300);
         const dirAfter = await nwData('directed');
         check('network: alt-click reverses a directed link',
-            dirAfter.links.some((/** @type {any} */ l, /** @type {number} */ i) =>
-                l.source === dirBefore.links[i].target && l.target === dirBefore.links[i].source),
+            dirAfter.links[2].source === dirBefore.links[2].target && dirAfter.links[2].target === dirBefore.links[2].source,
             JSON.stringify(dirAfter.links));
 
         // A `kind` column driving `curve`, cycled by a click.
@@ -4910,12 +4918,12 @@ async function main() {
             check('pan: a press on a point edits it rather than panning', rainAfter !== rainBefore && pAfter[0] === pp[0]);
         } else check('pan: a point is visible inside the zoomed plot', false);
 
-        // clip: { pad } grows the clip rect; clip: false on a mark paints it in
+        // clip: { padding } grows the clip rect; clip: false on a mark paints it in
         // the margin, where it still follows its row.
-        console.log('\nClip pad + per-mark opt-out (/editing/axis#clip)');
+        console.log('\nClip padding + per-mark opt-out (/editing/axis#clip)');
         await open('/editing/axis', '#clip svg circle.mark');
         const cEl = '#clip .chart > div';
-        check('clip: pad grows the clip rect past the plot',
+        check('clip: padding grows the clip rect past the plot',
             (await page.locator('#clip svg clipPath rect').first().getAttribute('x')) === '-6');
         const cPlane = (await boxCentre(page.locator('#clip svg rect.plane').first())).b;
         const label = () => page.$eval('#clip svg', (svg) => {
@@ -5536,6 +5544,52 @@ async function main() {
                 `after one click ${dsTwo}; after a third ${dsThird}; after un-picking ${await dsAnswers(0)}`);
             await dsClick(1, 'Neutral');
             check('designs: a click on a block moves the answer to it', (await dsAnswers(1)) === 'Neutral', `answer ${await dsAnswers(1)}`);
+
+            // Probability tokens: a click drops a token, Alt-click on one removes it,
+            // and a plain click on one never does.
+            await open('/widgets', '#more .chart svg');
+            const tkCharts = page.locator('#more .chart > div');
+            let tkAt = -1;
+            for (let n = 0; n < await tkCharts.count(); n++) {
+                const isTokens = await tkCharts.nth(n).evaluate((e) => {
+                    const s = e.__chart && e.__chart.getSchema();
+                    return !!(s && s.bin && Array.isArray(s.bin.domain) && s.bin.domain.includes('Med'));
+                });
+                if (isTokens) { tkAt = n; break; }
+            }
+            check('tokens: the probabilityTokens example is on /widgets#more', tkAt >= 0);
+            if (tkAt >= 0) {
+                const tk = tkCharts.nth(tkAt);
+                const tkCount = () => tk.evaluate((e) => e.__chart.getData().length);
+                await tk.scrollIntoViewIfNeeded();
+                const box = await tk.locator('svg').boundingBox();
+                const midX = box.x + box.width / 2;
+                await page.mouse.move(midX, box.y + box.height * 0.6);
+                await page.waitForTimeout(80);
+                await page.mouse.click(midX, box.y + box.height * 0.6);
+                await page.waitForTimeout(120);
+                await page.mouse.click(midX, box.y + box.height * 0.6);
+                await page.waitForTimeout(120);
+                const placed = await tkCount();
+                check('tokens: two clicks in a bin drop two tokens', placed === 2, `${placed} tokens`);
+                // A placed token, not the empty ring that marks the next slot.
+                const tokenAt = () => tk.evaluate((e) => {
+                    const c = e.__chart;
+                    const v = c.scene({ mark: 'tokens' }).find((s) => s.index != null);
+                    return v ? c.toClient(v.center) : null;
+                });
+                const dot = await tokenAt();
+                await page.mouse.click(dot.x, dot.y);
+                await page.waitForTimeout(120);
+                const afterPlain = await tkCount();
+                check('tokens: a plain click on a token does not remove it', afterPlain >= placed, `${placed} -> ${afterPlain}`);
+                const dot2 = await tokenAt();
+                await page.keyboard.down('Alt');
+                await page.mouse.click(dot2.x, dot2.y);
+                await page.keyboard.up('Alt');
+                await page.waitForTimeout(120);
+                check('tokens: Alt-click on a token removes it', (await tkCount()) === afterPlain - 1, `${afterPlain} -> ${await tkCount()}`);
+            }
         }
 
         // ---- Several charts on one dataset -------------------------------

@@ -5,6 +5,7 @@
 
 import { nearestMark, nearestMarkOnAxis, nearestNode, nearestSeries, pickThreshold } from '../pick.js';
 import { markCenter } from '../shared.js';
+import { screenAxisOf } from '../../core/encoding.js';
 
 /** @type {import('./index.js').Driver} */
 export const sweepDriver = {
@@ -17,10 +18,11 @@ export const sweepDriver = {
         const threshold = pickThreshold(edits[0]);
         // One positional channel: sweep along the other axis. Both x and y: 2D.
         const chans = edits[0].channels || ['y'];
-        const twoD = chans.includes('x') && chans.includes('y');
-        const valueName = chans[0] || 'y';
+        // Read by screen axis, so a span end (x1, y2) counts as its axis does.
+        const runs = chans.map((/** @type {string} */ n) => screenAxisOf(n));
+        const twoD = runs.includes('x') && runs.includes('y');
         /** @type {'x' | 'y'} */
-        const axis = valueName === 'x' ? 'y' : 'x'; // sweep (domain) axis, 1D case
+        const axis = runs[0] === 'x' ? 'y' : 'x'; // sweep (domain) axis, 1D case
 
         /**
          * The target for this tick: the nearest point in the locked series, on the

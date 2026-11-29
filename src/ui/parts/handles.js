@@ -27,12 +27,17 @@ const SNAP = 15;
 export function handles(options = {}) {
     warnUnknownUiOptions('handles', options, UI_OPTIONS.handles);
     const { on = {}, resize = true, rotate = false, move = false } = options;
+    // `on` is a SceneQuery: it picks the mark and the rows that get grips. A row
+    // is picked when any piece of it matches; the grips sit on its body.
+    const narrowed = Object.keys(on || {}).some((k) => k !== 'mark');
     return {
         type: 'handles',
         mount(ctx) {
             const { chart } = ctx;
             const doc = ctx.layer.ownerDocument;
             if (!resize && !rotate && !move) return () => {};
+            // An icon grip's side, px.
+            const gripSize = chart.theme.ui.size;
 
             // What each kind of grip needs the mark to bind.
             const fields = (/** @type {string} */ m, /** @type {string} */ ch) => !!chart.scale(ch, { mark: m });
@@ -44,9 +49,9 @@ export function handles(options = {}) {
             const asked = /** @type {('resize' | 'rotate' | 'move')[]} */ ([resize && 'resize', rotate && 'rotate', move && 'move'].filter(Boolean));
             // The mark: the one named, else the first that binds what any asked grip needs.
             const marks = on.mark != null ? [on.mark]
-                : [...new Set(chart.scene().filter((v) => v.index != null).map((v) => rootOf(v.mark)))];
+                : [...new Set(chart.scene(on).filter((v) => v.index != null).map((v) => rootOf(v.mark)))];
             const mark = marks.find((m) => asked.some((k) => can[k](m)));
-            const where = on.mark != null ? `mark "${on.mark}"` : 'no mark';
+            const where = on.mark != null ? `mark "${on.mark}"` : (narrowed ? 'no mark the `on` query matches' : 'no mark');
             const NEEDS = {
                 resize: `a field on its "width" or "height" channel, so there is nothing to resize. Bind one: width: { field, scale: { range } }`,
                 rotate: `a field on its "angle" channel, so there is nothing to turn. Bind one: angle: { field }`,
@@ -94,7 +99,7 @@ export function handles(options = {}) {
                 grip.type = 'button';
                 grip.hidden = true;
                 offs.push(ctx.place(grip, () => (active != null ? anchor() : null)));
-                /** @type {{ index: number, state: S, end: () => void, wrote: boolean } | null} */
+                /** @type {{ index: number, state: S, end: () => void, heard: () => void, wrote: boolean } | null} */
                 let stroke = null;
                 const start = (/** @type {import('../../types').Point} */ from) => {
                     if (active == null) return false;
@@ -102,7 +107,11 @@ export function handles(options = {}) {
                     if (!body || !body.box || !body.center) return false;
                     const state = how.begin(active, body, from);
                     if (state == null) return false;
-                    stroke = { index: active, state, end: chart.transaction(), wrote: false };
+                    // `wrote`: did anything commit? A write the dataset refuses, or one
+                    // that changes nothing, leaves no undo step to take back.
+                    const s = { index: active, state, end: chart.transaction(), heard: () => {}, wrote: false };
+                    s.heard = chart.on('change', () => { s.wrote = true; });
+                    stroke = s;
                     dragging = true;
                     return true;
                 };
@@ -110,7 +119,6 @@ export function handles(options = {}) {
                 const apply = (m) => {
                     if (!stroke) return;
                     how.apply(stroke.state, m);
-                    stroke.wrote = true;
                 };
                 /** @param {boolean} keep */
                 const finish = (keep) => {
@@ -118,6 +126,7 @@ export function handles(options = {}) {
                     const s = stroke;
                     stroke = null;
                     dragging = false;
+                    s.heard();
                     s.end();
                     if (!keep && s.wrote) chart.undo();
                 };
@@ -256,7 +265,7 @@ export function handles(options = {}) {
                     const top = body ? anchorPoint(body, 'top') : null;
                     if (!body || !top) return null;
                     const n = turnOffset(0, -1, body.angle || 0);
-                    const out = OUT + chart.theme.ui.size / 2;
+                    const out = OUT + gripSize / 2;
                     return { x: top.x + n.x * out, y: top.y + n.y * out };
                 };
                 // The pointer's direction from the centre, in degrees counter-clockwise.
@@ -295,7 +304,7 @@ export function handles(options = {}) {
                     const bottom = body ? anchorPoint(body, 'bottom') : null;
                     if (!body || !bottom) return null;
                     const n = turnOffset(0, 1, body.angle || 0);
-                    const out = OUT + chart.theme.ui.size / 2;
+                    const out = OUT + gripSize / 2;
                     return { x: bottom.x + n.x * out, y: bottom.y + n.y * out };
                 };
                 const grip = doc.createElement('button');
@@ -339,7 +348,7 @@ export function handles(options = {}) {
                 ctx.refresh();
             };
             // How near the pointer must come: past a box's side to reach a grip out from it.
-            const reach = chart.theme.ui.size + (rotate || move ? OUT + chart.theme.ui.size : 0);
+            const reach = gripSize + (rotate || move ? OUT + gripSize : 0);
             offs.push(ctx.onPointer((e) => {
                 if (dragging) return;
                 const target = /** @type {any} */ (e.event.target);
@@ -348,7 +357,10 @@ export function handles(options = {}) {
                 if (e.type !== 'move') return;
                 // A drag elsewhere on the chart: out of its way.
                 if (/** @type {any} */ (e.event).buttons) { setActive(null); return; }
-                const bodies = chart.scene({ mark }).filter((v) => v.index != null && v.box && v.channel == null && !v.locked);
+                // The rows `on` picks, read each move: rows come and go.
+                const picked = narrowed ? new Set(chart.scene({ ...on, mark }).map((v) => v.index)) : null;
+                const bodies = chart.scene({ mark }).filter((v) => v.index != null && v.box && v.channel == null && !v.locked
+                    && (!picked || picked.has(v.index)));
                 const near = nearestView(bodies, e.point, reach);
                 setActive(near && near.index != null ? near.index : null);
             }));

@@ -21,7 +21,39 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - A constant longitude or latitude is `{ datum: 49 }`. `{ value: 49 }` still places and warns.
 - `layout.contain` is now `layout.hierarchy.contain` (`{ "type": "hierarchy.contain" }`). A layout that needs a structure is scoped to it, and warns on a dataset of another structure.
 
+**Changed: one name per thing** (breaking)
+- Corner radius is `cornerRadius` everywhere: `bar({ rx })`, `rect({ rx })` and rect's `rx` channel, and `sticker({ radius })`. Theme `marks.bar.rx` / `marks.rect.rx` → `marks.{bar,rect}.cornerRadius`.
+- `waffle({ shape: 'rect' })` → `'square'` (the default), as on `point`; `shape: 'symbol'` is gone (bind a `symbol` channel). `shape({ path })` → `shape({ symbol })`.
+- `legend({ orient })` → `legend({ orientation })`, also in a channel's `legend` object.
+- `axisRadial`: `labelFill` → `fill`, `labelOffset` → `tickPadding`, `radius` → `outerRadius`; `orient`, `arc`, `start` and `end` are removed (they never worked: the span is the theta scale's range). It takes no edits.
+- `guides.options({ radius })` → `size`; `guides.cellGrid({ pad })`, `clip: { pad }` and the effects outline's `pad` → `padding`; `guides.proximity({ target })` → `mark`.
+- `constraints.monotonic({ dir })` → `direction`; `constraints.ordering({ strategy: 'block' })` → `'reject'`, as on `count` and `unique`.
+- `edit.scale.categories()` reports one type, `'scale.categories'`, with `action: 'add' | 'rename' | 'remove'` (also on `chart.edits()`).
+- `geoLine`'s `connect` and `curve` and `showVertices` on `geoLine` / `geoPolygon` are removed; map vertices follow `line`'s `handles` rule. `link({ curve: 'smooth' })` → `'bezier'`.
+- Widgets: the seed is `value` and the range is `domain` on every widget. `allocation` / `histogram` `values` → `value`; `histogram`'s `max` → `domain`; `interval`, `region` and `lineCone` take one `value` object; `region`'s `xDomain` / `yDomain` → `domain: { x, y }`; `multipleChoice`'s `max` → `maxChoices`. `slider`'s default `domain` is `[0, 100]`, like `thermometer`.
+- `authoring`: `widgetTheme`, `THEME`, `ORIENT_SPAN`, the `AXIS_OPTIONS` / `GRID_OPTIONS` / `LEGEND_OPTIONS` / `AXIS_RADIAL_OPTIONS` copies, `defineConstraint` and `defineLayout` are removed (use `resolveTheme`, `DEFAULT_THEME.widget`, `ELEMENT_OPTIONS.*`, `constraints.custom`, `layout.custom`). `format.resolveFormat` → `authoring.resolveFormat`.
+- `renderer: 'svg' | 'canvas'` works in a JavaScript spec too, as in JSON.
+- `ui.contextMenu` item `on: 'mark'` → `on: { mark: 'mark' }` (a `SceneQuery`, as in every part); `ui.handles({ on })` honours every key of it.
+
+**Changed: one rule per behaviour** (breaking)
+- `handles` follows one rule on every mark: by default a handle shows where an edit reaches the row; `true` draws them; `false` hides them; `'hit'` makes them grabbable but invisible. On `bar`, `arc`, `trend` and `trendBand` this replaces each mark's own default. A needle's hub always draws; `handles` only picks its paint.
+- A span with one end given (`y2` only, …) runs from the baseline to that end on `bar`, `rect`, `tick`, `area` and `curve`, as on `rule`.
+- Writes outside a field's domain follow one rule on every path (`ds.set`, `set()`, `editText()`, pointer edits): a closed categorical or ordinal domain refuses the value and warns, a declared continuous domain clamps it, an `open` domain grows. `ds.setDomain` refuses a domain whose shape doesn't fit the field.
+- A temporal column seeded with strings or numbers is stored as Dates, and `getData()` returns Dates.
+- Every constraint takes `table` (a name or a role); an edit's `table` takes a name or a role too, and an unknown one warns.
+- `constraints.count` counts only the respondent's rows, not context rows. `constraints.contain` names rows of the seed or `setData` that break it, keeps them, and refuses an edit only for a break the edit adds.
+- Edit options `defaults`, `into`, `inline`, `multiline` and `spans` are accepted only by the edits that read them; elsewhere they warn.
+- The primary selection is the lowest selected index everywhere. On a multi-table dataset a row in the primary table is a bare index and any other row is `{ table, index }`, for selection and hover alike; `select`, `toggleSelection` and `hover` take either.
+- A direct edit's `when` is asked once at the press and kept for the stroke, as a plane edit's is.
+- `rotate` turns the row it targets, and every row only when it targets none.
+- `nextStage()` stops one past the last stage any edit declares.
+- `elements.gridX` / `gridY` no longer hide the automatic axis on their channel. `legendColor` takes only `fill` or `stroke`.
+- `layout.hierarchy.contain({ where })` picks the containers that get padding and fit, not which rows accept a drop (use `constraints.contain` or a mark's `contains`). Every layout that takes `in` accepts the same words, `'all'` included. The rows a layout settles pass through the dataset's constraints.
+- Widgets warn on an unknown option. `probabilityTokens` removes a token on Alt-click, as documented.
+- `chart.destroyed` tells whether a chart was destroyed.
+
 **Fixed**
+- An audit pass over every area: about 110 bugs, each with a regression test (`test/audit-pass-*.test.js`). Among them: `onChange` was handed the live rows; `Elicit(spec)` changed the author's marks; a constraint with no `field` covered only the first column of a two-column edit; constraints pushed locked rows; partial `margins` gave NaN; a no-op drag left an undo step; the selection did not follow its row; the keyboard nudge broke `slide`, relative `move` and `resize`; two-finger touch left a stroke open; a destroyed SVG chart still took clicks; legends overlapped axis labels; log-scale bars drew NaN; GeoJSON regions could not be picked under canvas; `compile` threw bare TypeErrors; a context menu closed on any scroll on the page.
 - A plane edit's `when` is asked once per stroke, at the press. A `when` that reads the pointer (`when.near`, `when.far`) no longer pauses a drag as it moves.
 - A geo mark that declares no `lon` or `lat` channel says so, and a map edit writes only channels the mark declares.
 - `brushRect` shows the right diagonal cursor on each corner.

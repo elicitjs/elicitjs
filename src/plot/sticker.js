@@ -25,6 +25,7 @@ import { composite } from './composite.js';
 import { rect } from './rect.js';
 import { text } from './text.js';
 import { noteBox } from '../core/measure.js';
+import { resolveFormat } from '../core/format.js';
 
 /**
  * Channels that belong to the label. Everything else (fill, stroke, …) is the box's.
@@ -47,13 +48,13 @@ export function sticker(options = {}) {
     const opts = normalizeMarkOptions(options, {
         mark: 'sticker',
         // Raw options, not channels: they describe the box and must not reach the label.
-        except: ['padding', 'radius', 'maxWidth', 'minWidth', 'lineHeight'],
+        except: ['padding', 'cornerRadius', 'maxWidth', 'minWidth', 'lineHeight'],
         allow: MARK_OPTIONS.sticker,
     });
     const {
         channels = {},
         padding = 10,
-        radius = 6,
+        cornerRadius = 6,
         maxWidth = 160,
         minWidth = 60,
         minHeight = 0,
@@ -82,6 +83,8 @@ export function sticker(options = {}) {
     const textField = channels.text && channels.text.field;
     const textFn = channels.text && channels.text.fn;
     const textConst = channels.text && channels.text.value;
+    // The label draws the formatted string, so the box is measured from it too.
+    const shown = resolveFormat(format);
 
     /**
      * The width this row's text wraps at and the ceiling its box may grow to: the
@@ -103,7 +106,7 @@ export function sticker(options = {}) {
             : typeof textFn === 'function' ? textFn(d, i, data)
                 : textConst;
         // `noteBox` lives in core/measure.js so a `link` docking here gets the same box.
-        return noteBox(raw, {
+        return noteBox(shown(raw == null ? '' : raw), {
             padding,
             maxWidth: boxWidth(d, i, data),
             minWidth,
@@ -115,7 +118,7 @@ export function sticker(options = {}) {
     };
 
     /** @type {Record<string, any>} */
-    const bodyChannels = { ...body, ...shared, rx: { value: radius } };
+    const bodyChannels = { ...body, ...shared, cornerRadius: { value: cornerRadius } };
     // The body carries `text` without drawing it, so `editText` on the body has a
     // column to write; without it the typed string would be dropped.
     if (channels.text) bodyChannels.text = withoutEdit(channels.text);
@@ -158,5 +161,5 @@ export function sticker(options = {}) {
     ];
 
     // The composite gets nothing editable, so it can't route edits to the label.
-    return composite({ id: common.id, table: common.table, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
+    return composite({ id: common.id, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
 }

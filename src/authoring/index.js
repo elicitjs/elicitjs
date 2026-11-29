@@ -53,7 +53,6 @@ export {
 // Polar geometry, for a mark drawn around a centre (arc / needle / axisRadial).
 export {
     polarToXY, arcPath, arcSpine, arcSpan, angularBand, needleTriangle, degToRad,
-    ORIENT_SPAN,
 } from '../plot/polar.js';
 
 // Parametric-line geometry shared by `trend` and `trendBand`.
@@ -82,14 +81,14 @@ export {
     EDIT_OPTIONS, EDIT_UNIVERSAL_OPTIONS, CONSTRAINT_OPTIONS,
     LAYOUT_OPTIONS, LAYOUT_UNIVERSAL_OPTIONS,
     LOOK_OPTIONS, LOOK_UNIVERSAL_OPTIONS,
+    WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS,
     // the JSON grammar tables `compile` reads.
     SPEC_SLOTS, SPEC_FUNCTIONS, SPEC_POSITIONAL, SPEC_OPAQUE,
 } from '../vocabulary.js';
 // the namespaces `compile` resolves keywords in.
 export { NAMESPACES } from '../json/index.js';
-export { AXIS_OPTIONS, GRID_OPTIONS } from '../plot/axis.js';
-export { LEGEND_OPTIONS } from '../plot/legend.js';
-export { AXIS_RADIAL_OPTIONS } from '../plot/axisRadial.js';
+// A `format` option (a function or a d3 specifier) -> a `(value) => string`.
+export { resolveFormat } from '../core/format.js';
 
 // ── Writing an edit ─────────────────────────────────────────────────────────
 // An edit is a descriptor. See the `Edit` interface in types.d.ts.
@@ -134,24 +133,15 @@ export {
 // Register a driver for a multi-event lifecycle (hover/dragstart/drag/dragend).
 export { registerDriver } from '../edit/drivers/index.js';
 
-// ── Writing a constraint ────────────────────────────────────────────────────
-// The same function as the spec keyword `constraints.custom`.
-export { defineConstraint } from '../constraints/define.js';
-
 // ── Extending the `ui` layer ────────────────────────────────────────────────
 // Register an icon under a name a `ui` part takes as `icon`.
 export { registerIcon } from '../ui/icons.js';
 
-// ── Writing a spatial layout process ────────────────────────────────────────
-// The same function as the spec keyword `layout.custom`.
-export { defineLayout } from '../layout/define.js';
-
 // ── Writing a widget, or a design for the built-in ones ─────────────────────
-// The default widget tokens (`DEFAULT_THEME.widget`). The widgets' guides
+// The default widget tokens are `DEFAULT_THEME.widget`. The widgets' guides
 // (`options`, `cellGrid`, …) are `guides.*`.
-export { THEME } from '../widgets/theme.js';
-// Resolve a widget's theme the way the engine resolves `spec.theme`.
-export { widgetTheme, widgetLook } from '../widgets/shared.js';
+// A widget's tokens, its design, and the theme to pin on the spec.
+export { widgetLook } from '../widgets/shared.js';
 // A design draws every widget's parts. Register one, and name it in
 // `theme.widget.design`; the node helpers draw the pieces designs share.
 export { registerDesign, designNames, labelNode, checkNode, controlNodes } from '../widgets/designs.js';

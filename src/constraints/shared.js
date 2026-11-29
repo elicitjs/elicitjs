@@ -1,5 +1,23 @@
 // @ts-check
 // Helpers shared by the row-coupling constraints.
+import { warn } from '../core/dev.js';
+
+/**
+ * The one column a single-column rule is about. A list is a mistake there (only
+ * its first name would be read), so it warns and takes the first.
+ * @param {string} type the factory name
+ * @param {any} field the `field` option as given
+ * @returns {string | undefined}
+ */
+export function oneField(type, field) {
+    if (!Array.isArray(field)) return field;
+    warn(
+        `${type}:field:list`,
+        `${type}({ field: [${field.map((f) => `"${f}"`).join(', ')}] }): this rule is about one column, ` +
+        `so only "${field[0]}" is read. Declare one ${type}() per column.`
+    );
+    return field[0];
+}
 
 /**
  * The columns of `fields` whose value differs between the proposed row and the

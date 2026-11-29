@@ -9,8 +9,8 @@
 // defaults to the value-axis baseline.
 // No `pointerEvents` here on purpose: the engine silences a rule with no edit.
 
-import { baselineOf, isBand } from '../core/scales.js';
-import { encodeChannel, categorySlot, resolveStyle, normalizeMarkOptions, positionalKeys, markCommon, markDefaults, themeOf, resolveValueAxis, missingValue } from './mark.js';
+import { isBand } from '../core/scales.js';
+import { encodeChannel, categorySlot, resolveStyle, normalizeMarkOptions, positionalKeys, markCommon, markDefaults, themeOf, resolveValueAxis, missingValue, hasSpan, spanEnds } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 
 /**
@@ -22,9 +22,7 @@ export function rule(options = {}) {
     const { channels = {}, discreteScale } = opts;
 
     // Span mode, decided once per mark: any y1/y2 (or x1/x2) endpoint switches it on.
-    const hasYSpan = !!(channels.y1 || channels.y2);
-    const hasXSpan = !!(channels.x1 || channels.x2);
-    const spanAxis = hasYSpan ? 'y' : hasXSpan ? 'x' : null;
+    const spanAxis = hasSpan(channels, 'y') ? 'y' : hasSpan(channels, 'x') ? 'x' : null;
 
     // The value axis, decided at factory time (no scales): forced by ruleX/ruleY,
     // else from the declared channels.
@@ -64,14 +62,12 @@ export function rule(options = {}) {
                 if (spanAxis) {
                     const posAxis = spanAxis === 'y' ? 'x' : 'y';
                     const posLen = posAxis === 'x' ? width : height;
-                    const baseline = baselineOf(scales[spanAxis]);
                     const [c1, c2] = spanAxis === 'y' ? ['y1', 'y2'] : ['x1', 'x2'];
                     // No segment for a row missing its position or every bound endpoint.
                     if (missingValue(channels, posAxis, datum)) return;
                     const bound = [c1, c2].filter((c) => channels[c] && channels[c].field != null);
                     if (bound.length && bound.every((c) => missingValue(channels, c, datum))) return;
-                    const a = channels[c1] ? encodeChannel(scales, channels, c1, datum, baseline, index, currentData) : baseline;
-                    const b = channels[c2] ? encodeChannel(scales, channels, c2, datum, baseline, index, currentData) : baseline;
+                    const [a, b] = spanEnds(scales, channels, spanAxis, datum, index, currentData);
                     if (a === undefined || b === undefined) return;
                     // Perpendicular position: category centre on a band axis, else encodeChannel.
                     const posScale = scales[posAxis];

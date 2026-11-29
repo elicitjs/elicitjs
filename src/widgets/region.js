@@ -6,28 +6,35 @@ import { rect } from '../plot/index.js';
 import { brushRect } from '../edit/index.js';
 import { clamp } from '../constraints/index.js';
 import { prompt } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 
 /**
- * @param {import('../types').WidgetOptions & { xDomain?: [number, number], yDomain?: [number, number],
- *   x1?: number, x2?: number, y1?: number, y2?: number }} [opts]
+ * @param {import('../types').RegionWidgetOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function region(opts = {}) {
+    warnUnknownWidgetOptions('region', opts);
     const {
         question = 'Drag the region',
-        xDomain = [0, 10],
-        yDomain = [0, 10],
-        x1 = 3, x2 = 7, y1 = 3, y2 = 7,
+        domain = {},
+        value = {},
         onChange,
         width = 400,
         height = 320,
         stage,
         theme
     } = opts;
+    const { x: xDomain = [0, 10], y: yDomain = [0, 10] } = domain;
     const look = widgetLook(theme);
     const { t, design } = look;
     const corner = design.bar(t).corner;
+    // The starting box sits inside its domains: 3 to 7 on [0, 10].
+    /** @param {[number, number]} d @param {number} f */
+    const within = (d, f) => d[0] + f * (d[1] - d[0]);
+    const {
+        x1 = within(xDomain, 0.3), x2 = within(xDomain, 0.7),
+        y1 = within(yDomain, 0.3), y2 = within(yDomain, 0.7),
+    } = value;
 
     return {
         width,
@@ -55,7 +62,7 @@ export function region(opts = {}) {
                 fill: t.accent,
                 fillOpacity: 0.35,
                 stroke: t.accent,
-                ...(corner ? { rx: corner } : {}),
+                ...(corner ? { cornerRadius: corner } : {}),
                 channels: {
                     x1: { field: 'x1' }, x2: { field: 'x2' },
                     y1: { field: 'y1' }, y2: { field: 'y2' }

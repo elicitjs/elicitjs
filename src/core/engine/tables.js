@@ -21,11 +21,30 @@ export function createTables(state, deps) {
     // The one table a feature draws.
     /** @param {any} feature @returns {any[]} */
     const tableOf = (feature) => state.tables[feature.table] || [];
-    // The table an edit writes: its `table` role, else its mark's table. The one
-    // resolver, so computeEdit and runEdit can't disagree.
+    // A table named by role or by name, as an edit's or a constraint's `table`
+    // gives it. Undefined when it names neither.
+    /** @param {any} named @returns {string | undefined} */
+    const tableNamed = (named) =>
+        named == null ? undefined : (schemaSpec.byRole[named] || (schemaSpec.tables[named] ? named : undefined));
+    /** @param {any} named */
+    const declaredTables = (named) =>
+        `"${named}" names no table or role of this schema (tables: ` +
+        `${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}; ` +
+        `roles: ${Object.keys(schemaSpec.byRole).map((n) => `"${n}"`).join(', ')})`;
+    // The table an edit writes: its `table` (a role or a name), else its mark's
+    // table. The one resolver, so computeEdit and runEdit can't disagree.
     /** @param {any} feature @param {import('../../types').Edit} edit @returns {string} */
-    const targetTableOf = (feature, edit) =>
-        (edit && edit.table && schemaSpec.byRole[edit.table]) || feature.table;
+    const targetTableOf = (feature, edit) => {
+        if (!edit || edit.table == null) return feature.table;
+        const found = tableNamed(edit.table);
+        if (found) return found;
+        warn(
+            `edit:table:${edit.type}:${edit.table}`,
+            `edit ${edit.type}({ table: "${edit.table}" }): ${declaredTables(edit.table)}. ` +
+            `It writes the table its mark draws ("${feature.table}") instead.`
+        );
+        return feature.table;
+    };
     // The primary table's rows.
     const primaryRows = () => state.tables[schemaSpec.primary];
 
@@ -131,7 +150,7 @@ export function createTables(state, deps) {
     };
 
     // `spec.constraints`, bucketed by table (deduped by identity). A constraint
-    // applies to the primary table unless `constraint.table` names a role or table.
+    // applies to the primary table unless its `table` names a role or table.
     /** @type {Record<string, import('../../types').Constraint[]>} */
     const constraintsByTable = {};
     /** @param {import('../../types').Constraint} c @param {string} table */
@@ -140,9 +159,37 @@ export function createTables(state, deps) {
         if (!list.includes(c)) list.push(c);
     };
     for (const c of spec.constraints || []) {
+        if (!c) continue;
         const named = /** @type {any} */ (c).table;
-        promoteConstraint(c, (named && (schemaSpec.byRole[named] || (schemaSpec.tables[named] && named)))
-            || schemaSpec.primary);
+        const found = tableNamed(named);
+        const table = found || schemaSpec.primary;
+        promoteConstraint(c, table);
+        // A rule about a table or a column that is not there never applies. Say so.
+        if (named != null && !found) {
+            warn(
+                `constraint:table:${constraintLabel(c)}:${named}`,
+                `constraint ${constraintLabel(c)} is about table ${declaredTables(named)}. ` +
+                `It runs on "${schemaSpec.primary}" instead.`
+            );
+        }
+        if (typeof c === 'function') continue;
+        const declared = fieldsOf(schemaSpec, table);
+        // With no schema there is nothing to check a name against.
+        if (!Object.keys(declared).length) continue;
+        const missing = /** @type {string[]} */ ((Array.isArray(c.field) ? c.field : [c.field])
+            .filter((f) => typeof f === 'string' && !declared[f]));
+        if (!missing.length) continue;
+        const elsewhere = Object.keys(schemaSpec.tables)
+            .filter((n) => n !== table && missing.some((f) => schemaSpec.tables[n].fields[f]));
+        warn(
+            `constraint:field:${constraintLabel(c)}:${table}:${missing.join(',')}`,
+            `constraint ${constraintLabel(c)} names ${missing.map((f) => `"${f}"`).join(', ')}, which table ` +
+            `"${table}" does not declare, so the rule never applies. Declared columns: ` +
+            `${Object.keys(declared).map((f) => `"${f}"`).join(', ')}.` +
+            (elsewhere.length
+                ? ` Table ${elsewhere.map((n) => `"${n}"`).join(', ')} declares it, but this rule runs on "${table}".`
+                : '')
+        );
     }
     /** @param {string} table @returns {import('../../types').Constraint[]} */
     const constraintsIn = (table) => constraintsByTable[table] || [];
@@ -155,8 +202,8 @@ export function createTables(state, deps) {
     /**
      * @param {string} table
      * @param {any[]} rows the proposed rows
-     * @param {{ activeIndex?: number | null, field?: string, scales?: any, markChannels?: any }} [context]
-     *   the touched row and column; an edit also passes its scales and channels,
+     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any }} [context]
+     *   the touched row and column(s); an edit also passes its scales and channels,
      *   which give a constraint's `domain` (else the schema's)
      * @param {import('../../types').Constraint[]} [extra]
      * @returns {any[] | null} the repaired rows, or null if rejected
@@ -167,12 +214,15 @@ export function createTables(state, deps) {
         const cctx = {
             activeIndex: context.activeIndex ?? null,
             scales: context.scales, markChannels: context.markChannels,
-            // The column being written, for a constraint with no `field`.
+            // The column being written, for a constraint with no `field`;
+            // `fields` is every column, when the edit writes several.
             field: context.field,
+            fields: context.fields,
             tables: state.tables, table,
             schema: fieldsOf(schemaSpec, table),
             schemaSpec,
             locked: isLockedIn(table),
+            isContext: (/** @type {any} */ d) => isContextRow(table, d),
         };
         let out = rows;
         const before = state.tables[table] || [];
@@ -198,8 +248,34 @@ export function createTables(state, deps) {
         return out;
     };
 
+    // The seed check: each constraint that declares `audit` names the rows of its
+    // table that already break it. They are kept (never dropped); one warning
+    // names them. Runs over the seed and after setData.
+    const auditRows = () => {
+        for (const [table, list] of Object.entries(constraintsByTable)) {
+            const rows = state.tables[table] || [];
+            if (!rows.length) continue;
+            for (const c of list) {
+                if (typeof c === 'function' || typeof c.audit !== 'function') continue;
+                const bad = c.audit({
+                    data: rows, oldData: rows, activeIndex: null, field: undefined, fields: [],
+                    table, tables: state.tables, schema: fieldsOf(schemaSpec, table), schemaSpec,
+                    locked: isLockedIn(table), isContext: (d) => isContextRow(table, d),
+                });
+                if (!bad || !bad.length) continue;
+                const shown = bad.slice(0, 10).join(', ') + (bad.length > 10 ? ', …' : '');
+                warn(
+                    `constraint:seed:${constraintLabel(c)}:${table}:${bad.join(',')}`,
+                    `constraint ${constraintLabel(c)}: row${bad.length === 1 ? '' : 's'} ${shown} of ` +
+                    `"${table}" (from \`data\` or setData()) break${bad.length === 1 ? 's' : ''} it. ` +
+                    `They are kept as they are; the rule judges what an edit adds. Fix the data or the rule.`
+                );
+            }
+        }
+    };
+
     return {
-        tableOf, targetTableOf, primaryRows,
+        tableOf, targetTableOf, tableNamed, primaryRows, auditRows,
         seedContext, isContextRow, reportedRows, rowIndexOf, reportedIndexOf, shapeData,
         recountSeed, isLockedIn, lockRowsIn, constraintsIn, checkRows,
     };

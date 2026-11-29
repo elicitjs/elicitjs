@@ -58,7 +58,7 @@ import { themeOf } from '../core/theme.js';
 import { warn, warningsEnabled } from '../core/dev.js';
 
 // A channel's scale is looked up through `scaleFor` (keyed by channel and field).
-import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf } from '../core/scales.js';
+import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf, baselineOf } from '../core/scales.js';
 import { MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, ELEMENT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { frameSpecOf, axisOf, pairOf } from '../core/encoding.js';
 
@@ -233,9 +233,11 @@ function encodeOwn(scales, channels, channel, datum, fallback, index, data) {
 
 /**
  * The default handle radius. A mark's `handles` option is one of:
- *   true    drawn and grabbable (the default)
+ *   unset   drawn where an edit reaches the row (the default)
+ *   true    drawn and grabbable; drawn as ink when nothing edits the mark
  *   false   neither drawn nor grabbable
  *   'hit'   invisible but grabbable, where the shape itself is the affordance
+ * `handleRule` turns the option into what a mark draws.
  * @type {{ size: number }}
  */
 export const HANDLE_DEFAULTS = { size: 5 };
@@ -287,6 +289,22 @@ export function hasAnyEdit(opts) {
  */
 export function handlesAreAffordance(handlesOpt, opts) {
     return handlesOpt === undefined || hasAnyEdit(opts);
+}
+
+/**
+ * The one `handles` rule for every mark that draws handles. Unset, handles draw
+ * when an edit can grab them; `true`, `false` and `'hit'` are as written.
+ * `rowHandle` says whether they are stamped `rowHandle` (see `handlesAreAffordance`).
+ * Read at build time: a composite merges edits into a part after the factory runs.
+ * @param {any} handlesOpt the mark's `handles` option as the author wrote it
+ * @param {{ edits?: any, channels?: Record<string, any> }} opts the edits and channels to read
+ * @returns {{ handles: boolean | string, rowHandle: boolean }}
+ */
+export function handleRule(handlesOpt, opts) {
+    return {
+        handles: handlesOpt !== undefined ? handlesOpt : hasAnyEdit(opts),
+        rowHandle: handlesAreAffordance(handlesOpt, opts),
+    };
 }
 
 /**
@@ -394,6 +412,39 @@ export function resolveValueAxis(channels, scales, { orientation, extent = 'valu
         return single === 'value' ? bound : other(bound);
     }
     return 'y';
+}
+
+/**
+ * Does a mark declare a span on `axis`: an `x1`/`x2` (or `y1`/`y2`) channel? One end
+ * is enough; `spanEnds` puts the other at the baseline.
+ * @param {Record<string, any> | undefined} channels @param {'x' | 'y'} axis
+ * @returns {boolean}
+ */
+export function hasSpan(channels, axis) {
+    return !!(channels && (channels[`${axis}1`] || channels[`${axis}2`]));
+}
+
+/**
+ * A span's two ends on `axis`, in px. An end with no channel is the axis's
+ * baseline (`baselineOf`), the one rule for every mark that draws a span.
+ *   base     the baseline to use, when the mark has its own (default: `baselineOf(scales[axis])`)
+ *   missing  what a declared end with a missing value reads as (default: the baseline;
+ *            `null` breaks a band)
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @param {'x' | 'y'} axis
+ * @param {any} datum @param {number} [index] @param {any[]} [data]
+ * @param {{ base?: number, missing?: number | null }} [opts]
+ * @returns {[any, any]}
+ */
+export function spanEnds(scales, channels, axis, datum, index, data, { base, missing } = {}) {
+    const baseline = base !== undefined ? base : baselineOf(scales && scales[axis]);
+    const fallback = missing !== undefined ? missing : baseline;
+    /** @param {string} name */
+    const end = (name) => (channels[name]
+        ? encodeChannel(scales, channels, name, datum, fallback, index, data)
+        : baseline);
+    return [end(`${axis}1`), end(`${axis}2`)];
 }
 
 /** @param {any} scale */
@@ -769,7 +820,7 @@ export function rawChannel(channels, name, datum, fallback, index, data) {
     if (spec.datum !== undefined) {
         warn(
             `rawdatum:${name}`,
-            `channel "${name}" on a text mark has no scale — its value IS the output — so ` +
+            `channel "${name}" is read unscaled by this mark — its value IS the output — so ` +
             `{ datum: … } has nothing to go through. Use { value: … } for a constant.`
         );
     }

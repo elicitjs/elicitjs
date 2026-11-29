@@ -37,7 +37,8 @@ export const nearestDriver = {
             const matching = edits.filter((e) => e.gesture === event.type);
             if (matching.length > 0) {
                 let index = info ? info.activeIndex : null;
-                if (index == null) index = nearestMark(marks, event.x, event.y, threshold);
+                // A drag that grabbed nothing at its press picks nothing up on the way.
+                if (index == null && event.type !== 'drag') index = nearestMark(marks, event.x, event.y, threshold);
                 if (index != null) {
                     matching.forEach((edit) => { if (runEdit(edit, index)) changed = true; });
                 }

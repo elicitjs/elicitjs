@@ -8,7 +8,7 @@
 //   domain:               the union of the schema domains of every field on the
 //                         axis (an error bar's mean/lo/hi), else inferred from values
 
-import { createScale, createPairedScale, adoptScale, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf } from "./scales.js";
+import { createScale, createPairedScale, adoptScale, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf, SCALE_TYPES } from "./scales.js";
 import {
   normalizeChannels,
   inferMeasureType,
@@ -42,6 +42,16 @@ function normalizeScaleOption(opt) {
   if (typeof opt === "string")
     return { type: /** @type {import('../types').ScaleType} */ (opt) };
   return opt;
+}
+
+/**
+ * Does a `scale` option (a ScaleSpec, not a d3 scale) carry a `domain`? It is
+ * ignored there: the schema owns the domain.
+ * @param {any} opt
+ * @returns {boolean}
+ */
+function strayDomain(opt) {
+  return !!opt && typeof opt === "object" && opt.domain !== undefined && typeof opt.domain !== "function";
 }
 
 /**
@@ -145,6 +155,14 @@ export function resolveScales(features, tables, spec, dims) {
         );
       }
 
+      if (strayDomain(chSpec.scale)) {
+        warnOnce(
+          `stray:domain:scale:${ch}`,
+          `channel "${ch}" declares "domain" inside its \`scale\`, which is ignored. A domain ` +
+            `describes the data, so it lives on the spec's schema: schema: { <field>: { domain: [...] } }.`,
+        );
+      }
+
       const a = ensure(bucketOf(ch, chSpec));
       if (a.measure == null && chSpec.type != null) a.measure = chSpec.type;
       if (a.scaleOpt == null && chSpec.scale != null) a.scaleOpt = chSpec.scale;
@@ -201,6 +219,9 @@ export function resolveScales(features, tables, spec, dims) {
   // Offset buckets, fitted to their parent's slot once every scale exists (below).
   /** @type {{ bucket: string, channel: string, parent: 'x' | 'y', opt: any }[]} */
   const offsets = [];
+  // The channels whose `spec.scales` entry was read, to report the keys that were not.
+  /** @type {Set<string>} */
+  const readScales = new Set();
   for (const [bucket, a] of Object.entries(acc)) {
     // The channel this bucket belongs to. A non-positional key is `channel\0field`,
     // so anything that wants a channel name reads this, not the key.
@@ -249,6 +270,7 @@ export function resolveScales(features, tables, spec, dims) {
       ...normalizeScaleOption(a.scaleOpt),
       ...normalizeScaleOption(chartScales[channel]),
     };
+    readScales.add(channel);
 
     // 1. What the data IS. An explicit channel type overrides the schema, which
     //    overrides inference. Fields sharing an axis must agree.
@@ -266,8 +288,17 @@ export function resolveScales(features, tables, spec, dims) {
 
     // 2. How this channel draws it.
     /** @type {import('../types').ScaleType} */
-    const type =
+    let type =
       opt.type || scaleTypeFor(channel, measure, a.discretePref || "band");
+    // An unknown name builds a linear scale; say so rather than draw it quietly.
+    if (!opt.instance && !SCALE_TYPES.includes(type)) {
+      warnOnce(
+        `scale:type:${channel}:${type}`,
+        `channel "${channel}" names scale type "${type}", which is not one this library ` +
+          `builds, so it gets a linear scale. Scale types are: ${SCALE_TYPES.join(", ")}.`,
+      );
+      type = "linear";
+    }
 
     // 3. The domain, unioned across every field on the axis (the schema owns it).
     /** @type {any[][]} */
@@ -276,6 +307,20 @@ export function resolveScales(features, tables, spec, dims) {
     const domain =
       unionDomains(measure, declaredDomains) ||
       inferDomainFromValues(type, a.values);
+
+    // A log scale has no place for zero, and none for a domain that crosses it.
+    if (type === "log" && !opt.instance) {
+      const nums = domain.map(Number).filter(Number.isFinite);
+      const [lo, hi] = [Math.min(...nums), Math.max(...nums)];
+      if (nums.length && lo <= 0 && hi >= 0) {
+        warnOnce(
+          `scale:log:${channel}`,
+          `channel "${channel}" has a log scale over the domain [${lo}, ${hi}], which includes ` +
+            `zero. log is undefined at zero, so nothing can be placed and no gesture inverts. ` +
+            `Use scale: "symlog", or declare a domain that starts above zero.`,
+        );
+      }
+    }
 
     const positional = !!axisOf(channel);
     // Range precedence: an explicit `range` array wins; then a named `scheme`
@@ -340,6 +385,27 @@ export function resolveScales(features, tables, spec, dims) {
       const parent = offsetParentOf(channel);
       if (parent) offsets.push({ bucket, channel, parent, opt });
     }
+  }
+
+  // `spec.scales` is keyed by channel. An entry no scale read is ignored, and so
+  // is a `domain` in one: the schema owns the domain.
+  for (const [key, entry] of Object.entries(chartScales)) {
+    if (entry == null) continue;
+    if (strayDomain(entry)) {
+      warnOnce(
+        `stray:domain:scales:${key}`,
+        `spec.scales.${key} declares "domain", which is ignored. A domain describes the ` +
+          `data, so it lives on the spec's schema: schema: { <field>: { domain: [...] } }.`,
+      );
+    }
+    if (readScales.has(key)) continue;
+    const axis = axisOf(key);
+    warnOnce(
+      `scales:key:${key}`,
+      `spec.scales.${key} is not read, so it is ignored: no mark encodes a field through a ` +
+        `"${key}" scale. Its keys are channel names (x, y, fill, size, …)` +
+        (axis && axis !== key ? `; "${key}" shares the "${axis}" scale, so write scales: { ${axis}: … }.` : "."),
+    );
   }
 
   // ── Offset scales: a category nested inside x or y ─────────────────────────

@@ -3,14 +3,12 @@
 // (`layout.custom`).
 //
 // A layout is a chart-level spatial settling process over one table's rows:
-//   { type, options, table?, structure?, apply? }
-// A scoped layout (`layout.network.*`, `layout.hierarchy.*`) names the structure it
-// needs in `structure` and its type is its dotted path (`network.layered`).
-// Built-in layouts (`hierarchy.contain`, `dodge`, `row`, `column`, `grid`, `pack`,
-// `tidy`, `network.*`) are run
-// by `core/fit.js` against the marks' `nodeBox` geometry and inverted back into
-// data through the channels' scales. `custom` runs an author-supplied function
-// against the same layout context.
+//   { type, pass, options, table?, structure?, arrange?, algorithm?, apply? }
+// `pass` says which step of `core/fit.js` runs it (`contain`, `slot`, `dodge`,
+// `tidy`, `network`, `custom`); the engine reads that, never the type. A slot
+// layout names its `arrange` (core/arrange.js), a network layout its `algorithm`
+// (core/graph/). A scoped layout (`layout.network.*`, `layout.hierarchy.*`) names
+// the structure it needs in `structure` and its type is its dotted path.
 
 import { warn, warningsEnabled } from '../core/dev.js';
 import { LAYOUT_UNIVERSAL_OPTIONS, LAYOUT_OPTIONS } from '../vocabulary.js';
@@ -53,17 +51,69 @@ export function layoutOptions(type, options) {
     return options;
 }
 
+/** The words `in` takes on every layout that has it; a predicate is the fourth form. */
+export const LAYOUT_SCOPES = ['all', 'roots', 'containers'];
+
+/**
+ * A layout's `in`: one of `LAYOUT_SCOPES` or a predicate, else unset with a warning.
+ * @param {string} type @param {any} scope
+ */
+export function scopeOption(type, scope) {
+    if (scope === undefined || typeof scope === 'function') return scope;
+    if (typeof scope === 'string' && LAYOUT_SCOPES.includes(scope)) return scope;
+    warn(
+        `layout:${type}:in`,
+        `layout.${type}({ in: ${JSON.stringify(scope)} }) is not a valid scope. ` +
+        `Use ${LAYOUT_SCOPES.map((s) => `"${s}"`).join(', ')}, or a predicate function (parent, i, rows) => boolean.`
+    );
+    return undefined;
+}
+
+/**
+ * A row predicate (`where`), or undefined with a warning when it is not a function.
+ * @param {string} type @param {any} where
+ * @returns {((d: any, i: number, rows: any[]) => boolean) | undefined}
+ */
+export function rowTest(type, where) {
+    if (where === undefined || typeof where === 'function') return where;
+    warn(
+        `layout:${type}:where`,
+        `layout.${type}({ where }) takes a function (d, i, rows) => boolean. Every row takes part.`
+    );
+    return undefined;
+}
+
+/**
+ * A size in px (`gap`, `rankGap`, `snap`, `length`): a finite, non-negative number,
+ * else the default, with a warning when one was given.
+ * @param {string} type @param {string} key @param {any} v @param {number} fallback
+ * @returns {number}
+ */
+export function pixels(type, key, v, fallback) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
+    if (v !== undefined) {
+        warn(
+            `layout:${type}:${key}`,
+            `layout.${type}({ ${key}: ${JSON.stringify(v)} }) takes a number of px, 0 or more. Using ${fallback}.`
+        );
+    }
+    return fallback;
+}
+
 /**
  * Normalize a layout spec into its descriptor.
- * @param {{ type: string, options?: Record<string, any>, table?: string, structure?: 'network' | 'hierarchy', apply?: (ctx: import('../types').LayoutContext) => any }} spec
+ * @param {{ type: string, pass: import('../types').LayoutPass, options?: Record<string, any>, table?: string, structure?: 'network' | 'hierarchy', arrange?: string, algorithm?: string, apply?: (ctx: import('../types').LayoutContext) => any }} spec
  * @returns {import('../types').LayoutSpec}
  */
 export function makeLayout(spec) {
     return {
         type: spec.type,
+        pass: spec.pass,
         options: spec.options || {},
         ...(spec.table != null ? { table: spec.table } : {}),
         ...(spec.structure ? { structure: spec.structure } : {}),
+        ...(spec.arrange ? { arrange: spec.arrange } : {}),
+        ...(spec.algorithm ? { algorithm: spec.algorithm } : {}),
         ...(typeof spec.apply === 'function' ? { apply: spec.apply } : {}),
     };
 }
@@ -79,13 +129,12 @@ export function makeLayout(spec) {
  */
 export function defineLayout(fn, options = {}) {
     const { table, where } = layoutOptions('custom', options);
-    if (where !== undefined && typeof where !== 'function') {
-        warn('layout:custom:where', 'layout.custom(fn, { where }) takes a function (d, i, rows) => boolean. It may change every row.');
-    }
+    const test = rowTest('custom', where);
     return makeLayout({
         type: 'custom',
+        pass: 'custom',
         table,
-        options: typeof where === 'function' ? { where } : {},
+        options: test ? { where: test } : {},
         apply: fn,
     });
 }

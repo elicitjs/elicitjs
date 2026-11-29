@@ -156,11 +156,11 @@ export type SchemaInput =
 //                                   leaving it perpendicular to an edge and detouring
 //                                   around other nodes
 //   arc                             quadratic bow, signed by `curvature`
-//   bezier | smooth                 cubic with axis-aligned tangents
-//   loop                            implicit when source === target
+//   bezier                          cubic with axis-aligned tangents
+// A self-loop (source === target) is drawn as a loop whatever the curve.
 export type LinkCurve =
   | 'line' | 'step' | 'stepBefore' | 'stepAfter' | 'orthogonal'
-  | 'arc' | 'bezier' | 'smooth' | 'loop';
+  | 'arc' | 'bezier';
 
 // Which edge of a node a link end meets. `auto` (or null) SLIDES: the end docks where
 // the line toward the other node leaves the box. A side PINS it at that edge's
@@ -375,8 +375,8 @@ export interface EditContext {
   // lon/lat scales in `channels` go through the same object geo marks draw with;
   // an edit inverts through those, not through this.
   projection?: ProjectionContext | null;
-  // The primary selected datum index (transient pipeline state — ui.selection),
-  // or null. So an edit's apply/when can read or target the selection: edit.select
+  // The primary selection: the lowest selected row index in the primary table
+  // (transient pipeline state — ui.selection), or null. So an edit's apply/when can read or target the selection: edit.select
   // reads whether the touched row is already selected to decide toggle-off.
   selection?: number | null;
   // The edit being dispatched, so a `when` predicate can arbitrate against the
@@ -419,7 +419,7 @@ export interface ResolvedChannel {
   scale?: Scale | null;
 }
 
-// The pure-data context a constraint reducer receives (defineConstraint). By the
+// The pure-data context a constraint reducer receives (`constraints.custom`). By the
 // time it runs, gestures are already inverted to data space, so it sees only data.
 export interface ConstraintContext {
   data: Datum[];
@@ -429,7 +429,8 @@ export interface ConstraintContext {
   // The column the rule is about: the constraint's own `field`, else the one the
   // dispatching edit writes. Undefined only when neither exists.
   field: string | undefined;
-  // The same, as a list — a rule about several columns (ordering, unique) reads this.
+  // The same, as a list. With no `field` on the constraint it is every column the
+  // edit writes, and `field` is the first.
   fields: string[];
   value?: any;
   domain?: number[];
@@ -451,14 +452,17 @@ export interface ConstraintContext {
   // pushes neighbours pivots around a locked row rather than writing it only to
   // have the lock revert it.
   locked?: ((row: Datum, i: number) => boolean) | null;
+  // Is this row a context row (`spec.context`)? Known by identity, so ask it of
+  // a row as the table holds it. `count` leaves them out.
+  isContext?: ((row: Datum) => boolean) | null;
 }
 
 // What a constraint's `apply` may return: a value for the active datum's field, a
 // partial datum to merge, a whole replacement dataset, a rejection, or "unchanged".
 export type ConstraintResult = number | Record<string, any> | Datum[] | boolean | undefined;
 
-// A constraint DESCRIPTOR — the parallel of `Edit`, built by `makeConstraint` /
-// `defineConstraint` (`constraints.custom`). See constraints/define.js.
+// A constraint DESCRIPTOR — the parallel of `Edit`, built by `makeConstraint` or
+// `constraints.custom`. See constraints/define.js.
 export interface ConstraintSpec {
   // Which keyword built it ('clamp', 'maintainSum', 'custom', …): the one identity
   // key every feature kind carries. edit/guide.js draws a rule's bounds by it.
@@ -472,6 +476,12 @@ export interface ConstraintSpec {
   // A constraint's own boundary DRAWER (distinct from an Edit's boolean `guide`):
   // returns the scene nodes visualizing where it limits interaction.
   guide?: (ctx: any) => any[];
+  // The seed check: the indices of the rows that already break the rule. Run over
+  // the seed and after `setData`; those rows are kept and one warning names them.
+  audit?: (ctx: ConstraintContext) => number[];
+  // A nesting rule's statement of which node rows may hold others (`contain`'s
+  // `parent`). The engine reads it to decide drops and which rows are containers.
+  holds?: (row: Datum, i: number, rows: Datum[]) => boolean;
   apply: (ctx: ConstraintContext) => ConstraintResult;
 }
 
@@ -502,20 +512,28 @@ export interface Edit {
   // core/elicit.js.
   // Typed off the engine's capability table, so the union cannot drift from it.
   scope: keyof typeof import('./core/guards.js').SCOPE_CAPABILITY | null;
-  // Which TABLE this edit's proposal replaces, named by ROLE. Omitted (all but the
-  // graph edits), it writes the table its own mark draws — which is what every edit
-  // did before structures, and still is on a single-table chart. `edit.network.connect`
+  // Which TABLE this edit's proposal replaces, by role or by name, as a
+  // constraint's `table`; one that names neither warns. Omitted (all but the
+  // graph edits), it writes the table its own mark draws. `edit.network.connect`
   // sets `'links'`: it is placed on a NODE mark, so its gesture lands on a node row
   // while its proposal is a link row.
   table?: string;
   threshold: number;
   // anchor()/draw(): which line a new point joins.
   into?: 'nearest' | 'new';
+  // edit.scale.categories(): which of its three edits this is. Set by the factory;
+  // not an option.
+  action?: 'add' | 'rename' | 'remove';
   // The author's CSS cursor; null lets the engine read one from the edit (edit/cursor.js).
   cursor?: string | null;
   // Which of the mark's nodes this edit acts on (a boundary handle, a vertex). The
   // cursor heuristic counts the edit only there. Absent = every node.
   grabs?: (node: FeatureNode) => boolean;
+  // The edit's own inverse, for one that reads its value off something other than
+  // a channel's scale (an absolute slide's track): the pointer at which it would
+  // write the row's current value. A keyboard step starts from it. Set by the
+  // factory; not an option.
+  pointerAt?: (ctx: { channels: ResolvedChannel[]; datum: Datum; node: FeatureNode; index: number }) => { x: number; y: number } | undefined;
   // Edit-scoped constraint SUGAR (runs only on this edit's commit). The canonical
   // home for invariants is the dataset's `constraints` (plural), which hold for
   // every edit; `constrain` (singular) is a guard you want on just this one.
@@ -628,10 +646,7 @@ export interface EditOptions {
   // The rest of the descriptor an author may override (see Edit).
   table?: string;
   scope?: Edit['scope'];
-  into?: 'nearest' | 'new';
   target?: 'domain' | 'selection';
-  inline?: boolean;
-  multiline?: boolean;
   // CSS cursor over this edit's marks (or the plot, for a plane pick). Defaults to
   // one read from the edit: a drag along x → 'ew-resize', along y → 'ns-resize',
   // both → 'move'; a click → 'pointer'; a typed edit → 'text'.
@@ -706,9 +721,13 @@ export interface BrushSpanOptions extends EditOptions {
   // Edge-zone radius in px: a grab within this of an endpoint resizes that edge;
   // beyond it, the body translates. Read by the brush/brushRect driver.
   edgeInset?: number;
+  // On by default: with no `channels`, the edit takes the mark's own span pair.
+  spans?: boolean;
 }
 
-export interface BrushRectOptions extends BrushSpanOptions {
+export interface BrushRectOptions extends EditOptions {
+  // Edge-zone radius in px, as on brushSpan.
+  edgeInset?: number;
   // Which axes' edges/corners are live for resizing.
   resize?: 'both' | 'x' | 'y' | 'none';
   // Whether a body drag translates the whole rect.
@@ -718,6 +737,11 @@ export interface BrushRectOptions extends BrushSpanOptions {
 export interface AnchorOptions extends EditOptions {
   // Which line a new point joins: the closest within threshold, or a fresh one.
   into?: 'nearest' | 'new';
+  // The series (grouping) field; defaults to the mark's own.
+  series?: string;
+}
+
+export interface RemoveSeriesOptions extends EditOptions {
   // The series (grouping) field; defaults to the mark's own.
   series?: string;
 }
@@ -735,6 +759,8 @@ export interface NewSeriesOptions extends EditOptions {
 export interface DrawOptions extends NewSeriesOptions {
   // Freehand pointer-sampling distance in px.
   minDist?: number;
+  /** Seed values for the minted rows' other fields. */
+  defaults?: Record<string, any>;
   into?: 'nearest' | 'new';
 }
 
@@ -884,7 +910,8 @@ export interface ChannelSpec {
 export interface LegendOptions {
   /** Which side it reserves space on. */
   anchor?: 'top' | 'right' | 'bottom' | 'left';
-  orient?: 'horizontal' | 'vertical';
+  /** Default: vertical on the left and right, horizontal on top and bottom. */
+  orientation?: 'horizontal' | 'vertical';
   /** Caption. Defaults to the encoded field's name; `false` removes it. */
   title?: string | false | null;
   /** Which row(s) a picker writes. Defaults to the chart's selection. */
@@ -899,7 +926,7 @@ export interface LegendOptions {
   /** Continuous ramp geometry. */
   rampLength?: number;
   rampThickness?: number;
-  ticks?: number;
+  ticks?: number | any[];
   tickFormat?: string | ((v: any) => string);
   /** Chrome, defaulting to the theme's legend tokens. */
   stroke?: string;
@@ -1032,11 +1059,11 @@ export interface Channels extends StyleChannels {
   [channel: string]: ChannelSpec | undefined;
 }
 
-/** The object form of `ChartSpec.clip`: clip, to the plot rect grown by `pad`. */
+/** The object form of `ChartSpec.clip`: clip, to the plot rect grown by `padding`. */
 export interface ClipSpec {
   /** Pixels past the plot rect the marks may still draw: one number for every
    *  side, or per side. Default 0. */
-  pad?: number | { top?: number; right?: number; bottom?: number; left?: number };
+  padding?: number | { top?: number; right?: number; bottom?: number; left?: number };
 }
 
 /** A clip rect in plot-local pixels: the plot's top-left corner is (0, 0). */
@@ -1132,7 +1159,9 @@ export interface MarkContainsOptions {
 }
 export type MarkContainsOption = boolean | ((d: Datum, i: number, data: Datum[]) => boolean) | MarkContainsOptions;
 
-/** The handle contract: drawn+grabbable / neither / invisible-but-grabbable. */
+/** The handle contract, one rule on every mark that draws handles. Unset: drawn
+ *  where an edit reaches the row. `true`: drawn and grabbable (drawn as ink when
+ *  nothing edits the mark). `false`: neither. `'hit'`: grabbable but invisible. */
 export type Handles = boolean | 'hit';
 
 /** Which axis a directional mark's value runs along ('vertical' = y). The `…Y`/`…X`
@@ -1247,7 +1276,7 @@ export interface StickerOptions extends MarkOptions {
   // Space between the text and the box's edge, in px.
   padding?: number;
   // Corner radius, in px.
-  radius?: number;
+  cornerRadius?: number;
   // The box stops growing here and the text wraps instead.
   maxWidth?: number;
   minWidth?: number;
@@ -1318,7 +1347,8 @@ export interface TrendAnchorOptions extends MarkOptions {
   // The column a pinned slope grip sits at, under `grip: 'probe'` only. Defaults to
   // the x domain's other end. Setting it under the default grip dev-warns.
   probe?: number;
-  // true | false | 'hit' — the shared handle contract (plot/mark.js).
+  // The shared handle contract (`Handles`): unset draws the grips where an edit
+  // reaches the row.
   handles?: Handles;
   handleSize?: number;
   handleColor?: string;
@@ -1414,6 +1444,8 @@ export interface CompositeOptions {
   motion?: boolean;
   // Sugar for hierarchy containers on the glyph's box/host (see MarkOptions.contains).
   contains?: MarkContainsOption;
+  // A tooltip for the glyph's rows (see MarkOptions.tip); goes to its shaped part.
+  tip?: MarkOptions['tip'];
 }
 
 /**
@@ -1617,7 +1649,8 @@ export interface AxisOptions extends ElementOptionsBase {
   labelOffset?: number;
   /** Move the axis this many px away from the plot. */
   offset?: number;
-  /** Also emit a paired gridline element; an object styles it. */
+  /** In the spec's `axes` config only: also draw gridlines; an object styles them.
+   *  On a composed `elements.axis*` it does nothing (use `elements.grid*`). */
   grid?: boolean | GridOptions;
   handleSize?: number;
   handleColor?: string;
@@ -1651,28 +1684,36 @@ export interface LegendElementOptions extends ElementOptionsBase, LegendOptions 
   channel?: string;
 }
 
+/** `elements.legendColor`: a colour legend, on `fill` (default) or `stroke`. */
+export interface LegendColorOptions extends LegendElementOptions {
+  channel?: 'fill' | 'stroke';
+}
+
 /** `elements.axisRadial`. */
-export interface AxisRadialOptions extends ElementOptionsBase {
+export interface AxisRadialOptions {
+  id?: string;
+  /** The scale it draws: `'theta'` (default, an arc) or `'radius'` (rings). */
+  channel?: 'theta' | 'radius';
   /** Optional per-row PLACEMENT channels (x/y/fill) for one ring per row — the one
    *  documented exception to "an element has no channel map". */
   channels?: Channels;
-  radius?: number;
+  /** Arc radius in px. Default 42% of the plot's shorter side. The span is the
+   *  theta scale's range. */
+  outerRadius?: number;
   innerRadius?: number;
   bandWidth?: number;
   ticks?: number | any[];
   tickValues?: any[];
   tickFormat?: Format;
+  /** Tick length in px, inward. Default: the theme's `axis.tickSize` (6). */
   tickSize?: number;
-  labelOffset?: number;
-  /** Coloured categorical bands around the ring. */
-  bands?: any[];
+  /** Label distance beyond the rim, px. Default 14. */
+  tickPadding?: number;
+  /** Coloured categorical bands around the ring (a discrete theta scale). */
+  bands?: boolean;
   title?: string;
-  /** The sweep: a named arc, or its side, or explicit start/end degrees. */
-  arc?: string;
-  orient?: 'top' | 'right' | 'bottom' | 'left';
-  start?: number;
-  end?: number;
-  labelFill?: string;
+  /** Label colour. Default: the theme's `axis.labelFill`. */
+  fill?: string;
   stroke?: string;
   strokeWidth?: number;
   fontSize?: number;
@@ -1723,7 +1764,7 @@ export interface ChartElement {
   /** Space-reserving elements only: measure, and the band the engine stamped. */
   measure?(scales: ScaleMap): { width: number; height: number } | null;
   anchor?: 'top' | 'right' | 'bottom' | 'left';
-  orient?: 'horizontal' | 'vertical';
+  orientation?: 'horizontal' | 'vertical';
 
   [key: string]: any;
 }
@@ -2160,10 +2201,6 @@ export interface FeatureNode {
   // of — so without this a slice BODY is unclickable under the canvas renderer
   // (SVG hit-tests the filled shape in the DOM and never needed it).
   sector?: { cx: number; cy: number; r0: number; r1: number; a0: number; a1: number };
-  // A geo region's shape in lon/lat (geoPolygon), for pointer reads through the projection.
-  geoShape?: any;
-  // The geo region's projected rings, parsed from `d` on first pointer read.
-  geoRings?: [number, number][][];
   // The row behind each vertex of a path (line, area), so a pointer read names the nearest row.
   pointRows?: number[];
   // A filled path whose `points` is its outline polygon (a shape mark, a closed
@@ -2695,7 +2732,7 @@ export interface EffectStyle {
     fallback?: string;
     width?: number;
     /** Gap between the mark's edge and the outline, px. 0 (default) traces the edge. */
-    pad?: number;
+    padding?: number;
     // A text label is outlined only when the spec sets `outline`, as a box around it.
     dash?: string | null;
     opacity?: number;
@@ -2777,7 +2814,7 @@ export interface DatasetSpec {
 export interface ChartSpec {
   width?: number;
   height?: number;
-  margins?: { top: number; right: number; bottom: number; left: number };
+  margins?: { top?: number; right?: number; bottom?: number; left?: number };
   marks?: (Mark | Mark[])[];
   // Chart elements (`elicit.elements.*` — axis / grid / legend / axisRadial).
   // Concatenated with `marks` into the feature list; same factories also work
@@ -2843,10 +2880,10 @@ export interface ChartSpec {
   // (useful when teaching Tab / arrow-key editing). Needs a renderer that supports
   // `keyboard` (SVG does).
   focusOutline?: boolean;
-  // The drawing backend. Defaults to a new `D3Renderer` (SVG). Any object satisfying
-  // the `Renderer` contract works — `CanvasRenderer` is a second, canvas-2D
-  // implementation of the same contract, which is what proves the seam is real.
-  renderer?: Renderer;
+  // The drawing backend: 'svg' (the default, a new `D3Renderer`), 'canvas' (a new
+  // `CanvasRenderer`), or any object satisfying the `Renderer` contract. The names
+  // are the same in a JSON spec; an instance has no JSON form.
+  renderer?: 'svg' | 'canvas' | Renderer;
   // Chart-level scale overrides, keyed by channel ('x', 'y', 'fill', 'size', …).
   // Scales are GLOBAL per channel, so this is their honest home; a channel's own
   // `scale` is the shorthand for the single-mark case. This wins over it. No
@@ -2871,8 +2908,8 @@ export interface ChartSpec {
   /** Confine the marks to the plot rect, axis to axis, so nothing draws on or
    *  past an axis (a zoomed-in line otherwise runs into the margins). A mark
    *  outside the rect is not grabbed or tipped either. Axes, legends, guides and
-   *  any mark with `clip: false` are not clipped. `{ pad }` clips to the plot
-   *  rect grown by `pad` pixels — on every side, or per side — so a point on a
+   *  any mark with `clip: false` are not clipped. `{ padding }` clips to the plot
+   *  rect grown by `padding` pixels — on every side, or per side — so a point on a
    *  domain edge draws whole. Default: on when an edit moves a domain as a
    *  window (`edit.axis.zoom`, `edit.axis.pan`), off otherwise. */
   clip?: boolean | ClipSpec;
@@ -2903,6 +2940,11 @@ export interface WidgetOptions {
   // The widget's theme (style layer), a partial deep-merged over DEFAULT_THEME.
   theme?: ThemeSpec;
 }
+
+// How the selection and hover APIs name a row: a row of the primary table by its
+// bare index, a row of another table as `{ table, index }` (table by name).
+// Indices count the rows getData() reports.
+export type RowRef = number | { table: string; index: number };
 
 // The dataset `Elicit.dataset(spec)` returns: the rows, their schema, undo history
 // and selection, shared by every chart made from it with `chart(spec)`. Its
@@ -2956,43 +2998,45 @@ export interface Dataset {
   // and `setData` close it; calling the closer twice is harmless.
   transaction(): () => void;
   // Subscribe to committed changes ('change': (data)), selection changes
-  // ('select': (primaryIndex | null, indices[])) or hover changes ('hover': (row |
-  // null), the dataset's hovered row as getHover reports it). Selection is not the belief data,
-  // so it has its OWN event — a 'select' listener hears it, 'change'/getData never
-  // do. Returns an unsubscribe function.
-  //
-  // 'select' second argument: bare row indices for a single-table dataset (a bare
-  // index names a row unambiguously there), `{ table, index }` for a multi-table
-  // one — where a number alone would name a row in no particular table.
+  // ('select': (primary | null, all), as getSelection and getSelectionAll report
+  // them) or hover changes ('hover': (row | null), the dataset's hovered row as
+  // getHover reports it). Selection is not the belief data, so it has its OWN
+  // event — a 'select' listener hears it, 'change'/getData never do. Returns an
+  // unsubscribe function.
   on(type: 'change' | 'select' | 'hover', cb: (...args: any[]) => void): () => void;
   // ── Hover: the one row under the pointer in a chart whose hover is linked
   // (effects.hovered.link), shown by every linked chart. Interface state like the
   // selection: no 'change', no undo step.
   //
-  // The hovered row: its index in a single-table dataset, `{ table, index }` in a
-  // multi-table one, or null.
-  getHover(): number | { table: string; index: number } | null;
-  // Hover a row of the primary table from outside a chart (a table row beside the
-  // charts, say). null / out-of-range clears. Returns whether the hover moved.
-  hover(index: number | null): boolean;
+  // The hovered row as a RowRef, like the selection: a primary-table row by its
+  // bare index, another table's row as `{ table, index }`; null when none.
+  getHover(): RowRef | null;
+  // Hover a row from outside a chart (a table row beside the charts, say), named
+  // either way. null / out-of-range clears. Returns whether the hover moved.
+  hover(row: RowRef | null): boolean;
   // ── Selection: transient pipeline state, NOT the belief data. Its own tiny API
   // beside getData/setData because a `selected` data column is exactly what this
   // replaces (see edit.select). All routes go through one applySelection, so an
   // external <select>, the keyboard, and a mark click leave selection in one shape.
   //
-  // The FIRST selected datum index, or null. A stale index (the row was removed)
-  // reads as null. Stays scalar when several rows are selected, so a caller written
-  // against a single selection keeps working — read getSelectionAll for the rest.
-  getSelection(): number | null;
-  // Every selected datum index, ascending. Empty when nothing is selected.
-  getSelectionAll(): number[];
-  // Select a SPECIFIC ITEM by dataset index (external counterpart of clicking a
-  // mark). null / out-of-range / an empty array clears. Exclusive: the selection
-  // becomes exactly what is named. Returns whether the selection moved.
-  select(index: number | number[] | null): boolean;
+  // Rows are named as a RowRef: a primary-table row by its bare index, another
+  // table's row as `{ table, index }`. Indices count the rows getData() reports.
+  //
+  // The primary selection: the first of getSelectionAll() (the lowest selected
+  // index in the primary table), or null. A stale index (the row was removed) is
+  // skipped. Stays scalar when several rows are selected.
+  getSelection(): RowRef | null;
+  // Every selected row: the primary table's indices ascending, then each other
+  // table's rows as `{ table, index }`, ascending. Empty when nothing is selected.
+  getSelectionAll(): RowRef[];
+  // Select a SPECIFIC ITEM (external counterpart of clicking a mark), or several.
+  // null / out-of-range / an empty array clears; an unknown table warns.
+  // Exclusive: the selection becomes exactly what is named. Returns whether the
+  // selection moved.
+  select(row: RowRef | RowRef[] | null): boolean;
   // Add or remove ONE row, leaving the rest of the selection alone — the external
   // counterpart of a shift-click under edit.select({ multi: true }).
-  toggleSelection(index: number): boolean;
+  toggleSelection(row: RowRef): boolean;
   // Select every row of the primary table.
   selectAll(): boolean;
   // Select by CATEGORY / predicate: select rows matching { field: value } (or a
@@ -3047,11 +3091,15 @@ export interface Chart extends Omit<Dataset, 'chart' | 'on'> {
   toClient(point: Point): Point;
   // The resolved theme (a copy): DEFAULT_THEME < setTheme() < spec.theme.
   readonly theme: Theme;
+  // True once `destroy()` has run. A destroyed chart draws nothing more, and
+  // `ui.attach` refuses it.
+  readonly destroyed: boolean;
   // Multi-stage controls (see ChartSpec.stage). getStage reads the current index.
   getStage(): number;
   // Optional label for the current stage (from ChartSpec.stageLabels), or null.
   getStageLabel(): string | null;
   setStage(stage: number): void;
+  // One stage on, stopping at "done": one past the last stage any edit declares.
   nextStage(): void;
   // External control — drive an edit from OUTSIDE the chart (a slider, a picker,
   // a rotate icon, a plain function). A new input SOURCE, not a second interaction
@@ -3106,7 +3154,7 @@ export interface RenderContext {
   planeOnTop?: boolean;
   planeCursor?: string;
   /** The rect the marks are confined to, in plot-local pixels (the plot rect,
-   *  grown by `ClipSpec.pad`), or null when the chart does not clip. */
+   *  grown by `ClipSpec.padding`), or null when the chart does not clip. */
   clip?: ClipRect | null;
   /** An active edit listens to the wheel: the renderer reports `wheel` from its root and prevents the page scroll. */
   hasWheel?: boolean;
@@ -3247,6 +3295,10 @@ export interface GestureEvent {
   // "One press = one complete gesture": a lone `drag` self-closes its undo txn
   // instead of leaking it (the keyboard nudge's trick, reused for one-shot control).
   nudge?: boolean;
+  // Internal, set by the keyboard step: the direct edits this event is for, and
+  // that it runs inside an undo transaction its sender opened and will close.
+  only?: Edit[];
+  held?: boolean;
   // Addresses ONE edit by its `name` (Edit.name). Dispatch then runs only that edit
   // instead of fanning to every same-gesture edit — so several `set()`s on one
   // feature (a face's params) stay independent — and does not ask its `when`. Set
@@ -3335,6 +3387,9 @@ export interface EditInfo {
   table: string | null;
   // 'append' | 'appendMany' | 'toggle' | 'delete' for an edit that adds or removes rows.
   cardinality: string | null;
+  // Which of several edits that share a `type` this is (`Edit.action`), e.g. the
+  // 'add' | 'rename' | 'remove' of `scale.categories`. Absent when the edit has none.
+  action?: Edit['action'];
   // Can it run now: its stage is current, the row is unlocked and, on a port, a
   // link could land somewhere.
   available: boolean;
@@ -3476,8 +3531,8 @@ export interface AreaOptions extends MarkOptions, HandleOptions {
 export interface BarOptions extends MarkOptions, HandleOptions {
   orientation?: Orientation;
   gradient?: GradientSpec;
-  /** Corner radius, px. Default: the theme's `marks.bar.rx` (none). */
-  rx?: number;
+  /** Corner radius, px. Default: the theme's `marks.bar.cornerRadius` (none). */
+  cornerRadius?: number;
 }
 export interface CurveOptions extends MarkOptions {
   orientation?: Orientation;
@@ -3501,30 +3556,25 @@ export interface GeoBasemapOptions extends MarkOptions {
   geojson?: any;
 }
 export interface GeoTileOptions extends MarkOptions {
-  /** A `{z}/{x}/{y}` tile URL template (OSM by default). */
-  url?: string;
+  /** A `{z}/{x}/{y}` tile URL template (OSM by default), or a function of the tile. */
+  url?: string | ((tile: { x: number; y: number; z: number }) => string);
   subdomains?: string[];
   tileSize?: number;
   minZoom?: number;
   maxZoom?: number;
   zoomOffset?: number;
   /** Drawn by default — a licence condition of every tile service. */
-  attribution?: string | false;
+  attribution?: string | false | null;
   attributionSize?: number;
 }
 export type GeoPointOptions = MarkOptions;
 /** With `lon`/`lat` channels a geoPolygon is a closed geoLine, a row per vertex,
- *  and takes its vertex options. With a `geometry` channel it draws GeoJSON. */
-export interface GeoPolygonOptions extends MarkOptions, HandleOptions {
-  /** Draw a dot at each vertex (default: a handle where an edit reaches the row). */
-  showVertices?: boolean;
-}
+ *  and takes its handle options. With a `geometry` channel it draws GeoJSON and has
+ *  no vertex rows, so `handles`, `handleSize` and `handleColor` warn there. */
+export interface GeoPolygonOptions extends MarkOptions, HandleOptions {}
 export type GeoRectOptions = MarkOptions;
+/** Vertex handles follow `line`'s rule (`HandleOptions`). */
 export interface GeoLineOptions extends MarkOptions, HandleOptions {
-  curve?: string;
-  connect?: 'domain' | 'sequence';
-  /** Draw a dot at each vertex (default: a handle where an edit reaches the row). */
-  showVertices?: boolean;
   /** `lon`/`lat` form only: join the last vertex to the first and fill the region. */
   closed?: boolean;
 }
@@ -3560,16 +3610,10 @@ export interface GradientSpec {
 export interface PointOptions extends MarkOptions {
   shape?: 'circle' | 'square';
 }
-/** `plot.shape`: one path per row. */
-export interface ShapeOptions extends MarkOptions {
-  /**
-   * The shape when no `symbol` channel is declared: a name (circle, square,
-   * triangle, diamond, star, cross, wye), an SVG path string, or a function of
-   * the row returning one. Default 'circle'. A `symbol` channel's scale range
-   * may hold the same names or paths.
-   */
-  path?: string | ((d: Datum, i: number, data: Datum[]) => string);
-}
+/** `plot.shape`: one path per row. The `symbol` channel (or shorthand: a constant
+ *  or a function of the row) gives the shape: a name (circle, square, triangle,
+ *  diamond, star, cross, wye) or an SVG path string. Default 'circle'. */
+export type ShapeOptions = MarkOptions;
 export interface TrackOptions extends MarkOptions {
   /**
    * The route: an SVG path, or a function of the row returning one. Each `M`
@@ -3586,8 +3630,8 @@ export interface RectOptions extends MarkOptions {
   /** A fixed pixel extent centred on the x/y anchor (else band / value / span). */
   width?: number | ChannelFn;
   height?: number | ChannelFn;
-  /** Corner radius, in px. */
-  rx?: number;
+  /** Corner radius, in px. A per-row radius is the `cornerRadius` channel. */
+  cornerRadius?: number;
 }
 export interface RuleOptions extends MarkOptions {
   orientation?: Orientation;
@@ -3616,13 +3660,19 @@ export interface WaffleOptions extends MarkOptions {
   /** Cells across the band. */
   multiple?: number;
   gap?: number;
-  shape?: 'rect' | 'circle' | 'symbol';
+  /** Each cell's shape, as on `point`. A `symbol` channel draws glyph cells instead. */
+  shape?: 'square' | 'circle';
   showEmpty?: boolean;
   emptyFill?: string;
 }
 
 // ── Edits (the ones with knobs of their own; the rest take EditOptions) ─────
-export interface EditTextOptions extends EditOptions {}
+export interface EditTextOptions extends EditOptions {
+  /** Open the inline editor on every node of the mark (default true). */
+  inline?: boolean;
+  /** A textarea: Enter inserts a newline, Cmd/Ctrl+Enter or blur commits. */
+  multiline?: boolean;
+}
 export interface AxisScaleOptions extends EditOptions {
   /** The schema field whose domain the axis edits, when the channel carries more than one. */
   field?: string;
@@ -3661,8 +3711,12 @@ export interface StackCutOptions extends EditOptions {
 export interface GeoDrawOptions extends CreateOptions {
   /** Freehand pointer-sampling distance in px. */
   minDist?: number;
+  /** 'new' (default) starts a line each stroke; 'nearest' repaints a line near the press. */
+  into?: 'nearest' | 'new';
 }
 export interface GeoBrushOptions extends EditOptions {
+  /** Which edges and corners resize the box (default 'both'). */
+  resize?: 'both' | 'x' | 'y' | 'none';
   /** Whether a body drag translates the whole box. */
   move?: boolean;
   edgeInset?: number;
@@ -3675,8 +3729,14 @@ export interface GeoCreateRectOptions extends CreateOptions {
 }
 
 // ── Constraints ────────────────────────────────────────────────────────────
+/** What every constraint takes (`CONSTRAINT_UNIVERSAL_OPTIONS`). */
+export interface ConstraintUniversalOptions {
+  /** The table the rule is about, by name or role. Default: the primary table
+   *  (`contain`: the `nesting` role). */
+  table?: string;
+}
 /** Shared by the rules that are about one column (or, for ordering/unique, several). */
-export interface FieldConstraintOptions {
+export interface FieldConstraintOptions extends ConstraintUniversalOptions {
   /** The column(s) the rule is about. Omitted: the column the dispatching edit writes. */
   field?: string | string[];
 }
@@ -3689,56 +3749,66 @@ export interface SnapOptions extends FieldConstraintOptions {
   step?: number;
   origin?: number;
 }
-export interface CountOptions {
+/** `constraints.count` judges an edit that adds rows. Context rows are not counted. */
+export interface CountOptions extends ConstraintUniversalOptions {
   /** Maximum number of rows. */
   max?: number;
   /** 'replace' (default) keeps the newest `max`; 'reject' refuses the edit. */
   strategy?: 'replace' | 'reject';
 }
+/** `constraints.unique` judges an edit that adds a row to a key. */
 export interface UniqueOptions extends FieldConstraintOptions {
   /** Rows allowed per distinct key (default 1). */
   max?: number;
   strategy?: 'reject' | 'replace';
 }
-export interface MaintainSumOptions extends FieldConstraintOptions {
+export interface MaintainSumOptions extends ConstraintUniversalOptions {
+  /** The column the rule is about. Omitted: the column the dispatching edit writes. */
+  field?: string;
   /** The total the rows must sum to. */
   total?: number;
   strategy?: 'cap' | 'normalize' | 'redistribute';
 }
-export interface OrderingOptions {
+export interface OrderingOptions extends ConstraintUniversalOptions {
   /** The row's columns, in the order they must stay in (>= 2). */
   field?: string[];
-  /** 'push' (default) moves the neighbours aside; 'block' rejects the edit. */
-  strategy?: 'push' | 'block';
+  /** 'push' (default) moves the neighbours aside; 'reject' refuses the edit. */
+  strategy?: 'push' | 'reject';
 }
 /** `constraints.follow`: columns of a row that move WITH a lead column, by the same delta. */
-export interface FollowOptions {
+export interface FollowOptions extends ConstraintUniversalOptions {
   /** The columns that follow (the ones the rule repairs). */
   field?: string | string[];
   /** The column they follow. */
   lead?: string;
 }
 /** `constraints.symmetric`: a pair of columns mirrored about a centre column when one of them moves. */
-export interface SymmetricOptions {
+export interface SymmetricOptions extends ConstraintUniversalOptions {
   /** The pair, e.g. ['lo', 'hi']. */
   field?: string[];
   /** The centre they mirror about, e.g. 'mean'. */
   about?: string;
 }
-export interface MonotonicOptions extends FieldConstraintOptions {
+export interface MonotonicOptions extends ConstraintUniversalOptions {
+  /** The column the rule is about. Omitted: the column the dispatching edit writes. */
+  field?: string;
   /** The axis field the run is ordered along. */
   along?: string;
-  dir?: 'up' | 'down';
+  /** 'up' (default) is non-decreasing, 'down' non-increasing. */
+  direction?: 'up' | 'down';
   /** A series column, so each line is its own run. */
   series?: string | null;
 }
-export interface SpacingOptions extends FieldConstraintOptions {
+export interface SpacingOptions extends ConstraintUniversalOptions {
+  /** The column the rule is about. Omitted: the column the dispatching edit writes. */
+  field?: string;
   /** Minimum gap between adjacent values, in the field's units. */
   min?: number;
   series?: string | null;
 }
-/** `constraints.contain`: pure-data hierarchy nesting rules over the `nesting` table. */
-export interface ContainConstraintOptions {
+/** `constraints.contain`: pure-data hierarchy nesting rules over the `nesting` table.
+ *  It judges what an edit adds; seed rows that break it are kept and named once. */
+export interface ContainConstraintOptions extends ConstraintUniversalOptions {
   /** Predicate gating which node rows may hold children. */
   parent?: (d: Datum, i: number, data: Datum[]) => boolean;
   /** Predicate gating which node rows may be nested inside a parent. */
@@ -3768,15 +3838,26 @@ export interface LayoutContext {
   shiftTree: (index: number, dx: number, dy: number) => void;
   write: (index: number, patch: Record<string, any>) => void;
 }
+/** The step of the settle (`core/fit.js`) a layout runs in. The engine reads this, never `type`. */
+export type LayoutPass = 'contain' | 'slot' | 'dodge' | 'tidy' | 'network' | 'custom';
 export interface LayoutSpec {
   /** The keyword that built it; a scoped layout's is its dotted path (`'network.layered'`). */
   type: string;
+  pass: LayoutPass;
   options?: Record<string, any>;
   table?: string;
   /** The structure a scoped layout needs. It works on that structure's nodes table. */
   structure?: 'network' | 'hierarchy';
+  /** A `slot` layout's arrangement (`core/arrange.js`): `'row' | 'column' | 'grid' | 'pack'`. */
+  arrange?: string;
+  /** A `network` layout's algorithm (`core/graph/`): `'layered' | 'tree' | 'force'`. */
+  algorithm?: string;
   apply?: (ctx: LayoutContext) => Datum[] | void;
 }
+/** Which sibling groups of a hierarchy a layout works in: the roots, every
+ *  container's contents, both, or the containers a predicate picks. On a flat table
+ *  the rows are the roots, so `'containers'` and a predicate pick nothing and warn. */
+export type LayoutScope = 'all' | 'roots' | 'containers' | ((parent: Datum, i: number, data: Datum[]) => boolean);
 export interface LayoutUniversalOptions {
   /** Target table by name or role (defaults to hierarchy `nodes` or primary table). */
   table?: string;
@@ -3785,7 +3866,8 @@ export interface LayoutUniversalOptions {
 }
 /** `layout.hierarchy.contain`: works on the hierarchy's nodes table. */
 export interface ContainLayoutOptions {
-  /** Which rows this container geometry applies to (default: all containers). */
+  /** The containers that take this `padding` and `fit` (default: all). Which rows may
+   *  hold others is `constraints.contain({ parent })` or a mark's `contains`, not this. */
   where?: (d: Datum, i: number, data: Datum[]) => boolean;
   /** Room in px kept between a container's edge and its contents (default 10). */
   padding?: number | { top?: number; right?: number; bottom?: number; left?: number };
@@ -3795,30 +3877,30 @@ export interface ContainLayoutOptions {
 export interface DodgeLayoutOptions extends LayoutUniversalOptions {
   /** Space in px kept between neighbouring boxes (default 8). */
   gap?: number;
-  /** Which sibling groups dodge: `'all'` (default), `'roots'`, `'containers'`, or a container predicate. */
-  in?: 'all' | 'roots' | 'containers' | ((d: Datum, i: number, data: Datum[]) => boolean);
+  /** Which sibling groups dodge (default `'all'`). */
+  in?: LayoutScope;
 }
 export interface FlowLayoutOptions extends LayoutUniversalOptions {
   /** Space in px between neighbouring slots (default 8). */
   gap?: number;
-  /** In a hierarchy: `'containers'` (default), `'roots'`, or a container predicate. */
-  in?: 'roots' | 'containers' | ((d: Datum, i: number, data: Datum[]) => boolean);
+  /** Which sibling groups take slots (default `'containers'`; a flat table's rows). */
+  in?: LayoutScope;
 }
 export interface GridLayoutOptions extends LayoutUniversalOptions {
   /** Cells to a row (default: as many as fit a fixed width, else a square). */
   columns?: number;
   /** Space in px between cells (default 8). */
   gap?: number;
-  /** In a hierarchy: `'containers'` (default), `'roots'`, or a container predicate. */
-  in?: 'roots' | 'containers' | ((d: Datum, i: number, data: Datum[]) => boolean);
+  /** Which sibling groups take slots (default `'containers'`; a flat table's rows). */
+  in?: LayoutScope;
 }
 export interface PackLayoutOptions extends LayoutUniversalOptions {
   /** Space in px between packed neighbours (default 8). */
   gap?: number;
   /** How a moved item moves in to touch the group: `'distance'` (default) or `'angle'`. */
   keep?: 'distance' | 'angle';
-  /** In a hierarchy: `'containers'` (default), `'roots'`, or a container predicate. */
-  in?: 'roots' | 'containers' | ((d: Datum, i: number, data: Datum[]) => boolean);
+  /** Which sibling groups take slots (default `'containers'`; a flat table's rows). */
+  in?: LayoutScope;
 }
 export interface CustomLayoutOptions extends LayoutUniversalOptions {}
 /** `layout.tidy`: line a hand layout up without redrawing it. */
@@ -3827,8 +3909,8 @@ export interface TidyLayoutOptions extends LayoutUniversalOptions {
   snap?: number;
   /** Space in px a node needs clear of its neighbours to keep its cell (default 8). */
   gap?: number;
-  /** Which sibling groups are tidied: `'all'` (default), `'roots'`, `'containers'`, or a container predicate. */
-  in?: 'all' | 'roots' | 'containers' | ((d: Datum, i: number, data: Datum[]) => boolean);
+  /** Which sibling groups are tidied (default `'all'`). */
+  in?: LayoutScope;
 }
 /** Which rows a network layout positions: `'new'` only rows with no position yet
  *  (placed, locked and just-dropped rows stay), `'all'` every row on every commit. */
@@ -3925,8 +4007,8 @@ export interface RemainingGuideOptions {
 }
 export interface ProximityGuideOptions {
   id?: string;
-  /** The feature id whose proximity session the guide draws. */
-  target?: string;
+  /** The mark (its `id`) whose proximity catchment the guide draws. */
+  mark?: string;
   stroke?: string;
   strokeDash?: string;
   strokeWidth?: number;
@@ -3937,11 +4019,16 @@ export interface OptionsGuideOptions {
   id?: string;
   /** How far under a ring its label sits (the `ring` design). */
   labelOffset?: number;
-  radius?: number;
+  /** A ring's radius in px. Default: the design's `radius` token. */
+  size?: number;
   /** One answer (`'radio'`, the default) or several (`'check'`): which control a box design draws. */
   control?: 'radio' | 'check';
 }
-export interface CellGridGuideOptions { id?: string; pad?: number }
+export interface CellGridGuideOptions {
+  id?: string;
+  /** Each cell's inset from its band, px. Default 3. */
+  padding?: number;
+}
 export interface SliderTrackGuideOptions { id?: string; format?: Format }
 export interface QuadrantsGuideOptions { id?: string; x?: string; y?: string }
 /** `guides.tip`: the row under the pointer, drawn as a box of its values. */
@@ -3979,29 +4066,39 @@ export interface CrosshairGuideOptions {
 
 // ── Widgets ────────────────────────────────────────────────────────────────
 export interface LikertOptions extends WidgetOptions { options?: string[]; value?: any }
-export interface MultipleChoiceOptions extends WidgetOptions { options?: string[]; max?: number; value?: any[] }
+export interface MultipleChoiceOptions extends WidgetOptions { options?: string[]; /** How many options may be picked. Default: any number. */ maxChoices?: number; value?: any[] }
+/** `domain` defaults to [0, 100]. */
 export interface SliderOptions extends WidgetOptions { domain?: [number, number]; step?: number; value?: number; format?: (v: any) => string }
 export interface MatrixOptions extends WidgetOptions { questions?: string[]; options?: string[]; value?: any[] }
 export interface LineConeOptions extends Omit<WidgetOptions, 'stage'> {
   /** The two axis field names. */
   x?: string;
   y?: string;
-  /** Seed correlation and spread. */
-  r?: number;
-  spread?: number;
+  /** The seed correlation and spread. Each defaults to 0. */
+  value?: { r?: number; spread?: number };
   samples?: number;
   seed?: number;
   render?: 'region' | 'gradient' | 'samples';
 }
 export interface RankingOptions extends WidgetOptions { items?: string[] }
-export interface AllocationOptions extends WidgetOptions { categories?: string[]; total?: number; values?: number[] }
+/** `value`: one share per category, in order. A missing one starts at an equal share. */
+export interface AllocationOptions extends WidgetOptions { categories?: string[]; total?: number; value?: number[] }
 export interface ProbabilityTokensOptions extends WidgetOptions { bins?: string[]; maxTokens?: number }
-export interface IntervalOptions extends WidgetOptions { category?: string; mean?: number; lo?: number; hi?: number; domain?: [number, number]; /** Dragging one end mirrors the other about the mean. */ symmetric?: boolean }
-export interface HistogramOptions extends WidgetOptions { bins?: string[]; max?: number; values?: number[] }
+export interface IntervalOptions extends WidgetOptions {
+  category?: string;
+  /** The seed interval. Each key left out starts at 50%, 30% and 70% of the domain. */
+  value?: { mean?: number; lo?: number; hi?: number };
+  domain?: [number, number];
+  /** Dragging one end mirrors the other about the mean. */
+  symmetric?: boolean;
+}
+/** `domain` is the count axis (default [0, 40]); `value` one count per bin, in order. */
+export interface HistogramOptions extends WidgetOptions { bins?: string[]; domain?: [number, number]; value?: number[] }
 export interface RegionWidgetOptions extends WidgetOptions {
-  xDomain?: [number, number];
-  yDomain?: [number, number];
-  x1?: number; x2?: number; y1?: number; y2?: number;
+  /** Each axis's range. Default [0, 10] on both. */
+  domain?: { x?: [number, number]; y?: [number, number] };
+  /** The seed box. Each key left out starts at 30% or 70% of its axis. */
+  value?: { x1?: number; x2?: number; y1?: number; y2?: number };
 }
 export interface ThermometerOptions extends WidgetOptions { domain?: [number, number]; step?: number; value?: number }
 export interface LabeledValueOptions extends WidgetOptions { input?: 'number' | 'text'; value?: any; domain?: [number, number]; label?: string }
@@ -4176,8 +4273,8 @@ export interface MenuEntry {
   icon?: UiIcon;
   tone?: 'danger';
   disabled?: boolean;
-  /** Where the entry shows: 'plane' for empty space, or a mark's id. Default: wherever it applies. */
-  on?: string;
+  /** Where the entry shows: 'plane' for empty space, or the pieces a SceneQuery matches (`{ mark: 'nodes' }`). Default: wherever it applies. */
+  on?: 'plane' | SceneQuery;
   onSelect?: (target: MenuTarget) => void;
   separator?: boolean;
   heading?: string;
@@ -4211,8 +4308,9 @@ export interface ActionsOptions {
 }
 
 export interface HandlesOptions {
-  /** The mark to put handles on. Default: the first that sizes from data. */
-  on?: { mark?: string };
+  /** The mark and rows to put handles on: a row gets grips when any piece of it
+   *  matches. Default: every row of the first mark that sizes from data. */
+  on?: SceneQuery;
   /** Grips that resize along the sides the mark sizes from data (`width`, `height`). Default true. */
   resize?: boolean;
   /** A grip above the box that turns it, writing the mark's `angle` field. Shift snaps to 15°. Default false. */

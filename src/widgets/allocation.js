@@ -6,20 +6,20 @@ import { barY } from '../plot/index.js';
 import { move } from '../edit/index.js';
 import { clamp, maintainSum } from '../constraints/index.js';
 import { prompt, barTracks } from './theme.js';
-import { widgetLook } from './shared.js';
+import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
 import { barPaint } from './parts.js';
 
 /**
- * @param {import('../types').WidgetOptions & { categories?: string[], total?: number,
- *   values?: number[] }} [opts]
+ * @param {import('../types').AllocationOptions} [opts]
  * @returns {import('../types').ElicitSpec}
  */
 export function allocation(opts = {}) {
+    warnUnknownWidgetOptions('allocation', opts);
     const {
         question = 'Allocate the budget',
         categories = ['A', 'B', 'C', 'D'],
         total = 100,
-        values,
+        value,
         onChange,
         width = 480,
         height = 280,
@@ -32,7 +32,7 @@ export function allocation(opts = {}) {
     const equal = total / categories.length;
     const data = categories.map((cat, i) => ({
         cat,
-        share: values && values[i] != null ? values[i] : equal
+        share: value && value[i] != null ? value[i] : equal
     }));
 
     return {

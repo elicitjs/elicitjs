@@ -12,8 +12,8 @@
 // axis is opt-in (`axes: { count: true }`).
 //
 // Empty cells up to the domain top are drawn too, as the drag target
-// (`showEmpty: false` makes them transparent, still grabbable). `shape` is 'rect',
-// 'circle' or 'symbol'; a `symbol` channel turns cells into glyphs.
+// (`showEmpty: false` makes them transparent, still grabbable). `shape` is 'square'
+// or 'circle', as on `point`; a `symbol` channel turns cells into glyphs.
 //
 // Edit with `edit.waffle.fill()`, which maps the pointer to the cell under it via
 // `node.grid`. A plain `move()` inverts the 1-D scale and lands on the wrong row.
@@ -62,6 +62,8 @@ function domainExtent(scale) {
     return [0, 1];
 }
 
+const SHAPES = ['square', 'circle'];
+
 /**
  * @param {any} [options]
  * @returns {import('../types').Mark}
@@ -74,10 +76,17 @@ export function waffle(options = {}) {
         unit = 1,
         multiple: multipleOption,
         gap = 1,
-        shape = 'rect',
+        shape = 'square',
         showEmpty = true,
         emptyFill = '#eee'
     } = opts;
+
+    if (!SHAPES.includes(shape)) {
+        const hint = shape === 'rect' ? ' A square cell is \'square\'.'
+            : shape === 'symbol' ? ' Bind a `symbol` channel to draw glyph cells.' : '';
+        warn(`waffle:shape:${shape}`, `waffle({ shape: ${JSON.stringify(shape)} }) is not one of ` +
+            `${SHAPES.join(', ')}; drawing square cells.${hint}`);
+    }
 
     const { xKey, yKey } = positionalKeys(channels);
 
@@ -139,9 +148,8 @@ export function waffle(options = {}) {
                 const style = resolveStyle(scales, channels, d, waffleDefaults, i, currentData);
                 // Only filled cells show the row's image; empty ones stay the track.
                 const image = resolveImage(channels, 'image', d, i, currentData);
-                // Glyph cells from a `symbol` channel or shape: 'symbol'.
-                const glyph = shape === 'symbol' ? (resolveSymbol(scales, channels, d, i, currentData) || '·')
-                    : resolveSymbol(scales, channels, d, i, currentData);
+                // Glyph cells from a `symbol` channel.
+                const glyph = resolveSymbol(scales, channels, d, i, currentData);
 
                 const valueChannel = 'count';
                 const valueScale = /** @type {any} */ (scales).count;

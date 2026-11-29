@@ -1,5 +1,5 @@
 // @ts-check
-import { isBareForm } from '../schema.js';
+import { warn } from '../dev.js';
 
 /**
  * The dataset's hover: the one row under the pointer in a chart whose hover is
@@ -27,13 +27,14 @@ export function createHover(state, deps) {
     const hoverRow = () => (hovered && hovered.index >= 0
         && hovered.index < (state.tables[hovered.table] || []).length ? hovered : null);
 
-    // The hovered row as the public API reports it: a reported index in a
-    // single-table dataset, `{ table, index }` otherwise. A context row is left out.
+    // The hovered row as the public API reports it, by the selection's rule: a
+    // row in the primary table is its bare index, another table's row is
+    // `{ table, index }`. Indices are reported ones; a context row is left out.
     const getHover = () => {
         const h = hoverRow();
         const i = h ? reportedIndexOf(h.table, h.index) : null;
         if (!h || i == null) return null;
-        return isBareForm(schemaSpec) ? i : { table: h.table, index: i };
+        return h.table === schemaSpec.primary ? i : { table: h.table, index: i };
     };
 
     // Set or clear the hovered row. Returns whether it moved; it does not render.
@@ -48,15 +49,23 @@ export function createHover(state, deps) {
         return true;
     };
 
-    // Hover a row of the primary table from outside a chart, and render.
-    // `null` or an out-of-range index clears it.
-    /** @param {number | null} index */
-    const hover = (index) => {
-        const rows = reportedRows(schemaSpec.primary);
-        const ok = typeof index === 'number' && index >= 0 && index < rows.length;
-        const moved = commitHover(ok
-            ? { table: schemaSpec.primary, index: rowIndexOf(schemaSpec.primary, /** @type {number} */ (index)) }
-            : null);
+    // Hover a row from outside a chart, and render: a bare index in the primary
+    // table, or `{ table, index }`. `null` or an out-of-range index clears it.
+    /** @param {number | { table: string, index: number } | null} ref */
+    const hover = (ref) => {
+        let table = schemaSpec.primary;
+        let index = /** @type {any} */ (ref);
+        if (ref && typeof ref === 'object') {
+            table = ref.table != null ? ref.table : schemaSpec.primary;
+            index = ref.index;
+            if (!schemaSpec.tables[table]) {
+                warn(`hover:table:${table}`, `hover({ table: "${table}" }): the dataset has no table "${table}", so the hover was cleared. Tables: ${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}.`);
+                index = null;
+            }
+        }
+        const rows = reportedRows(table);
+        const ok = Number.isInteger(index) && index >= 0 && index < rows.length;
+        const moved = commitHover(ok ? { table, index: rowIndexOf(table, index) } : null);
         if (moved) deps.update();
         return moved;
     };

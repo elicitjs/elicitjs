@@ -1,17 +1,19 @@
 // @ts-check
 // axes.js — the implicit `axes` layer: turns the global `axes` option into axis/grid marks.
 
-import { axis, axisX, axisY, gridX, gridY, GRID_OPTIONS } from '../plot/axis.js';
+import { axis, axisX, axisY, gridX, gridY } from '../plot/axis.js';
+import { warn } from './dev.js';
 
 /**
- * The subset of an axis config a grid reads (a grid warns on axis-only options like `title`).
+ * What a paired grid borrows from its axis config: where the ticks are. Its paint
+ * is its own (`grid: { stroke }`), else the theme's; the axis's `stroke` is the spine's.
  * @param {any} opts
  * @returns {any}
  */
 function gridOptionsOf(opts) {
     /** @type {any} */
     const out = {};
-    for (const key of GRID_OPTIONS) {
+    for (const key of ['ticks', 'tickValues']) {
         if (opts[key] !== undefined) out[key] = opts[key];
     }
     return out;
@@ -48,7 +50,8 @@ function originTransform(ch) {
 
 /**
  * Resolve the global `axes` option into axis/grid marks for each channel with no
- * explicit axis mark. `axesOpt`:
+ * composed axis. A composed grid keeps the implicit axis and replaces only the
+ * implicit grid. `axesOpt`:
  *   undefined -> both axes, crossing at the origin when a trend mark is present
  *   false     -> no axes
  *   { x, y, count, origin } -> per-channel config (`false` suppresses one);
@@ -73,15 +76,18 @@ export function autoAxes(features, axesOpt, theme) {
     /** @type {any[]} */
     const grids = [];
     /** @param {string} ch */
-    const hasExplicit = (ch) => flat.some((f) => (f.isAxis || f.isGrid) && f.channel === ch);
+    const hasAxis = (ch) => flat.some((f) => f.isAxis && f.channel === ch);
+    /** @param {string} ch */
+    const hasGrid = (ch) => flat.some((f) => f.isGrid && f.channel === ch);
     const builders = { x: { axis: axisX, grid: gridX }, y: { axis: axisY, grid: gridY } };
     const themeGrid = theme && theme.grid;
     const themeWantsGrid = !!themeGrid && ((themeGrid.show && themeGrid.show !== 'none') || !!themeGrid.zero);
     // A count axis, only when asked for, on the side the counting mark declares.
-    if (axesOpt && axesOpt.count && !hasExplicit('count')) {
+    if (axesOpt && axesOpt.count && !hasAxis('count')) {
         const counter = flat.find((f) => f.countAxis);
         if (counter) {
-            const cfg = axesOpt.count === true ? {} : { ...axesOpt.count };
+            // `grid` is read here, never by the axis; a count axis has none.
+            const { grid: _grid, ...cfg } = axesOpt.count === true ? {} : axesOpt.count;
             // Built through `axis`: axisX/axisY set `channel` after the spread and
             // would overwrite 'count'.
             injected.push(axis({
@@ -94,20 +100,25 @@ export function autoAxes(features, axesOpt, theme) {
     for (const ch of /** @type {const} */ (['x', 'y'])) {
         const cfg = axesOpt ? axesOpt[ch] : undefined;
         if (cfg === false) continue;           // channel suppressed
-        if (hasExplicit(ch)) continue;         // user composed their own
+        if (hasAxis(ch)) continue;             // user composed their own
         /** @type {any} */
         const opts = cfg ? { ...cfg } : {};
         if (originCross && opts.transform == null) {
             opts.transform = originTransform(ch);
         }
-        injected.push(builders[ch].axis(opts));
-        // `grid: true` borrows the axis's tick options; `grid: { … }` adds its own
-        // paint (`strokeDash`, `zero`, …) on top.
-        if (opts.grid) grids.push(builders[ch].grid({ ...gridOptionsOf(opts), ...(typeof opts.grid === 'object' ? opts.grid : {}) }));
-        else if (opts.grid === undefined && themeWantsGrid) {
-            const themed = builders[ch].grid(opts.ticks !== undefined || opts.tickValues !== undefined
-                ? { ...(opts.ticks !== undefined ? { ticks: opts.ticks } : {}), ...(opts.tickValues !== undefined ? { tickValues: opts.tickValues } : {}) }
-                : {});
+        // `grid` is read here, never by the axis (where it would do nothing).
+        const { grid: gridOpt, ...axisOpts } = opts;
+        injected.push(builders[ch].axis(axisOpts));
+        // A composed grid on this channel stands in for the implicit one.
+        if (hasGrid(ch)) {
+            if (gridOpt) warn(`axes:grid:${ch}`, `axes.${ch}.grid is ignored: the chart composes its own grid on "${ch}".`);
+            continue;
+        }
+        // `grid: true` borrows the axis's ticks; `grid: { … }` adds its own paint
+        // (`stroke`, `strokeDash`, `zero`, …) on top.
+        if (gridOpt) grids.push(builders[ch].grid({ ...gridOptionsOf(opts), ...(typeof gridOpt === 'object' ? gridOpt : {}) }));
+        else if (gridOpt === undefined && themeWantsGrid) {
+            const themed = builders[ch].grid(gridOptionsOf(opts));
             themed.auto = true;
             grids.push(themed);
         }

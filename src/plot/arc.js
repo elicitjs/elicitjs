@@ -33,7 +33,7 @@
 // categories and is the field `edit.stack.cut` names a new slice in. Without it,
 // slices follow data order.
 
-import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, markCommon} from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, handleRule, markCommon} from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { arcSpan, arcPath, polarToXY } from './polar.js';
@@ -58,15 +58,13 @@ export function arc(options = {}) {
         arc: arcOpt,
         start,
         end,
-        // Rim dots between slices (node.edge). Drawn only when a stack edit is wired.
-        handles = true,
+        // Rim dots between slices (node.edge). Unset: drawn when a stack edit is wired.
+        handles: handlesOpt,
         handleSize,
         handleColor,
     } = opts;
 
     const markEdits = edits || [];
-    // Boundary handles address a row pair, so only stack edits arm them.
-    const editable = markEdits.some((/** @type {any} */ e) => e && e.scope === 'stack');
 
     const [spanStart, spanEnd] = arcSpan({
         arc: arcOpt || 'full',
@@ -101,7 +99,14 @@ export function arc(options = {}) {
          * @param {any} [ctx]
          * @returns {import('../types').FeatureNode[]}
          */
-        build: (currentData, scales, width, height, ctx) => {
+        build(currentData, scales, width, height, ctx) {
+            // Read at build time: a composite merges edits into a part after the factory runs.
+            const editsNow = { edits: (this && this.edits) || markEdits, channels };
+            const { handles, rowHandle } = handleRule(handlesOpt, editsNow);
+            // Boundary handles address a row pair, so only stack edits arm them;
+            // `handles: true` draws them anyway, as ink when nothing edits the arc.
+            const drawBoundaries = handlesOpt === true
+                || editsNow.edits.some((/** @type {any} */ e) => e && e.scope === 'stack');
             // One donut per distinct x/y position (one bucket when neither is bound).
             // Slices follow the stack field's order, else data order.
             const fieldSchema = stackFieldSchema(stackField, scales, ctx);
@@ -180,6 +185,9 @@ export function arc(options = {}) {
                 // Trailing edge angle of each slice, by local slice position.
                 /** @type {Record<number, number>} */
                 const edgeAngle = {};
+                // Each slice's own rim, for the handle on its trailing edge.
+                /** @type {Record<number, number>} */
+                const rimOf = {};
                 let cursor = spanStart + dir * pad / 2;
 
                 members.forEach((/** @type {number} */ gi, /** @type {number} */ local) => {
@@ -190,14 +198,15 @@ export function arc(options = {}) {
                     const a1 = cursor + sweep;
                     cursor = a1 + dir * pad;
                     edgeAngle[local] = a1;
-
-                    if (dir * sweep <= 0) return;
-
-                    const style = resolveStyle(scales, channels, d, arcDefaults, gi, currentData);
                     // The slice's own rim: through the radius scale when bound.
                     const sliceOuter = channels.radius
                         ? Math.max(innerR, Number(encodeChannel(scales, channels, 'radius', d, outer, gi, currentData)))
                         : outer;
+                    rimOf[local] = Number.isFinite(sliceOuter) ? sliceOuter : outer;
+
+                    if (dir * sweep <= 0) return;
+
+                    const style = resolveStyle(scales, channels, d, arcDefaults, gi, currentData);
                     const pathD = arcPath(cx, cy, sliceOuter, a0, a1, { innerRadius: innerR });
                     if (!pathD) return;
 
@@ -219,18 +228,20 @@ export function arc(options = {}) {
 
                 // Boundary handles: n-1 per donut of n slices. The seam at spanStart is
                 // the fixed anchor, so it gets no handle.
-                if (editable && handleStyle.grabbable && total > 0 && nSlices > 1) {
+                if (drawBoundaries && handleStyle.grabbable && total > 0 && nSlices > 1) {
                     for (let local = 0; local < nSlices - 1; local++) {
-                        const angle = edgeAngle[local] + pad / 2;
-                        const p = polarToXY(cx, cy, outer, angle);
+                        // Centred in the pad gap, which runs the span's own way.
+                        const angle = edgeAngle[local] + dir * pad / 2;
+                        const p = polarToXY(cx, cy, rimOf[local], angle);
                         nodes.push({
                             type: 'circle',
                             cx: p.x, cy: p.y,
-                            // On the outer rim, centred in the pad gap.
+                            // On the slice's rim.
                             r: handleStyle.size,
                             ...handlePaint(handleStyle),
                             cursor: 'grab',
                             index: members[local],
+                            rowHandle,
                             // The pair it separates.
                             edge: true,
                             loIndex: members[local],

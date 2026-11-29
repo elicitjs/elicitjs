@@ -32,7 +32,7 @@ export const GUIDE_UNIVERSAL_OPTIONS = ['id'];
 export const MARK_OPTIONS = {
     arc: ['outerRadius', 'innerRadius', 'padAngle', 'arc', 'start', 'end', 'handles', 'handleSize', 'handleColor'],
     area: ['orientation', 'curve', 'handles', 'handleSize', 'handleColor', 'connect', 'gradient'],
-    bar: ['orientation', 'handles', 'handleSize', 'handleColor', 'gradient', 'rx'],
+    bar: ['orientation', 'handles', 'handleSize', 'handleColor', 'gradient', 'cornerRadius'],
     composite: ['parts', 'discreteScale'],
     curve: ['orientation', 'length'],
     dotStack: ['orientation', 'gap', 'ghost', 'label'],
@@ -41,8 +41,8 @@ export const MARK_OPTIONS = {
     geoBasemap: ['geojson', 'stroke', 'strokeWidth', 'fill'],
     geoTile: ['url', 'subdomains', 'tileSize', 'minZoom', 'maxZoom', 'zoomOffset', 'attribution', 'attributionSize', 'opacity'],
     geoPoint: [],
-    geoPolygon: ['handles', 'handleSize', 'handleColor', 'showVertices'],
-    geoLine: ['curve', 'handles', 'handleSize', 'handleColor', 'connect', 'showVertices', 'closed'],
+    geoPolygon: ['handles', 'handleSize', 'handleColor'],
+    geoLine: ['handles', 'handleSize', 'handleColor', 'closed'],
     geoText: ['format'],
     geoRect: [],
     image: [],
@@ -58,11 +58,11 @@ export const MARK_OPTIONS = {
     needle: ['length', 'handles', 'handleSize', 'handleColor', 'baseWidth', 'tipWidth'],
     node: ['dy', 'shape', 'format'],
     point: ['shape'],
-    shape: ['path'],
+    shape: [],
     track: ['path', 'join'],
-    rect: ['orientation', 'width', 'height', 'rx', 'gradient'],
+    rect: ['orientation', 'width', 'height', 'cornerRadius', 'gradient'],
     rule: ['orientation', 'discreteScale'],
-    sticker: ['padding', 'radius', 'maxWidth', 'minWidth', 'minHeight', 'lineHeight', 'format'],
+    sticker: ['padding', 'cornerRadius', 'maxWidth', 'minWidth', 'minHeight', 'lineHeight', 'format'],
     text: ['orientation', 'format', 'wrap', 'lineHeight'],
     tick: ['orientation', 'inset', 'length'],
     trend: ['anchor', 'probe', 'grip', 'handles', 'handleSize', 'handleColor'],
@@ -82,14 +82,14 @@ export const ELEMENT_OPTIONS = {
     ],
     grid: ['channel', 'ticks', 'tickValues', 'stroke', 'strokeWidth', 'strokeDash', 'opacity', 'zero', 'bandPosition'],
     legend: [
-        'channel', 'anchor', 'orient', 'swatchSize', 'gap', 'labelWidth', 'rampLength',
+        'channel', 'anchor', 'orientation', 'swatchSize', 'gap', 'labelWidth', 'rampLength',
         'rampThickness', 'ticks', 'tickFormat', 'title', 'row', 'stroke', 'fill',
         'fontSize', 'handleColor', 'handleSize',
     ],
     axisRadial: [
-        'channel', 'channels', 'radius', 'innerRadius', 'bandWidth', 'ticks', 'tickValues',
-        'tickFormat', 'tickSize', 'labelOffset', 'bands', 'title', 'arc', 'orient',
-        'start', 'end', 'labelFill', 'stroke', 'strokeWidth', 'fontSize',
+        'channel', 'channels', 'outerRadius', 'innerRadius', 'bandWidth', 'ticks', 'tickValues',
+        'tickFormat', 'tickSize', 'tickPadding', 'bands', 'title', 'fill', 'stroke',
+        'strokeWidth', 'fontSize',
     ],
 };
 
@@ -100,17 +100,39 @@ export const GUIDE_OPTIONS = {
     region: ['x', 'y', 'fill', 'opacity', 'stroke', 'label'],
     image: ['src', 'x', 'y', 'fit', 'position', 'repeat', 'opacity'],
     remaining: ['field', 'total', 'unit', 'format', 'anchor', 'label', 'fill', 'fontSize'],
-    proximity: ['target', 'stroke', 'strokeDash', 'strokeWidth', 'opacity'],
+    proximity: ['mark', 'stroke', 'strokeDash', 'strokeWidth', 'opacity'],
     // Survey-instrument guides (widgets/theme.js).
     prompt: ['y'],
-    options: ['labelOffset', 'radius', 'control'],
-    cellGrid: ['pad'],
+    options: ['labelOffset', 'size', 'control'],
+    cellGrid: ['padding'],
     sliderTrack: ['format'],
     quadrants: ['x', 'y'],
     // Pointer-following guides (guides/tip.js, guides/crosshair.js).
     tip: ['mark', 'text', 'anchor', 'dx', 'dy', 'fill', 'stroke', 'fontSize', 'format', 'touch'],
     crosshair: ['x', 'y', 'readout', 'stroke', 'strokeDash', 'fontSize', 'format', 'touch'],
     custom: ['tracksPointer'],
+};
+
+/** The options every widget reads. `stage` is per widget: `lineCone` owns its stages.
+ *  @type {string[]} */
+export const WIDGET_UNIVERSAL_OPTIONS = ['question', 'onChange', 'width', 'height', 'theme'];
+
+/** Each widget's options beyond the universal ones. The seed is `value`, the range `domain`.
+ *  @type {Record<string, string[]>} */
+export const WIDGET_OPTIONS = {
+    likert: ['options', 'value', 'stage'],
+    multipleChoice: ['options', 'maxChoices', 'value', 'stage'],
+    slider: ['domain', 'step', 'value', 'format', 'stage'],
+    matrix: ['questions', 'options', 'value', 'stage'],
+    lineCone: ['x', 'y', 'value', 'samples', 'seed', 'render'],
+    ranking: ['items', 'stage'],
+    allocation: ['categories', 'total', 'value', 'stage'],
+    probabilityTokens: ['bins', 'maxTokens', 'stage'],
+    interval: ['category', 'value', 'domain', 'symmetric', 'stage'],
+    histogram: ['bins', 'domain', 'value', 'stage'],
+    region: ['domain', 'value', 'stage'],
+    thermometer: ['domain', 'step', 'value', 'stage'],
+    labeledValue: ['input', 'value', 'domain', 'label', 'stage'],
 };
 
 /** The options each `ui.*` part reads (ui/). Not spec keywords: the `ui` layer
@@ -123,13 +145,14 @@ export const UI_OPTIONS = {
     network: ['ports', 'links', 'menu', 'resize', 'edits'],
 };
 
-/** The options `makeEdit` reads on every edit. Others come from `EDIT_OPTIONS` or
- *  a driver's `Driver.options`.
+/** The options every edit honours: the descriptor fields the engine reads off any
+ *  edit. Options only some edits read are in `EDIT_OPTIONS`; a driver's own knobs
+ *  are in its `Driver.options`.
  *  @type {string[]} */
 export const EDIT_UNIVERSAL_OPTIONS = [
     'type', 'name', 'gesture', 'channel', 'channels', 'when', 'pick', 'threshold',
-    'scope', 'into', 'constrain', 'guide', 'stage', 'advance', 'target',
-    'cardinality', 'inverts', 'viewport', 'spans', 'table', 'inline', 'multiline', 'defaults', 'apply',
+    'scope', 'constrain', 'guide', 'stage', 'advance', 'target',
+    'cardinality', 'inverts', 'viewport', 'table', 'apply',
     'targets', 'cursor', 'grabs',
 ];
 
@@ -139,35 +162,34 @@ export const EDIT_UNIVERSAL_OPTIONS = [
 export const EDIT_OPTIONS = {
     move: ['mode'],
     moveSpan: [],
-    brushSpan: ['edgeInset'],
+    brushSpan: ['edgeInset', 'spans'],
     brushRect: ['edgeInset', 'resize', 'move'],
     slide: ['axis', 'increase', 'extent', 'mode'],
     resize: [],
     rotate: ['relativeTo', 'pivot', 'fold'],
     cycle: [],
-    create: [],
-    toggle: [],
+    create: ['defaults'],
+    toggle: ['defaults'],
     remove: [],
     set: [],
-    editText: [],
+    editText: ['inline', 'multiline'],
     rank: [],
     select: ['exclusive', 'toggle', 'multi'],
-    custom: [],
-    'line.anchor': ['series'],
+    // A custom edit declares whatever capabilities it needs.
+    custom: ['defaults', 'into', 'inline', 'multiline', 'spans'],
+    'line.anchor': ['into', 'series'],
     'line.newSeries': ['along', 'value', 'samples', 'series'],
-    'line.draw': ['along', 'value', 'samples', 'minDist', 'series'],
+    'line.draw': ['along', 'value', 'samples', 'minDist', 'series', 'into', 'defaults'],
     'line.sweep': ['mode'],
     'line.removeSeries': ['series'],
     'line.moveSeries': [],
     'axis.scale': ['field', 'mode'],
     'axis.zoom': ['field', 'factor', 'limit', 'minSpan'],
     'axis.pan': ['field', 'limit'],
-    'scale.addCategory': ['field', 'mode'],
-    'scale.renameCategory': ['field', 'mode'],
-    'scale.removeCategory': ['field', 'mode'],
+    'scale.categories': ['field', 'mode'],
     'legend.category': [],
     'legend.value': [],
-    'stack.cut': ['label'],
+    'stack.cut': ['defaults', 'label'],
     'stack.edge': [],
     'stack.merge': [],
     'trend.intercept': ['anchor', 'probe'],
@@ -175,20 +197,26 @@ export const EDIT_OPTIONS = {
     'trend.interceptSpread': ['anchor', 'probe'],
     'trend.slopeSpread': ['anchor', 'probe'],
     'waffle.fill': [],
-    'network.connect': [],
+    'network.connect': ['defaults'],
     'network.rewire': [],
     'network.reverse': [],
-    'hierarchy.nest': [],
+    'hierarchy.nest': ['defaults'],
     'geo.move': ['mode'],
-    'geo.create': [],
-    'geo.draw': ['minDist'],
+    'geo.create': ['defaults'],
+    'geo.draw': ['minDist', 'into', 'defaults'],
     'geo.moveSeries': [],
-    'geo.brush': ['move', 'edgeInset'],
-    'geo.createRect': ['width', 'height', 'edgeInset'],
+    'geo.brush': ['resize', 'move', 'edgeInset'],
+    'geo.createRect': ['defaults', 'width', 'height', 'edgeInset'],
 };
 
-/** Constraints: the options each reads. `field` is one name or an ordered list,
- *  and omitting it means "the column the dispatching edit writes".
+/** What every constraint reads: `table`, the table it is about (a name or a role;
+ *  default the primary table).
+ *  @type {string[]} */
+export const CONSTRAINT_UNIVERSAL_OPTIONS = ['table'];
+
+/** Constraints: the options each reads beyond `CONSTRAINT_UNIVERSAL_OPTIONS`.
+ *  `field` is one name or an ordered list, and omitting it means "the column the
+ *  dispatching edit writes".
  *  @type {Record<string, string[]>} */
 export const CONSTRAINT_OPTIONS = {
     clamp: ['min', 'max', 'field'],
@@ -197,7 +225,7 @@ export const CONSTRAINT_OPTIONS = {
     unique: ['field', 'max', 'strategy'],
     maintainSum: ['total', 'field', 'strategy'],
     ordering: ['field', 'strategy'],
-    monotonic: ['field', 'along', 'dir', 'series'],
+    monotonic: ['field', 'along', 'direction', 'series'],
     spacing: ['field', 'min', 'series'],
     follow: ['field', 'lead'],
     symmetric: ['field', 'about'],
@@ -307,7 +335,6 @@ export const SPEC_FUNCTIONS = {
     channel: { fn: ROW, scale: 'fn' },
     mark: { ...Object.fromEntries(MARK_SHORTHANDS.map((k) => [k, ROW])), tip: TIP, contains: ROW },
     'plot.rect': { width: ROW, height: ROW },
-    'plot.shape': { path: ROW },
     'plot.track': { path: ROW },
     'plot.text': { wrap: ROW },
     'plot.geoTile': { url: ['tile'] },

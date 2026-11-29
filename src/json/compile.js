@@ -35,6 +35,12 @@ export function isRef(v) {
     return keys.length === 1 && (keys[0] === 'fn' || keys[0] === 'expr') && typeof v[keys[0]] === 'string';
 }
 
+/** An own entry of a grammar table, so a key like `constructor` finds nothing.
+ *  @template T @param {Record<string, T>} table @param {string} key @returns {T | undefined} */
+export function own(table, key) {
+    return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
+}
+
 /** The kinds a keyword's options are looked up under, most specific first.
  *  @param {string} ns @param {string} type @returns {string[]} */
 export function ownersOf(ns, type) {
@@ -50,8 +56,9 @@ export function ownersOf(ns, type) {
  *  @param {string[]} owners @param {string} key */
 export function signatureOf(owners, key) {
     for (const owner of owners) {
-        const table = SPEC_FUNCTIONS[owner];
-        if (table && (table[key] || table['*'])) return table[key] || table['*'];
+        const table = own(SPEC_FUNCTIONS, owner);
+        const signature = table && (own(table, key) || own(table, '*'));
+        if (signature) return signature;
     }
     return undefined;
 }
@@ -78,7 +85,8 @@ export function createCompiler(namespaces) {
     // Built on first use, so a bundle that never compiles keeps tree-shaking.
     const keywords = () => tables || (tables = keywordTables(namespaces));
 
-    return function compile(json, { functions } = {}) {
+    return function compile(json, settings) {
+        const functions = settings ? settings.functions : undefined;
         /** @param {string} path @param {string} message @returns {never} */
         function fail(path, message) {
             throw new Error(`[elicit] compile: ${path || 'spec'}: ${message}`);
@@ -121,7 +129,7 @@ export function createCompiler(namespaces) {
          * @returns {any}
          */
         function slot(value, key, path) {
-            const def = SPEC_SLOTS[key];
+            const def = /** @type {{ ns: string[], fn?: string[] | string }} */ (own(SPEC_SLOTS, key));
             if (Array.isArray(value)) {
                 return value.map((v, i) => slot(v, key, `${path}[${i}]`)).flat(Infinity);
             }
@@ -138,6 +146,10 @@ export function createCompiler(namespaces) {
                     return member;
                 }
                 fail(path, `expected { "type": … }, got the string "${value}".`);
+            }
+            // Unset (null, false) and already built (a function, an instance) pass.
+            if (value === true || typeof value === 'number' || typeof value === 'bigint') {
+                fail(path, `expected { "type": … } naming a ${def.ns.join(' or ')} keyword, got ${value}.`);
             }
             if (!isPlain(value)) return value;
             return descriptor(value, def.ns, path);
@@ -170,7 +182,10 @@ export function createCompiler(namespaces) {
                 if (!positional) fail(path, `"${type}" takes no arguments: write "${type}" as a string.`);
                 const extra = Object.keys(rest).filter((k) => !positional.includes(k));
                 if (extra.length) fail(path, `${space}.${type} takes ${positional.join(', ')}, not ${extra.join(', ')}.`);
-                const args = positional.map((name) => rest[name]);
+                // A formatter inside a formatter (`prefix`'s `inner`) is one more descriptor.
+                const args = positional.map((name) => (space === 'format' && isPlain(rest[name])
+                    ? slot(rest[name], 'format', `${path}.${name}`)
+                    : rest[name]));
                 while (args.length && args[args.length - 1] === undefined) args.pop();
                 return factory(...args);
             }
@@ -206,6 +221,8 @@ export function createCompiler(namespaces) {
             /** @type {Record<string, any>} */
             const out = {};
             for (const [key, value] of Object.entries(object)) {
+                // Assigning it would set the object's prototype.
+                if (key === '__proto__') fail(path, '"__proto__" is not an option.');
                 out[key] = option(key, value, owners, path ? `${path}.${key}` : key);
             }
             return out;
@@ -221,7 +238,7 @@ export function createCompiler(namespaces) {
         function option(key, value, owners, path) {
             if (SPEC_OPAQUE.includes(key)) return value;
             if (key === 'channels' && owners.includes('mark') && isPlain(value)) return channelMap(value, path);
-            if (SPEC_SLOTS[key] && owners.length) return slot(value, key, path);
+            if (own(SPEC_SLOTS, key) && owners.length) return slot(value, key, path);
             if (isRef(value)) return resolveRef(value, signatureOf(owners, key), path);
             if (Array.isArray(value)) return value.map((v, i) => option(String(i), v, [], `${path}[${i}]`));
             if (isPlain(value)) return options(value, nestedOwners(owners, key) || [], path);
@@ -275,14 +292,14 @@ export function createCompiler(namespaces) {
          */
         function specValue(key, value) {
             if (SPEC_OPAQUE.includes(key)) return value;
-            if (SPEC_SLOTS[key]) return slot(value, key, key);
+            if (own(SPEC_SLOTS, key)) return slot(value, key, key);
             if (isRef(value)) return resolveRef(value, signatureOf(['spec'], key), key);
             // GeoJSON lives under `projection.domain`, so it is taken whole.
             if (key === 'projection') return value;
+            // A renderer is named the same in JS, so the name passes through.
             if (key === 'renderer' && typeof value === 'string') {
-                const Renderer = namespaces.renderers[value];
-                if (!Renderer) fail(key, `unknown renderer "${value}". Renderers are: ${Object.keys(namespaces.renderers).join(', ')}.`);
-                return new Renderer();
+                if (!own(namespaces.renderers, value)) fail(key, `unknown renderer "${value}". Renderers are: ${Object.keys(namespaces.renderers).join(', ')}.`);
+                return value;
             }
             if (key === 'axes' && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
@@ -305,6 +322,7 @@ export function createCompiler(namespaces) {
         /** @type {Record<string, any> | null} */
         let widget = null;
         for (const [key, value] of Object.entries(json)) {
+            if (key === '__proto__') fail('', '"__proto__" is not a spec key.');
             if (key === 'widget') {
                 if (!isPlain(value)) fail(key, 'expected { "type": "<widget>", … }.');
                 widget = descriptor(value, ['widgets'], key);

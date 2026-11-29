@@ -242,22 +242,22 @@ describe('clip', () => {
     });
 });
 
-describe('clip: pad and per-mark opt-out', () => {
-    it('clipRect grows the plot rect by pad, on every side or per side', () => {
+describe('clip: padding and per-mark opt-out', () => {
+    it('clipRect grows the plot rect by padding, on every side or per side', () => {
         expect(clipRect(undefined, false, 280, 180)).toBeNull();
         expect(clipRect(undefined, true, 280, 180)).toEqual({ x: 0, y: 0, width: 280, height: 180 });
         expect(clipRect(false, true, 280, 180)).toBeNull();
-        expect(clipRect({ pad: 6 }, false, 280, 180)).toEqual({ x: -6, y: -6, width: 292, height: 192 });
-        expect(clipRect({ pad: { top: 4, left: 10 } }, false, 280, 180)).toEqual({ x: -10, y: -4, width: 290, height: 184 });
+        expect(clipRect({ padding: 6 }, false, 280, 180)).toEqual({ x: -6, y: -6, width: 292, height: 192 });
+        expect(clipRect({ padding: { top: 4, left: 10 } }, false, 280, 180)).toEqual({ x: -10, y: -4, width: 290, height: 184 });
     });
 
     it('clipProblem names a misspelled clip and passes a correct one', () => {
         expect(clipProblem(true)).toBeNull();
-        expect(clipProblem({ pad: 6 })).toBeNull();
-        expect(clipProblem({ pad: { top: 2, right: 3 } })).toBeNull();
-        expect(clipProblem({ padding: 6 })).toMatch(/padding/);
-        expect(clipProblem({ pad: { up: 2 } })).toMatch(/up/);
-        expect(clipProblem({ pad: '6px' })).toMatch(/number of pixels/);
+        expect(clipProblem({ padding: 6 })).toBeNull();
+        expect(clipProblem({ padding: { top: 2, right: 3 } })).toBeNull();
+        expect(clipProblem({ pad: 6 })).toMatch(/padding/);
+        expect(clipProblem({ padding: { up: 2 } })).toMatch(/up/);
+        expect(clipProblem({ padding: '6px' })).toMatch(/number of pixels/);
     });
 
     it('clipVisible measures from the padded rect\'s own corner', () => {
@@ -267,16 +267,16 @@ describe('clip: pad and per-mark opt-out', () => {
         expect(clipVisible(marks, -8, 50, rect)).toEqual([marks[1]]);
     });
 
-    it('draws the clipPath rect with the pad', async () => {
-        const { el } = chart({ clip: { pad: { left: 8, top: 4 } } });
+    it('draws the clipPath rect with the padding', async () => {
+        const { el } = chart({ clip: { padding: { left: 8, top: 4 } } });
         await tick();
         const r = el.dom().querySelector('clipPath rect');
         expect([r.getAttribute('x'), r.getAttribute('y'), r.getAttribute('width'), r.getAttribute('height')])
             .toEqual(['-8', '-4', '288', '184']);
     });
 
-    it('a pad turns the clip on for a chart with no zoom or pan', async () => {
-        const { el } = chart({ axes: { x: {}, y: {} }, clip: { pad: 4 } });
+    it('a padding turns the clip on for a chart with no zoom or pan', async () => {
+        const { el } = chart({ axes: { x: {}, y: {} }, clip: { padding: 4 } });
         await tick();
         expect(el.dom().querySelector('g.mark-layer').getAttribute('clip-path')).toMatch(/^url\(#/);
     });

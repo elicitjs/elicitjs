@@ -162,7 +162,8 @@ function stepShape(name) {
             curve: 'linear',
             start: { x: seg.x1, y: seg.y1 },
             end: { x: seg.x2, y: seg.y2 },
-            mid: { x: (seg.x1 + seg.x2) / 2, y: (seg.y1 + seg.y2) / 2 },
+            // Halfway along the elbow, so the label sits on the line.
+            mid: polylineMid(points),
             tangentIn,
             tangentOut,
         };
@@ -483,8 +484,8 @@ function orthogonalShape(seg, bow, opts) {
 }
 
 /**
- * The link shapes, keyed by kind. `smooth` builds the same shape as `bezier`;
- * `loop` is used only for a row referencing one node twice.
+ * The link shapes, keyed by kind. `loop` is internal: it is used only for a row
+ * referencing one node twice, never named by an author.
  *
  * `anchors` says what the `seg` passed to `build` means: `'chord'`, the chord already
  * inset; `'box'`, the two node centres, with the boxes in `opts`.
@@ -498,7 +499,6 @@ export const LINK_SHAPES = {
     orthogonal: { anchors: 'box', build: orthogonalShape },
     arc: { anchors: 'chord', build: (seg, bow) => arcShape(seg, bow) },
     bezier: { anchors: 'chord', build: (seg, bow, opts) => bezierShape(seg, bow, opts) },
-    smooth: { anchors: 'chord', build: (seg, bow, opts) => bezierShape(seg, bow, opts) },
     loop: { anchors: 'chord', build: (seg, bow, opts) => loopShape(seg, bow, opts.loopRadius || 0, opts) },
 };
 

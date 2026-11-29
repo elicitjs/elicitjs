@@ -140,7 +140,7 @@ const FIXTURES = {
         legends: { fill: { anchor: 'right', row: 0 }, size: false },
         scales: { x: { type: 'log' } },
         projection: { type: 'mercator', domain: { type: 'FeatureCollection', features: [] } },
-        theme: { marks: { bar: { rx: 2 } }, extends: 'nyt' },
+        theme: { marks: { bar: { cornerRadius: 2 } }, extends: 'nyt' },
         stageLabels: ['one', null],
     }),
     'pictures in marks and behind them': ({ plot, guides }) => ({
@@ -161,7 +161,7 @@ const FIXTURES = {
         marks: [plot.composite({
             id: 'card', motion: true, channels: {},
             parts: [
-                plot.rect({ height: 30, rx: 6, channels: { y: { field: 'rank', edit: edit.rank({ cursor: 'grab' }) } } }),
+                plot.rect({ height: 30, cornerRadius: 6, channels: { y: { field: 'rank', edit: edit.rank({ cursor: 'grab' }) } } }),
                 plot.text({ channels: { x: { value: 20 }, y: { field: 'rank' }, text: { field: 'item' } } }),
             ],
         })],

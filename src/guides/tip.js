@@ -6,7 +6,7 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 import { warnUnknownGuideOptions, plainValue } from './shared.js';
 import { measureText } from '../core/measure.js';
 import { markCenter } from '../edit/shared.js';
-import { resolveFormat } from '../format.js';
+import { resolveFormat } from '../core/format.js';
 
 /**
  * @param {{ mark?: string, text?: string[] | ((row: any, ctx: any) => string | string[]),

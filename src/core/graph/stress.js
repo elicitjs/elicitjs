@@ -5,8 +5,9 @@
 
 /** Most rounds of the solver. */
 const ROUNDS = 300;
-/** The solver stops once no node moves further than this in a round, in px. */
-const SETTLED = 0.05;
+/** The solver stops once no node moves further than this in a round, in px.
+ *  Below fit.js's EPSILON, so a settled drawing run again writes nothing. */
+const SETTLED = 0.005;
 /** The golden angle, which spreads new nodes evenly around a start. */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
@@ -116,10 +117,10 @@ export function stress(start, edges, options = {}) {
         let k = 0;
         for (let i = 0; i < N; i++) {
             if (P[i]) continue;
+            // With no placed neighbour, beside the middle of the placed nodes.
             const nb = edges.filter(([s, t]) => s === i || t === i).map(([s, t]) => (s === i ? t : s)).filter((j) => start[j]);
-            const from = nb.length ? nb : placed.map((_, j) => j).filter((j) => start[j]);
-            const ax = from.length ? from.reduce((s, j) => s + /** @type {any} */ (start[j]).x, 0) / from.length : mx;
-            const ay = from.length ? from.reduce((s, j) => s + /** @type {any} */ (start[j]).y, 0) / from.length : my;
+            const ax = nb.length ? nb.reduce((s, j) => s + /** @type {any} */ (start[j]).x, 0) / nb.length : mx;
+            const ay = nb.length ? nb.reduce((s, j) => s + /** @type {any} */ (start[j]).y, 0) / nb.length : my;
             k++;
             P[i] = { x: ax + Math.cos(k * GOLDEN) * length * 0.6, y: ay + Math.sin(k * GOLDEN) * length * 0.6 };
         }
@@ -150,6 +151,8 @@ export function stress(start, edges, options = {}) {
                 ny += w * (pts[j].y + (want * dy) / dist);
                 ws += w;
             }
+            // A node alone has nothing to sit against: it stays where it is.
+            if (!ws) continue;
             const next = { x: nx / ws, y: ny / ws };
             most = Math.max(most, Math.abs(next.x - pts[i].x), Math.abs(next.y - pts[i].y));
             pts[i] = next;

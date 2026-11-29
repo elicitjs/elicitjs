@@ -510,6 +510,8 @@ export function channelRange(channelName, type, dims, theme, opts = {}) {
         // An ellipse's two radii are the size family, one per axis.
         case 'rx': return [3, 18];
         case 'ry': return [3, 18];
+        // A rect's corner radius, px.
+        case 'cornerRadius': return [3, 18];
         // How far a `curve` bows off its chord, as a fraction of the half-chord:
         // 0 is a straight segment, ±1 bows out by the half-chord's length.
         case 'curvature': return [-1, 1];

@@ -235,6 +235,9 @@ export function composite(options = {}) {
         motion,
         // Forwarded to the box (box mode) or the first shaped part (plain mode).
         contains,
+        // A tooltip for the glyph's rows: forwarded to its shaped part in both modes
+        // (the box draws only a `hit` node, which a tip never reads).
+        tip,
         channels: groupChannels = {},
         // Stamped onto parts that don't state their own.
         discreteScale = 'band'
@@ -263,15 +266,16 @@ export function composite(options = {}) {
         trickle[key] = spec;
     }
     const stated = (/** @type {string} */ key) => groupChannels[key] != null;
+    // The glyph's shape, not its label: a `node()`'s dot, not its name.
+    const shaped = parts.filter((/** @type {any} */ p) => typeof p.nodeBox === 'function');
+    const host = shaped.find((/** @type {any} */ p) => !p.labelBox) || shaped[0] || parts[0];
     if (!boxed && (GLYPH_KEYS.some(stated) || contains !== undefined)) {
-        // The glyph's shape, not its label: a `node()`'s dot, not its name.
-        const shaped = parts.filter((/** @type {any} */ p) => typeof p.nodeBox === 'function');
-        const host = shaped.find((/** @type {any} */ p) => !p.labelBox) || shaped[0] || parts[0];
         for (const key of GLYPH_KEYS) {
             if (host && stated(key)) (host.channels || (host.channels = {}))[key] = groupChannels[key];
         }
         if (host && contains !== undefined && host.contains === undefined) host.contains = contains;
     }
+    if (host && tip !== undefined && host.tip === undefined) host.tip = tip;
 
     const wrapped = parts.map((/** @type {any} */ part, /** @type {number} */ i) => {
         // Mutate `channels` in place: build() closes over this object, so a new

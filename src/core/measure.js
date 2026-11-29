@@ -150,10 +150,10 @@ export function measureBlock(text, opts = {}) {
 
 /**
  * The box a padded note of text occupies: `measureBlock` plus padding and minimums.
- * This is `sticker`'s sizing rule, shared so a link can dock to a note's edge
- * without reading another mark's geometry:
+ * This is `sticker`'s sizing rule; use it in a `{ fn }` channel to size a mark to
+ * its text the way a sticker is sized:
  *
- *   link({ channels: { nodeWidth: { fn: d => noteBox(d.label).width } } })
+ *   rect({ channels: { width: { fn: d => noteBox(d.label).width } } })
  *
  * Defaults match `sticker`'s; change both together.
  *

@@ -27,7 +27,7 @@ export function answerMark({ id, t, design, layout, control, cell, channels, edi
         paint.strokeWidth = a.strokeWidth != null ? a.strokeWidth : 1;
     }
     if (a.shape === 'block') {
-        return rect({ id, ...paint, rx: a.corner || 0, channels, ...(edits ? { edits } : {}) });
+        return rect({ id, ...paint, cornerRadius: a.corner || 0, channels, ...(edits ? { edits } : {}) });
     }
     // Across the options, the ink sits where the design drew the control.
     const at = { ...channels };
@@ -36,7 +36,7 @@ export function answerMark({ id, t, design, layout, control, cell, channels, edi
     const size = a.size != null ? a.size : t.radius - 3;
     if (a.shape === 'square') {
         return rect({
-            id, ...paint, width: 2 * size, height: 2 * size, rx: a.corner || 0,
+            id, ...paint, width: 2 * size, height: 2 * size, cornerRadius: a.corner || 0,
             channels: at, ...(edits ? { edits } : {}),
         });
     }
@@ -69,7 +69,7 @@ export function card({ id, t, design, width, height, slot, label, edit, wrap }) 
                 if (p.hovered) effects.hovered = { outline: false, ...p.hovered };
                 if (p.grabbed) effects.grabbed = { cursor: 'grabbing', ...p.grabbed };
                 return rect({
-                    id: `${id}/body`, height, rx: p.size || 0,
+                    id: `${id}/body`, height, cornerRadius: p.size || 0,
                     fill: p.fill != null ? p.fill : t.surface,
                     stroke: p.stroke != null ? p.stroke : t.stroke,
                     strokeWidth: p.strokeWidth != null ? p.strokeWidth : 1,
@@ -80,7 +80,7 @@ export function card({ id, t, design, width, height, slot, label, edit, wrap }) 
             case 'badge':
                 return point({ id: `${id}/badge`, size: p.size != null ? p.size : t.radius, fill: p.fill != null ? p.fill : t.accent, channels: at });
             case 'grip':
-                return shape({ id: `${id}/grip`, path: GRIPS[p.path || 'dots'] || p.path, size: p.size != null ? p.size : 7, fill: p.fill != null ? p.fill : t.grip, channels: at });
+                return shape({ id: `${id}/grip`, symbol: GRIPS[p.path || 'dots'] || p.path, size: p.size != null ? p.size : 7, fill: p.fill != null ? p.fill : t.grip, channels: at });
             case 'rank':
             case 'label':
                 return text({
@@ -115,6 +115,6 @@ export function barPaint(t, design, legacyOpacity) {
     return {
         fill: t.accent,
         fillOpacity: bar.fillOpacity != null ? bar.fillOpacity : legacyOpacity,
-        ...(bar.corner ? { rx: bar.corner } : {}),
+        ...(bar.corner ? { cornerRadius: bar.corner } : {}),
     };
 }

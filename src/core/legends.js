@@ -220,20 +220,30 @@ export function reserveLegends(features, scales, authorMargins, gap = 8, dims = 
         bottom: authorMargins.bottom + gap,
         left: authorMargins.left + gap,
     };
+    const sideOf = (/** @type {any} */ lg) => /** @type {keyof Sides} */ (lg.anchor || 'right');
+    const onSide = (/** @type {any} */ lg) => sideOf(lg) === 'left' || sideOf(lg) === 'right';
 
-    for (const lg of legends) {
-        const side = /** @type {keyof Sides} */ (lg.anchor || 'right');
+    /** @param {any} lg @param {{ width: number, height: number } | undefined} at the plot size it wraps at */
+    const reserve = (lg, at) => {
+        const side = sideOf(lg);
         // Found by (channel, field), the same lookup build() does, so the reserved
         // band matches the drawn legend.
         const scale = scaleFor(scales, lg.channel, lg.field);
-        const box = scale ? lg.measure(scales, dims) : null;
-        if (!box) { lg._place.offset = 0; lg._place.size = 0; continue; }
-        // A vertical legend reserves its width on the side; a horizontal one its height.
-        const across = lg.orient === 'vertical' ? box.width : box.height;
+        const box = scale ? lg.measure(scales, at) : null;
+        if (!box) { lg._place.offset = 0; lg._place.size = 0; lg._place.wrap = 0; return; }
+        // A side band is as wide as the legend; a top or bottom band as tall.
+        const across = onSide(lg) ? box.width : box.height;
         lg._place.offset = offset[side];
         lg._place.size = across;
+        // build() wraps at the width measure() did.
+        lg._place.wrap = at ? at.width : 0;
         offset[side] += across + gap;
         bands[side] += across + gap;
-    }
+    };
+
+    // Side legends first: they narrow the plot a top or bottom legend wraps at.
+    for (const lg of legends) if (onSide(lg)) reserve(lg, dims);
+    const narrowed = dims ? { width: Math.max(0, dims.width - bands.left - bands.right), height: dims.height } : undefined;
+    for (const lg of legends) if (!onSide(lg)) reserve(lg, narrowed);
     return bands;
 }

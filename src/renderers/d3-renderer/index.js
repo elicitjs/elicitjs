@@ -6,7 +6,7 @@ import { rectHitBox, MIN_GRAB, TOUCH_REACH } from "../../edit/pick.js";
 import {
   lineGenerator, STYLE_FIELDS, partitionScene, frameThrottle, MODIFIER_KEYS,
   CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, TOUCH_TAP_DISTANCE, tapDistance, hasTouch,
-  wheelDelta, fillBox, imageLayout,
+  wheelDelta, fillBox, imageLayout, warnUndrawn,
 } from "../shared.js";
 import { warn } from "../../core/dev.js";
 
@@ -42,6 +42,18 @@ export class D3Renderer {
     // (0 for a mouse), which plane events carry to the engine.
     this._touchReach = 0;
     this._pressReach = 0;
+    // Every handler reports through this, so `destroy()` silences them all at once.
+    /** @type {(e: any) => void} */
+    this._emit = (e) => { if (this._onEvent) this._onEvent(e); };
+    // One pointer-tracking throttle for the renderer's life: a `pointerleave`
+    // must be able to cancel a move reported before the last render.
+    /** @type {((event: any) => [number, number]) | null} */
+    this._trackPointer = null;
+    this._track = frameThrottle((/** @type {any} */ event) => {
+      if (!this._trackPointer) return;
+      const [px, py] = this._trackPointer(event);
+      this._emit({ type: "pointermove", x: px, y: py, rawEvent: event });
+    });
   }
 
   /**
@@ -54,12 +66,29 @@ export class D3Renderer {
   }
 
   /**
-   * Release what outlives a frame: the window listeners of an open gesture and
-   * the wheel listener. The last frame stays in the container.
+   * Release what outlives a frame: every listener, on the window and on the
+   * drawn nodes. The last frame stays in the container, inert.
    */
   destroy() {
+    // First, so nothing below (an editor's blur, a late frame) reaches the engine.
+    this._onEvent = null;
     this._abortPlaneGesture();
     this._unwatchModifiers();
+    this._track.cancel();
+    this._trackPointer = null;
+    const g = this._sceneG;
+    const svg = g && g.node() ? d3.select(g.node().ownerSVGElement) : null;
+    if (g) {
+      g.selectAll("foreignObject.text-editor").remove();
+      g.select("rect.plane")
+        .on("click", null).on("dblclick", null)
+        .on("pointerdown", null).on("pointermove", null).on("pointerleave", null);
+      g.selectAll(".mark, .mark-hit, path.mark-line")
+        .on("click", null).on("dblclick", null).on("keydown", null)
+        .on("pointerenter", null).on("pointerleave", null).on(".drag", null)
+        .attr("tabindex", null);
+    }
+    if (svg) svg.on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
     if (this._wheelHandler && this._wheelNode) {
       this._wheelNode.removeEventListener("wheel", this._wheelHandler);
     }
@@ -71,7 +100,6 @@ export class D3Renderer {
     }
     this._touchHandler = null;
     this._touchNode = null;
-    this._onEvent = null;
   }
 
   /** The theme's default text size (fallback for a text node with no fontSize). */
@@ -89,7 +117,6 @@ export class D3Renderer {
       width,
       height,
       margins,
-      onEvent,
       planeOnTop = false,
       planeCursor = "pointer",
       responsive = "fixed",
@@ -114,7 +141,8 @@ export class D3Renderer {
 
     // Stashed for _editText, which runs outside this closure.
     this._sceneG = g;
-    this._onEvent = onEvent;
+    this._onEvent = context.onEvent;
+    const onEvent = this._emit;
     // The theme's font family goes on the root svg; null keeps the host page's font.
     this._theme = context.theme || null;
     const themeFont = this._theme && this._theme.font;
@@ -137,7 +165,7 @@ export class D3Renderer {
     // One drag behaviour for the renderer's life. d3.drag follows a touch with
     // listeners on the mark itself, so a behaviour rebuilt each render would
     // replace them mid-stroke and drop every touch drag.
-    if (!this._drag) this._drag = this._makeDrag((/** @type {any} */ e) => this._onEvent && this._onEvent(e));
+    if (!this._drag) this._drag = this._makeDrag(this._emit);
     const drag = this._drag;
     // Hover and keyboard bind to the same nodes as drag.
     const hover = this._makeHover(onEvent, effects.hovered);
@@ -160,8 +188,9 @@ export class D3Renderer {
     };
 
     // Role layers are fixed; within the mark layer, scene order is z-order.
-    const { background, guideRegions, marks, chrome, guideFront, effects: effectNodes, effectsChrome } =
-      partitionScene(scene.children, { clip: !!context.clip });
+    const parts = partitionScene(scene.children, { clip: !!context.clip });
+    warnUndrawn(parts);
+    const { background, guideRegions, marks, chrome, guideFront, effects: effectNodes, effectsChrome } = parts;
     /** @param {any[]} list @param {string} t */
     const ofType = (list, t) =>
       list.filter((/** @type {any} */ n) => n.type === t);
@@ -666,13 +695,13 @@ export class D3Renderer {
    */
   _bindPointerTracking(svg, pointer, onEvent, tracks) {
     if (!tracks) {
+      this._track.cancel();
+      this._trackPointer = null;
       svg.on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
       return;
     }
-    const report = frameThrottle((/** @type {any} */ event) => {
-      const [px, py] = pointer(event);
-      onEvent({ type: "pointermove", x: px, y: py, rawEvent: event });
-    });
+    this._trackPointer = pointer;
+    const report = this._track;
     // A press reports too: a finger has no hover, so a tap shows what is under it.
     svg
       .on("pointermove.track", (/** @type {any} */ event) => report(event))
@@ -1667,8 +1696,8 @@ export class D3Renderer {
   _editText(event, d) {
     if (!d || !d.editText) return;
     const g = this._sceneG;
-    const onEvent = this._onEvent;
-    if (!g || !onEvent) return;
+    const onEvent = this._emit;
+    if (!g || !this._onEvent) return;
 
     // Only one editor at a time.
     g.selectAll("foreignObject.text-editor").remove();

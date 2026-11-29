@@ -7,11 +7,11 @@ import { movedFields, numOf, shifted } from './shared.js';
 // about the centre column (`2·about − moved`). Does nothing if the centre moved.
 
 /**
- * @param {{ field?: string[], about?: string }} [options]
+ * @param {{ field?: string[], about?: string, table?: string }} [options]
  * @returns {import('../types').Constraint}
  */
 export function symmetric(options = {}) {
-    const { field, about } = constraintOptions('symmetric', options);
+    const { field, about, table } = constraintOptions('symmetric', options);
     const pair = Array.isArray(field) ? field : [];
     if (!about || pair.length !== 2) {
         warn(
@@ -20,7 +20,7 @@ export function symmetric(options = {}) {
             "symmetric({ field: ['lo', 'hi'], about: 'mean' }). Without them the constraint " +
             'accepts every edit unchanged.'
         );
-        return defineConstraint(() => undefined, { type: 'symmetric', options: { about }, field: pair });
+        return defineConstraint(() => undefined, { type: 'symmetric', options: { about }, field: pair, table });
     }
     const [a, b] = pair;
 
@@ -40,6 +40,6 @@ export function symmetric(options = {}) {
             if (!Number.isFinite(mirrored)) return undefined;
             return { [to]: shifted(active[to], mirrored - numOf(active[to])) };
         },
-        { type: 'symmetric', options: { about }, field: pair }
+        { type: 'symmetric', options: { about }, field: pair, table }
     );
 }

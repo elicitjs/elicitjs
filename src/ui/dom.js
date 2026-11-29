@@ -49,7 +49,7 @@ export function menu(layer, items, at, options = {}) {
         doc.removeEventListener('keydown', onKey, true);
         const view = doc.defaultView;
         if (view) {
-            view.removeEventListener('scroll', close, true);
+            view.removeEventListener('scroll', onScroll, true);
             view.removeEventListener('resize', close);
         }
         el.remove();
@@ -130,6 +130,12 @@ export function menu(layer, items, at, options = {}) {
     };
     /** @param {Event} e */
     const outside = (e) => { if (!el.contains(/** @type {Node} */ (e.target))) close(); };
+    // Only a scroll that moves the chart (the page, or a box around it) closes it.
+    /** @param {Event} e */
+    const onScroll = (e) => {
+        const t = /** @type {any} */ (e.target);
+        if (t === doc || t === doc.defaultView || (t && typeof t.contains === 'function' && t.contains(layer))) close();
+    };
 
     layer.appendChild(el);
     // Keep it on the page: flip to the other side of the point where it would spill.
@@ -149,7 +155,7 @@ export function menu(layer, items, at, options = {}) {
         el.showPopover();
         el.style.transform = `translate(${host.left + x}px, ${host.top + y}px)`;
         // Fixed to the window, so it would drift from the chart: close instead.
-        view && view.addEventListener('scroll', close, true);
+        view && view.addEventListener('scroll', onScroll, true);
         view && view.addEventListener('resize', close);
     } else {
         el.style.transform = `translate(${x}px, ${y}px)`;

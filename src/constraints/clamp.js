@@ -5,11 +5,11 @@ import { defineConstraint, constraintOptions, changedCells } from './define.js';
 // falls back to the column's declared domain.
 
 /**
- * @param {{ min?: number, max?: number, field?: string | string[] }} [options]
+ * @param {{ min?: number, max?: number, field?: string | string[], table?: string }} [options]
  * @returns {import('../types').Constraint}
  */
 export function clamp(options = {}) {
-    const { min, max, field } = constraintOptions('clamp', options);
+    const { min, max, field, table } = constraintOptions('clamp', options);
 
     return defineConstraint(
         (ctx) => {
@@ -37,6 +37,6 @@ export function clamp(options = {}) {
             }
             return touched ? out : undefined;
         },
-        { type: 'clamp', options: { min, max }, field }
+        { type: 'clamp', options: { min, max }, field, table }
     );
 }

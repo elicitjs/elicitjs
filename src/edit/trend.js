@@ -18,12 +18,15 @@ const VERTICAL_EPS_PX = 1;
 
 /**
  * The column a parameter channel names, or null when the channel is pinned to a
- * constant / absent (nothing to write).
+ * constant / absent (nothing to write). Read off the edit's resolved channels;
+ * the mark's own map answers only for a parameter an author's `channels` left out.
  * @param {import('../types').EditContext} ctx
  * @param {string} name
  * @returns {string | null}
  */
 function fieldOf(ctx, name) {
+    const resolved = (ctx.channels || []).find((ch) => ch.name === name);
+    if (resolved) return resolved.field;
     const spec = ctx.markChannels && ctx.markChannels[name];
     return spec && spec.field != null ? spec.field : null;
 }
@@ -117,16 +120,17 @@ function writeParams(ctx, byChannel) {
  * @param {string} claims the `channel` tag on the handle this edit owns
  * @param {(frame: NonNullable<ReturnType<typeof frameOf>>, ctx: import('../types').EditContext) => Record<string, number> | undefined} solve
  * @param {any} options
+ * @param {string[]} [writes] every parameter channel it writes, its own first
  * @returns {import('../types').Edit}
  */
-function trendEdit(type, claims, solve, options) {
+function trendEdit(type, claims, solve, options, writes = [claims]) {
     const { anchor, probe, ...rest } = options || {};
     return claimEdge(makeEdit({
         type,
         gesture: 'drag',
         pick: 'direct',
         scope: 'trend',
-        channels: [claims],
+        channels: writes,
         ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const frame = frameOf(ctx, { anchor, probe });
@@ -158,8 +162,9 @@ export function slope(options = {}) {
     return trendEdit('trend.slope', 'slope', (f) => {
         if (f.probeX == null) return undefined;
         const b = (f.yv - f.yAnchor) / (f.probeX - f.anchor);
+        // The pivot holds because the intercept moves too, so both are its channels.
         return { slope: b, intercept: f.yAnchor - b * f.anchor };
-    }, options);
+    }, options, ['slope', 'intercept']);
 }
 
 /**

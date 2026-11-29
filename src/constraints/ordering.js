@@ -8,7 +8,7 @@ import { rewrap } from './shared.js';
 //   ordering({ field: ['lo', 'mean', 'hi'] })   // lo <= mean <= hi
 //
 // 'push' (default) keeps the moved field and pushes its neighbours aside;
-// 'block' rejects the edit.
+// 'reject' refuses the edit.
 
 /**
  * Is this list non-decreasing?
@@ -40,13 +40,21 @@ function movedIndex(order, active, before) {
 }
 
 /**
- * @param {{ field?: string | string[], strategy?: 'push' | 'block' }} [options]
+ * @param {{ field?: string | string[], strategy?: 'push' | 'reject', table?: string }} [options]
  *   field   the row's columns, in the order they must stay in (>= 2).
- *   strategy  'push' (default) moves the neighbours aside; 'block' rejects the edit.
+ *   strategy  'push' (default) moves the neighbours aside; 'reject' refuses the edit.
+ *   table   the table the rule is about, by name or role (default: the primary table).
  * @returns {import('../types').Constraint}
  */
 export function ordering(options = {}) {
-    const { field, strategy = 'push' } = constraintOptions('ordering', options);
+    const { field, strategy = 'push', table } = constraintOptions('ordering', options);
+    if (strategy !== 'push' && strategy !== 'reject') {
+        warn(
+            `ordering:strategy:${strategy}`,
+            `ordering({ strategy: ${JSON.stringify(strategy)} }): strategy is 'push' or 'reject'` +
+            `${strategy === 'block' ? " (a refusal is 'reject', as on count and unique)" : ''}. Using 'push'.`
+        );
+    }
     const order = Array.isArray(field) ? field : (field != null ? [field] : []);
 
     if (order.length < 2) {
@@ -56,7 +64,7 @@ export function ordering(options = {}) {
             "ordering({ field: ['lo', 'mean', 'hi'] }). " +
             'Without them the constraint accepts every edit unchanged.'
         );
-        return defineConstraint(() => undefined, { type: 'ordering', options: { strategy }, field: order });
+        return defineConstraint(() => undefined, { type: 'ordering', options: { strategy }, field: order, table });
     }
 
     return defineConstraint(
@@ -65,7 +73,7 @@ export function ordering(options = {}) {
             const values = order.map((f) => Number(active[f]));
             if (values.some((v) => !Number.isFinite(v))) return undefined;
             if (ordered(values)) return undefined;          // the common case
-            if (strategy === 'block') return false;
+            if (strategy === 'reject') return false;
 
             const before = (oldData && activeIndex != null) ? oldData[activeIndex] : null;
             const pinned = movedIndex(order, active, before);
@@ -84,6 +92,6 @@ export function ordering(options = {}) {
             order.forEach((f, i) => { out[f] = rewrap(active[f], next[i]); });
             return out;
         },
-        { type: 'ordering', options: { strategy }, field: order }
+        { type: 'ordering', options: { strategy }, field: order, table }
     );
 }
