@@ -345,6 +345,7 @@ export function bandSpan(scale: any, value: any, fullLength: number, { inset, le
 /**
  * Pixel baseline (value origin) of a value scale — where a bar starts from.
  * Uses 0 when in the domain, clamped into the range so bars never escape it.
+ * A scale that cannot place 0 (log) takes the range end nearest zero.
  * With no scale on that axis (a `{ fn }`-only value channel resolves none) the
  * caller's fallback stands in, rather than a crash in `range()`.
  * @param {any} valueScale

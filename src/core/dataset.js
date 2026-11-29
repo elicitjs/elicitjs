@@ -3,6 +3,7 @@ import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enfo
 import { nestingOf, enforceTree } from './hierarchy.js';
 import { warn } from './dev.js';
 import { createTables } from './engine/tables.js';
+import { sameCell } from '../constraints/define.js';
 import { createHistory } from './engine/history.js';
 import { createSelection } from './engine/selection.js';
 import { createHover } from './engine/hover.js';
@@ -128,10 +129,15 @@ export function createDataset(spec, makeChart) {
     /** @type {{ change: Set<Function>, select: Set<Function>, hover: Set<Function> }} */
     const listeners = { change: new Set(), select: new Set(), hover: new Set() };
 
-    // Notify a committed change; undo/redo notify through it too.
+    // Notify a committed change; undo/redo notify through it too. One deep copy
+    // per notification, so no listener holds the dataset's own rows.
     const notifyChange = () => {
-        if (spec.onChange) spec.onChange(shapeData());
-        for (const cb of listeners.change) cb(structuredClone(shapeData()));
+        // Rows may have moved under the selection: follow them and tell `select` listeners.
+        selectionFns.commitSelectionEdit(null);
+        if (!spec.onChange && !listeners.change.size) return;
+        const data = structuredClone(shapeData());
+        if (spec.onChange) spec.onChange(data);
+        for (const cb of [...listeners.change]) cb(data);
     };
 
     // The selected rows, as table-qualified keys (engine/selection.js).
@@ -313,7 +319,7 @@ export function createDataset(spec, makeChart) {
             );
             return false;
         }
-        if (Object.is(rows[i][field], stored)) return false;
+        if (sameCell(rows[i][field], stored)) return false;
         const locked = isLockedIn(table);
         if (locked && locked(rows[i], i)) return false;
         const proposed = rows.map((d, j) => (j === i ? { ...d, [field]: stored } : d));
@@ -322,7 +328,7 @@ export function createDataset(spec, makeChart) {
         // A repair may rebuild rows with the values they already had: nothing to commit.
         const same = (/** @type {any} */ a, /** @type {any} */ b) => a === b || (!!a && !!b
             && Object.keys(a).length === Object.keys(b).length
-            && Object.keys(a).every((k) => Object.is(a[k], b[k])));
+            && Object.keys(a).every((k) => sameCell(a[k], b[k])));
         if (checked.length === rows.length && checked.every((d, j) => same(d, rows[j]))) return false;
         history.endTxn();
         history.recordHistory();

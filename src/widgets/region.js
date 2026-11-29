@@ -18,7 +18,6 @@ export function region(opts = {}) {
         question = 'Drag the region',
         xDomain = [0, 10],
         yDomain = [0, 10],
-        x1 = 3, x2 = 7, y1 = 3, y2 = 7,
         onChange,
         width = 400,
         height = 320,
@@ -28,6 +27,13 @@ export function region(opts = {}) {
     const look = widgetLook(theme);
     const { t, design } = look;
     const corner = design.bar(t).corner;
+    // The starting box sits inside its domains: 3 to 7 on [0, 10].
+    /** @param {[number, number]} d @param {number} f */
+    const within = (d, f) => d[0] + f * (d[1] - d[0]);
+    const {
+        x1 = within(xDomain, 0.3), x2 = within(xDomain, 0.7),
+        y1 = within(yDomain, 0.3), y2 = within(yDomain, 0.7),
+    } = opts;
 
     return {
         width,

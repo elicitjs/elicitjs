@@ -1,6 +1,6 @@
 // @ts-check
-import { baselineOf } from '../core/scales.js';
-import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, markCommon, resolveValueAxis, orientationOf, missingValue } from './mark.js';
+import { baselineOf, isBand } from '../core/scales.js';
+import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handlesAreAffordance, markCommon, resolveValueAxis, orientationOf, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackFieldSchema, stackOrder, orderMembers, checkStackChannel } from './stack.js';
@@ -118,6 +118,8 @@ export function bar(options = {}) {
     const markEdits = edits || [];
     // Boundary handles address a row pair (loIndex/hiIndex), so only stack edits use them.
     const hasStackEdit = markEdits.some((/** @type {any} */ e) => e && e.scope === 'stack');
+    // Boundary dots are row handles: dropped where no live edit reaches the row.
+    const rowHandle = handlesAreAffordance(opts.handles, { edits: markEdits, channels });
 
     return {
         ...markCommon(opts),
@@ -152,6 +154,23 @@ export function bar(options = {}) {
             const hasSpan = horizontal ? hasXSpan : hasYSpan;
             const baseline = baselineOf(horizontal ? xScale : yScale);
 
+            // A bound category needs a band, and the value axis cannot be one. Not a
+            // `requires`: a bar with no category channel (one stacked bar) is valid.
+            const catScale = /** @type {any} */ (horizontal ? yScale : xScale);
+            if (channels[catChannel] && catScale && !isBand(catScale)) {
+                warn(`bar:category:${opts.id || catChannel}`,
+                    `bar(): a bar takes its position and thickness from its category's band, but its ` +
+                    `"${catChannel}" scale is ${catScale.kind || 'not a band'}, so there is no band and the ` +
+                    `bar is not centred on its value. Declare the field categorical or ordinal on the ` +
+                    `schema, or draw an interval on a number line with rect() and ${catChannel}1/${catChannel}2.`);
+            }
+            if (isBand(horizontal ? xScale : yScale)) {
+                warn(`bar:value:band:${opts.id || valueChannel}`,
+                    `bar(): the value axis "${valueChannel}" is a band of categories, which has no baseline, ` +
+                    `so the bars have no length. Bind a quantitative field to "${valueChannel}", or turn the ` +
+                    `bar with orientation: "${horizontal ? 'vertical' : 'horizontal'}".`);
+            }
+
             const fieldSchema = stackFieldSchema(stackField, scales, ctx);
             checkStackChannel('bar', channels, fieldSchema);
             const stacks = doStack
@@ -159,6 +178,13 @@ export function bar(options = {}) {
                     stackOrder(currentData, /** @type {string} */ (stackField), fieldSchema))
                 : null;
             if (!stacks && !hasSpan) warnOverlap(currentData, channels, catChannel, valueChannel, catKey);
+            // A stack adds parts up from the baseline; a negative one has no interval.
+            if (stacks && currentData.some((d) => d && Number(d[valueKey]) < 0)) {
+                warn(`bar:stack:negative:${opts.id || valueKey}`,
+                    `bar(): a stacked bar has a negative value in "${valueKey}". A stack adds its parts up ` +
+                    `from the baseline, so a negative part draws nothing and the parts after it stack as ` +
+                    `if it were absent. Keep the stacked field at 0 or above, or draw the rows unstacked.`);
+            }
 
             // Theme defaults. A stacked bar also gets a seam stroke so abutting
             // segments of one hue stay distinct.
@@ -253,6 +279,7 @@ export function bar(options = {}) {
                             cursor: valueChannel === 'x' ? 'ew-resize' : 'ns-resize',
                             data: currentData[gi],
                             index: gi,
+                            rowHandle,
                             // Read by edit.stack.edge / .merge.
                             edge: true,
                             loIndex: gi,

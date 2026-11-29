@@ -1,6 +1,8 @@
 // @ts-check
 import { encodeChannel } from '../../plot/mark.js';
-import { markCenter, nudgeTarget } from '../../edit/shared.js';
+import { markCenter, nudgeTarget, nudgeTravel, pointerForValue } from '../../edit/shared.js';
+import { resolveChannels } from '../../edit/route.js';
+import { axisOf, pointerForChannel } from '../encoding.js';
 import { hitTest, hitTestTouch } from '../../edit/pick.js';
 import { drivers, driverFor } from '../../edit/drivers/index.js';
 import { elementEffectOf } from '../effects.js';
@@ -96,9 +98,11 @@ export function createDispatch(chart, deps) {
     const dispatchDirectEdits = (feature, event) => {
         const index = event.node && event.node.index != null ? event.node.index : null;
         let changed = false;
-        // An external event may name one edit (`event.editName`); then only that one runs.
+        // An external event may name one edit (`event.editName`); then only that one
+        // runs. A keyboard step lists the edits it is for (`event.only`).
         let direct = activeEdits(feature).filter(e => e.pick === 'direct'
-            && (!event.editName || e.name === event.editName));
+            && (!event.editName || e.name === event.editName)
+            && (!event.only || event.only.some((/** @type {any} */ o) => sameEdit(o, e))));
         // The inline editor's commit carries typed text: only a typed edit takes it.
         if (event.type === 'commit' && !event.editName && direct.some(e => e.inline)) {
             direct = direct.filter(e => e.inline);
@@ -119,6 +123,128 @@ export function createDispatch(chart, deps) {
             .filter(e => e.gesture === event.type)
             .forEach(edit => { if (runEdit(feature, edit, event, index)) changed = true; });
         return changed;
+    };
+
+    // A driver asked for the next stage during the event being routed.
+    let stageDue = false;
+
+    // `activeEdits` copies an edit placed on a channel, so two reads of one edit
+    // are told apart from other edits by what they do and where.
+    /** @param {any} a @param {any} b @returns {boolean} */
+    const sameEdit = (a, b) => a.apply === b.apply && a.name === b.name
+        && String(a.channels || '') === String(b.channels || '');
+
+    // While a keyboard step sends its events, drawing waits for the last of them.
+    let quiet = false;
+    let drawDue = false;
+
+    // One arrow key on a focused mark: each of its drag edits is sent the drag
+    // that moves its value one step. An edit that reads the pointer's position on
+    // x or y takes the pixel one step along from the row's own (the next category
+    // on a band). An edit that reads something else is stepped from the pointer
+    // that holds its current value: a radius or an angle about the mark's centre,
+    // or the edit's own `pointerAt`. A driver's edit (a relative drag) gets a whole
+    // stroke, since it measures from the press. One undo entry in all.
+    /** @param {any} event the renderer's `nudge`: { node, dx, dy, coarse, rawEvent } */
+    const nudge = (event) => {
+        const node = event.node;
+        // Step from the datum's encoded value, not the node centre (a bar's
+        // centre is halfway up). The centre is the fallback.
+        const from = markCenter(node);
+        if (!from) return;
+        const feature = featureById.get(node.featureId);
+        const channels = (feature && feature.channels) || {};
+        const index = node.index != null ? node.index : null;
+        const datum = index != null ? (feature ? tableOf(feature) : [])[index] : node.data;
+        // Inside a composite frame, use the node's frame scales.
+        const ks = frameScalesFor(feature, node, index) || chart.scales;
+        const atX = datum ? encodeChannel(ks, channels, 'x', datum, from.cx) : from.cx;
+        const atY = datum ? encodeChannel(ks, channels, 'y', datum, from.cy) : from.cy;
+        const { dx, dy, coarse, rawEvent } = event;
+
+        // The edits that are not served by the pixel one step from the row's x/y,
+        // each with the pointer it starts at and the one it steps to.
+        /** @type {{ edit: any, from: { x: number, y: number }, to: { x: number, y: number }, stroke: boolean }[]} */
+        const own = [];
+        const drags = feature && datum && index != null
+            ? activeEdits(feature).filter((e) => e.pick === 'direct' && e.gesture === 'drag'
+                // A drop (connect, nest) and a domain edit are not a row's value.
+                && !e.target && typeof e.targets !== 'function'
+                && (typeof e.grabs !== 'function' || e.grabs(node)))
+            : [];
+        for (const edit of drags) {
+            const stroke = !!driverFor(edit);
+            const resolved = resolveChannels(edit.channels, channels, ks, feature);
+            // A radius or an angle is read about the mark's centre.
+            const pivots = edit.inverts === true && resolved.length > 0 && resolved.every((ch) =>
+                ch.scale && ch.scale.invertible && axisOf(ch.name) !== 'x' && axisOf(ch.name) !== 'y'
+                && !!pointerForChannel(ch.name, 0, from));
+            if (pivots) {
+                const ch = resolved[0];
+                const scale = /** @type {any} */ (ch.scale);
+                const visual = datum[ch.field] == null ? NaN : Number(scale.encode(datum[ch.field]));
+                if (!Number.isFinite(visual)) continue;
+                // Right and up raise the value, whichever way its range runs.
+                const domain = scale.domain();
+                const rises = Number(scale.encode(domain[domain.length - 1])) >= Number(scale.encode(domain[0]));
+                const way = /** @type {-1 | 0 | 1} */ ((dx || -dy) * (rises ? 1 : -1));
+                const next = scale.invertValue(nudgeTarget(scale, visual, way, coarse));
+                /** @type {Record<string, any>} */
+                const held = {};
+                for (const c of resolved) held[c.name] = datum[c.field];
+                const at = { x: atX, y: atY, center: from, datum };
+                const p0 = pointerForValue(resolved, held, at);
+                const p1 = pointerForValue(resolved, { ...held, [ch.name]: next }, at);
+                if (p0.encoded && p1.encoded && !p0.bad && !p1.bad) own.push({ edit, from: p0, to: p1, stroke });
+                continue;
+            }
+            // The edit's own inverse, when it has one (an absolute slide's track).
+            const inverse = /** @type {any} */ (edit).pointerAt;
+            const at = typeof inverse === 'function' ? inverse({ channels: resolved, datum, node, index }) : null;
+            // Neither its own pointer nor a press to measure from: the row's x/y serves it.
+            if (!at && !stroke) continue;
+            const p0 = at || { x: atX, y: atY };
+            own.push({
+                edit, stroke, from: p0,
+                to: {
+                    x: p0.x + nudgeTravel(ks.x, atX, dx, coarse, chart.innerWidth),
+                    y: p0.y + nudgeTravel(ks.y, atY, dy, coarse, chart.innerHeight),
+                },
+            });
+        }
+
+        const drag = {
+            type: 'drag',
+            node,
+            x: nudgeTarget(ks.x, atX, dx, coarse),
+            y: nudgeTarget(ks.y, atY, dy, coarse),
+            // A nudge is a whole gesture; it closes its own undo transaction.
+            nudge: true,
+            rawEvent,
+        };
+        if (!own.length) { handleEvent(drag); return; }
+
+        // The other direct edits take the one drag, as they do with no edit of
+        // this kind beside them.
+        const rest = activeEdits(feature).filter((e) => e.pick === 'direct' && !own.some((o) => sameEdit(o.edit, e)));
+        // `held`: every event here is inside the one transaction opened below.
+        const part = { node, nudge: true, held: true, rawEvent };
+        history.gestureTxn('drag');
+        quiet = true;
+        drawDue = false;
+        try {
+            if (rest.length) handleEvent({ ...drag, held: true, only: rest });
+            for (const { edit, from: p0, to: p1, stroke } of own) {
+                const only = [edit];
+                if (stroke) handleEvent({ ...part, type: 'dragstart', x: p0.x, y: p0.y, only });
+                handleEvent({ ...part, type: 'drag', x: p1.x, y: p1.y, only });
+                if (stroke) handleEvent({ ...part, type: 'dragend', x: p1.x, y: p1.y, only });
+            }
+        } finally {
+            quiet = false;
+            endTxn();
+        }
+        if (drawDue) { drawDue = false; update(); }
     };
 
     // Hand edits to their drivers with a per-feature session. A plane gesture
@@ -154,7 +280,9 @@ export function createDispatch(chart, deps) {
             get: () => getStage(),
             /** @param {number} n */
             set: (n) => applyStage(n),
-            next: () => applyStage(getStage() + 1)
+            // Taken once the event has reached every mark (`handleEvent`), so two
+            // marks settling in one stage advance it once.
+            next: () => { stageDue = true; }
         };
 
         // Each edit goes to exactly one driver. Drivers run in registry order, which
@@ -273,12 +401,17 @@ export function createDispatch(chart, deps) {
         const all = features.flatMap((f) => visibleAt(featureNodes[f.id] || [], x, y));
         return hitTestTouch(all, x, y, reach, hover);
     };
+    // The gestures a stroke fires. A click edit takes none of them, so a press on
+    // its mark is left to the plane (the click that follows still reaches it).
+    const STROKE_GESTURES = ['drag', 'dragstart', 'dragend'];
     // The mark under the pointer, when one of its direct edits accepts the gesture as `type`.
     /** @param {any} event @param {string} [type] @returns {any | null} */
     const grabbableAt = (event, type = event.type) => {
         const hit = hitAny(event.x, event.y, false, event.reach);
         const owner = hit ? featureById.get(hit.featureId) : null;
+        const press = event.type === 'dragstart';
         const accepts = owner && activeEdits(owner).some((e) => e.pick === 'direct'
+            && (!press || STROKE_GESTURES.includes(e.gesture))
             && arbitrates(owner, e, { ...event, type, node: hit }));
         return accepts ? hit : null;
     };
@@ -353,30 +486,8 @@ export function createDispatch(chart, deps) {
             return;
         }
 
-        // A keyboard nudge becomes an ordinary `drag` to the pixel one step away.
-        if (event.type === 'nudge') {
-            // Step from the datum's encoded value, not the node centre (a bar's
-            // centre is halfway up). The centre is the fallback.
-            const node = event.node;
-            const from = markCenter(node);
-            if (!from) return;
-            const feature = featureById.get(node.featureId);
-            const channels = (feature && feature.channels) || {};
-            const datum = node.index != null ? (feature ? tableOf(feature) : [])[node.index] : node.data;
-            // Inside a composite frame, use the node's frame scales.
-            const ks = frameScalesFor(feature, node, node.index) || chart.scales;
-            const atX = datum ? encodeChannel(ks, channels, 'x', datum, from.cx) : from.cx;
-            const atY = datum ? encodeChannel(ks, channels, 'y', datum, from.cy) : from.cy;
-            event = {
-                type: 'drag',
-                node,
-                x: nudgeTarget(ks.x, atX, event.dx, event.coarse),
-                y: nudgeTarget(ks.y, atY, event.dy, event.coarse),
-                // A nudge is a whole gesture; it closes its own undo transaction below.
-                nudge: true,
-                rawEvent: event.rawEvent,
-            };
-        }
+        // A keyboard nudge becomes ordinary drags to the pixel one step away.
+        if (event.type === 'nudge') { nudge(event); return; }
 
         // A node that only answers hover takes no press: route it as a plane gesture,
         // so a mark beneath it, or a plane edit, still gets it.
@@ -434,7 +545,8 @@ export function createDispatch(chart, deps) {
         }
 
         // Open or continue this gesture's undo transaction (see engine/history.js).
-        history.gestureTxn(event.type);
+        // A `held` event is inside one its sender opened.
+        if (!event.held) history.gestureTxn(event.type);
 
         // A layout table's rows are pushed apart / arranged at the END of a stroke,
         // around what it moved (see `stroking`). A nudge's synthetic drag is a whole gesture.
@@ -496,6 +608,12 @@ export function createDispatch(chart, deps) {
             if (event.type === 'dragend') strokeLive = {};
         }
 
+        // A stage a driver asked for, once for the whole event.
+        if (stageDue) {
+            stageDue = false;
+            applyStage(getStage() + 1);
+        }
+
         // On release, settle the layout held still during the stroke, inside the
         // same undo entry. Only when its rows are settled in this chart's pixels: a
         // stroke that committed nothing leaves another chart's layout alone.
@@ -523,14 +641,15 @@ export function createDispatch(chart, deps) {
         }
 
         // Close the transaction unless a stroke or wheel burst is still going. A nudge closes its own.
-        if (event.type === 'dragend' || event.nudge
-            || (event.type !== 'dragstart' && event.type !== 'drag' && event.type !== 'wheel')) endTxn();
+        if (!event.held && (event.type === 'dragend' || event.nudge
+            || (event.type !== 'dragstart' && event.type !== 'drag' && event.type !== 'wheel'))) endTxn();
 
         // A proximity driver may have moved the hovered row.
         if (publishHover()) shouldRender = true;
 
         if (shouldRender) {
-            update();
+            if (quiet) drawDue = true;
+            else update();
         }
     };
 

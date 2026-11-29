@@ -21,7 +21,8 @@
 //   edits       the feature's edits this driver wants (already filtered)
 //   session     per-feature transient state: { get(), set(patch), clear() }
 //   preview     the feature's uncommitted proposal: { get(), clear() }
-//   stage       the chart's stage cursor: { get(), set(n), next() }
+//   stage       the chart's stage cursor: { get(), set(n), next() }; `next()` is taken
+//               once the event has reached every mark, however many drivers ask
 //   runEdit     (edit, index) => boolean — apply + invariants + commit
 //   previewEdit (edit, index) => boolean — the same, parked as an uncommitted preview
 //   reachable   (edit, index, node?) => string[] | null — the drop keys a release

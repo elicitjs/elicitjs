@@ -33,7 +33,7 @@
 // categories and is the field `edit.stack.cut` names a new slice in. Without it,
 // slices follow data order.
 
-import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, markCommon} from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, handlesAreAffordance, markCommon} from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { arcSpan, arcPath, polarToXY } from './polar.js';
@@ -67,6 +67,8 @@ export function arc(options = {}) {
     const markEdits = edits || [];
     // Boundary handles address a row pair, so only stack edits arm them.
     const editable = markEdits.some((/** @type {any} */ e) => e && e.scope === 'stack');
+    // Rim dots are row handles: dropped where no live edit reaches the row.
+    const rowHandle = handlesAreAffordance(opts.handles, { edits: markEdits, channels });
 
     const [spanStart, spanEnd] = arcSpan({
         arc: arcOpt || 'full',
@@ -180,6 +182,9 @@ export function arc(options = {}) {
                 // Trailing edge angle of each slice, by local slice position.
                 /** @type {Record<number, number>} */
                 const edgeAngle = {};
+                // Each slice's own rim, for the handle on its trailing edge.
+                /** @type {Record<number, number>} */
+                const rimOf = {};
                 let cursor = spanStart + dir * pad / 2;
 
                 members.forEach((/** @type {number} */ gi, /** @type {number} */ local) => {
@@ -190,14 +195,15 @@ export function arc(options = {}) {
                     const a1 = cursor + sweep;
                     cursor = a1 + dir * pad;
                     edgeAngle[local] = a1;
-
-                    if (dir * sweep <= 0) return;
-
-                    const style = resolveStyle(scales, channels, d, arcDefaults, gi, currentData);
                     // The slice's own rim: through the radius scale when bound.
                     const sliceOuter = channels.radius
                         ? Math.max(innerR, Number(encodeChannel(scales, channels, 'radius', d, outer, gi, currentData)))
                         : outer;
+                    rimOf[local] = Number.isFinite(sliceOuter) ? sliceOuter : outer;
+
+                    if (dir * sweep <= 0) return;
+
+                    const style = resolveStyle(scales, channels, d, arcDefaults, gi, currentData);
                     const pathD = arcPath(cx, cy, sliceOuter, a0, a1, { innerRadius: innerR });
                     if (!pathD) return;
 
@@ -221,16 +227,18 @@ export function arc(options = {}) {
                 // the fixed anchor, so it gets no handle.
                 if (editable && handleStyle.grabbable && total > 0 && nSlices > 1) {
                     for (let local = 0; local < nSlices - 1; local++) {
-                        const angle = edgeAngle[local] + pad / 2;
-                        const p = polarToXY(cx, cy, outer, angle);
+                        // Centred in the pad gap, which runs the span's own way.
+                        const angle = edgeAngle[local] + dir * pad / 2;
+                        const p = polarToXY(cx, cy, rimOf[local], angle);
                         nodes.push({
                             type: 'circle',
                             cx: p.x, cy: p.y,
-                            // On the outer rim, centred in the pad gap.
+                            // On the slice's rim.
                             r: handleStyle.size,
                             ...handlePaint(handleStyle),
                             cursor: 'grab',
                             index: members[local],
+                            rowHandle,
                             // The pair it separates.
                             edge: true,
                             loIndex: members[local],

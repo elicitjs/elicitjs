@@ -27,12 +27,18 @@ const SNAP = 15;
 export function handles(options = {}) {
     warnUnknownUiOptions('handles', options, UI_OPTIONS.handles);
     const { on = {}, resize = true, rotate = false, move = false } = options;
+    // `on` names a mark and nothing else: grips show on whichever row the pointer is near.
+    for (const key of Object.keys(on || {})) {
+        if (key !== 'mark') warn(`ui:option:handles:on.${key}`, `ui.handles: \`on\` takes only \`mark\`, so "${key}" is ignored. The grips show on the row the pointer is near.`);
+    }
     return {
         type: 'handles',
         mount(ctx) {
             const { chart } = ctx;
             const doc = ctx.layer.ownerDocument;
             if (!resize && !rotate && !move) return () => {};
+            // An icon grip's side, px.
+            const gripSize = chart.theme.ui.size;
 
             // What each kind of grip needs the mark to bind.
             const fields = (/** @type {string} */ m, /** @type {string} */ ch) => !!chart.scale(ch, { mark: m });
@@ -94,7 +100,7 @@ export function handles(options = {}) {
                 grip.type = 'button';
                 grip.hidden = true;
                 offs.push(ctx.place(grip, () => (active != null ? anchor() : null)));
-                /** @type {{ index: number, state: S, end: () => void, wrote: boolean } | null} */
+                /** @type {{ index: number, state: S, end: () => void, heard: () => void, wrote: boolean } | null} */
                 let stroke = null;
                 const start = (/** @type {import('../../types').Point} */ from) => {
                     if (active == null) return false;
@@ -102,7 +108,11 @@ export function handles(options = {}) {
                     if (!body || !body.box || !body.center) return false;
                     const state = how.begin(active, body, from);
                     if (state == null) return false;
-                    stroke = { index: active, state, end: chart.transaction(), wrote: false };
+                    // `wrote`: did anything commit? A write the dataset refuses, or one
+                    // that changes nothing, leaves no undo step to take back.
+                    const s = { index: active, state, end: chart.transaction(), heard: () => {}, wrote: false };
+                    s.heard = chart.on('change', () => { s.wrote = true; });
+                    stroke = s;
                     dragging = true;
                     return true;
                 };
@@ -110,7 +120,6 @@ export function handles(options = {}) {
                 const apply = (m) => {
                     if (!stroke) return;
                     how.apply(stroke.state, m);
-                    stroke.wrote = true;
                 };
                 /** @param {boolean} keep */
                 const finish = (keep) => {
@@ -118,6 +127,7 @@ export function handles(options = {}) {
                     const s = stroke;
                     stroke = null;
                     dragging = false;
+                    s.heard();
                     s.end();
                     if (!keep && s.wrote) chart.undo();
                 };
@@ -256,7 +266,7 @@ export function handles(options = {}) {
                     const top = body ? anchorPoint(body, 'top') : null;
                     if (!body || !top) return null;
                     const n = turnOffset(0, -1, body.angle || 0);
-                    const out = OUT + chart.theme.ui.size / 2;
+                    const out = OUT + gripSize / 2;
                     return { x: top.x + n.x * out, y: top.y + n.y * out };
                 };
                 // The pointer's direction from the centre, in degrees counter-clockwise.
@@ -295,7 +305,7 @@ export function handles(options = {}) {
                     const bottom = body ? anchorPoint(body, 'bottom') : null;
                     if (!body || !bottom) return null;
                     const n = turnOffset(0, 1, body.angle || 0);
-                    const out = OUT + chart.theme.ui.size / 2;
+                    const out = OUT + gripSize / 2;
                     return { x: bottom.x + n.x * out, y: bottom.y + n.y * out };
                 };
                 const grip = doc.createElement('button');
@@ -339,7 +349,7 @@ export function handles(options = {}) {
                 ctx.refresh();
             };
             // How near the pointer must come: past a box's side to reach a grip out from it.
-            const reach = chart.theme.ui.size + (rotate || move ? OUT + chart.theme.ui.size : 0);
+            const reach = gripSize + (rotate || move ? OUT + gripSize : 0);
             offs.push(ctx.onPointer((e) => {
                 if (dragging) return;
                 const target = /** @type {any} */ (e.event.target);

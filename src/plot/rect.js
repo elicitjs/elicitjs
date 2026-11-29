@@ -2,6 +2,7 @@
 import { isBand, baselineOf, rangeExtent } from '../core/scales.js';
 import { encodeChannel, categorySlot, encodeAngle, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
+import { warn } from '../core/dev.js';
 
 // rect: a rectangle whose extent on each axis is resolved independently (heatmap
 // cells, 2-D regions, histograms, annotation boxes).
@@ -80,9 +81,12 @@ export function rect(options = {}) {
     const { channels = {}, width: widthOpt, height: heightOpt, rx: rxOpt, gradient } = opts;
     // `width` / `height` / `rx` options are px constants for those channels. They
     // are rect-only, so they live in `allow`, not the shared SHORTHANDS.
-    if (widthOpt !== undefined && !channels.width) channels.width = { value: widthOpt };
-    if (heightOpt !== undefined && !channels.height) channels.height = { value: heightOpt };
-    if (rxOpt !== undefined && !channels.rx) channels.rx = { value: rxOpt };
+    // A function is a derived channel, as with the shared shorthands.
+    /** @param {any} v */
+    const constant = (v) => (typeof v === 'function' ? { fn: v } : { value: v });
+    if (widthOpt !== undefined && !channels.width) channels.width = constant(widthOpt);
+    if (heightOpt !== undefined && !channels.height) channels.height = constant(heightOpt);
+    if (rxOpt !== undefined && !channels.rx) channels.rx = constant(rxOpt);
 
     const { xKey, yKey } = positionalKeys(channels);
 
@@ -124,6 +128,18 @@ export function rect(options = {}) {
         build: (currentData, scales, width, height) => {
             const { x: xScale, y: yScale } = scales;
             const rectDefaults = markDefaults(scales, 'rect', { fill: themeOf(scales).ink });
+
+            // A forced value axis draws baseline to value; a band has neither.
+            if (forcedValueAxis && isBand(scales[forcedValueAxis]) && channels[forcedValueAxis]
+                && !(channels[`${forcedValueAxis}1`] && channels[`${forcedValueAxis}2`])
+                && !channels[forcedValueAxis === 'x' ? 'width' : 'height']) {
+                const variant = forcedValueAxis === 'x' ? 'rectX' : 'rectY';
+                warn(`rect:value:band:${opts.id || forcedValueAxis}`,
+                    `${variant}() draws ${forcedValueAxis} from the baseline to a value, but its ` +
+                    `${forcedValueAxis} scale is a band of categories, which has no baseline, so the ` +
+                    `rect has no extent there. Use rect() to fill the band, or bind a quantitative ` +
+                    `field to ${forcedValueAxis}.`);
+            }
 
             // No rect when every positional field of a dimension is missing.
             /** @param {any} d @param {string[]} names */

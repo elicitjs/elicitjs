@@ -16,7 +16,7 @@
 // `size` channel) sets the length. `handles: false` emits no hub.
 // arc/orient/start/end and an `angle` channel do nothing here and warn.
 
-import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, markCommon, missingValue } from './mark.js';
+import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { needleTriangle, polarToXY } from './polar.js';
@@ -143,9 +143,7 @@ export function needle(options = {}) {
                         type: 'circle',
                         cx, cy,
                         r: handleStyle.size,
-                        fill: handleStyle.fill,
-                        stroke: handleStyle.stroke,
-                        strokeWidth: handleStyle.strokeWidth,
+                        ...handlePaint(handleStyle),
                         data: d,
                         index: i,
                         cursor: 'grab',

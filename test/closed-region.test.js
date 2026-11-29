@@ -178,7 +178,8 @@ describe('a region on a map', () => {
         });
         const node = nodesOf(el, 'path')[0];
         expect(node.index).toBe(0);
-        expect(node.geoShape).toBeTruthy();
+        // The outline the pick layer reads.
+        expect(Array.isArray(node.points) && node.points.length > 2).toBe(true);
     });
 
     it('geo.moveSeries writes what line.moveSeries on lon and lat writes', async () => {

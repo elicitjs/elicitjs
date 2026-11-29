@@ -121,6 +121,7 @@ export function newSeries(options = {}) {
  *   minDist        : freehand pointer-sampling distance in px (default 8).
  *   threshold      : proximity radius for the edit-vs-draw decision (default 40).
  *   into           : 'nearest' (default, near edits / far draws) | 'new' (always draw).
+ *   defaults       : values for the other columns of each row a stroke adds.
  * @param {import('../types').DrawOptions} [options]
  * @returns {import('../types').Edit}
  */
@@ -129,6 +130,8 @@ export function draw(options = {}) {
         along = 'x', value = 'y', samples, minDist = 8,
         into = 'nearest', series: seriesField, ...rest
     } = options;
+    // Seed values for the other columns of each row a stroke adds.
+    const defaults = /** @type {any} */ (options).defaults || {};
     return makeEdit({
         type: 'line.draw',
         gesture: 'drag',
@@ -181,7 +184,7 @@ export function draw(options = {}) {
                     const moved = Math.hypot(px - st.lastX, py - st.lastY);
                     if (moved < minDist) return undefined; // too close — skip
                 }
-                const datum = mintDatum(ctx, { defaults: sField ? { [sField]: seriesVal } : {} });
+                const datum = mintDatum(ctx, { defaults: { ...defaults, ...(sField ? { [sField]: seriesVal } : {}) } });
                 if (!datum) return undefined;
                 st.lastX = px; st.lastY = py;
                 return [...ctx.data, datum];
@@ -221,7 +224,8 @@ export function draw(options = {}) {
             for (const pos of targets) {
                 const idx = data.findIndex((row) =>
                     (!sField || seriesKeyOf(row[sField]) === seriesKeyOf(seriesVal)) && numOf(row[dCh.field]) === numOf(pos));
-                const datum = { ...schemaDefaults(ctx.schema), ...(idx >= 0 ? data[idx] : {}) };
+                // A row already there keeps its values; a new one takes the defaults.
+                const datum = { ...schemaDefaults(ctx.schema), ...(idx >= 0 ? data[idx] : defaults) };
                 if (sField) datum[sField] = seriesVal;
                 datum[dCh.field] = pos;
                 datum[vCh.field] = v;

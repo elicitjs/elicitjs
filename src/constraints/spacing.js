@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { groupRows, rewrap } from './shared.js';
+import { groupRows, rewrap, oneField } from './shared.js';
 
 // spacing: adjacent values of a field stay at least `min` apart (in data units).
 //
@@ -16,10 +16,11 @@ import { groupRows, rewrap } from './shared.js';
  * @returns {import('../types').Constraint}
  */
 export function spacing(options = {}) {
-    const { field, min = 1, series = null } = constraintOptions('spacing', options);
+    const { field: named, min = 1, series = null } = constraintOptions('spacing', options);
+    const field = oneField('spacing', named);
 
     return defineConstraint(
-        ({ data, activeIndex, field, domain }) => {
+        ({ data, activeIndex, field, domain, locked }) => {
             if (!data || data.length < 2 || !(min > 0) || field == null) return undefined;
             const bounds = Array.isArray(domain) && domain.length >= 2
                 ? [Math.min(...domain.map(Number)), Math.max(...domain.map(Number))]
@@ -41,12 +42,28 @@ export function spacing(options = {}) {
                 const at = run.indexOf(/** @type {number} */(activeIndex));
                 const pivot = at >= 0 ? at : 0;
 
-                // Cap the dragged value k·min inside each domain wall (k = rows
-                // beyond it), so the push never carries a neighbour past the wall.
-                if (at >= 0 && bounds) {
-                    const [lo, hi] = bounds;
+                // Cap the dragged value k·min inside each wall (k = rows up to and
+                // including it), so the push never carries a neighbour past one. A
+                // wall is the domain's edge, or the nearest locked row on each side:
+                // the lock runs last and would put that row back. `locked` is asked
+                // of the dataset's own rows (a context row is known by identity).
+                if (at >= 0) {
+                    let lo = bounds ? bounds[0] + at * min : -Infinity;
+                    let hi = bounds ? bounds[1] - (run.length - 1 - at) * min : Infinity;
+                    if (locked) {
+                        for (let k = at + 1; k < run.length; k++) {
+                            if (!locked(data[run[k]], run[k])) continue;
+                            hi = Math.min(hi, Number(next[run[k]][field]) - (k - at) * min);
+                            break;
+                        }
+                        for (let k = at - 1; k >= 0; k--) {
+                            if (!locked(data[run[k]], run[k])) continue;
+                            lo = Math.max(lo, Number(next[run[k]][field]) + (at - k) * min);
+                            break;
+                        }
+                    }
                     const v = Number(next[run[at]][field]);
-                    const capped = Math.max(lo + at * min, Math.min(hi - (run.length - 1 - at) * min, v));
+                    const capped = Math.max(lo, Math.min(hi, v));
                     if (Number.isFinite(capped) && capped !== v) { next[run[at]][field] = rewrap(next[run[at]][field], capped); touched = true; }
                 }
 

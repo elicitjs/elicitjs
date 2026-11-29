@@ -1,5 +1,6 @@
 // @ts-check
 import { collectEdits } from '../../edit/route.js';
+import { warn } from '../dev.js';
 
 /**
  * Multi-stage elicitation: an edit with a numeric `stage` is active only in that
@@ -47,6 +48,11 @@ export function createStages(deps) {
     // Change the stage and re-render.
     /** @param {number} stage */
     const setStage = (stage) => {
+        // An edit's `stage` is compared with `===`, so "1" would match nothing.
+        if (!Number.isInteger(stage) || stage < 0) {
+            warn('stage:value', `chart.setStage(${typeof stage === 'string' ? JSON.stringify(stage) : String(stage)}): a stage is a whole number, 0 or more, so the stage stays ${currentStage}.`);
+            return;
+        }
         applyStage(stage);
         deps.update();
     };

@@ -11,6 +11,7 @@
 
 import { defineConstraint } from '../constraints/define.js';
 import { warn } from './dev.js';
+import { seriesKeyOf } from '../plot/mark.js';
 
 /**
  * Canonical value key for a row: key-order independent (an edit rebuilds a datum
@@ -157,10 +158,12 @@ export function isNodeLocked(node, feature, data, isLocked) {
     }
     if (node.series === undefined) return false;
     const sField = feature.seriesKey || null;
+    // By key, so a Date series matches its equal but distinct Dates.
+    const key = seriesKeyOf(node.series);
     let any = false;
     for (let i = 0; i < data.length; i++) {
         const row = data[i];
-        if (sField && row[sField] !== node.series) continue;
+        if (sField && seriesKeyOf(row[sField]) !== key) continue;
         any = true;
         if (!isLocked(row, i)) return false;
     }

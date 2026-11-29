@@ -25,6 +25,7 @@ import { composite } from './composite.js';
 import { rect } from './rect.js';
 import { text } from './text.js';
 import { noteBox } from '../core/measure.js';
+import { resolveFormat } from '../format.js';
 
 /**
  * Channels that belong to the label. Everything else (fill, stroke, …) is the box's.
@@ -82,6 +83,8 @@ export function sticker(options = {}) {
     const textField = channels.text && channels.text.field;
     const textFn = channels.text && channels.text.fn;
     const textConst = channels.text && channels.text.value;
+    // The label draws the formatted string, so the box is measured from it too.
+    const shown = resolveFormat(format);
 
     /**
      * The width this row's text wraps at and the ceiling its box may grow to: the
@@ -103,7 +106,7 @@ export function sticker(options = {}) {
             : typeof textFn === 'function' ? textFn(d, i, data)
                 : textConst;
         // `noteBox` lives in core/measure.js so a `link` docking here gets the same box.
-        return noteBox(raw, {
+        return noteBox(shown(raw == null ? '' : raw), {
             padding,
             maxWidth: boxWidth(d, i, data),
             minWidth,
@@ -158,5 +161,5 @@ export function sticker(options = {}) {
     ];
 
     // The composite gets nothing editable, so it can't route edits to the label.
-    return composite({ id: common.id, table: common.table, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
+    return composite({ id: common.id, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
 }

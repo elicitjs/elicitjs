@@ -1,9 +1,8 @@
 // @ts-check
 import { collectEdits, resolveChannels } from '../../edit/route.js';
-import { markCenter } from '../../edit/shared.js';
+import { markCenter, pointerForValue } from '../../edit/shared.js';
 import { encodeChannel } from '../../plot/mark.js';
 import { fieldsOf } from '../schema.js';
-import { axisOf, pointerForChannel } from '../encoding.js';
 import { warn } from '../dev.js';
 import { driverFor } from '../../edit/drivers/index.js';
 
@@ -31,6 +30,7 @@ import { driverFor } from '../../edit/drivers/index.js';
  * @property {() => void} stopMotion  cancel a pending animation frame
  * @property {(event: any) => void} handleEvent
  * @property {() => void} update
+ * @property {() => void} retire  stop drawing for good: cancels the deferred first frame
  */
 
 /**
@@ -43,17 +43,54 @@ import { driverFor } from '../../edit/drivers/index.js';
  */
 export function createChartApi(chart, deps) {
     const {
-        dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortStroke, endTxn, measure, stopMotion,
+        dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortStroke, endTxn, measure, stopMotion, retire,
     } = deps;
+    // `nodeOf` is the engine's; the rest is the public read surface.
+    const { nodeOf, ...read } = view;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     const update = () => deps.update();
+
+    // After destroy() the chart is inert: a call that would drive it warns.
+    let destroyed = false;
+    /** @param {string} call */
+    const gone = (call) => {
+        if (!destroyed) return false;
+        warn(`chart:destroyed:${call}`, `chart.${call}(): this chart was destroyed, so the call does nothing. Make a new chart with Elicit(spec) or dataset.chart(spec).`);
+        return true;
+    };
 
     // External control synthesizes renderer-shaped events and feeds them to the
     // one `handleEvent`, so constraints, undo and listeners all run as usual.
 
+    // An event as dispatch takes it, or null after a warning. A view from
+    // `scene()` / `hit()` given as `node` stands for the node it was read from.
+    /** @param {any} event @param {string} call */
+    const eventOf = (event, call) => {
+        if (!event || typeof event !== 'object' || typeof event.type !== 'string') {
+            warn('emit:event', `${call}: an event is an object with a \`type\`, such as { type: "click", x, y } in inner pixels. Nothing was sent.`);
+            return null;
+        }
+        const node = event.node;
+        if (node && typeof node === 'object' && node.featureId == null && typeof node.mark === 'string') {
+            const live = nodeOf(node);
+            if (!live) {
+                warn(`emit:node:${node.mark}`, `${call}: the view given as \`node\` (mark "${node.mark}", index ${node.index}) names no row's piece drawn in this frame, so nothing was sent. Read it again with chart.scene() after a render; a view with no row (an axis tick, a context row) has nothing to act on.`);
+                return null;
+            }
+            return { ...event, node: live };
+        }
+        return event;
+    };
+
     // Injects a renderer-shaped event: { type, node?, x?, y?, value?, nudge?, rawEvent? },
     // with `x`/`y` in inner (margin-subtracted) pixels.
-    const emit = (/** @type {any} */ event) => handleEvent(event);
+    const emit = (/** @type {any} */ event) => {
+        if (gone('emit')) return;
+        const e = eventOf(event, 'chart.emit(event)');
+        if (e) handleEvent(e);
+    };
+    // A control's own events.
+    const send = (/** @type {any} */ event) => { if (!gone('control')) handleEvent(event); };
 
     // Finds the (feature, edit) with this `name`, preferring one active at the
     // current stage. Scanned each call to track stages.
@@ -102,6 +139,7 @@ export function createChartApi(chart, deps) {
     // the engine dispatch never knows a controller exists. `target` is a row
     // index, or `{ index, channel?, side? }` to name one of the row's handles.
     const control = (/** @type {string} */ name, /** @type {any} */ target = 0) => {
+        gone('control');
         const ref = target && typeof target === 'object' ? target : null;
         /** @type {number} */
         // A view of a context row or a chart element has a null index: no row.
@@ -124,7 +162,12 @@ export function createChartApi(chart, deps) {
                 warn(`control:stage:${name}`, `${call}: this edit runs at stage ${edit.stage} and the chart is at stage ${stages.getStage()}, so nothing was written.`);
                 return null;
             }
-            const row = Number.isInteger(index) && index >= 0 ? rowOf(feature) : -1;
+            if (!Number.isInteger(index)) {
+                const got = typeof index === 'string' ? `the string ${JSON.stringify(index)}` : String(index);
+                warn(`control:target:${name}`, `chart.control("${name}", …).${method}(): the target is a row index, a whole number counted from 0, or { index, channel?, side? }. It got ${got}, so nothing was written.`);
+                return null;
+            }
+            const row = index >= 0 ? rowOf(feature) : -1;
             if (row < 0 || row >= tableOf(feature).length) {
                 warn(`control:index:${name}`, `${call}: there is no row ${index}. The index counts the rows getData() reports, from 0, context rows left out.`);
                 return null;
@@ -152,59 +195,11 @@ export function createChartApi(chart, deps) {
             const editScales = frameScalesFor(feature, node, row) || chart.scales;
             // A handle sits on its own pixel, not the datum's x/y (a stack's edge).
             const own = typeof edit.grabs === 'function' && center;
-            let x = datum && !own ? encodeChannel(editScales, channels, 'x', datum, center ? center.cx : 0) : (center ? center.cx : 0);
-            let y = datum && !own ? encodeChannel(editScales, channels, 'y', datum, center ? center.cy : 0) : (center ? center.cy : 0);
-            let encoded = false;
-            if (value === undefined) return { x, y, encoded };
-            const resolved = resolveChannels(edit.channels, channels, editScales, feature);
+            const x = datum && !own ? encodeChannel(editScales, channels, 'x', datum, center ? center.cx : 0) : (center ? center.cx : 0);
+            const y = datum && !own ? encodeChannel(editScales, channels, 'y', datum, center ? center.cy : 0) : (center ? center.cy : 0);
+            if (value === undefined) return { x, y, encoded: false, bad: null };
             // `value` is a scalar, or a { channel | field: v } map for a multi-channel edit.
-            const valueFor = (/** @type {any} */ ch) => {
-                if (value != null && typeof value === 'object' && !(value instanceof Date)) {
-                    if (ch.name in value) return value[ch.name];
-                    if (ch.field != null && ch.field in value) return value[ch.field];
-                    return undefined;
-                }
-                return value; // scalar applies to the sole channel
-            };
-            // A paired axis (lon, lat) has no pixel alone: gather both values, taking
-            // one the caller left out from the row, and place them together below.
-            /** @type {Record<string, { scale: any, value: any, given: boolean }>} */
-            const paired = {};
-            for (const ch of resolved) {
-                if (!ch.scale || !ch.scale.invertible) continue;
-                const v = valueFor(ch);
-                if (ch.scale.paired) {
-                    const axis = /** @type {string} */ (axisOf(ch.name));
-                    if (!paired[axis] || v !== undefined) {
-                        paired[axis] = { scale: ch.scale, value: v !== undefined ? v : (datum ? datum[ch.field] : undefined), given: v !== undefined };
-                    }
-                    continue;
-                }
-                if (v === undefined) continue;
-                const visual = ch.scale.encode(v);
-                const p = pointerForChannel(ch.name, visual, center);
-                if (!p) continue;
-                // A positional channel sets its own coordinate; a pivot channel
-                // (radius, bearing) sets both.
-                const a = axisOf(ch.name);
-                if (a !== 'y') x = p.x;
-                if (a !== 'x') y = p.y;
-                encoded = true;
-            }
-            const sides = Object.values(paired);
-            if (sides.length === 2 && sides.some((p) => p.given)) {
-                const [a, b] = sides;
-                const pa = a.scale.encode(a.value, undefined, b.value);
-                const pb = b.scale.encode(b.value, undefined, a.value);
-                if (pa !== undefined && pb !== undefined) {
-                    // Each scale answers its own screen coordinate of the pair.
-                    const lonFirst = a.scale.paired === 'lat';
-                    x = lonFirst ? pa : pb;
-                    y = lonFirst ? pb : pa;
-                    encoded = true;
-                }
-            }
-            return { x, y, encoded };
+            return pointerForValue(resolveChannels(edit.channels, channels, editScales, feature), value, { x, y, center, datum });
         };
 
         const handle = {
@@ -217,10 +212,23 @@ export function createChartApi(chart, deps) {
                 // editName keeps a sibling edit on the same gesture from also firing,
                 // and tells dispatch not to ask the edit's `when`.
                 if (edit.gesture === 'commit') {
-                    emit({ type: 'commit', node, value, editName: name, x: node.cx || 0, y: node.cy || 0 });
+                    send({ type: 'commit', node, value, editName: name, x: node.cx || 0, y: node.cy || 0 });
                     return;
                 }
-                const { x, y, encoded } = dragPointer(t, value);
+                // A click edit takes no value: a drag sent to it would do nothing.
+                if (edit.gesture !== 'drag') {
+                    warn(`control:trigger:${name}`, `chart.control("${name}").set(): this ${edit.type} edit runs on a ${edit.gesture} and takes no value, so nothing was written. Run it with .fire(). To write a chosen value, put edit.set({ name }) on the channel and call .set(value) on that, or call chart.set(field, value, { index }).`);
+                    return;
+                }
+                const { x, y, encoded, bad } = dragPointer(t, value);
+                if (value === undefined || bad) {
+                    const show = (/** @type {any} */ v) => (typeof v === 'string' ? JSON.stringify(v) : String(v));
+                    const domain = bad && typeof bad.channel.scale.domain === 'function' ? bad.channel.scale.domain() : null;
+                    warn(`control:value:${name}`, bad
+                        ? `chart.control("${name}").set(${show(bad.value)}): the "${bad.channel.name}" channel's scale has no place for ${show(bad.value)}, so nothing was written.${domain ? ` Its domain is [${domain.map(show).join(', ')}].` : ''}`
+                        : `chart.control("${name}").set(): no value was given, so nothing was written.`);
+                    return;
+                }
                 // `inverts: 'domain'` (slide) maps pointer travel, not a scale's pixel.
                 if (!encoded || edit.inverts === 'domain') {
                     warn(`control:encode:${name}`, `chart.control("${name}").set(): this ${edit.type} edit doesn't read its value off a channel's scale, so a value can't be turned into a pointer. Drive it with begin(), emit({ type: "drag", x, y }) in inner pixels, then end().`);
@@ -234,18 +242,18 @@ export function createChartApi(chart, deps) {
                         return;
                     }
                     s.at = { x, y };
-                    emit(event);
+                    send(event);
                     return;
                 }
                 // A driver (relative move) anchors at dragstart, so it gets a whole
                 // stroke. Any other edit takes one self-closing drag.
                 if (driverFor(edit)) {
                     const at = dragPointer(t, undefined);
-                    emit({ type: 'dragstart', node, x: at.x, y: at.y, editName: name });
-                    emit(event);
-                    emit({ type: 'dragend', node, x, y, editName: name });
+                    send({ type: 'dragstart', node, x: at.x, y: at.y, editName: name });
+                    send(event);
+                    send({ type: 'dragend', node, x, y, editName: name });
                 } else {
-                    emit({ ...event, nudge: true });
+                    send({ ...event, nudge: true });
                 }
             },
             // begin()/end() bracket one txn, so many .set() ticks are one undo entry.
@@ -257,14 +265,14 @@ export function createChartApi(chart, deps) {
                 // or at `at`, for a stroke that follows a pointer pressed elsewhere.
                 const { x, y } = at && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : dragPointer(t, undefined);
                 strokes.set(name, { row: t.row, node: t.node, at: { x, y } });
-                emit({ type: 'dragstart', node: t.node, x, y, editName: name });
+                send({ type: 'dragstart', node: t.node, x, y, editName: name });
             },
             // Release where the stroke's pointer last was.
             end() {
                 const s = strokes.get(name);
                 if (!s) return;
                 strokes.delete(name);
-                emit({ type: 'dragend', node: s.node, editName: name, ...(s.at || {}) });
+                send({ type: 'dragend', node: s.node, editName: name, ...(s.at || {}) });
             },
             // Abandon the open stroke: no release, so a drop commits nothing.
             cancel() {
@@ -278,12 +286,15 @@ export function createChartApi(chart, deps) {
             fire(/** @type {string} */ gesture) {
                 const t = resolve('fire');
                 if (!t) return;
-                emit({ type: gesture || t.edit.gesture || 'click', node: t.node, editName: name });
+                send({ type: gesture || t.edit.gesture || 'click', node: t.node, editName: name });
             },
             // Raw passthrough to this edit alone, auto-scoped to the node it acts on
             // for the datum. A plane edit gets no node, so its `x`/`y` route through
             // the plane.
             emit(/** @type {any} */ event) {
+                const given = eventOf(event, `chart.control("${name}").emit(event)`);
+                if (!given) return;
+                event = given;
                 const s = strokes.get(name);
                 let node = s ? s.node : undefined;
                 if (!s) {
@@ -292,7 +303,7 @@ export function createChartApi(chart, deps) {
                     if (found && found.edit.pick === 'direct' && row >= 0) node = nodeFor(found.feature, found.edit, row, ref) || undefined;
                 }
                 if (s && event && event.x != null && event.y != null) s.at = { x: event.x, y: event.y };
-                emit({ node, editName: name, ...event });
+                send({ node, editName: name, ...event });
             },
             // The values this channel accepts, read off its scale, for external UI.
             accepts() {
@@ -331,21 +342,32 @@ export function createChartApi(chart, deps) {
     // the size changed (so a render can't loop).
     /** @type {ResizeObserver | null} */
     let ro = null;
+    // The pending reflow frame, so destroy() can cancel it.
+    let frame = 0;
     if (mode === 'reflow' && typeof ResizeObserver !== 'undefined') {
-        let scheduled = false;
         ro = new ResizeObserver(() => {
-            if (scheduled) return;
-            scheduled = true;
-            requestAnimationFrame(() => {
-                scheduled = false;
+            if (frame) return;
+            frame = requestAnimationFrame(() => {
+                frame = 0;
                 if (measure()) update();
             });
         });
         ro.observe(container);
     }
 
-    /** @type {any} */
-    let themeCopy = null;
+    // A deep copy that keeps functions (an outline's `color`), which
+    // structuredClone refuses.
+    /** @param {any} v @returns {any} */
+    const copyOf = (v) => {
+        if (Array.isArray(v)) return v.map(copyOf);
+        if (!v || typeof v !== 'object') return v;
+        const proto = Object.getPrototypeOf(v);
+        if (proto !== Object.prototype && proto !== null) return v;
+        /** @type {Record<string, any>} */
+        const out = {};
+        for (const k of Object.keys(v)) out[k] = copyOf(v[k]);
+        return out;
+    };
 
     return {
         // The dataset's methods, delegated (the same functions).
@@ -379,29 +401,35 @@ export function createChartApi(chart, deps) {
             return () => set.delete(cb);
         },
         // The read surface for outside UI (engine/view.js).
-        ...view,
-        // A copy of the resolved theme, made on first read.
-        get theme() {
-            if (!themeCopy) themeCopy = structuredClone(theme);
-            return themeCopy;
-        },
+        ...read,
+        // A copy of the resolved theme, made on each read, so a caller's change
+        // to it reaches no one else.
+        get theme() { return copyOf(theme); },
         // Multi-stage controls (see engine/stages.js).
         getStage: stages.api.getStage,
         getStageLabel: stages.api.getStageLabel,
-        setStage: stages.api.setStage,
-        nextStage: stages.api.nextStage,
+        setStage(stage) { if (!gone('setStage')) stages.api.setStage(stage); },
+        nextStage() { if (!gone('nextStage')) stages.api.nextStage(); },
         emit,
         control,
         // Detaches from the dataset, disconnects the reflow observer and releases
-        // the renderer.
+        // the renderer. From here on the chart draws nothing.
         destroy() {
+            if (destroyed) return;
+            // Listeners first (the `ui` layer), while the chart still answers them.
             for (const cb of [...listeners.destroy]) cb();
+            destroyed = true;
             listeners.render.clear();
             listeners.destroy.clear();
+            listeners.stage.clear();
+            retire();
             detach();
             if (ro) { ro.disconnect(); ro = null; }
+            if (frame) { cancelAnimationFrame(frame); frame = 0; }
             stopMotion();
             if (typeof renderer.destroy === 'function') renderer.destroy();
+            // What the `ui` layer reads to refuse a destroyed chart.
+            container.setAttribute('data-elicit-destroyed', '');
         },
     };
 }

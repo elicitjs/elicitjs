@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { groupRows, numOf, rewrap } from './shared.js';
+import { groupRows, numOf, rewrap, oneField } from './shared.js';
+import { warn } from '../core/dev.js';
 
 // monotonic: a field only goes one way along `along`, per series.
 //
@@ -20,12 +21,23 @@ import { groupRows, numOf, rewrap } from './shared.js';
  * @returns {import('../types').Constraint}
  */
 export function monotonic(options = {}) {
-    const { field, along = 'x', dir = 'up', series = null } = constraintOptions('monotonic', options);
+    const { field: named, along = 'x', dir = 'up', series = null } = constraintOptions('monotonic', options);
+    const field = oneField('monotonic', named);
     const up = dir !== 'down';
 
     return defineConstraint(
-        ({ data, activeIndex, field, locked }) => {
+        ({ data, activeIndex, field, locked, schema }) => {
             if (!data || data.length < 2 || field == null) return undefined;
+            // No such column: every row would sort as equal, and the rule would
+            // judge array order instead.
+            if (!(schema && schema[along]) && !data.some((d) => d && d[along] !== undefined)) {
+                warn(
+                    `monotonic:along:${along}`,
+                    `monotonic({ along: "${along}" }): no row has a "${along}" column, so the rows ` +
+                    `cannot be ordered along it and the rule reads them in array order. Name the ` +
+                    `column the curve runs along: monotonic({ field: "${field}", along: "…" }).`
+                );
+            }
 
             // One group per series; a single unkeyed group when there is none.
             const groups = groupRows(data, (d) => (series ? d[series] : null));
@@ -47,16 +59,18 @@ export function monotonic(options = {}) {
 
                 // Locked rows don't move (the lock runs last), so cap the active
                 // value by the nearest locked row on each side instead of pushing it.
+                // `locked` is asked of the dataset's own rows: a context row is
+                // known by identity, which a copy does not have.
                 if (at >= 0 && locked) {
                     let v = Number(next[run[at]][field]);
                     for (let k = at + 1; k < run.length; k++) {
-                        if (!locked(next[run[k]], run[k])) continue;
+                        if (!locked(data[run[k]], run[k])) continue;
                         const bound = Number(next[run[k]][field]);
                         v = up ? Math.min(v, bound) : Math.max(v, bound);
                         break;
                     }
                     for (let k = at - 1; k >= 0; k--) {
-                        if (!locked(next[run[k]], run[k])) continue;
+                        if (!locked(data[run[k]], run[k])) continue;
                         const bound = Number(next[run[k]][field]);
                         v = up ? Math.max(v, bound) : Math.min(v, bound);
                         break;

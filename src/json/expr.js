@@ -79,6 +79,10 @@ export const EXPR_FUNCTIONS = {
 /** Names that are values, not variables. @type {Record<string, any>} */
 const CONSTANTS = { true: true, false: false, null: null, undefined, NaN, Infinity };
 
+/** Own keys only: `constructor` and `toString` are not constants.
+ *  @param {string} name */
+const isConstant = (name) => Object.prototype.hasOwnProperty.call(CONSTANTS, name);
+
 /** Property names an expression may never read. */
 const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -312,11 +316,14 @@ export function compileExpr(source, params) {
             }
             case 'name': {
                 const { name } = node;
-                if (name in CONSTANTS) {
+                if (isConstant(name)) {
                     const value = CONSTANTS[name];
                     return () => value;
                 }
-                if (!names) return (args) => read(args[0], name);
+                if (!names) {
+                    if (FORBIDDEN.has(name)) throw new SyntaxError(`"${name}" cannot be read.`);
+                    return (args) => read(args[0], name);
+                }
                 const index = names.indexOf(name);
                 if (index < 0) {
                     throw new SyntaxError(`unknown variable "${name}". This option's variables are: ${names.join(', ')}.`);
@@ -395,8 +402,11 @@ function print(node, parent = 0) {
                 : `${print(node.object, 99)}[${print(node.key)}]`;
         case 'call':
             return `${node.name}(${node.args.map((/** @type {Node} */ a) => print(a)).join(', ')})`;
-        case 'unary':
-            return `${node.op}${print(node.arg, 98)}`;
+        case 'unary': {
+            const text = `${node.op}${print(node.arg, 98)}`;
+            // `(-a).b` keeps its parentheses: `-a.b` is `-(a.b)`.
+            return parent > 98 ? `(${text})` : text;
+        }
         case 'binary': {
             const prec = /** @type {number} */ (PRECEDENCE.get(node.op));
             const text = `${print(node.left, prec)} ${node.op === '===' ? '==' : node.op === '!==' ? '!=' : node.op} ${print(node.right, prec + 1)}`;
@@ -458,7 +468,7 @@ export function liftExpr(fn, params) {
         if (node.type === 'call') liftable = false;
         // In JavaScript `==` coerces; here it does not.
         if (node.type === 'binary' && (node.op === '==' || node.op === '!=')) liftable = false;
-        if (node.type === 'name' && !(node.name in CONSTANTS)) {
+        if (node.type === 'name' && !isConstant(node.name)) {
             const to = rename.get(node.name);
             if (to === undefined) liftable = false;
             else node.name = to;

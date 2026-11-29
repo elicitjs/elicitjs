@@ -101,13 +101,20 @@ export function area(options = {}) {
 
             /** @type {Map<any, { d: any, i: number }[]>} */
             const groups = new Map();
+            // Each series' tag: its first raw value, as `line` tags its nodes.
+            /** @type {Map<any, any>} */
+            const tags = new Map();
             // Skip rows with no domain value rather than break the band there.
             const alongAxis = valueAxis === 'y' ? 'x' : 'y';
             currentData.forEach((d, i) => {
                 if (missingValue(channels, alongAxis, d)) return;
                 const key = seriesField != null ? seriesKeyOf(d[seriesField]) : SINGLE;
                 let bucket = groups.get(key);
-                if (!bucket) { bucket = []; groups.set(key, bucket); }
+                if (!bucket) {
+                    bucket = [];
+                    groups.set(key, bucket);
+                    tags.set(key, seriesField != null ? d[seriesField] : undefined);
+                }
                 bucket.push({ d, i });
             });
 
@@ -121,7 +128,8 @@ export function area(options = {}) {
             const xBase = baselineOf(xScale, 0);
 
             const domainAxis = valueAxis === 'y' ? 'x' : 'y';
-            for (const [series, rows] of groups) {
+            for (const [key, rows] of groups) {
+                const series = tags.get(key);
                 const groupRows = rows || [];
                 // Order by domain-axis pixel position, as `line` does (orderSeries).
                 const placed = groupRows.map(({ d, i }) => ({
@@ -194,7 +202,7 @@ export function area(options = {}) {
                         curve: seriesCurve,
                         ...style,
                         strokeWidth: style.strokeWidth != null ? style.strokeWidth : 1,
-                        series: series === SINGLE ? undefined : series,
+                        series,
                         pointerEvents: 'none'
                     });
                 }
@@ -225,7 +233,7 @@ export function area(options = {}) {
                                 data: d,
                                 index: i,
                                 channel: ch,
-                                series: series === SINGLE ? undefined : series,
+                                series,
                                 rowHandle, // dropped where no live edit reaches the row
                             });
                         }

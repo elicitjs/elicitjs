@@ -92,7 +92,7 @@ const G = {
  */
 export function face(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'face', allow: MARK_OPTIONS.face });
-    const { id, edits, table, clip, motion, contains, ink = G.ink } = opts;
+    const { id, edits, table, tip, clip, motion, contains, ink = G.ink } = opts;
 
     /** @type {Record<string, any>} */
     const channels = { ...opts.channels };
@@ -172,6 +172,7 @@ export function face(options = {}) {
         id: glyph,
         edits,
         table,
+        tip,
         clip,
         motion,
         contains,
@@ -180,6 +181,8 @@ export function face(options = {}) {
             x: channels.x,
             y: channels.y,
             size: channels.size,
+            // Fades the whole face: it trickles to every part.
+            ...(channels.opacity ? { opacity: channels.opacity } : {}),
             // On a network's node table, where links meet the face: its head.
             ...(channels.ports ? { ports: channels.ports } : {}),
         },
@@ -192,6 +195,9 @@ export function face(options = {}) {
                     fill: channels.fill || { value: G.headFill },
                     stroke: channels.stroke || { value: G.headStroke },
                     strokeWidth: channels.strokeWidth || of(G.headStrokeWidth),
+                    // The rest of the head's paint, where stated.
+                    ...Object.fromEntries(['fillOpacity', 'strokeOpacity', 'strokeDash']
+                        .filter((k) => channels[k]).map((k) => [k, channels[k]])),
                 }
             }),
             eye(-1),

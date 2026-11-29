@@ -2,7 +2,7 @@
 // Paints FeatureNodes with canvas 2D calls: same node types, layers and style
 // defaults as the D3 renderer. No interaction here.
 import { markCenter } from '../../edit/shared.js';
-import { STYLE_FIELDS, lineGenerator, partitionScene, fillBox, imageLayout, imageTiles } from '../shared.js';
+import { STYLE_FIELDS, lineGenerator, partitionScene, fillBox, imageLayout, imageTiles, warnUndrawn } from '../shared.js';
 import { warn } from '../../core/dev.js';
 
 // The font for the current paint pass (the theme's, else the host page's), set by
@@ -494,8 +494,9 @@ export function paintScene(ctx, children, io) {
         size: (themeFont && themeFont.size) || 10,
     };
     activeImages = io && io.images ? { cache: io.images, requestRepaint: io.requestRepaint } : null;
-    const { background, guideRegions, marks, chrome, guideFront, effects, effectsChrome } =
-        partitionScene(children, { clip: !!(io && io.clip) });
+    const parts = partitionScene(children, { clip: !!(io && io.clip) });
+    warnUndrawn(parts);
+    const { background, guideRegions, marks, chrome, guideFront, effects, effectsChrome } = parts;
     // The clip rect confines marks and effects.
     const clip = io && io.clip;
     const clipped = (/** @type {() => void} */ paint) => {

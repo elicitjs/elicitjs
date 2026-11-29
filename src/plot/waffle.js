@@ -62,6 +62,8 @@ function domainExtent(scale) {
     return [0, 1];
 }
 
+const SHAPES = ['rect', 'circle', 'symbol'];
+
 /**
  * @param {any} [options]
  * @returns {import('../types').Mark}
@@ -78,6 +80,11 @@ export function waffle(options = {}) {
         showEmpty = true,
         emptyFill = '#eee'
     } = opts;
+
+    if (!SHAPES.includes(shape)) {
+        warn(`waffle:shape:${shape}`, `waffle({ shape: ${JSON.stringify(shape)} }) is not one of ` +
+            `${SHAPES.join(', ')}; drawing rect cells.`);
+    }
 
     const { xKey, yKey } = positionalKeys(channels);
 

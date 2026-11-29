@@ -7,11 +7,12 @@ import { ELEMENT_OPTIONS } from '../vocabulary.js';
 // `anchor` sets the side; `transform(ctx) -> {x?, y?}` overrides the base
 // translate (e.g. cross at the origin).
 
-import * as d3 from 'd3';
 import { positionOnScale, isDiscrete, isBand, bandStartOf, bandwidthOf, toDate } from '../core/scales.js';
 import { themeOf, axisToken } from '../core/theme.js';
 import { measureText } from '../core/measure.js';
 import { warnUnknownElementOptions, resolveHandles, elementEdits } from './mark.js';
+import { warn } from '../core/dev.js';
+import { resolveFormat, time as timeFormat } from '../format.js';
 
 /**
  * `axis`'s option list, on top of the universal chart-element options
@@ -74,15 +75,41 @@ function baseTranslate(anchor, width, height) {
 }
 
 /**
+ * A tick label formatter from a `tickFormat` option, or null when it sets none.
+ * A function is used as is and a string is a d3-format specifier. On a temporal
+ * scale a string is a d3-time-format specifier (`"%b %Y"`); one with no `%`
+ * directive would print the specifier itself, so it warns and is dropped.
+ * @param {any} scale
+ * @param {any} tickFormat
+ * @returns {((v: any) => string) | null}
+ */
+export function tickFormatter(scale, tickFormat) {
+    if (typeof tickFormat === 'function') return tickFormat;
+    if (typeof tickFormat !== 'string') return null;
+    if (!(scale && scale.temporal)) return resolveFormat(tickFormat);
+    if (tickFormat.includes('%')) return timeFormat(tickFormat);
+    warn(
+        `tickFormat:temporal:${tickFormat}`,
+        `tickFormat: "${tickFormat}" is a number format, and this scale is temporal, so it is ignored. ` +
+        'Write a time format ("%b %Y"), or pass format.time("%b %Y").'
+    );
+    return null;
+}
+
+/**
  * Tick values + a formatter for a scale.
  *   continuous -> scale.ticks(count) (+ scale.tickFormat), unless `tickValues` given
  *   band/point/ordinal -> the domain (every category), formatter = identity
+ * An array for `ticks` is read as `tickValues`.
  * @param {any} scale
- * @param {{ ticks?: number, tickValues?: any[], tickFormat?: any }} opts
+ * @param {{ ticks?: number | any[], tickValues?: any[], tickFormat?: any }} opts
  * @returns {{ values: any[], format: (v: any) => string }}
  */
 export function tickData(scale, opts = {}) {
-    const { ticks = 5, tickValues, tickFormat } = opts;
+    const { tickFormat } = opts;
+    const listed = Array.isArray(opts.ticks) ? opts.ticks : null;
+    const tickValues = opts.tickValues || listed;
+    const ticks = listed || opts.ticks == null ? 5 : opts.ticks;
     // Every non-continuous kind labels one tick per domain entry.
     const categorical = scale.kind !== 'continuous';
 
@@ -100,10 +127,9 @@ export function tickData(scale, opts = {}) {
 
     /** @type {(v: any) => string} */
     let format;
-    if (typeof tickFormat === 'function') {
-        format = tickFormat;
-    } else if (typeof tickFormat === 'string') {
-        format = d3.format(tickFormat);
+    const stated = tickFormatter(scale, tickFormat);
+    if (stated) {
+        format = stated;
     } else if (!categorical && typeof scale.tickFormat === 'function') {
         format = scale.tickFormat(ticks);
     } else {
@@ -215,6 +241,15 @@ export function axis(options = {}) {
     // Not normalizeMarkOptions: an axis has no channel map, and its paint options
     // are plain chrome.
     warnUnknownElementOptions('axis', options, AXIS_OPTIONS);
+    // Only the spec's `axes` config pairs an axis with a grid (core/axes.js).
+    if (options.grid) {
+        warn(
+            `axis:grid:${options.channel || 'x'}`,
+            'axis({ grid: … }) does nothing on an axis you compose yourself: the axis draws no gridlines. ' +
+            'Add elements.gridX() / elements.gridY() beside it, or set it in the spec\'s ' +
+            '`axes: { y: { grid: true } }`.'
+        );
+    }
     const {
         channel = 'x',
         anchor = channel === 'x' ? 'bottom' : 'left',
@@ -308,7 +343,7 @@ export function axis(options = {}) {
         edits,
         field,
         table,
-        // Passed through; the implicit `axes` layer (core/axes.js) adds the paired grid.
+        // As given. Nothing reads it: the `axes` layer (core/axes.js) pairs the grid.
         grid,
         // The side this axis draws on; with `measureTitle`, lets the engine reserve margin.
         anchor,

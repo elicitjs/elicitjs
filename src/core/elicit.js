@@ -67,7 +67,6 @@ function createChart(dataset, spec) {
     const {
         width = 600,
         height = 400,
-        margins = DEFAULT_MARGINS,
         // `schema` and `scales` are read off the spec by resolveScales; `marks`,
         // `elements`, `axes` and `legends` become the feature list (engine/features.js).
         guides = [],
@@ -84,6 +83,9 @@ function createChart(dataset, spec) {
         focusOutline = false,
         renderer = new D3Renderer()
     } = spec;
+
+    // A side the author leaves out keeps its default.
+    const margins = { ...DEFAULT_MARGINS, ...(spec.margins || {}) };
 
     const mode = responsive === true ? 'reflow'
         : (responsive === 'scale' || responsive === 'reflow') ? responsive
@@ -308,13 +310,17 @@ function createChart(dataset, spec) {
 
     // Rendering (engine/render.js): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
-    const { container, measure, applyResize, update, stopMotion, followsPointer } = createRender(chart, {
+    const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
         features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),
         handleEvent: (/** @type {any} */ event) => handleEvent(event),
     });
+
+    // A destroyed chart draws nothing more.
+    let alive = true;
+    const update = () => { if (alive) draw(); };
 
     // Event routing (engine/dispatch.js): the one path from a renderer's event to
     // the edits — direct to the touched mark, plane gestures through the drivers.
@@ -383,11 +389,12 @@ function createChart(dataset, spec) {
         stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortStroke, endTxn: () => port.endTxn(), measure, stopMotion,
         handleEvent: (/** @type {any} */ event) => handleEvent(event),
         update: () => update(),
+        retire: () => { alive = false; clearTimeout(first); },
     });
 
     // Initial render. Deferred so the container can be attached to the DOM first
     // if the renderer needs measured dimensions.
-    setTimeout(update, 0);
+    const first = setTimeout(update, 0);
 
     return api;
 }

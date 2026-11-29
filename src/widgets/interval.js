@@ -20,9 +20,6 @@ export function interval(opts = {}) {
     const {
         question = 'Set your interval',
         category = 'estimate',
-        mean = 50,
-        lo = 30,
-        hi = 70,
         domain = [0, 100],
         symmetric: mirrored = false,
         onChange,
@@ -33,6 +30,13 @@ export function interval(opts = {}) {
     } = opts;
     const look = widgetLook(theme);
     const { t } = look;
+    // The starting interval sits inside the domain: 50, 30 and 70 on [0, 100].
+    const span = domain[1] - domain[0];
+    const {
+        mean = domain[0] + 0.5 * span,
+        lo = domain[0] + 0.3 * span,
+        hi = domain[0] + 0.7 * span,
+    } = opts;
 
     return {
         width,

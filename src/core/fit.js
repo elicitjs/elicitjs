@@ -15,7 +15,7 @@
 //           `layout.tidy` lines rows up (core/graph/), in declared order
 //   CUSTOM  any `layout.custom` passes run in declared order
 
-import { scaleFor } from './scales.js';
+import { scaleFor, isDiscrete } from './scales.js';
 import { treeOf, nestingOf } from './hierarchy.js';
 import { SLOTTED, slotsOf, nearestSlot, readingOrder } from './arrange.js';
 import { warn } from './dev.js';
@@ -215,7 +215,8 @@ export function fitChannelsOf(channels, fit) {
  * @param {import('../types').ScaleMap} scales
  * @param {Record<string, any>} channels
  * @param {string} name
- * @returns {{ field: string, encode: (v: any) => number, invert: (px: number) => any } | null}
+ * `stepped` marks a category scale: a pixel there snaps to the nearest category.
+ * @returns {{ field: string, encode: (v: any) => number, invert: (px: number) => any, stepped?: boolean } | null}
  */
 function channelIO(scales, channels, name) {
     const spec = channels && channels[name];
@@ -225,7 +226,7 @@ function channelIO(scales, channels, name) {
     }
     const scale = scaleFor(scales, name, spec.field);
     if (!scale || !scale.invertible || typeof scale.invertValue !== 'function') return null;
-    return { field: spec.field, encode: (v) => scale.encode(v), invert: (px) => scale.invertValue(px) };
+    return { field: spec.field, encode: (v) => scale.encode(v), invert: (px) => scale.invertValue(px), stepped: isDiscrete(scale) };
 }
 
 /** Every channel that places or sizes a node's box. */
@@ -371,14 +372,37 @@ export function settleLayout({
         const patch = {};
         for (const [axis, d] of /** @type {[('x' | 'y'), number][]} */ ([['x', dx], ['y', dy]])) {
             if (Math.abs(d) < EPSILON) continue;
+            // A column bound on this axis that no pixel move can be written to.
+            /** @type {string | null} */
+            let stuck = null;
+            let free = false;
             for (const name of POSITION_CHANNELS[axis]) {
+                const spec = host.channels && host.channels[name];
+                if (!spec || spec.field == null) continue;
                 const io = channelIO(scales, host.channels, name);
+                if (!io || io.stepped) stuck = spec.field; else free = true;
                 if (!io) continue;
                 const px = io.encode(work[i][io.field]);
                 if (Number.isFinite(px)) patch[io.field] = io.invert(px + d);
             }
+            if (stuck != null && !free && running) {
+                warn(
+                    `layout:${running}:position:${table}`,
+                    `layout.${running}() moves rows of "${table}" by pixels, but the mark's ${axis} position is the column ` +
+                    `"${stuck}" on a scale that cannot take a pixel move (a category scale, or one with no way back to data). ` +
+                    `A row there stays put or jumps a whole category. Bind ${axis} to a quantitative field for this layout.`
+                );
+            }
         }
         if (Object.keys(patch).length) write(i, patch);
+    };
+    /** The layout whose pass is running, for a message. @type {string | null} */
+    let running = null;
+    /** Run one layout's pass under its name. @param {string} name @param {() => void} pass */
+    const during = (name, pass) => {
+        const outer = running;
+        running = name;
+        try { pass(); } finally { running = outer; }
     };
 
     // ── PLACE (hierarchy) ────────────────────────────────────────────────────
@@ -476,10 +500,10 @@ export function settleLayout({
             const box = extentOf(i);
             if (box) shiftTree(i, p.x - box.cx, p.y - box.cy);
         };
-        for (const l of graph.layouts) {
+        for (const l of graph.layouts) during(l.type, () => {
             if (l.type === 'tidy') {
                 tidyRows(l, lockedRows, moveTo);
-                continue;
+                return;
             }
             // Only the rows `where` picks take part; the others stay where they are.
             const where = l.options && typeof l.options.where === 'function' ? l.options.where : null;
@@ -532,7 +556,7 @@ export function settleLayout({
                 height,
             });
             for (const [i, p] of places) moveTo(i, p);
-        }
+        });
     }
 
     /**
@@ -796,13 +820,14 @@ export function settleLayout({
             if (passing && arr && arr.arrange === 'pack') {
                 if (yields && tree.childrenOf(i).some((c) => yields.has(c))) continue;
             } else if (spacing && at && arr && SLOTTED.includes(arr.arrange)) {
-                slot(tree.childrenOf(i), at.box, pad, { x: fits.x && !still, y: fits.y && !still }, arr);
+                during(arr.arrange, () => slot(tree.childrenOf(i), at.box, pad, { x: fits.x && !still, y: fits.y && !still }, arr));
             } else {
-                space(tree.childrenOf(i), walled ? {
+                // Walls alone are the container's; pushing apart is a dodge.
+                during(spacing && dodges ? 'dodge' : 'hierarchy.contain', () => space(tree.childrenOf(i), walled ? {
                     x: still || !fits.x, y: still || !fits.y,
                     x0: at.box.cx - at.box.hw + pad.left, x1: at.box.cx + at.box.hw - pad.right,
                     y0: at.box.cy - at.box.hh + pad.top, y1: at.box.cy + at.box.hh - pad.bottom,
-                } : null, i);
+                } : null, i));
             }
             if (!names.length || still) continue;
 
@@ -840,15 +865,15 @@ export function settleLayout({
     if (passing && rootArr && rootArr.arrange === 'pack') {
         // A root pack waits for release, like a container pack.
     } else if (spacing && rootArr && SLOTTED.includes(rootArr.arrange)) {
-        slot(
+        during(rootArr.arrange, () => slot(
             roots,
             { cx: width / 2, cy: height / 2, hw: width / 2, hh: height / 2 },
             { top: 0, right: 0, bottom: 0, left: 0 },
             { x: false, y: false },
             rootArr
-        );
+        ));
     } else if (spacing && dodges && roots.some((k) => dodges(work[k], k, work, null) != null)) {
-        space(roots, { x: true, y: true, x0: 0, x1: width, y0: 0, y1: height }, null);
+        during('dodge', () => space(roots, { x: true, y: true, x0: 0, x1: width, y0: 0, y1: height }, null));
     }
 
     // ── CUSTOM LAYOUTS ───────────────────────────────────────────────────────
@@ -856,24 +881,39 @@ export function settleLayout({
         const nodeBox = (/** @type {number} */ i) => { const d = drawn(i); return d ? d.box : null; };
         for (const { fn, where } of custom) {
             const start = work;
+            // The rows as they stand, to go back to if the author's function throws.
+            const saved = start === rows ? rows : start.slice();
             gate = where ? (i) => !!start[i] && !!where(start[i], i, start) : null;
-            const res = fn({
-                rows: work,
-                tables: work === tables[table] ? tables : { ...tables, [table]: work },
-                tree,
-                nodeBox,
-                extentOf,
-                scales,
-                width,
-                height,
-                locked,
-                anchors: held,
-                yields,
-                preview: passing,
-                shift,
-                shiftTree,
-                write,
-            });
+            let res;
+            running = 'custom';
+            try {
+                res = fn({
+                    rows: work,
+                    tables: work === tables[table] ? tables : { ...tables, [table]: work },
+                    tree,
+                    nodeBox,
+                    extentOf,
+                    scales,
+                    width,
+                    height,
+                    locked,
+                    anchors: held,
+                    yields,
+                    preview: passing,
+                    shift,
+                    shiftTree,
+                    write,
+                });
+            } catch (err) {
+                warn(
+                    `layout:custom:throw:${table}`,
+                    `layout.custom(): the layout function threw (${err instanceof Error ? err.message : String(err)}), ` +
+                    `so its pass over "${table}" is skipped and the rows stay as they were.`
+                );
+                work = saved;
+                res = undefined;
+            }
+            running = null;
             if (Array.isArray(res) && res !== work) {
                 const before = work;
                 work = res.map((row, i) => {

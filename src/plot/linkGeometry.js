@@ -162,7 +162,8 @@ function stepShape(name) {
             curve: 'linear',
             start: { x: seg.x1, y: seg.y1 },
             end: { x: seg.x2, y: seg.y2 },
-            mid: { x: (seg.x1 + seg.x2) / 2, y: (seg.y1 + seg.y2) / 2 },
+            // Halfway along the elbow, so the label sits on the line.
+            mid: polylineMid(points),
             tangentIn,
             tangentOut,
         };

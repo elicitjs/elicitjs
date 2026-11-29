@@ -9,6 +9,8 @@
 // Tile (x, y) sits at origin + (x, y)·size. The origin comes from the live
 // projection, so tiles and vector marks share one coordinate system.
 
+import { warn } from './dev.js';
+
 /** Latitude where the Mercator world becomes square: atan(sinh(π)). */
 export const MAX_MERCATOR_LAT = 85.0511287798066;
 
@@ -124,6 +126,13 @@ export function tileUrl(url, tile, subdomains = ['a', 'b', 'c']) {
     const s = subdomains.length
         ? subdomains[Math.abs(tile.x + tile.y) % subdomains.length]
         : '';
+    if (!subdomains.length && url.includes('{s}')) {
+        warn(
+            'geoTile:subdomains',
+            `geoTile: the tile url "${url}" has a {s} host, but \`subdomains\` is empty, so {s} is left ` +
+            'blank and the tiles will not load. Pass the hosts: subdomains: ["a", "b", "c"].'
+        );
+    }
     return url
         .replace('{s}', s)
         .replace('{z}', String(tile.z))

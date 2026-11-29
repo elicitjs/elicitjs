@@ -2,6 +2,7 @@
 // Paint vocabulary shared by the SVG and canvas renderers.
 // Curves and path generators live in core/curves.js; re-exported for one import.
 export { CURVES, resolveCurve, lineGenerator, areaGenerator, definedPoint } from '../core/curves.js';
+import { warn, warningsEnabled } from '../core/dev.js';
 
 // Style channels every mark may set, with their SVG attribute. The canvas
 // renderer maps `field` to a 2D-context property. A new style channel is one row here.
@@ -155,6 +156,36 @@ export function partitionScene(children, opts = {}) {
         (clip && n.unclipped ? chrome : marks).push(n);
     }
     return { background, guideRegions, marks, chrome, guideFront, effects, effectsChrome };
+}
+
+// The node types each paint layer draws, in both renderers.
+const SHAPES = ['path', 'rect', 'circle', 'ellipse', 'line', 'text'];
+/** @type {Record<string, { types: string[], name: string }>} */
+const LAYER_TYPES = {
+    background: { types: ['image', 'rect', 'circle', 'line', 'text', 'path'], name: 'the background (`background: true`)' },
+    marks: { types: SHAPES, name: 'the mark layer' },
+    chrome: { types: SHAPES, name: 'the mark layer' },
+    guideFront: { types: ['rect', 'line', 'circle', 'path', 'text'], name: 'a guide' },
+    effects: { types: ['circle', 'rect', 'ellipse', 'line', 'path'], name: 'the effect layer' },
+    effectsChrome: { types: ['circle', 'rect', 'ellipse', 'line', 'path'], name: 'the effect layer' },
+};
+
+/**
+ * Warn about each node a layer has no drawing for, so it is not dropped in silence.
+ * @param {ReturnType<typeof partitionScene>} layers
+ * @returns {void}
+ */
+export function warnUndrawn(layers) {
+    if (!warningsEnabled()) return;
+    for (const [layer, { types, name }] of Object.entries(LAYER_TYPES)) {
+        for (const n of /** @type {any} */ (layers)[layer] || []) {
+            if (types.includes(n.type)) continue;
+            warn(
+                `render:type:${layer}:${n.type}`,
+                `a node of type "${n.type}" in ${name} is not drawn: that layer draws ${types.join(', ')}.`
+            );
+        }
+    }
 }
 
 /**

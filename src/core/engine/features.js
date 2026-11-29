@@ -22,9 +22,17 @@ import { markLabel } from '../guards.js';
  */
 export function assembleFeatures(spec, theme) {
     const { marks: userMarks = [], elements: userElements = [], axes, legends } = spec;
+    // The engine stamps ids and tables on a feature and desugars its channels, so
+    // it works on copies: the author's marks stay as written, and one spec (or one
+    // mark) can build several charts. `channels` is copied too; a mark's `build`
+    // keeps reading the map it was made with. Flattened because a composite is an array.
+    const userFeatures = /** @type {any[]} */ ([...userElements, ...userMarks].flat(Infinity)).map((f) => (
+        f && typeof f === 'object'
+            ? { ...f, ...(f.channels && typeof f.channels === 'object' ? { channels: { ...f.channels } } : {}) }
+            : f
+    ));
     // Auto axes go first (behind the marks); a projection chart gets none unless
-    // `axes` is set. Legends go last. Flattened because a composite is an array.
-    const userFeatures = [...userElements, ...userMarks];
+    // `axes` is set. Legends go last.
     const axesOpt = spec.projection != null && axes === undefined ? false : axes;
     const features = [
         ...autoAxes(userFeatures, axesOpt, theme),
@@ -110,7 +118,8 @@ const VALID_FIT = [true, false, 'x', 'y'];
  * Warn on removed channel-level layout keys (`channels.contains`, `channels.dodge`,
  * boolean `fit: true` on non-image channels) and desugar the universal mark option
  * `contains` (`true | fn | { where?, padding?, fit? }`) into chart-side container
- * rules. Never mutates a shared dataset.
+ * rules. Never mutates a shared dataset. `features` are the engine's copies
+ * (`assembleFeatures`), so the deletes here leave the author's marks alone.
  *
  * @param {any[]} features
  * @param {string | null} hierarchyNodes the nodes table, when the structure is a hierarchy
@@ -148,7 +157,9 @@ export function desugarContains(features, hierarchyNodes) {
                     `mark ${markLabel(f)} puts \`fit: ${spec.fit}\` on channel "${ch}", which is no longer a channel option. ` +
                     'Pass `fit: true` (or "x" / "y") to `layout.contain({ fit: true })` or the mark option `contains: { fit: true }`.'
                 );
-                delete spec.fit;
+                // On the engine's copy of the map; the author's channel is not touched.
+                const { fit: _fit, ...rest } = spec;
+                f.channels[ch] = rest;
             }
         }
 

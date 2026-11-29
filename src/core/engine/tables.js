@@ -140,9 +140,39 @@ export function createTables(state, deps) {
         if (!list.includes(c)) list.push(c);
     };
     for (const c of spec.constraints || []) {
+        if (!c) continue;
         const named = /** @type {any} */ (c).table;
-        promoteConstraint(c, (named && (schemaSpec.byRole[named] || (schemaSpec.tables[named] && named)))
-            || schemaSpec.primary);
+        const found = named && (schemaSpec.byRole[named] || (schemaSpec.tables[named] && named));
+        const table = found || schemaSpec.primary;
+        promoteConstraint(c, table);
+        // A rule about a table or a column that is not there never applies. Say so.
+        if (named != null && !found) {
+            warn(
+                `constraint:table:${constraintLabel(c)}:${named}`,
+                `constraint ${constraintLabel(c)} is about table "${named}", which names no table or ` +
+                `role of this schema (tables: ${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}; ` +
+                `roles: ${Object.keys(schemaSpec.byRole).map((n) => `"${n}"`).join(', ')}). ` +
+                `It runs on "${schemaSpec.primary}" instead.`
+            );
+        }
+        if (typeof c === 'function') continue;
+        const declared = fieldsOf(schemaSpec, table);
+        // With no schema there is nothing to check a name against.
+        if (!Object.keys(declared).length) continue;
+        const missing = /** @type {string[]} */ ((Array.isArray(c.field) ? c.field : [c.field])
+            .filter((f) => typeof f === 'string' && !declared[f]));
+        if (!missing.length) continue;
+        const elsewhere = Object.keys(schemaSpec.tables)
+            .filter((n) => n !== table && missing.some((f) => schemaSpec.tables[n].fields[f]));
+        warn(
+            `constraint:field:${constraintLabel(c)}:${table}:${missing.join(',')}`,
+            `constraint ${constraintLabel(c)} names ${missing.map((f) => `"${f}"`).join(', ')}, which table ` +
+            `"${table}" does not declare, so the rule never applies. Declared columns: ` +
+            `${Object.keys(declared).map((f) => `"${f}"`).join(', ')}.` +
+            (elsewhere.length
+                ? ` Table ${elsewhere.map((n) => `"${n}"`).join(', ')} declares it, but this rule runs on "${table}".`
+                : '')
+        );
     }
     /** @param {string} table @returns {import('../../types').Constraint[]} */
     const constraintsIn = (table) => constraintsByTable[table] || [];
@@ -155,8 +185,8 @@ export function createTables(state, deps) {
     /**
      * @param {string} table
      * @param {any[]} rows the proposed rows
-     * @param {{ activeIndex?: number | null, field?: string, scales?: any, markChannels?: any }} [context]
-     *   the touched row and column; an edit also passes its scales and channels,
+     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any }} [context]
+     *   the touched row and column(s); an edit also passes its scales and channels,
      *   which give a constraint's `domain` (else the schema's)
      * @param {import('../../types').Constraint[]} [extra]
      * @returns {any[] | null} the repaired rows, or null if rejected
@@ -167,8 +197,10 @@ export function createTables(state, deps) {
         const cctx = {
             activeIndex: context.activeIndex ?? null,
             scales: context.scales, markChannels: context.markChannels,
-            // The column being written, for a constraint with no `field`.
+            // The column being written, for a constraint with no `field`;
+            // `fields` is every column, when the edit writes several.
             field: context.field,
+            fields: context.fields,
             tables: state.tables, table,
             schema: fieldsOf(schemaSpec, table),
             schemaSpec,

@@ -94,7 +94,7 @@ function dropAt(control, at) {
  * The columns a link names its two nodes by, and the column that keys a node.
  * @param {import('../types').Chart} chart
  * @param {{ nodes: string, links: string }} roles
- * @param {string} linkMark
+ * @param {string | null} linkMark
  * @returns {{ source: string, target: string, key: string } | null}
  */
 function linkColumns(chart, roles, linkMark) {
@@ -106,7 +106,10 @@ function linkColumns(chart, roles, linkMark) {
     };
     const links = fieldsOf(roles.links);
     const refs = Object.keys(links).filter((f) => links[f] && links[f].type === 'ref');
-    const named = (/** @type {string} */ ch) => { const s = chart.scale(ch, { mark: linkMark }); return s && s.field != null ? s.field : null; };
+    const named = (/** @type {string} */ ch) => {
+        const s = linkMark != null ? chart.scale(ch, { mark: linkMark }) : null;
+        return s && s.field != null ? s.field : null;
+    };
     const source = named('source') || refs[0];
     const target = named('target') || refs[1];
     const nodeFields = fieldsOf(roles.nodes);
@@ -132,10 +135,11 @@ function splitLink(chart, found, link, point) {
     }
     const linkRows = () => rowsIn(chart, roles.links);
     const row = linkRows()[link];
+    if (!row) return;
     const nodeRows = rowsIn(chart, roles.nodes);
     const from = nodeRows.findIndex((r) => r && r[cols.key] === row[cols.source]);
     const to = nodeRows.findIndex((r) => r && r[cols.key] === row[cols.target]);
-    if (!row || from < 0 || to < 0) return;
+    if (from < 0 || to < 0) return;
     // Where the link meets each node now. The new link lands where the old one did.
     const endOf = (/** @type {string} */ channel) => {
         const v = chart.scene({ table: roles.links, index: link, channel })[0];
@@ -321,7 +325,7 @@ function mountIcons(ctx, found) {
     const { roles, nodeMark, category, connect, rewire, create, unlink, reverse, split, showPorts, showLinks } = found;
     const nodes = /** @type {string} */ (roles.nodes);
     const linksTable = /** @type {string} */ (roles.links);
-    const gap = chart.theme.ui.gap;
+    const { gap, size } = chart.theme.ui;
     const nameOf = (/** @type {import('../types').EditInfo | null} */ e) => (e && e.name != null ? e.name : null);
     const connectName = nameOf(connect), rewireName = nameOf(rewire), createName = nameOf(create);
     const unlinkName = nameOf(unlink), reverseName = nameOf(reverse);
@@ -477,7 +481,7 @@ function mountIcons(ctx, found) {
                 return { at, offset: off, dx: Math.round((n.x - s.x) * off), dy: Math.round((n.y - s.y) * off) };
             }
             // Off the link's line: out along its normal, on the upper side.
-            const far = gap + 6 + chart.theme.ui.size / 2;
+            const far = gap + 6 + size / 2;
             const ends = chart.scene({ mark: t.view.mark, index: /** @type {number} */ (t.view.index) })
                 .filter((v) => (v.channel === 'source' || v.channel === 'target') && v.center);
             if (ends.length < 2) return { at: 'top', offset: gap + 6 };
@@ -570,9 +574,11 @@ function mountIcons(ctx, found) {
                 // With several links here, say which.
                 const choose = () => {
                     const rows = rowsIn(chart, linksTable);
+                    // The columns the link names its nodes by, whatever they are called.
+                    const cols = linkColumns(chart, { nodes, links: linksTable }, rootOf(first.mark));
                     ctx.menu(docked.map((end) => {
                         const row = /** @type {any} */ (rows[/** @type {number} */ (end.index)] || {});
-                        const other = end.channel === 'source' ? row.target : row.source;
+                        const other = cols ? row[end.channel === 'source' ? cols.target : cols.source] : null;
                         return { label: `Remove link ${end.channel === 'source' ? 'to' : 'from'} ${other != null ? other : '?'}`, tone: /** @type {const} */ ('danger'), onSelect: () => removeLink(end) };
                     }), port.center || { x: 0, y: 0 });
                 };

@@ -1,7 +1,8 @@
 // @ts-check
+import { warn } from '../../core/dev.js';
 import { UI_OPTIONS } from '../../vocabulary.js';
 import { findEdit } from '../bind.js';
-import { nearestView } from '../place.js';
+import { nearestView, PLACEMENTS } from '../place.js';
 import { driveStroke } from '../stroke.js';
 import { hoverGroup } from '../hover.js';
 import { warnUnknownUiOptions } from '../guard.js';
@@ -23,7 +24,12 @@ export const samePiece = (a, b) => !!a && !!b && a.mark === b.mark && a.index ==
  */
 export function actions(options = {}) {
     warnUnknownUiOptions('actions', options, UI_OPTIONS.actions);
-    const { on = {}, items = [], reach = 24, placement = 'top-right' } = options;
+    const { on = {}, items = [], reach = 24 } = options;
+    const asked = options.placement !== undefined ? options.placement : 'top-right';
+    const placement = PLACEMENTS.includes(asked) ? asked : 'top-right';
+    if (placement !== asked) {
+        warn('ui:actions:placement', `ui.actions: no placement is named ${JSON.stringify(asked)}, so the icons sit at "top-right". Placements: ${PLACEMENTS.join(', ')}.`);
+    }
     return {
         type: 'actions',
         mount(ctx) {

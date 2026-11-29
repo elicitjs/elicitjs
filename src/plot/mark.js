@@ -769,7 +769,7 @@ export function rawChannel(channels, name, datum, fallback, index, data) {
     if (spec.datum !== undefined) {
         warn(
             `rawdatum:${name}`,
-            `channel "${name}" on a text mark has no scale — its value IS the output — so ` +
+            `channel "${name}" is read unscaled by this mark — its value IS the output — so ` +
             `{ datum: … } has nothing to go through. Use { value: … } for a constant.`
         );
     }

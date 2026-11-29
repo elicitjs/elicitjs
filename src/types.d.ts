@@ -429,7 +429,8 @@ export interface ConstraintContext {
   // The column the rule is about: the constraint's own `field`, else the one the
   // dispatching edit writes. Undefined only when neither exists.
   field: string | undefined;
-  // The same, as a list — a rule about several columns (ordering, unique) reads this.
+  // The same, as a list. With no `field` on the constraint it is every column the
+  // edit writes, and `field` is the first.
   fields: string[];
   value?: any;
   domain?: number[];
@@ -516,6 +517,11 @@ export interface Edit {
   // Which of the mark's nodes this edit acts on (a boundary handle, a vertex). The
   // cursor heuristic counts the edit only there. Absent = every node.
   grabs?: (node: FeatureNode) => boolean;
+  // The edit's own inverse, for one that reads its value off something other than
+  // a channel's scale (an absolute slide's track): the pointer at which it would
+  // write the row's current value. A keyboard step starts from it. Set by the
+  // factory; not an option.
+  pointerAt?: (ctx: { channels: ResolvedChannel[]; datum: Datum; node: FeatureNode; index: number }) => { x: number; y: number } | undefined;
   // Edit-scoped constraint SUGAR (runs only on this edit's commit). The canonical
   // home for invariants is the dataset's `constraints` (plural), which hold for
   // every edit; `constrain` (singular) is a guard you want on just this one.
@@ -735,6 +741,8 @@ export interface NewSeriesOptions extends EditOptions {
 export interface DrawOptions extends NewSeriesOptions {
   // Freehand pointer-sampling distance in px.
   minDist?: number;
+  /** Seed values for the minted rows' other fields. */
+  defaults?: Record<string, any>;
   into?: 'nearest' | 'new';
 }
 
@@ -899,7 +907,7 @@ export interface LegendOptions {
   /** Continuous ramp geometry. */
   rampLength?: number;
   rampThickness?: number;
-  ticks?: number;
+  ticks?: number | any[];
   tickFormat?: string | ((v: any) => string);
   /** Chrome, defaulting to the theme's legend tokens. */
   stroke?: string;
@@ -1414,6 +1422,8 @@ export interface CompositeOptions {
   motion?: boolean;
   // Sugar for hierarchy containers on the glyph's box/host (see MarkOptions.contains).
   contains?: MarkContainsOption;
+  // A tooltip for the glyph's rows (see MarkOptions.tip); goes to its shaped part.
+  tip?: MarkOptions['tip'];
 }
 
 /**
@@ -1617,7 +1627,8 @@ export interface AxisOptions extends ElementOptionsBase {
   labelOffset?: number;
   /** Move the axis this many px away from the plot. */
   offset?: number;
-  /** Also emit a paired gridline element; an object styles it. */
+  /** In the spec's `axes` config only: also draw gridlines; an object styles them.
+   *  On a composed `elements.axis*` it does nothing (use `elements.grid*`). */
   grid?: boolean | GridOptions;
   handleSize?: number;
   handleColor?: string;
@@ -2160,10 +2171,6 @@ export interface FeatureNode {
   // of — so without this a slice BODY is unclickable under the canvas renderer
   // (SVG hit-tests the filled shape in the DOM and never needed it).
   sector?: { cx: number; cy: number; r0: number; r1: number; a0: number; a1: number };
-  // A geo region's shape in lon/lat (geoPolygon), for pointer reads through the projection.
-  geoShape?: any;
-  // The geo region's projected rings, parsed from `d` on first pointer read.
-  geoRings?: [number, number][][];
   // The row behind each vertex of a path (line, area), so a pointer read names the nearest row.
   pointRows?: number[];
   // A filled path whose `points` is its outline polygon (a shape mark, a closed
@@ -2777,7 +2784,7 @@ export interface DatasetSpec {
 export interface ChartSpec {
   width?: number;
   height?: number;
-  margins?: { top: number; right: number; bottom: number; left: number };
+  margins?: { top?: number; right?: number; bottom?: number; left?: number };
   marks?: (Mark | Mark[])[];
   // Chart elements (`elicit.elements.*` — axis / grid / legend / axisRadial).
   // Concatenated with `marks` into the feature list; same factories also work
@@ -3247,6 +3254,10 @@ export interface GestureEvent {
   // "One press = one complete gesture": a lone `drag` self-closes its undo txn
   // instead of leaking it (the keyboard nudge's trick, reused for one-shot control).
   nudge?: boolean;
+  // Internal, set by the keyboard step: the direct edits this event is for, and
+  // that it runs inside an undo transaction its sender opened and will close.
+  only?: Edit[];
+  held?: boolean;
   // Addresses ONE edit by its `name` (Edit.name). Dispatch then runs only that edit
   // instead of fanning to every same-gesture edit — so several `set()`s on one
   // feature (a face's params) stay independent — and does not ask its `when`. Set
@@ -3501,15 +3512,15 @@ export interface GeoBasemapOptions extends MarkOptions {
   geojson?: any;
 }
 export interface GeoTileOptions extends MarkOptions {
-  /** A `{z}/{x}/{y}` tile URL template (OSM by default). */
-  url?: string;
+  /** A `{z}/{x}/{y}` tile URL template (OSM by default), or a function of the tile. */
+  url?: string | ((tile: { x: number; y: number; z: number }) => string);
   subdomains?: string[];
   tileSize?: number;
   minZoom?: number;
   maxZoom?: number;
   zoomOffset?: number;
   /** Drawn by default — a licence condition of every tile service. */
-  attribution?: string | false;
+  attribution?: string | false | null;
   attributionSize?: number;
 }
 export type GeoPointOptions = MarkOptions;
@@ -3689,18 +3700,22 @@ export interface SnapOptions extends FieldConstraintOptions {
   step?: number;
   origin?: number;
 }
+/** `constraints.count` judges an edit that adds rows. */
 export interface CountOptions {
   /** Maximum number of rows. */
   max?: number;
   /** 'replace' (default) keeps the newest `max`; 'reject' refuses the edit. */
   strategy?: 'replace' | 'reject';
 }
+/** `constraints.unique` judges an edit that adds a row to a key. */
 export interface UniqueOptions extends FieldConstraintOptions {
   /** Rows allowed per distinct key (default 1). */
   max?: number;
   strategy?: 'reject' | 'replace';
 }
-export interface MaintainSumOptions extends FieldConstraintOptions {
+export interface MaintainSumOptions {
+  /** The column the rule is about. Omitted: the column the dispatching edit writes. */
+  field?: string;
   /** The total the rows must sum to. */
   total?: number;
   strategy?: 'cap' | 'normalize' | 'redistribute';
@@ -3725,14 +3740,18 @@ export interface SymmetricOptions {
   /** The centre they mirror about, e.g. 'mean'. */
   about?: string;
 }
-export interface MonotonicOptions extends FieldConstraintOptions {
+export interface MonotonicOptions {
+  /** The column the rule is about. Omitted: the column the dispatching edit writes. */
+  field?: string;
   /** The axis field the run is ordered along. */
   along?: string;
   dir?: 'up' | 'down';
   /** A series column, so each line is its own run. */
   series?: string | null;
 }
-export interface SpacingOptions extends FieldConstraintOptions {
+export interface SpacingOptions {
+  /** The column the rule is about. Omitted: the column the dispatching edit writes. */
+  field?: string;
   /** Minimum gap between adjacent values, in the field's units. */
   min?: number;
   series?: string | null;

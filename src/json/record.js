@@ -16,7 +16,7 @@ import { themes } from '../core/themes.js';
 import { liftExpr } from './expr.js';
 import { registeredFunctions } from './functions.js';
 import { keywordTables } from './keywords.js';
-import { isPlain, ownersOf, signatureOf, nestedOwners } from './compile.js';
+import { isPlain, own, ownersOf, signatureOf, nestedOwners } from './compile.js';
 
 /** The namespace a recorded descriptor came from. Enumerable, so a spread keeps it. */
 const NAMESPACE = Symbol('elicit.namespace');
@@ -170,12 +170,15 @@ export function createRecorder(namespaces) {
 
             /** @param {any} value @param {string} key @param {string} path @returns {any} */
             function slot(value, key, path) {
-                const def = SPEC_SLOTS[key];
+                const def = /** @type {{ ns: string[], fn?: string[] | string }} */ (own(SPEC_SLOTS, key));
                 if (Array.isArray(value)) return value.map((v, i) => slot(v, key, `${path}[${i}]`));
                 if (typeof value === 'function') {
                     const written = named.get(value);
-                    if (written !== undefined) return written;
-                    return ref(value, def.fn, path, key);
+                    if (written === undefined) return ref(value, def.fn, path, key);
+                    if (!isPlain(written)) return written;
+                    // A formatter given to a formatter (`prefix`'s `inner`) is written the same way.
+                    return Object.fromEntries(Object.entries(written).map(([k, v]) =>
+                        [k, typeof v === 'function' ? slot(v, key, `${path}.${k}`) : v]));
                 }
                 if (value && typeof value === 'object') {
                     const ns = value[NAMESPACE];
@@ -223,7 +226,7 @@ export function createRecorder(namespaces) {
                     return Object.fromEntries(Object.entries(value).map(([channel, spec]) =>
                         [channel, isPlain(spec) ? channelSpec(spec, channel, `${path}.${channel}`) : plain(spec, `${path}.${channel}`)]));
                 }
-                if (SPEC_SLOTS[key] && owners.length) return slot(value, key, path);
+                if (own(SPEC_SLOTS, key) && owners.length) return slot(value, key, path);
                 if (typeof value === 'function') return ref(value, signatureOf(owners, key), path, key);
                 if (Array.isArray(value)) return value.map((v, i) => option(String(i), v, [], `${path}[${i}]`));
                 if (isPlain(value)) {
@@ -256,7 +259,7 @@ export function createRecorder(namespaces) {
                     return builtIn || plain(value, key);
                 }
                 if (SPEC_OPAQUE.includes(key)) return plain(value, key);
-                if (SPEC_SLOTS[key]) return slot(value, key, key);
+                if (own(SPEC_SLOTS, key)) return slot(value, key, key);
                 if (typeof value === 'function') return ref(value, signatureOf(['spec'], key), key, key);
                 if (key === 'projection') return plain(value, key);
                 if (key === 'renderer' && value && typeof value === 'object') {

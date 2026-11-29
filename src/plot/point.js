@@ -8,6 +8,8 @@ import { encodeChannel, encodeAngle, resolveStyle, resolveImage, resolveSymbol, 
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 
+const SHAPES = ['circle', 'square'];
+
 /**
  * @param {any} [options]
  * @returns {import('../types').Mark}
@@ -15,6 +17,10 @@ import { warn } from '../core/dev.js';
 export function point(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'point', allow: MARK_OPTIONS.point });
     const { channels = {}, shape = 'circle' } = opts;
+    if (!SHAPES.includes(shape)) {
+        warn(`point:shape:${shape}`, `point({ shape: ${JSON.stringify(shape)} }) is not one of ` +
+            `${SHAPES.join(', ')}; drawing a circle. For other shapes use plot.shape() or a \`symbol\` channel.`);
+    }
 
     return {
         ...markCommon(opts),
@@ -62,7 +68,8 @@ export function point(options = {}) {
                 const style = resolveStyle(scales, channels, d, pointDefaults, i, currentData);
                 const cx = encodeChannel(scales, channels, 'x', d, width / 2, i, currentData);
                 const cy = encodeChannel(scales, channels, 'y', d, height / 2, i, currentData);
-                const size = encodeChannel(scales, channels, 'size', d, pointDefaults.size ?? 5, i, currentData);
+                // A radius: never negative, as in nodeBox.
+                const size = Math.max(0, +encodeChannel(scales, channels, 'size', d, pointDefaults.size ?? 5, i, currentData) || 0);
                 const angle = encodeAngle(scales, channels, 'angle', d, 0, i, currentData);
                 // A `symbol` channel draws a text glyph sized by `size`.
                 const glyph = resolveSymbol(scales, channels, d, i, currentData);

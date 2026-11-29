@@ -149,6 +149,19 @@ export function createView(chart, deps) {
     /** @param {import('../../types').SceneQuery} [query] */
     const scene = (query) => find(query).map(({ feature, node }) => viewOf(feature, node));
 
+    // The live node a view names in this frame, or null. For the engine only:
+    // `chart.emit` takes a view where a renderer would send the node.
+    /** @param {any} view */
+    const nodeOf = (view) => {
+        if (!view || typeof view.mark !== 'string' || view.index == null) return null;
+        const found = find({
+            mark: view.mark, index: view.index,
+            ...(view.channel != null ? { channel: view.channel } : {}),
+            ...(view.side != null ? { side: view.side } : {}),
+        }).find(({ node }) => view.type == null || node.type === view.type);
+        return found ? found.node : null;
+    };
+
     // How far a point is from a node: 0 on it. A rect and a text are measured to
     // their box on both axes (a rect's pick distance runs along its band only).
     /** @param {any} node @param {number} x @param {number} y */
@@ -321,5 +334,5 @@ export function createView(chart, deps) {
         };
     };
 
-    return { scene, hit, scale, edits, metrics, toInner, toClient };
+    return { scene, hit, scale, edits, metrics, toInner, toClient, nodeOf };
 }

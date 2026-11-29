@@ -13,6 +13,7 @@
 
 import { warn, warningsEnabled } from '../core/dev.js';
 import { GUIDE_UNIVERSAL_OPTIONS } from '../vocabulary.js';
+import { isDiscrete } from '../core/scales.js';
 
 /**
  * Call a guide option with the chart context if it's a function, else return it.
@@ -95,3 +96,30 @@ export function plainValue(v, scale) {
     if (typeof v === 'number') return String(Math.round(v * scale) / scale);
     return String(v);
 }
+
+/**
+ * Whether a guide can place `value` on `scale`. A value outside a band or point
+ * scale's domain has no slot: that is a misspelt category, so it warns. A missing
+ * or non-finite value on any scale is a quiet miss (a mean of no rows).
+ * @param {string} guide the factory name, for the message
+ * @param {'x' | 'y'} axis
+ * @param {any} scale
+ * @param {any} value
+ * @returns {boolean}
+ */
+export function placeable(guide, axis, scale, value) {
+    if (value == null) return false;
+    if (isDiscrete(scale)) {
+        const known = scale.domain().some((/** @type {any} */ d) => d === value || String(d) === String(value));
+        if (!known) {
+            warn(
+                `guides.${guide}:${axis}:${String(value)}`,
+                `guides.${guide}({ ${axis}: … }): ${JSON.stringify(value)} is not in the ${axis} scale's domain ` +
+                `(${scale.domain().map((/** @type {any} */ d) => JSON.stringify(d)).join(', ')}), so there is nowhere to draw it.`
+            );
+        }
+        return known;
+    }
+    return Number.isFinite(scale.encode(value));
+}
+

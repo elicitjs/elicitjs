@@ -76,7 +76,23 @@ export function brush(options = {}) {
 }
 
 /**
- * createRect — a click on open map mints a box centred on the pointer.
+ * A span moved, then trimmed, to lie inside its channel's declared domain. With no
+ * declared domain it comes back as it is.
+ * @param {import('../types').ResolvedChannel} ch
+ * @param {number} lo @param {number} hi
+ * @returns {[number, number]}
+ */
+function within(ch, lo, hi) {
+    const domain = ch.scale && typeof ch.scale.domain === 'function' ? ch.scale.domain().map(Number) : [];
+    if (domain.length < 2 || domain.some((v) => !Number.isFinite(v))) return [lo, hi];
+    const min = Math.min(...domain), max = Math.max(...domain);
+    const by = lo < min ? min - lo : hi > max ? max - hi : 0;
+    return [Math.max(min, lo + by), Math.min(max, hi + by)];
+}
+
+/**
+ * createRect — a click on open map mints a box centred on the pointer, moved
+ * inside a declared domain where it would cross it.
  * `width` / `height` are spans in degrees (default 10 × 6).
  * @param {import('../types').GeoCreateRectOptions} [options]
  * @returns {import('../types').Edit}
@@ -120,14 +136,15 @@ export function createRect(options = {}) {
             const lon = invertChannel(by.west, ctx.pointer);
             const lat = invertChannel(by.south, ctx.pointer);
             if (lon === undefined || lat === undefined) return undefined;
-            const hw = width / 2, hh = height / 2;
+            const [west, east] = within(by.west, lon - width / 2, lon + width / 2);
+            const [south, north] = within(by.south, lat - height / 2, lat + height / 2);
             const datum = mintDatum({ ...ctx, channels: [] }, {
                 defaults,
                 seed: {
-                    [by.west.field]: lon - hw,
-                    [by.east.field]: lon + hw,
-                    [by.south.field]: lat - hh,
-                    [by.north.field]: lat + hh,
+                    [by.west.field]: west,
+                    [by.east.field]: east,
+                    [by.south.field]: south,
+                    [by.north.field]: north,
                 },
             });
             return datum ? [...ctx.data, datum] : undefined;

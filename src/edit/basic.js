@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, claimPick, invertAlongTrack } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, claimPick, invertAlongTrack, seriesKeyOf } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType } from '../core/schema.js';
@@ -337,7 +337,18 @@ export function slide(options = {}) {
         );
         delete rest.pick;
     }
-    return makeEdit({
+    // An absolute slide's track for one mark: the pixels where the value is the
+    // domain's start and its end, oriented so `increase` grows the value.
+    /** @param {{ cx: number, cy: number }} c @param {any} ch */
+    const trackOf = (c, ch) => {
+        const span = slideExtent(extent, ch);
+        const centre = axis === 'x' ? c.cx : c.cy;
+        return {
+            pxLo: towardSmaller ? centre + span : centre - span,
+            pxHi: towardSmaller ? centre - span : centre + span,
+        };
+    };
+    const made = makeEdit({
         type: 'slide',
         // Interpolates across the domain without the scale's invert, so it works
         // on a colour ramp. A string, not `true`: the dead-channel guard skips it.
@@ -367,17 +378,31 @@ export function slide(options = {}) {
                 return { ...ctx.datum, [ch.field]: v };
             }
 
-            // absolute: a track centred on the mark, oriented so `increase` grows the value.
+            // absolute: a track centred on the mark.
             const c = markCenter(resolveMarkNode(ctx));
             if (!c) return undefined;
-            const centre = axis === 'x' ? c.cx : c.cy;
-            const pxLo = towardSmaller ? centre + span : centre - span; // value = loVal here
-            const pxHi = towardSmaller ? centre - span : centre + span; // value = hiVal here
+            const { pxLo, pxHi } = trackOf(c, ch);
             const v = linearInvert(px, pxLo, pxHi, loVal, hiVal);
             if (v === undefined) return undefined;
             return { ...ctx.datum, [ch.field]: v };
         }
     });
+    if (mode !== 'absolute') return made;
+    // Where on its track the row's value sits: the pointer a keyboard step starts
+    // from, so it steps from the value instead of the mark's centre. Added after
+    // makeEdit: it is the edit's own inverse, not an option.
+    const pointerAt = (/** @type {{ channels: import('../types').ResolvedChannel[], datum: any, node: any }} */ ctx) => {
+        const ch = ctx.channels[0];
+        const c = markCenter(ctx.node);
+        const v = ch && ctx.datum ? ctx.datum[ch.field] : null;
+        if (!c || typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+        const [loVal, hiVal] = channelDomain(ch);
+        if (hiVal === loVal) return undefined;
+        const { pxLo, pxHi } = trackOf(c, ch);
+        const px = pxLo + ((v - loVal) / (hiVal - loVal)) * (pxHi - pxLo);
+        return axis === 'x' ? { x: px, y: c.cy } : { x: c.cx, y: px };
+    };
+    return /** @type {any} */ ({ ...made, pointerAt });
 }
 
 /**
@@ -477,9 +502,36 @@ export function rotate(options = {}) {
 }
 
 /**
+ * The values `cycle` steps through. A continuous scale's domain is two ends, not
+ * a list, so there the list is the field's own declared categories, and a field
+ * with none has nothing to step through.
+ * @param {import('../types').ResolvedChannel} ch
+ * @param {Record<string, any> | undefined} schema the target table's field map
+ * @returns {any[] | null}
+ */
+function cycleDomain(ch, schema) {
+    const scale = /** @type {any} */ (ch.scale);
+    // A colour ramp is continuous too, though it cannot invert.
+    if (!scale || !(scale.kind === 'continuous' || scale.ramp)) return discreteDomain(ch, schema);
+    const spec = schema && ch.field != null ? schema[ch.field] : null;
+    // The field's data type, not a scale type.
+    const listed = spec && ['categorical', 'ordinal'].includes(spec.type)
+        && Array.isArray(spec.domain) && spec.domain.length;
+    if (listed) return spec.domain;
+    warn(
+        `cycle:continuous:${ch.field}`,
+        `cycle() is on channel "${ch.name}", whose field "${ch.field}" is continuous: it has a range, ` +
+        `not a list of values to step through, so the click writes nothing. Use slide() or move() ` +
+        `for a number, or declare the field categorical or ordinal with a domain.`
+    );
+    return null;
+}
+
+/**
  * cycle — on click, advance the channel to the next value in its domain.
  * The domain comes from `discreteDomain`, which falls back to the schema when
- * the channel has no scale.
+ * the channel has no scale. A continuous channel has no list to step through:
+ * it warns and writes nothing.
  * @param {import('../types').EditOptions} [options]
  * @returns {import('../types').Edit}
  */
@@ -491,7 +543,7 @@ export function cycle(options = {}) {
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             if (!ch || !ctx.datum) return undefined;
-            const domain = discreteDomain(ch, ctx.schema);
+            const domain = cycleDomain(ch, ctx.schema);
             if (!domain || !domain.length) return undefined;
             const i = domain.indexOf(ctx.datum[ch.field]);
             return { ...ctx.datum, [ch.field]: domain[(i + 1) % domain.length] };
@@ -559,7 +611,8 @@ export function toggle(options = {}) {
             if (!datum) return undefined; // no positionable channel: no slot named
 
             const keys = ctx.channels.map((ch) => ch.field);
-            const occupant = ctx.data.findIndex((d) => keys.every((k) => d[k] === datum[k]));
+            // Compared as keys, so two Dates for one moment are one slot.
+            const occupant = ctx.data.findIndex((d) => keys.every((k) => seriesKeyOf(d[k]) === seriesKeyOf(datum[k])));
             return occupant >= 0
                 ? ctx.data.filter((_, i) => i !== occupant)
                 : [...ctx.data, datum];

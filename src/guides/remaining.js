@@ -9,30 +9,55 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 
 import { resolveGuideOptions, warnUnknownGuideOptions } from './shared.js';
 import { resolveFormat } from '../format.js';
+import { warn } from '../core/dev.js';
+import { collectEdits, resolveChannels } from '../edit/route.js';
 
 /**
- * The `total` of a `maintainSum` constraint on `field`, or null when there is none.
+ * The `maintainSum` constraint a guide reads its total from: the first with a
+ * numeric `total` that names `field`, or names none. With no `field`, the first.
  * @param {any[]} constraints
- * @param {string} field
- * @returns {number | null}
+ * @param {string | undefined} field
+ * @returns {any | null}
  */
-function targetFromConstraints(constraints, field) {
+function sumConstraint(constraints, field) {
     for (const c of constraints || []) {
         // A constraint descriptor carries `type`, `options` and `field`.
         const spec = /** @type {any} */ (c);
         if (!spec || spec.type !== 'maintainSum') continue;
         if (spec.field != null && field != null && spec.field !== field) continue;
-        const target = spec.options && spec.options.total;
-        if (typeof target === 'number') return target;
+        if (typeof (spec.options && spec.options.total) === 'number') return spec;
     }
     return null;
+}
+
+/**
+ * The quantitative columns the chart's edits write: what a `maintainSum` with
+ * no `field` sums.
+ * @param {any} ctx
+ * @returns {string[]}
+ */
+function editedColumns(ctx) {
+    const schema = (ctx && ctx.scales && ctx.scales.schema) || {};
+    /** @type {string[]} */
+    const out = [];
+    for (const f of (ctx && ctx.features) || []) {
+        if (!f || (f.views && f.views !== 'data')) continue;
+        for (const e of collectEdits(f)) {
+            for (const ch of resolveChannels(e.channels, f.channels || {}, ctx.scales || {}, f)) {
+                const type = schema[ch.field] && schema[ch.field].type;
+                if (type === 'quantitative' && !out.includes(ch.field)) out.push(ch.field);
+            }
+        }
+    }
+    return out;
 }
 
 /**
  * A read-only statement of what is left to allocate. Each option may be a
  * literal or a function of the chart context, except `format` and `label`,
  * which are functions of the number.
- *   field    the column being allocated (default 'y')
+ *   field    the column being allocated (default: the `maintainSum` constraint's
+ *            field, else the one column the edits write, else 'y')
  *   total    the target sum; omitted, it is read from a `maintainSum` constraint
  *   unit     singular noun for the countable phrasing ('token' -> "3 tokens left")
  *   format   a d3 specifier or a formatter for the number
@@ -52,7 +77,7 @@ export function remaining(options = {}) {
             // `format` and `label` take the number, not the context.
             const { format, label } = options;
             const {
-                field = 'y',
+                field: fieldOpt,
                 total,
                 unit,
                 anchor = 'top-right',
@@ -61,11 +86,31 @@ export function remaining(options = {}) {
             } = resolveGuideOptions(options, ctx, { keep: ['format', 'label'] });
 
             const data = rows || [];
-            const target = typeof total === 'number'
-                ? total
-                : targetFromConstraints(ctx?.constraints || [], field);
-            // No target: draw nothing, silently.
-            if (target == null) return [];
+            const rule = sumConstraint(ctx?.constraints || [], fieldOpt);
+            const target = typeof total === 'number' ? total : (rule ? rule.options.total : null);
+            if (target == null) {
+                warn('remaining:total', 'guides.remaining() found no total, so it draws nothing. Pass ' +
+                    '`total`, or declare constraints.maintainSum({ total }) on the dataset' +
+                    (fieldOpt != null ? ` for "${fieldOpt}".` : '.'));
+                return [];
+            }
+
+            // The column: stated, else the constraint's, else the one the edits write.
+            let field = fieldOpt;
+            if (field == null && rule && rule.field != null) field = rule.field;
+            if (field == null) {
+                const edited = editedColumns(ctx);
+                field = edited.length === 1 ? edited[0] : 'y';
+            }
+            const column = ctx?.scales?.schema?.[field];
+            const numeric = (column && column.type === 'quantitative')
+                || !data.length || data.some((d) => d && typeof d[field] === 'number');
+            if (!numeric) {
+                warn(`remaining:field:${field}`, `guides.remaining(): "${field}" is not a numeric column of the ` +
+                    'chart\'s rows, so there is nothing to sum and it draws nothing. Name the column: ' +
+                    'guides.remaining({ field: "…" }).');
+                return [];
+            }
 
             const used = data.reduce((sum, d) => {
                 const v = d && d[field];

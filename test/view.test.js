@@ -284,6 +284,6 @@ describe('chart events and theme', () => {
         const el = mount({ ...flowSpec(), theme: { accent: '#123456' } });
         expect(el.theme.accent).toBe('#123456');
         el.theme.accent = 'red';
-        expect(el.theme).toBe(el.theme);
+        expect(el.theme.accent).toBe('#123456');
     });
 });

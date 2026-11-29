@@ -23,7 +23,7 @@
 // Both handle kinds live on one feature over one row, so each carries a `channel`
 // tag ('intercept' | 'slope') that the trend edits claim.
 
-import { resolveStyle, normalizeMarkOptions, markDefaults, encodeValue, positionalKeys, resolveHandles, handlesAreAffordance, markCommon, missingValue } from './mark.js';
+import { resolveStyle, normalizeMarkOptions, markDefaults, encodeValue, positionalKeys, resolveHandles, handlePaint, handlesAreAffordance, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, lineSegment, segmentEnds, valueAt } from './trendGeometry.js';
 
@@ -90,9 +90,12 @@ export function trend(options = {}) {
 
                 const clipped = lineSegment(params, scales, channels, width, height);
                 if (clipped) {
+                    // The line's paint: every stroke-side style, never the fill.
+                    const { fill: _fill, fillOpacity: _fillOpacity, ...linePaint } = style;
                     nodes.push({
                         type: 'line',
                         ...clipped,
+                        ...linePaint,
                         stroke: style.stroke || trendDefaults.stroke,
                         strokeWidth: style.strokeWidth || 2,
                         // Chrome: must not swallow the handles' drags.
@@ -108,7 +111,7 @@ export function trend(options = {}) {
                         type: 'circle',
                         cx, cy,
                         r: handleStyle.size,
-                        fill: handleStyle.visible ? (handleColor || style.fill || handleStyle.fill) : 'transparent',
+                        ...handlePaint(handleStyle, handleColor || style.fill),
                         data: d, index: i, channel,
                         anchor, probe, grip,
                         rowHandle, // dropped where no live edit reaches the row

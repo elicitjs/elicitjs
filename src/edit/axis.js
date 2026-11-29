@@ -214,13 +214,14 @@ export function zoom(options = {}) {
             const b = numOf(sc.invert(p + (r1 - p) * k));
             let nlo = Math.min(a, b);
             let nhi = Math.max(a, b);
-            // Zoom-out ceiling: the declared domain (or an explicit one).
-            [nlo, nhi] = fitWithin(nlo, nhi, ceilingOf(limit, ctx, fields));
             if (typeof minSpan === 'number' && minSpan > 0 && nhi - nlo < minSpan) {
                 const mid = (nlo + nhi) / 2;
                 nlo = mid - minSpan / 2;
                 nhi = mid + minSpan / 2;
             }
+            // Zoom-out ceiling: the declared domain (or an explicit one). Last, so
+            // widening to `minSpan` beside an edge slides back inside it.
+            [nlo, nhi] = fitWithin(nlo, nhi, ceilingOf(limit, ctx, fields));
             if (!Number.isFinite(nlo) || !Number.isFinite(nhi) || nhi <= nlo) return undefined;
             if (nlo === lo && nhi === hi) return undefined;
             const domain = temporal ? [new Date(nlo), new Date(nhi)] : [nlo, nhi];

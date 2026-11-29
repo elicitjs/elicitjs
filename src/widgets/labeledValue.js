@@ -54,7 +54,7 @@ export function labeledValue(opts = {}) {
                     channels: {
                         x: { field: 'x' },
                         y: { field: 'y' },
-                        text: { field: 'label', edit: editText() }
+                        text: { field: 'label', edit: editText({ stage }) }
                     },
                     edits: [move({ channels: ['x', 'y'], stage })]
                 })

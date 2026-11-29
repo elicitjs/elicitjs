@@ -40,6 +40,35 @@ function defined(o) {
     return out;
 }
 
+// A dark surface's widget chrome, shared by the dark themes.
+const DARK_WIDGET = {
+    onAccent: '#0b1017',
+    tint: '#1b2a47',
+    surface: '#161a21',
+    soft: '#232a35',
+    stroke: '#38414f',
+    grip: '#6b7789',
+    shadow: 'rgba(0, 0, 0, 0.55)'
+};
+
+// A dark surface's `ui` chrome, shared by the dark themes.
+const DARK_UI = {
+    surface: '#161a21',
+    ink: '#e5e7eb',
+    muted: '#9aa4b2',
+    border: '#38414f',
+    shadow: 'rgba(0, 0, 0, 0.55)'
+};
+
+/** Is this surface dark enough that default (dark) chrome would vanish on it?
+ * @param {any} surface a hex colour, or null for none */
+function isDark(surface) {
+    const m = typeof surface === 'string' && /^#([0-9a-f]{6})$/i.exec(surface);
+    if (!m) return false;
+    const n = parseInt(m[1], 16);
+    return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 < 0.35;
+}
+
 /**
  * Flint `AxisRole` → the per-kind axis tokens.
  * @param {any} role `{ line, lineWeight, ticks, tickLength, labelGap }`
@@ -97,6 +126,8 @@ function fromFlint(f) {
     const outline = marks.outline ? { stroke: text.primary, strokeWidth: marks.outline.weight } : {};
     const rx = marks.cornerRadius;
     const pointSize = marks.pointSize != null ? radiusOf(marks.pointSize) : undefined;
+    // A dark surface takes the dark themes' chrome where the default would vanish.
+    const dark = isDark(f.surface);
     const markOverrides = defined({
         bar: rx != null || marks.outline ? defined({ rx, ...outline }) : undefined,
         rect: marks.outline ? outline : undefined,
@@ -153,12 +184,19 @@ function fromFlint(f) {
             legend: defined({
                 stroke: 'none',
                 labelFill: text.secondary,
+                // The picker ring must show on a dark surface.
+                currentStroke: dark ? text.primary : undefined,
                 swatchRadius: f.legend && f.legend.swatch === 'circle' ? 7 : undefined,
             }),
         }),
         constraint: series.negative ? { color: series.negative } : undefined,
         effects,
+        ui: dark ? defined({
+            ...DARK_UI, surface: f.surface, ink: text.primary, muted: text.muted,
+            border: structure.grid, accent: f.accent,
+        }) : undefined,
         widget: defined({
+            ...(dark ? DARK_WIDGET : {}),
             accent: f.accent,
             ring: structure.grid,
             track: structure.grid,
@@ -648,26 +686,6 @@ const SURVEY_WIDGET = {
     rowHeight: 40
 };
 
-// A dark surface's widget chrome, shared by the dark themes.
-const DARK_WIDGET = {
-    onAccent: '#0b1017',
-    tint: '#1b2a47',
-    surface: '#161a21',
-    soft: '#232a35',
-    stroke: '#38414f',
-    grip: '#6b7789',
-    shadow: 'rgba(0, 0, 0, 0.55)'
-};
-
-// A dark surface's `ui` chrome, shared by the dark themes.
-const DARK_UI = {
-    surface: '#161a21',
-    ink: '#e5e7eb',
-    muted: '#9aa4b2',
-    border: '#38414f',
-    shadow: 'rgba(0, 0, 0, 0.55)'
-};
-
 /** @type {Record<import('../types').ThemeName, import('../types').DeepPartial<import('../types').Theme> & { extends?: string }>} */
 export const themes = {
     // The identity theme — resolves to DEFAULT_THEME unchanged.
@@ -736,7 +754,8 @@ export const themes = {
         guide: {
             rule: { stroke: '#94a3b8', strokeDash: '5 4' },
             region: { fill: '#94a3b8', opacity: 0.14 },
-            legend: { stroke: '#cbd5e1', labelFill: '#cbd5e1', fontSize: 11 }
+            // `currentStroke`: the picker ring, light so it shows on the slate.
+            legend: { stroke: '#cbd5e1', labelFill: '#cbd5e1', fontSize: 11, currentStroke: '#f1f5f9' }
         },
         constraint: { color: '#fb7185' },
         ui: { ...DARK_UI, accent: '#38bdf8', danger: '#fb7185' },

@@ -14,6 +14,7 @@
 import { encodeChannel, categoryOf, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { offsetScaleOf } from '../core/scales.js';
+import { warn } from '../core/dev.js';
 
 /**
  * The slots along the category axis: the scale's declared domain, else the
@@ -55,6 +56,11 @@ export function dotStack(options = {}) {
     // Token radius for the count scale's pitch. `size` is a constant here, so the
     // pitch is known before there is any data.
     const tokenRadius = (channels.size && channels.size.value != null) ? +channels.size.value : 7;
+    if (channels.size && channels.size.value == null) {
+        warn('dotStack:size', 'dotStack(): `size` is one radius for every token (the stack\'s pitch is ' +
+            '2·size + gap), so a field or a function on it is ignored and the tokens draw at 7px. ' +
+            'Pass a constant: size: 7.');
+    }
 
     return {
         ...markCommon(opts),
