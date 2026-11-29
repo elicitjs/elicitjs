@@ -4098,14 +4098,22 @@ async function main() {
             dirHeads === 3, `${dirHeads} heads`);
         const dirBefore = await nwData('directed');
         const dirPts = await nwBodies('directed');
+        // a→b and b→a are a pair: reversing either would double the other, so the
+        // edit refuses it. b→c (the third link) is free to turn.
         await page.keyboard.down('Alt');
         await page.mouse.click(dirPts[0].x, dirPts[0].y);
         await page.keyboard.up('Alt');
         await page.waitForTimeout(300);
+        const dirPair = await nwData('directed');
+        check('network: alt-click refuses a reversal that would double a link',
+            JSON.stringify(dirPair.links) === JSON.stringify(dirBefore.links), JSON.stringify(dirPair.links));
+        await page.keyboard.down('Alt');
+        await page.mouse.click(dirPts[2].x, dirPts[2].y);
+        await page.keyboard.up('Alt');
+        await page.waitForTimeout(300);
         const dirAfter = await nwData('directed');
         check('network: alt-click reverses a directed link',
-            dirAfter.links.some((/** @type {any} */ l, /** @type {number} */ i) =>
-                l.source === dirBefore.links[i].target && l.target === dirBefore.links[i].source),
+            dirAfter.links[2].source === dirBefore.links[2].target && dirAfter.links[2].target === dirBefore.links[2].source,
             JSON.stringify(dirAfter.links));
 
         // A `kind` column driving `curve`, cycled by a click.
