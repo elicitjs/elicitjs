@@ -58,3 +58,5 @@ lerna-debug.log*
 ehthumbs.db
 Thumbs.db
 paper
+pages_key
+pages_key.pub
