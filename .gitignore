@@ -7,10 +7,12 @@ web_modules/
 # `npm pack` output — a local smoke-test artifact, never committed.
 *.tgz
 # Lib bundle (vite.lib.config.js) → dist/; docs export → apps/docs/out/.
+# Anchor folder names to where they're built: Tailwind skips ignored files,
+# so a bare `site/` hid apps/docs/components/site/ and dropped its classes.
 dist/
-site/
-build/
-out/
+/packages/elicitjs/site/
+/packages/elicitjs/build/
+/apps/docs/out/
 .next/
 .parcel-cache/
 .cache/
