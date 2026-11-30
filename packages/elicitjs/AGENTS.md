@@ -45,6 +45,8 @@ npm run check:warnings && npm run verify:browser
 - `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc. Never hand-edit that file.
 - `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
 - `npm run verify:browser` — boots `apps/docs`, drives real Chromium pointer events. If you touched dispatch, marks or edits, add a check here: interaction bugs are invisible to typecheck. A single red route that passed earlier in the same run is dev-server noise; re-run first.
+  - The script is a list of `await section('Title', async () => { … })` blocks. A section opens its own route first, so it can run alone; one that continues on the previous section's page is merged into it as a `// -- Title` comment. Helpers more than one section uses sit in the shared block above the first section.
+  - `--only=/route,word` runs the sections that open that route (or one under it) or have the word in their title; `--list` prints them. For everyday changes use `npm run check:changed` from the root.
 - `npm run dev` — docs dev server, for driving a gesture by hand.
 - After touching `src/core/dev.js`, confirm warnings survive the build with node (grep on the one-line bundle reports nothing):
   `node -e "const s=require('fs').readFileSync('dist/elicit.js','utf8'); console.log(s.split('[elicit]').length-1)"` — expect ~18, never 0.

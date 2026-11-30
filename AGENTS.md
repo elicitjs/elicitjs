@@ -18,6 +18,11 @@ npm run build:lib && npm run check:bundle && \
 npm run check:warnings && npm run verify:browser
 ```
 
+- `npm run check:changed` — runs only the checks that cover the diff against `main`; `-- --dry` prints
+  the plan. Use it for everyday changes instead of the full chain.
+- `npm run verify:browser -- --only=/marks/face,legend` — part of the browser gate, by route or title
+  word (`--list` shows the sections). `check:warnings` takes `--only` too. Both take
+  `--base=http://localhost:3000` to use a running dev server.
 - `npm run dev` — docs dev server on port 3000.
 - `npm run build:site` — the static export, `apps/docs/out/`.
 - Anything not wrapped at the root runs with `-w elicitjs` or `-w elicitjs-docs`.

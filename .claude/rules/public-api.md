@@ -35,4 +35,4 @@ paths:
 ## Packaging
 
 - `npm pack --dry-run` should stay ~1.0 MB (mostly `dist/elicit.js.map`). The docs (`apps/docs`, outside this package) and anything generated must stay out of `package.json` `files`.
-- Don't recreate a docs site inside this repo.
+- Don't recreate a docs site inside the library package; the docs are `apps/docs`.

@@ -36,6 +36,9 @@
 // that warns or throws fails here.
 //
 // Exits non-zero on any warning.
+//
+//   --only=/marks/face,/editing   visit only these routes (and the routes under them)
+//   --base=http://localhost:3000  use a docs server that is already running
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,8 +49,16 @@ import { routes, asJson } from './docs-routes.mjs';
 
 const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/docs');
 
+const argValue = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const ONLY = (argValue('only') || '').split(',').map((t) => t.trim()).filter(Boolean);
+const BASE_ARG = argValue('base');
+
 const PORT = 3123;
-const BASE = `http://localhost:${PORT}`;
+const BASE = BASE_ARG ? BASE_ARG.replace(/\/$/, '') : `http://localhost:${PORT}`;
+
+/** @param {string} r */
+const picked = (r) => !ONLY.length || ONLY.some((t) => r === t || (t !== '/' && r.startsWith(t.replace(/\/$/, '') + '/')));
+const visiting = routes.filter(picked);
 
 async function waitForServer(url, timeoutMs = 120000) {
     const deadline = Date.now() + timeoutMs;
@@ -59,10 +70,14 @@ async function waitForServer(url, timeoutMs = 120000) {
 }
 
 async function main() {
-    const next = spawn('npx', ['next', 'dev', '-p', String(PORT)], {
+    if (!visiting.length) {
+        console.log(`✗ No documented route matches --only=${ONLY.join(',')}.`);
+        process.exit(1);
+    }
+    const next = BASE_ARG ? null : spawn('npx', ['next', 'dev', '-p', String(PORT)], {
         cwd: docsRoot, stdio: 'ignore', detached: true
     });
-    const stopNext = () => { try { process.kill(-next.pid); } catch { /* already gone */ } };
+    const stopNext = () => { if (next) try { process.kill(-next.pid); } catch { /* already gone */ } };
 
     const browser = await chromium.launch();
     /** @type {Map<string, Set<string>>} message -> routes it appeared on */
@@ -83,14 +98,14 @@ async function main() {
             seen.get(t).add(route);
         });
 
-        for (route of routes) {
+        for (route of visiting) {
             await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
             await page.waitForTimeout(400);
             console.log(`  visited ${route}`);
         }
 
         // The same routes, each example built from its JSON spec.
-        for (const plain of routes) {
+        for (const plain of visiting) {
             route = asJson(plain);
             await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
             await page.waitForTimeout(400);
@@ -112,7 +127,7 @@ async function main() {
             }
             console.log(`  visited ${route}`);
         }
-        if (compiled === 0) jsonProblems.push('no example was built from JSON: `?spec=json` did nothing.');
+        if (compiled === 0 && !ONLY.length) jsonProblems.push('no example was built from JSON: `?spec=json` did nothing.');
     } finally {
         await browser.close();
         stopNext();
@@ -120,7 +135,7 @@ async function main() {
 
     console.log('');
     if (seen.size === 0 && jsonProblems.length === 0) {
-        console.log(`✓ PASS — no [elicit] warnings across ${routes.length} documented routes, ` +
+        console.log(`✓ PASS — no [elicit] warnings across ${visiting.length} documented routes, ` +
             `and ${compiled} examples build from their JSON spec`);
         process.exit(0);
     }

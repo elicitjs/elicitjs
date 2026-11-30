@@ -46,6 +46,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run check:bundle` | Gate: the built bundle still carries its `[elicit]` diagnostics and ships in the tarball |
 | `npm run verify:browser` | Regression gate: real Chromium driving gestures over the docs |
 | `npm run check:warnings` | Regression gate: zero `[elicit]` warnings on every docs route |
+| `npm run check:changed` | Run only the checks that cover what changed since `main` (see below) |
 
 Library-only scripts (`gen:types`, `verify:touch`, …) run in the package:
 `npm run gen:types -w elicitjs`.
@@ -57,7 +58,7 @@ regression surface.** Every example on every docs page is a real spec, so an
 example that stops behaving is a library bug, and both browser gates read the docs
 rather than fixtures.
 
-Run all six before any structural change:
+Run all of them before committing a structural change:
 
 ```bash
 npm run typecheck && npm run check:exports && npm test && \
@@ -65,7 +66,38 @@ npm run build:lib && npm run check:bundle && \
 npm run check:warnings && npm run verify:browser
 ```
 
-`verify:browser` boots a throwaway Next dev server and drives real pointer events,
+The full browser gate takes about ten minutes. For everyday changes, run only what
+covers the change:
+
+```bash
+npm run check:changed              # plan from the diff against main, then run it
+npm run check:changed -- --dry     # print the plan only
+```
+
+It reads every file changed since the branch left `main` (commits, edits, new files):
+
+| What changed | What runs |
+|---|---|
+| a mark, e.g. `src/plot/bar.js` | typecheck, `check:exports`, the unit tests that import it, both browser gates on `/marks/bar` |
+| `src/edit/`, `src/elements/`, `src/ui/`, … | the same, on the docs routes for that area (`/editing`, `/ui`, …) |
+| the engine core (`src/core/`, `src/index.js`, `vocabulary.js`, `mark.js`) | the full chain |
+| a docs page (`apps/docs/app/marks/bar/…`) | both browser gates on that route |
+| the docs shell (`components/`, `lib/`, styles, config) | `check:warnings` everywhere and the route sweep |
+| prose (`*.md`), workflows, anything else | nothing |
+
+The browser gates share one docs server: your `npm run dev` if it is running in
+`apps/docs`, otherwise one started for the run.
+
+Both gates also run by hand on a part of the docs:
+
+```bash
+npm run verify:browser -- --list                  # every section and the routes it opens
+npm run verify:browser -- --only=/marks/face,legend   # by route (and routes under it) or title word
+npm run check:warnings -- --only=/editing
+npm run verify:browser -- --base=http://localhost:3000   # use your running dev server
+```
+
+`verify:browser` drives real pointer events,
 so it is the only thing that proves out the driver and session state machines.
 It is also mildly flaky through no fault of the library — Next compiles routes on
 demand, and a prefetch that races a compile can 404 or time out. **A single red run
