@@ -32,3 +32,15 @@ jobs:
       # A broken example or route fails the static export, so a docs change that
       # would not ship fails here, before it reaches main.
       - run: npm run build:site
+
+  mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Without Chromium the card test skips; it runs locally.
+      - run: npm run test:mcp

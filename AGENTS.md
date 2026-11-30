@@ -6,7 +6,10 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   `packages/elicitjs/AGENTS.md` and `.claude/rules/`, scoped by path.
 - `apps/docs` — the documentation site (Next.js) and the library's regression surface. Follow
   `apps/docs/STYLE.md` for any docs prose.
-- Later: `packages/mcp`.
+- `packages/mcp` — `elicitjs-mcp`, the MCP server (private, not published). It depends on the
+  library as the `elicitjs` workspace package and reads `apps/docs` to build its docs index.
+  `packages/mcp/README.md` covers its tools, setup and tests; `PROPOSAL.md` there is the agent
+  interface proposal.
 
 ## Commands
 
@@ -25,7 +28,9 @@ npm run check:warnings && npm run verify:browser
   `--base=http://localhost:3000` to use a running dev server.
 - `npm run dev` — docs dev server on port 3000.
 - `npm run build:site` — the static export, `apps/docs/out/`.
-- Anything not wrapped at the root runs with `-w elicitjs` or `-w elicitjs-docs`.
+- `npm run test:mcp` — the MCP's tests. `npm run build:mcp` rebuilds its docs index and `show`
+  card; run it after a docs or library change the MCP should see.
+- Anything not wrapped at the root runs with `-w elicitjs`, `-w elicitjs-docs` or `-w elicitjs-mcp`.
 
 ## Deploying the docs
 

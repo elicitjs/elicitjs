@@ -1,7 +1,7 @@
 {
   "name": "elicitjs-monorepo",
   "private": true,
-  "description": "ElicitJS monorepo: the library, its documentation site, and (later) the MCP server.",
+  "description": "ElicitJS monorepo: the library, its documentation site and the MCP server.",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -13,8 +13,10 @@
     "dev": "npm run dev -w elicitjs-docs",
     "build:lib": "npm run build:lib -w elicitjs",
     "build:site": "npm run build:site -w elicitjs-docs",
+    "build:mcp": "npm run build -w elicitjs-mcp",
     "typecheck": "npm run typecheck -w elicitjs",
     "test": "npm test -w elicitjs",
+    "test:mcp": "npm test -w elicitjs-mcp",
     "check:exports": "npm run check:exports -w elicitjs",
     "check:bundle": "npm run check:bundle -w elicitjs",
     "check:warnings": "npm run check:warnings -w elicitjs",

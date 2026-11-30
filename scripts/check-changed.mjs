@@ -16,6 +16,7 @@
 //   docs page        check:warnings and verify:browser on that page's route.
 //   docs shell       (components, lib, styles, config) check:warnings everywhere and the
 //                    route sweep of verify:browser.
+//   MCP code         (packages/mcp, but not its *.md) its unit tests.
 //   anything else    nothing.
 //
 // The browser gates share one docs server: yours, if `npm run dev` is running in
@@ -29,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const libDir = path.join(root, 'packages/elicitjs');
 const docsDir = path.join(root, 'apps/docs');
+const mcpDir = path.join(root, 'packages/mcp');
 const { routes } = await import(path.join(libDir, 'scripts/docs-routes.mjs'));
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
@@ -51,6 +53,7 @@ const LIB = 'packages/elicitjs/';
 const libSrc = changed.filter((f) => f.startsWith(LIB + 'src/')).map((f) => f.slice(LIB.length));
 const libTests = changed.filter((f) => f.startsWith(LIB + 'test/')).map((f) => f.slice(LIB.length));
 const docsFiles = changed.filter((f) => f.startsWith('apps/docs/'));
+const mcpFiles = changed.filter((f) => f.startsWith('packages/mcp/') && !f.endsWith('.md'));
 const gateScripts = changed.filter((f) => /^packages\/elicitjs\/scripts\/(verify-browser|check-warnings|docs-routes)\.mjs$/.test(f));
 
 // ---- Which docs routes show the change -----------------------------------------
@@ -125,6 +128,7 @@ if (FULL) {
         lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'check:bundle');
     }
 }
+if (mcpFiles.length) steps.push({ why: 'MCP changed: its unit tests', cmd: ['npm', 'test'], cwd: mcpDir });
 const only = [...pickRoutes].sort();
 if (everyRoute) {
     const why = FULL ? 'full chain' : 'engine core changed: every route';
@@ -143,13 +147,13 @@ if (everyRoute) {
 }
 
 console.log(`${FILES ? 'Given' : `Changed since ${SINCE} (${base.slice(0, 8)}):`} ${changed.length} file(s)` +
-    ` — library source ${libSrc.length}, library tests ${libTests.length}, docs ${docsFiles.length}`);
+    ` — library source ${libSrc.length}, library tests ${libTests.length}, docs ${docsFiles.length}, MCP ${mcpFiles.length}`);
 if (gateScripts.length) {
     console.log(`\nNote: ${gateScripts.map((f) => path.basename(f)).join(', ')} changed. Run the part you changed,` +
         ` e.g. node scripts/verify-browser.mjs --only=<title or route> (see --list).`);
 }
 if (!steps.length) {
-    console.log('\n✓ Nothing to check: no library or docs code changed.');
+    console.log('\n✓ Nothing to check: no library, docs or MCP code changed.');
     process.exit(0);
 }
 console.log('\nPlan:');

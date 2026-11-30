@@ -204,4 +204,4 @@ release).
 *Written 2026-11-28.* How an agent in a chat host shows an ElicitJS chart, reads the
 answer and edits the live chart: the MCP Apps findings, the use cases, what the library
 needs (actor on changes, `ds.apply`, an actor-aware lock) and a roadmap. It lives in
-`../elicitjs-mcp/PROPOSAL.md`.
+`packages/mcp/PROPOSAL.md`.
