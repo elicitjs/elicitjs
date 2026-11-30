@@ -1,24 +1,29 @@
-// skill.js — the skills in skills/<name>/SKILL.md, read whole or one section at a time.
+// skill.js — the elicit skill: skills/elicit/SKILL.md and its reference files.
 //
-// One file per skill is the only copy. The server serves it three ways: the
-// `elicit_skill` tool, the `elicitjs://skill/<name>` resource and a prompt.
+// The folder is the only copy. The server serves it through the MCP Skills
+// extension (skill://elicitjs/elicit/…), and through `elicitjs_docs` for hosts without
+// it: `elicitjs_docs("guide")` is SKILL.md, `elicitjs_docs("steps")` is references/steps.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+export const SKILLS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+export const SKILL_URI = 'skill://elicitjs/elicit/SKILL.md';
 
-/** Skill name -> its markdown, without the front matter. */
-export function loadSkills() {
-    const out = {};
-    for (const name of fs.readdirSync(DIR)) {
-        const f = path.join(DIR, name, 'SKILL.md');
-        if (fs.existsSync(f)) out[name] = fs.readFileSync(f, 'utf8').replace(/^---\n[\s\S]*?\n---\n+/, '');
+const read = (...p) => fs.readFileSync(path.join(SKILLS_DIR, 'elicit', ...p), 'utf8');
+
+/** SKILL.md without its front matter, and each reference by name. */
+export function loadSkill() {
+    const body = read('SKILL.md').replace(/^---\n[\s\S]*?\n---\n+/, '');
+    const dir = path.join(SKILLS_DIR, 'elicit', 'references');
+    const references = {};
+    for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+        if (f.endsWith('.md')) references[f.slice(0, -3)] = read('references', f);
     }
-    return out;
+    return { body, references };
 }
 
-/** The `##` headings of a skill. */
+/** The `##` headings of a markdown text. */
 export function headings(text) {
     return [...text.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1].trim());
 }

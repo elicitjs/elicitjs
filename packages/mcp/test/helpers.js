@@ -1,10 +1,9 @@
 // helpers.js — a real MCP client connected to the server in memory.
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { createServer } from '../src/server.js';
 
-export async function connect({ local = true } = {}) {
-    const server = createServer({ local });
+export async function connect({ local = true, mode = 'all' } = {}) {
+    const server = createServer({ local, mode });
     const client = new Client({ name: 'test', version: '0.0.0' });
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(a), client.connect(b)]);

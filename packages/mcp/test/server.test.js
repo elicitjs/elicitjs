@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import * as A from 'elicitjs/authoring';
+import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { connect, call, SHARES } from './helpers.js';
-import { loadSkills, section } from '../src/skill.js';
+import { loadSkill, section, SKILL_URI } from '../src/skill.js';
+import { instructions } from '../src/server.js';
+import { WIDGET_PURPOSE } from '../src/recipes.js';
 
 describe('the local server', () => {
     let client;
@@ -8,62 +12,95 @@ describe('the local server', () => {
 
     it('lists exactly these tools', async () => {
         const { tools } = await client.listTools();
-        expect(tools.map((t) => t.name).sort()).toEqual([
-            'elicit_export_html', 'elicit_keywords', 'elicit_read_doc', 'elicit_render',
-            'elicit_search_docs', 'elicit_simulate', 'elicit_skill', 'elicit_validate', 'show',
-        ]);
+        expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'check_spec', 'elicitjs_docs', 'export_html']);
+        expect(tools.find((t) => t.name === 'check_spec').inputSchema.properties.code).toBeTruthy();
     });
 
-    it('spells the spec out once, on elicit_validate', async () => {
-        const { tools } = await client.listTools();
-        const desc = (n) => tools.find((t) => t.name === n).inputSchema.properties.spec.description;
-        expect(desc('elicit_validate')).toMatch(/compile\(\)/);
-        expect(desc('elicit_render')).toBe('A JSON spec, as on elicit_validate.');
-        expect(tools.find((t) => t.name === 'elicit_validate').inputSchema.properties.code).toBeTruthy();
+    it('lists every widget in the instructions, with its options', () => {
+        const text = instructions('all');
+        for (const [name, opts] of Object.entries(A.WIDGET_OPTIONS)) {
+            const line = text.split('\n').find((l) => l.startsWith(`- ${name}: `));
+            expect(line, name).toBeTruthy();
+            for (const o of opts.filter((x) => x !== 'stage')) expect(line, `${name}.${o}`).toMatch(new RegExp(`\\b${o}\\b`));
+        }
+        expect(text).toMatch(/- slider: one number.*\{ domain: \[number, number\]/);
+        expect(text).toContain(SKILL_URI);
+        for (const name of Object.keys(A.WIDGET_OPTIONS)) expect(WIDGET_PURPOSE[name], `a purpose for ${name} in src/recipes.js`).toBeTruthy();
     });
 
-    it('serves the skill as a tool, a resource and a prompt, with the same text', async () => {
-        const skill = loadSkills().elicit;
-        const { text } = await call(client, 'elicit_skill');
-        expect(text).toBe(skill);
-        const res = await client.readResource({ uri: 'elicitjs://skill/elicit' });
-        expect(res.contents[0].text).toBe(skill);
+    it('serves the skill through the Skills extension, verified', async () => {
+        const skills = new SkillsClient(client);
+        expect(skills.supported).toBe(true);
+        const { skills: list } = await skills.list();
+        expect(list.map((s) => s.uri)).toEqual([SKILL_URI]);
+        expect(list[0].frontmatter.name).toBe('elicit');
+        expect(list[0].resources.map((r) => r.uri)).toContain('skill://elicitjs/elicit/references/steps.md');
+        const file = await skills.read(list[0]);
+        expect(file.verified).toBe(true);
+        expect(file.body.trim()).toBe(loadSkill().body.trim());
+        const ref = await skills.read(list[0], 'references/steps.md');
+        expect(ref.verified).toBe(true);
+    });
+
+    it('serves the same skill through lookup and the prompt', async () => {
+        const { body, references } = loadSkill();
+        expect((await call(client, 'elicitjs_docs', { q: 'guide' })).text).toBe(body);
+        expect((await call(client, 'elicitjs_docs', { q: 'steps' })).text).toBe(references.steps);
         const prompt = await client.getPrompt({ name: 'author_elicit_chart', arguments: { goal: 'a forecast' } });
-        expect(prompt.messages[0].content.resource.text).toBe(skill);
+        expect(prompt.messages[0].content.resource.text).toBe(body);
         expect(prompt.messages[1].content.text).toMatch(/a forecast/);
     });
 
-    it('returns one section of the skill, and lists the headings for an unknown one', async () => {
-        const { text } = await call(client, 'elicit_skill', { section: 'widgets' });
-        expect(text.startsWith('## Widgets')).toBe(true);
-        expect(text).not.toMatch(/## Code/);
-        const miss = await call(client, 'elicit_skill', { section: 'nope' });
-        expect(miss.result.isError).toBe(true);
-        expect(miss.text).toMatch(/Sections: .*Widgets/);
-    });
+    it('names only examples that exist and that show can draw as they stand', async () => {
+        const { getCorpus } = await import('../src/docs.js');
+        const { body, references } = loadSkill();
+        const ids = [...[body, ...Object.values(references)].join('\n').matchAll(/`(example:[^`]+)`/g)].map((m) => m[1]);
+        expect(ids.length).toBeGreaterThan(10);
+        for (const id of ids) {
+            const ex = getCorpus().examples.get(id);
+            expect(ex, id).toBeTruthy();
+            expect(ex.json, `${id} has a JSON form`).toBeTruthy();
+            expect(JSON.stringify(ex.json), `${id} needs no named function`).not.toMatch(/"fn"/);
+            const { result, text } = await call(client, 'ask_with_visual', { spec: ex.json });
+            expect(result.isError, `${id}: ${text}`).toBeFalsy();
+        }
+    }, 60000);
 
     it('matches a section by prefix or by its words', () => {
-        const skill = loadSkills().elicit;
-        expect(section(skill, 'expressions')).toMatch(/^## Expressions and functions/);
-        expect(section(skill, 'functions expressions')).toMatch(/^## Expressions and functions/);
+        const { body } = loadSkill();
+        expect(section(body, 'model')).toMatch(/^## The model/);
+        expect(section(body, 'the model')).toMatch(/^## The model/);
+        expect(section(body, 'spec json')).toMatch(/^## A JSON spec/);
+        expect(section(body, 'what it can draw')).toMatch(/A diagram, mind map/);
     });
 
-    it('asks for a spec when a spec tool gets none', async () => {
-        const { result, text } = await call(client, 'elicit_validate', {});
+    it('asks for a spec when check gets none', async () => {
+        const { result, text } = await call(client, 'check_spec', {});
         expect(result.isError).toBe(true);
         expect(text).toMatch(/Pass the chart as `spec`/);
     });
 
     it('refuses spec and code together', async () => {
-        const { result, text } = await call(client, 'elicit_validate', { spec: SHARES, code: 'mount(1)' });
+        const { result, text } = await call(client, 'check_spec', { spec: SHARES, code: 'mount(1)' });
         expect(result.isError).toBe(true);
-        expect(text).toMatch(/not both/);
+        expect(text).toMatch(/Pass one of `spec`, `specId`/);
     });
 
     it('lists the docs pages as resources', async () => {
         const { resources } = await client.listResources();
-        expect(resources.some((r) => r.uri === 'elicitjs://skill/elicit')).toBe(true);
         expect(resources.filter((r) => r.uri.startsWith('elicitjs://docs/')).length).toBeGreaterThan(20);
+    });
+});
+
+describe('the design prompt', () => {
+    it('hands over the guide and the design steps, and leaves check_spec out in chat', async () => {
+        for (const [mode, review] of [['all', true], ['chat', false]]) {
+            const client = await connect({ mode });
+            const { messages } = await client.getPrompt({ name: 'design_elicitation', arguments: { goal: 'a glyph of my week' } });
+            expect(messages[1].content.resource.text).toBe(loadSkill().references.design);
+            expect(messages[2].content.text).toMatch(/a glyph of my week/);
+            expect(/check_spec/.test(messages[2].content.text)).toBe(review);
+        }
     });
 });
 
@@ -73,7 +110,7 @@ describe('a server that is not local', () => {
 
     it('has no code input and no tool that writes a file', async () => {
         const { tools } = await client.listTools();
-        expect(tools.map((t) => t.name)).not.toContain('elicit_export_html');
+        expect(tools.map((t) => t.name)).not.toContain('export_html');
         for (const t of tools) {
             expect(t.inputSchema.properties?.code).toBeUndefined();
             expect(t.inputSchema.properties?.file).toBeUndefined();
@@ -81,13 +118,65 @@ describe('a server that is not local', () => {
     });
 
     it('ignores code, so a call with only code asks for a spec', async () => {
-        const { result, text } = await call(client, 'elicit_validate', { code: 'mount(document.body)' });
+        const { result, text } = await call(client, 'check_spec', { code: 'mount(document.body)' });
         expect(result.isError).toBe(true);
-        expect(text).toMatch(/Pass the chart as `spec` \(JSON\)\.$/);
+        expect(text).toMatch(/Pass the chart as `spec` \(JSON\), or `specId`/);
     });
 
-    it('still validates a JSON spec', async () => {
-        const { text } = await call(client, 'elicit_validate', { spec: SHARES });
+    it('still checks a JSON spec', async () => {
+        const { text } = await call(client, 'check_spec', { spec: SHARES });
         expect(text.startsWith('Nothing to fix')).toBe(true);
+    });
+});
+
+describe('the modes', () => {
+    it('chat: ask_with_visual and elicitjs_docs, named elicitjs, with no check_spec', async () => {
+        const client = await connect({ mode: 'chat' });
+        expect(client.getServerVersion().name).toBe('elicitjs');
+        const { tools } = await client.listTools();
+        expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'elicitjs_docs']);
+        expect(instructions('chat')).not.toMatch(/check_spec/);
+        const prompt = await client.getPrompt({ name: 'author_elicit_chart', arguments: { goal: 'a diagram' } });
+        expect(prompt.messages[1].content.text).toMatch(/using ask_with_visual: a diagram/);
+        expect(prompt.messages[1].content.text).not.toMatch(/check_spec/);
+    });
+
+    it('build: elicitjs_docs, check_spec and export_html, named elicitjs-build, pointing to the build guide', async () => {
+        const client = await connect({ mode: 'build' });
+        expect(client.getServerVersion().name).toBe('elicitjs-build');
+        const { tools } = await client.listTools();
+        expect(tools.map((t) => t.name).sort()).toEqual(['check_spec', 'elicitjs_docs', 'export_html']);
+        const text = instructions('build');
+        expect(text).toMatch(/elicitjs_docs "build"/);
+        expect(text).not.toMatch(/ask_with_visual/);
+        expect((await call(client, 'elicitjs_docs', { q: 'build' })).text).toBe(loadSkill().references.build);
+        const design = await client.getPrompt({ name: 'design_elicitation', arguments: { goal: 'a glyph' } });
+        expect(design.messages[2].content.text).not.toMatch(/ask_with_visual/);
+    });
+
+    it('refuses an unknown mode', async () => {
+        const { createServer } = await import('../src/server.js');
+        expect(() => createServer({ mode: 'nope' })).toThrow(/Modes: chat, build, all/);
+    });
+});
+
+// What every turn carries. Raise a limit only on purpose: each token here is paid on every turn.
+describe('the token budget', () => {
+    const tokens = (s) => Math.ceil(s.length / 3.6);
+
+    it('keeps the tool definitions and instructions small', async () => {
+        const all = await (await connect()).listTools();
+        const chat = await (await connect({ mode: 'chat' })).listTools();
+        const build = await (await connect({ mode: 'build' })).listTools();
+        expect(tokens(JSON.stringify(all.tools))).toBeLessThan(1650);
+        expect(tokens(JSON.stringify(chat.tools))).toBeLessThan(650);
+        expect(tokens(JSON.stringify(build.tools))).toBeLessThan(1200);
+        for (const mode of ['chat', 'build', 'all']) expect(tokens(instructions(mode)), mode).toBeLessThan(750);
+    });
+
+    it('keeps the guide and every reference short', () => {
+        const { body, references } = loadSkill();
+        expect(tokens(body)).toBeLessThan(1800);
+        for (const [name, text] of Object.entries(references)) expect(tokens(text), name).toBeLessThan(700);
     });
 });

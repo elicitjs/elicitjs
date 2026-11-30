@@ -1,8 +1,10 @@
 // html.js — a standalone page that mounts a spec, for a person to open and use.
 //
 // The page embeds the `elicitjs` dependency and d3, bundled by esbuild:
-// self-contained and offline, ~0.65 MB. It never loads the library from a CDN,
-// so it runs the same code the tools validated.
+// self-contained and offline, ~0.65 MB. Or it loads them from elicitjs.js beside
+// it, a classic script that sets window.elicitjs, so the page itself stays small
+// enough to edit. It never loads the library from a CDN, so it runs the same code
+// the tools validated.
 //
 // The page builds the same scope as the headless runtime (scope.js is inlined
 // as source), so code that validates here runs there unchanged.
@@ -16,7 +18,7 @@ import { specCode } from './runtime.js';
 
 const require = createRequire(import.meta.url);
 
-let bundleCache = { key: null, code: null };
+const bundleCache = { esm: { key: null, code: null }, iife: { key: null, code: null } };
 
 function newestMtime(dir) {
     let max = 0;
@@ -28,11 +30,18 @@ function newestMtime(dir) {
     return max;
 }
 
-/** One ESM bundle exporting the whole library plus `d3`. Rebuilt when the library's src/ changes. */
-export async function libraryBundle() {
+/**
+ * The whole library plus `d3` in one minified bundle. `esm` exports them; `iife`
+ * is a classic script that sets `window.elicitjs`, which a page opened from disk
+ * can load with <script src> (browsers refuse ES modules from file://).
+ * Rebuilt when the library's src/ changes.
+ * @param {'esm' | 'iife'} [format]
+ */
+export async function libraryBundle(format = 'esm') {
     const entry = require.resolve('elicitjs');
     const key = newestMtime(path.join(LIB_DIR, 'src'));
-    if (bundleCache.key === key) return bundleCache.code;
+    const cache = bundleCache[format];
+    if (cache.key === key) return cache.code;
     const result = await build({
         stdin: {
             contents: `export * from ${JSON.stringify(entry)};\nexport * as d3 from 'd3';\n`,
@@ -40,7 +49,8 @@ export async function libraryBundle() {
             loader: 'js',
         },
         bundle: true,
-        format: 'esm',
+        format,
+        ...(format === 'iife' ? { globalName: 'elicitjs' } : {}),
         platform: 'browser',
         target: 'es2020',
         minify: true,
@@ -48,8 +58,8 @@ export async function libraryBundle() {
         logLevel: 'silent',
         nodePaths: [path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'node_modules')],
     });
-    bundleCache = { key, code: result.outputFiles[0].text };
-    return bundleCache.code;
+    bundleCache[format] = { key, code: result.outputFiles[0].text };
+    return bundleCache[format].code;
 }
 
 /** Text placed inside a <script type="text/plain"> must not close the tag early. */
@@ -58,14 +68,19 @@ const htmlEscape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 
 /**
  * @param {{ spec?: any, code?: string }} input  a JSON spec, or code in the docs-example dialect
- * @param {{ title?: string, panel?: boolean, extras?: Record<string, any> }} opts
+ * @param {{ title?: string, panel?: boolean, extras?: Record<string, any>, librarySrc?: string }} opts
+ *   `librarySrc`: load the library from this script file (see libraryBundle('iife')) instead of embedding it.
  */
 export async function buildPage(input, opts = {}) {
-    const { title = 'ElicitJS chart', panel = true, extras = {} } = opts;
+    const { title = 'ElicitJS chart', panel = true, extras = {}, librarySrc = null } = opts;
     const code = input.spec != null ? specCode(input.spec) : input.code;
-    const lib = await libraryBundle();
+    const lib = librarySrc ? null : await libraryBundle();
 
-    const loader = `const src = document.getElementById('elicit-lib').textContent;
+    const loader = librarySrc
+        ? `const E = window.elicitjs;
+    if (!E) throw new Error('${librarySrc} did not load: keep it next to this page.');
+    const d3 = E.d3;`
+        : `const src = document.getElementById('elicit-lib').textContent;
     const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     const E = await import(url);
     const d3 = E.d3;`;
@@ -107,7 +122,7 @@ export async function buildPage(input, opts = {}) {
   </aside>` : ''}
   <div id="error"></div>
 </main>
-${lib ? `<script type="text/plain" id="elicit-lib">${scriptSafe(lib)}</script>` : ''}
+${lib ? `<script type="text/plain" id="elicit-lib">${scriptSafe(lib)}</script>` : ''}${librarySrc ? `<script src="${htmlEscape(librarySrc)}"></script>` : ''}
 <script type="text/plain" id="spec-src">${scriptSafe(code)}</script>
 <script type="application/json" id="extras">${scriptSafe(JSON.stringify(extras))}</script>
 <script type="module">

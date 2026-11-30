@@ -1,10 +1,10 @@
-// main.js — the `show` card: draws the chart live and tells the model what the person did.
+// main.js — the `ask_with_visual` card: draws the chart live and tells the model what the person did.
 //
 // The spec comes from the tool call. The server checks it first; a spec with
 // something to fix comes back as an error, and the card waits for the next call.
 import { App, PostMessageTransport, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import { Elicit, compile } from 'elicitjs';
-import { readback } from './readback.js';
+import { readback, keyFields } from './readback.js';
 
 const root = document.getElementById('chart');
 const status = document.getElementById('status');
@@ -38,6 +38,7 @@ function report() {
         const params = readback({
             start,
             now: clone(chart.getData()),
+            keys: keyFields(chart.getSchema()),
             stage: spec.stageLabels || spec.stages ? chart.getStage() : undefined,
             stageLabel: chart.getStageLabel(),
             title: spec.title,
@@ -80,7 +81,7 @@ app.ontoolinput = (params) => {
     setTimeout(async () => {
         if (resultSeen || !input) return;
         try {
-            onResult(await app.callServerTool({ name: 'show', arguments: input }));
+            onResult(await app.callServerTool({ name: 'ask_with_visual', arguments: input }));
         } catch { /* keep waiting for the host */ }
     }, 4000);
 };
@@ -91,7 +92,9 @@ function onResult(result) {
         say('The assistant is revising this chart.');
         return;
     }
-    const spec = (result.structuredContent && result.structuredContent.spec) || (input && input.spec);
+    const spec = (result._meta && result._meta['elicitjs/spec'])
+        || (result.structuredContent && result.structuredContent.spec)
+        || (input && input.spec);
     if (spec) draw(spec);
 }
 app.ontoolresult = onResult;

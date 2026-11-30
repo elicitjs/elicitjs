@@ -1,4 +1,4 @@
-// card.test.js — the `show` card in Chromium, under a host built on ext-apps' AppBridge.
+// card.test.js — the `ask_with_visual` card in Chromium, under a host built on ext-apps' AppBridge.
 // Skips when Playwright's Chromium is not installed.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,7 +56,7 @@ describe('the show card', () => {
     afterAll(async () => { await closeBrowser(); });
 
     async function open(spec, { withResult = true } = {}) {
-        const { result } = await call(client, 'show', { spec });
+        const { result } = await call(client, 'ask_with_visual', { spec });
         const page = await (await browser.newContext()).newPage();
         const html = withResult ? await hostPage({ spec }, result) : await hostPage({ spec }, null, result);
         await page.setContent(html, { waitUntil: 'load' });
@@ -97,11 +97,25 @@ describe('the show card', () => {
         await page.context().close();
     });
 
+    it('draws a patched spec, which only the result carries', async (ctx) => {
+        if (!browser) ctx.skip();
+        const first = await call(client, 'ask_with_visual', { spec: SHARES });
+        const input = { specId: first.result.structuredContent.specId, patch: [{ op: 'replace', path: '/width', value: 500 }] };
+        const { result } = await call(client, 'ask_with_visual', input);
+        const page = await (await browser.newContext()).newPage();
+        await page.setContent(await hostPage(input, result), { waitUntil: 'load' });
+        await page.waitForFunction(() => window.__sent === true, null, { timeout: 15000 });
+        const frame = page.frames().find((f) => f !== page.mainFrame());
+        await frame.waitForSelector('#chart svg');
+        expect(Number(await frame.getAttribute('#chart svg', 'width'))).toBe(500);
+        await page.context().close();
+    });
+
     it('asks the server itself when the host sends no result', async (ctx) => {
         if (!browser) ctx.skip();
         const { page, frame } = await open(SHARES, { withResult: false });
         await frame.waitForSelector('#chart svg', { timeout: 10000 });
-        expect(await page.evaluate(() => window.__called)).toBe('show');
+        expect(await page.evaluate(() => window.__called)).toBe('ask_with_visual');
         await page.context().close();
     });
 

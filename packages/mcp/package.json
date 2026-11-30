@@ -22,8 +22,9 @@
   "author": "Alireza Karduni",
   "license": "MIT",
   "dependencies": {
+    "@modelcontextprotocol/core": "^2.4.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "d3": "^7.9.0",
     "elicitjs": "file:../elicitjs",
     "esbuild": "^0.28.2",
@@ -41,6 +42,7 @@
     "README.md"
   ],
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^3.2.7"

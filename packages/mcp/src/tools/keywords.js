@@ -1,12 +1,11 @@
-// keywords.js — elicit_keywords: the grammar, listed or one keyword in full.
-import { z } from 'zod';
-import { getCatalog, resolveKeyword, extractType } from '../catalog.js';
+// keywords.js — the grammar for elicitjs_docs: a namespace listed, or one keyword in full.
+import { extractType, interfaceMembers } from '../catalog.js';
 import { examplesUsing } from '../docs.js';
 import { libVersion } from '../config.js';
-import { textResult, errorResult, wrap, readOnly, json } from './shared.js';
+import { compact } from './shared.js';
 
 /** An options interface with the interfaces it extends, up to a length budget. */
-function typeWithParents(dts, name, budget = 7000, seen = new Set()) {
+export function typeWithParents(dts, name, budget = 3000, seen = new Set()) {
     if (seen.has(name)) return [];
     seen.add(name);
     const text = extractType(dts, name);
@@ -16,7 +15,7 @@ function typeWithParents(dts, name, budget = 7000, seen = new Set()) {
     if (ext) {
         for (const parent of ext[1].split(',').map((s) => s.trim().replace(/<.*$/, '')).filter(Boolean)) {
             const used = out.join('\n').length;
-            if (used > budget) { out.push(`// (${parent} omitted for length; call elicit_keywords with name "${parent}")`); continue; }
+            if (used > budget) { out.push(`// (${parent} omitted for length; elicitjs_docs "${parent}")`); continue; }
             out.push(...typeWithParents(dts, parent, budget - used, seen));
         }
     }
@@ -42,7 +41,7 @@ function jsonLines(e) {
     return lines;
 }
 
-function listing(cat, namespace) {
+export function listing(cat, namespace) {
     const lines = [`ElicitJS ${libVersion() || ''}`.trim(), ''];
     for (const ns of cat.namespaces) {
         if (namespace && ns.name !== namespace) continue;
@@ -70,63 +69,34 @@ function listing(cat, namespace) {
     return lines.join('\n');
 }
 
-function detail(cat, e, examples) {
-    const lines = [`# ${e.keyword}  (${e.kind})`, '', '```ts', e.signature, '```'];
+/** An option's type as one short line. */
+const shortType = (t) => (t.length > 70 ? `${t.slice(0, 67)}…` : t);
+
+export function detail(cat, e, examples) {
+    const lines = [`# ${e.keyword}  (${e.kind})`, '', `\`${e.signature}\``];
     if (e.doc) lines.push('', e.doc);
     if (e.note) lines.push('', e.note);
-    if (e.group) lines.push('', `Group: ${e.groupNote || e.group}`);
     lines.push('', ...jsonLines(e));
-    lines.push('', `Own options: ${e.options.length ? e.options.join(', ') : '(none beyond the universal set)'}`);
-    if (e.universalOptions.length) lines.push(`Universal options: ${e.universalOptions.join(', ')}`);
-    if (e.styleShorthands) lines.push(`Style shorthands: ${e.styleShorthands.join(', ')}`);
-    if (e.docsUrl) lines.push(`Docs: ${e.docsUrl}  (elicit_read_doc id: ${e.docsPage.replace(/^\//, '')})`);
-    if (e.optionsType) {
-        const t = typeWithParents(cat.typesDts, e.optionsType);
-        if (t.length) lines.push('', '```ts', t.join('\n\n'), '```');
-    }
+    const members = e.optionsType ? interfaceMembers(cat.typesDts, e.optionsType) : {};
+    if (e.options.length) {
+        lines.push('', 'Options:');
+        for (const o of e.options) {
+            const m = members[o];
+            lines.push(`- ${o}${m ? `: ${shortType(m.type)}` : ''}${m && m.doc ? ` — ${m.doc}` : ''}`);
+        }
+    } else lines.push('', 'Options: none beyond the shared ones.');
+    if (e.universalOptions.length) lines.push(`Shared by every ${e.kind}: ${e.universalOptions.join(', ')}${e.optionsType ? ` (types: elicitjs_docs "${e.optionsType}")` : ''}.`);
+    if (e.styleShorthands) lines.push(`Style shorthands: ${e.styleShorthands.join(', ')}.`);
+    if (e.docsUrl) lines.push(`Docs: ${e.docsUrl} (elicitjs_docs id: ${e.docsPage.replace(/^\//, '')})`);
     if (examples > 0 && e.kind !== 'predicate') {
         const bare = ['plot', 'elements', 'constraints'].includes(e.namespace) || (e.namespace === 'edit' && !e.name.includes('.'));
         let found = examplesUsing(bare ? e.name : e.keyword, examples);
         if (!found.length && bare) found = examplesUsing(e.keyword, examples);
         for (const ex of found) {
             lines.push('', `Example ${ex.id}${ex.title ? ` — ${ex.title}` : ''}:`);
-            if (ex.json) lines.push('```json', json(ex.json), '```');
+            if (ex.json) lines.push('```json', compact(ex.json), '```');
             else lines.push('```js', ex.code.trim(), '```');
         }
     }
     return lines.join('\n');
-}
-
-export function registerKeywordTools(server) {
-    server.registerTool(
-        'elicit_keywords',
-        {
-            title: 'ElicitJS keywords',
-            description:
-                'The ElicitJS grammar. With no `name`: every keyword a spec can use, by namespace (plot = marks, elements, edit, constraints, guides, layout, looks, widgets, format, renderers), with each one\'s options and where it goes in a JSON spec. With `name`: one keyword in full, with its signature, doc comment, options, JSON form, options interface, docs page and the shortest docs examples. A name may be bare (`barY`, `clamp`, `line.draw`) or qualified (`plot.barY`, `edit.line.draw`). A name shared by several namespaces (`rule`, `custom`) returns each. A type name from types.d.ts (`ElicitSpec`, `ChannelSpec`, `Edit`, `FieldSchema`) returns that type.',
-            inputSchema: {
-                name: z.string().optional().describe('One keyword or type name. Omit to list.'),
-                namespace: z.string().optional().describe('With no name: only this namespace.'),
-                examples: z.number().int().min(0).max(5).default(2).describe('With a name: how many docs examples to include.'),
-            },
-            annotations: readOnly('ElicitJS keywords'),
-        },
-        wrap(async ({ name, namespace, examples }) => {
-            const cat = await getCatalog();
-            if (!name) {
-                if (namespace && !cat.namespaces.some((n) => n.name === namespace)) {
-                    return errorResult(`No namespace "${namespace}". Namespaces: ${cat.namespaces.map((n) => n.name).join(', ')}.`);
-                }
-                return textResult(listing(cat, namespace));
-            }
-            const matches = resolveKeyword(cat, name);
-            if (!matches.length) {
-                const type = typeWithParents(cat.typesDts, name.trim());
-                if (type.length) return textResult(`// types.d.ts\n${type.join('\n\n')}`);
-                const near = cat.entries.filter((e) => e.keyword.toLowerCase().includes(name.toLowerCase())).slice(0, 10).map((e) => e.keyword);
-                return errorResult(`No keyword or type named "${name}".${near.length ? ` Close: ${near.join(', ')}.` : ' Call elicit_keywords with no name to list them.'}`);
-            }
-            return textResult(matches.map((e) => detail(cat, e, examples)).join('\n\n---\n\n'));
-        }),
-    );
 }

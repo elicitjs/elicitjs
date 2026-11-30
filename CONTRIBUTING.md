@@ -49,7 +49,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run check:warnings` | Regression gate: zero `[elicit]` warnings on every docs route |
 | `npm run check:changed` | Run only the checks that cover what changed since `main` (see below) |
 | `npm run test:mcp` | The MCP server's tests |
-| `npm run build:mcp` | Rebuild the MCP's `show` card and its docs index (see [The MCP server](#the-mcp-server)) |
+| `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index (see [The MCP server](#the-mcp-server)) |
 
 Library-only scripts (`gen:types`, `verify:touch`, …) run in the package:
 `npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
@@ -114,8 +114,8 @@ this codebase is expected to preserve. Read them, `packages/elicitjs/ARCHITECTUR
 
 ## The MCP server
 
-`packages/mcp` is `elicitjs-mcp`, an MCP server that lets an assistant write, check, render,
-simulate and show ElicitJS charts. Its [README](packages/mcp/README.md) lists the tools and
+`packages/mcp` is `elicitjs-mcp`, an MCP server that lets an assistant show ElicitJS charts to a person,
+look up the grammar and docs, and check, answer and render a spec. Its [README](packages/mcp/README.md) lists the tools and
 how to connect a client; `packages/mcp/PROPOSAL.md` is the proposal for agent interfaces.
 
 It depends on the library as the `elicitjs` workspace package, so it runs your working tree.
@@ -123,13 +123,21 @@ Two of its files are built from the rest of the repo and committed:
 
 - `assets/docs-index.json` (and `assets/vancouver.js`), read from `apps/docs`: every page,
   every example and its JSON form, and the library's README, ARCHITECTURE and MARK_CONTRACTS.
-- `assets/view.html`, the `show` card, which bundles the library.
+- `assets/view.html`, the `ask_with_visual` card, which bundles the library.
 
 `npm run build:mcp` rebuilds both. Run it when a docs or library change should reach the
 server; `npm run test:mcp` fails locally when the index is older than the docs, or when a
 docs example no longer runs headlessly. The card test runs only when Playwright's Chromium
 is installed (`npx playwright install chromium`). CI runs `test:mcp` without Chromium and
 without the index age check, which compares file times.
+
+The server runs in one of three modes, `chat`, `build` or `all` (`ELICITJS_MCP_MODE`); each has its own tools,
+instructions and server name, and `test/server.test.js` holds each to its token budget.
+The server instructions list the widgets with their options, read at start-up from the
+library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, so a widget change needs no rebuild.
+The guide is the `elicit` skill in `packages/mcp/skills/elicit/`, served through the MCP Skills
+extension and through the `elicitjs_docs` tool. `test/server.test.js` fails when the tool definitions,
+the instructions or a skill file grow past a set size: every token there is paid on every turn.
 
 ## Publishing the library
 
