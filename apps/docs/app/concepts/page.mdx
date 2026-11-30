@@ -1,0 +1,178 @@
+import { DocShell } from "../../components/DocShell";
+import { ApiReference } from "../../components/ApiReference";
+import { Section } from "../../components/Section";
+import { Example } from "../../components/Example";
+import { Lead } from "../../components/Lead";
+import { api } from "./api";
+
+import twoMarksOneDataset from "./_examples/two-marks-one-dataset.example.txt";
+import schemaOwnsTheDomain from "./_examples/schema-owns-the-domain.example.txt";
+import fieldDrivenColourOrdinalPalette from "./_examples/field-driven-colour-ordinal-palette.example.txt";
+import constantStyleShorthands from "./_examples/constant-style-shorthands.example.txt";
+import valueVsDatum from "./_examples/value-vs-datum.example.txt";
+import markLevelDrag from "./_examples/mark-level-drag.example.txt";
+import clampedDrag from "./_examples/clamped-drag.example.txt";
+import thresholdFillFn from "./_examples/threshold-fill-fn.example.txt";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Core concepts
+
+<Lead>
+  The model behind every elicitation interface: a dataset, marks that encode
+  it, and edits that write it back.
+</Lead>
+
+{/* <ApiReference entries={api} /> */}
+
+<Section id="one-dataset" title="Marks are views over one dataset">
+
+A chart draws one dataset. Each mark is a _view_ over that dataset: it encodes some fields onto visual channels, and where a channel carries an `edit`, it writes them back. Two marks over the same rows stay in sync — an edit on one commits to the shared data, and the other re-renders from it. Several charts can share one dataset in the same way; see [Datasets & linked charts](/dataset).
+
+<Example
+  code={twoMarksOneDataset}
+  title="Two marks, one dataset"
+  blurb="Bars and points share the dataset and schema. The point mark carries the drag edit and writes the 'n' field over the y channel, the bar mark updates when the data commits."
+  try={
+    <>
+      <b>Drag</b> a point — both marks update from the same rows.
+    </>
+  }
+/>
+
+</Section>
+
+<Section id="schema" title="The schema owns type and domain">
+
+Elicitation often starts from an empty chart, so the data can't tell you what a field is or how wide its axis runs. The `schema` states this once: each field's **type** (`quantitative`, `categorical`, `ordinal`, or `temporal`) and its **domain**. A mark may name the scale a field encodes through; when it doesn't, the scale is inferred from the type. See [Data schema](/schema) and [Scales & channels](/scales).
+
+<Example
+  code={schemaOwnsTheDomain}
+  title="Schema owns the domain"
+  blurb="Nothing names a scale. Schema says cat is categorical and n is quantitative; the bar needs an interval for discrete data — band and linear fall out."
+  try={
+    <>
+      <b>Drag</b> a bar — the edit inverts through the derived scale.
+    </>
+  }
+/>
+
+</Section>
+
+<Section id="channels" title="Channels">
+
+A mark encodes data onto channels — `x`, `y`, `fill`, `stroke`, `size`, and so on. Every mark exposes the same channel set, plus top-level style shorthands. A channel takes one of four serializable forms:
+
+- `{ field: "n" }` — a field, mapped through its scale.
+- `{ value: 25 }` — a visual-space constant; on `y` it is pixel 25, skipping the scale.
+- `{ datum: 25 }` — a data-space constant, mapped through the scale; on `y` it lands where the value 25 sits.
+- `{ field: "n", scale: null }` — a raw field, used as-is with no scale.
+
+<Example
+  code={fieldDrivenColourOrdinalPalette}
+  title="Field-driven colour (ordinal palette)"
+  blurb={
+    'channels: { fill: { field: "kind" } } — a category drives fill through the ordinal palette.'
+  }
+/>
+
+<Example
+  code={constantStyleShorthands}
+  title="Constant style shorthands"
+  blurb="stroke, strokeWidth, opacity as top-level shorthands on a point — a constant channel needs no scale."
+/>
+
+<Example
+  code={valueVsDatum}
+  title="value vs datum"
+  blurb="Solid teal rule: y: { datum: 40 } (data units, through the scale). Dashed gold: y: { value: 28 } (pixel 28, skips the scale)."
+/>
+
+</Section>
+
+<Section id="derived" title="Derived channels">
+
+A fifth form computes the channel from a function, one datum at a time: `fill: { fn: d => d.x > 50 ? "red" : "blue" }` (the shorthand `fill: d => …` desugars to it). The function runs in **visual space** — its return value is used as-is (on `y`, a pixel), never through a scale.
+
+A derived channel is **read-only**. It is opaque to the edit layer, so it can't carry an `edit`; put the edit on the source field instead (here `x`). Every mark re-derives from the committed rows on each render, so the colour recomputes live during the drag. On a line or area, a paint function (`fill`/`stroke`) runs once per **series**, against that series' first row.
+
+<Example
+  code={thresholdFillFn}
+  title="Threshold fill (derived)"
+  blurb={
+    'fill: { fn: d => d.x > 50 ? "#dc2626" : "#2563eb" } — the drag writes x; the colour re-derives on every render.'
+  }
+  try={
+    <>
+      <b>Drag</b> a point across the dashed line — its colour flips.
+    </>
+  }
+/>
+
+</Section>
+
+<Section id="feature-kinds" title="Marks, elements, and guides">
+
+Three kinds of thing draw on an interface, and each **views** something different.
+
+| Kind | Namespace | Spec key | One node per | Writes |
+| --- | --- | --- | --- | --- |
+| **mark** | `plot.*` | `marks` | a row | rows |
+| **element** | `elements.*` | `elements` | a tick or swatch | the schema's domain |
+| **guide** | `guides.*` | `guides` | a derived statement | nothing |
+
+A mark draws the data. An element — `axisX`, `gridY`, `legendColor` — draws a scale, so it takes a singular `channel` rather than a `channels` map, and an edit on it reshapes that field's domain. A guide draws the rule and the state: a target line, the range you should stay inside, how much of a budget is left.
+
+A guide is **read-only**. Every guide option takes a literal or a function of the chart context, so `guides.rule({ y: ({ data }) => d3.mean(data, d => d.y) })` follows the rows — but a guide has no `table`, no channels and no `edit`. A guide differs from a [derived channel](#derived): a derived channel is per-row and its mark can still be edited, while a guide's expressions run once per render and never write.
+
+`guides.remaining({ field: "y" })` reads its target from a `maintainSum` constraint when you don't pass one, so the total you enforce and the total you show stay the same number.
+
+</Section>
+
+<Section id="edits" title="Edits">
+
+An edit is the inverse of an encoding. Encoding maps data → visual; an edit maps a gesture → data, back through the same scale. Put it on a channel (`y: { field, edit: move() }`) to write one field, or at mark level (`edits: [...]`) for a gesture that writes several at once. Full catalogue on [Editing](/editing).
+
+<Example
+  code={markLevelDrag}
+  title="Mark-level drag (x and y together)"
+  blurb={
+    'edits: [move({ channels: ["x", "y"] })] — one gesture writes both fields.'
+  }
+  try={
+    <>
+      <b>Drag</b> a point in two dimensions.
+    </>
+  }
+/>
+
+</Section>
+
+<Section id="constraints" title="Constraints">
+
+A constraint is a pure rule over **the dataset**. It holds no matter which edit fired it or which mark it was aimed at, which is why it is declared once on the spec rather than inside a mark. A constraint can reject a proposed edit or repair it by returning corrected rows. Catalogue on [Constraints](/constraints).
+
+<Example
+  code={clampedDrag}
+  title="Clamped drag"
+  blurb="clamp keeps n in [10, 50]. guide: true draws the live bound while you drag."
+  try={
+    <>
+      <b>Drag</b> a bar — it stops at 10 and 50.
+    </>
+  }
+/>
+
+</Section>
+
+<Section id="where-next" title="Where next">
+
+- **[Marks](/marks/bar)** — every mark factory, from bars and points to glyphs and geo.
+- **[Editing](/editing)** — drag, create/remove, pick modes, stages, history; drive named edits from outside the chart with [`control()`](/editing/external-controls).
+- **[Scales & data](/scales)** — derived scales, schema, and constraints in depth.
+- **[Widgets](/widgets)** — survey instruments built on the same API.
+- **[Authoring SDK](/authoring)** — custom marks, edits, and drivers when the built-ins aren’t enough.
+
+</Section>

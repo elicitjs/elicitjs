@@ -1,0 +1,53 @@
+import { DocShell } from '../../components/DocShell';
+import { ApiReference } from '../../components/ApiReference';
+import { Section } from '../../components/Section';
+import { Example } from '../../components/Example';
+import { Lead } from '../../components/Lead';
+import { api } from './api';
+
+import dragAValueBars from './_examples/drag-a-value-bars.example.txt';
+import nearestPickFromEmptySpace from './_examples/nearest-pick-from-empty-space.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Editing
+
+<Lead>An edit writes a gesture back to the data, through the same scale that encodes it. It sets a `gesture` (`drag`, `click`, `dblclick`, `commit` or `wheel`), a `pick` such as `direct`, `nearest`, `plane`, `probe` or `sweep`, and optionally `when`, `constrain` and `guide`; its `apply` performs the inversion. Declare it on a channel (`channels.y.edit`), at mark level (`edits: [...]`), or on a [legend](/editing/legend) or [axis](/editing/axis).</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="move" title="Move a value">
+
+`move()` inverts the pointer on each positional channel it governs. On a bar's `y`, a drag rewrites the value.
+
+<Example
+  code={dragAValueBars}
+  title="Drag a value (bars)"
+  blurb="y carries edit: move(). The gesture → data path mirrors the data → height encoding."
+  try={(
+    <>
+      <b>Drag</b> a bar up or down.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="pick" title="Pick — how an edit finds its target">
+
+`pick: "direct"` uses the mark under the pointer. `pick: "nearest"` takes the closest mark within a pixel threshold, so you can grab small marks from nearby empty space. `guide: true` draws the snap ring.
+
+<Example
+  code={nearestPickFromEmptySpace}
+  title="Nearest pick from empty space"
+  blurb="A 2D nearest drag: move near a dot to select it, drag from empty space to grab the closest."
+  try={(
+    <>
+      <b>Drag</b> from anywhere near a dot to grab it.
+    </>
+  )}
+/>
+
+</Section>

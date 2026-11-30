@@ -1,0 +1,22 @@
+// A theme on a plain chart. `ink` recolours every mark that has no explicit
+// paint channel; `axis`/`grid` restyle the chrome. A partial — you name only
+// the tokens you change, the rest inherit the default.
+const chart = Elicit({
+  width: 440, height: 240,
+  margins: { top: 20, right: 20, bottom: 30, left: 36 },
+  data: [{ cat: "A", n: 30 }, { cat: "B", n: 55 }, { cat: "C", n: 40 }, { cat: "D", n: 22 }],
+  schema: {
+    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
+    n: { type: "quantitative", domain: [0, 60] },
+  },
+  theme: {
+    ink: "#EE7B5E",
+    axis: { stroke: "#BCC9D4", labelFill: "#6F8294" },
+    grid: { stroke: "#EDF7F8" },
+  },
+  axes: { x: {}, y: { grid: true } },
+  marks: [
+    barY({ channels: { x: { field: "cat" }, y: { field: "n", edit: move() } } }),
+  ],
+});
+mount(chart.dom());

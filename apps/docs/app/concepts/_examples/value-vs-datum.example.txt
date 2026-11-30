@@ -1,0 +1,32 @@
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  data: [
+    { cat: "A", n: 30 }, { cat: "B", n: 55 },
+    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+  ],
+  schema: {
+    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
+    n:   { type: "quantitative", domain: [0, 60] },
+  },
+  marks: [
+    bar({
+      fill: "#EDF7F8",
+      channels: {
+        x: { field: "cat" },
+        y: { field: "n" },
+      },
+    }),
+    // datum: data units → through the scale (lands where n = 40 is)
+    ruleY({
+      stroke: "#50AEB7", strokeWidth: 2,
+      channels: { y: { datum: 40 } },
+    }),
+    // value: visual units → skips the scale (pixel 28 from the top of the plot)
+    ruleY({
+      stroke: "#F2B94B", strokeWidth: 2, strokeDash: "4 3",
+      channels: { y: { value: 28 } },
+    }),
+  ],
+});
+mount(chart.dom());

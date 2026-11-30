@@ -1,0 +1,25 @@
+const chart = Elicit({
+  width: 240, height: 300,
+  margins: { top: 16, right: 12, bottom: 24, left: 34 },
+  data: [{ cat: "count", value: 45 }],
+  onChange: (d) => console.log("count:", d[0].value),
+  schema: {
+    cat:   { type: "categorical", domain: ["count"] },
+    value: { type: "quantitative", domain: [0, 100] },
+  },
+  scales: { x: { type: "band" } },
+  marks: [
+    waffleY({
+      fill: "#7DB86B",
+      shape: "circle",
+      unit: 5,
+      gap: 0,
+      channels: {
+        x: { field: "cat" },
+        count: { field: "value", edit: edit.waffle.fill() },   // drag to fill
+      },
+      edits: [ edit.waffle.fill({ channels: ["count"], gesture: "click" }) ], // click to set
+    }),
+  ],
+});
+mount(chart.dom());

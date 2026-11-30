@@ -1,0 +1,34 @@
+const editable = vancouver.features
+  .filter(f => ["Kitsilano", "Fairview", "Mount Pleasant", "Downtown"].includes(f.properties.name))
+  .map(f => ({
+    name: f.properties.name,
+    geometry: f.geometry,
+    fill: "A",
+  }));
+
+const chart = Elicit({
+  width: 520, height: 360,
+  margins: { top: 8, right: 8, bottom: 8, left: 8 },
+  projection: { type: "mercator", domain: vancouver, inset: 6 },
+  data: editable,
+  schema: {
+    name: { type: "categorical" },
+    fill: { type: "categorical", domain: ["A", "B", "C"] },
+    geometry: { type: "categorical" },
+  },
+  marks: [
+    geoBasemap({ geojson: vancouver, fill: "#EDF7F8", stroke: "#6F8294", strokeWidth: 0.7 }),
+    geoPolygon({
+      stroke: "#20555A", strokeWidth: 1.2, fillOpacity: 0.75,
+      channels: {
+        geometry: { field: "geometry", scale: null },
+        fill: {
+          field: "fill",
+          scale: { scheme: "dd" },
+          edit: cycle(),
+        },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

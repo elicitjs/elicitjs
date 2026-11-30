@@ -1,0 +1,30 @@
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  data: [
+    { cat: "A", n: 30 }, { cat: "B", n: 55 },
+    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+  ],
+  schema: {
+    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
+    n:   { type: "quantitative", domain: [0, 60] },
+  },
+  marks: [
+    // Both marks read the same rows — neither owns data.
+    bar({
+      fill: "#EDF7F8",
+      channels: {
+        x: { field: "cat" },
+        y: { field: "n" },
+      },
+    }),
+    point({
+      fill: "#50AEB7", size: 7,
+      channels: {
+        x: { field: "cat" },
+        y: { field: "n", edit: move() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

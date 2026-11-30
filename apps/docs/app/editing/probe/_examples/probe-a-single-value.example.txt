@@ -1,0 +1,24 @@
+const chart = Elicit({
+  width: 380, height: 130,
+  margins: { top: 20, right: 24, bottom: 34, left: 24 },
+  axes: { x: {}, y: false },
+  data: [{ v: 20 }],
+  schema: {
+    v: { type: "quantitative", domain: [0, 100] },
+  },
+  constraints: [ clamp({ min: 0, max: 100, field: "v" }) ],
+  marks: [
+    point({
+      id: "belief",
+      size: 9, fill: "#50AEB7",
+      channels: { x: { field: "v",
+                       edit: move({ pick: "probe", advance: false }) },},
+    }),
+  ],
+});
+mount(chart.dom());
+const out = document.createElement("div");
+out.style.cssText = "font:12px ui-monospace,monospace;color:#6F8294";
+const show = () => { out.textContent = "committed: " + chart.getData()[0].v.toFixed(0); };
+chart.on("change", show); show();
+mount(out);

@@ -1,0 +1,24 @@
+const chart = Elicit({
+  width: 380, height: 260,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  data: [
+    { x: 50, y: 50, mag: 7 },
+  ],
+  schema: {
+    x:   { type: "quantitative", domain: [0, 100] },
+    y:   { type: "quantitative", domain: [0, 100] },
+    mag: { type: "quantitative", domain: [0, 14] },
+  },
+  constraints: [ clamp({ field: "mag", min: 1, max: 14 }) ],
+  marks: [
+    point({
+      fill: "#50AEB7",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        size: { field: "mag", edit: slide({ axis: "x", increase: "left" }) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

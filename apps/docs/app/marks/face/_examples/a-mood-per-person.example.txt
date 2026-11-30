@@ -1,0 +1,30 @@
+const chart = Elicit({
+  width: 540, height: 260,
+  margins: { top: 16, right: 20, bottom: 34, left: 20 },
+  axes: { x: {}, y: false },
+  data: [
+    { who: "Ana", valence: 0.6, arousal: 0.4 },
+    { who: "Ben", valence: -0.5, arousal: -0.2 },
+    { who: "Cy",  valence: 0.1, arousal: 0.8 },
+  ],
+  schema: {
+    who:     { type: "categorical", domain: ["Ana", "Ben", "Cy"] },
+    valence: { type: "quantitative", domain: [-1, 1] },
+    arousal: { type: "quantitative", domain: [-1, 1] },
+  },
+  marks: [
+    face({
+      size: 46,
+      channels: {
+        x: { field: "who" },
+        // Declared, not implied: these are the two columns a drag on this face
+        // writes. (The emotion preset would DRAW the same binding, but a mark is
+        // inert until an edit names the column it touches.) Every face's parts are
+        // separate features, so a drag on Ana's mouth cannot reach Ben's.
+        mouthCurve: { field: "valence", edit: slide({ axis: "y", increase: "up" }) },
+        eyeScale:   { field: "arousal", edit: slide({ axis: "x", increase: "right" }) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

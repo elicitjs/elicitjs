@@ -1,0 +1,65 @@
+// A tiny driver: hover highlights the nearest mark; click bumps its y.
+authoring.registerDriver({
+  name: "clickNearest",
+  // The keys this driver owns in the shared per-feature session; clear() nulls them.
+  sessionKeys: ["px", "py", "threshold", "hoverIndex"],
+  selects: true,
+  onEvent({ event, edits, marks, session, runEdit }) {
+    const threshold = 48;
+    if (event.type === "hover") {
+      session.set({
+        px: event.x, py: event.y, threshold,
+        hoverIndex: authoring.nearestMark(marks, event.x, event.y, threshold),
+      });
+      return true;
+    }
+    if (event.type === "hoverout") {
+      session.clear();
+      return true;
+    }
+    if (event.type === "click") {
+      const index = authoring.nearestMark(marks, event.x, event.y, threshold);
+      if (index == null) return false;
+      let changed = false;
+      for (const e of edits) {
+        if (e.gesture === "click" && runEdit(e, index)) changed = true;
+      }
+      return changed;
+    }
+    return false;
+  },
+});
+
+const bump = authoring.makeEdit({
+  type: "bump",
+  pick: "clickNearest",
+  gesture: "click",
+  channels: ["y"],
+  guide: true,
+  apply: (ctx) => {
+    if (!ctx.datum) return undefined;
+    const field = ctx.channels[0].field;
+    return { ...ctx.datum, [field]: Math.min(100, (ctx.datum[field] || 0) + 10) };
+  },
+});
+
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  data: [{ x: 25, y: 30 }, { x: 55, y: 55 }, { x: 80, y: 40 }],
+  schema: {
+    x: { type: "quantitative", domain: [0, 100] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  marks: [
+    point({
+      fill: "#50AEB7", size: 9,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+      },
+      edits: [ bump ],
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,172 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import clickToAddAPoint from './_examples/click-to-add-a-point.example.txt';
+import existenceMoveOnOneMark from './_examples/existence-move-on-one-mark.example.txt';
+import arbitrationClickRecoloursAltClickDeletes from './_examples/arbitration-click-recolours-alt-click-deletes.example.txt';
+import contextRows from './_examples/context-rows.example.txt';
+import scatterObservedPointsYours from './_examples/scatter-observed-points-yours.example.txt';
+import actualsForecast from './_examples/actuals-forecast.example.txt';
+import drawTheLineForTheMissingYears from './_examples/draw-the-line-for-the-missing-years.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Adding, removing & locking rows
+
+<Lead>These edits add and remove rows. `create()` inverts a click into a new row, and `remove()` deletes the clicked row. `lock` on the spec makes **given** rows read-only: the record so far, points already measured, last quarter’s actuals. No gesture can change or delete a locked row, and rows an edit _adds_ stay editable. Locked rows are still part of `getData()`; to leave given rows out of the answer, mark them as [`context`](#context).</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="what-can-create" title="What can — and cannot — be created">
+
+Creation writes dataset **rows**, so it goes on a data mark with an invertible positional axis. Elements and guides write no rows. `trend` draws one line from a row's `intercept` and `slope`, so it has no position to invert.
+
+<div className="api-table-wrap">
+  <table className="api-table">
+    <thead>
+      <tr><th>Mark</th><th>Create?</th><th>How</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>point</code> · <code>shape</code></td><td>✓</td><td>Invert pointer through x and y</td></tr>
+      <tr><td><code>tick</code> · <code>bar</code></td><td>✓</td><td>One axis inverts to a band slot, the other to value</td></tr>
+      <tr><td><code>rule</code></td><td>✓</td><td>Invert pointer on its value axis</td></tr>
+      <tr><td><code>rect</code></td><td>✓</td><td>Seed default extents (<code>x1</code>/<code>x2</code> or <code>y1</code>/<code>y2</code>)</td></tr>
+      <tr><td><code>composite</code> (glyph)</td><td>✓</td><td>Create on one component mark; row renders across all</td></tr>
+      <tr><td><code>line</code> · <code>path</code></td><td>✓</td><td>Series-aware anchor and draw edits</td></tr>
+      <tr><td>Elements: <code>axisX</code> · <code>gridY</code> · <code>legendColor</code></td><td>✗</td><td>Edit the scale's domain, not rows</td></tr>
+      <tr><td>Guides: <code>guides.*</code></td><td>✗</td><td>Write nothing</td></tr>
+      <tr><td><code>trend</code></td><td>✗</td><td>A parametric line drawn from one row; no position to invert</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</Section>
+
+<Section id="create" title="Create — click to add">
+
+`create()` inverts a click on empty space into a new row and appends it. A constraint such as `count({ max })` caps the number of rows.
+
+Declare a creator on one mark only. Each mark on the table that carries one appends a row on the same click.
+
+<Example
+  code={clickToAddAPoint}
+  title="Click to add a point"
+  blurb={"create({ defaults }) mints a datum at the pointer; count({ max: 8 }) caps the dataset."}
+  try={(
+    <>
+      <b>Click</b> empty space to add a point · <b>drag</b> to move it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="existence" title="Create, move & remove arbitration">
+
+`remove()` fires on a plain click. When several edits share a mark, split their gestures with `when`: for example, double-click to add, drag to move and <kbd>Alt</kbd>+click to remove.
+
+<Example
+  code={existenceMoveOnOneMark}
+  title="Create, move, and remove on one mark"
+  blurb="Double-click adds, Alt-click deletes, and drag moves."
+  try={(
+    <>
+      <b>Double-click</b> to add · <b><kbd>Alt</kbd>+click</b> to delete · <b>Drag</b> to move.
+    </>
+  )}
+/>
+
+<Example
+  code={arbitrationClickRecoloursAltClickDeletes}
+  title="Arbitration between click actions"
+  blurb="when.noAlt cycles color; when.alt removes the row."
+  try={(
+    <>
+      <b>Click</b> a dot to recolour · <b><kbd>Alt</kbd>+click</b> to delete.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="seed" title="Locked seed, free additions">
+
+`lock: "seed"` locks exactly the rows you passed as `data`. Rows a `create` mints afterwards are ordinary, editable data. One dataset can hold the observed points and your answer.
+
+<Example
+  code={scatterObservedPointsYours}
+  title="Scatter: observed points + yours"
+  blurb="The five grey points are the seed — try to drag one and nothing happens. Click to add your own, and those you can move and delete."
+  try={(
+    <>
+      <b>Click</b> empty space to add a point · <b>drag</b> one of yours · <b>Alt-click</b> one of yours to remove it. The grey points never move.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="predicate" title="Locking rows by what they are">
+
+Pass a predicate to lock rows by their fields. Here the quarters that already happened are actuals, and the rest are your forecast. Both live in one dataset and one bar mark.
+
+<Example
+  code={actualsForecast}
+  title="Actuals + forecast"
+  blurb={"lock: (d) => d.kind === \"actual\". The two grey bars are reported; only the forecast bars take a drag."}
+  try={(
+    <>
+      <b>Drag</b> Q3 / Q4 (blue). Q1 and Q2 are reported — they don’t budge.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="context" title="Context rows">
+
+A locked row is still part of your answer: `getData()` returns it. When the given rows are only for reference, mark them as **context** instead. `context: true` makes every row in `data` context. A predicate picks the rows it accepts (`context: (d) => d.year <= 2020`).
+
+Context rows belong to the same table, so they share its columns and schema. Every mark over the table draws them, and they are read-only, like locked rows. `getData()` and `onChange` leave them out, so a one-table chart still reports a bare array of your answers. The selection API and `control()` count reported rows only, so `getData()[i]` and `select(i)` name the same row.
+
+The predicate runs once, over the rows in `data`. A row you add or drag later stays part of your answer, even when the predicate would accept it. `setData(rows)` replaces your answers and keeps the context rows. Constraints see context rows too, because they are rows of the table. `count` leaves them out: its `max` is the number of answer rows.
+
+When the reference rows carry other columns (an observed `price` beside your `lo` and `hi`), declare all of them in the schema. Each row fills its own columns, and a mark skips a row whose value is missing. Reference data unrelated to the answer is a [guide](/guides).
+
+<Example
+  code={contextRows}
+  title="The record as context, the forecast as your answer"
+  blurb="2010–2020 is context: drawn and read-only. getData() returns only the four forecast years."
+  try={(
+    <>
+      <b>Drag</b> a forecast point (2022–2030). The record does not move.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="you-draw-it" title="You draw it">
+
+This recreates the New York Times’ “You Draw It” (2017): the record runs to 1990 and you draw the rest. Both halves use the same dataset, line mark and `y` field; only the lock differs. Proximity picks skip locked rows, so a drag beside the record starts drawing instead of grabbing it.
+
+`edit.line.draw({ stage: 0 })` draws the missing years in stage 0. `chart.nextStage()` moves to stage 1, which retires the edit and shows the answer key.
+
+<Example
+  code={drawTheLineForTheMissingYears}
+  title="Draw the line for the missing years"
+  blurb={"edit.line.draw({ samples: years }) paints one point per year as the pointer crosses its column. Drag back over the record and it will not budge — the lock repairs those rows and keeps the rest of the stroke."}
+  try={(
+    <>
+      <b>Drag</b> left-to-right across the empty half to draw 1991–2016, then <b>drag again</b> to refine it. Then press <b>Show me how I did</b>.
+    </>
+  )}
+/>
+
+</Section>

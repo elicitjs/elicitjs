@@ -1,0 +1,19 @@
+// docs inject `vancouver`; your app loads GeoJSON then passes it in:
+// const vancouver = await fetch("data/vancouver-neighborhoods.json").then(r => r.json());
+
+const chart = Elicit({
+  width: 520, height: 360,
+  margins: { top: 8, right: 8, bottom: 8, left: 8 },
+  projection: { type: "mercator", domain: vancouver, inset: 6 },
+  data: [],
+  schema: {},
+  marks: [
+    geoBasemap({
+      geojson: vancouver,
+      fill: "#EDF7F8",
+      stroke: "#46596B",
+      strokeWidth: 0.8,
+    }),
+  ],
+});
+mount(chart.dom());

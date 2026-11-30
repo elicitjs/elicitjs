@@ -1,0 +1,24 @@
+const bins = [0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1];
+const chart = Elicit({
+  width: 560, height: 260,
+  margins: { top: 20, right: 16, bottom: 28, left: 16 },
+  axes: { x: {}, y: false },
+  data: [
+    { bin: 0.3 }, { bin: 0.3 }, { bin: 0.3 },
+    { bin: 0.4 }, { bin: 0.4 }, { bin: 0.5 },
+  ],
+  onChange: (d) => console.log("tokens:", d.length),
+  schema: {
+    bin: { type: "categorical", domain: bins },
+  },
+  scales: { x: { type: "point" } },
+  constraints: [ count({ max: 25 }) ],
+  marks: [
+    dotStack({
+      channels: { x: { field: "bin" } },
+      edits: [ create({ gesture: "click", channels: ["x"] }), remove() ],
+      label: true,
+    }),
+  ],
+});
+mount(chart.dom());

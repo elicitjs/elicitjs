@@ -1,0 +1,79 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import visibleVsInvisibleHandles from './_examples/visible-vs-invisible-handles.example.txt';
+import boundaryHandlesPie from './_examples/boundary-handles-pie.example.txt';
+import brushSpanHandles from './_examples/brush-span-handles.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Handles & affordances
+
+<Lead>Handles are grab targets on continuous shapes: curves, envelopes, partition seams and interval spans. They can be visible grips, invisible hit targets (`handles: 'hit'`) or boundary seams. Every mark sizes, colours and hit-tests them the same way.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="contract" title="Visible grips vs. invisible hit targets">
+
+A line or area has no separate node per point to grab. Handles supply one.
+
+Unset, a mark draws its handles where an edit reaches the row. `handles: true` draws a circular grip on each vertex, as ink when nothing edits the mark. `handles: 'hit'` draws no circles but keeps the enlarged hit targets along the path, so the chart stays uncluttered and still easy to drag. `handles: false` draws no handles, so an edit that targets them, such as a sweep or a nearest pick, has nothing to grab, and the chart warns.
+
+On a `line` or `area`, a grip is filled with the row's resolved `fill` when the mark encodes one, otherwise its `stroke`. It is ringed with the theme's `handleStroke`. On a multi-series chart, each line's grips match it. `handleColor` sets one fill for every grip.
+
+<Example
+  code={visibleVsInvisibleHandles}
+  title="Invisible hit targets (handles: 'hit')"
+  blurb="handles: 'hit' leaves no visible dots, but lets you drag along the top edge."
+  try={(
+    <>
+      <b>Drag</b> along the top edge of the area to reshape the distribution.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="seams" title="Boundary seams (arcs & stacked bars)">
+
+On a partition, handles sit at the **interior boundaries** between adjacent slices. An _n_-slice pie or stacked bar has _n_ − 1 boundary handles.
+
+`edit.stack.edge()` lets you drag a boundary to move value between the two slices beside it. The total stays constant.
+
+<Example
+  code={boundaryHandlesPie}
+  title="Drag slice boundaries"
+  blurb="Each handle pair-shifts adjacent shares while preserving the 100% total."
+  try={(
+    <>
+      <b>Drag</b> any slice boundary to reallocate share between categories.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="spans" title="Span endpoints & body brushes">
+
+On a mark with a range (`x1`/`x2` or `y1`/`y2`), handles sit at the span's endpoints.
+
+`brushSpan()` gives one mark two drags. Grab near an end to resize that bound, or grab the body to move the whole span. Drag the lower end past the upper one and the fields swap on release, so the order holds without a jump.
+
+<Example
+  code={brushSpanHandles}
+  title="Resize edges or drag span body"
+  blurb="Grab within edgeInset pixels to resize an endpoint; grab the centre to slide the task."
+  try={(
+    <>
+      <b>Drag</b> an end handle to resize · <b>drag</b> the bar body to move the whole range.
+    </>
+  )}
+/>
+
+</Section>

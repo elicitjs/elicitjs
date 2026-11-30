@@ -1,0 +1,23 @@
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 16, right: 16, bottom: 28, left: 40 },
+  data: [
+    { cat: "A", n: 30 }, { cat: "B", n: 55 },
+    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+  ],
+  schema: {
+    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
+    n:   { type: "quantitative", domain: [0, 60] },
+  },
+  marks: [
+    barY({
+      fill: "#50AEB7",
+      channels: {
+        x: { field: "cat" },
+        // One added word. `move()` inverts the y scale, so a drag writes `n`.
+        y: { field: "n", edit: move() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

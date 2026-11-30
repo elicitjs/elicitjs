@@ -1,0 +1,140 @@
+import { DocShell } from '../../components/DocShell';
+import { ApiReference } from '../../components/ApiReference';
+import { Section } from '../../components/Section';
+import { Example } from '../../components/Example';
+import { Lead } from '../../components/Lead';
+import { api } from './api';
+
+import noScaleNamedAnywhere from './_examples/no-scale-named-anywhere.example.txt';
+import sequentialRampSize from './_examples/sequential-ramp-size.example.txt';
+import symlogAndADivergingRamp from './_examples/symlog-and-a-diverging-ramp.example.txt';
+import logSqrtAnAdoptedD3Scale from './_examples/log-sqrt-an-adopted-d3-scale.example.txt';
+import ordinalPalette from './_examples/ordinal-palette.example.txt';
+import aDiscreteGrid from './_examples/a-discrete-grid.example.txt';
+import orderedVsUnorderedColour from './_examples/ordered-vs-unordered-colour.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Scales & channels
+
+<Lead>A **data type** says what a field _is_: `quantitative`, `categorical`, `ordinal` or `temporal`. You declare it once, on the [schema](/schema). A **scale type** says how a channel _draws_ it: `linear`, `log`, `band`, `ordinal`, and so on. The scale type is normally **derived**. A categorical field on a bar’s x is a band, because a bar needs an interval; on a dot’s x it is a point, because a dot sits on a tick. When you do name a scale, `scale` takes a name, a spec, or a live d3 scale. Every positional scale is invertible, which is what makes editing possible.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="derived" title="The scale is derived from the data type">
+
+Nothing below names a scale. The schema says `cat` is categorical and `n` is quantitative; the bar says it needs an interval for discrete data. Band and linear fall out. Swap `bar` for `point` and x becomes a point scale, with no other change.
+
+<Example
+  code={noScaleNamedAnywhere}
+  title="No scale named anywhere"
+  blurb="Data type (schema) + what the mark needs = the scale. Drag a bar to see it invert."
+  try={(
+    <>
+      <b>Drag</b> a bar.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="continuous" title="Continuous → colour & size">
+
+The same numeric field through a colour channel becomes a ramp, and through the size channel a radius. A size channel’s output `range` (radii, in px) is a property of the scale, so it rides on `scale`.
+
+<Example
+  code={sequentialRampSize}
+  title="Sequential ramp + size"
+  blurb={"fill: { field } → ramp, size: { field } → radius, from one numeric field."}
+/>
+
+</Section>
+
+<Section id="zero-crossing" title="Crossing zero — symlog & diverging">
+
+Elicited quantities are often _differences_: a revision, an error, a surprise. They can span orders of magnitude in both directions. `log` is undefined at 0 and below, and a `sequential` ramp has no reference point. `symlog` is linear near zero and logarithmic beyond it. `diverging` colours by distance from a pivot, scaling each side on its own.
+
+<Example
+  code={symlogAndADivergingRamp}
+  title="symlog position, diverging colour"
+  blurb="A domain that crosses zero — where log has no answer and a sequential ramp has no reference."
+  try={(
+    <>
+      <b>Drag</b> a dot across zero: the position stays readable at ±3 and at ±400 alike, and the colour turns as it passes the pivot.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="override" title="Naming a scale: by name, by spec, by d3">
+
+`scale` takes three forms: a name (log x), a spec (a sqrt size range), or a d3 scale (a band with custom padding). A d3 scale is used as built. A positional d3 scale with no range gets the plot’s pixel range. It keeps its padding and stays invertible, so the drag works.
+
+<Example
+  code={logSqrtAnAdoptedD3Scale}
+  title="log · sqrt · an adopted d3 scale"
+  blurb="x is logarithmic, size ramps by sqrt, and the categorical fill uses a d3 ordinal scale."
+  try={(
+    <>
+      <b>Drag</b> a dot vertically — an adopted scale inverts like any other.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="categorical" title="Categorical → ordinal palette">
+
+A categorical field on a colour channel resolves through the ordinal palette — one hue per category.
+
+<Example
+  code={ordinalPalette}
+  title="Ordinal palette"
+  blurb={"fill: { field: \"kind\" } assigns palette colours across the category domain."}
+/>
+
+</Section>
+
+<Section id="ordered-colour" title="Ordered data gets an ordered ramp">
+
+Colour follows the field's data type as well as its scale. `categorical` values are unordered, so they get distinct hues. `ordinal` values run low to high, so they get a **ramp sampled to one swatch per category**, light to dark, in order. A Likert scale then reads as a scale rather than as four unrelated colours.
+
+Declare the difference and the colour follows:
+
+```js
+agree: { type: "ordinal",     domain: ["disagree", "neutral", "agree", "strongly agree"] }
+team:  { type: "categorical", domain: ["north", "south", "east"] }
+```
+
+<Example
+  code={orderedVsUnorderedColour}
+  title="Ordinal above, categorical below"
+  blurb="One ramp for the ordered field, distinct hues for the unordered one."
+/>
+
+Use `categorical` for a group identifier, even when you list its values in an order. A series key is unordered.
+
+</Section>
+
+<Section id="two-encodings-colour" title="Two encodings on one channel">
+
+A scale belongs to one **encoding**: a (channel, field) pair. Two marks colouring by *different* fields get two scales, each with its own domain and legend. They also get different scheme **families**, so the two stay perceptually distinct.
+
+Two marks colouring by the *same* field share one scale, one set of colours, and one legend, so a shared colour means a shared value.
+
+</Section>
+
+<Section id="categorical-position" title="Categorical position → point scale">
+
+When a positional channel is categorical, a dot resolves it to a point scale and sits on the category’s tick. Two categorical axes make a discrete grid. Here `y` is `ordinal`, so its domain’s _order_ is meaningful.
+
+<Example
+  code={aDiscreteGrid}
+  title="A discrete grid"
+  blurb="Both positions are categories, so each dot lands on an (x, y) cell."
+/>
+
+</Section>

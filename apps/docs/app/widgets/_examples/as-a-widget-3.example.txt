@@ -1,0 +1,6 @@
+const chart = Elicit(widgets.matrix({
+  question: "Rate each aspect",
+  questions: ["Speed","Cost","Support"],
+  options: ["Poor","OK","Good","Great"],
+}));
+mount(chart.dom());

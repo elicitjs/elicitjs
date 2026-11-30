@@ -1,0 +1,23 @@
+const chart = Elicit({
+  width: 380, height: 260,
+  margins: { top: 16, right: 16, bottom: 30, left: 36 },
+  schema: {
+    when:   { type: "temporal", domain: ["2020-01-01", "2026-01-01"] },
+    belief: { type: "quantitative", domain: [0, 1], default: 0.5 },
+  },
+  axes: { x: { title: "when" }, y: { title: "belief" } },
+  data: [],
+  marks: [
+    point({
+      size: 7, fill: "#1B3F60",
+      channels: {
+        x: { field: "when" }, y: { field: "belief" },
+      },
+      edits: [
+        create({ gesture: "dblclick" }),
+        move({ channels: ["x", "y"] }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

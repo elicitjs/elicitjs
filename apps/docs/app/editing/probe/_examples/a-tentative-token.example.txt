@@ -1,0 +1,22 @@
+const bins = [0, 0.2, 0.4, 0.6, 0.8, 1];
+const chart = Elicit({
+  width: 420, height: 220,
+  margins: { top: 16, right: 20, bottom: 28, left: 20 },
+  axes: { x: {}, y: false },
+  data: [],
+  schema: {
+    bin: { type: "categorical", domain: bins },
+  },
+  scales: { x: { type: "point" } },
+  constraints: [ count({ max: 10, strategy: "reject" }) ],
+  marks: [
+    dotStack({
+      channels: { x: { field: "bin" } },
+      edits: [
+        create({ pick: "probe", channels: ["x"], advance: false, when: when.noAlt }),
+        remove({ pick: "nearest", when: when.alt }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

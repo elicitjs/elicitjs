@@ -1,0 +1,27 @@
+const chart = Elicit({
+  width: 420, height: 260,
+  margins: { top: 16, right: 16, bottom: 32, left: 40 },
+  focusOutline: true,
+  schema: {
+    effort: { type: "quantitative", domain: [0, 100] },
+    value:  { type: "quantitative", domain: [0, 100] },
+  },
+  data: [
+    { effort: 25, value: 70 },
+    { effort: 60, value: 45 },
+  ],
+  constraints: [
+    clamp({ min: 0, max: 100, field: "effort" }),
+    clamp({ min: 0, max: 100, field: "value" }),
+  ],
+  marks: [
+    point({
+      size: 8, fill: "#50AEB7",
+      channels: {
+        x: { field: "effort", edit: move() },
+        y: { field: "value",  edit: move() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

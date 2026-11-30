@@ -1,0 +1,33 @@
+const chart = Elicit({
+  width: 520, height: 360,
+  margins: { top: 8, right: 8, bottom: 8, left: 8 },
+  projection: { type: "mercator", domain: vancouver, inset: 6 },
+  data: [
+    { name: "downtown",  west: -123.140, south: 49.275, east: -123.100, north: 49.290 },
+    { name: "west side", west: -123.185, south: 49.245, east: -123.150, north: 49.262 },
+  ],
+  schema: {
+    name:  { type: "categorical" },
+    west:  { type: "quantitative", domain: [-123.27, -123.02] },
+    south: { type: "quantitative", domain: [49.20, 49.32] },
+    east:  { type: "quantitative", domain: [-123.27, -123.02] },
+    north: { type: "quantitative", domain: [49.20, 49.32] },
+  },
+  marks: [
+    geoBasemap({ geojson: vancouver, fill: "#EDF7F8", stroke: "#6F8294", strokeWidth: 0.7 }),
+    geoRect({
+      fill: "rgba(80, 174, 183, 0.18)", stroke: "#37919B", strokeWidth: 1.5,
+      channels: {
+        west:  { field: "west" },
+        south: { field: "south" },
+        east:  { field: "east" },
+        north: { field: "north" },
+      },
+      edits: [
+        edit.geo.brush({ edgeInset: 10 }),
+        edit.geo.createRect({ width: 0.024, height: 0.014, defaults: { name: "new area" } }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

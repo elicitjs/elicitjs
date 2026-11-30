@@ -1,0 +1,116 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import quantitativeGauge from './_examples/quantitative-gauge.example.txt';
+import rightFacingOrientRight from './_examples/right-facing-orient-right.example.txt';
+import smallNeedlesInAScatterOfPivots from './_examples/small-needles-in-a-scatter-of-pivots.example.txt';
+import quantitativeDial from './_examples/quantitative-dial.example.txt';
+import abletonStyleKnob from './_examples/ableton-style-knob.example.txt';
+import likelihoodGauge from './_examples/likelihood-gauge.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Needle
+
+<Lead>`needle` draws a tapered pointer and hub for a gauge or dial. Its value is on the `theta` channel, and the `theta` scale's `range` sets the sweep in degrees: the default `[180, 0]` runs left to right through the top. A companion `axisRadial` draws the same `theta` scale, so give it the needle's range. `x`/`y` place the pivot, for many small needles in one chart.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="gauge" title="Semicircle gauge + centre text">
+
+A gauge combines `axisRadial` for the ticks, `needle`, and `text`. The default range `[180, 0]` puts 0 on the left and the maximum on the right.
+
+<Example
+  code={quantitativeGauge}
+  title="Quantitative gauge"
+  blurb="Domain [0, 100] maps to [180°, 0°] (left → right). Drag the needle."
+  try={(
+    <>
+      <b>Drag</b> the needle left or right.
+    </>
+  )}
+/>
+
+<Example
+  code={rightFacingOrientRight}
+  title={"Right-facing"}
+  blurb={"Same data; the needle and axisRadial share the theta range [-90, 90]."}
+/>
+
+</Section>
+
+<Section id="grid" title="Many needles on x × y">
+
+Each row is a pivot: `x` is categorical, `y` quantitative, and `theta` a third numeric answer. Drag a needle to write that row only.
+
+<Example
+  code={smallNeedlesInAScatterOfPivots}
+  title="Small needles in a scatter of pivots"
+  blurb="Group on x, layer on y, answer on theta. Cartesian axes frame the pivots."
+  try={(
+    <>
+      <b>Drag</b> any small needle to change that cell’s answer.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="dial" title="Full-circle dial">
+
+For a full 360° knob, set the `theta` range to `[-180, 180]` on the needle and on `axisRadial`. `rotate({ fold: false })` lets the needle travel the whole circle.
+
+<Example
+  code={quantitativeDial}
+  title="Quantitative dial"
+  blurb="Rotate anywhere around the hub."
+  try={(
+    <>
+      <b>Drag</b> around the dial.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="ableton" title="Ableton-style knob">
+
+A software knob is a [composite](/marks/composite) of a ring (a dark track and a value fill) and a thin `needle` on the same `theta` scale. `arc` and `donut` divide a total among rows, but a knob's fill is one value swept from the arc's start, so the ring is a small custom mark built on `authoring.arcPath`. The needle carries `rotate({ pivot: "mark", fold: false, pick: "direct" })`. The ring has no edit and re-derives as you drag.
+
+The span is a 270° arc with a gap at the bottom: `start: 225` (about 7 o'clock) to `end: -45` (about 5 o'clock). Set the needle's `scale.range` to the same span.
+
+<Example
+  code={abletonStyleKnob}
+  title="Compress knob"
+  blurb="Ring fill + needle over one quantitative field. Drag the needle — the cyan slice follows."
+  try={(
+    <>
+      <b>Drag</b> the needle around the ring.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="categorical" title="Categorical needle">
+
+A discrete `theta` field uses a point scale, so a drag snaps to the nearest category. `axisRadial({ bands: true })` draws the coloured bands.
+
+<Example
+  code={likelihoodGauge}
+  title="Likelihood gauge"
+  blurb="Seven ordered categories across a top-facing arc."
+  try={(
+    <>
+      <b>Drag</b> the needle across categories.
+    </>
+  )}
+/>
+
+</Section>

@@ -1,0 +1,30 @@
+const chart = Elicit({
+  width: 400, height: 320,
+  data: [
+    { x: "A", y: "Low", group: "alpha" },
+    { x: "B", y: "Mid", group: "beta" },
+    { x: "C", y: "High", group: "gamma" },
+  ],
+  constraints: [ unique({ field: ["x", "y"], max: 1 }) ],
+  schema: {
+    x:     { type: "categorical", domain: ["A", "B", "C"] },
+    y:     { type: "ordinal",     domain: ["Low", "Mid", "High"] },
+    group: { type: "ordinal", domain: ["alpha", "beta", "gamma"] },
+  },
+  marks: [
+    point({
+      size: 12,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        fill: { field: "group" },
+      },
+      edits: [
+        move({ channels: ["x", "y"] }),
+        create({ defaults: { group: "alpha" } }),
+        remove({ when: when.alt }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

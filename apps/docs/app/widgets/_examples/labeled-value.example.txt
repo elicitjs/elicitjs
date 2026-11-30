@@ -1,0 +1,6 @@
+const chart = Elicit(widgets.labeledValue({
+  question: "Your point estimate",
+  value: 42,
+  domain: [0, 100],
+}));
+mount(chart.dom());

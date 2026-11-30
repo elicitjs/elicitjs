@@ -1,0 +1,31 @@
+const chart = Elicit({
+  width: 360, height: 300,
+  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  schema: {
+    x: { type: "quantitative", domain: [-10, 10] },
+    y: { type: "quantitative", domain: [-10, 10] },
+    intercept: { type: "quantitative" },
+    slope:     { type: "quantitative" },
+    aSd:       { type: "quantitative" },
+    bSd:       { type: "quantitative" },
+  },
+  data: [{ intercept: 1, slope: 0.4, aSd: 2, bSd: 0.3 }],
+  marks: [
+    // The band is a VIEW. It draws the spreads; the handles below write them.
+    trendBand({
+      fill: "#8A78C0",
+      channels: {
+        interceptSpread: { field: "aSd", edit: edit.trend.interceptSpread() },
+        slopeSpread:     { field: "bSd", edit: edit.trend.slopeSpread() },
+      },
+    }),
+    trend({
+      stroke: "#8A78C0",
+      channels: {
+        intercept: { field: "intercept", edit: edit.trend.intercept() },
+        slope:     { field: "slope",     edit: edit.trend.slope() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,27 @@
+// Level B — custom(fn): one-off apply, stock gesture/pick defaults.
+const bumpY = custom((ctx) => {
+  if (!ctx.datum) return undefined;
+  const y = ctx.scales.y.invertValue(ctx.pointer.y);
+  return { ...ctx.datum, y: Math.round(y) };
+});
+
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  data: [{ x: 30, y: 40 }, { x: 70, y: 65 }],
+  schema: {
+    x: { type: "quantitative", domain: [0, 100] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  marks: [
+    point({
+      fill: "#1B3F60", size: 9,
+      channels: {
+        x: { field: "x", edit: move() },
+        y: { field: "y" },
+      },
+      edits: [ bumpY ],
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,25 @@
+const chart = Elicit({
+  width: 400, height: 240,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  data: [
+    { x: 0, y: 50 }, { x: 1, y: 50 }, { x: 2, y: 50 }, { x: 3, y: 50 },
+    { x: 4, y: 50 }, { x: 5, y: 50 }, { x: 6, y: 50 }, { x: 7, y: 50 },
+  ],
+  schema: {
+    s: { type: "categorical" },  // the series key; declared so create() mints it
+    x: { type: "quantitative", domain: [0, 7] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  marks: [
+    lineY({
+      stroke: "#8A78C0", strokeWidth: 3, curve: "catmullRom",
+      handles: 'hit',   // hide the anchor dots (still editable)
+      channels: {
+        x: { field: "x" },
+        y: { field: "y",
+             edit: move({ pick: "sweep", guide: true }) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

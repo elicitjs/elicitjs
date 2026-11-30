@@ -1,0 +1,15 @@
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 16, right: 16, bottom: 30, left: 30 },
+  data: [ { rating: 3 }, { rating: 3 }, { rating: 5 }, { rating: 4 } ],
+  schema: { rating: { type: "ordinal", domain: [1, 2, 3, 4, 5] } },
+  constraints: [ count({ max: 24 }) ],
+  marks: [
+    dotStack({
+      symbol: "⭐", size: 12,
+      channels: { x: { field: "rating" } },
+      edits: [ create({ gesture: "click", channels: ["x"] }), remove() ],
+    }),
+  ],
+});
+mount(chart.dom());

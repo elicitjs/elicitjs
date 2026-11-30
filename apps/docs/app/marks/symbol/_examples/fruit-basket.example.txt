@@ -1,0 +1,24 @@
+const chart = Elicit({
+  width: 380, height: 280,
+  margins: { top: 16, right: 16, bottom: 30, left: 30 },
+  data: [
+    { fruit: "apples",   n: 6 },
+    { fruit: "bananas",  n: 4 },
+    { fruit: "cherries", n: 9 },
+  ],
+  schema: {
+    fruit: { type: "categorical", domain: ["apples","bananas","cherries"] },
+    n:     { type: "quantitative", domain: [0, 12] },
+  },
+  constraints: [ snap({ step: 1 }) ],
+  marks: [
+    waffleY({
+      channels: {
+        x: { field: "fruit" },
+        count: { field: "n", edit: edit.waffle.fill() },
+        symbol: { field: "fruit", scale: { range: ["🍎","🍌","🍒"] } },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,38 @@
+const chart = Elicit({
+  width: 440, height: 220,
+  margins: { top: 16, right: 24, bottom: 34, left: 88 },
+  schema: {
+    metric: { type: "categorical",  domain: ["Signups", "Revenue", "Churn", "Support load"] },
+    delta:  { type: "quantitative", domain: [-100, 1000] },
+  },
+  data: [
+    { metric: "Signups",      delta: 400 },
+    { metric: "Revenue",      delta: 25 },
+    { metric: "Churn",        delta: -60 },
+    { metric: "Support load", delta: 3 },
+  ],
+  marks: [
+    point({
+      size: 9,
+      channels: {
+        y: { field: "metric" },
+        // symlog: the deltas span orders of magnitude AND cross zero, where
+        // plain `log` has no answer. `constant` sets how wide the linear
+        // region around zero is. Still continuous and invertible — it drags.
+        x: { field: "delta",
+             scale: { type: "symlog", constant: 10 },
+             edit: move() },
+        // diverging: colour by distance from a PIVOT. Each side is scaled on
+        // its own, so 0 keeps the neutral colour even though the domain is
+        // lopsided (-100 vs 1000).
+        fill: { field: "delta",
+                scale: { type: "diverging", pivot: 0,
+                         range: ["#EE7B5E", "#EAF0F4", "#50AEB7"] } },
+      },
+    }),
+    // The zero line, through the symlog scale (`datum`, not `value` — `value`
+    // would put it 0 pixels from the left edge).
+    ruleX({ channels: { x: { datum: 0 } }, stroke: "#94A5B3", strokeDash: "3 3" }),
+  ],
+});
+mount(chart.dom());

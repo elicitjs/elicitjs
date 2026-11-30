@@ -1,0 +1,219 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import scatterPickerAndHandle from './_examples/scatter-picker-and-handle.example.txt';
+import pickVsCycle from './_examples/pick-vs-cycle.example.txt';
+import faceSliders from './_examples/face-sliders.example.txt';
+import rotateBox from './_examples/rotate-box.example.txt';
+import selectItemOrCategory from './_examples/select-item-or-category.example.txt';
+import inputsBesideASweep from './_examples/inputs-beside-a-sweep.example.txt';
+import typeAValue from './_examples/type-a-value.example.txt';
+import followAPoint from './_examples/follow-a-point.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# External controls
+
+<Lead>Drive a chart from a control outside it: an input, a `<select>`, a slider, a rotate icon or a plain function. `set(field, value, { index })` writes a value straight into the dataset. `chart.control(name).set(value)` replays a gesture through a named edit and the chart's scales. Both run constraints and undo, and fire `on("change")`.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="write" title="Write a value with set">
+
+`set(field, value, { index, table })` is a dataset method, and every chart carries it. It writes one cell, runs the dataset's constraints and then the lock, and is one undo step. `index` counts the rows `getData()` reports and defaults to 0. The value is stored as the field's type, so an input's `"62"` becomes the number `62`. No edit runs, so `set` works on any declared field, with or without a chart. See [Datasets & linked charts](/dataset#set).
+
+<Example
+  code={typeAValue}
+  title="Type a value per bar"
+  blurb={"Each input calls chart.set(\"n\", value, { index: i }). The clamp on the dataset caps a typed 95 at 80."}
+  try={(
+    <>
+      <b>Type</b> a value under a quarter, or <b>drag</b> a bar.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="how" title="Name an edit, then drive it">
+
+Use `control` when the write should act like the gesture: an edit's own `constrain`, a click edit such as `cycle`, a rotate about the mark. Give the edit a `name`, then call `chart.control(name)`.
+
+An edit maps a gesture to data by *inverting* a channel's scale. `control(name).set(value)` runs that scale *forward* to find the gesture, then runs the ordinary edit. A value edit (`set`, `editText`) takes the value directly, with no pixel step. A value outside a closed categorical domain is refused with a warning; one outside a numeric or temporal domain is clamped to it. `control(name).accepts()` reports what the channel's scale allows, so a picker or slider can offer only valid values.
+
+A control names its edit, so the edit's `when` is not asked: `when` chooses between pointer gestures. Constraints, the lock and the edit's stage still apply. For an edit only a control should fire, give it `gesture: "commit"`, a gesture no pointer makes, and drive it with `.fire()`.
+
+</Section>
+
+<Section id="scatter" title="A picker and a drag pad">
+
+The `<select>` writes the point's category through a `set()` edit. Its options come from `control("category", 0).accepts().values`. The pad drives a two-axis `move` live, and `begin() … set({x,y}) … end()` is one undo entry. The `clamp` on `y` limits the pad exactly as it limits a mouse drag.
+
+<Example
+  code={scatterPickerAndHandle}
+  title="Scatter: category picker + drag pad"
+  blurb="A <select> sets the category; a draggable pad moves the point through the clamped drag edit."
+  try={"pick a category; drag the pad; the point obeys the y ≤ 80 clamp either way."}
+/>
+
+</Section>
+
+<Section id="pick" title="Pick vs. cycle: driving other gestures">
+
+`.set(value)` drives the value edits (`set`, `editText`) and the positional ones (`move`, `rotate`, `resize`). The click edits (`cycle`, `remove`, `toggle`) take no value. `.fire()` drives them by running the edit's own gesture on the row. One circle can offer a **picker** (`set`, to jump to a value) and a **cycle** (`fire`, to step to the next) on the same field, beside the native click.
+
+<Example
+  code={pickVsCycle}
+  title="A circle: pick or cycle its category"
+  blurb="A dropdown sets the category (set); a button and the circle itself step it (cycle)."
+  try={"choose from the dropdown, press ⟳, or click the circle — all change the same field."}
+/>
+
+</Section>
+
+<Section id="face" title="Sliders for facial features">
+
+Each facial parameter is a channel. Bind it to a field with a named `set()` edit and a slider can write it. The face stays draggable: grab the mouth to pull a smile. Each slider's range comes from `control(field).accepts().domain`.
+
+<Example
+  code={faceSliders}
+  title="Face: parameter sliders"
+  blurb="Three sliders drive three facial params; dragging the face keeps them in sync."
+  try={"move a slider, or drag the face directly — both write the same fields."}
+/>
+
+</Section>
+
+<Section id="rotate" title="A rotate icon for a box">
+
+`rotate` reads a pointer angle about the mark. `control("spin", 0).set(deg)` encodes the angle to the pointer position that would produce it, then runs the ordinary rotate edit. The box also rotates by direct drag.
+
+<Example
+  code={rotateBox}
+  title="Rotate a box by an icon"
+  blurb="Buttons step the angle in data space; the control encodes each angle for the rotate edit."
+  try={"press the rotate buttons, or drag the box itself."}
+/>
+
+</Section>
+
+<Section id="plane" title="Sweep and nearest edits">
+
+`control(name, index)` names its row, so it also drives an edit whose pick only chooses a row: `nearest` and `sweep`. `.set(v)` writes row `index`, whichever row the pointer would have found. An edit that needs a pointer path or position, such as `edit.line.draw()`, a brush or `create()`, logs a warning on `.set()` and writes nothing. Drive those with `control(name).emit({ type, x, y })` in plot pixels, which runs that edit alone at the point.
+
+```js
+// create({ name: "add", gesture: "commit" }) on a mark: add a row at a plot pixel.
+chart.control("add").emit({ type: "commit", x: 120, y: 80 });
+```
+
+<Example
+  code={inputsBesideASweep}
+  title="Type or sweep a forecast"
+  blurb={"One move({ pick: \"sweep\", name: \"forecast\" }) edit takes both the sweep and the inputs."}
+  try={(
+    <>
+      <b>Sweep</b> across the chart, or <b>type</b> a value under a year.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="targets" title="One handle of a row">
+
+A row can draw several handles: a node's four ports, a link's two ends, an area's two edges. `control(name, { index, channel, side })` names one. `channel` is the channel the handle moves (`"port"`, a link's `"source"` or `"target"`), and `side` is where it sits.
+
+An edit that commits on release, such as `edit.network.connect()`, takes a whole stroke. `begin()` presses on the handle, `emit({ type: "drag", x, y })` moves the pointer, and `end()` releases where the pointer last was. `cancel()` abandons the stroke, so a connect or a rewire writes nothing. `begin({ x, y })` presses at a plot pixel of your choosing: use it when the stroke follows a pointer that went down somewhere else, such as on an icon beside the mark, so a relative `move` travels as far as the pointer does.
+
+```js
+// A new link from the right port of node 0, dropped on a plot pixel.
+const link = chart.control("link", { index: 0, channel: "port", side: "right" });
+link.begin();
+link.emit({ type: "drag", x: 300, y: 140 });
+link.end();          // or link.cancel()
+
+// Re-point the target end of link 2.
+chart.control("rewire", { index: 2, channel: "target" });
+```
+
+A view from [`chart.scene()`](#reading) carries `index`, `channel` and `side`, so it can be passed as the target.
+
+</Section>
+
+<Section id="transaction" title="Several writes, one undo step">
+
+`chart.transaction()` holds one undo entry open and returns the function that closes it. Everything committed in between, by `set`, a control or a gesture, undoes as one step. `change` still fires for each write.
+
+```js
+// Widen a box by 20 and keep its left edge still: two cells, one step.
+const end = chart.transaction();
+chart.set("w", row.w + 20, { index: i });
+chart.set("x", row.x + 10, { index: i });
+end();
+```
+
+Undo, redo and `setData` close an open transaction.
+
+</Section>
+
+<Section id="reading" title="Reading the chart">
+
+UI placed over a chart needs to know where things are. These methods report the drawn chart. Every value is a copy, and pixels are plot pixels: the space inside the margins that an edit's pointer uses.
+
+- `chart.scene(query?)` lists the drawn pieces: each one's `mark`, `table`, row `index`, `box`, `center`, `datum` and state (`hovered`, `selected`, `grabbed`, `visible`). A row usually draws several pieces. `query` narrows them by `mark`, `table`, `index`, `channel` or `side`.
+- `chart.hit(point, { reach })` returns the piece at a point, or with `reach` the nearest within that many pixels.
+- `chart.scale(channel, { mark })` returns `encode`, `invert`, `domain`, `range` and the field behind the channel.
+- `chart.edits(query?)` lists the declared edits with their `name`, `type` and whether each can run now.
+- `chart.metrics()` gives the chart's size and margins. `chart.toInner(point)` and `chart.toClient(point)` convert between the page (a pointer event's `clientX`, `clientY`) and plot pixels.
+- `chart.on("render", cb)` runs after every frame, including each step of an eased motion. Read `scene()` again there.
+
+A mark's `id` names it in a query. A glyph's `id` covers all its parts: `"note"` matches a sticker's box `"note/body"`, its label and its ports.
+
+<Example
+  code={followAPoint}
+  title="A label that follows a point"
+  blurb={"An HTML label per dot, re-placed on every render from chart.scene() and chart.toClient()."}
+  try={(
+    <>
+      <b>Drag</b> a dot. Its label follows and reads the row.
+    </>
+  )}
+/>
+
+The [UI layer](/ui) is built on these methods and on `control`.
+
+</Section>
+
+<Section id="selection" title="Driving the selection">
+
+The selection is interface state, kept beside the data, so it has its own API and its own `select` event. `chart.select(index)` picks a **specific row**. `chart.selectWhere(field, value)` picks by **category**: the first matching row, or every match with `{ all: true }`. Both set the selection as a click with `edit.select()` does. The selected row gets the highlight outline, and a legend picker edits it. `on("select")` reports the change. `getData` and `on("change")` stay silent, because no answer data changed.
+
+Pass an array to `chart.select` for several rows at once. See [Selection](/editing/selection) for multi-select, the `selected` effect and the edits that read the selection.
+
+<Example
+  code={selectItemOrCategory}
+  title="Select an item, or a category"
+  blurb="A dropdown selects a specific bar; a button selects the first bar in a group; the legend edits whichever is selected."
+  try={"pick an item or a group — or click a bar — then use the legend to change its group."}
+/>
+
+</Section>
+
+<Section id="domain" title="Driving a domain">
+
+`chart.setDomain(field, domain)` writes a field's domain from outside the chart, for a zoom button or a "reset view" control. It commits like [`edit.axis.zoom()`](/editing/axis#wheel) and `edit.axis.pan()`: one undo step, a `change` notification, and every scale updates. Pass `null` to restore the domain declared in the schema.
+
+```js
+chart.setDomain("x", [20, 40]);   // zoom to 20–40
+chart.setDomain("x", null);       // back to the declared domain
+```
+
+See [Zoom & pan](/editing/axis#wheel) for buttons that zoom in, zoom out and reset.
+
+</Section>
