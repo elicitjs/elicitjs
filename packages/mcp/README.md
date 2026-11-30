@@ -21,21 +21,22 @@ The guide lives once, in `skills/elicit/SKILL.md`. The server gives it out in th
 ## Requirements
 
 - Node 20.11 or later.
-- The library, as the `elicitjs` dependency. Until it is published, that is `file:../elicitjs`, a link to the working copy beside this folder, so the tools run what you are editing.
+- The library, as the `elicitjs` dependency: `file:../elicitjs`, the workspace package beside this one in the [ElicitJS monorepo](../../README.md), so the tools run what you are editing.
 - Optional: Playwright's Chromium, for PNG rendering. Everything else works without it.
 
 ## Install
 
+From the root of the monorepo:
+
 ```bash
-cd elicitjs-mcp
 npm install
 npx playwright install chromium   # only for PNG rendering
-npm test
+npm run test:mcp
 ```
 
 ## Connect a client
 
-Replace `<path>` with the absolute path to this folder.
+Replace `<path>` with the absolute path to this folder, `<repo>/packages/mcp`.
 
 **Claude Code**
 
@@ -65,7 +66,7 @@ The prompt becomes a slash command: `/mcp__elicitjs__author_elicit_chart a forec
 { "servers": { "elicitjs": { "type": "stdio", "command": "node", "args": ["<path>/src/cli.js"] } } }
 ```
 
-**MCP Inspector.** Run `npm run inspect` to call the tools by hand.
+**MCP Inspector.** Run `npm run inspect -w elicitjs-mcp` to call the tools by hand.
 
 ## Configuration
 
@@ -126,7 +127,7 @@ In a host that draws MCP App cards, `show` is how a person answers a chart in th
 
 The server keeps nothing: the spec is in the tool call. A host that reopens a card without its result gets it back, because the card calls `show` again with its own arguments.
 
-The card is `ui/`, built into one self-contained file, `assets/view.html`, by `npm run build:ui`. Rebuild it after the library changes.
+The card is `ui/`, built into one self-contained file, `assets/view.html`, by `npm run build:ui -w elicitjs-mcp`. Rebuild it after the library changes.
 
 ### Simulation steps
 
@@ -150,8 +151,8 @@ Each step goes through the same dispatch as a pointer, so constraints, stages, l
 ## Troubleshooting
 
 - **PNG fails with a Playwright or Chromium message**: run `npx playwright install chromium`, and use `format: "svg"` meanwhile.
-- **Search says the docs index is missing**: run `npm run build:docs-index`.
-- **`show` says the card is not built**: run `npm run build:ui`.
+- **Search says the docs index is missing**: run `npm run build:docs-index -w elicitjs-mcp`.
+- **`show` says the card is not built**: run `npm run build:ui -w elicitjs-mcp`.
 - **The server doesn't appear in the client**: run `node src/cli.js` yourself. It prints `[elicitjs-mcp] ready …` on stderr and waits.
 - **Library changes don't show up**: the server imports the library once. Restart it after editing the library (in Claude Code, `/mcp` → reconnect).
 
@@ -173,11 +174,13 @@ src/
 ui/             the show card: view.html, src/main.js, src/readback.js
 skills/elicit/SKILL.md   the guide
 scripts/build-docs-index.js
-assets/         docs-index.json and the vancouver sample (built from ../elicitjs-docs), and view.html (the built card)
+assets/         docs-index.json and the vancouver sample (built from apps/docs), and view.html (the built card)
 ```
 
 Nothing here lists the grammar by hand. The catalogue walks the library's `authoring.NAMESPACES` and its vocabulary and `SPEC_*` tables, so a new keyword or option appears with no change to the server. `test/catalog.test.js` fails if a keyword is missing.
 
-After the docs change, run `npm run build:docs-index`. It reads `../elicitjs-docs` (or the path you pass) and records each example's JSON form by running it. `test/docs.test.js` fails when the index is older than the docs, when a docs example no longer runs, or when an example loses its JSON form.
+Commands below run from the monorepo root. `npm run build:mcp` rebuilds both built assets.
+
+After the docs change, run `npm run build:docs-index -w elicitjs-mcp`. It reads `apps/docs` (or the path you pass) and records each example's JSON form by running it. `test/docs.test.js` fails when the index is older than the docs, when a docs example no longer runs, or when an example loses its JSON form.
 
 `test/card.test.js` runs the card in Chromium under a host built on ext-apps' `AppBridge`: it drags a bar and checks the readback the assistant receives. It skips when Chromium is not installed.

@@ -27,7 +27,7 @@ export async function getBrowser() {
             try {
                 pw = await loadPlaywright();
             } catch {
-                throw new Error('PNG rendering needs Playwright. Run `npm install` in elicitjs-mcp (it is an optional dependency), then `npx playwright install chromium`.');
+                throw new Error('PNG rendering needs Playwright. Run `npm install` at the repo root (it is an optional dependency of elicitjs-mcp), then `npx playwright install chromium`.');
             }
             try {
                 return await pw.chromium.launch({ headless: true });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// build-docs-index.js — read the docs repo and write assets/docs-index.json.
+// build-docs-index.js — read the docs app and write assets/docs-index.json.
 //
-//   npm run build:docs-index [-- <docs path>]   (default: ../elicitjs-docs, or ELICITJS_DOCS_PATH)
+//   npm run build:docs-index [-- <docs path>]   (default: apps/docs, or ELICITJS_DOCS_PATH)
 //
 // The index holds every docs page as markdown, every example's code (and its JSON
 // form, recorded by running it), the library's own docs, and the keyword -> page
@@ -13,12 +13,12 @@ import { LIB_DIR, libVersion } from '../src/config.js';
 import { INDEX_FILE } from '../src/docs.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const DOCS = path.resolve(process.argv[2] || process.env.ELICITJS_DOCS_PATH || path.join(here, '..', '..', 'elicitjs-docs'));
+const DOCS = path.resolve(process.argv[2] || process.env.ELICITJS_DOCS_PATH || path.join(here, '..', '..', '..', 'apps', 'docs'));
 const ASSETS = path.dirname(INDEX_FILE);
 const LIB_FILES = ['README.md', 'ARCHITECTURE.md', 'MARK_CONTRACTS.md'];
 
 if (!fs.existsSync(path.join(DOCS, 'app'))) {
-    console.error(`No docs repo at ${DOCS}. Pass its path: npm run build:docs-index -- <path>`);
+    console.error(`No docs app at ${DOCS}. Pass its path: npm run build:docs-index -- <path>`);
     process.exit(1);
 }
 

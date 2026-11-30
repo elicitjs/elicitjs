@@ -1,7 +1,7 @@
 // config.js — where the library is, and where output files go.
 //
 // The library is the `elicitjs` dependency. During development it is
-// `file:../elicitjs`, a link to the working copy, so the tools run what you edit.
+// `file:../elicitjs`, the workspace package beside this one, so the tools run what you edit.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

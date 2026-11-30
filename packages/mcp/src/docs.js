@@ -189,7 +189,7 @@ export function readDoc(id, { inlineExamples = false } = {}) {
             kind: 'index',
             text: [
                 c.index.missing
-                    ? 'The docs index is missing. Run `npm run build:docs-index` in elicitjs-mcp.'
+                    ? 'The docs index is missing. Run `npm run build:docs-index -w elicitjs-mcp` at the repo root.'
                     : `Docs pages (${c.pages.length}), built ${c.index.builtAt} for elicitjs ${c.index.libraryVersion}. Read one with its id:`,
                 ...c.pages.slice().sort((a, b) => a.id.localeCompare(b.id)).map((p) => `- ${p.id} — ${p.title}`),
                 '',

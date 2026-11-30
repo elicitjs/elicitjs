@@ -15,6 +15,7 @@
     "start": "node src/cli.js",
     "test": "vitest run",
     "inspect": "npx @modelcontextprotocol/inspector node src/cli.js",
+    "build": "npm run build:ui && npm run build:docs-index",
     "build:docs-index": "node scripts/build-docs-index.js",
     "build:ui": "vite build -c ui/vite.config.js"
   },
@@ -43,5 +44,10 @@
     "vite": "^6.4.6",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^3.2.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elicitjs/elicitjs.git",
+    "directory": "packages/mcp"
   }
 }

@@ -25,7 +25,7 @@ export function registerShowTool(server) {
         VIEW_URI,
         { description: 'The card that draws an ElicitJS chart for the person to answer.' },
         async () => {
-            if (!fs.existsSync(VIEW_FILE)) throw new Error('The card is not built. Run `npm run build:ui` in elicitjs-mcp.');
+            if (!fs.existsSync(VIEW_FILE)) throw new Error('The card is not built. Run `npm run build:ui -w elicitjs-mcp` at the repo root.');
             return { contents: [{ uri: VIEW_URI, mimeType: RESOURCE_MIME_TYPE, text: fs.readFileSync(VIEW_FILE, 'utf8') }] };
         },
     );

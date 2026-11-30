@@ -1,6 +1,6 @@
 # Contributing to ElicitJS
 
-This file covers working on the library and the docs from a checkout. If you only want to *use*
+This file covers working on the library, the docs and the MCP server from a checkout. If you only want to *use*
 ElicitJS, the [README](README.md) and the [documentation site](https://elicitjs.github.io/)
 are the place to start.
 
@@ -11,7 +11,8 @@ One repository, npm workspaces:
 ```
 elicitjs/
 ├── packages/
-│   └── elicitjs/    the library, published to npm as `elicitjs`
+│   ├── elicitjs/    the library, published to npm as `elicitjs`
+│   └── mcp/         the MCP server, `elicitjs-mcp` (private, not published)
 ├── apps/
 │   └── docs/        the documentation site (Next.js), and the regression surface
 └── package.json     workspaces + root scripts
@@ -47,9 +48,11 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run verify:browser` | Regression gate: real Chromium driving gestures over the docs |
 | `npm run check:warnings` | Regression gate: zero `[elicit]` warnings on every docs route |
 | `npm run check:changed` | Run only the checks that cover what changed since `main` (see below) |
+| `npm run test:mcp` | The MCP server's tests |
+| `npm run build:mcp` | Rebuild the MCP's `show` card and its docs index (see [The MCP server](#the-mcp-server)) |
 
 Library-only scripts (`gen:types`, `verify:touch`, …) run in the package:
-`npm run gen:types -w elicitjs`.
+`npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
 
 ## The gates
 
@@ -83,6 +86,7 @@ It reads every file changed since the branch left `main` (commits, edits, new fi
 | the engine core (`src/core/`, `src/index.js`, `vocabulary.js`, `mark.js`) | the full chain |
 | a docs page (`apps/docs/app/marks/bar/…`) | both browser gates on that route |
 | the docs shell (`components/`, `lib/`, styles, config) | `check:warnings` everywhere and the route sweep |
+| the MCP (`packages/mcp/`, not its `*.md`) | the MCP's unit tests |
 | prose (`*.md`), workflows, anything else | nothing |
 
 The browser gates share one docs server: your `npm run dev` if it is running in
@@ -107,6 +111,25 @@ investigating.**
 `packages/elicitjs/CLAUDE.md` and the path-scoped rules in `.claude/rules/` hold the design invariants
 this codebase is expected to preserve. Read them, `packages/elicitjs/ARCHITECTURE.md` and
 `packages/elicitjs/MARK_CONTRACTS.md` before changing anything structural.
+
+## The MCP server
+
+`packages/mcp` is `elicitjs-mcp`, an MCP server that lets an assistant write, check, render,
+simulate and show ElicitJS charts. Its [README](packages/mcp/README.md) lists the tools and
+how to connect a client; `packages/mcp/PROPOSAL.md` is the proposal for agent interfaces.
+
+It depends on the library as the `elicitjs` workspace package, so it runs your working tree.
+Two of its files are built from the rest of the repo and committed:
+
+- `assets/docs-index.json` (and `assets/vancouver.js`), read from `apps/docs`: every page,
+  every example and its JSON form, and the library's README, ARCHITECTURE and MARK_CONTRACTS.
+- `assets/view.html`, the `show` card, which bundles the library.
+
+`npm run build:mcp` rebuilds both. Run it when a docs or library change should reach the
+server; `npm run test:mcp` fails locally when the index is older than the docs, or when a
+docs example no longer runs headlessly. The card test runs only when Playwright's Chromium
+is installed (`npx playwright install chromium`). CI runs `test:mcp` without Chromium and
+without the index age check, which compares file times.
 
 ## Publishing the library
 

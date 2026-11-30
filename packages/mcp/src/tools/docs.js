@@ -18,7 +18,7 @@ export function registerDocsTools(server) {
             annotations: readOnly('Search the ElicitJS docs'),
         },
         wrap(async ({ query, kind, limit }) => {
-            const note = getCorpus().index.missing ? 'The docs index is missing; run `npm run build:docs-index` in elicitjs-mcp.\n\n' : '';
+            const note = getCorpus().index.missing ? 'The docs index is missing; run `npm run build:docs-index -w elicitjs-mcp` at the repo root.\n\n' : '';
             const hits = search(query, { kind, limit });
             if (!hits.length) return textResult(`${note}No matches for "${query}".`);
             return textResult(note + hits.map((h, i) => `${i + 1}. [${h.kind}] ${h.title}\n   id: ${h.id}${h.url ? `\n   ${h.url}` : ''}\n   ${h.snippet}`).join('\n\n'));
