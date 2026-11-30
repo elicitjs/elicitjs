@@ -2,7 +2,7 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.4.0-alpha.0
 
 **Added**
 - `path({ closed: true })` joins a line's last point to its first and fills the inside, and `plot.polygon` is that preset: a region with a row per vertex. On a map, `geoLine({ closed: true })`, or a `geoPolygon` with `lon`/`lat` channels.
