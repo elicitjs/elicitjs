@@ -1,0 +1,47 @@
+{
+  "name": "elicitjs-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server for ElicitJS: the skill, the grammar and the docs, plus tools that validate, render, simulate and export JSON specs.",
+  "type": "module",
+  "bin": {
+    "elicitjs-mcp": "./src/cli.js"
+  },
+  "main": "./src/server.js",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "test": "vitest run",
+    "inspect": "npx @modelcontextprotocol/inspector node src/cli.js",
+    "build:docs-index": "node scripts/build-docs-index.js",
+    "build:ui": "vite build -c ui/vite.config.js"
+  },
+  "author": "Alireza Karduni",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "d3": "^7.9.0",
+    "elicitjs": "file:../elicitjs",
+    "esbuild": "^0.28.2",
+    "jsdom": "^30.0.1",
+    "zod": "^4.6.7"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.61.1"
+  },
+  "exports": "./src/server.js",
+  "files": [
+    "src",
+    "skills",
+    "assets",
+    "README.md"
+  ],
+  "devDependencies": {
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^3.2.7"
+  }
+}
