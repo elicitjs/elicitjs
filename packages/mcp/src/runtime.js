@@ -443,8 +443,14 @@ async function runOnce(input, opts, during, asJson) {
             autoNameEdits(spec);
             // `stroke`/`click` steps need the scales and plot size to turn data
             // units into the inner pixels a gesture carries.
-            const inner = spec.renderer || new E.D3Renderer();
-            spec.renderer = new Proxy(inner, {
+            // A renderer is a name ('svg' | 'canvas') or an instance, as in the library.
+            const named = { svg: E.D3Renderer, canvas: E.CanvasRenderer };
+            const asked = spec.renderer;
+            const inner = asked == null ? new E.D3Renderer()
+                : typeof asked === 'string' && Object.hasOwn(named, asked) ? new named[asked]()
+                : asked;
+            // An unknown name stays as written, so the library warns about it.
+            if (inner && typeof inner === 'object') spec.renderer = new Proxy(inner, {
                 get(t, k) {
                     if (k === 'render') return (ctx) => { Object.assign(view, { scales: ctx.scales, width: ctx.width, height: ctx.height, margins: ctx.margins }); return t.render(ctx); };
                     const v = t[k];
