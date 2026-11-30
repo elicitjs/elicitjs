@@ -1,0 +1,273 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import frameByBbox from './_examples/frame-by-bbox.example.txt';
+import centreAndSwitchLocations from './_examples/centre-and-switch-locations.example.txt';
+import zoomAndPanTiles from './_examples/zoom-and-pan-tiles.example.txt';
+import zoomAndPanBasemap from './_examples/zoom-and-pan-basemap.example.txt';
+import vancouverLocalAreas from './_examples/vancouver-local-areas.example.txt';
+import pinsOnOpenstreetmap from './_examples/pins-on-openstreetmap.example.txt';
+import tilesUnderTheNeighborhoodOutlines from './_examples/tiles-under-the-neighborhood-outlines.example.txt';
+import beliefPinsOnVancouver from './_examples/belief-pins-on-vancouver.example.txt';
+import namedPinsYouCanRename from './_examples/named-pins-you-can-rename.example.txt';
+import cycleFillOnSelectedLocalAreas from './_examples/cycle-fill-on-selected-local-areas.example.txt';
+import drawAPathAcrossVancouver from './_examples/draw-a-path-across-vancouver.example.txt';
+import reshapeASeededBroadwayIshLine from './_examples/reshape-a-seeded-broadway-ish-line.example.txt';
+import aRouteAcrossVancouver from './_examples/a-route-across-vancouver.example.txt';
+import aRegionYouCanReshape from './_examples/a-region-you-can-reshape.example.txt';
+import studyAreasOverTheCity from './_examples/study-areas-over-the-city.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Geo
+
+<Lead>Geo marks place rows by longitude and latitude through a chart-level `projection`, instead of x/y scales. Frame any place by fitting GeoJSON or a lon/lat bounding box in `projection.domain`, or by passing a live `d3.geo*` instance with your own `center` and `scale`. `geoBasemap({ geojson })` draws vector maps and `geoTile()` lays Web Mercator raster tiles behind your marks.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="locations" title="Framing a location">
+
+A bare projection name such as `projection: "mercator"` fits the whole world. Point the map at a specific place in one of three ways:
+
+- **Fit a GeoJSON object:** `projection: { type: "mercator", domain: geojson, inset: 6 }`. Any FeatureCollection, Feature, or Geometry fills the plot frame. Note that `d3-geo` treats clockwise exterior rings as the interior of a polygon (opposite to RFC 7946), so a reversed polygon zooms out to the globe and logs a warning.
+- **Fit a lon/lat bounding box (no GeoJSON needed):** pass a `MultiPoint` of the southwest and northeast corners as `domain`: `domain: { type: "MultiPoint", coordinates: [[west, south], [east, north]] }`. A `MultiPoint` has no ring winding, so it fits any rectangle reliably.
+- **Centre on `[lon, lat]` and zoom level:** pass a live `d3.geoMercator()` instance directly as `projection`. Options such as `center` and `scale` belong on a `d3.geo*` instance rather than the plain `projection` options object. For Web Mercator tiles, slippy-map zoom level `z` converts directly to scale with `(256 * 2 ** z) / (2 * Math.PI)`, and `translate([innerWidth / 2, innerHeight / 2])` puts `center` in the middle of the plot.
+
+For globe or regional projections such as `"orthographic"` or `"conic-conformal"`, pass `rotate: [-lon, -lat]` in the `projection` options object to centre on `[lon, lat]`.
+
+`lon` and `lat` are placed through the projection, so their `schema` entries only need `{ type: "quantitative" }`. Declare a `domain` on either to bound where a pin can be dropped or dragged.
+
+<Example
+  code={frameByBbox}
+  title="Frame any region with a bounding box"
+  blurb="Pass two opposite corners as a GeoJSON MultiPoint in projection.domain. Swap the two pairs to move the map anywhere on Earth."
+  try={(
+    <>
+      <b>Click</b> the map to drop a pin; <b>drag</b> any pin to move it.
+    </>
+  )}
+/>
+
+<Example
+  code={centreAndSwitchLocations}
+  title="Centre on coordinates and switch locations"
+  blurb="A live d3.geoMercator() takes .center([lon, lat]), .scale(scaleForZoom(z)), and .translate([W / 2, H / 2]). Update it and call setData() (or setStage(getStage())) to jump to a new city."
+  try={(
+    <>
+      <b>Click</b> a city button to reframe the map · <b>click</b> the map to drop a pin · <b>drag</b> a pin to move it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="zoom-pan" title="Zooming and panning">
+
+To zoom and pan a map, pass a live `d3.geoMercator()` instance as `projection` and mutate its `scale` and `translate` from two `custom` edits:
+
+- **Wheel zoom** (`gesture: "wheel", pick: "plane", viewport: true`): scale `proj` about `ctx.pointer` so the geographic point under the cursor stays fixed.
+- **Drag pan** (`gesture: "drag", pick: "pan", viewport: true`): shift `proj.translate()` by the pointer travel from `ctx.session.panFrom`. Dragging open map pans the view; dragging a pin, vertex, or study box still edits that mark.
+
+Attach both edits to the same mark that carries any other plane edit (such as `edit.geo.create()` on `geoPoint`), or to `geoTile()` / `geoBasemap()` when no other mark takes plane gestures. Set `margins: { top: 0, right: 0, bottom: 0, left: 0 }` so tiles, vector outlines, and marks clip cleanly to the frame. Every mark and `edit.geo.*` gesture reads the live projection on each render, so raster tiles load at the new zoom level and edits stay aligned.
+
+<Example
+  code={zoomAndPanTiles}
+  title="Zoom and pan an OpenStreetMap basemap"
+  blurb="Wheel zooms about the cursor; dragging open map pans via pick: 'pan'. Buttons zoom about the centre and reset the view."
+  try={(
+    <>
+      <b>Scroll</b> to zoom · <b>drag</b> open map to pan · <b>drag</b> a pin to move it · <b>click</b> open map to add a pin.
+    </>
+  )}
+/>
+
+<Example
+  code={zoomAndPanBasemap}
+  title="Zoom and pan a GeoJSON basemap"
+  blurb="Fit a live d3.geoMercator() with .fitExtent() once, then zoom and pan over the vector outlines. Reset calls .fitExtent() again."
+  try={(
+    <>
+      <b>Scroll</b> to zoom · <b>drag</b> open map to pan · <b>drag</b> or <b>click</b> to edit pins.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="basemap" title="Providing basemap data">
+
+`geoBasemap` draws the map and cannot be edited. Pass it GeoJSON, and pass the same object as `projection.domain` so the map fills the frame. The examples below use Vancouver's 22 local areas (`vancouver` in the docs scope); your app imports or fetches its own file.
+
+<Example
+  code={vancouverLocalAreas}
+  title="Vancouver local areas"
+  blurb={"Pass any FeatureCollection: geoBasemap({ geojson }). Fit with projection.domain. In your app: const map = await fetch(\"…/my-map.geojson\").then(r => r.json())."}
+/>
+
+</Section>
+
+<Section id="tiles" title="Real basemaps (OSM raster tiles)">
+
+`geoTile()` lays a raster basemap — a pyramid of 256px tiles from a tile server — behind your marks. Tiles are pre-rendered in Web Mercator, so it requires `projection: "mercator"` or a `d3.geoMercator()` instance; other projections draw nothing and log a warning instead of a misaligned map. Lon/lat marks and `edit.geo.*` gestures work the same on top, because they use the same projection. Every tile service requires attribution as a licence condition, and `geoTile()` draws it by default. Public OSM tiles are rate-limited, so in production point `url` at your own server or a paid provider.
+
+<Example
+  code={pinsOnOpenstreetmap}
+  title="Pins on OpenStreetMap"
+  blurb="geoTile() replaces geoBasemap, so no GeoJSON is needed. Fit the view with a two-corner MultiPoint in projection.domain."
+  try={(
+    <>
+      <b>Click</b> to drop a pin; <b>drag</b> it. Lon/lat come back as data.
+    </>
+  )}
+/>
+
+<Example
+  code={tilesUnderTheNeighborhoodOutlines}
+  title="Tiles under the neighbourhood outlines"
+  blurb={"geoTile() lays the imagery, geoBasemap() draws the boundaries over it (fill \"none\"), and the elicited marks sit on top of both. Dim the tiles with opacity so your data stays readable."}
+  try={(
+    <>
+      <b>Drag</b> a study box; <b>click</b> open map to add one.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="points" title="Place and move points on the map">
+
+`geoPoint` places a row at its lon/lat through the projection. Click empty space to add a point, and drag one to move it. Lon/lat come back through `onChange` and `getData()`.
+
+<Example
+  code={beliefPinsOnVancouver}
+  title="Pins on Vancouver"
+  blurb="Seeded near Downtown & Kitsilano; click elsewhere to add more."
+  try={(
+    <>
+      <b>Click</b> to place a pin; <b>drag</b> an existing one.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="labels" title="Label and rename places">
+
+`geoText` is a text mark positioned by the projection instead of x/y scales. Every other text behaviour carries over: `editText()` to retype the content, `cycle()` to advance a categorical label, `rotate()` on `angle`. Pair it with a `geoPoint` that reads the same rows, and the label follows when you drag the dot. `dx`/`dy` offset the text from its anchor and leave the lon/lat unchanged.
+
+<Example
+  code={namedPinsYouCanRename}
+  title="Named pins you can rename"
+  blurb="geoPoint carries the drag; geoText carries the label. editText() opens an inline editor on double-click and writes the string back to the row."
+  try={(
+    <>
+      <b>Double-click</b> a name to retype it · <b>drag</b> a dot (the label follows) · <b>click</b> the map to add a pin.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="polygons" title="Recolour neighbourhoods">
+
+Regions you already have are dataset rows with a `geometry` field: the basemap features you want answers for, copied into the data. The basemap underneath stays as it is. To reshape a region, see [Regions you can reshape](#regions).
+
+<Example
+  code={cycleFillOnSelectedLocalAreas}
+  title="Cycle fill on selected local areas"
+  blurb="Kitsilano, Fairview, Mount Pleasant, Downtown — click to cycle category."
+  try={(
+    <>
+      <b>Click</b> a shaded neighbourhood to cycle its colour.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="lines" title="Draw lines over the city">
+
+A `geoLine` with `lon`/`lat` channels draws one line across the rows, so each vertex is a row. `edit.geo.draw` adds a row at every step of a drag. Give the mark a `series` channel and each stroke starts a new line. `edit.geo.move` drags a vertex by its handle, and `remove` deletes one. Put `draw` and `move` on one mark: press a handle to reshape, or drag anywhere else to draw.
+
+<Example
+  code={drawAPathAcrossVancouver}
+  title="Draw a path across Vancouver"
+  blurb="Each stroke is one route. Every vertex is a row with its own lon and lat."
+  try={(
+    <>
+      <b>Drag</b> across the map to sketch a route · <b>drag</b> a vertex to reshape it.
+    </>
+  )}
+/>
+
+<Example
+  code={reshapeASeededBroadwayIshLine}
+  title="Reshape a seeded Broadway line"
+  blurb="Five seeded rows, one per vertex. edit.geo.move() drags each by its handle."
+  try={(
+    <>
+      <b>Drag</b> a vertex handle.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="connected" title="Connected scatter over the map">
+
+A `geoLine` and a `geoPoint` over the same rows draw a trail and its stops. Dragging a stop re-derives the trail. Rows connect in array order. An `order` channel sorts them by a column, and a `series` channel draws one trail per group.
+
+For a line you already have, give `geoLine` a `coordinates` channel (a `[[lon, lat], …]` list on each row) or a `geometry` channel (a GeoJSON `LineString`). It draws one line per row.
+
+<Example
+  code={aRouteAcrossVancouver}
+  title="A route across Vancouver"
+  blurb="Five stops connected in `stop` order. The dots are a geoPoint mark with edit.geo.move(). The trail follows because both marks read the same dataset."
+  try={(
+    <>
+      <b>Drag</b> a stop to reroute; <b>click</b> the map to append one.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="regions" title="Regions you can reshape">
+
+Give `geoPolygon` `lon`/`lat` channels and it draws a closed region across the rows, a row per vertex. A `series` channel draws one region per group. `edit.geo.move` drags a vertex, `edit.geo.moveSeries` drags the whole region by its inside, and `remove` deletes a vertex. `edit.geo.draw` adds a region: `when: when.far` keeps it to presses away from the regions already there. A `geoLine` takes the same form with `closed: true`.
+
+<Example
+  code={aRegionYouCanReshape}
+  title="A region you can reshape"
+  blurb="Four seeded rows make one region. Draw another anywhere outside it."
+  try={(
+    <>
+      <b>Drag</b> a vertex to reshape · <b>drag</b> the inside to move it · <b>drag</b> across open map to draw another.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="rects" title="Geographic rectangles">
+
+`geoRect` boxes are aligned to lon/lat, so they can look slightly curved under Mercator. Drag an edge or corner to reshape a box, drag its body to move it, or click empty space to add another. The zone you press in holds for the whole drag. The cursor shows the zone before you press.
+
+<Example
+  code={studyAreasOverTheCity}
+  title="Study areas over the city"
+  blurb={"edit.geo.brush() resizes and moves; edit.geo.createRect() mints a new box on a click in open space (a click on an existing box grabs it). Pass move: false for resize only, or { edgeInset } to widen the grab band."}
+  try={(
+    <>
+      <b>Drag</b> a corner or edge to reshape · <b>drag</b> the middle to move · <b>click</b> empty map to add a box.
+    </>
+  )}
+/>
+
+</Section>

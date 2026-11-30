@@ -1,8 +1,8 @@
 ---
 paths:
-  - "src/plot/**"
-  - "src/widgets/**"
-  - "src/core/measure.js"
+  - "packages/elicitjs/src/plot/**"
+  - "packages/elicitjs/src/widgets/**"
+  - "packages/elicitjs/src/core/measure.js"
 ---
 
 # Marks and glyphs

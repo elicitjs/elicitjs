@@ -1,0 +1,29 @@
+const chart = Elicit({
+  width: 440, height: 260,
+  margins: { top: 16, right: 16, bottom: 32, left: 40 },
+  axes: { x: { tickFormat: "d" } },
+  schema: {
+    year: { type: "quantitative", domain: [2010, 2030] },
+    rate: { type: "quantitative", domain: [0, 10] },
+  },
+  // 2010–2020 is the record; 2022–2030 is your forecast.
+  data: [
+    { year: 2010, rate: 4.2 }, { year: 2012, rate: 4.8 }, { year: 2014, rate: 5.1 },
+    { year: 2016, rate: 4.6 }, { year: 2018, rate: 5.5 }, { year: 2020, rate: 6.1 },
+    { year: 2022, rate: 6.1 }, { year: 2025, rate: 6.1 }, { year: 2028, rate: 6.1 },
+    { year: 2030, rate: 6.1 },
+  ],
+  // The record is context: drawn and read-only, but not part of your answer.
+  context: (d) => d.year <= 2020,
+  guides: [guides.region({ x: [2010, 2020], fill: "#94A5B3", opacity: 0.12 })],
+  marks: [
+    lineY({
+      stroke: "#50AEB7", strokeWidth: 2,
+      channels: {
+        x: { field: "year" },
+        y: { field: "rate", edit: move() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

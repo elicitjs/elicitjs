@@ -1,0 +1,163 @@
+import { DocShell } from '../../components/DocShell';
+import { ApiReference } from '../../components/ApiReference';
+import { Section } from '../../components/Section';
+import { Example } from '../../components/Example';
+import { Lead } from '../../components/Lead';
+import { api } from './api';
+
+import elicitFromNothing from './_examples/elicit-from-nothing.example.txt';
+import beliefsOverTime from './_examples/beliefs-over-time.example.txt';
+import aKeyedTable from './_examples/a-keyed-table.example.txt';
+import barOfLinkWeights from './_examples/a-bar-of-link-weights.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Data schema
+
+<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, a network of nodes and links, or a hierarchy.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="empty" title="An empty chart that knows its axes">
+
+With no data, the axes come from the schema. Every created point carries all declared fields, from the pointer or the field's default, so it is editable at once.
+
+<Example
+  code={elicitFromNothing}
+  title="Elicit from nothing"
+  blurb="schema declares age / belief / class; create mints fully-formed data."
+  try={(
+    <>
+      <b>Double-click</b> to create · <b>drag</b> to move · <b>click</b> to cycle the class colour.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="structure" title="How many tables">
+
+`structure` says which tables the dataset has. Leave it out and you get one, whose columns are the schema itself:
+
+```js
+schema: {
+  age: { type: "quantitative", domain: [18, 80] },
+  belief: { type: "quantitative", domain: [0, 1] },
+}
+```
+
+`structure: "network"` gives two tables under `tables`, filling the roles `nodes` and `links`. Each has its own columns, so a node and a link both carry their own attributes.
+
+```js
+schema: {
+  structure: "network",
+  tables: {
+    nodes: {
+      id: { type: "categorical", key: true, open: true },
+      x: { type: "quantitative", domain: [0, 100] },
+      y: { type: "quantitative", domain: [0, 100] },
+    },
+    links: {
+      source: { type: "ref" },
+      target: { type: "ref" },
+    },
+  },
+}
+```
+
+`data` is keyed by table name, and so are `getData()`, `onChange` and `setData`. Omit a table and it starts empty.
+
+Give a table a `role` to name it for your data — `claims` and `supports` rather than `nodes` and `links`. Marks and edits find their table by role, so nothing else in the spec changes. See [Network](/marks/network) for the marks and gestures that draw one.
+
+The links table also takes `directed`, which says whether `source` → `target` is ordered:
+
+```js
+links: {
+  role: "links",
+  directed: true,
+  fields: { source: { type: "ref" }, target: { type: "ref" } },
+}
+```
+
+`true` draws arrowheads and separates reciprocal links; `false` treats the pair as unordered, so `connect` refuses `b → a` once `a → b` exists. Leave it out and neither applies. See [Kinds of network](/marks/network#directed).
+
+`multi: true` lets a pair hold more than one link, and `selfLoops: true` lets a link join a node to itself. Both are off by default. See [Parallel links and loops](/marks/network#multi).
+
+`structure: "hierarchy"` gives a `nodes` table and a `nesting` table, whose rows say which node sits inside which. A `links` table is optional. See [Hierarchy](/marks/hierarchy).
+
+</Section>
+
+<Section id="ref" title="Keys and references">
+
+Two field declarations join one table to another. `key: true` marks the column that identifies a row. `type: "ref"` marks a column that names one.
+
+A `ref` reads its `domain` from the key column, so you list identities once. A value that names no row is reported when you seed it, and dropped when it becomes dangling: delete a node and its links go with it.
+
+Pair `key` with `open: true` so a creating edit can mint a fresh identity automatically. Naming is a separate act: put `editText()` on a `text` mark and write the label in place.
+
+A closed `domain` on a key is a fixed roster. `create` hands out the declared values one at a time and stops when they run out, which caps the number of rows.
+
+None of this needs a network. A single table can declare a `key` too, and every row you create gets an identity:
+
+<Example
+  code={aKeyedTable}
+  title="A keyed table"
+  blurb="One table, a `key` column, and `create`. New rows arrive already identified."
+  try={(
+    <>
+      <b>Click</b> empty space to add a row and watch its <code>id</code>.{" "}
+      <b>Drag</b> a dot to move it, <b>Alt-click</b> to remove it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="table" title="Which table a mark draws">
+
+Every mark draws exactly one table, named by its `table` option. A single-table interface needs no `table`.
+
+With no `table`, a mark draws the **primary** table: the only one on a `structure: "table"` interface, and the nodes on a network or hierarchy. `link()` draws the links instead.
+
+Use `table` when you want an ordinary mark over another table:
+
+```js
+barY({ table: "links", channels: { x: { field: "source" }, y: { field: "strength" } } })
+```
+
+An edit on that mark writes rows of that table, and `getData()` shows the change there. A name the schema does not declare is reported, and the mark falls back to the primary table.
+
+Positional scales are shared across the interface. Two tables that encode different kinds of field on the same axis disagree about its type, and this is reported. Give the second mark its own chart instead.
+
+<Example
+  code={barOfLinkWeights}
+  title="A bar of link weights"
+  blurb="An ordinary barY over the links table. Same channels, same edits — only `table` differs."
+  try={(
+    <>
+      <b>Drag</b> a bar. The change lands in the <code>links</code> table.
+    </>
+  )}
+/>
+
+</Section>
+
+
+<Section id="temporal" title="A temporal axis">
+
+`type: "temporal"` on a field. Dates place, drag, and invert like any continuous axis. A temporal column holds `Date`s: an ISO string or epoch number in `data` or `setData()` is stored as a `Date`, so `getData()` returns `Date`s.
+
+<Example
+  code={beliefsOverTime}
+  title="Beliefs over time"
+  blurb="A temporal domain drives a time scale; created points carry real Dates."
+  try={(
+    <>
+      <b>Double-click</b> to record a belief at a point in time · <b>drag</b> to adjust.
+    </>
+  )}
+/>
+
+</Section>

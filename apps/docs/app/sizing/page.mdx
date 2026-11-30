@@ -1,0 +1,57 @@
+import { DocShell } from '../../components/DocShell';
+import { ApiReference } from '../../components/ApiReference';
+import { Section } from '../../components/Section';
+import { Example } from '../../components/Example';
+import { Lead } from '../../components/Lead';
+import { api } from './api';
+
+import fillsTheParentWidth from './_examples/fills-the-parent-width.example.txt';
+import redrawsToTheParentWidth from './_examples/redraws-to-the-parent-width.example.txt';
+import exactPixels from './_examples/exact-pixels.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Responsive sizing
+
+<Lead>By default an interface draws at the exact `width` / `height` you give it, in pixels (600×400 if unset). The `responsive` option makes it fit its parent instead. `"scale"` stretches one drawing to the container through a **viewBox** and keeps the aspect ratio. `"reflow"` **redraws at native pixels** on resize: text stays crisp, the width tracks the container, and the height stays fixed. `responsive: true` is the same as `"reflow"`. In every mode, the `width` / `height` you pass is the design size.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="scale" title="Scale (viewBox)">
+
+`responsive: "scale"` keeps the chart's 480×300 aspect ratio and stretches it to fill the column. Text and strokes scale with it. Use it when a chart should grow and shrink with its container, and text and strokes can scale too.
+
+<Example
+  code={fillsTheParentWidth}
+  title="Fills the parent width"
+  blurb={"the same spec at responsive: \"scale\"; the SVG scales to this card via a viewBox."}
+/>
+
+</Section>
+
+<Section id="reflow" title="Reflow (ResizeObserver)">
+
+`responsive: "reflow"` redraws at native pixels to fit this card. The width tracks the container and the height stays 300. Resize the window and the bars lay out again at full sharpness. Call `chart.destroy()` on unmount.
+
+<Example
+  code={redrawsToTheParentWidth}
+  title="Redraws to the parent width"
+  blurb={"responsive: \"reflow\"; drag a bar, then resize the window — layout recomputes."}
+  try={"resize the window; drag a bar."}
+/>
+
+</Section>
+
+<Section id="fixed" title="Fixed (default)">
+
+With no `responsive` option, or `responsive: "fixed"`, the chart below is exactly 320×240 pixels at any container width. Use it when a chart must be a precise size.
+
+<Example
+  code={exactPixels}
+  title="Exact pixels"
+  blurb="the default: a 320×240 chart that ignores the parent width."
+/>
+
+</Section>

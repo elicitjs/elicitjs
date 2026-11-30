@@ -1,0 +1,38 @@
+const chart = Elicit({
+  width: 560, height: 300,
+  margins: { top: 16, right: 20, bottom: 32, left: 34 },
+  axes: { x: {}, y: {} },
+  data: [
+    { day: "Mon", mood: 0.7 },
+    { day: "Wed", mood: 0.4 },
+    { day: "Sat", mood: 0.9 },
+  ],
+  schema: {
+    // Ordinal x: the week runs Mon → Sun in this order (a band axis).
+    day:  { type: "ordinal", domain: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] },
+    // Numeric y in [0, 1]: how good the day felt. It also drives the smile.
+    mood: { type: "quantitative", domain: [0, 1] },
+  },
+  constraints: [ unique({ field: "day" }) ],
+  marks: [
+    face({
+      size: 24,
+      channels: {
+        x: { field: "day" },
+        y: { field: "mood" },
+        // Bind the smile to the SAME field as y: click higher → happier face,
+        // and a created face's expression derives from the mood create mints —
+        // no extra field to seed. The edit makes pulling the mouth write `mood`
+        // too, so the smile and the y position stay two views of one column.
+        mouthCurve: { field: "mood", edit: slide({ axis: "y", increase: "up" }) },
+      },
+      // A click on an empty day's column inverts the pointer to (day, mood) and
+      // mints one face there. Mark-level edits ride on the HEAD part, so the
+      // create fires once per click, not once per facial feature. A click that
+      // lands ON a face carries a node, so it never fires the plane create — and
+      // a click in a day that's already taken is rejected by `unique`.
+      edits: [ create({ channels: ["x", "y"] }) ],
+    }),
+  ],
+});
+mount(chart.dom());

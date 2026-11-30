@@ -1,0 +1,84 @@
+import { DocShell } from "../components/DocShell";
+import { Section } from "../components/Section";
+import { Walkthrough } from "../components/intro/Walkthrough";
+import { MarkGallery } from "../components/intro/MarkGallery";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+<div className="hero">
+
+# Elicit.js
+
+<div className="hero-tag">
+  Elicit.js is a grammar for <b>visual elicitation</b>. It gives you a concise
+  way to build visualisations that work as elicitation interfaces: charts people
+  can change to tell you what they think.
+</div>
+
+<div className="hero-actions">
+  <a className="hero-btn primary" href="/start">
+    Get started →
+  </a>
+  <a className="hero-btn" href="/api">
+    API reference
+  </a>
+  <span className="hero-install">
+    <span className="sigil">$</span> npm install elicitjs
+  </span>
+</div>
+
+<div className="hero-alpha">
+  Alpha: pre-1.0 and under active development, so expect breaking changes.
+  ESM-only, with `d3` v7 as a peer dependency.
+</div>
+
+</div>
+
+<Section id="walkthrough" title="Turn a chart into a question">
+
+Scroll down to learn what you can build with Elicit.js. Things are interactive so feel free to touch the bars when it looks like it is interactive!
+
+<Walkthrough />
+
+</Section>
+
+<Section id="marks" title="Ask with any mark">
+
+Pick a chart from the grid to try it large. The large chart and its small copy share one dataset, so the small one follows your answer.
+
+<MarkGallery />
+
+</Section>
+
+<Section id="next" title="Where to go next">
+
+<div className="next-grid">
+  <a className="next-card" href="/start">
+    <b>Getting started</b>
+    <span>Build a chart from scratch and read its answer</span>
+  </a>
+  <a className="next-card" href="/concepts">
+    <b>Core concepts</b>
+    <span>Schema, channels, scales, and the encode/edit duality</span>
+  </a>
+  <a className="next-card" href="/editing">
+    <b>Editing</b>
+    <span>Gestures, handles, and multi-step stages</span>
+  </a>
+  <a className="next-card" href="/marks/bar">
+    <b>Marks</b>
+    <span>The drawing vocabulary, one page per mark</span>
+  </a>
+  <a className="next-card" href="/json">
+    <b>JSON specs</b>
+    <span>The same grammar as data, for storage and models</span>
+  </a>
+  <a className="next-card" href="/playground">
+    <b>Playground</b>
+    <span>Compose a chart from menus and read the code</span>
+  </a>
+</div>
+
+</Section>

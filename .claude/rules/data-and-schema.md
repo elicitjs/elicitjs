@@ -1,15 +1,15 @@
 ---
 paths:
-  - "src/core/schema.js"
-  - "src/core/dataset.js"
-  - "src/core/lock.js"
-  - "src/core/hierarchy.js"
-  - "src/core/engine/tables.js"
-  - "src/core/engine/state.js"
-  - "src/core/engine/history.js"
-  - "src/core/engine/api.js"
-  - "src/core/engine/compute.js"
-  - "src/core/engine/features.js"
+  - "packages/elicitjs/src/core/schema.js"
+  - "packages/elicitjs/src/core/dataset.js"
+  - "packages/elicitjs/src/core/lock.js"
+  - "packages/elicitjs/src/core/hierarchy.js"
+  - "packages/elicitjs/src/core/engine/tables.js"
+  - "packages/elicitjs/src/core/engine/state.js"
+  - "packages/elicitjs/src/core/engine/history.js"
+  - "packages/elicitjs/src/core/engine/api.js"
+  - "packages/elicitjs/src/core/engine/compute.js"
+  - "packages/elicitjs/src/core/engine/features.js"
 ---
 
 # Data, schema and tables

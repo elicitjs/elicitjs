@@ -1,0 +1,26 @@
+const chart = Elicit({
+  width: 420, height: 260,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  data: [
+    { g: "plan",   x: 0, y: 30 }, { g: "plan",   x: 1, y: 45 }, { g: "plan",   x: 2, y: 40 }, { g: "plan",   x: 3, y: 60 },
+    { g: "actual", x: 0, y: 70 }, { g: "actual", x: 1, y: 62 }, { g: "actual", x: 2, y: 75 }, { g: "actual", x: 3, y: 68 },
+  ],
+  schema: {
+    s: { type: "categorical" },  // the series key; declared so create() mints it
+    x: { type: "quantitative", domain: [0, 3] },
+    y: { type: "quantitative", domain: [0, 100] },
+    g: { type: "categorical" },  // a group identifier, not an ordered scale
+  },
+  marks: [
+    lineY({
+      strokeWidth: 3, curve: "catmullRom",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y",
+             edit: move({ pick: "sweep", guide: true }) },
+        stroke: { field: "g" }, // groups AND colours the lines
+      },
+    }),
+  ],
+});
+mount(chart.dom());

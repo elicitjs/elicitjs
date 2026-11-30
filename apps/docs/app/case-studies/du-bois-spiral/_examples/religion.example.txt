@@ -1,0 +1,57 @@
+// ── This chart's route: a square coil ───────────────────────────────────
+// Right along the bottom, up, back left, down, and inward, a step at a time.
+// One lane: the corners are part of it, so every pixel of the coil holds value.
+const START = 130, W = 440, H = 140, STEP = 30;
+const baseY = (i) => 160 + i * 180;
+
+function routeOf(i) {
+  const dirs = [[1, 0], [0, -1], [-1, 0], [0, 1]];
+  let [x, y] = [START, baseY(i)];
+  let d = `M${x},${y}`;
+  for (let k = 0; ; k++) {
+    const len = k % 2 === 0 ? W - (k / 2) * STEP : H - ((k - 1) / 2) * STEP;
+    if (len <= STEP) break;
+    x += dirs[k % 4][0] * len;
+    y += dirs[k % 4][1] * len;
+    d += `L${x},${y}`;
+  }
+  return d;
+}
+
+const COLOURS = ["#c8243b", "#1f7a45"];
+
+const chart = Elicit({
+  width: 600, height: 370,
+  margins: { top: 0, right: 0, bottom: 0, left: 0 },
+  theme: { background: "#ecdcc6" },
+  // Religion of Black Americans, from Du Bois's chart.
+  data: [
+    { church: "Catholics",   members: 14517 },
+    { church: "Protestants", members: 2659460 },
+  ],
+  schema: {
+    church:  { type: "categorical" },
+    members: { type: "quantitative", domain: [0, 4000000] },
+  },
+  constraints: [snap({ step: 1 })],
+  marks: [
+    track({
+      path: (d, i) => routeOf(i),
+      channels: {
+        length: { field: "members", edit: move() },
+        stroke: { fn: (d, i) => COLOURS[i] }, strokeWidth: { value: 20 },
+      },
+    }),
+    text({ channels: {
+      x: { value: 14 }, y: { fn: (d, i) => baseY(i) },
+      text: { field: "church" },
+      textAnchor: { value: "start" }, fontSize: { value: 12 }, fill: { value: "#3b2f27" },
+    } }),
+    text({ channels: {
+      x: { value: START - 10 }, y: { fn: (d, i) => baseY(i) - 20 },
+      text: { fn: (d) => d.members.toLocaleString("en-US") },
+      textAnchor: { value: "end" }, fontSize: { value: 11 }, fill: { value: "#3b2f27" },
+    } }),
+  ],
+});
+mount(chart.dom());

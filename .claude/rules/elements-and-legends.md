@@ -1,14 +1,14 @@
 ---
 paths:
-  - "src/elements/**"
-  - "src/plot/axis.js"
-  - "src/plot/axisRadial.js"
-  - "src/plot/legend.js"
-  - "src/core/legends.js"
-  - "src/core/axes.js"
-  - "src/edit/legend.js"
-  - "src/edit/scale.js"
-  - "src/edit/axis.js"
+  - "packages/elicitjs/src/elements/**"
+  - "packages/elicitjs/src/plot/axis.js"
+  - "packages/elicitjs/src/plot/axisRadial.js"
+  - "packages/elicitjs/src/plot/legend.js"
+  - "packages/elicitjs/src/core/legends.js"
+  - "packages/elicitjs/src/core/axes.js"
+  - "packages/elicitjs/src/edit/legend.js"
+  - "packages/elicitjs/src/edit/scale.js"
+  - "packages/elicitjs/src/edit/axis.js"
 ---
 
 # Chart elements and legends

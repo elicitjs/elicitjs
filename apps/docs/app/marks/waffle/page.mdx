@@ -1,0 +1,115 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import fruitCounts from './_examples/fruit-counts.example.txt';
+import proportionPicker from './_examples/proportion-picker.example.txt';
+import clickADotToSetTheCount from './_examples/click-a-dot-to-set-the-count.example.txt';
+import talliesOf16 from './_examples/tallies-of-1-6.example.txt';
+import aCountAxis from './_examples/a-count-axis.example.txt';
+import blocksThatGrowRightward from './_examples/blocks-that-grow-rightward.example.txt';
+import aWafflePerGroup from './_examples/a-waffle-per-group.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Waffle
+
+<Lead>A waffle shows a quantity per category as a block of countable **cells**. One cell is worth `unit` of the field, so `value / unit` cells fill, laid out `multiple` across the band. The `count` channel holds the value. Edit it with `edit.waffle.fill()`, which fills up to the cell under the pointer, so the value is always a whole number of cells.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="counts" title="Counting quantities">
+
+A waffle over four categories. Each cell is 10 fruit, so count the cells and multiply by the unit to read an amount.
+
+<Example
+  code={fruitCounts}
+  title="Fruit counts"
+  blurb="Static waffle; count domain 0–320, one cell = 10 fruit (32 cells), multiple picked automatically."
+/>
+
+</Section>
+
+<Section id="proportion" title="Picking a proportion">
+
+One category over a 0–1 domain. Each cell is 1/50, so 50 cells fill the block. Click or drag, and `edit.waffle.fill()` fills up to the cell under the pointer.
+
+<Example
+  code={proportionPicker}
+  title="Proportion picker"
+  blurb="click or drag; unit = 1/50 makes 50 countable cells, edit.waffle.fill lands exactly on the cell you point at."
+  try={"click a cell, or drag up/down."}
+/>
+
+</Section>
+
+<Section id="shapes-and-click" title="Dots, click-to-set & hidden track">
+
+`shape: "circle"` draws a dot in each square cell. A `click` gesture sets the count to the clicked cell in one tap. `showEmpty: false` hides the empty cells, and they stay grabbable.
+
+<Example
+  code={clickADotToSetTheCount}
+  title="Click a dot to set the count"
+  blurb="circle cells, one = 5; uniform dots pack tightly (gap: 0). Click any dot to fill up to and including it, or drag."
+  try={"click a dot, or drag up/down."}
+/>
+
+</Section>
+
+<Section id="small-counts" title="Small counts (unit = 1)">
+
+With `unit: 1` each cell is one item, so small counts read directly. The grid is centred in the band and only as wide as it needs to be.
+
+<Example
+  code={talliesOf16}
+  title="Tallies of 1–6"
+  blurb="one cell = one item; counts of 1, 3, 6, 2 — count the cells directly."
+/>
+
+</Section>
+
+<Section id="count-axis" title="The count axis">
+
+A waffle's magnitude is the `count` channel, and it has its own **count axis**, separate from `y`. A waffle and a bar in one chart keep separate domains.
+
+Ask for the axis with `axes: { count: true }`. The cells already make the count readable, so it is off by default. It reports data units, matching the column it reads.
+
+One cell is worth `unit` of the field. With the default `unit: 1`, the column value is the number of cells. Pick a `unit` that divides the declared domain. Otherwise the top cell is a fraction and the mark logs a warning.
+
+<Example
+  code={aCountAxis}
+  title="A count axis"
+  blurb={"axes: { count: true } — one cell is 10, so the 320 domain spans 32 cells."}
+/>
+
+</Section>
+
+<Section id="grouped" title="Grouped waffles (xOffset, yOffset)">
+
+`xOffset` splits each category into one block per value of a second field, side by side. Each block keeps its own cells, so `edit.waffle.fill()` fills the block you point at. `yOffset` does the same for `waffleX`. The cells shrink to fit the narrower block.
+
+<Example
+  code={aWafflePerGroup}
+  title="A waffle per group"
+  blurb={'xOffset: { field: "sex" } gives each sport a block for women and one for men. One cell is 10 athletes.'}
+  try={<><b>Click</b> or <b>drag</b> in a block to set its count.</>}
+/>
+
+</Section>
+
+<Section id="orientation" title="Orientation">
+
+Put the category on `y` and the blocks grow rightward. `waffleY` and `waffleX` set the direction. A bare `waffle` takes it from the channel map: the category's axis is the band, and `count` runs along the other. `orientation: "horizontal" | "vertical"` is the explicit form, the same option `bar` takes.
+
+<Example
+  code={blocksThatGrowRightward}
+  title="Blocks that grow rightward"
+  blurb={"waffleX with the category on y; the count axis sits at the bottom."}
+/>
+
+</Section>

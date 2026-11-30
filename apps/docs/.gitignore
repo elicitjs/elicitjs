@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+# `next export` output at the repo root only — figures/out/ is a committed artefact.
+/out/
+
+# Env
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+.DS_Store?
+._*
+*.sw?
+
+# TypeScript
+tsconfig.tsbuildinfo
+
+figures
+# Paper submission artefacts — built bundles, not sources.
+supplementary-material/
+supplementary-material*.zip

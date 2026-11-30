@@ -1,0 +1,22 @@
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 16, right: 16, bottom: 28, left: 40 },
+  // The DATA — one dataset, and every mark is a view over it.
+  data: [
+    { cat: "A", n: 30 }, { cat: "B", n: 55 },
+    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+  ],
+  // The SCHEMA — what each field IS. Every scale is derived from this.
+  schema: {
+    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
+    n:   { type: "quantitative", domain: [0, 60] },
+  },
+  // The MARKS — how the rows are drawn.
+  marks: [
+    barY({
+      fill: "#50AEB7",
+      channels: { x: { field: "cat" }, y: { field: "n" } },
+    }),
+  ],
+});
+mount(chart.dom());

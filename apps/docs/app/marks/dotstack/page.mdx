@@ -1,0 +1,60 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import probabilityTokensOverBins from './_examples/probability-tokens-over-bins.example.txt';
+import tentativeDotOnHoverProbe from './_examples/tentative-dot-on-hover-probe.example.txt';
+import perSlotCapWithUnique from './_examples/per-slot-cap-with-unique.example.txt';
+import tokensThatStackRightward from './_examples/tokens-that-stack-rightward.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Stacked dots
+
+<Lead>`dotStack` draws a **dot histogram**: each row is one token, and tokens in the same slot stack into a countable column. Click an empty slot to add a token (`create`), and click a token to remove it (`remove`). The answer is the number of tokens in each slot: `data.filter(d => d.bin === b).length`.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="basics" title="Dropping tokens">
+
+Click to drop a token into the nearest slot. Click a token to take it back. `count()` caps the budget.
+
+<Example
+  code={probabilityTokensOverBins}
+  title="Probability tokens over bins"
+  blurb="A discrete point scale of bins 0–1; 25-token budget."
+  try={<><b>Click</b> the plane to add a token · <b>click</b> a dot to remove it.</>}
+/>
+
+<Example
+  code={tentativeDotOnHoverProbe}
+  title="Tentative dot on hover (probe)"
+  blurb={"create({ pick: \"probe\" }) shows the token before it is real; the click commits it."}
+  try={<><b>Hover</b> a bin to preview a dot · <b>click</b> to commit it · <b>Alt-click</b> a dot to remove it.</>}
+/>
+
+<Example
+  code={perSlotCapWithUnique}
+  title="Per-slot cap with unique"
+  blurb={"unique({ field, max }) limits the height of any one column."}
+/>
+
+</Section>
+
+<Section id="orientation" title="Orientation">
+
+Put the slots on `y` and tokens stack rightward instead of up. `dotStackY` and `dotStackX` force a direction. Bare `dotStack` takes it from the channels: the slot channel's axis holds the categories, and tokens stack along the other. `orientation: "horizontal" | "vertical"` sets it explicitly, as on `bar` and `waffle`.
+
+<Example
+  code={tokensThatStackRightward}
+  title="Tokens that stack rightward"
+  blurb={"dotStackX with the slots on y; columns grow from the left edge."}
+  try={<><b>Click</b> a row to add a token · <b>click</b> a token to remove it.</>}
+/>
+
+</Section>

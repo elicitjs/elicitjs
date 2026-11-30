@@ -1,0 +1,161 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import gridlinesTicksFormatTitle from './_examples/gridlines-ticks-format-title.example.txt';
+import originCrossingAxes from './_examples/origin-crossing-axes.example.txt';
+import ex1dCenteredSliderAxis from './_examples/1d-centered-slider-axis.example.txt';
+import explicitGridyAxisxAxisyRuley from './_examples/explicit-gridy-axisx-axisy-ruley.example.txt';
+import elementsNamespace from './_examples/elements-namespace.example.txt';
+import titlesAlongTheAxis from './_examples/titles-along-the-axis.example.txt';
+import aFlatYTitle from './_examples/a-flat-y-title.example.txt';
+import rotatedAndTwoLineLabels from './_examples/rotated-and-two-line-labels.example.txt';
+import conditionalTicks from './_examples/conditional-ticks.example.txt';
+import spaceSavingAxis from './_examples/space-saving-axis.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Axis, Grid & Rule
+
+<Lead>Axes and gridlines are **chart elements**: they draw a scale, not data. Configure them with the spec's <code className="inline">{"axes: {…}"}</code> option, or compose <code className="inline">elements.axisX</code> / <code className="inline">elements.gridY</code> yourself. <code className="inline">ruleY</code> is a data mark.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="chart-elements" title="Chart elements are not data marks">
+
+`axis`, `grid`, `legend` and `axisRadial` are members of `elements`. Pass them in `elements: […]` on the spec, or in `marks`. See [Mark & element contracts](/concepts/contracts).
+
+A data mark views the dataset's columns through a `channels` map. A chart element views **one scale**, named by a singular `channel` (`'x'`, `'fill'`, `'theta'`). It has no fields of its own. `axisRadial` is the exception: it can take `x`/`y` channels to place one ring per row.
+
+An element's `stroke`, `fill` and `fontSize` paint its spine and labels, so they are plain options, not channels.
+
+An edit on a data mark writes a **row**. An edit on a chart element writes the **domain** (`edit.axis.*`), so `create` doesn't apply to an element. The edit takes its field from the scale, which is how a legend picker knows what to write.
+
+A legend reserves space on its side, and so do an axis title and turned or multi-line tick labels. The plot shrinks to fit.
+
+Both halves have an implicit layer on the spec: `axes` for the positional scales, [`legends`](/marks/legend#legends-key) for the rest.
+
+</Section>
+
+<Section id="elements-ns" title="elements and ElicitSpec.elements">
+
+Compose axes with `elements.axisX`, `elements.axisY` and `elements.gridY`. Pass them in `elements: […]` on the spec, or in `marks`. A composed axis replaces that channel's implicit axis. A composed grid replaces only the implicit grid, so the axis still draws unless `axes` turns it off.
+
+<Example
+  code={elementsNamespace}
+  title="elements: […] with barY"
+  blurb="axes: false, then explicit elements.axisX / axisY / gridY. The bar is the only data mark."
+  try={(
+    <>
+      <b>Drag</b> a bar — the elements stay scale chrome.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="global" title={"The global axes:{} convenience"}>
+
+Pass a per-channel config to shape ticks, formats and titles, or a transform to reposition an axis. `axes: false` drops them entirely.
+
+<Example
+  code={gridlinesTicksFormatTitle}
+  title="Gridlines, ticks, format & title"
+  blurb="y gets a grid and percent formatting; x a tick count and a title."
+/>
+
+`origin: true` crosses both axes at zero, in place of a `transform` on each channel. A chart with a [`trend`](/marks/trend) mark gets this frame by default when `axes` is unset. `origin: false` forces the ordinary left/bottom frame. Use a per-channel `transform` to cross at a value other than zero, or on one axis only.
+
+<Example
+  code={originCrossingAxes}
+  title="Origin-crossing axes"
+  blurb="axes: { origin: true } crosses both scales at zero, without a hand-written transform."
+/>
+
+<Example
+  code={ex1dCenteredSliderAxis}
+  title="1D centred slider axis"
+  blurb="One point channel; the axis is pinned to the vertical center via transform, and y is dropped."
+  try={(
+    <>
+      <b>Drag</b> a dot along the axis.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="titles" title="Axis titles and band order">
+
+`title` labels an axis. An x title sits centred below the tick labels. A y title runs along the axis, reading bottom to top on the left, and sits past the widest tick label, so it never crosses one. The plot shrinks to make room for it.
+
+A band or point y axis lists `domain[0]` at the bottom, the same direction a value increases. Set `scale: { reverse: true }` on the channel to list the categories top-down, as Vega-Lite and Observable Plot do for a horizontal bar chart.
+
+<Example
+  code={titlesAlongTheAxis}
+  title="Titles along the axis"
+  blurb={"axes: { x: { title }, y: { title } }; scale: { reverse: true } on the band y lists Sleep first."}
+  try={(
+    <>
+      <b>Drag</b> a bar to change its hours.
+    </>
+  )}
+/>
+
+`titleAngle` sets the title's rotation in degrees. `titleAngle: 0` lays a y title flat, for a short unit label.
+
+<Example
+  code={aFlatYTitle}
+  title="A flat y title"
+  blurb={"axes: { y: { title: \"°C\", titleAngle: 0 } }"}
+/>
+
+</Section>
+
+<Section id="styling" title="Styling an axis">
+
+Every axis option below defaults to the [theme's](/theming#chrome) `axis` token of the same name, so set it once in a theme or here on one axis. `line: false` drops the spine and `tickSize: 0` the ticks. `tickPadding` sets the gap from tick to label, and `offset` moves the whole axis away from the plot. `labelAngle` turns the tick labels, and the axis reserves the room they need. A `\n` in a formatted label starts a second line.
+
+<Example
+  code={rotatedAndTwoLineLabels}
+  title="Turned labels"
+  blurb={"axes: { x: { labelAngle: 40, tickSize: 0 }, y: { grid: { strokeDash: \"2 3\" } } }"}
+  try={"drag a bar."}
+/>
+
+`tickSize`, `stroke`, `fill` and `fontWeight` also take a function of the tick's value and index, and so do a grid's `stroke`, `strokeWidth` and `strokeDash`. Use it to mark a period boundary.
+
+<Example
+  code={conditionalTicks}
+  title="Per-tick styling"
+  blurb="Long ticks, bold two-line labels and solid gridlines on each January."
+  try={"drag a point on the line."}
+/>
+
+`labelAlign` sets a label's text-anchor and `labelOffset` moves every label along the axis. A negative `tickPadding` with `labelAlign: "start"` puts a y axis's labels inside the plot, and a grid's `bandPosition: 0` draws its lines between the categories. `titleAnchor` places the title along the axis; `"end"` with `titleAngle: 0` sets a y title at the top left, over the plot, so leave room in `margins.top`.
+
+<Example
+  code={spaceSavingAxis}
+  title="A space-saving axis"
+  blurb="Labels above each bar, gridlines between the bands, the title at the top left."
+  try={"drag a bar."}
+/>
+
+</Section>
+
+<Section id="composable" title="Axis, grid & rule as marks">
+
+Turn the global axes off (`axes: false`) and compose axes, grids and rules in `marks` yourself. They draw in the order you list them, interleaved with your data marks.
+
+<Example
+  code={explicitGridyAxisxAxisyRuley}
+  title="Explicit gridY + axisX/axisY + ruleY"
+  blurb="A gridline layer under the dots, a dashed rule at y = 50, and two titled axes — all as marks."
+/>
+
+</Section>

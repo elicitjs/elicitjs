@@ -1,0 +1,81 @@
+const chart = Elicit({
+  width: 520, height: 360,
+  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      steps: {
+        role: "nodes",
+        fields: {
+          id: { type: "categorical", key: true, open: true },
+          label: { type: "categorical", open: true },
+          x: { type: "quantitative", domain: [0, 100] },
+          y: { type: "quantitative", domain: [0, 100] },
+        },
+      },
+      flows: {
+        role: "links",
+        directed: true,
+        fields: {
+          source: { type: "ref" },
+          target: { type: "ref" },
+          kind: { type: "categorical", domain: ["orthogonal", "bezier"] },
+          // The edge each end meets, or null to slide along the box.
+          fromSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+          toSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+        },
+      },
+    },
+  },
+  data: {
+    steps: [
+      { id: "s1", label: "Draft the question", x: 22, y: 82 },
+      { id: "s2", label: "Pilot it with five readers", x: 74, y: 60 },
+      { id: "s3", label: "Ship", x: 30, y: 18 },
+    ],
+    flows: [
+      { source: "s1", target: "s2", kind: "orthogonal" },
+      { source: "s2", target: "s1", kind: "orthogonal" },
+      { source: "s2", target: "s3", kind: "bezier" },
+    ],
+  },
+  marks: [
+    link({
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+      channels: {
+        curve: { field: "kind" },
+        sourceSide: { field: "fromSide" },
+        targetSide: { field: "toSide" },
+      },
+      edits: [
+        edit.network.rewire(),
+        edit.network.reverse({ when: when.alt }),
+        cycle({ channels: ["curve"], when: when.noAlt }),
+      ],
+    }),
+    sticker({
+      fill: "#F9F4EC",
+      stroke: "#C99128",
+      maxWidth: 130,
+      cornerRadius: 8,
+      edits: [
+        editText({ multiline: true }),
+        create({ defaults: { label: "New step" } }),
+        remove({ when: when.alt }),
+      ],
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        y: { field: "y" },
+        text: { field: "label" },
+        // A dot on each edge, shown when you hover a box: drag from one to connect.
+        ports: {
+          value: true,
+          edit: edit.network.connect({ defaults: { kind: "orthogonal" } }),
+        },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

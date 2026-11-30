@@ -1,0 +1,25 @@
+const chart = Elicit({
+  width: 380, height: 260,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  data: [{ x: 30, y: 30, group: "a" }],
+  schema: {
+    // Declared so create() mints it on a new row — an undeclared column would be
+    // missing from every point the click adds.
+    group: { type: "categorical" },
+    x: { type: "quantitative", domain: [0, 100] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  constraints: [ count({ max: 8 }) ],   // dataset invariant: at most 8
+  marks: [
+    point({
+      fill: "#1B3F60",
+      size: 8,
+      channels: {
+        x: { field: "x", edit: move() },
+        y: { field: "y", edit: move() },
+      },
+      edits: [ create({ defaults: { group: "a" } }) ],
+    }),
+  ],
+});
+mount(chart.dom());

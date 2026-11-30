@@ -1,0 +1,20 @@
+const cats = ["A","B","C","D"];
+const chart = Elicit({
+  width: 420, height: 240,
+  margins: { top: 16, right: 16, bottom: 28, left: 16 },
+  axes: { x: {}, y: false },
+  data: [{ bin: "A" }, { bin: "B" }, { bin: "B" }],
+  schema: {
+    bin: { type: "categorical", domain: cats },
+  },
+  scales: { x: { type: "band" } },
+  constraints: [ unique({ field: "bin", max: 5, strategy: "reject" }) ],
+  marks: [
+    dotStack({
+      channels: { x: { field: "bin" } },
+      edits: [ create({ gesture: "click", channels: ["x"] }), remove() ],
+      label: true,
+    }),
+  ],
+});
+mount(chart.dom());

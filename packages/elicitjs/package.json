@@ -1,0 +1,92 @@
+{
+  "name": "elicitjs",
+  "version": "0.3.0-alpha.0",
+  "description": "Declarative, grammar-of-graphics-inspired library for interactive visual belief elicitation.",
+  "type": "module",
+  "main": "./src/index.js",
+  "module": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./authoring": {
+      "types": "./src/authoring/index.d.ts",
+      "import": "./src/authoring/index.js",
+      "default": "./src/authoring/index.js"
+    },
+    "./dist": {
+      "types": "./src/index.d.ts",
+      "import": "./dist/elicit.js",
+      "default": "./dist/elicit.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "dist",
+    "README.md",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "publishConfig": {
+    "tag": "alpha",
+    "access": "public"
+  },
+  "scripts": {
+    "prepublishOnly": "npm run build:lib",
+    "dev": "npm run dev --prefix ../../apps/docs",
+    "build:docs": "npm run build --prefix ../../apps/docs",
+    "start:docs": "npm run start --prefix ../../apps/docs",
+    "build:lib": "vite build --config vite.lib.config.js",
+    "typecheck": "tsc --noEmit",
+    "verify:browser": "node scripts/verify-browser.mjs",
+    "verify:touch": "node scripts/verify-touch.mjs",
+    "check:warnings": "node scripts/check-warnings.mjs",
+    "check:exports": "node scripts/check-exports.mjs",
+    "gen:types": "node scripts/gen-authoring-types.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check:bundle": "node scripts/check-bundle.mjs"
+  },
+  "keywords": [
+    "visualization",
+    "dataviz",
+    "elicitation",
+    "belief-elicitation",
+    "interactive",
+    "grammar-of-graphics",
+    "d3",
+    "svg"
+  ],
+  "author": "Alireza Karduni",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elicitjs/elicitjs.git",
+    "directory": "packages/elicitjs"
+  },
+  "homepage": "https://elicitjs.github.io/",
+  "bugs": {
+    "url": "https://github.com/elicitjs/elicitjs/issues"
+  },
+  "peerDependencies": {
+    "d3": "^7"
+  },
+  "devDependencies": {
+    "@types/d3": "^7.4.3",
+    "jsdom": "^30.0.1",
+    "playwright": "^1.61.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.1.3",
+    "vitest": "^5.0.0",
+    "d3": "^7.9.0"
+  }
+}

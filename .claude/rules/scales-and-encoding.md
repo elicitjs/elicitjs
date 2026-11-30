@@ -1,12 +1,12 @@
 ---
 paths:
-  - "src/core/scales.js"
-  - "src/core/resolve.js"
-  - "src/core/encoding.js"
-  - "src/core/axes.js"
-  - "src/core/curves.js"
-  - "src/plot/mark.js"
-  - "src/plot/polar.js"
+  - "packages/elicitjs/src/core/scales.js"
+  - "packages/elicitjs/src/core/resolve.js"
+  - "packages/elicitjs/src/core/encoding.js"
+  - "packages/elicitjs/src/core/axes.js"
+  - "packages/elicitjs/src/core/curves.js"
+  - "packages/elicitjs/src/plot/mark.js"
+  - "packages/elicitjs/src/plot/polar.js"
 ---
 
 # Scales, channels and encoding

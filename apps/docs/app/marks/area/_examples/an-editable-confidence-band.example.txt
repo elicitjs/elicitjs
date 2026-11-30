@@ -1,0 +1,29 @@
+const chart = Elicit({
+  width: 400, height: 260,
+  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  data: [
+    { year: 2025, lo: 20, hi: 45 }, { year: 2026, lo: 25, hi: 60 },
+    { year: 2027, lo: 22, hi: 72 }, { year: 2028, lo: 18, hi: 85 },
+  ],
+  schema: {
+    year: { type: "quantitative", domain: [2025, 2028] },
+    lo:   { type: "quantitative", domain: [0, 100] },
+    hi:   { type: "quantitative", domain: [0, 100] },
+  },
+  // A dataset invariant: it holds whichever edge you grab.
+  constraints: [ ordering({ field: ["lo", "hi"] }) ],
+  marks: [
+    areaY({
+      fill: "#50AEB7",
+      channels: {
+        x:  { field: "year" },
+        // An endpoint PAIR instead of a single value: fill BETWEEN the two
+        // fields rather than down to the baseline. Declaring the pair is what
+        // picks the value axis, and both edges get handles.
+        y1: { field: "lo", edit: move({ channels: ["y1"] }) },
+        y2: { field: "hi", edit: move({ channels: ["y2"] }) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,21 @@
+const chart = Elicit({
+  width: 380, height: 260,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  data: [{ x: "A", y: 40 }, { x: "C", y: 60 }],
+  constraints: [ unique({ field: "x", max: 1 }) ],
+  schema: {
+    x: { type: "categorical", domain: ["A", "B", "C", "D"] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  marks: [
+    bar({
+      fill: "#1B3F60",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y", edit: move() },
+      },
+      edits: [ create({ defaults: { y: 20 } }) ],
+    }),
+  ],
+});
+mount(chart.dom());

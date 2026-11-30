@@ -1,0 +1,24 @@
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  data: [
+    { cat: "A", n: 30 }, { cat: "B", n: 55 },
+    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+  ],
+  schema: {
+    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
+    n:   { type: "quantitative", domain: [0, 60] },
+  },
+  // Dataset invariant — holds for every edit from every mark.
+  constraints: [ clamp({ field: "n", min: 10, max: 50 }) ],
+  marks: [
+    bar({
+      fill: "#50AEB7",
+      channels: {
+        x: { field: "cat" },
+        y: { field: "n", edit: move({ guide: true }) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

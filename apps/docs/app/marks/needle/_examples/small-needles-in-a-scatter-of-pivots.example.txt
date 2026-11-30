@@ -1,0 +1,48 @@
+const chart = Elicit({
+  width: 420, height: 280,
+  margins: { top: 16, right: 16, bottom: 36, left: 40 },
+  data: [
+    { g: "A", layer: 1, belief: 35 },
+    { g: "B", layer: 1, belief: 62 },
+    { g: "C", layer: 1, belief: 48 },
+    { g: "A", layer: 2, belief: 70 },
+    { g: "B", layer: 2, belief: 44 },
+    { g: "C", layer: 2, belief: 81 },
+  ],
+  schema: {
+    g:      { type: "categorical", domain: ["A", "B", "C"] },
+    layer:  { type: "quantitative", domain: [0.5, 2.5] },
+    belief: { type: "quantitative", domain: [0, 100] },
+  },
+  axes: {
+    x: { title: "group" },
+    y: { title: "layer", ticks: 2 },
+  },
+  marks: [
+    // A mini radial axis rings each pivot, so every needle shows the 0→100 span
+    // it encodes. Same x/y channels as the needle → one ring per row.
+    axisRadial({
+      outerRadius: 22, ticks: 0, tickSize: 0, tickPadding: 6, fontSize: 7,
+      stroke: "#BCC9D4",
+      channels: {
+        x: { field: "g" },
+        y: { field: "layer" },
+        theta: { field: "belief", scale: { range: [180, 0] } },
+      },
+    }),
+    needle({
+      length: 24, handleSize: 3, baseWidth: 6,
+      channels: {
+        x: { field: "g" },
+        y: { field: "layer" },
+        theta: {
+          field: "belief",
+          scale: { range: [180, 0] },
+          edit: rotate({ pivot: "mark", fold: false, pick: "direct" }),
+        },
+        fill: { field: "g" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

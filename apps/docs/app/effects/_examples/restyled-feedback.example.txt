@@ -1,0 +1,34 @@
+const chart = Elicit({
+  width: 340, height: 240,
+  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  // EFFECTS are interaction STATE. Each state takes the same vocabulary:
+  // element props (filter / opacity / fill / stroke / strokeWidth / cursor) that
+  // ride as CSS over the mark's own paint, plus an `outline` overlay.
+  effects: {
+    hovered:  { outline: { color: "#50AEB7", width: 2, padding: 8, opacity: 0.7 } },
+    selected: { outline: { color: "#50AEB7", width: 4, padding: 8, opacity: 1 } },
+    grabbed:  { filter: "brightness(1.08)" },
+  },
+  data: [{ x: 25, y: 35 }, { x: 55, y: 68 }, { x: 78, y: 30 }],
+  schema: {
+    x: { type: "quantitative", domain: [0, 100] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  marks: [
+    point({
+      fill: "#50AEB7",
+      size: 10,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+      },
+      // The snap ring is a GUIDE — it shows the pick's reach, a rule about what a
+      // gesture will grab — so it is styled on the edit, not in `effects`.
+      edits: [ move({
+        channels: ["x", "y"], pick: "nearest", threshold: 45,
+        guide: { catchment: { color: "#50AEB7", dash: "1 3", width: 1.5, opacity: 0.5 } },
+      }) ],
+    }),
+  ],
+});
+mount(chart.dom());

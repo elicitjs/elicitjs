@@ -1,0 +1,23 @@
+const chart = Elicit({
+  width: 360, height: 260,
+  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  schema: {
+    x: { type: "quantitative", domain: [-10, 10] },
+    y: { type: "quantitative", domain: [-10, 10] },
+    intercept: { type: "quantitative" },
+    slope:     { type: "quantitative" },
+  },
+  data: [{ intercept: 2, slope: 0.5 }],
+  marks: [
+    // No edit anywhere: the line draws without handles, and nothing you do to
+    // it changes the data. A mark is a VIEW until an edit names the column a
+    // gesture writes — trend is no exception, and used to be.
+    trend({
+      channels: {
+        intercept: { field: "intercept" },
+        slope:     { field: "slope" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

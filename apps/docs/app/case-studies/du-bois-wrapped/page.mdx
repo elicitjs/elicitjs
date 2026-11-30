@@ -1,0 +1,146 @@
+import { DocShell } from '../../../components/DocShell';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+
+import courses from './_examples/courses.example.txt';
+import occupations from './_examples/occupations.example.txt';
+import threshold from './_examples/threshold.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Du Bois's wrapped bars
+
+<Lead>W. E. B. Du Bois's charts for the 1900 Paris Exposition fold a bar that is too long for the page back on itself, so a large value and a small one share one scale. This page builds the Du Bois wrapped bar chart step by step, then rebuilds two of his charts the same way: a [`track`](/marks/track) draws each bar as a length along a route, and `move()` on its `length` writes the value. His coil and his spiral are on [the next page](/case-studies/du-bois-spiral).</Lead>
+
+<Section id="threshold" title="Step by step: a wrapped bar chart">
+
+The Du Bois wrapped bar chart (Karduni et al., CHI 2020) turns his fold into a rule. A bar runs to a **threshold**, turns down, and runs back. Here every lane runs the full width, so each one holds the threshold.
+
+**1. Declare the answer.** One row per bar. The `schema` gives `value` its type and domain.
+
+```js
+data: [{ name: "A", value: 3000 }, { name: "B", value: 1750 }, /* … */],
+schema: {
+  name:  { type: "categorical" },
+  value: { type: "quantitative", domain: [0, MAX] },
+},
+```
+
+**2. Choose the threshold and the wrap.** The first lane holds `THRESH`. Each lane after it runs back to `WRAP * THRESH`, so it holds `LANE`. With `WRAP = 0` a lane runs back to zero and holds `THRESH`. A wrap steps down `STEP` of a row.
+
+```js
+const THRESH = 1500, WRAP = 0, MAX = 6000;
+const LANE = (1 - WRAP) * THRESH;   // 1,500
+const STEP = 0.3;
+```
+
+**3. Map data units to pixels.** Two linear scales do it: `x` maps `[0, THRESH]` across the plot, and `y` gives each level one row. `x` is linear, so every lane has the same pixels per unit.
+
+```js
+const x = (v) => X0 + (v / THRESH) * W;
+const y = (level) => TOP + level * ROW;
+```
+
+**4. Give each row its level.** A row starts below the rows before it, plus the steps their wraps take. The level reads the live rows, so when a bar wraps into another lane, the rows below it move down.
+
+```js
+const wraps = (v) => (v > THRESH ? Math.ceil((v - THRESH) / LANE - 1e-9) : 0);
+const levelOf = (i, rows) =>
+  rows.slice(0, i).reduce((level, d) => level + 1 + STEP * wraps(d.value), 0);
+```
+
+**5. Write the route.** The **route** is the longest bar a row allows, as an SVG path. Each `M` starts a lane. The route runs right to `THRESH`, steps down, runs back to `WRAP * THRESH`, and repeats until it holds `MAX`. Only lanes hold value, so the steps between them count for nothing.
+
+```js
+function routeOf(i, rows) {
+  let level = levelOf(i, rows), from = 0, to = THRESH, held = THRESH;
+  let d = `M${x(from)},${y(level)}L${x(to)},${y(level)}`;
+  while (held < MAX) {
+    level += STEP;
+    [from, to] = [to, to === THRESH ? WRAP * THRESH : THRESH];
+    d += `M${x(from)},${y(level)}L${x(to)},${y(level)}`;
+    held += LANE;
+  }
+  return d;
+}
+```
+
+**6. Draw the bar along the route.** A `track` takes the route as `path`. Its `length` channel binds `value`: the schema's domain spans the whole route, so 6,000 fills all four lanes and 750 half of the first. `join: "round"` draws each step down as a half circle that bulges outward. `stroke` colours the bar by its value, from teal to red.
+
+```js
+track({
+  path: (d, i, rows) => routeOf(i, rows),
+  join: "round",
+  channels: {
+    length: { field: "value", edit: move() },
+    stroke: { field: "value", scale: { range: ["teal", "red"] } },
+    strokeWidth: { value: 7 },
+  },
+}),
+```
+
+**7. Drag the end of the bar.** `move()` on `length` puts the end of the bar at the point of the route nearest the pointer. It follows the route from where the bar ends, so drag round a turn to carry the bar into the next lane. You can press anywhere on a row's route, even where no bar is drawn, so a bar at zero can still be grabbed. Every redraw reads the new value, so the bar, its colour and the rows below follow it.
+
+`constraints: [snap({ step: 1 })]` keeps each answer a whole number.
+
+**8. Add the axis.** A `guides.custom` draws the x axis over `[0, THRESH]`.
+
+<Example
+  code={threshold}
+  title="A wrapped bar chart"
+  blurb="Eight categories on one scale. A value over 1,500 turns down and runs back, and the rows below it move down."
+  try={(
+    <>
+      <b>Drag the end of a bar</b> along its row: round the right edge it turns down and the rows below move down · <b>press</b> further along a bar&rsquo;s lane to jump its end there.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="steps" title="Du Bois's charts">
+
+The two charts below use the same `track` and the same `move()` on `length`. Drag the end of a bar along its route. Only the route changes. Both are wrapped bars in data units, with `WRAP = 0` and a row per level.
+
+Every row's route holds the same length, so the rows share one scale.
+
+</Section>
+
+<Section id="courses" title="A bar that folds back and forth">
+
+A wrapped bar with a threshold of 900 students and three lanes. The bar runs right, turns down through a half circle, runs left, and turns again. The turns hold no students. Industrial, at 2,252, fills two lanes and part of a third.
+
+<Example
+  code={courses}
+  title="Courses of study"
+  blurb="Du Bois's count of Black students in each course of study in Georgia schools. A bar longer than one lane folds back."
+  try={(
+    <>
+      <b>Drag the end of Normal</b> right, round the turn and back · <b>drag the end of Industrial</b> back to unfold it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="occupations" title="A tight turn">
+
+The same route with two lanes. A lane holds 85,000 men, and the turn is 12px across, so the returning lane sits between two rows. Du Bois bracketed fifteen smaller trades together. The last row is their sum.
+
+<Example
+  code={occupations}
+  title="Occupations of Georgia men"
+  blurb="Black men over ten in Georgia by occupation, 1890. Agricultural laborers run past the lane and turn back under it."
+  try={(
+    <>
+      <b>Drag the end of any bar</b> past 85,000 and round the turn to fold it back.
+    </>
+  )}
+/>
+
+Du Bois's other charts wind in place of folding. [The next page](/case-studies/du-bois-spiral) writes a coil and a spiral as routes in pixels.
+
+</Section>

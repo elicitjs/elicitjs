@@ -1,10 +1,10 @@
 ---
 paths:
-  - "src/ui/**"
-  - "src/core/engine/view.js"
-  - "src/core/engine/api.js"
-  - "test/ui-*.test.js"
-  - "test/view.test.js"
+  - "packages/elicitjs/src/ui/**"
+  - "packages/elicitjs/src/core/engine/view.js"
+  - "packages/elicitjs/src/core/engine/api.js"
+  - "packages/elicitjs/test/ui-*.test.js"
+  - "packages/elicitjs/test/view.test.js"
 ---
 
 # The UI layer and the chart's read surface

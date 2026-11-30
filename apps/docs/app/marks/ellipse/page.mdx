@@ -1,0 +1,61 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import twoUncertainties from './_examples/two-uncertainties.example.txt';
+import aMovableBlob from './_examples/a-movable-blob.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Ellipse
+
+<Lead>`ellipse` draws a dot with two radii, `rx` and `ry`. Each is its own channel, with its own field and its own edit, so one mark elicits two numbers. `size` sets any radius you leave unset.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="uncertainty" title="Two uncertainties, one blob">
+
+Use an ellipse for an estimate with per-axis uncertainty. The centre is the estimate, and each radius is the uncertainty along its axis.
+
+Both radius edits are on the same mark, so one diagonal drag reshapes the blob. `slide({ axis: 'x' })` and `slide({ axis: 'y' })` read different components of the drag, so they work together.
+
+<Example
+  code={twoUncertainties}
+  title="Cost × benefit, with per-axis spread"
+  blurb="rx and ry are separate fields; drag a blob sideways to widen it, up or down to flatten it."
+  try={(
+    <>
+      <b>Drag</b> a blob sideways (cost spread) or vertically (benefit spread).
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="movable" title="Moving it as well">
+
+Two edits that read the same component of a drag conflict on one mark: a `move()` on the centre and a radius `slide` would both fire. Gate one with `when` (for example `when.shift`, as on [Shape](/marks/shape#path)), or give each its own mark in a [composite](/marks/composite): an `ellipse` that resizes, and a `point` at its centre that moves. Direct pick sends each drag to the mark you touched.
+
+<Example
+  code={aMovableBlob}
+  title="A blob you can move and resize"
+  blurb="The ellipse carries the radius edit; a small centre dot carries the move. Two marks, two gestures, one row."
+  try={(
+    <>
+      <b>Drag the dot</b> to move the blob · <b>drag the blob</b> to resize it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="glyphs" title="Inside a glyph">
+
+A [face](/marks/face) draws its eyes with `ellipse`: an `rx` that opens and an `ry` that squints, both set as fractions of the glyph's frame so they scale with the head. See [composite](/marks/composite#box) for how a mark places itself in a glyph's local coordinates.
+
+</Section>

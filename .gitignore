@@ -6,16 +6,17 @@ web_modules/
 # --- Build & Distribution ---
 # `npm pack` output — a local smoke-test artifact, never committed.
 *.tgz
-# Lib bundle (vite.lib.config.js) → dist/; docs site (vite.config.js) → site/.
+# Lib bundle (vite.lib.config.js) → dist/; docs export → apps/docs/out/.
 dist/
 site/
 build/
 out/
+.next/
 .parcel-cache/
 .cache/
 .vite/
 
-# Docs live in sibling ../elicitjs-docs (own .gitignore)
+# The docs app has its own .gitignore (apps/docs/.gitignore)
 
 # --- Environment Variables & Secrets ---
 # Keep local environment configs, API keys, and credentials out of git

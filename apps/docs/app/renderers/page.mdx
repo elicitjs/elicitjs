@@ -1,0 +1,80 @@
+import { DocShell } from '../../components/DocShell';
+import { Section } from '../../components/Section';
+import { Example } from '../../components/Example';
+import { Lead } from '../../components/Lead';
+
+import canvasDragABar from './_examples/canvas-drag-a-bar.example.txt';
+import canvasSweepALine from './_examples/canvas-sweep-a-line.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Renderers
+
+<Lead>A mark produces plain-data **scene nodes**: a circle at `cx,cy`, a rect, a path. The engine hands the whole scene to a **renderer**, which draws the nodes and reports gestures back. The renderer is the only link between the engine and the screen, so marks, edits, scales, guides and constraints behave the same under any renderer. Set it with `renderer:` on the spec.</Lead>
+
+The default is `renderer: "svg"`, an SVG backend (`D3Renderer`). `renderer: "canvas"` (`CanvasRenderer`) implements the same contract (`render(context)` in, `onEvent` out) and draws to a `<canvas>`. A JSON spec takes the same two names. Any object that meets the contract works as well, given as an instance. The examples below run on canvas, and every pointer edit behaves as it does under SVG, because the interaction model lives in the engine. [What each renderer supports](#supports) lists where the two differ.
+
+<Section id="direct" title="Direct-pick drag, on canvas">
+
+Under SVG, the browser picks the element under the pointer. A canvas is a single element, so the canvas renderer finds the touched mark geometrically, with the same distance maths as the `nearest` pick. It then dispatches the same `move` edit. Drag a bar and the gesture inverts through the `y` scale and rewrites the value, as it does under SVG.
+
+<Example
+  code={canvasDragABar}
+  title="Drag a value (canvas)"
+  blurb="renderer: 'canvas'. y carries edit: move(); the direct-pick target is hit-tested geometrically against the scene nodes."
+  try={(
+    <>
+      <b>Drag</b> a bar up or down.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="plane" title="Plane gestures, on canvas">
+
+Plane-driven edits (`sweep`, `draw`, `nearest`, `create`) resolve their target from the pointer coordinates. The canvas renderer feeds those coordinates through the same pointer state machine, so a you-draw-it sweep works unchanged.
+
+<Example
+  code={canvasSweepALine}
+  title="Sweep a line (canvas)"
+  blurb="A plane-pick sweep: drag across the plot to redraw the line. It works from pointer coordinates through the scale, with no node identity needed."
+  try={(
+    <>
+      <b>Drag</b> left-to-right across the chart to reshape the line.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="supports" title="What each renderer supports">
+
+Both renderers draw every mark, element, guide and effect, and report every pointer gesture. A renderer declares what it does beyond that in `supports`. A spec that asks for something its renderer does not declare logs a warning.
+
+<div className="api-table-wrap">
+  <table className="api-table">
+    <thead>
+      <tr><th><code>supports</code></th><th>Covers</th><th><code>D3Renderer</code></th><th><code>CanvasRenderer</code></th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>keyboard</code></td><td>Tab focus on editable marks, arrow-key nudges, <code>focusOutline</code></td><td>yes</td><td>no</td></tr>
+      <tr><td><code>textEditor</code></td><td>Typing into a mark with <code>edit.editText()</code></td><td>yes</td><td>no</td></tr>
+      <tr><td><code>filter</code></td><td>The <code>filter</code> prop of an <a href="/effects#mechanisms">effect</a></td><td>yes</td><td>in browsers whose 2D context has <code>filter</code></td></tr>
+      <tr><td><code>overflow</code></td><td><code>overflow: "visible"</code></td><td>yes</td><td>no</td></tr>
+      <tr><td><code>shaders</code></td><td>Shader <a href="/looks">looks</a></td><td>no</td><td>in browsers with WebGL</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Canvas differs in three more ways, none of which a spec can ask for:
+
+- It finds the mark under the pointer geometrically, with a 4px tolerance around every shape. SVG tests the drawn shape exactly.
+- It picks a path along its `points`, so a custom mark that emits only `d` draws and takes no press.
+- It draws pixels, so a mark has no element to style with CSS, select in a test, or expose to a screen reader.
+
+A custom renderer sets `supports` to what it implements; unset declares nothing. It can also define `destroy()`, which `chart.destroy()` calls so the renderer can release its listeners and caches.
+
+</Section>

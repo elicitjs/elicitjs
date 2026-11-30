@@ -1,0 +1,25 @@
+const chart = Elicit({
+  width: 300, height: 260,
+  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  axes: false,
+  data: [
+    { cat: "A", val: 50 },
+    { cat: "B", val: 30 },
+    { cat: "C", val: 20 },
+  ],
+  schema: {
+    cat: { type: "categorical" },
+    val: { type: "quantitative", domain: [0, 100] },
+  },
+  marks: [
+    arc({
+      outerRadius: 95,
+      edits: [edit.stack.edge()],
+      channels: {
+        theta: { field: "val" },
+        fill: { field: "cat" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

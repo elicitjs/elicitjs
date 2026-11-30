@@ -1,0 +1,323 @@
+import { DocShell } from '../../components/DocShell';
+import { ApiReference } from '../../components/ApiReference';
+import { Section } from '../../components/Section';
+import { Example } from '../../components/Example';
+import { Lead } from '../../components/Lead';
+import { api } from './api';
+
+import asAWidget from './_examples/as-a-widget.example.txt';
+import theSameThingPlainApi from './_examples/the-same-thing-plain-api.example.txt';
+import asAWidgetPick2 from './_examples/as-a-widget-pick-2.example.txt';
+import asAWidget2 from './_examples/as-a-widget-2.example.txt';
+import asAWidget3 from './_examples/as-a-widget-3.example.txt';
+import asAWidget4 from './_examples/as-a-widget-4.example.txt';
+import themedWidget from './_examples/themed-widget.example.txt';
+import ranking from './_examples/ranking.example.txt';
+import rankingPlainApi from './_examples/ranking-plain-api.example.txt';
+import designSurvey from './_examples/design-survey.example.txt';
+import designBlocks from './_examples/design-blocks.example.txt';
+import designLines from './_examples/design-lines.example.txt';
+import designTokens from './_examples/design-tokens.example.txt';
+import registerDesign from './_examples/register-design.example.txt';
+import allocation from './_examples/allocation.example.txt';
+import region from './_examples/region.example.txt';
+import intervalCi from './_examples/interval-ci.example.txt';
+import intervalSymmetric from './_examples/interval-symmetric.example.txt';
+import thermometer from './_examples/thermometer.example.txt';
+import histogram from './_examples/histogram.example.txt';
+import probabilityTokens from './_examples/probability-tokens.example.txt';
+import labeledValue from './_examples/labeled-value.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Widgets
+
+<Lead>**Widgets** are ready-made elicitation interfaces for survey questions. Each one returns an `ElicitSpec` built from ordinary marks, edits and constraints, with its chrome drawn as [guides](/guides). Render one with `Elicit(widgets.likert({…}))`. A [design](#designs) sets how all thirteen are drawn, and you choose one with `theme`. The Likert scale below appears both as a widget and as the plain-API spec it expands to.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="likert" title="Likert scale — widget & plain API">
+
+A point on a band of options, a `create({ pick: "probe" })` edit, and `count({ max: 1, strategy: "replace" })`. Hover to preview the answer, and click to set it. The plain-API version uses the same mark, edit and constraint, and draws the same look with inline `guides.custom` helpers.
+
+<Example
+  code={asAWidget}
+  title="As a widget"
+  blurb="Rings, track and labels come from the guide layer."
+  try={"hover across the scale, then click."}
+/>
+
+<Example
+  code={theSameThingPlainApi}
+  title="The same thing, plain API"
+  blurb="Same mark, edit, and constraint — rings/prompt defined inline as guides. This is what widgets.likert expands to."
+  try={"same look, same interaction — change any line to customize."}
+/>
+
+</Section>
+
+<Section id="choice" title="Multiple choice">
+
+`toggle()` combines create and remove in one gesture. Click an empty option to pick it, and click your pick to take it back. `maxChoices` caps the number of picks with `count()`.
+
+<Example
+  code={asAWidgetPick2}
+  title="Multiple choice (pick ≤ 2)"
+  blurb="The hover shows whether a click will pick or un-pick."
+  try={"pick two, then click one again."}
+/>
+
+</Section>
+
+<Section id="slider" title="Slider">
+
+A single knob that follows the pointer and settles when you click or release a drag: `move({ pick: "probe" })`. `snap()` lands it on steps.
+
+<Example
+  code={asAWidget2}
+  title="Slider"
+  blurb="Track, end caps and value labels are guides."
+  try={"move across the track and click — or grab the knob and drag."}
+/>
+
+</Section>
+
+<Section id="matrix" title="Question matrix">
+
+Questions on a band y, options on a band x. `toggle()` on (x, y) picks a cell, and `unique({ field: "question", strategy: "replace" })` keeps one answer per row.
+
+<Example
+  code={asAWidget3}
+  title="Question matrix"
+  blurb="The cell grid is a guide, so it never swallows the click."
+  try={"answer each row; click a row again elsewhere to change it."}
+/>
+
+</Section>
+
+<Section id="linecone" title="Line + Cone">
+
+A two-step correlation question. Aim the line and click, then open the cone and click. `getData()` returns `[{ r, spread }]`, and `on("stage")` reports which question you are on (2 = both answered).
+
+It is a preset over [`trendBand`](/marks/trend#band) and [`trend`](/marks/trend) on one dataset. A pinned `intercept: { datum: 0 }` channel and two `clamp` constraints state the correlation. The trend page has [the same spec written out](/marks/trend#correlation). The inner plot is square, so the line’s screen angle reads as `r`.
+
+<Example
+  code={asAWidget4}
+  title="Line + Cone"
+  blurb="Crosshair frame and high/low variable labels are guides."
+  try={"move, click, move, click."}
+/>
+
+</Section>
+
+<Section id="ranking" title="Ranking">
+
+Each item is a card. Drag one to reorder the list: `rank()` on the card's body writes the new order as you cross each slot, and the other cards shift by one place. The card follows the pointer, the others ease into their slots, and the card eases into its own when you let go. With reduced motion on, cards step from slot to slot.
+
+<Example
+  code={ranking}
+  title="Ranking"
+  blurb="A card per item. The whole card is the handle."
+  try={(
+    <>
+      <b>Drag</b> a card up or down. The others make room.
+    </>
+  )}
+/>
+
+The card is a [`composite`](/marks/composite): a `rect` body that carries the `rank()` edit, with the rank and the label drawn on it. `motion: true` on the glyph eases its parts when the order changes. Along the `rank` channel, whose scale is a band of slots, it draws the grabbed card at the pointer. `motion: true` works on any mark, and [`spec.motion`](/start#api) sets the duration.
+
+<Example
+  code={rankingPlainApi}
+  title="The same thing, plain API"
+  blurb="A composite card, rank() on its body, and motion: true."
+  try={(
+    <>
+      <b>Drag</b> a card by its label. The press reaches the body.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="designs" title="Designs">
+
+A **design** sets how every widget is drawn: its options, the answer inside them, a slider's track, a ranking card, a bar. Four ship with the library. `ring` is the default and draws rings on a track. The other three come with a named theme.
+
+- The default theme draws `ring`: rings on a track, and the answer is a filled dot.
+- `theme: "survey"` draws `box`: each option is an outlined box holding a radio or a checkbox.
+- `theme: "surveyBlocks"` draws `block`: options are soft blocks, and the chosen one turns solid.
+- `theme: "surveyLines"` draws `line`: controls and hairlines, with nothing boxed.
+
+Pass the theme to a widget, or call `setTheme("survey")` once to draw every widget that way. The three form designs stack multiple choice as a list. The gestures, the data and the constraints are the same in every design.
+
+<Example
+  code={designSurvey}
+  title="theme: &quot;survey&quot;"
+  blurb="Outlined boxes, each with a checkbox."
+  try={"click a row to pick it, and again to take it back."}
+/>
+
+<Example
+  code={designBlocks}
+  title="theme: &quot;surveyBlocks&quot;"
+  blurb="Soft blocks. The chosen one turns solid."
+  try={"hover across the blocks, then click."}
+/>
+
+<Example
+  code={designLines}
+  title="theme: &quot;surveyLines&quot;"
+  blurb="Radios and hairlines."
+  try={"answer each row."}
+/>
+
+</Section>
+
+<Section id="styles" title="Customizing styles">
+
+Every widget accepts a `theme`, which restyles the answer ink, chrome and affordances together. See [Theming](/theming). The widget tokens live in `theme.widget`: `design` names the design, and the rest are the colours and sizes it reads. Start from a named theme with `extends` and change the tokens you need.
+
+<Example
+  code={designTokens}
+  title="Change a design's tokens"
+  blurb="extends: &quot;survey&quot;, with its own accent, corner and row height."
+  try={"drag a card."}
+/>
+
+The design and the colours are separate tokens, so any theme takes any design: `theme: { extends: "dark", widget: { design: "block" } }` draws blocks in the dark theme's colours.
+
+<Example
+  code={themedWidget}
+  title="Restyle with a theme"
+  blurb="widgets.slider({ …, theme: themes.survey }) — one object restyles the instrument."
+  try={"drag the knob — only the look changed."}
+/>
+
+For a one-off change to a single widget, edit the [plain-API version](#likert): repaint the answer mark or swap a guide. The edits and constraints stay the same.
+
+</Section>
+
+<Section id="new-design" title="Add a design">
+
+`authoring.registerDesign(name, design)` adds a design. A design is an object of drawers, one per part. Each drawer takes the box to draw in and the widget tokens, and returns [scene nodes](/authoring#custom-mark) in plot pixels. State the parts you change and name the design to start from in `extends`. Every widget then draws with it.
+
+<Example
+  code={registerDesign}
+  title="A pill design"
+  blurb="Two drawers and a theme, extending box."
+  try={'click a pill. Then change extends to "line".'}
+/>
+
+A design may state these parts:
+
+- `option(o, t)` draws one option. `o` is its box (`x`, `y`, `width`, `height`, `cx`, `cy`) with `label`, `selected`, `control` (`"radio"` or `"check"`) and `layout` (`"row"`, `"list"` or `"cell"` for a matrix).
+- `answer(o, t)` describes the answer's ink: `{ shape: "dot" | "square" | "block", size, corner, left, top }`. A `block` fills the option. `left` and `top` place a dot or a square on the control.
+- `grid(g, t)` draws chrome around a whole matrix, and `slots(l, t)` the lines between a ranking list's slots.
+- `track(s, t)` draws a slider's track from `x1`, `x2`, `y` and `at` (the value's pixel). `thumb(t)` describes its handle.
+- `card(c, t)` lists a ranking card's parts, back to front: `body`, `badge`, `rank`, `label` and `grip`. Place each with `left` or `right`, measured from the card's edge. The `body` takes the drag, and its `hovered` and `grabbed` styles become the chart's [effects](/effects).
+- `bar(t)` describes a bar in the widgets drawn on chart axes: `{ corner, fillOpacity, track }`.
+- `list` stacks multiple choice as a list. `tiles` sizes the plot to the options from `optionHeight`, `rowHeight` and `gap`.
+- `theme` registers a named theme with the design, so `theme: "pill"` selects both.
+
+Take colours and sizes from the tokens `t`, so a theme can change them. `authoring.labelNode`, `authoring.checkNode` and `authoring.controlNodes` draw the label, the tick and the empty control the built-in designs share. A design holds functions, so register it in JavaScript. A JSON spec then names it like any other: `"theme": "pill"`.
+
+</Section>
+
+<Section id="more" title="More instruments">
+
+Allocation, tokens, intervals, histograms, regions, thermometers and labelled values. Each accepts `question`, `onChange`, `stage` and `theme`. Every widget takes its starting answer as `value` and its range as `domain`: `interval` starts from `value: { mean, lo, hi }`, `region` from `value: { x1, x2, y1, y2 }` inside `domain: { x, y }`.
+
+<Example
+  code={allocation}
+  title="Allocation"
+  blurb="Bars that redistribute to keep a fixed sum."
+  try={(
+    <>
+      <b>Drag</b> a bar — siblings rebalance to 100.
+    </>
+  )}
+/>
+
+<Example
+  code={region}
+  title="Region"
+  blurb="rect + brushRect for a 2-D region."
+  try={(
+    <>
+      <b>Drag</b> edges, corners, or the body.
+    </>
+  )}
+/>
+
+<Example
+  code={intervalCi}
+  title="Interval / CI"
+  blurb="Drag the mean to translate the whole interval; drag a cap to resize one end."
+  try={(
+    <>
+      <b>Drag</b> the centre — lo/hi follow. <b>Drag</b> a cap — mean stays put.
+    </>
+  )}
+/>
+
+`interval` is three `move()` handles over one row, coupled by [constraints](/constraints#follow). `follow` carries the caps with the mean, `ordering` keeps lo ≤ mean ≤ hi, and `clamp` holds all three inside `domain`. `symmetric: true` adds `symmetric`, so dragging one cap mirrors the other about the mean.
+
+<Example
+  code={intervalSymmetric}
+  title="Symmetric interval"
+  blurb="widgets.interval({ symmetric: true }) — one cap mirrors the other."
+  try={(
+    <>
+      <b>Drag</b> a cap — the other moves the same distance the opposite way. <b>Drag</b> the centre — the interval follows.
+    </>
+  )}
+/>
+
+<Example
+  code={thermometer}
+  title="Thermometer"
+  blurb="A single value as a vertical bar — probe drag, snap to step."
+  try={(
+    <>
+      <b>Drag</b> the bar (or move &amp; click) — it snaps to the step.
+    </>
+  )}
+/>
+
+<Example
+  code={histogram}
+  title="Histogram"
+  blurb="Editable frequency bins — drag each bar to its count."
+  try={(
+    <>
+      <b>Drag</b> a bar up or down to set its count.
+    </>
+  )}
+/>
+
+<Example
+  code={probabilityTokens}
+  title="Probability tokens"
+  blurb="Discrete mass as stacked tokens — probe-create a ghost token, click to drop; alt-click removes."
+  try={(
+    <>
+      <b>Hover</b> a bin and click to drop a token · <b>Alt-click</b> to remove.
+    </>
+  )}
+/>
+
+<Example
+  code={labeledValue}
+  title="Labelled value"
+  blurb="A draggable numeric readout — the number is the mark."
+  try={(
+    <>
+      <b>Drag</b> the number up or down.
+    </>
+  )}
+/>
+
+</Section>

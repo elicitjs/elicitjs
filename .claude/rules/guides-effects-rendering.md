@@ -1,15 +1,15 @@
 ---
 paths:
-  - "src/guides/**"
-  - "src/edit/guide.js"
-  - "src/core/effects.js"
-  - "src/core/theme.js"
-  - "src/core/themes.js"
-  - "src/core/titles.js"
-  - "src/core/scene.js"
-  - "src/core/engine/render.js"
-  - "src/core/engine/nodes.js"
-  - "src/renderers/**"
+  - "packages/elicitjs/src/guides/**"
+  - "packages/elicitjs/src/edit/guide.js"
+  - "packages/elicitjs/src/core/effects.js"
+  - "packages/elicitjs/src/core/theme.js"
+  - "packages/elicitjs/src/core/themes.js"
+  - "packages/elicitjs/src/core/titles.js"
+  - "packages/elicitjs/src/core/scene.js"
+  - "packages/elicitjs/src/core/engine/render.js"
+  - "packages/elicitjs/src/core/engine/nodes.js"
+  - "packages/elicitjs/src/renderers/**"
 ---
 
 # Guides, effects, themes and rendering

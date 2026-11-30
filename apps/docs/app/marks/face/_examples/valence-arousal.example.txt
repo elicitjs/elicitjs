@@ -1,0 +1,22 @@
+const chart = Elicit({
+  width: 320, height: 320,
+  margins: { top: 12, right: 12, bottom: 12, left: 12 },
+  data: [ { valence: 0.3, arousal: 0.1 } ],
+  schema: {
+    valence: { type: "quantitative", domain: [-1, 1] },
+    arousal: { type: "quantitative", domain: [-1, 1] },
+  },
+  marks: [
+    // A face draws its features but writes nothing until an edit says so. The
+    // emotion preset binds mouthCurve ← valence and eyeScale ← arousal; declaring
+    // them here is what makes those two columns editable — and says which they are.
+    // Each param is a channel on a real part, so it takes the ordinary edits.
+    face({
+      channels: {
+        mouthCurve: { field: "valence", edit: slide({ axis: "y", increase: "up" }) },
+        eyeScale:   { field: "arousal", edit: slide({ axis: "x", increase: "right" }) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

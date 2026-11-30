@@ -1,0 +1,24 @@
+const chart = Elicit({
+  width: 340, height: 240,
+  margins: { top: 14, right: 14, bottom: 26, left: 34 },
+  schema: {
+    h:      { type: "quantitative", domain: [140, 200] },
+    weight: { type: "quantitative", domain: [40, 100] },
+  },
+  data: [
+    { h: 150, weight: 48 }, { h: 160, weight: 57 }, { h: 170, weight: 66 },
+    { h: 180, weight: 78 }, { h: 190, weight: 92 }, { h: 165, weight: 61 },
+  ],
+  marks: [
+    point({
+
+      channels: {
+        x: { field: "h" },
+        y: { field: "weight" },
+        fill: { field: "weight" },                          // -> sequential ramp
+        size: { field: "weight", scale: { range: [4, 16] } }, // -> radius, in px
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,34 @@
+const chart = Elicit({
+  width: 460, height: 300,
+  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  axes: false,
+  schema: {
+    note: { type: "categorical", open: true },
+    tone: { type: "categorical", domain: ["#EBD6AD", "#C2DEBA", "#EDF7F8"] },
+    x: { type: "quantitative", domain: [0, 100] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  data: [
+    { note: "Drag me", tone: "#EBD6AD", x: 25, y: 75 },
+    { note: "Double-click to rewrite. Long notes wrap and the box grows.", tone: "#C2DEBA", x: 70, y: 45 },
+    { note: "Click empty space for a new one", tone: "#EDF7F8", x: 25, y: 22 },
+  ],
+  marks: [
+    sticker({
+      stroke: "rgba(70, 89, 107, 0.13)",
+      maxWidth: 140,
+      edits: [
+        editText({ multiline: true }),
+        create({ defaults: { note: "New note", tone: "#EBD6AD" } }),
+        remove({ when: when.alt }),
+      ],
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        y: { field: "y" },
+        text: { field: "note" },
+        fill: { field: "tone", scale: null, edit: cycle() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,20 @@
+const chart = Elicit({
+  width: 360, height: 240,
+  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  data: [ { sky: "cloudy" } ],
+  schema: { sky: { type: "ordinal", domain: ["sunny","partly","cloudy","rain","storm"] } },
+  axes: false,
+  marks: [
+    point({
+      size: 40,
+      channels: {
+        x: { value: 60 }, y: { value: 100 },
+        symbol: { field: "sky", scale: { scheme: "weather" } },
+      },
+    }),
+    // A glyph legend that doubles as a picker: legendSymbol draws the row of
+    // glyphs, edit.legend.category() makes each one click-to-set the category.
+    legendSymbol({ anchor: "bottom", swatchSize: 22, edit: edit.legend.category() }),
+  ],
+});
+mount(chart.dom());
