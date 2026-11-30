@@ -1,18 +1,18 @@
 ---
 paths:
-  - "src/plot/link.js"
-  - "src/plot/linkGeometry.js"
-  - "src/plot/linkRouter.js"
-  - "src/plot/port.js"
-  - "src/plot/nodeBox.js"
-  - "src/plot/node.js"
-  - "src/plot/sticker.js"
-  - "src/plot/hitpath.js"
-  - "src/edit/network.js"
-  - "src/edit/drivers/connect.js"
-  - "test/link*.test.js"
-  - "test/ports.test.js"
-  - "test/multigraph.test.js"
+  - "packages/elicitjs/src/plot/link.js"
+  - "packages/elicitjs/src/plot/linkGeometry.js"
+  - "packages/elicitjs/src/plot/linkRouter.js"
+  - "packages/elicitjs/src/plot/port.js"
+  - "packages/elicitjs/src/plot/nodeBox.js"
+  - "packages/elicitjs/src/plot/node.js"
+  - "packages/elicitjs/src/plot/sticker.js"
+  - "packages/elicitjs/src/plot/hitpath.js"
+  - "packages/elicitjs/src/edit/network.js"
+  - "packages/elicitjs/src/edit/drivers/connect.js"
+  - "packages/elicitjs/test/link*.test.js"
+  - "packages/elicitjs/test/ports.test.js"
+  - "packages/elicitjs/test/multigraph.test.js"
 ---
 
 # Networks: links, routing, ports

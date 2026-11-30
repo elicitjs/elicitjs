@@ -42,9 +42,9 @@
   },
   "scripts": {
     "prepublishOnly": "npm run build:lib",
-    "dev": "npm run dev --prefix ../elicitjs-docs",
-    "build:docs": "npm run build --prefix ../elicitjs-docs",
-    "start:docs": "npm run start --prefix ../elicitjs-docs",
+    "dev": "npm run dev --prefix ../../apps/docs",
+    "build:docs": "npm run build --prefix ../../apps/docs",
+    "start:docs": "npm run start --prefix ../../apps/docs",
     "build:lib": "vite build --config vite.lib.config.js",
     "typecheck": "tsc --noEmit",
     "verify:browser": "node scripts/verify-browser.mjs",
@@ -70,7 +70,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/elicitjs/elicitjs.git"
+    "url": "git+https://github.com/elicitjs/elicitjs.git",
+    "directory": "packages/elicitjs"
   },
   "homepage": "https://elicitjs.github.io/",
   "bugs": {

@@ -16,7 +16,7 @@
     "incremental": true,
     "plugins": [{ "name": "next" }],
     "paths": {
-      "@elicit": ["../elicitjs/src/index.d.ts"],
+      "@elicit": ["../../packages/elicitjs/src/index.d.ts"],
       "@/*": ["./*"]
     }
   },

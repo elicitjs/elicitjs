@@ -1,13 +1,15 @@
 # CLAUDE.md
 
+This is the library package of the monorepo; run commands from the repo root (see the root `AGENTS.md`).
+
 ElicitJS is a declarative viz library for interactive belief elicitation. `Elicit(spec)`
 renders an SVG (or canvas) chart whose gestures write back to data. The core idea: **an
 edit is the inverse of encoding** — `encode` maps data → visual through a channel's
 scale, and an edit's `apply()` maps a gesture → data through the same scale.
 
 Read `ARCHITECTURE.md` (layers, project structure) and `MARK_CONTRACTS.md` (per-mark
-contracts) before a structural change. `CONTRIBUTING.md` covers publishing. The
-documentation is the sibling repo `../elicitjs-docs` — follow its `STYLE.md` for any
+contracts) before a structural change. `CONTRIBUTING.md` (repo root) covers publishing. The
+documentation is the docs app, `apps/docs` — follow its `STYLE.md` for any
 docs prose.
 
 Detailed design rules live in `.claude/rules/`, scoped by path so they load only when you
@@ -41,12 +43,12 @@ npm run check:warnings && npm run verify:browser
 - `npm test` — vitest unit tests in `test/`.
 - `npm run check:exports` — runtime exports ↔ `src/index.d.ts`, both directions; option interfaces ↔ `vocabulary.js`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
 - `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc. Never hand-edit that file.
-- `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `../elicitjs-docs/lib/json-exceptions.json`.
-- `npm run verify:browser` — boots `../elicitjs-docs`, drives real Chromium pointer events. If you touched dispatch, marks or edits, add a check here: interaction bugs are invisible to typecheck. A single red route that passed earlier in the same run is dev-server noise; re-run first.
+- `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
+- `npm run verify:browser` — boots `apps/docs`, drives real Chromium pointer events. If you touched dispatch, marks or edits, add a check here: interaction bugs are invisible to typecheck. A single red route that passed earlier in the same run is dev-server noise; re-run first.
 - `npm run dev` — docs dev server, for driving a gesture by hand.
 - After touching `src/core/dev.js`, confirm warnings survive the build with node (grep on the one-line bundle reports nothing):
   `node -e "const s=require('fs').readFileSync('dist/elicit.js','utf8'); console.log(s.split('[elicit]').length-1)"` — expect ~18, never 0.
-- If the public surface changed, update `../elicitjs-docs` too; a feature with no docs page effectively doesn't exist.
+- If the public surface changed, update `apps/docs` too; a feature with no docs page effectively doesn't exist.
 
 ## Three kinds of feature
 

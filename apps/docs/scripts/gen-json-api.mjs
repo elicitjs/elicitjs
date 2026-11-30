@@ -19,7 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const libRoot = path.resolve(docsRoot, '../elicitjs');
+const libRoot = path.resolve(docsRoot, '../../packages/elicitjs');
 const outFile = path.join(docsRoot, 'lib/json-api.generated.ts');
 
 const { NAMESPACES } = await import(path.join(libRoot, 'src/json/index.js'));

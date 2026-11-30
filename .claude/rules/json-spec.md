@@ -1,8 +1,8 @@
 ---
 paths:
-  - "src/json/**"
-  - "src/vocabulary.js"
-  - "test/json-*.test.js"
+  - "packages/elicitjs/src/json/**"
+  - "packages/elicitjs/src/vocabulary.js"
+  - "packages/elicitjs/test/json-*.test.js"
 ---
 
 # The JSON spec layer
@@ -39,4 +39,4 @@ paths:
 - A new option holding factory results: `SPEC_SLOTS`. A new positional argument: `SPEC_POSITIONAL`. A new data-holding option: `SPEC_OPAQUE`.
 - `check:exports` reads the declarations and fails when a table is missing one. `test/json-grammar.test.js` fails when a table names something that is gone.
 - `test/json-parity.test.js` records a JavaScript spec, compiles its JSON and compares the factory calls. Add a fixture for a new kind of option.
-- The docs' API tables show the JSON form from these tables (`../elicitjs-docs/scripts/gen-json-api.mjs`). A new docs API entry names what it documents with `json: ['plot.bar']` (a keyword or a `SPEC_FUNCTIONS` owner), or `json: false` for a call on the chart. `npm run gen:api` there fails on a name the library lacks; run it after changing a table.
+- The docs' API tables show the JSON form from these tables (`apps/docs/scripts/gen-json-api.mjs`). A new docs API entry names what it documents with `json: ['plot.bar']` (a keyword or a `SPEC_FUNCTIONS` owner), or `json: false` for a call on the chart. `npm run gen:api` there fails on a name the library lacks; run it after changing a table.

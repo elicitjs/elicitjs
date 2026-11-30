@@ -1,11 +1,11 @@
 // verify-browser.mjs — real-browser checks for behaviour the typechecker can't see.
-// Starts a throwaway Next dev server over the sibling elicitjs-docs site, drives
+// Starts a throwaway Next dev server over the apps/docs site, drives
 // Chromium via Playwright, asserts, tears down.
 //
 //   node scripts/verify-browser.mjs        (or: npm run verify:browser)
 //
 // This is the repo's only regression gate: there is no unit-test suite, and the
-// docs are the regression surface. It drives ../elicitjs-docs, which is the documentation
+// docs are the regression surface. It drives apps/docs, which is the documentation
 // — an example that mounts but no longer does what its prose claims is exactly the
 // drift worth catching, so these assert BEHAVIOUR (drag this, and the data must say
 // that), not that a page rendered.
@@ -26,7 +26,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { routes } from './docs-routes.mjs';
 
-const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../elicitjs-docs');
+const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/docs');
 
 const PORT = 3111;
 const BASE = `http://localhost:${PORT}`;
@@ -131,7 +131,7 @@ async function main() {
         };
 
         // ---- Every documented route mounts -------------------------------
-        console.log('\nAll routes (elicitjs-docs)');
+        console.log('\nAll routes (apps/docs)');
         for (const r of routes) await visit(r);
 
         // ---- Intro walkthrough and mark gallery (/) -------------------------

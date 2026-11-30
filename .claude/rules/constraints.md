@@ -1,8 +1,8 @@
 ---
 paths:
-  - "src/constraints/**"
-  - "test/constraint*.test.js"
-  - "test/coupled-constraints.test.js"
+  - "packages/elicitjs/src/constraints/**"
+  - "packages/elicitjs/test/constraint*.test.js"
+  - "packages/elicitjs/test/coupled-constraints.test.js"
 ---
 
 # Constraints

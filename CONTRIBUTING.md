@@ -1,57 +1,54 @@
 # Contributing to ElicitJS
 
-This file covers working on the library from a checkout. If you only want to *use*
+This file covers working on the library and the docs from a checkout. If you only want to *use*
 ElicitJS, the [README](README.md) and the [documentation site](https://elicitjs.github.io/)
 are the place to start.
 
 ## Repository layout
 
-ElicitJS is two sibling repositories that expect to sit in one parent directory:
+One repository, npm workspaces:
 
 ```
-elicitJS/
-├── elicitjs/        this repo — the library
-└── elicitjs-docs/   the documentation site (Next.js), and the regression surface
+elicitjs/
+├── packages/
+│   └── elicitjs/    the library, published to npm as `elicitjs`
+├── apps/
+│   └── docs/        the documentation site (Next.js), and the regression surface
+└── package.json     workspaces + root scripts
 ```
 
-The docs live on GitHub as `elicitjs/elicitjs.github.io`, but clone them into a
-folder named `elicitjs-docs`: that is the path this repo's scripts look for.
-
-The siblings are not optional. The docs site imports the library through a
-`@elicit` → `../elicitjs/src` alias, so it reads your working tree directly — an
-edit here shows up in the docs on save, with no build step and no `npm link`. That
-is also why the two browser gates below need `../elicitjs-docs` checked out and
-installed.
+The docs import the library through an `@elicit` → `packages/elicitjs/src` alias, so
+they read your working tree directly: an edit to the library shows up in the docs on
+save, with no build step and no `npm link`. The two browser gates below drive the docs
+the same way.
 
 ```bash
 git clone https://github.com/elicitjs/elicitjs.git
-git clone https://github.com/elicitjs/elicitjs.github.io.git elicitjs-docs
 cd elicitjs && npm install
-cd ../elicitjs-docs && npm install
 ```
+
+There is one lockfile, at the root. Run every command below from the repo root.
 
 ## Everyday commands
 
 ```bash
-npm run dev            # the docs site, live (wraps ../elicitjs-docs) → http://localhost:3000
+npm run dev            # the docs site, live → http://localhost:3000
 ```
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Serve the docs site from the sibling repo (live examples) |
-| `npm run build:lib` | Build the publishable ESM bundle → `dist/elicit.js` |
-| `npm run build:docs` | Build the docs site → `../elicitjs-docs/.next/` |
-| `npm run start:docs` | Serve the docs production build |
+| `npm run dev` | Serve the docs site (live examples) |
+| `npm run build:lib` | Build the publishable ESM bundle → `packages/elicitjs/dist/elicit.js` |
+| `npm run build:site` | Build the static docs export → `apps/docs/out/` |
 | `npm run typecheck` | `tsc --noEmit` against `src/types.d.ts` |
 | `npm test` | Unit tests (vitest): dispatch, option validation, the vocabulary gates, a jsdom smoke round-trip |
 | `npm run check:exports` | Gate: the runtime surface, `src/index.d.ts` and `src/vocabulary.js` agree in both directions |
 | `npm run check:bundle` | Gate: the built bundle still carries its `[elicit]` diagnostics and ships in the tarball |
-| `npm run gen:types` | Regenerate `src/authoring/index.d.ts` from the JSDoc |
 | `npm run verify:browser` | Regression gate: real Chromium driving gestures over the docs |
 | `npm run check:warnings` | Regression gate: zero `[elicit]` warnings on every docs route |
 
-`npm run dev`, `build:docs`, `verify:browser` and `check:warnings` all require the
-sibling `../elicitjs-docs`.
+Library-only scripts (`gen:types`, `verify:touch`, …) run in the package:
+`npm run gen:types -w elicitjs`.
 
 ## The gates
 
@@ -75,13 +72,14 @@ demand, and a prefetch that races a compile can 404 or time out. **A single red 
 on a route that passed earlier in the same run is dev-server noise; re-run before
 investigating.**
 
-`CLAUDE.md` and the path-scoped rules in `.claude/rules/` hold the design invariants
-this codebase is expected to preserve. Read them, `ARCHITECTURE.md` and
-`MARK_CONTRACTS.md` before changing anything structural.
+`packages/elicitjs/CLAUDE.md` and the path-scoped rules in `.claude/rules/` hold the design invariants
+this codebase is expected to preserve. Read them, `packages/elicitjs/ARCHITECTURE.md` and
+`packages/elicitjs/MARK_CONTRACTS.md` before changing anything structural.
 
 ## Publishing the library
 
 ```bash
+cd packages/elicitjs
 npm version prerelease --preid alpha     # 0.1.0-alpha.N → alpha.N+1
 npm publish --tag alpha                  # publishConfig.tag is not honoured; pass it
 git push && git push --tags
@@ -93,25 +91,24 @@ before `npm version`.
 
 Two things that shipped as real mistakes and are worth guarding against:
 
-- **Run `npm publish` from the repository root.** Publishing from a scratch
-  directory publishes *that* directory. Use a subshell (`(cd /tmp/x && npm i …)`)
+- **Run `npm publish` from `packages/elicitjs`.** Publishing from the repo root or
+  a scratch directory publishes *that* directory (the root is private, so npm refuses). Use a subshell (`(cd /tmp/x && npm i …)`)
   or `npm --prefix`, so your shell never leaves the repo.
 - **npm only refreshes the package page on publish.** A README fix does not reach
   npmjs.com until the next version goes out.
 
 ## Publishing the documentation
 
-The docs repo publishes itself: every push to its `main` builds the site with
-GitHub Actions and deploys it to GitHub Pages. Nothing built is committed, and
-there is no deploy command to run.
+A push to `main` that touches `apps/docs/` or `packages/elicitjs/` builds the site in
+GitHub Actions (`.github/workflows/deploy-pages.yml`) and pushes the export to the
+`gh-pages` branch of `elicitjs/elicitjs.github.io`, which GitHub Pages serves at
+<https://elicitjs.github.io/>. GitHub only serves an org site from a repo with that
+name, which is why the output goes there. The workflow's header lists the one-time
+setup (deploy key and Pages source). Nothing built is committed here, and there is
+no deploy command to run.
 
 ```bash
-cd ../elicitjs-docs
-npm run build:site && npx serve out    # preview exactly what would ship
+npm run build:site && npx serve apps/docs/out    # preview exactly what would ship
 ```
 
-The build reads this library from its `main` branch, but a push here does **not**
-rebuild the site. To publish a library change, run the "Deploy site to GitHub
-Pages" workflow by hand from the docs repo's Actions tab, or push to the docs.
-`https://elicitjs.github.io/DEPLOY.json` names the docs and library commits the
-live build came from.
+`https://elicitjs.github.io/DEPLOY.json` names the commit the live build came from.

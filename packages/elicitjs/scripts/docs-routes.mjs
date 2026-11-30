@@ -24,7 +24,7 @@ export const routes = [
 /**
  * The same route with every example built from its JSON spec: the docs' examples
  * are written in JavaScript, recorded as JSON and compiled back (see
- * ../elicitjs-docs/components/ExampleLive.tsx).
+ * apps/docs/components/ExampleLive.tsx).
  * @param {string} route
  */
 export const asJson = (route) => `${route}?spec=json`;

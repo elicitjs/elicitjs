@@ -3,10 +3,9 @@ import { fileURLToPath } from 'node:url';
 import createMDX from '@next/mdx';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Parent of docs + library siblings (elicitJS/). Needed so Next can follow
-// imports into ../elicitjs/src.
-const workspaceRoot = path.resolve(__dirname, '..');
-const libRoot = path.join(workspaceRoot, 'elicitjs');
+// The monorepo root. Needed so Next can follow imports into packages/elicitjs/src.
+const workspaceRoot = path.resolve(__dirname, '../..');
+const libRoot = path.join(workspaceRoot, 'packages/elicitjs');
 const elicitEntry = path.join(libRoot, 'src/index.js');
 const rawLoader = path.join(__dirname, 'loaders/raw-string-loader.cjs');
 
@@ -22,7 +21,7 @@ const nextConfig = {
   // GitHub Pages serves no directory-index rewrites, so every route is emitted as
   // its own `index.html` under a trailing-slash path.
   ...(isExport ? { output: 'export', trailingSlash: true, images: { unoptimized: true } } : {}),
-  // Allow importing the library from the sibling ../elicitjs/src
+  // Allow importing the library from packages/elicitjs/src
   outputFileTracingRoot: workspaceRoot,
   pageExtensions: ['ts', 'tsx', 'mdx'],
   turbopack: {
@@ -30,7 +29,7 @@ const nextConfig = {
     resolveAlias: {
       // Relative to this app root — absolute paths break Turbopack
       // ("server relative imports").
-      '@elicit': '../elicitjs/src/index.js',
+      '@elicit': '../../packages/elicitjs/src/index.js',
     },
     rules: {
       '*.example.txt': {

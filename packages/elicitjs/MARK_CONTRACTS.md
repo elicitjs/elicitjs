@@ -3,7 +3,7 @@
 Author-facing predictability matrix for every factory. Kind, channels, create fitness,
 handles / signifiers, and scale requirements. Scale chrome lives in `elicit.elements.*`.
 
-Live docs: sibling repo `elicitjs-docs` → `/concepts/contracts`.
+Live docs: `apps/docs` → `/concepts/contracts`.
 
 ## Legend
 

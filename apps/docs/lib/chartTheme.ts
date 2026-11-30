@@ -12,7 +12,7 @@ import { useSyncExternalStore } from 'react';
  *
  * Colours here are hex, not CSS variables, because the library also paints to
  * canvas, which can't resolve `var(--…)`. They are the `DD` neutrals and hues
- * from ../elicitjs/src/core/themes.js plus lifted tints of the brand blue.
+ * from packages/elicitjs/src/core/themes.js plus lifted tints of the brand blue.
  * Keep them in step with styles/brand.css if the palette seeds change.
  */
 

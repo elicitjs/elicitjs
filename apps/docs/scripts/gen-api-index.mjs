@@ -32,7 +32,7 @@ const docsRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-const libRoot = path.resolve(docsRoot, "../elicitjs");
+const libRoot = path.resolve(docsRoot, "../../packages/elicitjs");
 const outFile = path.join(docsRoot, "lib/api-index.generated.ts");
 
 // Namespaces that are the GRAMMAR — what can appear in a spec. `authoring` is

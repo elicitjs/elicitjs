@@ -146,7 +146,7 @@ Why a separate edit and not an option on `edge`:
 
 **Work:** `src/edit/stack.js` (new edit + `INVERTERS` reuse), top-end handle in
 `src/plot/bar.js`, `EDIT_OPTIONS` in `src/vocabulary.js`, options interface in
-`types.d.ts` / `index.d.ts`, a counts example on `/marks/bar` in `../elicitjs-docs`,
+`types.d.ts` / `index.d.ts`, a counts example on `/marks/bar` in `apps/docs`,
 and a `verify:browser` check (drag top segment → total grows, segments above ride).
 
 ---

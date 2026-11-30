@@ -32,7 +32,7 @@
 // example is recorded as a JSON spec and compiled back (src/json). The second
 // pass is what holds the JSON grammar to the JavaScript API: an example that
 // cannot be written as JSON must be listed, with its reason, in
-// ../elicitjs-docs/lib/json-exceptions.json, and one that compiles to a chart
+// apps/docs/lib/json-exceptions.json, and one that compiles to a chart
 // that warns or throws fails here.
 //
 // Exits non-zero on any warning.
@@ -44,7 +44,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { routes, asJson } from './docs-routes.mjs';
 
-const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../elicitjs-docs');
+const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/docs');
 
 const PORT = 3123;
 const BASE = `http://localhost:${PORT}`;
@@ -105,7 +105,7 @@ async function main() {
             const expected = Object.keys(exceptions[plain] || {}).sort();
             for (const title of without.filter((t) => !expected.includes(t))) {
                 jsonProblems.push(`${route} "${title}" has no JSON form. Either the JSON grammar lost something the ` +
-                    `JavaScript API can say, or the example belongs in elicitjs-docs/lib/json-exceptions.json.`);
+                    `JavaScript API can say, or the example belongs in apps/docs/lib/json-exceptions.json.`);
             }
             for (const title of expected.filter((t) => !without.includes(t))) {
                 jsonProblems.push(`${route} "${title}" is listed in json-exceptions.json but now has a JSON form (or is gone). Remove it.`);

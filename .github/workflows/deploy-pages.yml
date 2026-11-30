@@ -1,0 +1,60 @@
+# Build the docs site and publish it at https://elicitjs.github.io/.
+#
+# GitHub serves the org site only from a repo named elicitjs.github.io, so the
+# source lives here (apps/docs) and the built output is pushed there, to its
+# gh-pages branch. Nothing built is committed to this repo, and nobody edits
+# gh-pages by hand: each deploy replaces it.
+#
+# One-time setup, outside this repo:
+#   1. Make a deploy key pair: ssh-keygen -t ed25519 -N "" -f pages_key
+#   2. Add pages_key.pub to elicitjs/elicitjs.github.io, Settings > Deploy keys,
+#      with write access.
+#   3. Add the private key to this repo, Settings > Secrets > Actions, as
+#      PAGES_DEPLOY_KEY.
+#   4. In elicitjs/elicitjs.github.io, Settings > Pages, set the source to
+#      "Deploy from a branch": gh-pages, / (root).
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/docs/**"
+      - "packages/elicitjs/**"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+
+# Let a newer deploy wait for one in progress rather than cancel it mid-publish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # --ignore-scripts skips anything a dev dependency (playwright, vite)
+      # would fetch on install.
+      - run: npm ci --ignore-scripts
+
+      - run: npm run build:site
+
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          deploy_key: ${{ secrets.PAGES_DEPLOY_KEY }}
+          external_repository: elicitjs/elicitjs.github.io
+          publish_branch: gh-pages
+          publish_dir: apps/docs/out
+          force_orphan: true
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com

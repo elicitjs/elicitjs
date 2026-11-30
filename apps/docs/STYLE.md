@@ -1,4 +1,4 @@
-# Writing elicitjs-docs
+# Writing the docs
 
 Target: the terseness and directness of Observable Plot's and Vega-Lite's mark
 docs. A reader is building an elicitation chart, not extending Elicit.js — write

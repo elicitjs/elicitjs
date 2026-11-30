@@ -1,8 +1,8 @@
 ---
 paths:
-  - "src/widgets/**"
-  - "src/core/theme.js"
-  - "src/core/themes.js"
+  - "packages/elicitjs/src/widgets/**"
+  - "packages/elicitjs/src/core/theme.js"
+  - "packages/elicitjs/src/core/themes.js"
 ---
 
 # Widgets and designs

@@ -14,11 +14,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/elicitjs/elicitjs.github.io.git"
+    "url": "git+https://github.com/elicitjs/elicitjs.git",
+    "directory": "apps/docs"
   },
   "homepage": "https://elicitjs.github.io/",
   "bugs": {
-    "url": "https://github.com/elicitjs/elicitjs.github.io/issues"
+    "url": "https://github.com/elicitjs/elicitjs/issues"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",

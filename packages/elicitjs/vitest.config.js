@@ -1,6 +1,6 @@
 // Unit tests run in node; the one file that mounts a chart opts into jsdom with a
 // per-file `// @vitest-environment jsdom` pragma. The browser gates
-// (`verify:browser`, `check:warnings`) stay separate — they need the docs repo.
+// (`verify:browser`, `check:warnings`) stay separate — they need the docs app.
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

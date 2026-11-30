@@ -3,8 +3,7 @@
 **This document is a summary of the architecture of the library.** It describes how ElicitJS is
 layered, what each layer owns, and the invariants that hold the design together. For installation
 and a first example, see [README.md](README.md). For the full public API with live, editable
-examples, see [elicitjs.github.io](https://elicitjs.github.io/) (source in the sibling repo
-`../elicitjs-docs`).
+examples, see [elicitjs.github.io](https://elicitjs.github.io/) (source in `apps/docs` at the repo root).
 
 ElicitJS is decoupled from any single rendering framework. It maintains an internal abstract
 **scene graph** of shapes to draw, which a pluggable renderer (the default is D3/SVG) translates
@@ -303,7 +302,7 @@ elicitjs/
 │   ├── index.d.ts          # Public type entry
 │   └── index.js            # Public API aggregator
 ├── scripts/
-│   ├── verify-browser.mjs  # Regression gate: Chromium over sibling elicitjs-docs
+│   ├── verify-browser.mjs  # Regression gate: Chromium over apps/docs
 │   ├── check-warnings.mjs  # Regression gate: zero [elicit] warnings on docs routes
 │   ├── check-exports.mjs   # Gate: exports ↔ index.d.ts ↔ vocabulary.js ↔ JSON grammar
 │   ├── check-bundle.mjs    # Gate: the bundle keeps its diagnostics and ships in the tarball
@@ -312,7 +311,7 @@ elicitjs/
 └── package.json
 ```
 
-Docs live in the sibling repo `../elicitjs-docs` (aliases `@elicit` → this package's `src/`).
+Docs live in `apps/docs` at the repo root (aliases `@elicit` → this package's `src/`).
 
 Public packaging:
 - `elicitjs` — the source as ESM (`src/index.js`), with types from `src/index.d.ts`.
@@ -348,11 +347,11 @@ An effect has two layers. The **state** is what is happening to a row (`hovered`
 
 ---
 
-## Docs (`../elicitjs-docs`)
+## Docs (`apps/docs`)
 
-A Next App Router site in the sibling repo `elicitjs-docs`, with **live-editable** examples (`react-live` editor + Reset to default). It is the project's only documentation — the older harness-based `docs/` tree was retired in favour of it.
+A Next App Router site in `apps/docs`, with **live-editable** examples (`react-live` editor + Reset to default). It is the project's only documentation — the older harness-based `docs/` tree was retired in favour of it.
 
-**Everything for a page lives in its route folder.** `elicitjs-docs/app/marks/bar/` holds `page.mdx` (the prose, as markdown), `api.tsx` (the reference table, as JSX), and `_examples/*.example.txt` (the chart bodies — a bare `mount(Elicit({…}))` script each). The page imports its examples directly:
+**Everything for a page lives in its route folder.** `apps/docs/app/marks/bar/` holds `page.mdx` (the prose, as markdown), `api.tsx` (the reference table, as JSX), and `_examples/*.example.txt` (the chart bodies — a bare `mount(Elicit({…}))` script each). The page imports its examples directly:
 
 ```mdx
 import verticalBar from './_examples/a-vertical-bar-chart.example.txt';

@@ -83,7 +83,7 @@ and so do colours an example hardcodes.
 
 ## Load-bearing DOM (don't break)
 
-`../elicitjs/scripts/verify-browser.mjs` selects on section ids and descendant
+`packages/elicitjs/scripts/verify-browser.mjs` selects on section ids and descendant
 selectors: `#id .chart svg`, `.data-body`, `.live-error`, `.result`, `.grid`,
 and the playground's `.canvas-device-frame`, `.catalog-tab`, `.catalog-item`,
 `.add-layer-btn`, `.add-inline-select`, `.drawer-code`. It also takes a section's
@@ -92,5 +92,5 @@ example card. On `/editing/history` it clicks the page's **first** buttons
 named `Undo` and `Redo`, which must be the example's own. That is why an
 example's toolbar (with its icon buttons and its code Undo / Redo) comes
 **after** the chart in the DOM, and CSS grid places it above the code. Run
-`npm run verify:browser` and `npm run check:warnings` in `../elicitjs` after
+`npm run verify:browser` and `npm run check:warnings` in `packages/elicitjs` after
 layout changes.

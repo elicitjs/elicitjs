@@ -1,15 +1,15 @@
 ---
 paths:
-  - "src/edit/**"
-  - "src/core/engine/dispatch.js"
-  - "src/core/engine/compute.js"
-  - "src/core/engine/stages.js"
-  - "src/core/engine/selection.js"
-  - "src/core/guards.js"
-  - "test/drivers.test.js"
-  - "test/edit-*.test.js"
-  - "test/plane-fallback.test.js"
-  - "test/control-plane.test.js"
+  - "packages/elicitjs/src/edit/**"
+  - "packages/elicitjs/src/core/engine/dispatch.js"
+  - "packages/elicitjs/src/core/engine/compute.js"
+  - "packages/elicitjs/src/core/engine/stages.js"
+  - "packages/elicitjs/src/core/engine/selection.js"
+  - "packages/elicitjs/src/core/guards.js"
+  - "packages/elicitjs/test/drivers.test.js"
+  - "packages/elicitjs/test/edit-*.test.js"
+  - "packages/elicitjs/test/plane-fallback.test.js"
+  - "packages/elicitjs/test/control-plane.test.js"
 ---
 
 # Edits and drivers

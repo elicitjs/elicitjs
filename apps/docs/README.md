@@ -1,29 +1,18 @@
-# elicitjs.github.io
+# Elicit.js docs
 
-The source of the Elicit.js documentation site, live at <https://elicitjs.github.io/>.
+The source of the documentation site, live at <https://elicitjs.github.io/>. It sits in the
+ElicitJS monorepo beside the library it documents and imports it through the `@elicit` alias.
 
-Every push to `main` builds the site and publishes it with GitHub Pages
-(see `.github/workflows/deploy-pages.yml`). Nothing built is committed.
-`/DEPLOY.json` on the live site names the commit it was built from.
+A push to `main` that touches this app or the library builds the site and publishes it. See
+[CONTRIBUTING.md](../../CONTRIBUTING.md#publishing-the-documentation). `/DEPLOY.json` on the
+live site names the commit it was built from.
 
 ## Working on it
 
-The site imports the library from a sibling checkout, so clone both side by side:
-
-```
-elicitJS/
-  elicitjs/        https://github.com/elicitjs/elicitjs
-  elicitjs-docs/   this repo
-```
-
-The library's browser checks look for the docs at `../elicitjs-docs`, so keep that
-folder name.
+From the repo root:
 
 ```bash
 npm install
-npm run dev                            # dev server
-npm run build:site && npx serve out    # preview exactly what ships
+npm run dev                                       # dev server
+npm run build:site && npx serve apps/docs/out     # preview exactly what ships
 ```
-
-A change to the library alone does not rebuild the site. Run the
-"Deploy site to GitHub Pages" workflow by hand from the Actions tab to pick it up.

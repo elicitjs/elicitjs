@@ -1,0 +1,37 @@
+# CLAUDE.md
+
+ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from the root.
+
+- `packages/elicitjs` — the library, published to npm. Its design rules are in
+  `packages/elicitjs/AGENTS.md` and `.claude/rules/`, scoped by path.
+- `apps/docs` — the documentation site (Next.js) and the library's regression surface. Follow
+  `apps/docs/STYLE.md` for any docs prose.
+- Later: `packages/mcp`.
+
+## Commands
+
+Root scripts wrap the library's. The full chain before committing a structural change:
+
+```bash
+npm run typecheck && npm run check:exports && npm test && \
+npm run build:lib && npm run check:bundle && \
+npm run check:warnings && npm run verify:browser
+```
+
+- `npm run dev` — docs dev server on port 3000.
+- `npm run build:site` — the static export, `apps/docs/out/`.
+- Anything not wrapped at the root runs with `-w elicitjs` or `-w elicitjs-docs`.
+
+## Deploying the docs
+
+A push to `main` that touches `apps/docs` or `packages/elicitjs` runs
+`.github/workflows/deploy-pages.yml`, which builds the export and pushes it to the `gh-pages`
+branch of `elicitjs/elicitjs.github.io`. The org site must live in that repo; it holds only
+built output. Never edit it by hand.
+
+## Rules
+
+- The docs import the library through the `@elicit` alias to `packages/elicitjs/src`. A change to
+  the public surface needs its docs page in the same commit.
+- A package never imports another package's files by path; the docs' alias is the one exception.
+- Update `CONTRIBUTING.md` and the two `AGENTS.md` files when a path, script or workflow changes.

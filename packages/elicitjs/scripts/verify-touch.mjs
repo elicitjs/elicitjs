@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
-const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../elicitjs-docs');
+const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/docs');
 const urlArg = process.argv.indexOf('--url');
 const PORT = 3112;
 const BASE = urlArg > 0 ? process.argv[urlArg + 1] : `http://localhost:${PORT}`;

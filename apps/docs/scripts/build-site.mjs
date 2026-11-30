@@ -4,13 +4,13 @@
  *
  *   npm run build:site        regenerate the API index, export, prune, stamp
  *
- * This repo is elicitjs/elicitjs.github.io: it holds the source AND is the Pages
- * site. Nothing built is ever committed. On every push to main,
- * .github/workflows/deploy-pages.yml runs this script and hands out/ to GitHub
- * Pages as an artifact. Locally, run it and serve the result to preview exactly
- * what would ship:
+ * The docs live in the elicitjs monorepo (apps/docs) beside the library they
+ * document. Nothing built is committed here: on every push to main,
+ * .github/workflows/deploy-pages.yml runs this script and pushes out/ to
+ * elicitjs/elicitjs.github.io, which GitHub serves at https://elicitjs.github.io/.
+ * Locally, run it and serve the result to preview exactly what would ship:
  *
- *   npm run build:site && npx --yes serve out
+ *   npm run build:site -w elicitjs-docs && npx --yes serve apps/docs/out
  *
  * Two things here are load-bearing and easy to lose:
  *
@@ -29,7 +29,7 @@ const docsRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-const libRoot = path.resolve(docsRoot, "..", "elicitjs");
+const libRoot = path.resolve(docsRoot, "..", "..", "packages", "elicitjs");
 const outDir = path.join(docsRoot, "out");
 
 // Routes the build emits that are not documentation.
@@ -48,17 +48,13 @@ step("Checking the workspace");
 
 if (!fs.existsSync(path.join(libRoot, "package.json"))) {
   die(
-    `The library is not beside the docs: expected ${libRoot}.\n` +
-      `  The docs build imports it through the @elicit alias, so it must be checked out.`,
+    `The library is missing: expected ${libRoot}.\n` +
+      `  The docs build imports it through the @elicit alias.`,
   );
 }
 
 const sourceSha = sh("git", ["rev-parse", "HEAD"], docsRoot);
 const sourceDirty = Boolean(sh("git", ["status", "--porcelain"], docsRoot));
-let libSha = null;
-try {
-  libSha = sh("git", ["rev-parse", "HEAD"], libRoot);
-} catch {}
 const libVersion = JSON.parse(
   fs.readFileSync(path.join(libRoot, "package.json"), "utf8"),
 ).version;
@@ -66,9 +62,7 @@ const libVersion = JSON.parse(
 console.log(
   `  docs    ${sourceSha.slice(0, 8)}${sourceDirty ? " (dirty)" : ""}`,
 );
-console.log(
-  `  library elicitjs@${libVersion}${libSha ? ` @ ${libSha.slice(0, 8)}` : ""}`,
-);
+console.log(`  library elicitjs@${libVersion}`);
 
 // ---- Build -----------------------------------------------------------------
 step("Regenerating the API index from the library");
@@ -109,11 +103,10 @@ fs.writeFileSync(
   JSON.stringify(
     {
       builtAt: new Date().toISOString(),
-      sourceRepo: "elicitjs/elicitjs.github.io",
+      sourceRepo: "elicitjs/elicitjs",
       sourceCommit: sourceSha,
       sourceDirty,
       libraryVersion: libVersion,
-      libraryCommit: libSha,
       pages: pageCount,
     },
     null,

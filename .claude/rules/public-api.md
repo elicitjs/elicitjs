@@ -1,15 +1,15 @@
 ---
 paths:
-  - "src/index.js"
-  - "src/index.d.ts"
-  - "src/types.d.ts"
-  - "src/vocabulary.js"
-  - "src/authoring/**"
-  - "src/*/index.js"
+  - "packages/elicitjs/src/index.js"
+  - "packages/elicitjs/src/index.d.ts"
+  - "packages/elicitjs/src/types.d.ts"
+  - "packages/elicitjs/src/vocabulary.js"
+  - "packages/elicitjs/src/authoring/**"
+  - "packages/elicitjs/src/*/index.js"
   - "scripts/**"
   - "package.json"
   - "vite.lib.config.js"
-  - "test/allow-lists.test.js"
+  - "packages/elicitjs/test/allow-lists.test.js"
 ---
 
 # Public API surface and packaging
@@ -34,5 +34,5 @@ paths:
 
 ## Packaging
 
-- `npm pack --dry-run` should stay ~1.0 MB (mostly `dist/elicit.js.map`). The docs (`../elicitjs-docs`) and anything generated must stay out of `package.json` `files`.
+- `npm pack --dry-run` should stay ~1.0 MB (mostly `dist/elicit.js.map`). The docs (`apps/docs`, outside this package) and anything generated must stay out of `package.json` `files`.
 - Don't recreate a docs site inside this repo.
