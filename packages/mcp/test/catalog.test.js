@@ -44,29 +44,37 @@ describe('the catalogue', () => {
     });
 });
 
-describe('elicit_keywords', () => {
+describe('elicitjs_docs', () => {
     let client;
     beforeAll(async () => { client = await connect(); });
 
-    it('lists layout and looks', async () => {
-        const { text } = await call(client, 'elicit_keywords');
-        expect(text).toMatch(/## layout/);
-        expect(text).toMatch(/## looks/);
+    it('lists a namespace with each keyword\'s options', async () => {
+        const { text } = await call(client, 'elicitjs_docs', { q: 'widgets' });
+        expect(text).toMatch(/## widgets/);
+        expect(text).toMatch(/- slider {2}options: domain, step, value/);
+        expect(text).toMatch(/WIDGETS — named survey instruments/);
+        expect(text).not.toMatch(/Lay parts over a chart/);
     });
 
     it('describes one keyword with its JSON form and a JSON example', async () => {
-        const { text } = await call(client, 'elicit_keywords', { name: 'maintainSum', examples: 1 });
+        const { text } = await call(client, 'elicitjs_docs', { q: 'maintainSum' });
         expect(text).toMatch(/JSON: \{ "type": "maintainSum", … \} under "constraints", "constrain"/);
         expect(text).toMatch(/```json/);
     });
 
     it('returns a type from types.d.ts', async () => {
-        const { text } = await call(client, 'elicit_keywords', { name: 'FieldSchema' });
+        const { text } = await call(client, 'elicitjs_docs', { q: 'FieldSchema' });
         expect(text).toMatch(/FieldSchema/);
     });
 
-    it('says what is close to an unknown name', async () => {
-        const { result } = await call(client, 'elicit_keywords', { name: 'notAThing' });
-        expect(result.isError).toBe(true);
+    it('hands back the closest example with a search', async () => {
+        const { text } = await call(client, 'elicitjs_docs', { q: 'draw my emotions on a face' });
+        expect(text).toMatch(/Closest example, example:marks\/face\/[\w-]+ .*Start from it:\n```json\n\{/);
+    });
+
+    it('searches when nothing else matches', async () => {
+        const { text } = await call(client, 'elicitjs_docs', { q: 'allocate a budget' });
+        expect(text).toMatch(/^Search results for "allocate a budget"/);
+        expect(text).toMatch(/id: \S+/);
     });
 });

@@ -1,62 +1,90 @@
-// server.js — build the ElicitJS MCP server. src/cli.js connects it to a transport.
+// server.js — build the ElicitJS MCP server. src/cli.js serves it over stdio.
 //
 // `local: true` (the stdio default) adds what only makes sense on your own
-// machine: `code` input, which runs JavaScript, and the tools that write files.
+// machine: `code` input, which runs JavaScript, and the tool that writes files.
+//
+// `mode` picks the job, and with it the tools, the instructions and the name:
+//   chat   'elicitjs': ask the person in a chat host. ask_with_visual, elicitjs_docs.
+//   build  'elicitjs-build': an agent writes ElicitJS into an app. elicitjs_docs,
+//          check_spec, export_html; the instructions point to references/build.md.
+//   all    'elicitjs': every tool, for development and testing.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
+import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { readDoc, getCorpus } from './docs.js';
-import { registerSkillTools } from './tools/skill.js';
-import { registerKeywordTools } from './tools/keywords.js';
-import { registerDocsTools } from './tools/docs.js';
+import { SKILLS_DIR, SKILL_URI, loadSkill } from './skill.js';
+import { widgetRecipes, WIDGET_COMMON } from './recipes.js';
+import { libVersion } from './config.js';
+import { registerLookupTool } from './tools/lookup.js';
 import { registerSpecTools } from './tools/spec.js';
 import { registerShowTool } from './tools/show.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
 
-export const INSTRUCTIONS = `ElicitJS draws charts whose gestures write back to data: a person drags, draws or clicks, and the rows change.
+/** The skills folder as an MCP Skills catalog (SEP-2640): skill://elicitjs/elicit/…. */
+const skills = await loadSkills(SKILLS_DIR, { prefix: 'elicitjs', strict: true });
 
-- Before the first spec, call elicit_skill once. It explains the JSON spec, the model and the workflow.
-- Write specs as JSON. Check a keyword with elicit_keywords before you rely on an option.
-- To put a chart in front of the person, call show with the spec when the host draws MCP App cards. It checks the spec itself, and what the person does comes back as context.
-- Otherwise, or to test a spec yourself: run elicit_validate and fix everything it lists under "Fix", look with elicit_render, and answer the chart as a person would with elicit_simulate.
-- The server keeps nothing between calls: pass the whole spec every time.`;
+export const MODES = ['chat', 'build', 'all'];
+
+const WIDGETS = () => [
+    'Widgets are ready-made questions. Put one under "widget"; keys beside it, such as "caption", override its own:',
+    '{ "widget": { "type": "slider", "question": "How likely is rain tomorrow?", "domain": [0, 100], "value": 40 } }',
+    `Every widget takes ${WIDGET_COMMON.join(', ')}; "value" seeds the answer. The widgets:`,
+    ...widgetRecipes().map((l) => `- ${l}`),
+];
+const SKILL_LINE = `load the skill (${SKILL_URI}, or elicitjs_docs "guide"): it lists what ElicitJS draws, from faces, gauges and pies to diagrams, sticky notes and maps, with an example for each. To invent a new technique or glyph, read elicitjs_docs "design". elicitjs_docs also takes a keyword, a docs id or words to search.`;
+const CHECK_LINE = 'check_spec tests a spec headlessly: what to fix, the edit names, and with steps, what an answer does to the rows.';
 
 /**
- * @param {{ local?: boolean }} [options]
+ * What every turn carries, per mode. The widget lines come from the library, so they stay current.
+ * @param {'chat' | 'build' | 'all'} mode
  */
-export function createServer({ local = true } = {}) {
-    const server = new McpServer({ name: 'elicitjs', version: pkg.version }, { instructions: INSTRUCTIONS });
-
-    const skills = registerSkillTools(server);
-    registerKeywordTools(server);
-    registerDocsTools(server);
-    registerSpecTools(server, { local });
-    registerShowTool(server);
-
-    // The skills as resources, for hosts that surface them.
-    for (const [name, text] of Object.entries(skills)) {
-        server.registerResource(
-            `skill-${name}`,
-            `elicitjs://skill/${name}`,
-            {
-                title: `ElicitJS skill: ${name}`,
-                description: 'How to write ElicitJS specs. The same text as the elicit_skill tool.',
-                mimeType: 'text/markdown',
-                annotations: { audience: ['assistant'], priority: 1 },
-            },
-            async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text }] }),
-        );
+export function instructions(mode = 'all') {
+    if (mode === 'build') {
+        return [
+            `These tools help you write ElicitJS (elicitjs ${libVersion() || ''}) into an app: interactive charts, diagrams and maps whose gestures write back to data, so the rows are the person's answer.`,
+            '',
+            'Read elicitjs_docs "build" first: install, mount, read and save the answer, and what JavaScript adds over a JSON spec. For the spec itself, ' + SKILL_LINE,
+            CHECK_LINE + ' It takes the spec as JSON or as code. Run it before you write the file, and install the same elicitjs version in the project.',
+            '',
+            `Widgets (widgets.slider({ … }) in code, { "widget": { "type": "slider", … } } in JSON) take ${WIDGET_COMMON.join(', ')} and their own options:`,
+            ...widgetRecipes().map((l) => `- ${l}`),
+        ].join('\n');
     }
+    return [
+        'Call ask_with_visual when the answer is easier to show than to tell, or the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" matches the technique to the answer\'s shape. End your turn: their changes reach you as context with their next message, typed or sent by Submit.',
+        '',
+        ...WIDGETS(),
+        '',
+        `For anything else, ${SKILL_LINE}`,
+        ...(mode === 'all' ? [CHECK_LINE] : []),
+        'To change a spec, send its specId and a JSON patch, not the whole spec.',
+    ].join('\n');
+}
+
+/**
+ * @param {{ local?: boolean, mode?: 'chat' | 'build' | 'all' }} [options]
+ */
+export function createServer({ local = true, mode = 'all' } = {}) {
+    if (!MODES.includes(mode)) throw new Error(`Unknown mode "${mode}". Modes: ${MODES.join(', ')}.`);
+    const chat = mode === 'chat';
+    const build = mode === 'build';
+    const server = new McpServer({ name: build ? 'elicitjs-build' : 'elicitjs', version: pkg.version }, { instructions: instructions(mode) });
+
+    if (!build) registerShowTool(server);
+    registerLookupTool(server);
+    if (!chat) registerSpecTools(server, { local });
+    skills.attach(server);
 
     server.registerResource(
         'docs',
         new ResourceTemplate('elicitjs://docs/{+id}', {
             list: async () => ({
-                resources: getCorpus().pages.map((p) => ({ uri: `elicitjs://docs/${p.id}`, name: p.title, mimeType: 'text/markdown' })),
+                resources: getCorpus().pages.map((p) => ({ uri: `elicitjs://docs/${p.id}`, name: p.id, title: p.title, mimeType: 'text/markdown' })),
             }),
         }),
         { title: 'ElicitJS docs pages', description: 'Each docs page as markdown, examples inlined.', mimeType: 'text/markdown' },
@@ -70,30 +98,60 @@ export function createServer({ local = true } = {}) {
     server.registerPrompt(
         'author_elicit_chart',
         {
-            title: 'Build an elicitation chart',
-            description: 'Design, validate, look at and answer an ElicitJS chart for a question.',
-            argsSchema: { goal: z.string().describe('What the person should tell you, and how. For example: "their forecast of unemployment for the next 5 years, by drawing a line".') },
+            title: 'Ask with ElicitJS',
+            description: chat
+                ? 'Ask the person something with an interactive ElicitJS card: a chart, diagram or map they answer or edit.'
+                : 'Design, test and answer an ElicitJS chart for a question.',
+            argsSchema: z.object({ goal: z.string().describe('What to ask, and how. For example: "a diagram of why Vancouver is a great city that I can add reasons to and remove reasons from".') }),
         },
         ({ goal }) => ({
             messages: [
                 {
                     role: 'user',
-                    content: {
-                        type: 'resource',
-                        resource: { uri: 'elicitjs://skill/elicit', mimeType: 'text/markdown', text: skills.elicit },
-                    },
+                    content: { type: 'resource', resource: { uri: SKILL_URI, mimeType: 'text/markdown', text: loadSkill().body } },
                 },
                 {
                     role: 'user',
                     content: {
                         type: 'text',
-                        text: `Build an ElicitJS chart for this goal: ${goal}
+                        text: chat
+                            ? `Ask me this with an ElicitJS card, using ask_with_visual: ${goal}
 
-Write it as a JSON spec, following the skill above. Run elicit_validate until it has nothing to fix, look at it with elicit_render, and answer it with elicit_simulate to check the rows come out in the shape the goal needs. Then give me the final spec and the shape of the rows an answer produces.`,
+Use a widget if one fits; otherwise write a JSON spec following the skill above. If it returns what to fix, fix it and call it again. Then wait for my changes on the card.`
+                            : `Build an ElicitJS chart for this goal: ${goal}
+
+Write it as a JSON spec, following the skill above. Run check_spec until it has nothing to fix, then run it with steps that answer it, to confirm the rows come out in the shape the goal needs. Then give me the final spec and the shape of the rows an answer produces.`,
                     },
                 },
             ],
         }),
+    );
+
+    server.registerPrompt(
+        'design_elicitation',
+        {
+            title: 'Design a new way to ask',
+            description: 'Invent an ElicitJS technique or glyph for a question, composed from existing marks and gestures.',
+            argsSchema: z.object({ goal: z.string().describe('What to ask. For example: "how my week went, as a glyph I can shape".') }),
+        },
+        ({ goal }) => {
+            const { body, references } = loadSkill();
+            return {
+                messages: [
+                    { role: 'user', content: { type: 'resource', resource: { uri: SKILL_URI, mimeType: 'text/markdown', text: body } } },
+                    { role: 'user', content: { type: 'resource', resource: { uri: 'skill://elicitjs/elicit/references/design.md', mimeType: 'text/markdown', text: references.design } } },
+                    {
+                        role: 'user',
+                        content: {
+                            type: 'text',
+                            text: `Design a new ElicitJS technique to ask me this: ${goal}
+
+Follow the design steps above. Say in two or three sentences which fields you ask, the gesture for each and the metaphor, then ${build ? 'build it as a spec (JSON, or code where it needs JavaScript; see elicitjs_docs "build"), review it with check_spec (steps and a png render), and give me the spec and the shape of the rows an answer produces.' : `build it as a JSON spec${chat ? '' : ', review it with check_spec (steps and a png render)'} and ask me with ask_with_visual.`}`,
+                        },
+                    },
+                ],
+            };
+        },
     );
 
     return server;

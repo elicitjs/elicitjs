@@ -26,7 +26,7 @@ function read(p) {
 /** The doc comment directly above `export const <ns>: {` in index.d.ts, per namespace. */
 function namespaceDocs(text) {
     const out = {};
-    for (const m of text.matchAll(/\/\*\*([\s\S]*?)\*\/\s*\nexport const (\w+): \{/g)) {
+    for (const m of text.matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*\nexport const (\w+): \{/g)) {
         out[m[2]] = m[1].split('\n').map((l) => l.replace(/^\s*\*\s?/, '')).join(' ').replace(/\s+/g, ' ').trim();
     }
     return out;
@@ -143,6 +143,56 @@ export function extractType(text, name) {
 }
 
 /**
+ * The members of an interface and of the interfaces it extends: name -> { type, doc },
+ * the nearest declaration winning. `doc` is the first sentence of the member's comment.
+ * @param {string} dts
+ * @param {string} name
+ * @returns {Record<string, { type: string, doc: string | null }>}
+ */
+export function interfaceMembers(dts, name, seen = new Set()) {
+    if (!name || seen.has(name)) return {};
+    seen.add(name);
+    const text = extractType(dts, name);
+    if (!text || !/\binterface\b/.test(text)) return {};
+    const head = /interface \w+(?:<[^>]*>)?\s*(?:extends\s+([^{]+))?\{/.exec(text);
+    const out = {};
+    const start = text.indexOf('{', head ? head.index : 0);
+    const body = text.slice(start + 1, text.lastIndexOf('}'));
+    let depth = 0, cur = '';
+    const take = (chunk) => {
+        const lines = chunk.split('\n');
+        const doc = [];
+        let rest = [];
+        let inBlock = false;
+        for (const raw of lines) {
+            const l = raw.trim();
+            if (!rest.length && (inBlock || l.startsWith('/**') || l.startsWith('/*'))) {
+                inBlock = !l.endsWith('*/');
+                doc.push(l.replace(/^\/\*\*?|\*\/$/g, '').replace(/^\*\s?/, '').trim());
+            } else if (!rest.length && l.startsWith('//')) doc.push(l.replace(/^\/\/\s?/, ''));
+            else if (l) rest.push(l);
+        }
+        const m = /^(?:readonly\s+)?(\w+)\??\s*:\s*([\s\S]+)$/.exec(rest.join(' '));
+        if (!m) return;
+        const text = doc.join(' ').replace(/\s+/g, ' ').trim();
+        const first = text ? text.split(/(?<=\.)\s/)[0].slice(0, 160) : null;
+        out[m[1]] = { type: m[2].replace(/\s+/g, ' ').trim(), doc: first };
+    };
+    for (const ch of body) {
+        if ('{[(<'.includes(ch)) depth++;
+        if ('}])>'.includes(ch)) depth--;
+        if (ch === ';' && depth === 0) { take(cur); cur = ''; continue; }
+        cur += ch;
+    }
+    take(cur);
+    const parents = head && head[1] ? head[1].split(/,(?![^<]*>)/).map((p) => p.trim().replace(/^Omit<\s*(\w+)[\s\S]*$/, '$1').replace(/<[\s\S]*$/, '')).filter(Boolean) : [];
+    for (const p of parents) {
+        for (const [k, v] of Object.entries(interfaceMembers(dts, p, seen))) if (!(k in out)) out[k] = v;
+    }
+    return out;
+}
+
+/**
  * How a keyword is written in a JSON spec: the keys that hold it (from
  * SPEC_SLOTS), its positional arguments as keys (SPEC_POSITIONAL) and its
  * function options (SPEC_FUNCTIONS).
@@ -178,6 +228,7 @@ async function buildCatalog() {
         edit: A.EDIT_UNIVERSAL_OPTIONS,
         layout: A.LAYOUT_UNIVERSAL_OPTIONS,
         looks: A.LOOK_UNIVERSAL_OPTIONS,
+        widgets: A.WIDGET_UNIVERSAL_OPTIONS,
     };
     const ownTable = {
         plot: A.MARK_OPTIONS,
@@ -187,6 +238,7 @@ async function buildCatalog() {
         constraints: A.CONSTRAINT_OPTIONS,
         layout: A.LAYOUT_OPTIONS,
         looks: A.LOOK_OPTIONS,
+        widgets: A.WIDGET_OPTIONS,
     };
     const kinds = {
         plot: 'mark', elements: 'element', edit: 'edit', constraints: 'constraint', guides: 'guide',

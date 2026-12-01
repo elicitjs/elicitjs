@@ -196,7 +196,7 @@ export function readDoc(id, { inlineExamples = false } = {}) {
                 'Library docs:',
                 ...c.index.library.map((l) => `- lib/${l.file}`),
                 '',
-                `Examples: ${c.examples.size} (ids look like example:marks/line/dashed-by-field; find them with elicit_search_docs).`,
+                `Examples: ${c.examples.size} (ids look like example:marks/line/dashed-by-field; find them with elicitjs_docs).`,
             ].join('\n'),
         };
     }

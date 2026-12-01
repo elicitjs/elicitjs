@@ -50,20 +50,19 @@ describe('the docs index', () => {
     });
 });
 
-describe('the docs tools', () => {
+describe('lookup over the docs', () => {
     let client;
     beforeAll(async () => { client = await connect(); });
 
-    it('finds and reads an example with its JSON form', async () => {
-        const { text } = await call(client, 'elicit_search_docs', { query: 'maintainSum redistribute', kind: 'example', limit: 1 });
+    it('finds and reads an example as its JSON form', async () => {
+        const { text } = await call(client, 'elicitjs_docs', { q: 'maintainSum redistribute example' });
         const id = /id: (example:\S+)/.exec(text)[1];
-        const doc = await call(client, 'elicit_read_doc', { id });
+        const doc = await call(client, 'elicitjs_docs', { q: id });
         expect(doc.text).toMatch(/JSON spec:\n```json/);
-        expect(doc.text).toMatch(/Code:\n```js/);
     });
 
     it('reads a page section', async () => {
-        const { text } = await call(client, 'elicit_read_doc', { id: 'json#widgets' });
+        const { text } = await call(client, 'elicitjs_docs', { q: 'json#widgets' });
         expect(text).toMatch(/^## Widgets/m);
         expect(text).not.toMatch(/^## Expressions/m);
     });

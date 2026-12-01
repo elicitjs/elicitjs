@@ -22,7 +22,7 @@ export function report({ errors, warnings, noted = [], next, again }) {
     ];
     const notes = [
         ...noted,
-        ...warnings.filter((w) => HEADLESS.test(w)).map((w) => `${w} (The headless check has no WebGL or filters; elicit_render png draws it in Chromium.)`),
+        ...warnings.filter((w) => HEADLESS.test(w)).map((w) => `${w} (The headless check has no WebGL or filters; check_spec with render: "png" draws it in Chromium.)`),
     ];
     const lines = [fix.length ? `Fix these, then call ${again} again.` : `Nothing to fix: ${next}`];
     if (fix.length) lines.push('', 'Fix:', ...fix.map((f) => `✗ ${f}`));
