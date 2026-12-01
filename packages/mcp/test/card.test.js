@@ -20,7 +20,8 @@ iframe.style.cssText = 'width:700px;height:420px;border:0';
 iframe.srcdoc = window.__VIEW;
 document.body.append(iframe);
 await new Promise((r) => { iframe.onload = r; });
-const bridge = new AppBridge(null, { name: 'test-host', version: '0' }, { updateModelContext: { text: {} }, serverTools: {} });
+const bridge = new AppBridge(null, { name: 'test-host', version: '0' }, { updateModelContext: { text: {} }, serverTools: {} }, window.__HOST_CONTEXT ? { hostContext: window.__HOST_CONTEXT } : {});
+window.__bridge = bridge;
 bridge.onupdatemodelcontext = async (p) => { window.__contexts.push(p); return {}; };
 // A host that kept no result answers the card's own call to show.
 bridge.oncalltool = async (p) => { window.__called = p.name; return window.__FALLBACK; };
@@ -34,14 +35,14 @@ await bridge.connect(new PostMessageTransport(iframe.contentWindow, iframe.conte
 
 const scriptSafe = (s) => s.replace(/<\/script/gi, '<\\/script');
 
-async function hostPage(input, result, fallback = null) {
+async function hostPage(input, result, fallback = null, hostContext = null) {
     const bundle = await build({
         stdin: { contents: HOST, resolveDir: here, loader: 'js' },
         bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, logLevel: 'silent',
     });
     const view = fs.readFileSync(VIEW_FILE, 'utf8');
     return `<!doctype html><html><body>
-<script>window.__VIEW = ${scriptSafe(JSON.stringify(view))}; window.__INPUT = ${JSON.stringify(input)}; window.__RESULT = ${JSON.stringify(result)}; window.__FALLBACK = ${JSON.stringify(fallback)};</script>
+<script>window.__VIEW = ${scriptSafe(JSON.stringify(view))}; window.__INPUT = ${JSON.stringify(input)}; window.__RESULT = ${JSON.stringify(result)}; window.__FALLBACK = ${JSON.stringify(fallback)}; window.__HOST_CONTEXT = ${JSON.stringify(hostContext)};</script>
 <script type="module">${scriptSafe(bundle.outputFiles[0].text)}</script>
 </body></html>`;
 }
@@ -55,10 +56,10 @@ describe('the show card', () => {
     });
     afterAll(async () => { await closeBrowser(); });
 
-    async function open(spec, { withResult = true } = {}) {
+    async function open(spec, { withResult = true, hostContext = null } = {}) {
         const { result } = await call(client, 'ask_with_visual', { spec });
         const page = await (await browser.newContext()).newPage();
-        const html = withResult ? await hostPage({ spec }, result) : await hostPage({ spec }, null, result);
+        const html = withResult ? await hostPage({ spec }, result, null, hostContext) : await hostPage({ spec }, null, result, hostContext);
         await page.setContent(html, { waitUntil: 'load' });
         await page.waitForFunction(() => window.__sent === true, null, { timeout: 15000 });
         const frame = page.frames().find((f) => f !== page.mainFrame());
@@ -90,10 +91,48 @@ describe('the show card', () => {
         const rows = last.structuredContent.rows;
         expect(rows[0].n).toBeGreaterThan(25);
         expect(rows.reduce((a, r) => a + r.n, 0)).toBeCloseTo(100, 6);
+        // The readback names the card, and counts the rows still at their seed.
+        expect(last.content[0].text).toMatch(/\(specId s\d+\)/);
+        expect(last.structuredContent.unchanged).toBe(rows.filter((r) => r.n === 25).length);
 
         // Undo puts the rows back, and says so.
         await frame.click('#undo');
         await page.waitForFunction(() => /not changed anything/.test(window.__contexts[window.__contexts.length - 1].content[0].text), null, { timeout: 5000 });
+        await page.context().close();
+    });
+
+    it("follows the host's light or dark mode, and keeps the person's rows when it changes", async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame } = await open(SHARES, { hostContext: { theme: 'dark' } });
+        await frame.waitForSelector('#chart svg');
+        const look = () => frame.evaluate(() => ({
+            theme: document.documentElement.dataset.theme,
+            label: getComputedStyle(document.querySelector('#chart svg text')).fill,
+        }));
+        const dark = await look();
+        expect(dark.theme).toBe('dark');
+
+        // The bars, left to right: the bar-sized rects.
+        const bars = () => frame.$$eval('#chart svg rect', (rects) => rects
+            .map((r) => r.getBoundingClientRect())
+            .filter((b) => b.width > 30 && b.width < 150 && b.height > 20)
+            .sort((a, b) => a.left - b.left)
+            .map((b) => ({ x: b.left, y: b.top, w: b.width, h: Math.round(b.height) })));
+        const seeded = await bars();
+        const [bar] = seeded;
+        const box = await (await page.$('iframe')).boundingBox();
+        await page.mouse.move(box.x + bar.x + bar.w / 2, box.y + bar.y + 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + bar.x + bar.w / 2, box.y + bar.y - 60, { steps: 8 });
+        await page.mouse.up();
+        await page.waitForFunction(() => window.__contexts.length > 0, null, { timeout: 5000 });
+        const before = (await bars()).map((b) => b.h);
+        expect(before).not.toEqual(seeded.map((b) => b.h));
+
+        await page.evaluate(() => window.__bridge.setHostContext({ theme: 'light' }));
+        await frame.waitForFunction((was) => getComputedStyle(document.querySelector('#chart svg text')).fill !== was, dark.label, { timeout: 5000 });
+        expect((await look()).theme).toBe('light');
+        expect((await bars()).map((b) => b.h)).toEqual(before);
         await page.context().close();
     });
 

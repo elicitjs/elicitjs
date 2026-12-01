@@ -9,6 +9,7 @@ import { runSpec, summarizeChart, applyStep, svgOf, clone, extrasFor, programOf 
 import { buildPage, libraryBundle } from '../html.js';
 import { screenshotPage } from '../browser.js';
 import { report } from '../report.js';
+import { designNotes } from '../design.js';
 import { changes, keyFields } from '../../ui/src/readback.js';
 import { wrap, readOnly, writes, json, compact, rowsText, specInput, inputOf, specIdLine } from './shared.js';
 
@@ -96,7 +97,11 @@ export function registerSpecTools(server, { local }) {
             const input = inputOf(args, { local });
             const steps = args.steps || [];
             const r = await runSpec(input, { record: true }, async ({ charts, warnings }) => {
-                const summaries = charts.map((c) => summarizeChart(c, { includeData: !!args.data }));
+                // Notes read the starting rows, so they come before the steps answer the chart.
+                const summaries = charts.map((c) => {
+                    const summary = summarizeChart(c, { includeData: !!args.data });
+                    return { ...summary, ...designNotes({ json: input.spec, spec: c.spec, chart: c.chart, controls: summary.controls }) };
+                });
                 const answered = steps.length && charts[0] ? await answer(charts[0], steps, warnings) : null;
                 return { summaries, answered, svgs: args.render === 'svg' ? charts.map((c) => svgOf(c.chart)).filter(Boolean) : [] };
             });
@@ -106,10 +111,11 @@ export function registerSpecTools(server, { local }) {
             const noted = [];
             if (r.ok) {
                 if (summaries.length && summaries.every((s) => !s.controls.length)) noted.push('The chart has no edits, so a person can\'t change anything. Put an "edit" on the channel a gesture should write.');
+                else noted.push(...summaries.flatMap((s) => s.notes));
                 if (r.noJson) noted.push(`No JSON form: ${r.noJson}`);
             }
             const rep = report({
-                errors: [...r.errors, ...failed],
+                errors: [...r.errors, ...summaries.flatMap((s) => s.fix), ...failed],
                 warnings: r.warnings,
                 noted,
                 next: answered ? 'the final rows below are what this answer produces.' : 'ask the person with ask_with_visual, or answer it yourself with steps.',

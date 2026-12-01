@@ -56,7 +56,7 @@ export function instructions(mode = 'all') {
         ].join('\n');
     }
     return [
-        'Call ask_with_visual when the answer is easier to show than to tell, or when the person should build or edit a visual with you. It checks the spec first; if it returns what to fix, fix it and call it again. Their changes reach you as context on later turns, so end your turn and wait.',
+        'Call ask_with_visual when the answer is easier to show than to tell, or when the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" matches the technique to the answer\'s shape. Their changes reach you as context on later turns, so end your turn and wait.',
         '',
         ...WIDGETS(),
         '',

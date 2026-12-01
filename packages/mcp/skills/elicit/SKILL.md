@@ -63,7 +63,7 @@ Most requests have a mark or an example already. Start from the closest one: `el
 
 ## Workflow
 
-1. Find the closest example above, or `elicitjs_docs` the request. Write the spec from it. `elicitjs_docs` a keyword before you rely on an option you are unsure of: `elicitjs_docs("maintainSum")`.
+1. Find the closest example above, or `elicitjs_docs` the request. Follow `elicitjs_docs("asking")` for the question itself. Write the spec from it. `elicitjs_docs` a keyword before you rely on an option you are unsure of: `elicitjs_docs("maintainSum")`.
 2. Where `check_spec` is available, run it. Fix every item under "Fix": an `[elicit]` warning means the spec is wrong. With `steps` it answers the card: `{ "control": "m0.y.move", "index": 1, "set": 30 }`, or `{ "stroke": [[x0, y0], [x1, y1]] }` in data units (`elicitjs_docs("steps")`).
 3. `ask_with_visual` it. It runs the same check, so a clean `check_spec` is optional.
 
@@ -71,4 +71,4 @@ Each result names a `specId`. To fix or change that spec, send `specId` and a JS
 
 ## References
 
-Load these with `elicitjs_docs`: `build` (writing ElicitJS into an app: install, mount, read the answer, what JavaScript adds), `design` (how to invent a new technique or glyph), `expressions` (the `{ "expr" }` grammar), `steps` (every `check_spec` step), `code` (the JavaScript dialect, local server only). `elicitjs_docs("index")` lists the docs pages; `elicitjs_docs("<words>")` searches them and the examples.
+Load these with `elicitjs_docs`: `asking` (asking well: the technique for each answer's shape, seeds, the words on a card, a checklist), `build` (writing ElicitJS into an app: install, mount, read the answer, what JavaScript adds), `design` (how to invent a new technique or glyph), `expressions` (the `{ "expr" }` grammar), `steps` (every `check_spec` step), `code` (the JavaScript dialect, local server only). `elicitjs_docs("index")` lists the docs pages; `elicitjs_docs("<words>")` searches them and the examples.

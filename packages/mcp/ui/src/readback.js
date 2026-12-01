@@ -98,25 +98,60 @@ export function changes(start, now, keys = {}) {
     return out;
 }
 
+/** The most rows named one by one as still at their starting values. */
+const UNCHANGED_LIMIT = 12;
+
+/**
+ * The rows of a one-table dataset that still hold their starting values: the
+ * values the person has not moved, which are a seed, not an answer. Rows are
+ * matched by key, or by position while none came or went. Several tables (a
+ * diagram) report nothing: an untouched node is not a missing answer.
+ * @param {any} start @param {any} now
+ * @param {Record<string, string>} [keys]
+ * @returns {string[] | null} row names, or null when this can't be told
+ */
+export function unchanged(start, now, keys = {}) {
+    if (!Array.isArray(start) || !Array.isArray(now)) return null;
+    const key = keys.data;
+    const same = (a, b) => !cellChanges(a, b).length;
+    if (key) {
+        const old = new Map(start.map((r) => [fmt(r[key]), r]));
+        return now.filter((r) => old.has(fmt(r[key])) && same(old.get(fmt(r[key])), r)).map((r) => `row ${fmt(r[key])}`);
+    }
+    if (start.length !== now.length) return null;
+    return now.flatMap((r, i) => (same(start[i], r) ? [`row ${i}`] : []));
+}
+
 /**
  * The text the model reads, and the structured rows beside it.
- * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string }} s
+ * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string, specId?: string }} s
  */
-export function readback({ start, now, keys, stage, stageLabel, title }) {
+export function readback({ start, now, keys, stage, stageLabel, title, specId }) {
     const list = changes(start, now, keys);
+    const card = `${title ? `"${title}"` : 'the ElicitJS card'}${specId ? ` (specId ${specId})` : ''}`;
     const lines = [
-        `The person is answering ${title ? `"${title}"` : 'the ElicitJS card'} on screen.`,
+        `The person is answering ${card} on screen.`,
         list.length ? `Changes from the starting rows (${list.length}):` : 'They have not changed anything yet.',
         ...list.slice(0, 40).map((c) => `- ${c}`),
     ];
     if (list.length > 40) lines.push(`- … and ${list.length - 40} more.`);
+    const still = list.length ? unchanged(start, now, keys) : null;
+    if (still && still.length) {
+        const named = still.length <= UNCHANGED_LIMIT ? `: ${still.join(', ')}` : '';
+        lines.push(`Still at their starting values (${still.length} of ${now.length} rows)${named}. A value they have not moved is your seed, not their answer.`);
+    }
     if (stage != null) lines.push(`Stage: ${stage}${stageLabel ? ` (${stageLabel})` : ''}.`);
-    lines.push('These rows are their answer so far. Use them as it stands; to change it, call ask_with_visual again with a new spec.');
+    lines.push('These rows are their answer so far. Another ask_with_visual call draws a new card from its spec, so write these rows into it (its data, or a widget\'s value) to keep what they did.');
     // All the rows go along only while they are few; past that the changes carry the answer.
     const count = Object.values(tables(now)).reduce((n, rows) => n + rows.length, 0);
     const small = count <= ROWS_LIMIT;
     return {
         content: [{ type: 'text', text: lines.join('\n') }],
-        structuredContent: { ...(small ? { rows: now } : { rowCount: count }), changed: list.length, ...(stage != null ? { stage } : {}) },
+        structuredContent: {
+            ...(small ? { rows: now } : { rowCount: count }),
+            changed: list.length,
+            ...(still ? { unchanged: still.length } : {}),
+            ...(stage != null ? { stage } : {}),
+        },
     };
 }

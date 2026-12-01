@@ -97,7 +97,7 @@ export function registerLookupTool(server) {
         {
             title: 'Look up ElicitJS',
             description:
-                'How to build an ElicitJS card, by one string: "guide" (how to write a spec), a guide reference ("steps", "expressions", "code"), a namespace ("widgets", "edit"), a keyword or type ("barY", "line.draw", "maintainSum", "FieldSchema"), a docs id ("index", "marks/line", "example:…"), or words to search ("allocate a budget").',
+                'How to build an ElicitJS card, by one string: "guide" (how to write a spec), a guide reference ("asking", "steps", "expressions", "code"), a namespace ("widgets", "edit"), a keyword or type ("barY", "line.draw", "maintainSum", "FieldSchema"), a docs id ("index", "marks/line", "example:…"), or words to search ("allocate a budget").',
             inputSchema: z.object({ q: z.string() }),
             annotations: readOnly('Look up ElicitJS'),
         },

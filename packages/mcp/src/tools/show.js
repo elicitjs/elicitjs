@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { runSpec, summarizeChart } from '../runtime.js';
 import { report } from '../report.js';
+import { designNotes } from '../design.js';
 import { wrap, specInput, inputOf, specIdLine } from './shared.js';
 
 export const VIEW_URI = 'ui://elicitjs/view.html';
@@ -51,14 +52,17 @@ export function registerShowTool(server) {
         },
         wrap(async (args) => {
             const { spec, specId } = inputOf(args, { local: false });
-            const r = await runSpec({ spec }, {}, ({ charts }) => charts.map((c) => summarizeChart(c, { includeData: false })));
+            const r = await runSpec({ spec }, {}, ({ charts }) => charts.map((c) => {
+                const summary = summarizeChart(c, { includeData: false });
+                return { ...summary, ...designNotes({ json: spec, spec: c.spec, chart: c.chart, controls: summary.controls, card: true }) };
+            }));
             const charts = r.result || [];
             const controls = charts.flatMap((c) => c.controls.map((k) => `${k.name}${k.field ? ` (writes ${k.field})` : ''}`));
             const rep = report({
-                errors: r.errors,
+                errors: [...r.errors, ...charts.flatMap((c) => c.fix)],
                 warnings: r.warnings,
-                noted: controls.length || r.errors.length ? [] : ['The chart has no edits, so the person can look but not answer. Put an "edit" on the channel a gesture should write.'],
-                next: 'the chart is on screen. The person\'s changes reach you as context; wait for them before you describe the answer.',
+                noted: r.errors.length ? [] : controls.length ? charts.flatMap((c) => c.notes) : ['The chart has no edits, so the person can look but not answer. Put an "edit" on the channel a gesture should write.'],
+                next: 'the card is on screen and the person sees it, so don\'t describe it. Say in one sentence what to do on it, then end your turn: their changes reach you as context, and you read their answer from that, not from the seed.',
                 again: 'ask_with_visual',
             });
             if (!rep.clean) {

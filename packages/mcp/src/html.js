@@ -91,8 +91,11 @@ export async function buildPage(input, opts = {}) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${htmlEscape(title)}</title>
+<script>if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark';</script>
 <style>
-  :root { --bg: #ffffff; --fg: #1f2937; --muted: #6b7280; --panel: #f8fafc; --line: #e5e7eb; --accent: #4f46e5; color-scheme: light; }
+  :root { --bg: #ffffff; --fg: #1f2937; --muted: #6b7280; --panel: #f8fafc; --line: #e5e7eb; --accent: #4f46e5; --error: #b91c1c; color-scheme: light; }
+  /* The system's dark mode, read once on load: the chart takes the library's dark theme to match. */
+  :root[data-theme="dark"] { --bg: #0f172a; --fg: #e5e7eb; --muted: #94a3b8; --panel: #162033; --line: #334155; --accent: #38bdf8; --error: #fb7185; color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
   main { display: flex; flex-wrap: wrap; gap: 24px; padding: 24px 16px; max-width: 1200px; margin: 0 auto; align-items: flex-start; }
@@ -104,7 +107,7 @@ export async function buildPage(input, opts = {}) {
   button { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); cursor: pointer; }
   button:disabled { opacity: .45; cursor: default; }
   pre { margin: 0; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; max-height: 70vh; overflow: auto; }
-  #error { color: #b91c1c; white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; }
+  #error { color: var(--error); white-space: pre-wrap; font: 12px/1.5 ui-monospace, monospace; }
   #error:empty { display: none; }
 </style>
 </head>
@@ -132,6 +135,8 @@ ${lib ? `<script type="text/plain" id="elicit-lib">${scriptSafe(lib)}</script>` 
   const showError = (e) => { state.error = String(e && e.stack || e); document.getElementById('error').textContent = state.error; };
   try {
     ${loader}
+    // Code that calls setTheme() itself still wins: it runs after this.
+    E.setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : null);
     const createScope = ${createScope.toString()};
     const root = document.getElementById('chart');
     // Every chart the code builds, so the page can find the one it mounted.

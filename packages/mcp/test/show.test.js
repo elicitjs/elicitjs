@@ -27,11 +27,47 @@ describe('ask_with_visual', () => {
     it('hands a clean spec to the card', async () => {
         const { result, text } = await call(client, 'ask_with_visual', { spec: SHARES });
         expect(result.isError).toBeFalsy();
-        expect(text).toMatch(/^Nothing to fix: the chart is on screen/);
+        expect(text).toMatch(/^Nothing to fix: the card is on screen/);
+        expect(text).toMatch(/end your turn/);
         expect(result.structuredContent).toMatchObject({ edits: ['m0.y.move (writes n)'], specId: expect.stringMatching(/^s\d+$/) });
         expect(result.structuredContent.spec).toBeUndefined();
         expect(result._meta['elicitjs/spec']).toEqual(SHARES);
         expect(result.structuredContent.edits).toEqual(['m0.y.move (writes n)']);
+    });
+
+    it('notes a card with no words on it, and still draws it', async () => {
+        const { result, text } = await call(client, 'ask_with_visual', { spec: SHARES });
+        expect(result.isError).toBeFalsy();
+        expect(text).toMatch(/• The card has no `title` \(the question\) or `caption`/);
+        const worded = await call(client, 'ask_with_visual', { spec: { ...SHARES, title: 'Split the shares', caption: 'Drag a bar.' } });
+        expect(worded.text).not.toMatch(/Noted/);
+    });
+
+    it('draws nothing when the seeds break the card\'s sum, or the card is too wide', async () => {
+        const off = { ...SHARES, title: 'Q', caption: 'Drag.', data: SHARES.data.map((d) => ({ ...d, n: 30 })) };
+        const sum = await call(client, 'ask_with_visual', { spec: off });
+        expect(sum.result.isError).toBe(true);
+        expect(sum.text).toMatch(/✗ The starting "n" values add up to 120, but maintainSum keeps 100/);
+        const wide = await call(client, 'ask_with_visual', { spec: { ...SHARES, title: 'Q', caption: 'Drag.', width: 900 } });
+        expect(wide.result.isError).toBe(true);
+        expect(wide.text).toMatch(/✗ The card is 900 px wide/);
+    });
+
+    it('asks no words of a widget, which brings its own', async () => {
+        const { result, text } = await call(client, 'ask_with_visual', { spec: { widget: { type: 'allocation', question: 'Split 100 points', categories: ['a', 'b', 'c'] } } });
+        expect(result.isError).toBeFalsy();
+        expect(text).not.toMatch(/Noted|Fix/);
+    });
+
+    it('draws nothing for a choice widget with nothing to choose', async () => {
+        const bare = await call(client, 'ask_with_visual', { spec: { widget: { type: 'likert', question: 'Remote work helps.' } } });
+        expect(bare.result.isError).toBe(true);
+        expect(bare.text).toMatch(/✗ The likert widget has no "options", so it draws only its question/);
+        const matrix = await call(client, 'check_spec', { spec: { widget: { type: 'matrix', options: ['No', 'Yes'] } } });
+        expect(matrix.text).toMatch(/✗ The matrix widget has no "questions"/);
+        expect(matrix.text).not.toMatch(/no "options"/);
+        const listed = await call(client, 'ask_with_visual', { spec: { widget: { type: 'multipleChoice', question: 'Which?', options: ['Tea', 'Coffee'] } } });
+        expect(listed.result.isError).toBeFalsy();
     });
 
     it('draws nothing for a spec with something to fix, and says what', async () => {
@@ -81,15 +117,33 @@ describe('the readback', () => {
         expect(r.content[0].text).toMatch(/"Shares"/);
         expect(r.content[0].text).toMatch(/- row 0: n 25 → 40/);
         expect(r.content[0].text).toMatch(/Stage: 1 \(Forecast\)/);
-        expect(r.structuredContent).toEqual({ rows: now, changed: 2, stage: 1 });
+        expect(r.structuredContent).toEqual({ rows: now, changed: 2, unchanged: 0, stage: 1 });
     });
 
     it('sends all the rows only while they are few', async () => {
         const { ROWS_LIMIT } = await import('../ui/src/readback.js');
         const many = Array.from({ length: ROWS_LIMIT + 1 }, (_, i) => ({ id: i, n: 0 }));
         const r = readback({ start: many, now: many.map((d, i) => (i === 3 ? { ...d, n: 1 } : d)), keys: { data: 'id' } });
-        expect(r.structuredContent).toEqual({ rowCount: ROWS_LIMIT + 1, changed: 1 });
+        expect(r.structuredContent).toEqual({ rowCount: ROWS_LIMIT + 1, changed: 1, unchanged: ROWS_LIMIT });
         expect(r.content[0].text).toMatch(/row 3: n 0 → 1/);
+        // Too many to name one by one: the count stands for them.
+        expect(r.content[0].text).toMatch(/Still at their starting values \(50 of 51 rows\)\. /);
+    });
+
+    it('names the rows still at their seed, which are not an answer yet', () => {
+        const three = [...start, { cat: 'C', n: 50 }];
+        const r = readback({ start: three, now: [{ cat: 'A', n: 40 }, three[1], three[2]], specId: 's4' });
+        expect(r.content[0].text).toMatch(/\(specId s4\)/);
+        expect(r.content[0].text).toMatch(/Still at their starting values \(2 of 3 rows\): row 1, row 2\. A value they have not moved is your seed/);
+        expect(r.structuredContent.unchanged).toBe(2);
+    });
+
+    it('matches seeds by key, and says nothing of them for a diagram', async () => {
+        const { unchanged } = await import('../ui/src/readback.js');
+        const a = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }];
+        expect(unchanged(a, [{ id: 'b', n: 2 }, { id: 'a', n: 5 }], { data: 'id' })).toEqual(['row "b"']);
+        expect(unchanged(a, [a[0]])).toBeNull();
+        expect(unchanged({ nodes: [], links: [] }, { nodes: [], links: [] })).toBeNull();
     });
 
     it('says when nothing has changed', () => {
