@@ -35,6 +35,8 @@
   #status { color: var(--muted); font-size: 12px; margin-right: auto; }
   button { font: inherit; font-size: 13px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); cursor: pointer; }
   button:disabled { opacity: .45; cursor: default; }
+  button[hidden] { display: none; }
+  button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -45,6 +47,7 @@
     <button id="undo" disabled>Undo</button>
     <button id="redo" disabled>Redo</button>
     <button id="reset">Reset</button>
+    <button id="submit" class="primary" hidden disabled>Submit</button>
   </footer>
 </main>
 <script type="module" src="./src/main.js"></script>

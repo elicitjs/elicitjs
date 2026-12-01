@@ -38,7 +38,7 @@ A seed anchors the answer: people move little from where a value starts.
 
 ## After you ask
 
-- End your turn. Their changes reach you as context with their next message.
+- End your turn. Their changes reach you as context with their next message, typed or sent by Submit.
 - Repeat the answer in a sentence, in their units, then act on it.
 - When they answer in words instead, take the words.
 - To change the card, send its `specId` with a patch that carries their rows in, so their work stays.

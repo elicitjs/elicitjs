@@ -149,4 +149,31 @@ describe('the readback', () => {
     it('says when nothing has changed', () => {
         expect(readback({ start, now: start }).content[0].text).toMatch(/not changed anything/);
     });
+
+    it('marks a submitted answer as final, seeds and all', () => {
+        const a = [{ cat: 'A', n: 25 }, { cat: 'B', n: 25 }];
+        const r = readback({ start: a, now: [{ cat: 'A', n: 40 }, { cat: 'B', n: 25 }], specId: 's2', submitted: true });
+        const text = r.content[0].text;
+        expect(text).toMatch(/^The person pressed Submit on the ElicitJS card \(specId s2\): this is their answer\./);
+        expect(text).toMatch(/They submitted these as your seed had them/);
+        expect(text).toMatch(/These rows are their answer\. /);
+        expect(r.structuredContent.submitted).toBe(true);
+        expect(readback({ start: a, now: a, submitted: true }).content[0].text).toMatch(/kept the starting rows/);
+        expect(readback({ start: a, now: a }).structuredContent.submitted).toBeUndefined();
+    });
+
+    it('writes the Submit message as the person would', async () => {
+        const { answerText } = await import('../ui/src/readback.js');
+        const rows = [{ cat: 'A', n: 40 }, { cat: 'B', n: 60.0004 }];
+        expect(answerText({ now: rows, fields: ['n'], title: 'Split it' })).toBe('My answer to "Split it": A 40; B 60.');
+        expect(answerText({ now: [{ id: 7, lo: 1, hi: 3 }], keys: { data: 'id' }, fields: ['lo', 'hi'] })).toBe('My answer on the chart: (lo 1, hi 3).');
+        expect(answerText({ now: [{ choice: 'Agree' }], fields: ['choice'], title: 'Q' })).toBe('My answer to "Q": Agree.');
+        expect(answerText({ now: [{ picked: ['Tea', 'Coffee'] }], fields: ['picked'] })).toBe('My answer on the chart: Tea, Coffee.');
+        // A widget's pick names no field: its rows' fields stand in.
+        expect(answerText({ now: [{ choice: 'Agree' }], title: 'Q' })).toBe('My answer to "Q": Agree.');
+        expect(answerText({ now: [{ option: 'Tea' }, { option: 'Coffee' }] })).toBe('My answer on the chart: Tea; Coffee.');
+        // No rows, too many rows, or a diagram: only that they answered.
+        expect(answerText({ now: [], title: 'Split it' })).toBe('I\'ve submitted my answer to "Split it".');
+        expect(answerText({ now: { nodes: [], links: [] }, fields: ['x'] })).toBe('I\'ve submitted my answer on the chart.');
+    });
 });

@@ -122,26 +122,58 @@ export function unchanged(start, now, keys = {}) {
     return now.flatMap((r, i) => (same(start[i], r) ? [`row ${i}`] : []));
 }
 
+/** The most rows the Submit message names one by one. */
+const ANSWER_LIMIT = 12;
+
 /**
- * The text the model reads, and the structured rows beside it.
- * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string, specId?: string }} s
+ * The message Submit sends as the person: their answer in a line they would
+ * write. Names each row's value while the card is one small table and the
+ * fields its edits write are known; otherwise says only that they answered.
+ * @param {{ now: any, keys?: Record<string, string>, fields?: string[], title?: string }} s
  */
-export function readback({ start, now, keys, stage, stageLabel, title, specId }) {
+export function answerText({ now, keys = {}, fields = [], title }) {
+    const on = title ? ` to "${title}"` : ' on the chart';
+    const rows = Array.isArray(now) ? now : null;
+    // An edit that adds rows (a widget's pick) names no field: then every field but the key.
+    const known = fields.length ? fields : [...new Set((rows || []).flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : [])))].filter((f) => f !== keys.data);
+    const written = known.filter((f) => rows && rows.some((r) => r && f in r));
+    if (!rows || !rows.length || rows.length > ANSWER_LIMIT || !written.length) return `I've submitted my answer${on}.`;
+    const value = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : Array.isArray(v) ? v.join(', ') : String(v));
+    const labelOf = (r) => {
+        if (keys.data && r[keys.data] != null) return String(r[keys.data]);
+        const k = Object.keys(r).find((f) => !written.includes(f) && typeof r[f] === 'string');
+        return k ? r[k] : null;
+    };
+    const parts = rows.map((r) => {
+        const vals = written.filter((f) => r[f] != null).map((f) => (written.length > 1 ? `${f} ${value(r[f])}` : value(r[f])));
+        const label = labelOf(r);
+        const v = written.length > 1 ? `(${vals.join(', ')})` : vals[0] ?? '–';
+        return label != null && rows.length > 1 ? `${label} ${v}` : v;
+    });
+    return `My answer${on}: ${parts.join('; ')}.`;
+}
+
+/**
+ * The text the model reads, and the structured rows beside it. `submitted`: the
+ * person pressed Submit, so these rows are their answer, not work in progress.
+ * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string, specId?: string, submitted?: boolean }} s
+ */
+export function readback({ start, now, keys, stage, stageLabel, title, specId, submitted = false }) {
     const list = changes(start, now, keys);
     const card = `${title ? `"${title}"` : 'the ElicitJS card'}${specId ? ` (specId ${specId})` : ''}`;
     const lines = [
-        `The person is answering ${card} on screen.`,
-        list.length ? `Changes from the starting rows (${list.length}):` : 'They have not changed anything yet.',
+        submitted ? `The person pressed Submit on ${card}: this is their answer.` : `The person is answering ${card} on screen.`,
+        list.length ? `Changes from the starting rows (${list.length}):` : submitted ? 'They kept the starting rows as they were.' : 'They have not changed anything yet.',
         ...list.slice(0, 40).map((c) => `- ${c}`),
     ];
     if (list.length > 40) lines.push(`- … and ${list.length - 40} more.`);
     const still = list.length ? unchanged(start, now, keys) : null;
     if (still && still.length) {
         const named = still.length <= UNCHANGED_LIMIT ? `: ${still.join(', ')}` : '';
-        lines.push(`Still at their starting values (${still.length} of ${now.length} rows)${named}. A value they have not moved is your seed, not their answer.`);
+        lines.push(`Still at their starting values (${still.length} of ${now.length} rows)${named}. ${submitted ? 'They submitted these as your seed had them.' : 'A value they have not moved is your seed, not their answer.'}`);
     }
     if (stage != null) lines.push(`Stage: ${stage}${stageLabel ? ` (${stageLabel})` : ''}.`);
-    lines.push('These rows are their answer so far. Another ask_with_visual call draws a new card from its spec, so write these rows into it (its data, or a widget\'s value) to keep what they did.');
+    lines.push(`These rows are their answer${submitted ? '' : ' so far'}. Another ask_with_visual call draws a new card from its spec, so write these rows into it (its data, or a widget's value) to keep what they did.`);
     // All the rows go along only while they are few; past that the changes carry the answer.
     const count = Object.values(tables(now)).reduce((n, rows) => n + rows.length, 0);
     const small = count <= ROWS_LIMIT;
@@ -152,6 +184,7 @@ export function readback({ start, now, keys, stage, stageLabel, title, specId })
             changed: list.length,
             ...(still ? { unchanged: still.length } : {}),
             ...(stage != null ? { stage } : {}),
+            ...(submitted ? { submitted: true } : {}),
         },
     };
 }

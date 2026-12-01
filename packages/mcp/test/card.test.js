@@ -20,8 +20,11 @@ iframe.style.cssText = 'width:700px;height:420px;border:0';
 iframe.srcdoc = window.__VIEW;
 document.body.append(iframe);
 await new Promise((r) => { iframe.onload = r; });
-const bridge = new AppBridge(null, { name: 'test-host', version: '0' }, { updateModelContext: { text: {} }, serverTools: {} }, window.__HOST_CONTEXT ? { hostContext: window.__HOST_CONTEXT } : {});
+const caps = { updateModelContext: { text: {} }, serverTools: {}, ...(window.__MESSAGES ? { message: { text: {} } } : {}) };
+const bridge = new AppBridge(null, { name: 'test-host', version: '0' }, caps, window.__HOST_CONTEXT ? { hostContext: window.__HOST_CONTEXT } : {});
 window.__bridge = bridge;
+window.__messages = [];
+bridge.onmessage = async (p) => { window.__messages.push(p); return {}; };
 bridge.onupdatemodelcontext = async (p) => { window.__contexts.push(p); return {}; };
 // A host that kept no result answers the card's own call to show.
 bridge.oncalltool = async (p) => { window.__called = p.name; return window.__FALLBACK; };
@@ -35,14 +38,14 @@ await bridge.connect(new PostMessageTransport(iframe.contentWindow, iframe.conte
 
 const scriptSafe = (s) => s.replace(/<\/script/gi, '<\\/script');
 
-async function hostPage(input, result, fallback = null, hostContext = null) {
+async function hostPage(input, result, fallback = null, hostContext = null, messages = false) {
     const bundle = await build({
         stdin: { contents: HOST, resolveDir: here, loader: 'js' },
         bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, logLevel: 'silent',
     });
     const view = fs.readFileSync(VIEW_FILE, 'utf8');
     return `<!doctype html><html><body>
-<script>window.__VIEW = ${scriptSafe(JSON.stringify(view))}; window.__INPUT = ${JSON.stringify(input)}; window.__RESULT = ${JSON.stringify(result)}; window.__FALLBACK = ${JSON.stringify(fallback)}; window.__HOST_CONTEXT = ${JSON.stringify(hostContext)};</script>
+<script>window.__VIEW = ${scriptSafe(JSON.stringify(view))}; window.__INPUT = ${JSON.stringify(input)}; window.__RESULT = ${JSON.stringify(result)}; window.__FALLBACK = ${JSON.stringify(fallback)}; window.__HOST_CONTEXT = ${JSON.stringify(hostContext)}; window.__MESSAGES = ${messages};</script>
 <script type="module">${scriptSafe(bundle.outputFiles[0].text)}</script>
 </body></html>`;
 }
@@ -56,10 +59,10 @@ describe('the show card', () => {
     });
     afterAll(async () => { await closeBrowser(); });
 
-    async function open(spec, { withResult = true, hostContext = null } = {}) {
+    async function open(spec, { withResult = true, hostContext = null, messages = false } = {}) {
         const { result } = await call(client, 'ask_with_visual', { spec });
         const page = await (await browser.newContext()).newPage();
-        const html = withResult ? await hostPage({ spec }, result, null, hostContext) : await hostPage({ spec }, null, result, hostContext);
+        const html = withResult ? await hostPage({ spec }, result, null, hostContext, messages) : await hostPage({ spec }, null, result, hostContext, messages);
         await page.setContent(html, { waitUntil: 'load' });
         await page.waitForFunction(() => window.__sent === true, null, { timeout: 15000 });
         const frame = page.frames().find((f) => f !== page.mainFrame());
@@ -71,6 +74,8 @@ describe('the show card', () => {
         const { page, frame } = await open(SHARES);
         await frame.waitForSelector('#chart svg');
         expect(await frame.textContent('#status')).toMatch(/go back to the assistant/);
+        // This host takes no message from the card, so there is no Submit.
+        expect(await frame.isHidden('#submit')).toBe(true);
 
         // The bars are the bar-sized rects (the plot background is far wider). Drag the first one up.
         const bars = await frame.$$eval('#chart svg rect', (rects) => rects
@@ -98,6 +103,43 @@ describe('the show card', () => {
         // Undo puts the rows back, and says so.
         await frame.click('#undo');
         await page.waitForFunction(() => /not changed anything/.test(window.__contexts[window.__contexts.length - 1].content[0].text), null, { timeout: 5000 });
+        await page.context().close();
+    });
+
+    it('sends the answer as the person when they press Submit', async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame } = await open({ ...SHARES, title: 'Split the shares', caption: 'Drag a bar.' }, { messages: true });
+        await frame.waitForSelector('#chart svg');
+        expect(await frame.isVisible('#submit')).toBe(true);
+        expect(await frame.textContent('#status')).toMatch(/Submit when it shows your answer/);
+
+        await frame.click('#submit');
+        await page.waitForFunction(() => window.__messages.length === 1, null, { timeout: 5000 });
+        const [message] = await page.evaluate(() => window.__messages);
+        expect(message.role).toBe('user');
+        expect(message.content[0].text).toBe('My answer to "Split the shares": A 25; B 25; C 25; D 25.');
+        // The rows went to the context first, marked as submitted.
+        const last = await page.evaluate(() => window.__contexts[window.__contexts.length - 1]);
+        expect(last.structuredContent.submitted).toBe(true);
+        expect(last.content[0].text).toMatch(/pressed Submit/);
+        expect(await frame.textContent('#submit')).toBe('Submitted');
+        expect(await frame.isDisabled('#submit')).toBe(true);
+
+        // A change after that can be submitted again.
+        await frame.click('#reset');
+        await frame.waitForFunction(() => !document.getElementById('submit').disabled, null, { timeout: 5000 });
+        expect(await frame.textContent('#submit')).toBe('Submit');
+        await page.context().close();
+    });
+
+    it("names a widget's pick in the Submit message", async (ctx) => {
+        if (!browser) ctx.skip();
+        const likert = { widget: { type: 'likert', question: 'Remote work helps.', options: ['Disagree', 'Neutral', 'Agree'], value: 'Agree' } };
+        const { page, frame } = await open(likert, { messages: true });
+        await frame.waitForSelector('#chart svg');
+        await frame.click('#submit');
+        await page.waitForFunction(() => window.__messages.length === 1, null, { timeout: 5000 });
+        expect((await page.evaluate(() => window.__messages[0])).content[0].text).toBe('My answer to "Remote work helps.": Agree.');
         await page.context().close();
     });
 

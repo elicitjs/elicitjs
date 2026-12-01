@@ -56,7 +56,7 @@ export function instructions(mode = 'all') {
         ].join('\n');
     }
     return [
-        'Call ask_with_visual when the answer is easier to show than to tell, or when the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" matches the technique to the answer\'s shape. Their changes reach you as context on later turns, so end your turn and wait.',
+        'Call ask_with_visual when the answer is easier to show than to tell, or the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" matches the technique to the answer\'s shape. End your turn: their changes reach you as context with their next message, typed or sent by Submit.',
         '',
         ...WIDGETS(),
         '',

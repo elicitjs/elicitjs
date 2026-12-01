@@ -45,7 +45,7 @@ export function registerShowTool(server) {
         {
             title: 'Show an ElicitJS chart',
             description:
-                'Ask the person with an interactive card in the chat, and get back what they did. Use it when the answer is easier to show than to tell, or the person should build or edit a visual with you: rate, choose, rank, split a budget, estimate with a range, draw a trend, drop pins on a map, add to or prune a diagram or mind map. Prefer it to an HTML widget, artifact or image you draw yourself: only show sends their changes back to you. The spec is checked first: if something needs fixing, nothing is drawn and the result says what. Their changes reach you as context on later turns. To change the card, call show again.',
+                'Ask the person with an interactive card in the chat, and get back what they did. Use it when the answer is easier to show than to tell, or the person should build or edit a visual with you: rate, choose, rank, split a budget, estimate with a range, draw a trend, drop pins on a map, add to or prune a diagram or mind map. Prefer it to an HTML widget, artifact or image you draw yourself: only this sends their changes back to you. The spec is checked first: if something needs fixing, nothing is drawn and the result says what. Their changes reach you as context with their next message, typed or sent by Submit. To change the card, call ask_with_visual again.',
             inputSchema: z.object(specInput({ local: false })),
             annotations: { title: 'Show an ElicitJS chart', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
             _meta: { ui: { resourceUri: VIEW_URI } },
@@ -62,7 +62,7 @@ export function registerShowTool(server) {
                 errors: [...r.errors, ...charts.flatMap((c) => c.fix)],
                 warnings: r.warnings,
                 noted: r.errors.length ? [] : controls.length ? charts.flatMap((c) => c.notes) : ['The chart has no edits, so the person can look but not answer. Put an "edit" on the channel a gesture should write.'],
-                next: 'the card is on screen and the person sees it, so don\'t describe it. Say in one sentence what to do on it, then end your turn: their changes reach you as context, and you read their answer from that, not from the seed.',
+                next: 'the card is on screen and the person sees it, so don\'t describe it. Say in one sentence what to do on it, then end your turn. Their changes reach you as context with their next message, typed or sent by Submit: read their answer from that, not from the seed.',
                 again: 'ask_with_visual',
             });
             if (!rep.clean) {
@@ -74,7 +74,8 @@ export function registerShowTool(server) {
             return {
                 content: [{ type: 'text', text: `${rep.text}\n${specIdLine(specId)}` }],
                 structuredContent: { edits: controls, specId, ...(patched ? { spec } : {}) },
-                _meta: { 'elicitjs/spec': spec },
+                // The fields the edits write: the card names them in the Submit message.
+                _meta: { 'elicitjs/spec': spec, 'elicitjs/fields': [...new Set(charts.flatMap((c) => c.controls.map((k) => k.field)).filter(Boolean))] },
             };
         }),
     );

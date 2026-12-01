@@ -151,8 +151,9 @@ Both tools also check how the card asks (`src/design.js`). Seeds that break a `m
 In a host that draws MCP App cards, `ask_with_visual` is how a person answers a chart in the conversation:
 
 1. `ask_with_visual` runs the same check as `check_spec`. If anything needs fixing, it returns an error that lists it and draws nothing; the card says the assistant is revising the chart. Otherwise the result tells the assistant to say what to do on the card and end its turn.
-2. Otherwise the card draws the chart live, with Undo, Redo and Reset.
+2. Otherwise the card draws the chart live, with Undo, Redo and Reset, and Submit where the host takes a message from the card.
 3. After each change, the card sends the assistant a short readback through `updateModelContext`: the card's `specId`, the cells that changed from the starting rows, rows added or removed, the rows still at their seed, and the stage. All the rows go with it as structured content. A change still waiting to be sent goes out when the host tears the card down.
+4. Submit says the answer is final. The card sends the readback once more, marked as submitted, then a `ui/message` as the person, which starts the assistant's turn: `My answer to "Split the budget": A 40; B 30; C 20; D 10.` The message names each row's value while the card is one table of 12 rows or fewer; otherwise it says only that they answered, and the rows are in the context. The card stays editable, and a later change can be submitted again. Only a click sends a message. A host without `ui/message` shows no Submit, and the context updates work alone.
 
 The rows still at their seed are listed for a one-table dataset only: a value the person has not moved is the assistant's seed, not their answer. A diagram's untouched nodes are not listed.
 
@@ -209,4 +210,4 @@ After the docs change, run `npm run build:docs-index -w elicitjs-mcp`. It reads 
 
 `test/server.test.js` holds a token budget: it fails when the tool definitions, the instructions or a skill file pass a set size. Raise a limit only on purpose; the first two are paid on every turn. `test/protocol.test.js` starts `src/cli.js` and connects as a 2026-07-28 client and as a 2025-era one.
 
-`test/card.test.js` runs the card in Chromium under a host built on ext-apps' `AppBridge`: it drags a bar and checks the readback the assistant receives, and switches the host from dark to light after a drag and checks the bars kept their heights. It skips when Chromium is not installed.
+`test/card.test.js` runs the card in Chromium under a host built on ext-apps' `AppBridge`: it drags a bar and checks the readback the assistant receives, presses Submit and checks the message, and switches the host from dark to light after a drag and checks the bars kept their heights. It skips when Chromium is not installed.
