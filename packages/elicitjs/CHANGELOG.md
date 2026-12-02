@@ -2,7 +2,7 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.5.0-alpha.0
 
 **Added**
 - Every warning has a stable code, printed as `[elicit] <code>: <message>`. `onWarning(listener)` hands each one over as `{ code, message, path, hint, key }`, with `path` locating it in the spec (`marks[0].channels.y.edit`). The codes are listed on the docs' Warnings page.
