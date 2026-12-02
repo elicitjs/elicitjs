@@ -70,7 +70,7 @@ function rendererOf(asked) {
     if (asked == null) return new D3Renderer();
     if (typeof asked !== 'string') return asked;
     if (Object.prototype.hasOwnProperty.call(RENDERERS, asked)) return new RENDERERS[/** @type {'svg' | 'canvas'} */ (asked)]();
-    warn('renderer:name', `renderer: "${asked}" names no renderer, so the chart draws in SVG. Renderers are: ${Object.keys(RENDERERS).map((n) => `"${n}"`).join(', ')}, or a renderer instance.`);
+    warn('unknown-name', 'renderer:name', `renderer: "${asked}" names no renderer, so the chart draws in SVG. Renderers are: ${Object.keys(RENDERERS).map((n) => `"${n}"`).join(', ')}, or a renderer instance.`, { path: 'renderer' });
     return new D3Renderer();
 }
 
@@ -115,7 +115,7 @@ function createChart(dataset, spec) {
     const effects = resolveEffects(effectsSpec, theme.effects);
     for (const state of Object.keys(effects)) {
         if (effects[state].neighbours && !hasNeighbours(dataset.schemaSpec)) {
-            warn(`effects:neighbours:${state}`, `effects.${state}.neighbours: this dataset links no rows (no "ref" column), so there are no neighbours to show. It applies to network and hierarchy datasets.`);
+            warn('structure-mismatch', `effects:neighbours:${state}`, `effects.${state}.neighbours: this dataset links no rows (no "ref" column), so there are no neighbours to show. It applies to network and hierarchy datasets.`, { path: `effects.${state}.neighbours` });
         }
     }
     // Looks restyle the finished drawing (core/looks.js).
@@ -252,7 +252,7 @@ function createChart(dataset, spec) {
     // in any stage declares `viewport`, so a stage change never flips it.
     // `clipRect` is the one place the rect is computed.
     const clipAuto = features.some((f) => collectEdits(f).some((e) => e.viewport));
-    { const problem = clipProblem(spec.clip); if (problem) warn('spec:clip', problem); }
+    { const problem = clipProblem(spec.clip); if (problem) warn('invalid-value', 'spec:clip', problem, { path: 'clip' }); }
     const clipNow = () => clipRect(spec.clip, clipAuto, chart.innerWidth, chart.innerHeight);
     // Past the clip rect only `unclipped` nodes are hit-testable, matching what is drawn.
     /** @param {any[]} nodes @param {number} x @param {number} y */

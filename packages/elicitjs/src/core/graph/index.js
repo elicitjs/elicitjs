@@ -79,7 +79,7 @@ export function placeNetwork(layout, input) {
         const res = tidyTree(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap });
         if (res.spanning) {
             warn(
-                'layout:network.tree:spanning',
+                'degraded-drawing', 'layout:network.tree:spanning',
                 'layout.network.tree(): the links do not form a tree (a node has two parents, or there is a cycle), ' +
                 'so some links are left out of the layout. Use layout.network.layered() for a graph with shared children or cycles.'
             );
@@ -88,7 +88,7 @@ export function placeNetwork(layout, input) {
     } else if (layout.algorithm === 'layered') {
         points = layered(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap });
     } else {
-        warn(`layout:${layout.type}:algorithm`, `layout.${layout.type}() names no network algorithm this engine has ("${layout.algorithm}"), so it places nothing.`);
+        warn('invalid-value', `layout:${layout.type}:algorithm`, `layout.${layout.type}() names no network algorithm this engine has ("${layout.algorithm}"), so it places nothing.`);
         return out;
     }
 
@@ -100,7 +100,7 @@ export function placeNetwork(layout, input) {
     });
     if (x1 - x0 > width + 1 || y1 - y0 > height + 1) {
         warn(
-            `layout:${layout.type}:size`,
+            'degraded-drawing', `layout:${layout.type}:size`,
             `layout.${layout.type}() draws ${Math.round(x1 - x0)} x ${Math.round(y1 - y0)} px, but the plot is ` +
             `${Math.round(width)} x ${Math.round(height)} px, so some nodes sit outside it. ` +
             'Make the chart bigger, or lower `gap` or `rankGap`.'

@@ -112,7 +112,7 @@ function warnInvertedRings(domain, type) {
             (f.properties && (f.properties.name || f.properties.NAME)) || `feature ${i}`)
         .slice(0, 3);
     warn(
-        `rings:${names.join(',')}`,
+        'degraded-drawing', `rings:${names.join(',')}`,
         `projection domain has ${inverted.length} polygon(s) with reversed ring ` +
         `winding (${names.join(', ')}${inverted.length > 3 ? ', …' : ''}). d3 reads these as ` +
         `covering the whole globe, so the map fits the world and your features shrink to a dot. ` +

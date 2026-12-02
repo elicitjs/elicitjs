@@ -111,7 +111,7 @@ export function autoAxes(features, axesOpt, theme) {
         injected.push(builders[ch].axis(axisOpts));
         // A composed grid on this channel stands in for the implicit one.
         if (hasGrid(ch)) {
-            if (gridOpt) warn(`axes:grid:${ch}`, `axes.${ch}.grid is ignored: the chart composes its own grid on "${ch}".`);
+            if (gridOpt) warn('ignored-option', `axes:grid:${ch}`, `axes.${ch}.grid is ignored: the chart composes its own grid on "${ch}".`, { path: `axes.${ch}.grid` });
             continue;
         }
         // `grid: true` borrows the axis's ticks; `grid: { … }` adds its own paint

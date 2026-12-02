@@ -2,7 +2,7 @@
 // route.js — collects a feature's edits (channel-placed and mark-level) and
 // resolves their channel names to { name, field, scale }.
 
-import { warn } from '../core/dev.js';
+import { warn, joinPath } from '../core/dev.js';
 import { scaleFor } from '../core/scales.js';
 
 /**
@@ -58,27 +58,27 @@ export function warnMisplacedEdits(feature, label) {
         const key = `${fid}:${name}`;
         if (name === 'edit' || looksLikeEdit(chSpec)) {
             warn(
-                key,
+                'channel-form', key,
                 `mark ${name_} has a misplaced edit under channels.${name}. ` +
                 `Attach edits on a channel (y: { field, edit: move() }) or at mark level ` +
-                `(edits: [move({ channels: ['x','y'] })]). A bare channels.edit key is ignored.`
+                `(edits: [move({ channels: ['x','y'] })]). A bare channels.edit key is ignored.`, { path: joinPath(feature.specPath, `channels.${name}`) }
             );
         } else if (chSpec && chSpec.edit && typeof chSpec.fn === 'function' && chSpec.field == null) {
             warn(
-                key,
+                'channel-form', key,
                 `mark ${name_} puts an edit on the derived channel "${name}" ({ fn }). ` +
                 `A derived channel is read-only — it recomputes from the committed rows on every ` +
                 `render, so the edit is ignored. Attach the edit to the source field's channel ` +
-                `(e.g. x: { field: "x", edit: move() }); the fn re-derives automatically after each commit.`
+                `(e.g. x: { field: "x", edit: move() }); the fn re-derives automatically after each commit.`, { path: joinPath(feature.specPath, `channels.${name}.edit`) }
             );
         } else if (chSpec && chSpec.edit && chSpec.field == null && typeof chSpec.fn !== 'function') {
             // A constant channel names no field, so its edit has no column to write.
             warn(
-                `${key}:nofield`,
+                'channel-form', `${key}:nofield`,
                 `mark ${name_} puts an edit on channel "${name}", which has no field ` +
                 `(it is a constant: ${chSpec.value !== undefined ? '{ value }' : '{ datum }'}). ` +
                 `An edit writes back to a COLUMN, so give the channel a field ` +
-                `(${name}: { field: "…", edit: … }) — otherwise there is nothing to elicit.`
+                `(${name}: { field: "…", edit: … }) — otherwise there is nothing to elicit.`, { path: joinPath(feature.specPath, `channels.${name}.edit`) }
             );
         }
     }

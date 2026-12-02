@@ -1,0 +1,91 @@
+import { DocShell } from '../../components/DocShell';
+import { ApiReference } from '../../components/ApiReference';
+import { Section } from '../../components/Section';
+import { Lead } from '../../components/Lead';
+import { api } from './api';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Warnings
+
+<Lead>Elicit.js warns when a spec asks for something the chart cannot do, and the chart still draws. Each warning has a stable code, a message that names the fix, and its place in the spec. Read them in the console, or take them as records with `onWarning`.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="console" title="The console line">
+
+Each warning prints once, as `[elicit] <code>: <message>`:
+
+```text
+[elicit] unknown-option: bar({ gapp: … }) is not an option this mark reads, so it is ignored. Mark options are: …
+```
+
+A warning prints again only after `setWarnings` is called. Warnings are off when `process.env.NODE_ENV` is `"production"`; `setWarnings(true)` turns them back on.
+
+</Section>
+
+<Section id="records" title="Warnings as records">
+
+`onWarning` hands each warning to your code as `{ code, message, path, hint, key }`. Use it to show warnings in your own interface, to fail a test, or to send them to an agent.
+
+```js
+import { Elicit, compile, onWarning } from "elicitjs";
+
+const seen = [];
+const off = onWarning((w) => {
+  seen.push(w);
+  return false; // keep it out of the console
+});
+
+compile({ marks: [{ type: "barY", gapp: 2 }] });
+// seen[0] → { code: "unknown-option", path: "marks[0].gapp",
+//             hint: "Fix the spelling or remove it.", message: "bar({ gapp: … }) …", key: "opt:bar:gapp" }
+off();
+```
+
+`path` is set for a spec built with `compile()`, and for a mark, guide or constraint once the chart is built. A factory called directly in JavaScript, such as `plot.barY({ gapp: 2 })`, has no place in a spec yet, so its warning has no `path`.
+
+</Section>
+
+<Section id="codes" title="Codes">
+
+<div className="api-table-wrap">
+  <table className="api-table">
+    <thead>
+      <tr><th>Code</th><th>Triggered by</th><th>What to do</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>unknown-option</code></td><td>An option, spec key or channel option that nothing reads, such as <code>barY({'{ gapp: 2 }'})</code> or <code>spec.scales.z</code>. It is ignored.</td><td>Fix the spelling, or use the option the message lists.</td></tr>
+      <tr><td><code>invalid-value</code></td><td>A value an option does not take, such as <code>ordering({'{ strategy: "block" }'})</code> or <code>spec.lock: "sead"</code>. A default is used.</td><td>Use one of the values the message lists.</td></tr>
+      <tr><td><code>ignored-option</code></td><td>A valid option that does nothing here, such as <code>move({'{ mode: "relative" }'})</code> with a plane <code>pick</code>, or <code>axes.x.grid</code> beside your own grid.</td><td>Remove it, or change the setup the message names.</td></tr>
+      <tr><td><code>missing-option</code></td><td>A required option is missing: <code>maintainSum()</code> with no <code>total</code>, <code>plot.image()</code> with no <code>src</code>.</td><td>Add the option.</td></tr>
+      <tr><td><code>ignored-channel</code></td><td>A channel the mark does not draw, such as <code>series</code> on a bar or <code>angle</code> on a needle.</td><td>Remove it, or use the channel the message names.</td></tr>
+      <tr><td><code>implicit-channel</code></td><td>A mark reads a column that no channel names, such as a bar's category axis with no <code>x</code> channel.</td><td>Name the column in <code>channels</code>.</td></tr>
+      <tr><td><code>channel-form</code></td><td>A channel written in a form it cannot use: <code>{'{ value }'}</code> on a category axis, <code>{'{ expr }'}</code> outside <code>compile()</code>, an edit on a constant or derived channel.</td><td>Use <code>field</code>, <code>value</code> or <code>datum</code> as the message says.</td></tr>
+      <tr><td><code>no-schema</code></td><td><code>data</code> with no <code>schema</code>. Types and domains are inferred.</td><td>Declare the schema. The message prints one inferred from the data.</td></tr>
+      <tr><td><code>undeclared-data</code></td><td>The data has a column or table the schema does not declare.</td><td>Declare it in the schema, or drop it from the data.</td></tr>
+      <tr><td><code>unknown-column</code></td><td>A spec or call names a column the table does not declare: a constraint's <code>field</code>, <code>chart.set(field)</code>.</td><td>Name a declared column, or declare it.</td></tr>
+      <tr><td><code>unknown-table</code></td><td>A spec or call names a table the schema does not declare: a mark's or edit's <code>table</code>.</td><td>Name a declared table.</td></tr>
+      <tr><td><code>schema-incomplete</code></td><td>A field or table lacks what a feature needs: a <code>type</code>, a domain, a <code>default</code>, a <code>key: true</code> column, a <code>ref</code> target.</td><td>Add what the message names.</td></tr>
+      <tr><td><code>type-mismatch</code></td><td>A value contradicts its field's declared type.</td><td>Fix the value, or declare the type the data has.</td></tr>
+      <tr><td><code>out-of-domain</code></td><td>A value outside its field's domain, in the seed rows or a write.</td><td>Widen the domain, fix the value, or declare the field <code>open: true</code>.</td></tr>
+      <tr><td><code>seed-rows</code></td><td>Seeded rows break a declared rule: a constraint, <code>multi: false</code>, a reference to a missing node. They are kept.</td><td>Fix the data or the rule.</td></tr>
+      <tr><td><code>scale-mismatch</code></td><td>A channel resolves to a scale kind the mark, edit or layout cannot use, such as a bar on a continuous category axis.</td><td>Declare the field's type so the right scale resolves.</td></tr>
+      <tr><td><code>structure-mismatch</code></td><td>A feature needs a network or hierarchy dataset: <code>link()</code>, <code>layout.network.tree()</code>, <code>ports</code>.</td><td>Declare <code>schema.structure</code> and its tables.</td></tr>
+      <tr><td><code>degraded-drawing</code></td><td>The mark draws, but not as asked: bars overlap, a layout overflows the plot, a curve falls back to straight sides.</td><td>Change the data, the size or the option the message names.</td></tr>
+      <tr><td><code>edit-never-fires</code></td><td>An edit no gesture can reach, or one that can write nothing: an edit on a channel whose scale cannot invert, a <code>pick</code> no driver claims, <code>create</code> on an axis.</td><td>Move the edit to a channel or mark it can act on.</td></tr>
+      <tr><td><code>edit-conflict</code></td><td>Two edits or marks compete for one gesture or column, such as a plane edit on two marks over the same rows.</td><td>Keep one, or tell them apart with <code>when</code>.</td></tr>
+      <tr><td><code>write-refused</code></td><td>A gesture or call could not write: a closed domain is full, a constraint refused a layout.</td><td>Loosen the constraint or domain the message names.</td></tr>
+      <tr><td><code>unknown-name</code></td><td>No edit, event, theme, design, icon or renderer has this name: <code>chart.control("nope")</code>, <code>theme: "nope"</code>.</td><td>Use one of the names the message lists, or register it.</td></tr>
+      <tr><td><code>bad-call</code></td><td>A chart, dataset or <code>ui</code> call got arguments or a state it cannot act on, such as a call on a destroyed chart. Nothing happened.</td><td>Call it as the message shows.</td></tr>
+      <tr><td><code>renderer-unsupported</code></td><td>The renderer cannot draw what the spec asks: a shader look on SVG, <code>overflow: "visible"</code> on canvas.</td><td>Switch renderer, or drop the option.</td></tr>
+      <tr><td><code>load-failed</code></td><td>An image or a WebGL context did not load.</td><td>Check the URL, CORS or the browser's WebGL support.</td></tr>
+      <tr><td><code>function-threw</code></td><td>A function in the spec threw: a channel's <code>fn</code>, <code>layout.custom</code>. A fallback is used.</td><td>Fix the function.</td></tr>
+      <tr><td><code>authoring</code></td><td>A custom mark, constraint, layout or look breaks its contract, such as a constraint that returns neither rows nor a boolean.</td><td>See <a href="/authoring">Custom marks</a> for what it must return.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</Section>

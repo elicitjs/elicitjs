@@ -39,15 +39,15 @@ export function resolveMotion(option) {
     if (option && typeof option === 'object') {
         for (const key of Object.keys(option)) {
             if (!MOTION_KEYS.includes(key)) {
-                warn(`motion:option:${key}`, `spec.motion has no "${key}" option. It takes: ${MOTION_KEYS.join(', ')}.`);
+                warn('unknown-option', `motion:option:${key}`, `spec.motion has no "${key}" option. It takes: ${MOTION_KEYS.join(', ')}.`, { path: `motion.${key}` });
             }
         }
         if (option.duration !== undefined) {
             if (typeof option.duration === 'number' && option.duration >= 0) duration = option.duration;
-            else warn('motion:duration', 'spec.motion.duration must be a number of milliseconds, 0 or more.');
+            else warn('invalid-value', 'motion:duration', 'spec.motion.duration must be a number of milliseconds, 0 or more.', { path: 'motion.duration' });
         }
     } else if (option !== undefined && option !== true) {
-        warn('motion:type', 'spec.motion is `false` or `{ duration }`.');
+        warn('invalid-value', 'motion:type', 'spec.motion is `false` or `{ duration }`.', { path: 'motion' });
     }
     const reduced = typeof matchMedia === 'function'
         && !!matchMedia('(prefers-reduced-motion: reduce)').matches;

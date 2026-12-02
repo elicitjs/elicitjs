@@ -20,3 +20,7 @@ Names the library provides are strings:
 - `"format": ".0%"`, a d3 specifier;
 - `"renderer": "svg"` or `"canvas"`;
 - `"theme": "survey"`.
+
+## Sources
+
+- https://elicitjs.github.io/json.md: `expr`, `fn` and `registerFunction`.

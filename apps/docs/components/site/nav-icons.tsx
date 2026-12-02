@@ -243,9 +243,11 @@ const ICONS: Record<string, ReactNode> = {
   ),
   '/dataset': (
     <>
-      <ellipse cx="8" cy="4" rx="5" ry="2" />
-      <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4" />
-      <path d="M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" opacity=".5" />
+      <rect x="1.5" y="3" width="5" height="10" rx="1.2" />
+      <rect x="9.5" y="3" width="5" height="10" rx="1.2" />
+      <circle cx="4" cy="10" r="1.2" {...F} />
+      <circle cx="12" cy="6" r="1.2" {...F} />
+      <path d="M4 10 12 6" opacity=".5" />
     </>
   ),
 

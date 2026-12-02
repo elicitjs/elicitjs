@@ -27,11 +27,11 @@ const SINGLE = Symbol('single');
 /** Raster tiles only register under an unrotated Web Mercator. */
 function warnTilesNeedMercator() {
     warn(
-        'geoTile:mercator',
+        'scale-mismatch', 'geoTile:mercator',
         'geoTile needs projection: "mercator" (unrotated). Tiles are images '
         + 'baked in Web Mercator — under another projection they cannot align with '
         + 'the data, so none are drawn. Use geoBasemap({ geojson }) for vector chrome '
-        + 'under other projections.'
+        + 'under other projections.', { path: 'projection' }
     );
 }
 
@@ -107,10 +107,10 @@ function geoValue(channels, name, d, i, data, mark) {
     if (!spec) {
         if (d[name] != null) {
             warn(
-                `${mark}:implicit:${name}`,
+                'implicit-channel', `${mark}:implicit:${name}`,
                 `${mark} places rows by "${name}" but declares no ${name} channel, so it reads the ` +
                 `column named "${name}". Say it: channels: { ${name}: { field: "${name}" } }. An edit ` +
-                `writes only the channels a mark declares.`
+                `writes only the channels a mark declares.`, { at: `channels.${name}` }
             );
         }
         return d[name];
@@ -118,10 +118,10 @@ function geoValue(channels, name, d, i, data, mark) {
     if (spec.datum !== undefined) return spec.datum;
     if (spec.field == null && typeof spec.fn !== 'function' && spec.value !== undefined) {
         warn(
-            `${mark}:value:${name}`,
+            'channel-form', `${mark}:value:${name}`,
             `${mark}: channel "${name}" is { value: ${JSON.stringify(spec.value)} }. A \`{ value }\` is a pixel, ` +
             `and a longitude or latitude has no pixel of its own: the pair goes through the projection ` +
-            `together. Read as degrees here. For a constant in degrees write { datum: ${JSON.stringify(spec.value)} }.`
+            `together. Read as degrees here. For a constant in degrees write { datum: ${JSON.stringify(spec.value)} }.`, { at: `channels.${name}` }
         );
     }
     return rawChannel(channels, name, d, undefined, i, data);
@@ -375,7 +375,7 @@ export function geoPolygon(options = {}) {
     const handleKeys = Object.keys(given).filter((k) => /** @type {any} */ (given)[k] !== undefined);
     if (handleKeys.length) {
         warn(
-            'geoPolygon:geometry:handles',
+            'ignored-option', 'geoPolygon:geometry:handles',
             `geoPolygon({ ${handleKeys.join(', ')} }): a region drawn from a \`geometry\` cell has no vertex rows, ` +
             'so it draws no handles. Handles apply to the lon/lat form, where each vertex is a row.'
         );
@@ -478,9 +478,9 @@ export function geoLine(options = {}) {
     let channels = authored;
     if (authored.curve) {
         warn(
-            'geoLine:curve',
+            'ignored-channel', 'geoLine:curve',
             'geoLine: a map line follows the projection (great circles, clipped at the antimeridian), ' +
-            'so a `curve` channel does not apply to it and is ignored.'
+            'so a `curve` channel does not apply to it and is ignored.', { at: 'channels.curve' }
         );
         const { curve: _curve, ...rest } = authored;
         channels = rest;
@@ -495,9 +495,9 @@ export function geoLine(options = {}) {
     const seriesField = seriesFieldOf(channels);
     if (!rowMode && closed) {
         warn(
-            'geoLine:closed:coordinates',
+            'ignored-option', 'geoLine:closed:coordinates',
             'geoLine({ closed }) applies to the lon/lat form, where each vertex is a row. A line from a ' +
-            '`coordinates` or `geometry` cell is drawn as given, so `closed` is ignored (use geoPolygon for a region).'
+            '`coordinates` or `geometry` cell is drawn as given, so `closed` is ignored (use geoPolygon for a region).', { at: 'closed' }
         );
     }
     /**

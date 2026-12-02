@@ -15,8 +15,8 @@ export type ApiIndexEntry = {
 
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
-export const API_LIBRARY_VERSION = "0.4.0-alpha.0";
-export const API_GENERATED_AT = "2026-11-30T17:19:02.864Z";
+export const API_LIBRARY_VERSION = "0.5.0-alpha.0";
+export const API_GENERATED_AT = "2026-12-02T18:38:24.780Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -96,6 +96,11 @@ export const API_TOP_LEVEL = [
     "docs": "/json"
   },
   {
+    "name": "onWarning",
+    "kind": "function",
+    "docs": "/warnings"
+  },
+  {
     "name": "recorder",
     "kind": "function",
     "docs": "/json"
@@ -118,7 +123,7 @@ export const API_TOP_LEVEL = [
   {
     "name": "setWarnings",
     "kind": "function",
-    "docs": null
+    "docs": "/warnings"
   },
   {
     "name": "themes",

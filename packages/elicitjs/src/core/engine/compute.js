@@ -351,7 +351,7 @@ export function createCompute(chart, deps) {
         for (const [name, w] of Object.entries(result.tables || {})) {
             if (!schemaSpec.tables[name]) {
                 warn(
-                    `domain:table:${name}`,
+                    'unknown-table', `domain:table:${name}`,
                     `a domain edit names table "${name}", which the schema does not declare. ` +
                     `Declared tables: ${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}.`
                 );

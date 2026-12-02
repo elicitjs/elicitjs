@@ -13,6 +13,7 @@ import { runSpec, summarizeChart } from '../runtime.js';
 import { report } from '../report.js';
 import { designNotes } from '../design.js';
 import { wrap, specInput, inputOf, specIdLine } from './shared.js';
+import { libVersion } from '../config.js';
 
 export const VIEW_URI = 'ui://elicitjs/view.html';
 export const VIEW_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'view.html');
@@ -73,7 +74,7 @@ export function registerShowTool(server) {
             const patched = args.spec == null;
             return {
                 content: [{ type: 'text', text: `${rep.text}\n${specIdLine(specId)}` }],
-                structuredContent: { edits: controls, specId, ...(patched ? { spec } : {}) },
+                structuredContent: { edits: controls, specId, library: `elicitjs@${libVersion()}`, ...(patched ? { spec } : {}) },
                 // The fields the edits write: the card names them in the Submit message.
                 _meta: { 'elicitjs/spec': spec, 'elicitjs/fields': [...new Set(charts.flatMap((c) => c.controls.map((k) => k.field)).filter(Boolean))] },
             };

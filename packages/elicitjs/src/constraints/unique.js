@@ -47,7 +47,7 @@ export function unique(options = {}) {
             const grown = over.filter((idxs) => idxs.length > (before.get(keyOf(data[idxs[0]])) || 0));
             if (grown.length < over.length) {
                 warn(
-                    `unique:seed:${keys.join(',')}`,
+                    'seed-rows', `unique:seed:${keys.join(',')}`,
                     `unique({ field: ${JSON.stringify(keys.length === 1 ? keys[0] : keys)} }): more than ${max} ` +
                     `row${max === 1 ? '' : 's'} already shared a key, from \`data\` or setData(). They are ` +
                     `left as they are; the rule only judges an edit that adds a row to a key.`

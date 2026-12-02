@@ -90,7 +90,7 @@ export function cartoon(options = {}) {
     warnUnknownLookOptions('cartoon', options, LOOK_OPTIONS.cartoon);
     const parsed = options.ink != null ? d3color(options.ink) : null;
     if (options.ink != null && !parsed) {
-        warn('lookopt:cartoon:ink', `looks.cartoon({ ink: ${JSON.stringify(options.ink)} }): not a colour; using the default ink.`);
+        warn('invalid-value', 'lookopt:cartoon:ink', `looks.cartoon({ ink: ${JSON.stringify(options.ink)} }): not a colour; using the default ink.`, { at: 'ink' });
     }
     const rgb = parsed ? parsed.rgb() : { r: 22, g: 22, b: 28 };
     return makeLook('cartoon', 'shader', options, {
@@ -131,9 +131,9 @@ export function custom(fragment, options = {}) {
     const valid = typeof fragment === 'string' && /\blook\s*\(/.test(fragment);
     if (!valid) {
         warn(
-            'look:custom:fragment',
+            'invalid-value', 'look:custom:fragment',
             'looks.custom(fragment): the fragment is GLSL source that defines `vec4 look(vec2 uv)`, ' +
-            'for example "vec4 look(vec2 uv) { return texture2D(u_frame, uv); }". The look is skipped.',
+            'for example "vec4 look(vec2 uv) { return texture2D(u_frame, uv); }". The look is skipped.', { at: 'fragment' },
         );
     }
     return makeLook('custom', 'shader', options, {

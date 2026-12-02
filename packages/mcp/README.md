@@ -27,10 +27,10 @@ Configure one entry per job; both run the same `src/cli.js`. `ELICITJS_MCP_TOOLS
 
 The server keeps what every turn carries small: four short tool definitions and the server instructions. The `ask_with_visual` description says when to reach for it in the words a person uses (rate, rank, split a budget, draw a trend, drop pins, add to a diagram). The instructions list the 13 widgets, each with what it asks and its options; the options come from the library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, and only the one-line purposes in `src/recipes.js` are hand-written. So a widget question is one `ask_with_visual` call.
 
-The rest is the `elicit` skill, `skills/elicit/`: a short `SKILL.md` and reference files. The folder is the only copy, served three ways:
+The rest is the `elicit` skill: a short `SKILL.md` and reference files. It ships inside the library's npm package, `elicitjs/skills/elicit/`, so it always matches the library version the tools run. That folder is the only copy. A coding agent without this server reads it from `node_modules`; this server serves it three ways:
 - the [MCP Skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension) (`io.modelcontextprotocol/skills`), as `skill://elicitjs/elicit/SKILL.md`. A host that supports it shows the model only the skill's name and description, and loads the files when the model needs them;
-- `elicitjs_docs("guide")` and `elicitjs_docs("steps")`, for hosts without the extension;
-- the prompts `author_elicit_chart` ("Ask with ElicitJS", or the build loop on the full server) and `design_elicitation` ("Design a new way to ask"), which loads `references/design.md` to invent a technique or glyph from existing marks and gestures, in JSON only.
+- `elicitjs_docs("guide")` for `SKILL.md`, and a reference by its name (`elicitjs_docs("steps")`), for hosts without the extension;
+- the prompts `author_elicit_chart` ("Ask with ElicitJS", or the build loop on the full server) and `design_elicitation` ("Design a new way to ask"), which loads `references/principles.md`, `design.md` and `glyphs.md` to invent a technique or glyph from existing marks and gestures, in JSON only.
 
 `references/asking.md` (`elicitjs_docs("asking")`) is how to ask well: the technique for each shape of answer, the words on the card, when to seed a value and when to start neutral, and a checklist. The instructions point to it in one line.
 
@@ -41,12 +41,16 @@ The server speaks MCP 2026-07-28 and answers 2025-era clients too (`serveStdio` 
 ## Requirements
 
 - Node 20.11 or later.
-- The library, as the `elicitjs` dependency: `file:../elicitjs`, the workspace package beside this one in the [ElicitJS monorepo](../../README.md), so the tools run what you are editing.
+- The library comes as the `elicitjs` dependency. In the [ElicitJS monorepo](../../README.md), npm links the workspace package beside this one, so the tools run what you are editing.
 - Optional: Playwright's Chromium, for PNG rendering. Everything else works without it.
 
 ## Install
 
-From the root of the monorepo:
+From npm, a client starts the server with `npx -y elicitjs-mcp`; the configurations below do that. For PNG rendering, also run `npx playwright install chromium` once.
+
+`npx -y elicitjs-mcp setup [folder]` points a project's coding agents at the skill. It writes a short block into the project's `AGENTS.md` (and into its `CLAUDE.md`, when that file does not already read `AGENTS.md`) telling them to read `node_modules/elicitjs/skills/elicit/SKILL.md` before changing ElicitJS code. The block sits between `<!-- elicitjs:start -->` and `<!-- elicitjs:end -->`, so running it again refreshes the block and leaves the rest of the file alone.
+
+To work on the server, from the root of the monorepo:
 
 ```bash
 npm install
@@ -56,12 +60,12 @@ npm run test:mcp
 
 ## Connect a client
 
-Replace `<path>` with the absolute path to this folder, `<repo>/packages/mcp`.
+To run your own checkout instead of the npm package, replace `npx -y elicitjs-mcp` with `node <repo>/packages/mcp/src/cli.js`.
 
 **Claude Code**
 
 ```bash
-claude mcp add elicitjs-build --scope user -e ELICITJS_MCP_MODE=build -- node <path>/src/cli.js
+claude mcp add elicitjs-build --scope user -e ELICITJS_MCP_MODE=build -- npx -y elicitjs-mcp
 ```
 
 Leave out `-e ELICITJS_MCP_MODE=build` for every tool (`all`).
@@ -74,8 +78,8 @@ The prompt becomes a slash command: `/mcp__elicitjs-build__author_elicit_chart a
 {
   "mcpServers": {
     "elicitjs": {
-      "command": "node",
-      "args": ["<path>/src/cli.js"],
+      "command": "npx",
+      "args": ["-y", "elicitjs-mcp"],
       "env": { "ELICITJS_MCP_MODE": "chat", "ELICITJS_MCP_OUT": "<a folder for exported pages>" }
     }
   }
@@ -85,7 +89,7 @@ The prompt becomes a slash command: `/mcp__elicitjs-build__author_elicit_chart a
 **VS Code.** Add `.vscode/mcp.json`:
 
 ```json
-{ "servers": { "elicitjs": { "type": "stdio", "command": "node", "args": ["<path>/src/cli.js"] } } }
+{ "servers": { "elicitjs": { "type": "stdio", "command": "npx", "args": ["-y", "elicitjs-mcp"] } } }
 ```
 
 **MCP Inspector.** Run `npm run inspect -w elicitjs-mcp` to call the tools by hand.
@@ -136,7 +140,7 @@ In that dialect, marks, elements, constraints and universal edits are bare names
 
 ### specId and patches
 
-Every spec a tool receives gets an id (`s1`, `s2`, …), even one with something to fix, and the result names it. The next call can send `{ "specId": "s4", "patch": [ … ] }` (a [JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902)) instead of the whole spec, and gets a new id. The server keeps the last 100 specs in memory, so they are gone after a restart. `ask_with_visual` hands a patched spec to the card in the result's `_meta`.
+Every spec a tool receives gets an id (`s1`, `s2`, …), even one with something to fix, and the result names it. The next call can send `{ "specId": "s4", "patch": [ … ] }` (a [JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902)) instead of the whole spec, and gets a new id. A path may name an array item by its `id`, its `name`, or its `type` when only one item has it: `/marks/barY/channels/y`, `/constraints/maintainSum/total`. Two items with the same type need an index or an `id`. The server keeps the last 100 specs in memory, so they are gone after a restart. `ask_with_visual` hands a patched spec to the card in the result's `_meta`.
 
 ### Checking
 
@@ -165,7 +169,7 @@ The card is `ui/`, built into one self-contained file, `assets/view.html`, by `n
 
 ### Steps
 
-`check_spec` with `steps` answers the chart as a person would. Each step goes through the same dispatch as a pointer, so constraints, stages, locks and undo behave as they would for a person. `{ "control": "m0.y.move", "index": 1, "set": 30 }` drives an edit by a data value; `{ "stroke": [[2024, 5], [2030, 9]] }` and `{ "click": [x, y] }` press in data units. The full table is `skills/elicit/references/steps.md` (`elicitjs_docs("steps")`).
+`check_spec` with `steps` answers the chart as a person would. Each step goes through the same dispatch as a pointer, so constraints, stages, locks and undo behave as they would for a person. `{ "control": "m0.y.move", "index": 1, "set": 30 }` drives an edit by a data value; `{ "stroke": [[2024, 5], [2030, 9]] }` and `{ "click": [x, y] }` press in data units. The full table is the skill's `references/steps.md` (`elicitjs_docs("steps")`).
 
 ## Security
 
@@ -183,7 +187,8 @@ The card is `ui/`, built into one self-contained file, `assets/view.html`, by `n
 
 ```
 src/
-  cli.js        stdio entry point (serveStdio: MCP 2026-07-28 and 2025-era clients)
+  cli.js        stdio entry point (serveStdio: MCP 2026-07-28 and 2025-era clients), and `setup`
+  setup.js      `elicitjs-mcp setup`: the AGENTS.md block that points at the skill
   server.js     createServer(): tools, instructions, the skills catalog, resources, prompt
   tools/        ask_with_visual (show.js), elicitjs_docs (lookup.js), check_spec and export_html (spec.js), shared input
   recipes.js    the widget lines in the instructions, from the library
@@ -192,12 +197,11 @@ src/
   docs.js       search and read over assets/docs-index.json
   report.js     the "Fix" / "Noted" report
   design.js     how a card asks: seeds against the card's sum, width, empty choice lists, the words on it
-  skill.js      skills/elicit: SKILL.md and its references
+  skill.js      the elicit skill (elicitjs/skills/elicit): SKILL.md and its references
   scope.js      the bare-name scope of the code dialect, shared with exported pages
   html.js       standalone page and the esbuild library bundle
   browser.js    Playwright screenshots
 ui/             the ask_with_visual card: view.html, src/main.js, src/readback.js
-skills/elicit/  SKILL.md and references/ (asking, build, design, steps, expressions, code)
 scripts/build-docs-index.js
 assets/         docs-index.json and the vancouver sample (built from apps/docs), and view.html (the built card)
 ```

@@ -328,7 +328,7 @@ export class D3Renderer {
       /** @type {Map<string, any>} */ (this._imageSizes).set(href, { w: img.naturalWidth, h: img.naturalHeight });
       this._writeImageFills();
     };
-    img.onerror = () => warn("image:load", `could not load the image "${href}" (later failures are not reported).`);
+    img.onerror = () => warn('load-failed', "image:load", `could not load the image "${href}" (later failures are not reported).`);
     img.src = href;
     return null;
   }

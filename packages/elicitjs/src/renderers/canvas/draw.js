@@ -29,7 +29,7 @@ function loadImage(href) {
         entry = { img, ready: false };
         const e = entry;
         img.onload = () => { e.ready = true; requestRepaint(); };
-        img.onerror = () => warn('image:load', `could not load the image "${href}" (later failures are not reported).`);
+        img.onerror = () => warn('load-failed', 'image:load', `could not load the image "${href}" (later failures are not reported).`);
         img.src = href;
         cache.set(href, entry);
     }

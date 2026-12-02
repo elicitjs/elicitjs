@@ -322,16 +322,16 @@ const BUILT_IN_THEMES = new Set(Object.keys(themes));
  */
 export function registerDesign(name, design) {
     if (typeof name !== 'string' || !name) {
-        warn('design:name', 'registerDesign(name, design): `name` must be a non-empty string.');
+        warn('bad-call', 'design:name', 'registerDesign(name, design): `name` must be a non-empty string.');
         return;
     }
     if (!design || typeof design !== 'object') {
-        warn(`design:shape:${name}`, `registerDesign("${name}", design): \`design\` must be an object of drawers.`);
+        warn('bad-call', `design:shape:${name}`, `registerDesign("${name}", design): \`design\` must be an object of drawers.`);
         return;
     }
     for (const key of Object.keys(design)) {
         if (!DESIGN_KEYS.includes(key)) {
-            warn(`design:key:${name}:${key}`,
+            warn('unknown-option', `design:key:${name}:${key}`,
                 `registerDesign("${name}"): "${key}" is not a part a design draws, so it is ignored. `
                 + `A design may state: ${DESIGN_KEYS.join(', ')}.`);
         }
@@ -339,7 +339,7 @@ export function registerDesign(name, design) {
     registry.set(name, design);
     if (design.theme) {
         if (BUILT_IN_THEMES.has(name)) {
-            warn(`design:theme:${name}`,
+            warn('ignored-option', `design:theme:${name}`,
                 `registerDesign("${name}"): "${name}" is a built-in theme, so the design's theme is not registered. `
                 + `Name the design in a theme of your own: { extends: "${name}", widget: { design: "${name}" } }.`);
         } else {
@@ -358,7 +358,7 @@ export function registerDesign(name, design) {
 export function designOf(name) {
     const key = name || 'ring';
     if (!registry.has(key)) {
-        warn(`design:unknown:${key}`,
+        warn('unknown-name', `design:unknown:${key}`,
             `theme.widget.design "${key}" is not a registered design (${[...registry.keys()].join(', ')}); `
             + 'drawing with "ring". Register one with authoring.registerDesign(name, design).');
         return designOf('ring');

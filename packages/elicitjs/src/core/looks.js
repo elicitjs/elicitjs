@@ -24,7 +24,7 @@ export const LOOK_SCOPES = ['marks', 'frame'];
 export function makeLook(type, kind, options, body) {
     const scope = options && options.scope != null ? options.scope : 'marks';
     if (!LOOK_SCOPES.includes(scope)) {
-        warn(`look:scope:${type}:${scope}`, `looks.${type}({ scope: ${JSON.stringify(scope)} }): scope is "marks" or "frame"; using "marks".`);
+        warn('invalid-value', `look:scope:${type}:${scope}`, `looks.${type}({ scope: ${JSON.stringify(scope)} }): scope is "marks" or "frame"; using "marks".`, { at: 'scope' });
     }
     return /** @type {any} */ ({ type, kind, scope: LOOK_SCOPES.includes(scope) ? scope : 'marks', ...body });
 }
@@ -42,9 +42,9 @@ export function warnUnknownLookOptions(look, options, allow) {
     for (const key of Object.keys(options)) {
         if (known.has(key)) continue;
         warn(
-            `lookopt:${look}:${key}`,
+            'unknown-option', `lookopt:${look}:${key}`,
             `looks.${look}({ ${key}: … }) is not an option this look reads, so it is ` +
-            `ignored. ${look} options are: ${[...known].sort().join(', ')}.`,
+            `ignored. ${look} options are: ${[...known].sort().join(', ')}.`, { at: key },
         );
     }
 }
@@ -59,11 +59,11 @@ export function numberOption(look, name, value, fallback, min, max) {
     if (value == null) return fallback;
     const n = +value;
     if (!Number.isFinite(n)) {
-        warn(`lookopt:${look}:${name}:nan`, `looks.${look}({ ${name}: ${JSON.stringify(value)} }): expected a number; using ${fallback}.`);
+        warn('invalid-value', `lookopt:${look}:${name}:nan`, `looks.${look}({ ${name}: ${JSON.stringify(value)} }): expected a number; using ${fallback}.`, { at: name });
         return fallback;
     }
     if (n < min || n > max) {
-        warn(`lookopt:${look}:${name}:range`, `looks.${look}({ ${name}: ${n} }): ${name} runs from ${min} to ${max}; using ${Math.min(max, Math.max(min, n))}.`);
+        warn('invalid-value', `lookopt:${look}:${name}:range`, `looks.${look}({ ${name}: ${n} }): ${name} runs from ${min} to ${max}; using ${Math.min(max, Math.max(min, n))}.`, { at: name });
     }
     return Math.min(max, Math.max(min, n));
 }
@@ -78,7 +78,7 @@ export function resolveLooks(looks) {
     const list = Array.isArray(looks) ? looks : [looks];
     return list.filter((look, i) => {
         const ok = look && typeof look === 'object' && (look.kind === 'shader' || look.kind === 'geometry');
-        if (!ok) warn(`looks:notalook:${i}`, `looks[${i}] is not a look. A look comes from looks.* (looks.rough(), looks.sketch(), …).`);
+        if (!ok) warn('invalid-value', `looks:notalook:${i}`, `looks[${i}] is not a look. A look comes from looks.* (looks.rough(), looks.sketch(), …).`, { path: `looks[${i}]` });
         return ok;
     });
 }
@@ -153,9 +153,9 @@ export function cleanUniforms(look, uniforms) {
         const valued = numbers.length >= 1 && numbers.length <= 4 && numbers.every((n) => typeof n === 'number' && Number.isFinite(n));
         if (!named || !valued) {
             warn(
-                `look:uniform:${look}:${name}`,
+                'invalid-value', `look:uniform:${look}:${name}`,
                 `looks.${look}({ uniforms: { ${name}: … } }): a uniform is a number or 2 to 4 numbers, ` +
-                'under a name of letters, digits and "_" that does not start with "u_" or "gl_"; ignored.',
+                'under a name of letters, digits and "_" that does not start with "u_" or "gl_"; ignored.', { at: `uniforms.${name}` },
             );
             continue;
         }

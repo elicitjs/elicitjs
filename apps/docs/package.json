@@ -8,6 +8,7 @@
     "build": "next build",
     "export": "DOCS_EXPORT=1 next build",
     "gen:api": "node scripts/gen-api-index.mjs && node scripts/gen-json-api.mjs",
+    "gen:llms": "node scripts/gen-llms.mjs",
     "build:site": "node scripts/build-site.mjs",
     "start": "next start",
     "figures": "node figures/render.mjs"
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@mdx-js/loader": "^3.1.1",
+    "@mdx-js/mdx": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "^15.5.20",
     "@tailwindcss/postcss": "^4.3.5",

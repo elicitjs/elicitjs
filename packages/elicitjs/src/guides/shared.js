@@ -73,13 +73,13 @@ export function warnUnknownGuideOptions(guide, options, allow) {
         if (known.has(key)) continue;
         const fix = MISTAKEN_GUIDE_OPTIONS[key];
         if (fix) {
-            warn(`guideopt:${guide}:${key}`, `guides.${guide}({ ${key}: … }): ${fix}`);
+            warn('unknown-option', `guideopt:${guide}:${key}`, `guides.${guide}({ ${key}: … }): ${fix}`, { at: key, hint: fix });
             continue;
         }
         warn(
-            `guideopt:${guide}:${key}`,
+            'unknown-option', `guideopt:${guide}:${key}`,
             `guides.${guide}({ ${key}: … }) is not an option this guide reads, so it is ` +
-            `ignored. ${guide} options are: ${[...known].sort().join(', ')}.`,
+            `ignored. ${guide} options are: ${[...known].sort().join(', ')}.`, { at: key },
         );
     }
 }
@@ -113,9 +113,9 @@ export function placeable(guide, axis, scale, value) {
         const known = scale.domain().some((/** @type {any} */ d) => d === value || String(d) === String(value));
         if (!known) {
             warn(
-                `guides.${guide}:${axis}:${String(value)}`,
+                'out-of-domain', `guides.${guide}:${axis}:${String(value)}`,
                 `guides.${guide}({ ${axis}: … }): ${JSON.stringify(value)} is not in the ${axis} scale's domain ` +
-                `(${scale.domain().map((/** @type {any} */ d) => JSON.stringify(d)).join(', ')}), so there is nowhere to draw it.`
+                `(${scale.domain().map((/** @type {any} */ d) => JSON.stringify(d)).join(', ')}), so there is nowhere to draw it.`, { at: axis }
             );
         }
         return known;

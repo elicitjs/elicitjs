@@ -47,17 +47,26 @@ export function listing(cat, namespace) {
         if (namespace && ns.name !== namespace) continue;
         const items = cat.entries.filter((e) => e.namespace === ns.name);
         lines.push(`## ${ns.name} (${items.length})`);
-        if (ns.doc) lines.push(ns.doc.split(/(?<=\.)\s/).slice(0, 2).join(' '));
+        if (ns.doc) lines.push(ns.doc.split(/(?<=\.)\s/)[0]);
         lines.push('');
         const order = [...new Set(items.map((e) => e.group || ''))];
         items.sort((a, b) => order.indexOf(a.group || '') - order.indexOf(b.group || ''));
-        let lastGroup;
-        for (const e of items) {
-            if (e.group && e.group !== lastGroup) lines.push(`### ${e.group}`);
-            lastGroup = e.group;
-            const opts = e.options.length ? `  options: ${e.options.join(', ')}` : '';
-            const sum = e.summary ? ` — ${e.summary}` : '';
-            lines.push(`- ${e.name}${e.kind === 'predicate' ? ' (when predicate)' : ''}${sum}${opts}`);
+        for (const group of order) {
+            const members = items.filter((e) => (e.group || '') === group);
+            // Options every keyword of the group takes are said once, on its heading.
+            const shared = members.length > 1 ? members[0].options.filter((o) => members.every((e) => e.options.includes(o))) : [];
+            if (group) lines.push(`### ${group}${shared.length ? ` (each takes ${shared.join(', ')})` : ''}`);
+            // Keywords with the same options and no summary share one line: `- area, areaX, areaY  options: …`.
+            const rows = [];
+            for (const e of members) {
+                const own = e.options.filter((o) => !shared.includes(o));
+                const tag = e.kind === 'predicate' ? ' (when predicate)' : '';
+                const opts = own.length ? `  options: ${own.join(', ')}` : '';
+                const prev = rows.at(-1);
+                if (!e.summary && prev && !prev.summary && prev.tag === tag && prev.opts === opts) prev.names.push(e.name);
+                else rows.push({ names: [e.name], summary: e.summary, tag, opts });
+            }
+            for (const r of rows) lines.push(`- ${r.names.join(', ')}${r.tag}${r.summary ? ` — ${r.summary}` : ''}${r.opts}`);
         }
         const first = items[0];
         if (first && first.universalOptions.length) lines.push('', `Every ${first.kind} also takes: ${first.universalOptions.join(', ')}.`);
@@ -79,11 +88,10 @@ export function detail(cat, e, examples) {
     lines.push('', ...jsonLines(e));
     const members = e.optionsType ? interfaceMembers(cat.typesDts, e.optionsType) : {};
     if (e.options.length) {
-        lines.push('', 'Options:');
-        for (const o of e.options) {
-            const m = members[o];
-            lines.push(`- ${o}${m ? `: ${shortType(m.type)}` : ''}${m && m.doc ? ` — ${m.doc}` : ''}`);
-        }
+        // One signature line, as the types write it; then a line for each option the types explain.
+        const sig = e.options.map((o) => (members[o] ? `${o}?: ${shortType(members[o].type)}` : `${o}?`));
+        lines.push('', `Options: { ${sig.join('; ')} }`);
+        for (const o of e.options) if (members[o] && members[o].doc) lines.push(`- ${o}: ${members[o].doc}`);
     } else lines.push('', 'Options: none beyond the shared ones.');
     if (e.universalOptions.length) lines.push(`Shared by every ${e.kind}: ${e.universalOptions.join(', ')}${e.optionsType ? ` (types: elicitjs_docs "${e.optionsType}")` : ''}.`);
     if (e.styleShorthands) lines.push(`Style shorthands: ${e.styleShorthands.join(', ')}.`);

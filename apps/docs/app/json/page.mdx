@@ -203,6 +203,26 @@ A widget returns a whole spec, so it sits under `widget`. Chart keys beside it o
 
 </Section>
 
+<Section id="schema" title="A JSON Schema for specs">
+
+The package ships `spec.schema.json`, a JSON Schema (draft 2020-12) of the specs `compile` takes. Import it as `elicitjs/spec.schema.json`. It is generated from the library's own keyword and option tables, so it matches the version you installed.
+
+It lists every keyword with exactly the options its factory reads, and rejects any other key: an option a mark would ignore with an `unknown-option` [warning](/warnings) fails validation instead. It also checks the spec's top-level keys, channel forms (`field`, `value`, `datum`, `fn`, `expr`), field types, and the names `when`, `format` and `renderer` take. It checks shape only: whether a field is declared, whether a value fits its domain, and whether a function name is registered are found when the chart is built.
+
+Validate a spec with any draft 2020-12 validator, such as Ajv:
+
+```js
+import Ajv2020 from "ajv/dist/2020.js";
+import schema from "elicitjs/spec.schema.json" with { type: "json" };
+
+const validate = new Ajv2020({ strict: false }).compile(schema);
+if (!validate(json)) console.log(validate.errors); // e.g. /marks/0 must NOT have additional properties
+```
+
+To have a language model write specs, give it the schema as a tool's input schema, so the tool's input is the spec. Each descriptor closes its key set with `additionalProperties: false`, so a decoder that enforces the schema cannot invent an option. The schema is about 128 KB, around 35,000 tokens. Providers limit the size and the keywords they accept for constrained decoding, so check yours before turning it on.
+
+</Section>
+
 <Section id="limits" title="What stays in JavaScript">
 
 - **The authoring kit.** A mark or edit written with `authoring.*` is code, so a spec that uses one is written in JavaScript.

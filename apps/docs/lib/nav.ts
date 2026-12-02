@@ -6,6 +6,7 @@ export const SITE: NavGroup[] = [
     pages: [
       { href: "/", title: "Intro" },
       { href: "/start", title: "Getting started" },
+      { href: "/start/agents", title: "Coding agents" },
       { href: "/concepts", title: "Core concepts" },
     ],
   },
@@ -17,7 +18,7 @@ export const SITE: NavGroup[] = [
       { href: "/scales", title: "Scales & channels", chip: "Scales" },
       { href: "/constraints", title: "Constraints", chip: "Constraints" },
       { href: "/layout", title: "Layout", chip: "Layout" },
-      { href: "/dataset", title: "Datasets & linked charts", chip: "Datasets" },
+      { href: "/dataset", title: "Datasets & linked charts", chip: "Linked charts" },
     ],
   },
   {
@@ -108,6 +109,7 @@ export const SITE: NavGroup[] = [
     group: "Advanced & reference",
     pages: [
       { href: "/json", title: "JSON specs" },
+      { href: "/warnings", title: "Warnings" },
       { href: "/renderers", title: "Renderers (SVG · Canvas)" },
       { href: "/authoring", title: "Custom marks (Authoring SDK)" },
       { href: "/concepts/contracts", title: "Mark & element contracts" },

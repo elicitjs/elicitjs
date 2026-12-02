@@ -608,6 +608,38 @@ export const DEFAULT_THEME: Theme;
  */
 export function setWarnings(enabled: boolean): void;
 
+/** A warning's stable code. The docs' /warnings page lists what each means. */
+export type WarningCode =
+  | 'unknown-option' | 'invalid-value' | 'ignored-option' | 'missing-option'
+  | 'ignored-channel' | 'implicit-channel' | 'channel-form'
+  | 'no-schema' | 'undeclared-data' | 'unknown-column' | 'unknown-table'
+  | 'schema-incomplete' | 'type-mismatch' | 'out-of-domain' | 'seed-rows'
+  | 'scale-mismatch' | 'structure-mismatch' | 'degraded-drawing'
+  | 'edit-never-fires' | 'edit-conflict' | 'write-refused'
+  | 'unknown-name' | 'bad-call' | 'renderer-unsupported' | 'load-failed'
+  | 'function-threw' | 'authoring';
+
+/** One developer warning, as `onWarning` hands it over. */
+export interface WarningRecord {
+  /** Stable kebab-case code, e.g. `unknown-option`. */
+  code: WarningCode;
+  /** The sentence printed after `[elicit] <code>: `. */
+  message: string;
+  /** Where in the spec, from its root (`marks[0].channels.y.edit`), when known. */
+  path?: string;
+  /** What to do. */
+  hint: string;
+  /** The dedup key: one warning per key until `setWarnings` is called again. */
+  key: string;
+}
+
+/**
+ * Get each warning as a record. The listener runs before the console line;
+ * return `false` to keep the line out of the console. Returns a function that
+ * removes the listener.
+ */
+export function onWarning(listener: (warning: WarningRecord) => boolean | void): () => void;
+
 // ── The JSON spec layer ─────────────────────────────────────────────────────
 /** A function in a JSON spec: the name it was registered under, or an expression. */
 export type JsonFunction = { fn: string } | { expr: string };

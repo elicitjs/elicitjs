@@ -67,10 +67,10 @@ describe('the local server', () => {
     }, 60000);
 
     it('matches a section by prefix or by its words', () => {
-        const { body } = loadSkill();
-        expect(section(body, 'model')).toMatch(/^## The model/);
-        expect(section(body, 'the model')).toMatch(/^## The model/);
-        expect(section(body, 'spec json')).toMatch(/^## A JSON spec/);
+        const { body, references } = loadSkill();
+        expect(section(references.spec, 'model')).toMatch(/^## The model/);
+        expect(section(references.spec, 'the model')).toMatch(/^## The model/);
+        expect(section(body, 'pick job')).toMatch(/^## Pick the job/);
         expect(section(body, 'what it can draw')).toMatch(/A diagram, mind map/);
     });
 
@@ -97,9 +97,9 @@ describe('the design prompt', () => {
         for (const [mode, review] of [['all', true], ['chat', false]]) {
             const client = await connect({ mode });
             const { messages } = await client.getPrompt({ name: 'design_elicitation', arguments: { goal: 'a glyph of my week' } });
-            expect(messages[1].content.resource.text).toBe(loadSkill().references.design);
-            expect(messages[2].content.text).toMatch(/a glyph of my week/);
-            expect(/check_spec/.test(messages[2].content.text)).toBe(review);
+            expect(messages.slice(1, 4).map((m) => m.content.resource.text)).toEqual(['principles', 'design', 'glyphs'].map((n) => loadSkill().references[n]));
+            expect(messages[4].content.text).toMatch(/a glyph of my week/);
+            expect(/check_spec/.test(messages[4].content.text)).toBe(review);
         }
     });
 });
@@ -151,7 +151,7 @@ describe('the modes', () => {
         expect(text).not.toMatch(/ask_with_visual/);
         expect((await call(client, 'elicitjs_docs', { q: 'build' })).text).toBe(loadSkill().references.build);
         const design = await client.getPrompt({ name: 'design_elicitation', arguments: { goal: 'a glyph' } });
-        expect(design.messages[2].content.text).not.toMatch(/ask_with_visual/);
+        expect(design.messages.at(-1).content.text).not.toMatch(/ask_with_visual/);
     });
 
     it('refuses an unknown mode', async () => {
@@ -177,6 +177,7 @@ describe('the token budget', () => {
     it('keeps the guide and every reference short', () => {
         const { body, references } = loadSkill();
         expect(tokens(body)).toBeLessThan(1800);
-        for (const [name, text] of Object.entries(references)) expect(tokens(text), name).toBeLessThan(700);
+        // References load only when the task needs them, so they may be longer than the guide's sections.
+        for (const [name, text] of Object.entries(references)) expect(tokens(text), name).toBeLessThan(1100);
     });
 });

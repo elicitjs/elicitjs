@@ -23,9 +23,9 @@ export function warnUnknownWidgetOptions(widget, opts) {
     for (const key of Object.keys(opts)) {
         if (known.includes(key)) continue;
         warn(
-            `widgetopt:${widget}:${key}`,
+            'unknown-option', `widgetopt:${widget}:${key}`,
             `widgets.${widget}({ ${key}: … }) is not an option this widget reads, so it is ignored. ` +
-            `${widget} options are: ${[...known].sort().join(', ')}.`,
+            `${widget} options are: ${[...known].sort().join(', ')}.`, { at: key },
         );
     }
 }

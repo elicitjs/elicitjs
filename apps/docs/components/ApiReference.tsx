@@ -6,6 +6,7 @@ import { useSpecMode } from '../lib/specMode';
 import { exprVariables, jsonForm, jsonType, signatureFor } from '../lib/jsonApi';
 import type { JsonSignature } from '../lib/json-api.generated';
 import { SpecTabs } from './SpecTabs';
+import { Copyable } from './CopyButton';
 
 /**
  * Long tables fold after FOLD_AT rows, but only when that hides at least
@@ -212,9 +213,11 @@ export function ApiReference({ entries }: { entries: ApiEntry[] }) {
               <p className="api-json-note">No JSON form: this is called in JavaScript.</p>
             ) : null}
             {sigs.length ? (
-              <pre className="code sig">
-                <code>{sigs.join('\n')}</code>
-              </pre>
+              <Copyable text={sigs.join('\n')}>
+                <pre className="code sig">
+                  <code>{sigs.join('\n')}</code>
+                </pre>
+              </Copyable>
             ) : null}
             {entry.options?.length ? (
               <OptionsTable

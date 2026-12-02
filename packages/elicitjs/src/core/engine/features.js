@@ -3,7 +3,7 @@ import { autoAxes } from '../axes.js';
 import { legendsFromChannels } from '../legends.js';
 import { portFeature } from '../../plot/port.js';
 import { tip as tipGuide } from '../../guides/tip.js';
-import { warn } from '../dev.js';
+import { warn, joinPath } from '../dev.js';
 import { markLabel } from '../guards.js';
 
 /**
@@ -26,11 +26,16 @@ export function assembleFeatures(spec, theme) {
     // it works on copies: the author's marks stay as written, and one spec (or one
     // mark) can build several charts. `channels` is copied too; a mark's `build`
     // keeps reading the map it was made with. Flattened because a composite is an array.
-    const userFeatures = /** @type {any[]} */ ([...userElements, ...userMarks].flat(Infinity)).map((f) => (
-        f && typeof f === 'object'
-            ? { ...f, ...(f.channels && typeof f.channels === 'object' ? { channels: { ...f.channels } } : {}) }
-            : f
-    ));
+    // `specPath` is where the mark sits in the spec, for a warning's path. A
+    // composite's parts share their entry's path.
+    /** @param {any} list @param {string} key */
+    const stamped = (list, key) => (Array.isArray(list) ? list : [])
+        .flatMap((entry, i) => [entry].flat(Infinity).map((f) => (
+            f && typeof f === 'object'
+                ? { ...f, ...(f.channels && typeof f.channels === 'object' ? { channels: { ...f.channels } } : {}), specPath: `${key}[${i}]` }
+                : f
+        )));
+    const userFeatures = [...stamped(userElements, 'elements'), ...stamped(userMarks, 'marks')];
     // Auto axes go first (behind the marks); a projection chart gets none unless
     // `axes` is set. Legends go last.
     const axesOpt = spec.projection != null && axes === undefined ? false : axes;
@@ -59,10 +64,10 @@ export function bindFeatureTables(features, schemaSpec) {
         const named = feature.table;
         if (named != null && !schemaSpec.tables[named]) {
             warn(
-                `${markLabel(feature)}:table:${named}`,
+                'unknown-table', `${markLabel(feature)}:table:${named}`,
                 `mark ${markLabel(feature)} draws table "${named}", which the schema does not ` +
                 `declare. Declared tables: ${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}. ` +
-                `Falling back to "${schemaSpec.primary}".`
+                `Falling back to "${schemaSpec.primary}".`, { path: joinPath(feature.specPath, 'table') }
             );
         }
         feature.table = (named != null && schemaSpec.tables[named])
@@ -88,20 +93,20 @@ export function desugarPorts(features, nodesTableName) {
         delete host.channels.ports;
         if (typeof host.nodeBox !== 'function') {
             warn(
-                `${markLabel(host)}:ports:box`,
+                'ignored-channel', `${markLabel(host)}:ports:box`,
                 `mark ${markLabel(host)} has a \`ports\` channel, but it does not declare the box ` +
                 'it draws, so there is no edge to put a port on. Put `ports` on a mark that draws ' +
-                'a node shape: point, rect, ellipse, text, sticker, node, face, or a composite.'
+                'a node shape: point, rect, ellipse, text, sticker, node, face, or a composite.', { path: joinPath(host.specPath, 'channels.ports') }
             );
             continue;
         }
         if (!nodesTableName || host.table !== nodesTableName) {
             warn(
-                `${markLabel(host)}:ports:table`,
+                'structure-mismatch', `${markLabel(host)}:ports:table`,
                 `mark ${markLabel(host)} has a \`ports\` channel, but it draws table ` +
                 `"${host.table}", which is not a network's nodes table. Ports are where links ` +
                 'meet NODES: declare schema: { structure: "network", … } and put `ports` on the ' +
-                'mark drawing the nodes.'
+                'mark drawing the nodes.', { path: joinPath(host.specPath, 'channels.ports') }
             );
             continue;
         }
@@ -135,27 +140,27 @@ export function desugarContains(features, hierarchyNodes) {
         if (f.channels) {
             if ('contains' in f.channels) {
                 warn(
-                    `${markLabel(f)}:channel:contains`,
+                    'ignored-channel', `${markLabel(f)}:channel:contains`,
                     `mark ${markLabel(f)} puts \`contains\` inside \`channels\`, which is no longer a channel. ` +
                     'Use `constraints.contain(...)` on the dataset, `layout.contain(...)` in `spec.layout`, ' +
-                    'or the top-level mark option `contains` (e.g. `plot.rect({ contains: ... })`).'
+                    'or the top-level mark option `contains` (e.g. `plot.rect({ contains: ... })`).', { path: joinPath(f.specPath, 'channels.contains'), hint: 'Use `layout.hierarchy.contain()` or the mark option `contains`.' }
                 );
                 delete f.channels.contains;
             }
             if ('dodge' in f.channels) {
                 warn(
-                    `${markLabel(f)}:channel:dodge`,
+                    'ignored-channel', `${markLabel(f)}:channel:dodge`,
                     `mark ${markLabel(f)} puts \`dodge\` inside \`channels\`, which is no longer a channel. ` +
-                    'Add `layout.dodge()` to `spec.layout`: `layout: [layout.dodge({ gap: 8 })]`.'
+                    'Add `layout.dodge()` to `spec.layout`: `layout: [layout.dodge({ gap: 8 })]`.', { path: joinPath(f.specPath, 'channels.dodge'), hint: 'Add `layout.dodge()` to `spec.layout`.' }
                 );
                 delete f.channels.dodge;
             }
             for (const [ch, spec] of Object.entries(f.channels)) {
                 if (ch === 'image' || ch === 'src' || !spec || typeof spec.fit !== 'boolean') continue;
                 warn(
-                    `${markLabel(f)}:channel:fit:${ch}`,
+                    'unknown-option', `${markLabel(f)}:channel:fit:${ch}`,
                     `mark ${markLabel(f)} puts \`fit: ${spec.fit}\` on channel "${ch}", which is no longer a channel option. ` +
-                    'Pass `fit: true` (or "x" / "y") to `layout.contain({ fit: true })` or the mark option `contains: { fit: true }`.'
+                    'Pass `fit: true` (or "x" / "y") to `layout.contain({ fit: true })` or the mark option `contains: { fit: true }`.', { path: joinPath(f.specPath, `channels.${ch}.fit`) }
                 );
                 // On the engine's copy of the map; the author's channel is not touched.
                 const { fit: _fit, ...rest } = spec;
@@ -169,18 +174,18 @@ export function desugarContains(features, hierarchyNodes) {
 
         if (!hierarchyNodes || f.table !== hierarchyNodes) {
             warn(
-                `${markLabel(f)}:contains:table`,
+                'structure-mismatch', `${markLabel(f)}:contains:table`,
                 `mark ${markLabel(f)} states \`contains\`, but it does not draw the nodes of a hierarchy, ` +
                 'so nothing can be nested in its rows. Declare schema: { structure: "hierarchy", tables: { nodes, nesting } } ' +
-                'and put `contains` on the mark drawing the nodes.'
+                'and put `contains` on the mark drawing the nodes.', { path: joinPath(f.specPath, 'contains') }
             );
             continue;
         }
         if (typeof f.nodeBox !== 'function') {
             warn(
-                `${markLabel(f)}:contains:box`,
+                'ignored-option', `${markLabel(f)}:contains:box`,
                 `mark ${markLabel(f)} states \`contains\`, but it does not declare the box it draws, ` +
-                'so it has no inside. Use a mark that draws a node shape: point, rect, ellipse, shape, or a composite.'
+                'so it has no inside. Use a mark that draws a node shape: point, rect, ellipse, shape, or a composite.', { path: joinPath(f.specPath, 'contains') }
             );
             continue;
         }
@@ -201,16 +206,16 @@ export function desugarContains(features, hierarchyNodes) {
                     : key === 'fn'
                         ? 'the container predicate is `where`: contains: { where: d => … } (or pass the function directly).'
                         : `options are: ${MARK_CONTAINS_KEYS.join(', ')}.`;
-                warn(`${markLabel(f)}:contains:opt:${key}`, `mark ${markLabel(f)} \`contains: { ${key}: … }\`: ${hint}`);
+                warn('unknown-option', `${markLabel(f)}:contains:opt:${key}`, `mark ${markLabel(f)} \`contains: { ${key}: … }\`: ${hint}`, { path: joinPath(f.specPath, `contains.${key}`) });
             }
             if (typeof raw.where === 'function') where = raw.where;
             padding = raw.padding;
             if (raw.fit !== undefined) {
                 if (VALID_FIT.includes(raw.fit)) fit = raw.fit;
-                else warn(`${markLabel(f)}:contains:fit`, `mark ${markLabel(f)} \`contains: { fit: ${JSON.stringify(raw.fit)} }\`: use true, false, "x" or "y".`);
+                else warn('invalid-value', `${markLabel(f)}:contains:fit`, `mark ${markLabel(f)} \`contains: { fit: ${JSON.stringify(raw.fit)} }\`: use true, false, "x" or "y".`, { path: joinPath(f.specPath, 'contains.fit') });
             }
         } else if (raw !== true) {
-            warn(`${markLabel(f)}:contains:type`, `mark ${markLabel(f)} \`contains\` must be true, a predicate function, or { where?, padding?, fit? }.`);
+            warn('invalid-value', `${markLabel(f)}:contains:type`, `mark ${markLabel(f)} \`contains\` must be true, a predicate function, or { where?, padding?, fit? }.`, { path: joinPath(f.specPath, 'contains') });
             continue;
         }
 
@@ -259,7 +264,7 @@ export function viewerChannelsOf(features) {
             const named = new Set(viewers.map((f) => fieldOf(f, ch)).filter(Boolean));
             if (named.size > 1) {
                 warn(
-                    `viewers:${name}:${ch}`,
+                    'edit-conflict', `viewers:${name}:${ch}`,
                     `marks drawing table "${name}" name different columns for \`${ch}\` ` +
                     `(${[...named].map((n) => `"${n}"`).join(', ')}). An edit writing that table ` +
                     'uses the first. Name the column on one mark, or the same column on each.'

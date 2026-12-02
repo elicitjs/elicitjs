@@ -48,16 +48,16 @@ export function checkStackChannel(mark, channels, fieldSchema) {
     if (!channels.stack) return;
     const field = stackFieldOf(channels);
     if (!field) {
-        warn(`${mark}:stack:field`,
+        warn('channel-form', `${mark}:stack:field`,
             `${mark}(): the \`stack\` channel needs a field, e.g. stack: { field: 'party' }. ` +
-            `It names each part of the stack, so a constant or a function has nothing to name.`);
+            `It names each part of the stack, so a constant or a function has nothing to name.`, { at: 'channels.stack' });
         return;
     }
     const type = fieldSchema && fieldSchema.type;
     if (type && type !== 'categorical' && type !== 'ordinal') {
-        warn(`${mark}:stack:type:${field}`,
+        warn('scale-mismatch', `${mark}:stack:type:${field}`,
             `${mark}(): the \`stack\` field "${field}" is ${type}. A stack's parts are categories, ` +
-            `so declare schema.${field} as categorical or ordinal.`);
+            `so declare schema.${field} as categorical or ordinal.`, { at: 'channels.stack' });
     }
 }
 

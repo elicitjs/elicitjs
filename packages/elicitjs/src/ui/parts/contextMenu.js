@@ -45,7 +45,7 @@ export function resolveEntries(ctx, entries, target) {
         if (entry.on === 'plane' && onRow) continue;
         if (entry.on != null && entry.on !== 'plane') {
             if (typeof entry.on !== 'object') {
-                warn(`ui:menu:on:${String(entry.on)}`, `ui.contextMenu: an item's \`on\` is 'plane' or a SceneQuery, so ${JSON.stringify(entry.on)} matches nothing. For a mark write on: { mark: ${JSON.stringify(entry.on)} }.`);
+                warn('invalid-value', `ui:menu:on:${String(entry.on)}`, `ui.contextMenu: an item's \`on\` is 'plane' or a SceneQuery, so ${JSON.stringify(entry.on)} matches nothing. For a mark write on: { mark: ${JSON.stringify(entry.on)} }.`);
                 continue;
             }
             if (!(view && matchesQuery(view, entry.on))) continue;
@@ -69,7 +69,7 @@ export function resolveEntries(ctx, entries, target) {
             if (!value) continue;
             const values = entry.values || value.values;
             if (!values || !values.length) {
-                warn(`ui:menu:values:${entry.channel}`, `ui.contextMenu: the "${entry.channel}" channel has no list of values to choose from (its scale is continuous or unset). Pass \`values\`.`);
+                warn('missing-option', `ui:menu:values:${entry.channel}`, `ui.contextMenu: the "${entry.channel}" channel has no list of values to choose from (its scale is continuous or unset). Pass \`values\`.`);
                 continue;
             }
             const index = view && view.index != null ? view.index : -1;

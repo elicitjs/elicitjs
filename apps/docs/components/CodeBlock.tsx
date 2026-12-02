@@ -2,6 +2,7 @@
 
 import { isValidElement, type HTMLAttributes, type ReactNode } from 'react';
 import { FoldedCode } from './FoldedCode';
+import { Copyable, textOf } from './CopyButton';
 
 /** The fence languages that fold: JavaScript and JSON. Others stay plain. */
 const FOLDING: Record<string, 'jsx' | 'json'> = {
@@ -9,8 +10,9 @@ const FOLDING: Record<string, 'jsx' | 'json'> = {
 };
 
 /**
- * A prose fence (```js), in the docs' `.code` panel. JavaScript and JSON are
- * highlighted, and their blocks fold like an example's code.
+ * A prose fence (```js), in the docs' `.code` panel, with a copy button.
+ * JavaScript and JSON are highlighted, and their blocks fold like an example's
+ * code; the button copies the whole block, folded or not.
  */
 export function CodeBlock({ children, ...props }: HTMLAttributes<HTMLPreElement> & { children?: ReactNode }) {
   const code = isValidElement<{ className?: string; children?: ReactNode }>(children) ? children : null;
@@ -19,10 +21,16 @@ export function CodeBlock({ children, ...props }: HTMLAttributes<HTMLPreElement>
   const language = lang ? FOLDING[lang] : undefined;
   if (!language || text == null) {
     return (
-      <pre className="code" {...props}>
-        {children}
-      </pre>
+      <Copyable text={textOf(children).trimEnd()}>
+        <pre className="code" {...props}>
+          {children}
+        </pre>
+      </Copyable>
     );
   }
-  return <FoldedCode code={text.trimEnd()} language={language} className="code code-folding" />;
+  return (
+    <Copyable text={text.trimEnd()}>
+      <FoldedCode code={text.trimEnd()} language={language} className="code code-folding" />
+    </Copyable>
+  );
 }

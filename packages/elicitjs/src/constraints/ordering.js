@@ -50,19 +50,19 @@ export function ordering(options = {}) {
     const { field, strategy = 'push', table } = constraintOptions('ordering', options);
     if (strategy !== 'push' && strategy !== 'reject') {
         warn(
-            `ordering:strategy:${strategy}`,
+            'invalid-value', `ordering:strategy:${strategy}`,
             `ordering({ strategy: ${JSON.stringify(strategy)} }): strategy is 'push' or 'reject'` +
-            `${strategy === 'block' ? " (a refusal is 'reject', as on count and unique)" : ''}. Using 'push'.`
+            `${strategy === 'block' ? " (a refusal is 'reject', as on count and unique)" : ''}. Using 'push'.`, { at: 'strategy' }
         );
     }
     const order = Array.isArray(field) ? field : (field != null ? [field] : []);
 
     if (order.length < 2) {
         warn(
-            'ordering:fields',
+            'missing-option', 'ordering:fields',
             'ordering() needs at least two columns, in order — ' +
             "ordering({ field: ['lo', 'mean', 'hi'] }). " +
-            'Without them the constraint accepts every edit unchanged.'
+            'Without them the constraint accepts every edit unchanged.', { at: 'field' }
         );
         return defineConstraint(() => undefined, { type: 'ordering', options: { strategy }, field: order, table });
     }

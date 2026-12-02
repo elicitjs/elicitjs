@@ -60,7 +60,7 @@ export function handles(options = {}) {
             // Resize is on by default: it warns only when asked for, or when it is the only grip.
             const quiet = (/** @type {string} */ k) => k === 'resize' && options.resize === undefined && (rotate || move);
             for (const k of asked) {
-                if ((mark == null || !can[k](mark)) && !quiet(k)) warn(`ui:handles:${k}`, `ui.handles: ${mark != null ? `mark "${mark}"` : where} binds ${NEEDS[k]}.`);
+                if ((mark == null || !can[k](mark)) && !quiet(k)) warn('edit-never-fires', `ui:handles:${k}`, `ui.handles: ${mark != null ? `mark "${mark}"` : where} binds ${NEEDS[k]}.`);
             }
             if (mark == null) return () => {};
 
@@ -160,10 +160,10 @@ export function handles(options = {}) {
                 const size = valueOf(chart, 'handles', { mark, channel: sizeChannel });
                 if (!size) return null;
                 if (!size.scale.invert) {
-                    warn(`ui:handles:scale:${sizeChannel}`, `ui.handles: the "${sizeChannel}" channel of mark "${mark}" has no continuous scale to read a size back through, so it can't be resized.`);
+                    warn('scale-mismatch', `ui:handles:scale:${sizeChannel}`, `ui.handles: the "${sizeChannel}" channel of mark "${mark}" has no continuous scale to read a size back through, so it can't be resized.`);
                     return null;
                 }
-                if (!positions[axis]) warn(`ui:handles:anchor:${axis}`, `ui.handles: mark "${mark}" binds no invertible "${axis}" channel, so a grip resizes it about its centre.`);
+                if (!positions[axis]) warn('scale-mismatch', `ui:handles:anchor:${axis}`, `ui.handles: mark "${mark}" binds no invertible "${axis}" channel, so a grip resizes it about its centre.`);
                 return { axis, sizeChannel, size };
             };
             const axes = resize ? /** @type {NonNullable<ReturnType<typeof axisOf>>[]} */ ([axisOf('x'), axisOf('y')].filter(Boolean)) : [];
@@ -253,7 +253,7 @@ export function handles(options = {}) {
             // ── Rotate ──────────────────────────────────────────────────────────
             const turnValue = rotate && can.rotate(mark) ? valueOf(chart, 'handles', { mark, channel: 'angle' }) : null;
             if (turnValue && turnValue.scale.encode && !turnValue.scale.invert) {
-                warn('ui:handles:scale:angle', `ui.handles: the "angle" channel of mark "${mark}" has no continuous scale to read an angle back through, so it can't be turned.`);
+                warn('scale-mismatch', 'ui:handles:scale:angle', `ui.handles: the "angle" channel of mark "${mark}" has no continuous scale to read an angle back through, so it can't be turned.`);
             } else if (turnValue) {
                 const tv = turnValue;
                 // The angle drawn, in degrees: through the scale, or the column itself.
@@ -337,7 +337,7 @@ export function handles(options = {}) {
                     },
                 });
             } else if (move) {
-                warn('ui:handles:move:scale', `ui.handles: mark "${mark}" binds no "x" or "y" channel with a continuous scale to read a position back through, so it can't be moved.`);
+                warn('scale-mismatch', 'ui:handles:move:scale', `ui.handles: mark "${mark}" binds no "x" or "y" channel with a continuous scale to read a position back through, so it can't be moved.`);
             }
 
             // The grips show on the row the pointer is near.

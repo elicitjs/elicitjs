@@ -130,7 +130,7 @@ function splitLink(chart, found, link, point) {
     const roles = found.roles, connectName = found.connectName, rewireName = found.rewireName;
     const cols = linkColumns(chart, roles, found.linkMark);
     if (!cols) {
-        warn('ui:network:split:columns', 'ui.network: "Add node in between" needs the links table\'s two `ref` columns and a `key: true` column on the nodes table.');
+        warn('schema-incomplete', 'ui:network:split:columns', 'ui.network: "Add node in between" needs the links table\'s two `ref` columns and a `key: true` column on the nodes table.');
         return;
     }
     const linkRows = () => rowsIn(chart, roles.links);
@@ -176,7 +176,7 @@ function splitLink(chart, found, link, point) {
     } finally { end(); }
     if (made && !done && chart.canUndo()) {
         chart.undo();
-        warn('ui:network:split', 'ui.network: "Add node in between" added a node, but the links to it were refused (a constraint, or ports that only go one way), so nothing changed.');
+        warn('write-refused', 'ui:network:split', 'ui.network: "Add node in between" added a node, but the links to it were refused (a constraint, or ports that only go one way), so nothing changed.');
     }
 }
 
@@ -224,7 +224,7 @@ export function network(options = {}) {
             const { chart } = ctx;
             const roles = rolesOf(chart);
             if (!roles.nodes || !roles.links) {
-                warn('ui:network:structure', 'ui.network: this chart\'s dataset is not a network (structure: "network" with a nodes and a links table), so there is nothing to attach to.');
+                warn('structure-mismatch', 'ui:network:structure', 'ui.network: this chart\'s dataset is not a network (structure: "network" with a nodes and a links table), so there is nothing to attach to.');
                 return () => {};
             }
             // The edits, by what they do: the author's name, else the declared capability.
@@ -275,7 +275,7 @@ export function network(options = {}) {
 
             if (menu) {
                 if (asked && !(fill && fill.field != null)) {
-                    warn(`ui:network:channel:${asked}`, `ui.network: the node mark binds no field on its "${asked}" channel, so the menu offers no categories.`);
+                    warn('edit-never-fires', `ui:network:channel:${asked}`, `ui.network: the node mark binds no field on its "${asked}" channel, so the menu offers no categories.`);
                 }
                 /** @type {import('../types').MenuEntry[]} */
                 const entries = [
@@ -440,7 +440,7 @@ function mountIcons(ctx, found) {
         // A node the link could not reach is not what was asked for: take it back.
         if (made && !linked && chart.canUndo()) {
             chart.undo();
-            warn('ui:network:spawn', 'ui.network: "+" added a node but the link to it was refused (a constraint, or a port that only takes incoming links), so the node was removed again.');
+            warn('write-refused', 'ui:network:spawn', 'ui.network: "+" added a node but the link to it was refused (a constraint, or a port that only takes incoming links), so the node was removed again.');
         }
     };
 

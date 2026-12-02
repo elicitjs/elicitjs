@@ -306,7 +306,7 @@ export function legend(options = {}) {
             // An armed legend with no column to write would silently do nothing.
             if (editable && field == null && !((/** @type {any} */ (scale)).fields || []).length) {
                 warn(
-                    `legend:field:${channel}`,
+                    'edit-never-fires', `legend:field:${channel}`,
                     `legend({ channel: "${channel}", edit: … }) can't tell which column to write: ` +
                     `no mark binds a field to "${channel}", so the scale carries none and the edit ` +
                     `is a no-op. Pin it with legend({ field: "…" }), or bind the channel on a mark.`
@@ -779,9 +779,9 @@ export const legendColor = (options = {}) => {
     let channel = options.channel ?? 'fill';
     if (channel !== 'fill' && channel !== 'stroke') {
         warn(
-            `legendColor:channel:${channel}`,
+            'invalid-value', `legendColor:channel:${channel}`,
             `legendColor({ channel: "${channel}" }): a colour legend draws "fill" or "stroke", ` +
-            `so it draws "fill". For another channel use legend({ channel: "${channel}" }).`
+            `so it draws "fill". For another channel use legend({ channel: "${channel}" }).`, { at: 'channel' }
         );
         channel = 'fill';
     }

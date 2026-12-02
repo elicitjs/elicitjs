@@ -2,6 +2,16 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## 0.5.0-alpha.0
+
+**Added**
+- Every warning has a stable code, printed as `[elicit] <code>: <message>`. `onWarning(listener)` hands each one over as `{ code, message, path, hint, key }`, with `path` locating it in the spec (`marks[0].channels.y.edit`). The codes are listed on the docs' Warnings page.
+- `spec.schema.json` (`elicitjs/spec.schema.json`): a JSON Schema (draft 2020-12) of the JSON spec, generated from the library. It rejects options a factory would ignore.
+
+**Changed**
+- `authoring.warn(key, message)` → `authoring.warn(code, key, message, info?)`.
+- `ThemeSpec` takes any theme name, as a design registered with `registerDesign` adds one, and an effect's `outline` takes `false`.
+
 ## 0.4.0-alpha.0
 
 **Added**

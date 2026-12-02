@@ -17,3 +17,7 @@
 | `{ "emit": { "type": "pointerdown", "x": 10, "y": 20 } }` | Sends a raw gesture event in inner pixels. |
 
 An edit without a `name` is named by its position: `m0.y.move` is the `move` on mark 0's `y` channel. `check_spec` lists the names. A step that changes nothing says why: a constraint rejected the value, the edit is not live at this stage, the row is locked, or the edit finds its row from the pointer, so it needs a `stroke` or `click` instead of an index.
+
+## Verify
+
+A test is done when every answer field has changed through its own step, and a step outside the rules (past a domain, over a total) was refused or repaired.

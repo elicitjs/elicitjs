@@ -156,9 +156,11 @@ export function answerText({ now, keys = {}, fields = [], title }) {
 /**
  * The text the model reads, and the structured rows beside it. `submitted`: the
  * person pressed Submit, so these rows are their answer, not work in progress.
- * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string, specId?: string, submitted?: boolean }} s
+ * `library` (`elicitjs@<version>`) goes with the rows, so a stored answer says
+ * which version drew it.
+ * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string, specId?: string, library?: string, submitted?: boolean }} s
  */
-export function readback({ start, now, keys, stage, stageLabel, title, specId, submitted = false }) {
+export function readback({ start, now, keys, stage, stageLabel, title, specId, library, submitted = false }) {
     const list = changes(start, now, keys);
     const card = `${title ? `"${title}"` : 'the ElicitJS card'}${specId ? ` (specId ${specId})` : ''}`;
     const lines = [
@@ -185,6 +187,8 @@ export function readback({ start, now, keys, stage, stageLabel, title, specId, s
             ...(still ? { unchanged: still.length } : {}),
             ...(stage != null ? { stage } : {}),
             ...(submitted ? { submitted: true } : {}),
+            ...(specId ? { specId } : {}),
+            ...(library ? { library } : {}),
         },
     };
 }

@@ -465,7 +465,7 @@ export function rough(options = {}) {
     warnUnknownLookOptions('rough', options, LOOK_OPTIONS.rough);
     const fill = options.fill != null ? options.fill : 'hachure';
     if (fill !== 'hachure' && fill !== 'solid') {
-        warn(`lookopt:rough:fill:${fill}`, `looks.rough({ fill: ${JSON.stringify(fill)} }): fill is "hachure" or "solid"; using "hachure".`);
+        warn('invalid-value', `lookopt:rough:fill:${fill}`, `looks.rough({ fill: ${JSON.stringify(fill)} }): fill is "hachure" or "solid"; using "hachure".`, { at: 'fill' });
     }
     const look = makeLook('rough', 'geometry', options, {});
     const how = {

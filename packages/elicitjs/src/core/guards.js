@@ -9,7 +9,7 @@ import { axisOf } from './encoding.js';
 import { scaleFor } from './scales.js';
 import { drivers, driverFor, needsPlaneOnTop } from '../edit/drivers/index.js';
 import { UNVERIFIED } from '../edit/shared.js';
-import { warn, warningsEnabled } from './dev.js';
+import { warn, warningsEnabled, joinPath } from './dev.js';
 
 /**
  * How a mark is named in a dev message: the author's id, else the factory name
@@ -83,11 +83,11 @@ export function warnScaleRequirements(feature, scales) {
             })
             .join(', ');
         warn(
-            `requires:${markLabel(feature)}:${req.kind}:${channels.join(',')}`,
+            'scale-mismatch', `requires:${markLabel(feature)}:${req.kind}:${channels.join(',')}`,
             `mark ${markLabel(feature)} needs a ${req.kind} scale on ${which}, but got ` +
             `${got}. ${req.why || ''} It will still draw, using fallback geometry that is ` +
             `not meaningful — declare the field's type on the spec's schema so the right ` +
-            `scale resolves.`
+            `scale resolves.`, { path: feature.specPath }
         );
     }
 }
@@ -102,17 +102,17 @@ export function warnImageSupport(feature) {
     const reads = new Set(feature.rawChannels || []);
     if (feature.channels.image && !reads.has('image')) {
         warn(
-            `image:${markLabel(feature)}`,
+            'ignored-channel', `image:${markLabel(feature)}`,
             `mark ${markLabel(feature)} does not draw an \`image\` channel, so it is ignored. ` +
             `Marks that paint one inside their shape: bar, rect, area, point, ellipse, shape, ` +
-            `waffle, dotStack. For a picture per row, use plot.image({ src }).`
+            `waffle, dotStack. For a picture per row, use plot.image({ src }).`, { path: joinPath(feature.specPath, 'channels.image') }
         );
     }
     if (feature.channels.src && !reads.has('src')) {
         warn(
-            `src:${markLabel(feature)}`,
+            'ignored-channel', `src:${markLabel(feature)}`,
             `mark ${markLabel(feature)} does not draw a \`src\` channel, so it is ignored. ` +
-            `\`src\` is plot.image()'s picture; to paint one inside a shape, use the \`image\` channel.`
+            `\`src\` is plot.image()'s picture; to paint one inside a shape, use the \`image\` channel.`, { path: joinPath(feature.specPath, 'channels.src') }
         );
     }
 }
@@ -128,9 +128,9 @@ export function warnScopeMismatch(feature, edits) {
         if (!cap) continue;
         if (cap.test ? cap.test(feature) : !!feature[/** @type {string} */ (cap.flag)]) continue;
         warn(
-            `${markLabel(feature)}:${e.type}`,
+            'edit-never-fires', `${markLabel(feature)}:${e.type}`,
             `edit.${e.type}() is attached to a mark without ${e.scope} support ` +
-            `(mark ${markLabel(feature)}). ${e.scope}-scoped edits expect ${cap.expects}; it may not behave.`
+            `(mark ${markLabel(feature)}). ${e.scope}-scoped edits expect ${cap.expects}; it may not behave.`, { path: feature.specPath }
         );
     }
 }
@@ -150,10 +150,10 @@ export function warnProjectionCartesianMix(features, scales) {
     });
     if (!offenders.length) return;
     warn(
-        `projcartesian:${offenders.map(markLabel).join(',')}`,
+        'scale-mismatch', `projcartesian:${offenders.map(markLabel).join(',')}`,
         `spec.projection is set together with cartesian x/y channels on ` +
         `${offenders.map(markLabel).join(', ')}. Projection charts use geo* marks ` +
-        `(geoPoint, geoLine, …); mixing ordinary positional marks is unsupported.`
+        `(geoPoint, geoLine, …); mixing ordinary positional marks is unsupported.`, { path: 'projection' }
     );
 }
 
@@ -185,7 +185,7 @@ export function warnDuplicatePlaneEdits(features, editsOf, tableOfEdit) {
         if (owners.length < 2) continue;
         // Keyed by the offending mark set, so each broken chart on a page reports.
         warn(
-            `planedup:${table}:${owners.map(markLabel).join(',')}`,
+            'edit-conflict', `planedup:${table}:${owners.map(markLabel).join(',')}`,
             `${owners.length} marks carry a plane-pick edit over the same rows ` +
             `(marks ${owners.map(markLabel).join(', ')}). A plane gesture fans to all ` +
             `of them, so a whole-dataset edit (create/remove/rotate/toggle) will apply once per ` +
@@ -217,11 +217,11 @@ export function warnUnreachableLegendRow(features, editsOf, rowsOf) {
     for (const lg of legends) {
         if (canSelect.has(lg.table) || rowsOf(lg).length <= 1) continue;
         warn(
-            `legend:norow:${lg.channel}:${lg.id}`,
+            'edit-never-fires', `legend:norow:${lg.channel}:${lg.id}`,
             `${markLabel(lg)} is a picker with no way to choose a row. Its target row defaults ` +
             `to the chart's SELECTION, "${lg.table}" has more than one row, and no mark over ` +
             `that table carries edit.select(). Add one, pin a row (legend({ row: 0 })), or ` +
-            `drive chart.select(i) — otherwise clicking a swatch writes nothing.`
+            `drive chart.select(i) — otherwise clicking a swatch writes nothing.`, { path: lg.specPath }
         );
     }
 }
@@ -238,10 +238,10 @@ export function warnNestAlone(feature, edits) {
     if (!edits.some(e => e.type === 'hierarchy.nest')) return;
     if (edits.some(e => e.type !== 'hierarchy.nest' && e.gesture === 'drag')) return;
     warn(
-        `nestalone:${markLabel(feature)}`,
+        'edit-never-fires', `nestalone:${markLabel(feature)}`,
         `mark ${markLabel(feature)} carries edit.hierarchy.nest() and no drag edit beside it. ` +
         'nest decides where a node lands when it is released; a move is what carries it ' +
-        "there. Add edit.move({ channels: ['x', 'y'], mode: 'relative' })."
+        "there. Add edit.move({ channels: ['x', 'y'], mode: 'relative' }).", { path: feature.specPath }
     );
 }
 
@@ -258,12 +258,12 @@ export function warnConnectConflict(feature, edits) {
         e.type !== 'network.connect' && e.pick === 'direct' && e.gesture === 'drag' && !e.when);
     if (!rivals.length) return;
     warn(
-        `connectconflict:${markLabel(feature)}`,
+        'edit-conflict', `connectconflict:${markLabel(feature)}`,
         `mark ${markLabel(feature)} carries edit.network.connect() beside ` +
         `${rivals.map(e => `${e.type}()`).join(', ')}, and neither arbitrates with \`when\`. ` +
         `A plain drag fans to both: the other edit moves the source node along under the ` +
         `pointer, so connect finds that same node at release and creates nothing. Split ` +
-        `them — connect({ when: when.shift }) and ${rivals[0].type}({ when: when.noShift }).`
+        `them — connect({ when: when.shift }) and ${rivals[0].type}({ when: when.noShift }).`, { path: feature.specPath }
     );
 }
 
@@ -289,11 +289,11 @@ export function warnCreateOnNonMark(feature, edits, scales) {
 
         if (feature.views === 'scale') {
             warn(
-                key,
+                'edit-never-fires', key,
                 `a create/${e.type} edit is on ${markLabel(feature)}, which is a chart element ` +
                 `(axis/grid/legend), ` +
                 `not a data mark. Creation mints dataset rows; a guide edits the DOMAIN instead ` +
-                `(edit.axis.*). Move the create to a data mark.`
+                `(edit.axis.*). Move the create to a data mark.`, { path: feature.specPath }
             );
             continue;
         }
@@ -304,10 +304,10 @@ export function warnCreateOnNonMark(feature, edits, scales) {
         });
         if (!anyInvertible) {
             warn(
-                key,
+                'edit-never-fires', key,
                 `a create/${e.type} edit is on ${markLabel(feature)}, but none of its positional ` +
                 `channels (${names.join(', ')}) has an invertible scale — the pointer can't be ` +
-                `inverted to a datum, so the create is a no-op. Creation needs a data mark on an axis.`
+                `inverted to a datum, so the create is a no-op. Creation needs a data mark on an axis.`, { path: feature.specPath }
             );
         }
     }
@@ -337,10 +337,10 @@ export function warnCreateEmptyExtent(feature, edits, schema) {
             !seeded.has(f) && !(schema && schema[f] && schema[f].default !== undefined));
         if (!missing.length) continue;
         warn(
-            `${markLabel(feature)}:extent:${e.type}`,
+            'schema-incomplete', `${markLabel(feature)}:extent:${e.type}`,
             `create/${e.type} on the extent mark ${markLabel(feature)} doesn't seed ${missing.join(', ')}, ` +
             `so a new row is minted with no extent (zero-size, invisible). Seed it via ` +
-            `create({ defaults: { … } }) or a field default in the schema.`
+            `create({ defaults: { … } }) or a field default in the schema.`, { path: feature.specPath }
         );
     }
 }
@@ -356,10 +356,10 @@ export function warnUnclaimedPick(feature, edits) {
         if (!e.pick || e.pick === 'direct') continue;
         if (driverFor(e)) continue;
         warn(
-            `${markLabel(feature)}:nopick:${e.pick}`,
+            'edit-never-fires', `${markLabel(feature)}:nopick:${e.pick}`,
             `${e.type}() on ${markLabel(feature)} has pick: "${e.pick}", which names no ` +
             `registered driver, so no gesture will ever reach it. Registered picks are ` +
-            `${['direct', ...drivers.map((d) => d.name)].join(', ')}; a custom one needs registerDriver().`
+            `${['direct', ...drivers.map((d) => d.name)].join(', ')}; a custom one needs registerDriver().`, { path: feature.specPath }
         );
     }
 }
@@ -380,11 +380,11 @@ export function warnUnknownEditOptions(feature, edits) {
         const unknown = keys.filter((/** @type {string} */ k) => !known.has(k));
         if (!unknown.length) continue;
         warn(
-            `${markLabel(feature)}:editopt:${e.type}:${unknown.join(',')}`,
+            'unknown-option', `${markLabel(feature)}:editopt:${e.type}:${unknown.join(',')}`,
             `${e.type}() on ${markLabel(feature)} was given ${unknown.map((/** @type {string} */ k) => `\`${k}\``).join(', ')}, ` +
             `which ${unknown.length > 1 ? 'are' : 'is'} not ${unknown.length > 1 ? 'options' : 'an option'} ` +
             `this edit${driver ? ` or its "${driver.name}" driver` : ''} reads, so ` +
-            `${unknown.length > 1 ? 'they are' : 'it is'} ignored.`
+            `${unknown.length > 1 ? 'they are' : 'it is'} ignored.`, { path: feature.specPath }
         );
     }
 }
@@ -451,13 +451,13 @@ export function warnDeadEditChannels(feature, edits, scales) {
         });
         if (!dead.length) continue;
         warn(
-            `${markLabel(feature)}:dead:${e.type}:${dead.join(',')}`,
+            'edit-never-fires', `${markLabel(feature)}:dead:${e.type}:${dead.join(',')}`,
             `${e.type}() on ${markLabel(feature)} edits channel${dead.length > 1 ? 's' : ''} ` +
             `${dead.map((n) => `"${n}"`).join(', ')}, whose scale cannot be inverted ` +
             `(${dead.map((n) => tested(n).type || 'ordinal').join(', ')}). ` +
             `An edit runs a gesture BACKWARD through the scale, so a non-invertible channel ` +
             `silently does nothing. Edit a positional channel (x/y), or give the channel a ` +
-            `continuous, band or point scale.`
+            `continuous, band or point scale.`, { path: feature.specPath }
         );
     }
 }
@@ -473,10 +473,10 @@ export function warnMissingEditChannels(feature, edits) {
         if (!e.inverts || isDatasetCreator(e)) continue;
         if (e.channels && e.channels.length) continue;
         warn(
-            `${markLabel(feature)}:nochannel:${e.type}`,
+            'edit-never-fires', `${markLabel(feature)}:nochannel:${e.type}`,
             `${e.type}() on ${markLabel(feature)} names no channel, so it has nothing to write. ` +
             `Put it on the channel it edits (\`y: { field, edit: ${e.type}() }\`) or pass ` +
-            `\`channels: ['y']\`.`
+            `\`channels: ['y']\`.`, { path: feature.specPath }
         );
     }
 }
@@ -495,10 +495,10 @@ export function warnHiddenHandles(feature, edits) {
     const types = [...new Set(edits.filter((e) => e.pick !== 'direct' && e.pick !== 'plane').map((e) => e.type))];
     if (!types.length) return;
     warn(
-        `${markLabel(feature)}:handles:hidden`,
+        'edit-never-fires', `${markLabel(feature)}:handles:hidden`,
         `${markLabel(feature)} has handles: false, but ${types.map((t) => `${t}()`).join(', ')} ` +
         `resolves its target from the handles, so it has nothing to aim at. Use ` +
-        `handles: 'hit' to keep them targetable but invisible.`
+        `handles: 'hit' to keep them targetable but invisible.`, { path: joinPath(feature.specPath, 'handles') }
     );
 }
 
@@ -580,11 +580,11 @@ export function warnUnknownSpecKeys(spec, where = 'Elicit') {
                 ? `\`${key}\` belongs to a chart. Pass it to \`dataset.chart({ ${key} })\`.`
                 : MISTAKEN_SPEC_KEYS[key];
         warn(
-            `spec:${where}:${key}`,
+            'unknown-option', `spec:${where}:${key}`,
             fix
                 ? `${call}({ ${key}: … }): ${fix}`
                 : `${call}({ ${key}: … }) is not a key it reads, so it is ignored. ` +
-                  `Its keys are: ${known.slice().sort().join(', ')}.`,
+                  `Its keys are: ${known.slice().sort().join(', ')}.`, { path: key, hint: fix },
         );
     }
 }
@@ -601,23 +601,23 @@ export function warnRendererSupport(renderer, { overflow, focusOutline, effects,
     for (const look of looks || []) {
         if (look.kind !== 'shader' || supports.shaders) continue;
         warn(
-            `renderer:shaders:${look.type}`,
+            'renderer-unsupported', `renderer:shaders:${look.type}`,
             `looks.${look.type}() is a shader, which this renderer cannot run, so the chart draws without it. ` +
-            'Use the canvas renderer (CanvasRenderer), or looks.rough(), which draws in any renderer.'
+            'Use the canvas renderer (CanvasRenderer), or looks.rough(), which draws in any renderer.', { path: 'looks' }
         );
     }
     if (overflow === 'visible' && !supports.overflow) {
         warn(
-            'renderer:overflow',
+            'renderer-unsupported', 'renderer:overflow',
             'overflow: "visible": this renderer draws nothing past its own edge, so content ' +
-            'in the margin band is cut off. Widen `margins`, or use the SVG renderer (D3Renderer).'
+            'in the margin band is cut off. Widen `margins`, or use the SVG renderer (D3Renderer).', { path: 'overflow' }
         );
     }
     if (focusOutline && !supports.keyboard) {
         warn(
-            'renderer:focusOutline',
+            'renderer-unsupported', 'renderer:focusOutline',
             'focusOutline: this renderer gives marks no keyboard focus, so there is no focus ' +
-            'ring to show and the arrow keys do not edit. Use the SVG renderer (D3Renderer).'
+            'ring to show and the arrow keys do not edit. Use the SVG renderer (D3Renderer).', { path: 'focusOutline' }
         );
     }
     if (supports.filter) return;
@@ -628,9 +628,9 @@ export function warnRendererSupport(renderer, { overflow, focusOutline, effects,
             : (s.others && s.others.filter != null) ? `effects.${state}.others.filter` : null;
         if (!asked) continue;
         warn(
-            `renderer:filter:${state}`,
+            'renderer-unsupported', `renderer:filter:${state}`,
             `${asked}: this renderer cannot apply a filter, so the effect draws nothing. ` +
-            `Give effects.${state} an opacity, a fill, a stroke or an outline, or use the SVG renderer (D3Renderer).`
+            `Give effects.${state} an opacity, a fill, a stroke or an outline, or use the SVG renderer (D3Renderer).`, { path: `effects.${state}` }
         );
     }
 }
@@ -646,8 +646,8 @@ export function warnRendererSupport(renderer, { overflow, focusOutline, effects,
 export function warnNoTextEditor(feature, edit, renderer) {
     if (renderer && renderer.supports && renderer.supports.textEditor) return;
     warn(
-        `${markLabel(feature)}:renderer:textEditor`,
+        'renderer-unsupported', `${markLabel(feature)}:renderer:textEditor`,
         `${edit.type}() on ${markLabel(feature)} is typed into the renderer's inline editor, ` +
-        `which this renderer does not have, so a double-click does nothing. Use the SVG renderer (D3Renderer).`
+        `which this renderer does not have, so a double-click does nothing. Use the SVG renderer (D3Renderer).`, { path: feature.specPath }
     );
 }

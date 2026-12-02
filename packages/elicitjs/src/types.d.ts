@@ -2330,11 +2330,11 @@ export type ThemeName =
   | 'powerbi' | 'powerbiLight' | 'pop' | 'cartoon' | 'apple' | 'deStijl' | 'bbc' | 'material';
 
 /**
- * What a chart (or `setTheme`) may pass as its theme: a built-in theme's NAME, or
- * a partial that deep-merges over the default — and may start from a named theme
+ * What a chart (or `setTheme`) may pass as its theme: a built-in theme's NAME (or
+ * one `registerDesign` added), or a partial that deep-merges over the default — and may start from a named theme
  * with `extends` (Flint's word for the same idea).
  */
-export type ThemeSpec = ThemeName | (DeepPartial<Theme> & { extends?: ThemeName });
+export type ThemeSpec = ThemeName | (string & {}) | (DeepPartial<Theme> & { extends?: ThemeName });
 
 /**
  * How the survey widgets are drawn: the value of `theme.widget.design`. The four
@@ -2719,7 +2719,8 @@ export interface EffectStyle {
   stroke?: string;
   strokeWidth?: number;
   cursor?: string;
-  outline?: {
+  /** `false` draws no outline. */
+  outline?: false | {
     /** `'auto'` (default): the mark's own fill — or its stroke when the fill is
      *  missing or near-white — darkened by `darken`. `'fill'` / `'stroke'` pick that
      *  paint. A CSS colour is used as is. A function `(color, node) => string`

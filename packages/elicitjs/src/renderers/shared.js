@@ -181,7 +181,7 @@ export function warnUndrawn(layers) {
         for (const n of /** @type {any} */ (layers)[layer] || []) {
             if (types.includes(n.type)) continue;
             warn(
-                `render:type:${layer}:${n.type}`,
+                'authoring', `render:type:${layer}:${n.type}`,
                 `a node of type "${n.type}" in ${name} is not drawn: that layer draws ${types.join(', ')}.`
             );
         }

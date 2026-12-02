@@ -144,10 +144,10 @@ export function arc(options = {}) {
                     ? outerOpt
                     : (channels.size && !channels.radius ? encodeChannel(scales, channels, 'size', rep, fitR, repIndex, currentData) : fitR);
                 if (channels.radius && channels.size) {
-                    warn('arc:radius:size', 'arc(): both `size` and `radius` are bound; `radius` (per slice) wins and `size` is ignored.');
+                    warn('ignored-channel', 'arc:radius:size', 'arc(): both `size` and `radius` are bound; `radius` (per slice) wins and `size` is ignored.', { at: 'channels.size' });
                 }
                 if (channels.radius && (bucketList.length > 1 || bandX || bandY)) {
-                    warn('arc:radius:slots', 'arc(): a `radius` channel on a gridded arc (x/y bound) uses the single-ring extent for every slot.');
+                    warn('degraded-drawing', 'arc:radius:slots', 'arc(): a `radius` channel on a gridded arc (x/y bound) uses the single-ring extent for every slot.', { at: 'channels.radius' });
                 }
                 // innerRadius in (0,1] is a ratio of outer; >1 is px, clamped inside.
                 const innerR = innerRadius > 0 && innerRadius <= 1
@@ -170,7 +170,7 @@ export function arc(options = {}) {
                 const usable = total > 0 ? span - dir * pad * nSlices : 0;
                 if (total > 0 && dir * usable <= 0) {
                     warn(
-                        'arc:span',
+                        'degraded-drawing', 'arc:span',
                         `arc(): the angular span from ${spanStart}° to ${spanEnd}° leaves no room ` +
                         `once ${nSlices} slices of padAngle ${pad}° are taken out, so nothing is ` +
                         `drawn. Widen the span or reduce padAngle.`

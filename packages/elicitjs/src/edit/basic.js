@@ -9,10 +9,10 @@ import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain } from '../core/schema.js';
 
 const warnRelativePaired = () => warn(
-    'move:relative:paired',
+    'ignored-option', 'move:relative:paired',
     'move({ mode: "relative" }) is on a longitude or latitude channel. Those place through the ' +
     'projection as a pair, so there is no offset along one of them to keep, and the drag writes ' +
-    'nothing. Use the default mode: "absolute".'
+    'nothing. Use the default mode: "absolute".', { at: 'mode' }
 );
 
 /**
@@ -42,10 +42,10 @@ function translatePaired(pair, pointer, grab, start) {
 }
 
 const warnRelativeLength = () => warn(
-    'move:relative:length',
+    'ignored-option', 'move:relative:length',
     'move({ mode: "relative" }) on a track\'s `length` reads the pointer along the route, ' +
     'which has no offset to keep; it moves the end of the bar to the pointer as the default mode does. ' +
-    'For a drag that adds to the value, use slide().'
+    'For a drag that adds to the value, use slide().', { at: 'mode' }
 );
 
 /**
@@ -65,10 +65,10 @@ export function move(options = {}) {
     const relative = mode === 'relative';
     if (relative && rest.pick != null && rest.pick !== 'direct') {
         warn(
-            'move:relative:pick',
+            'ignored-option', 'move:relative:pick',
             `move({ mode: "relative" }) is direct-pick: it measures from where you GRABBED ` +
             `the mark, so there has to be a mark under the press. { pick: "${rest.pick}" } is ` +
-            `ignored. Use the default mode: "absolute" with that pick.`
+            `ignored. Use the default mode: "absolute" with that pick.`, { at: 'pick' }
         );
     }
     return makeEdit({
@@ -330,10 +330,10 @@ export function slide(options = {}) {
     // picks work. Any other pick would run it twice per tick, so drop it.
     if (mode === 'relative' && rest.pick != null && rest.pick !== 'direct' && rest.pick !== 'slide') {
         warn(
-            'slide:relative:pick',
+            'ignored-option', 'slide:relative:pick',
             `slide({ mode: "relative" }) needs the slide driver's dragstart anchor, so it is ` +
             `served by that driver alone. { pick: "${rest.pick}" } is ignored (direct pick); ` +
-            `use mode: "absolute" with that pick, or pick: "slide" for the plane form.`
+            `use mode: "absolute" with that pick, or pick: "slide" for the plane form.`, { at: 'pick' }
         );
         delete rest.pick;
     }
@@ -519,7 +519,7 @@ function cycleDomain(ch, schema) {
         && Array.isArray(spec.domain) && spec.domain.length;
     if (listed) return spec.domain;
     warn(
-        `cycle:continuous:${ch.field}`,
+        'edit-never-fires', `cycle:continuous:${ch.field}`,
         `cycle() is on channel "${ch.name}", whose field "${ch.field}" is continuous: it has a range, ` +
         `not a list of values to step through, so the click writes nothing. Use slide() or move() ` +
         `for a number, or declare the field categorical or ordinal with a domain.`
@@ -654,7 +654,7 @@ function writeValue(ctx) {
     const value = coerceToType(ctx.value, spec);
     if (value === undefined) {
         warn(
-            `${ctx.edit ? ctx.edit.type : 'set'}:value:${ch.field}`,
+            'type-mismatch', `${ctx.edit ? ctx.edit.type : 'set'}:value:${ch.field}`,
             `${ctx.edit ? ctx.edit.type : 'set'}(): a ${spec && spec.type} field "${ch.field}" cannot hold ` +
             `${JSON.stringify(ctx.value)}, so nothing is written.`
         );
@@ -664,7 +664,7 @@ function writeValue(ctx) {
     const fit = fitToDomain(value, spec);
     if (!fit.ok) {
         warn(
-            `${ctx.edit ? ctx.edit.type : 'set'}:domain:${ch.field}`,
+            'out-of-domain', `${ctx.edit ? ctx.edit.type : 'set'}:domain:${ch.field}`,
             `${ctx.edit ? ctx.edit.type : 'set'}(): ${JSON.stringify(value)} is not in the domain of ` +
             `"${ch.field}" (${JSON.stringify(spec && spec.domain)}), so nothing is written. Add it to the ` +
             `domain, or declare the field open: true.`

@@ -16,6 +16,7 @@ import { normalizeSchema } from '../core/schema.js';
 import { compileExpr } from './expr.js';
 import { lookupFunction } from './functions.js';
 import { keywordTables } from './keywords.js';
+import { warnScope } from '../core/dev.js';
 
 /** @param {any} v @returns {v is Record<string, any>} */
 export function isPlain(v) {
@@ -207,7 +208,9 @@ export function createCompiler(namespaces) {
                 delete rest[name];
                 if (name === 'fn') delete rest.expr;
             }
-            return factory(...args, options(rest, owners, path));
+            const opts = options(rest, owners, path);
+            // A warning the factory makes names this descriptor's place in the spec.
+            return warnScope(path, () => factory(...args, opts));
         }
 
         /**

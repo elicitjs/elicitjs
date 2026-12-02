@@ -33,18 +33,18 @@ export function track(options = {}) {
     const placed = !!(channels.x || channels.y || channels.size);
 
     if (path == null) {
-        warn('track:path', 'track() has no `path`, so it has no route to draw. Pass an SVG path, or a function of the row returning one.');
+        warn('missing-option', 'track:path', 'track() has no `path`, so it has no route to draw. Pass an SVG path, or a function of the row returning one.', { at: 'path' });
     }
     let join = joinOpt;
     if (!JOINS.includes(join)) {
-        warn(`track:join:${join}`, `track({ join: "${join}" }) is not one of ${JOINS.join(', ')}; using "none".`);
+        warn('invalid-value', `track:join:${join}`, `track({ join: "${join}" }) is not one of ${JOINS.join(', ')}; using "none".`, { at: 'join' });
         join = 'none';
     }
     if (channels.fill) {
-        warn('track:fill', 'track() draws a stroke along its route and never fills it, so its `fill` channel does nothing. Colour the bar with `stroke`.');
+        warn('ignored-channel', 'track:fill', 'track() draws a stroke along its route and never fills it, so its `fill` channel does nothing. Colour the bar with `stroke`.', { at: 'channels.fill' });
     }
     if (channels.angle && !placed) {
-        warn('track:angle', 'track() turns its path by `angle` only when x, y or size places it. A path in plot pixels is drawn as written.');
+        warn('ignored-channel', 'track:angle', 'track() turns its path by `angle` only when x, y or size places it. A path in plot pixels is drawn as written.', { at: 'channels.angle' });
     }
 
     /**
@@ -69,8 +69,8 @@ export function track(options = {}) {
         const route = routeOf(pathD);
         if (!route) {
             warn(
-                `track:path:unparsed:${pathD.slice(0, 24)}`,
-                `track(): "${pathD.slice(0, 40)}" is not an SVG path this mark can read; the row draws nothing.`
+                'invalid-value', `track:path:unparsed:${pathD.slice(0, 24)}`,
+                `track(): "${pathD.slice(0, 40)}" is not an SVG path this mark can read; the row draws nothing.`, { at: 'path' }
             );
         }
         return route;

@@ -72,10 +72,10 @@ export function trendRequires() {
  */
 export function warnProbeIgnored(mark, handle, mount, probe, grip) {
     if (probe == null || grip === 'probe') return;
-    warn(`${mark}:probe-ignored`,
+    warn('ignored-option', `${mark}:probe-ignored`,
         `${mark}(): \`probe\` places the ${handle} handle only under \`grip: 'probe'\`. `
         + `The default grip mounts the handles on ${mount}; add `
-        + "`grip: 'probe'` to pin one at that column instead.");
+        + "`grip: 'probe'` to pin one at that column instead.", { at: 'probe' });
 }
 
 /**

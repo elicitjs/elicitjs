@@ -104,18 +104,18 @@ export function resolveEffects(user = {}, base = DEFAULT_EFFECTS) {
         out[state] = resolveState(spec[state], d[state] || DEFAULT_EFFECTS[state]);
         const s = out[state];
         if (state !== 'hovered' && s.link != null) {
-            warn(`effects:link:${state}`, `effects.${state}.link: only "hovered" takes "link"; ignored. The selection is always shared by the charts of a dataset.`);
+            warn('ignored-option', `effects:link:${state}`, `effects.${state}.link: only "hovered" takes "link"; ignored. The selection is always shared by the charts of a dataset.`, { path: `effects.${state}.link` });
         }
         if (s.outline && s.outline.pad !== undefined) {
-            warn(`effects:outline:pad:${state}`, `effects.${state}.outline.pad: the outline's gap is \`padding\`; \`pad\` is ignored.`);
+            warn('unknown-option', `effects:outline:pad:${state}`, `effects.${state}.outline.pad: the outline's gap is \`padding\`; \`pad\` is ignored.`, { path: `effects.${state}.outline.pad`, hint: 'Write `padding`.' });
         }
         if (s.others && s.others.outline) {
-            warn(`effects:others:outline:${state}`, `effects.${state}.others.outline: "others" restyles the other rows (opacity, filter, fill, stroke, strokeWidth) and draws no outline; ignored.`);
+            warn('ignored-option', `effects:others:outline:${state}`, `effects.${state}.others.outline: "others" restyles the other rows (opacity, filter, fill, stroke, strokeWidth) and draws no outline; ignored.`, { path: `effects.${state}.others.outline` });
         }
     }
     const link = out.hovered.link;
     if (link != null && link !== true && link !== false && link !== 'receive') {
-        warn('effects:link:value', `effects.hovered.link: expected true, false or "receive", got ${JSON.stringify(link)}; using the default.`);
+        warn('invalid-value', 'effects:link:value', `effects.hovered.link: expected true, false or "receive", got ${JSON.stringify(link)}; using the default.`, { path: 'effects.hovered.link' });
         out.hovered.link = undefined;
     }
     return out;

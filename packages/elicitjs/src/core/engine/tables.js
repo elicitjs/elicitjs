@@ -4,7 +4,7 @@ import { isBareForm, fieldsOf } from '../schema.js';
 import { treeProblems } from '../hierarchy.js';
 import { applyConstraint } from '../../constraints/define.js';
 import { constraintLabel, describe } from '../guards.js';
-import { warn } from '../dev.js';
+import { warn, joinPath } from '../dev.js';
 
 /**
  * The dataset's accessors: which table a feature draws and an edit writes,
@@ -39,9 +39,9 @@ export function createTables(state, deps) {
         const found = tableNamed(edit.table);
         if (found) return found;
         warn(
-            `edit:table:${edit.type}:${edit.table}`,
+            'unknown-table', `edit:table:${edit.type}:${edit.table}`,
             `edit ${edit.type}({ table: "${edit.table}" }): ${declaredTables(edit.table)}. ` +
-            `It writes the table its mark draws ("${feature.table}") instead.`
+            `It writes the table its mark draws ("${feature.table}") instead.`, { path: joinPath(feature.specPath, 'edits') }
         );
         return feature.table;
     };
@@ -68,9 +68,9 @@ export function createTables(state, deps) {
         }
         if (seen && !matched) {
             warn(
-                'spec:context:none',
+                'ignored-option', 'spec:context:none',
                 `spec.context matched none of the ${seen} seeded rows, so nothing is drawn as ` +
-                `context. It is asked once, of the rows in \`data\` (and kept by setData).`
+                `context. It is asked once, of the rows in \`data\` (and kept by setData).`, { path: 'context' }
             );
         }
     };
@@ -158,6 +158,11 @@ export function createTables(state, deps) {
         const list = constraintsByTable[table] || (constraintsByTable[table] = []);
         if (!list.includes(c)) list.push(c);
     };
+    /** Where a constraint sits in `spec.constraints`, for a warning's path. @param {any} c */
+    const constraintPath = (c) => {
+        const i = (spec.constraints || []).indexOf(c);
+        return i < 0 ? undefined : `constraints[${i}]`;
+    };
     for (const c of spec.constraints || []) {
         if (!c) continue;
         const named = /** @type {any} */ (c).table;
@@ -167,9 +172,9 @@ export function createTables(state, deps) {
         // A rule about a table or a column that is not there never applies. Say so.
         if (named != null && !found) {
             warn(
-                `constraint:table:${constraintLabel(c)}:${named}`,
+                'unknown-table', `constraint:table:${constraintLabel(c)}:${named}`,
                 `constraint ${constraintLabel(c)} is about table ${declaredTables(named)}. ` +
-                `It runs on "${schemaSpec.primary}" instead.`
+                `It runs on "${schemaSpec.primary}" instead.`, { path: constraintPath(c) }
             );
         }
         if (typeof c === 'function') continue;
@@ -182,13 +187,13 @@ export function createTables(state, deps) {
         const elsewhere = Object.keys(schemaSpec.tables)
             .filter((n) => n !== table && missing.some((f) => schemaSpec.tables[n].fields[f]));
         warn(
-            `constraint:field:${constraintLabel(c)}:${table}:${missing.join(',')}`,
+            'unknown-column', `constraint:field:${constraintLabel(c)}:${table}:${missing.join(',')}`,
             `constraint ${constraintLabel(c)} names ${missing.map((f) => `"${f}"`).join(', ')}, which table ` +
             `"${table}" does not declare, so the rule never applies. Declared columns: ` +
             `${Object.keys(declared).map((f) => `"${f}"`).join(', ')}.` +
             (elsewhere.length
                 ? ` Table ${elsewhere.map((n) => `"${n}"`).join(', ')} declares it, but this rule runs on "${table}".`
-                : '')
+                : ''), { path: constraintPath(c) }
         );
     }
     /** @param {string} table @returns {import('../../types').Constraint[]} */
@@ -234,10 +239,10 @@ export function createTables(state, deps) {
             // Only hand-written constraints can get here; defineConstraint normalizes.
             if (!Array.isArray(r)) {
                 warn(
-                    `constraint:return:${constraintLabel(constraint)}`,
+                    'authoring', `constraint:return:${constraintLabel(constraint)}`,
                     `constraint ${constraintLabel(constraint)} returned ${describe(r)}; a constraint must ` +
                     `return the repaired rows (an array), false to reject the edit, or ` +
-                    `true/undefined to accept it unchanged. Ignoring the return value.`
+                    `true/undefined to accept it unchanged. Ignoring the return value.`, { path: constraintPath(constraint) }
                 );
                 continue;
             }
@@ -265,10 +270,10 @@ export function createTables(state, deps) {
                 if (!bad || !bad.length) continue;
                 const shown = bad.slice(0, 10).join(', ') + (bad.length > 10 ? ', …' : '');
                 warn(
-                    `constraint:seed:${constraintLabel(c)}:${table}:${bad.join(',')}`,
+                    'seed-rows', `constraint:seed:${constraintLabel(c)}:${table}:${bad.join(',')}`,
                     `constraint ${constraintLabel(c)}: row${bad.length === 1 ? '' : 's'} ${shown} of ` +
                     `"${table}" (from \`data\` or setData()) break${bad.length === 1 ? 's' : ''} it. ` +
-                    `They are kept as they are; the rule judges what an edit adds. Fix the data or the rule.`
+                    `They are kept as they are; the rule judges what an edit adds. Fix the data or the rule.`, { path: constraintPath(c) }
                 );
             }
         }

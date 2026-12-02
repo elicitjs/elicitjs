@@ -26,8 +26,8 @@ export function monotonic(options = {}) {
     const field = oneField('monotonic', named);
     if (direction !== 'up' && direction !== 'down') {
         warn(
-            `monotonic:direction:${direction}`,
-            `monotonic({ direction: ${JSON.stringify(direction)} }): direction is 'up' or 'down'. Using 'up'.`
+            'invalid-value', `monotonic:direction:${direction}`,
+            `monotonic({ direction: ${JSON.stringify(direction)} }): direction is 'up' or 'down'. Using 'up'.`, { at: 'direction' }
         );
     }
     const up = direction !== 'down';
@@ -39,10 +39,10 @@ export function monotonic(options = {}) {
             // judge array order instead.
             if (!(schema && schema[along]) && !data.some((d) => d && d[along] !== undefined)) {
                 warn(
-                    `monotonic:along:${along}`,
+                    'unknown-column', `monotonic:along:${along}`,
                     `monotonic({ along: "${along}" }): no row has a "${along}" column, so the rows ` +
                     `cannot be ordered along it and the rule reads them in array order. Name the ` +
-                    `column the curve runs along: monotonic({ field: "${field}", along: "…" }).`
+                    `column the curve runs along: monotonic({ field: "${field}", along: "…" }).`, { at: 'along' }
                 );
             }
 

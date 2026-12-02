@@ -162,6 +162,8 @@ the whole spec resent each call.
 - **Names a chat model reaches for.** `ask_with_visual` (was `show`), `elicitjs_docs` (was `lookup`), `check_spec` (was `check`), with descriptions in the words a person uses. A host's own visual tool (Claude Desktop's HTML widget) still wins on "draw a diagram"; "ask me…", "using elicitjs" and the + menu prompts are the reliable triggers there.
 - **A skill for the rest.** `skills/elicit` with a short `SKILL.md` and reference files,
   served through the Skills extension. Hosts without it read the same files through `elicitjs_docs`.
+  Since 2026-12-02 the folder ships in the library's npm package (`elicitjs/skills/elicit`), so a
+  coding agent without the server reads the copy that matches the installed version.
 - **Errors that teach.** Trim keyword lists to the closest few; fold repeated warnings.
 - **Smaller results.** No rows unless asked; simulate reports changed cells; PNG at scale 1.
 - **Sessions.** `ask_with_visual` and `check_spec` return a `specId`; later calls send a patch, never the

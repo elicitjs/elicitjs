@@ -80,8 +80,8 @@ function callChannelFn(spec, channel, datum, index, data, fallback) {
         // A NaN is a missing value, not a coordinate: treat it like null.
         return out == null || (typeof out === 'number' && Number.isNaN(out)) ? fallback : out;
     } catch (err) {
-        warn(`fn:${channel}`, `fn on channel "${channel}" threw: ` +
-            `${err instanceof Error ? err.message : err}; using the fallback.`);
+        warn('function-threw', `fn:${channel}`, `fn on channel "${channel}" threw: ` +
+            `${err instanceof Error ? err.message : err}; using the fallback.`, { at: `channels.${channel}` });
         return fallback;
     }
 }
@@ -191,9 +191,9 @@ function encodeOwn(scales, channels, channel, datum, fallback, index, data) {
     // `expr` belongs to a JSON spec, which `compile()` lowers to `fn`.
     if (spec.expr !== undefined) {
         warn(
-            `expr:${channel}`,
+            'channel-form', `expr:${channel}`,
             `channel "${channel}" uses { expr: … }, which only a JSON spec reads: pass the ` +
-            `spec through compile() first. In JavaScript, write { fn: (d, i, data) => … }.`,
+            `spec through compile() first. In JavaScript, write { fn: (d, i, data) => … }.`, { at: `channels.${channel}` },
         );
     }
     if (spec.field === undefined) {
@@ -478,11 +478,11 @@ export function categoryOf(channels, channel, datum, key, index, data) {
     const column = key != null ? key : channel;
     if (key == null && datum && datum[channel] !== undefined) {
         warn(
-            `implicitcol:${channel}`,
+            'implicit-channel', `implicitcol:${channel}`,
             `a mark places rows on the "${channel}" category axis but declares no ` +
             `"${channel}" channel, so it is reading the column named "${channel}" implicitly. ` +
             `Declare it — channels: { ${channel}: { field: "${channel}" } } — so the spec says ` +
-            `which column the mark draws (and which one an edit would write).`
+            `which column the mark draws (and which one an edit would write).`, { at: `channels.${channel}` }
         );
     }
     const fallback = datum ? datum[column] : undefined;
@@ -494,11 +494,11 @@ export function categoryOf(channels, channel, datum, key, index, data) {
         if (spec.datum !== undefined) return spec.datum;
         if (spec.value !== undefined) {
             warn(
-                `catvalue:${channel}`,
+                'channel-form', `catvalue:${channel}`,
                 `channel "${channel}" is a CATEGORY axis on this mark, and { value: … } is a ` +
                 `visual-space constant — there is no visual constant for "which band". Use ` +
                 `{ datum: … } to pin every row to one category, or { field: "…" } to read it ` +
-                `from the data.`
+                `from the data.`, { at: `channels.${channel}` }
             );
             return fallback;
         }
@@ -677,7 +677,7 @@ export function parsePosition(value) {
 export function imageSettings(spec, owner, defaultFit, repeats) {
     let fit = spec.fit == null || spec.fit === true ? defaultFit : spec.fit;
     if (!IMAGE_FITS.includes(fit)) {
-        warn(`fit:${owner}:${fit}`, `${owner}: fit is one of ${IMAGE_FITS.join(', ')}, not ` +
+        warn('invalid-value', `fit:${owner}:${fit}`, `${owner}: fit is one of ${IMAGE_FITS.join(', ')}, not ` +
             `${JSON.stringify(fit)}. Using "${defaultFit}".`);
         fit = defaultFit;
     }
@@ -685,14 +685,14 @@ export function imageSettings(spec, owner, defaultFit, repeats) {
     if (spec.position != null) {
         const read = parsePosition(spec.position);
         if (read) position = read;
-        else warn(`position:${owner}:${spec.position}`, `${owner}: position takes CSS keywords and ` +
+        else warn('invalid-value', `position:${owner}:${spec.position}`, `${owner}: position takes CSS keywords and ` +
             `percentages ('center', 'bottom left', '25% 75%'), not ${JSON.stringify(spec.position)}. Using "center".`);
     }
     let repeat = 'no-repeat';
     if (spec.repeat != null) {
-        if (!repeats) warn(`repeat:${owner}`, `${owner}: repeat applies to a background image; ignored.`);
+        if (!repeats) warn('ignored-option', `repeat:${owner}`, `${owner}: repeat applies to a background image; ignored.`);
         else if (IMAGE_REPEATS.includes(spec.repeat)) repeat = spec.repeat;
-        else warn(`repeat:${owner}:${spec.repeat}`, `${owner}: repeat is one of ${IMAGE_REPEATS.join(', ')}, ` +
+        else warn('invalid-value', `repeat:${owner}:${spec.repeat}`, `${owner}: repeat is one of ${IMAGE_REPEATS.join(', ')}, ` +
             `not ${JSON.stringify(spec.repeat)}. Using "no-repeat".`);
     }
     return { fit, position, repeat };
@@ -819,9 +819,9 @@ export function rawChannel(channels, name, datum, fallback, index, data) {
     // `{ datum }` has no scale to go through here; warn instead of treating it as `{ value }`.
     if (spec.datum !== undefined) {
         warn(
-            `rawdatum:${name}`,
+            'channel-form', `rawdatum:${name}`,
             `channel "${name}" is read unscaled by this mark — its value IS the output — so ` +
-            `{ datum: … } has nothing to go through. Use { value: … } for a constant.`
+            `{ datum: … } has nothing to go through. Use { value: … } for a constant.`, { at: `channels.${name}` }
         );
     }
     return fallback;
@@ -937,7 +937,7 @@ export function warnUnknownOptions(mark, options, allow) {
     const name = mark || 'this mark';
     if (mark && !allow) {
         warn(
-            `noallow:${mark}`,
+            'authoring', `noallow:${mark}`,
             `${name}() calls normalizeMarkOptions without an \`allow\` list, which turns off ` +
             `its unknown-option diagnostics. Declare the mark's own option vocabulary in ` +
             `MARK_OPTIONS (src/vocabulary.js) and pass it as \`allow\`.`
@@ -951,14 +951,14 @@ export function warnUnknownOptions(mark, options, allow) {
         if (fix) {
             // Some marks really take `channel` or `field`; the allow list wins.
             if (known && known.has(key)) continue;
-            warn(`opt:${name}:${key}`, `${name}({ ${key}: … }): ${fix}`);
+            warn('unknown-option', `opt:${name}:${key}`, `${name}({ ${key}: … }): ${fix}`, { at: key, hint: fix });
             continue;
         }
         if (!known || known.has(key)) continue;
         warn(
-            `opt:${name}:${key}`,
+            'unknown-option', `opt:${name}:${key}`,
             `${name}({ ${key}: … }) is not an option this mark reads, so it is ignored. ` +
-            `Mark options are: ${[...known].sort().join(', ')}.`
+            `Mark options are: ${[...known].sort().join(', ')}.`, { at: key }
         );
     }
 }
@@ -1014,13 +1014,13 @@ export function warnUnknownElementOptions(element, options, allow) {
         if (known.has(key)) continue;
         const fix = MISTAKEN_OPTIONS[key];
         if (fix) {
-            warn(`opt:${element}:${key}`, `${element}({ ${key}: … }): ${fix}`);
+            warn('unknown-option', `opt:${element}:${key}`, `${element}({ ${key}: … }): ${fix}`, { at: key, hint: fix });
             continue;
         }
         warn(
-            `opt:${element}:${key}`,
+            'unknown-option', `opt:${element}:${key}`,
             `${element}({ ${key}: … }) is not an option this chart element reads, so it is ` +
-            `ignored. ${element} options are: ${[...known].sort().join(', ')}.`
+            `ignored. ${element} options are: ${[...known].sort().join(', ')}.`, { at: key }
         );
     }
 }

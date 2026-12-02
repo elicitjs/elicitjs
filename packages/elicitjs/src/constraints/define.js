@@ -61,11 +61,11 @@ export function constraintOptions(type, options) {
     if (allow.includes(key)) continue;
     const fix = MISTAKEN_CONSTRAINT_OPTIONS[key];
     warn(
-      `constraintopt:${type}:${key}`,
+      'unknown-option', `constraintopt:${type}:${key}`,
       fix
         ? `${type}({ ${key}: … }): ${fix}`
         : `${type}({ ${key}: … }) is not an option this constraint reads, so it is ignored. ` +
-          `${type} options are: ${allow.slice().sort().join(', ')}.`,
+          `${type} options are: ${allow.slice().sort().join(', ')}.`, { at: key, hint: fix },
     );
   }
   return options;

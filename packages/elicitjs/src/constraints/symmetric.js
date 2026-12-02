@@ -15,10 +15,10 @@ export function symmetric(options = {}) {
     const pair = Array.isArray(field) ? field : [];
     if (!about || pair.length !== 2) {
         warn(
-            'symmetric:fields',
+            'missing-option', 'symmetric:fields',
             "symmetric() needs a pair of columns and the column they mirror about — " +
             "symmetric({ field: ['lo', 'hi'], about: 'mean' }). Without them the constraint " +
-            'accepts every edit unchanged.'
+            'accepts every edit unchanged.', { at: 'field' }
         );
         return defineConstraint(() => undefined, { type: 'symmetric', options: { about }, field: pair, table });
     }

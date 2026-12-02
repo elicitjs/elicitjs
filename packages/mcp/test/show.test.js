@@ -29,7 +29,7 @@ describe('ask_with_visual', () => {
         expect(result.isError).toBeFalsy();
         expect(text).toMatch(/^Nothing to fix: the card is on screen/);
         expect(text).toMatch(/end your turn/);
-        expect(result.structuredContent).toMatchObject({ edits: ['m0.y.move (writes n)'], specId: expect.stringMatching(/^s\d+$/) });
+        expect(result.structuredContent).toMatchObject({ edits: ['m0.y.move (writes n)'], specId: expect.stringMatching(/^s\d+$/), library: expect.stringMatching(/^elicitjs@\d+\.\d+\.\d+/) });
         expect(result.structuredContent.spec).toBeUndefined();
         expect(result._meta['elicitjs/spec']).toEqual(SHARES);
         expect(result.structuredContent.edits).toEqual(['m0.y.move (writes n)']);
@@ -118,6 +118,12 @@ describe('the readback', () => {
         expect(r.content[0].text).toMatch(/- row 0: n 25 → 40/);
         expect(r.content[0].text).toMatch(/Stage: 1 \(Forecast\)/);
         expect(r.structuredContent).toEqual({ rows: now, changed: 2, unchanged: 0, stage: 1 });
+    });
+
+    it('stores the spec id and the library version with the rows', () => {
+        const r = readback({ start, now: start, specId: 's4', library: 'elicitjs@0.4.0-alpha.0' });
+        expect(r.structuredContent).toMatchObject({ specId: 's4', library: 'elicitjs@0.4.0-alpha.0' });
+        expect(r.content[0].text).not.toMatch(/elicitjs@/);
     });
 
     it('sends all the rows only while they are few', async () => {

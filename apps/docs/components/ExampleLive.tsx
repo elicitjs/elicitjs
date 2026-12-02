@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { Editor } from 'react-live';
 import { Redo2, RotateCcw, Undo2 } from 'lucide-react';
+import { CopyButton } from './CopyButton';
 import { Button } from '@/components/ui/button';
 import { codeTheme } from '../lib/codeTheme';
 import type { CodeMode, ExampleMeta, Prose } from '../lib/types';
@@ -810,6 +811,12 @@ export function ExampleLive({
           <RotateCcw />
           Reset
         </Button>
+        {showCode ? (
+          <CopyButton
+            label={json ? 'Copy JSON' : 'Copy code'}
+            text={() => (json ? json.blocks.map((b) => b.text).join('\n\n') : history.current.stack[history.current.at])}
+          />
+        ) : null}
       </div>
     </div>
   );

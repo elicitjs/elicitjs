@@ -16,7 +16,7 @@ A JSON spec works too: `Elicit(compile(spec))`. A plain HTML page with no bundle
 
 ## Read and write the answer
 
-- `chart.on("change", (rows) => …)` or `onChange` in the spec fires after each committed edit with a copy of the rows. `chart.getData()` reads them at any time. Save these rows: they are the answer.
+- `chart.on("change", (rows) => …)` or `onChange` in the spec fires after each committed edit with a copy of the rows. `chart.getData()` reads them at any time. Save these rows: they are the answer. Store the installed `elicitjs` version beside them, so an answer can be read again after an upgrade.
 - `chart.setData(rows)` seeds or restores rows; `chart.undo()`, `redo()`, `getStage()`, `nextStage()` drive history and stages from your own buttons.
 - Several charts over one dataset stay in step: `elicitjs_docs("dataset")`.
 
@@ -31,3 +31,16 @@ A JSON spec works too: `Elicit(compile(spec))`. A plain HTML page with no bundle
 ## Test before you write the file
 
 `check_spec` takes your spec as JSON or as `code` (`elicitjs_docs("code")`): it lists what to fix, answers it with `steps`, and renders it with `render: "png"`. These tools run the elicitjs version they report; install the same version in the project. `export_html` without `library` writes one self-contained demo page (~650 KB); don't edit inside it.
+
+## Verify
+
+1. `elicitjs` and `d3` are in the project's `package.json`, installed with its package manager.
+2. The chart mounts with no `[elicit]` warning in the console ([warnings.md](warnings.md)).
+3. The rows from `change` or `getData()` are saved where the app keeps its data, and `setData` restores them on reload.
+4. In React or Vue, `chart.destroy()` runs on unmount: mount, unmount and mount again, and only one chart is on the page.
+5. Every gesture still works at phone width and by touch.
+
+## Sources
+
+- https://elicitjs.github.io/start.md: install, mount and read the answer.
+- https://elicitjs.github.io/llms.txt: every docs page.

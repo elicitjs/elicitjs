@@ -43,6 +43,7 @@ npm run check:warnings && npm run verify:browser
 - `npm test` — vitest unit tests in `test/`.
 - `npm run check:exports` — runtime exports ↔ `src/index.d.ts`, both directions; option interfaces ↔ `vocabulary.js`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
 - `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc. Never hand-edit that file.
+- `npm run gen:schema` — regenerates `spec.schema.json` (the JSON spec's JSON Schema) from the vocabulary, the `SPEC_*` tables, the drivers and the `.d.ts` files. `npm run gen:warnings` regenerates `skills/elicit/references/warnings.md` from `WARNINGS` in `src/core/dev.js`. `npm test` fails when either is stale; never hand-edit them.
 - `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
 - `npm run verify:browser` — boots `apps/docs`, drives real Chromium pointer events. If you touched dispatch, marks or edits, add a check here: interaction bugs are invisible to typecheck. A single red route that passed earlier in the same run is dev-server noise; re-run first.
   - The script is a list of `await section('Title', async () => { … })` blocks. A section opens its own route first, so it can run alone; one that continues on the previous section's page is merged into it as a `// -- Title` comment. Helpers more than one section uses sit in the shared block above the first section.
@@ -78,6 +79,8 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
   - `check:exports`, `test/json-*.test.js` and the `?spec=json` pass of `check:warnings` hold this. `npm run verify:browser -- --json` runs the gesture checks on charts built from JSON.
 - **`ui.*` is not grammar.** It is attached to a chart, never written in a spec, and has no JSON form: keep it out of `src/json` and out of `ElicitSpec`. A part reads the chart through `scene` / `hit` / `scale` / `edits` and writes through `control`, `emit` and `set` only.
 - **One name per thing.** No aliases, no deprecated wrappers (the library is unreleased; there is nobody to deprecate for). "Author your own X" is `custom` in every namespace.
+- **Stored specs and answers can be migrated.** Answers are saved with the version that drew them (the MCP card sends `elicitjs@<version>` with the rows). So every renamed or removed keyword, option or channel goes in `CHANGELOG.md` as `old` → `new` in the version that changes it. Never change what a row field means without a line there.
+- **The agent skill ships with the package** (`skills/elicit/`). A change to the public surface updates the skill where it names the old surface, in the same commit as the docs page.
 - **The schema owns a field's data type and domain** (`spec.schema`, `src/core/schema.js`). A channel never carries `domain` or `range`; a channel's `type` is a data type, its `scale` is the scale.
 - **Never branch on `scale.type`.** Read the capability flags `kind`, `temporal`, `invertible`. A new scale type is a case in `core/scales.js` only.
 - **The dataset owns the data; charts and marks never do.** No `data`/`onChange` option on a mark or a chart spec, no per-feature data store. Several charts may share one dataset. Marks, edits and constraints each see one array (`tableOf(feature)`).
@@ -87,7 +90,10 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
 - **An option never names a data column.** `channels` is the only place a mark names a field.
 - **Capabilities are declared, never allowlisted by type** (`cardinality`, `inverts`, `requires`, `inline`, `viewport`, …).
 - **No silent degradation.** If a mark or edit can't do what the spec asked, warn — a chart that still draws hides the bug.
-- **Diagnostics go through `warn(key, message)` in `core/dev.js`**: `[elicit]` prefix, dedup by key, on by default, off via `setWarnings(false)` or `process.env.NODE_ENV` (keep that literal spelling — bundlers replace it). Never gate on `import.meta.env.DEV` or call `console.warn` directly.
+- **Diagnostics go through `warn(code, key, message, { path | at, hint })` in `core/dev.js`**: printed as `[elicit] <code>: <message>`, dedup by key, on by default, off via `setWarnings(false)` or `process.env.NODE_ENV` (keep that literal spelling — bundlers replace it). Never gate on `import.meta.env.DEV` or call `console.warn` directly.
+  - `code` is one of `WARNINGS` (`core/dev.js`), mirrored by `WarningCode` in `index.d.ts`, the docs' `/warnings` table and the skill's `warnings.md`; `test/warnings.test.js` holds all four together. Reuse a code; a new one is a public name.
+  - `path` is a spec path from the root (`joinPath(feature.specPath, 'table')`; the engine stamps `specPath` on marks). `at` is relative to the current `warnScope`, which `compile` sets around each factory call and the render pass around each mark's and guide's `build`, so a factory passes `{ at: key }`.
+  - `onWarning(listener)` hands hosts the record `{ code, message, path, hint, key }`.
 - **Every feature kind carries `type`** — the keyword that built it (`'bar'`, `'line.draw'`, `'clamp'`, `'rule'`).
 - **New option = three edits:** the list in `src/vocabulary.js`, the interface in `types.d.ts`, and the factory body. `check:exports` and `test/allow-lists.test.js` hold them together.
 

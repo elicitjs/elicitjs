@@ -149,6 +149,18 @@ For a plain HTML page, use an import map:
 </script>
 ```
 
+## Coding agents
+
+The package carries an agent skill, `skills/elicit/SKILL.md`: how to write a spec, ask well, design a new technique and build Elicit.js into an app. An agent working in your project reads the copy in `node_modules/elicitjs`, which matches the version you installed. To install it into an agent's own skills folder instead:
+
+```bash
+npx skills add elicitjs/elicitjs --skill elicit
+```
+
+To tell every agent in a project to read it, `npx -y elicitjs-mcp setup` adds a short block to the project's `AGENTS.md`.
+
+[`elicitjs-mcp`](https://www.npmjs.com/package/elicitjs-mcp) is an MCP server that serves the same skill and lets an assistant show a card in a chat and read the answer. The docs are also at [elicitjs.github.io/llms.txt](https://elicitjs.github.io/llms.txt).
+
 ## Links
 
 | | |

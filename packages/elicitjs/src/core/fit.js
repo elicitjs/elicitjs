@@ -221,7 +221,7 @@ export function fitChannelsOf(channels, fit) {
         }
         if (!found) {
             warn(
-                `fit:axis:${axis}`,
+                'ignored-option', `fit:axis:${axis}`,
                 `\`fit\` asked to fit the ${axis} axis, but the container mark binds no ` +
                 `${FITS_AXIS[axis].join('/')} channel to a field. A fitted size is written to a ` +
                 `column so the drawing, links and getData() agree — bind one (e.g. ` +
@@ -411,7 +411,7 @@ export function settleLayout({
             }
             if (stuck != null && !free && running) {
                 warn(
-                    `layout:${running}:position:${table}`,
+                    'scale-mismatch', `layout:${running}:position:${table}`,
                     `layout.${running}() moves rows of "${table}" by pixels, but the mark's ${axis} position is the column ` +
                     `"${stuck}" on a scale that cannot take a pixel move (a category scale, or one with no way back to data). ` +
                     `A row there stays put or jumps a whole category. Bind ${axis} to a quantitative field for this layout.`
@@ -546,7 +546,7 @@ export function settleLayout({
             if (unplaced.size) {
                 if (!xs || !ys) {
                     warn(
-                        `layout:${l.type}:position`,
+                        'scale-mismatch', `layout:${l.type}:position`,
                         `layout.${l.type}(): the node mark's x and y are not columns with an invertible scale, ` +
                         `so rows with no position can't be placed. Bind x and y to fields.`
                     );
@@ -563,7 +563,7 @@ export function settleLayout({
             const unsized = work.map((_, i) => i).filter((i) => takesPart(i) && !extentOf(i));
             if (unsized.length) {
                 warn(
-                    `layout:${l.type}:unsized`,
+                    'seed-rows', `layout:${l.type}:unsized`,
                     `layout.${l.type}(): ${unsized.length} node${unsized.length > 1 ? 's have' : ' has'} no box to place ` +
                     `(row${unsized.length > 1 ? 's' : ''} ${unsized.slice(0, 5).join(', ')}${unsized.length > 5 ? ', …' : ''}), ` +
                     'so the layout leaves them out. A schema `default` fills a column only for rows made later: give the seed rows their sizes.'
@@ -792,7 +792,7 @@ export function settleLayout({
                 continue;
             }
             warn(
-                `fit:${io.field}:default`,
+                'schema-incomplete', `fit:${io.field}:default`,
                 `column "${io.field}" is fitted but declares no \`default\`, so a ` +
                 'container that loses its last child has no size to return to; it shrinks to its ' +
                 `padding. Declare one in the schema: ${io.field}: { type: "quantitative", default: … }.`
@@ -924,7 +924,7 @@ export function settleLayout({
                 });
             } catch (err) {
                 warn(
-                    `layout:custom:throw:${table}`,
+                    'function-threw', `layout:custom:throw:${table}`,
                     `layout.custom(): the layout function threw (${err instanceof Error ? err.message : String(err)}), ` +
                     `so its pass over "${table}" is skipped and the rows stay as they were.`
                 );

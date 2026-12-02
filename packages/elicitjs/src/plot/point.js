@@ -18,8 +18,8 @@ export function point(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'point', allow: MARK_OPTIONS.point });
     const { channels = {}, shape = 'circle' } = opts;
     if (!SHAPES.includes(shape)) {
-        warn(`point:shape:${shape}`, `point({ shape: ${JSON.stringify(shape)} }) is not one of ` +
-            `${SHAPES.join(', ')}; drawing a circle. For other shapes use plot.shape() or a \`symbol\` channel.`);
+        warn('invalid-value', `point:shape:${shape}`, `point({ shape: ${JSON.stringify(shape)} }) is not one of ` +
+            `${SHAPES.join(', ')}; drawing a circle. For other shapes use plot.shape() or a \`symbol\` channel.`, { at: 'shape' });
     }
 
     return {
@@ -75,7 +75,7 @@ export function point(options = {}) {
                 const glyph = resolveSymbol(scales, channels, d, i, currentData);
                 if (glyph !== undefined && /^\s*[Mm]/.test(glyph)) {
                     warn(
-                        'point:symbol:path',
+                        'degraded-drawing', 'point:symbol:path',
                         'point(): a `symbol` resolved to an SVG path, which this mark draws as TEXT. ' +
                         'Use plot.shape() for path symbols.'
                     );

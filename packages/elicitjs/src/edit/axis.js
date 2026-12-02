@@ -144,7 +144,7 @@ export function scale(options = {}) {
  */
 function dropPick(rest, type, pick, why, note = '') {
     if (rest.pick == null || rest.pick === pick) return;
-    warn(`${type}:pick`, `edit.${type}() ${why} so { pick: "${rest.pick}" } is ignored${note}.`);
+    warn('ignored-option', `${type}:pick`, `edit.${type}() ${why} so { pick: "${rest.pick}" } is ignored${note}.`, { at: 'pick' });
     delete rest.pick;
 }
 

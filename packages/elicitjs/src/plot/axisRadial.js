@@ -48,7 +48,7 @@ export function axisRadial(options = {}) {
     // The element-wide edit options do nothing here: it draws a scale and writes nothing.
     for (const key of ['edit', 'edits', 'field', 'table']) {
         if (options[key] !== undefined) {
-            warn(`opt:axisRadial:${key}`, `axisRadial({ ${key}: … }): a radial axis takes no edits, so \`${key}\` is ignored. Put the edit on the mark it keys (a needle, an arc).`);
+            warn('ignored-option', `opt:axisRadial:${key}`, `axisRadial({ ${key}: … }): a radial axis takes no edits, so \`${key}\` is ignored. Put the edit on the mark it keys (a needle, an arc).`, { at: key });
         }
     }
     const {
@@ -105,7 +105,7 @@ export function axisRadial(options = {}) {
             // A radius axis: concentric rings at the scale's ticks, labelled up the vertical.
             if (channel === 'radius') {
                 if (outerRadiusOpt != null) {
-                    warn('axisRadial:outerRadius:ignored', 'axisRadial({ channel: "radius" }) draws rings at the radius scale\'s own extent; its `outerRadius` option is ignored.');
+                    warn('ignored-option', 'axisRadial:outerRadius:ignored', 'axisRadial({ channel: "radius" }) draws rings at the radius scale\'s own extent; its `outerRadius` option is ignored.', { at: 'outerRadius' });
                 }
                 const bg = { background: true, pointerEvents: 'none' };
                 const { values, format } = tickData(scale, { ticks, tickValues, tickFormat });

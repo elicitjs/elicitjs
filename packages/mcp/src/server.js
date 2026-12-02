@@ -139,14 +139,17 @@ Write it as a JSON spec, following the skill above. Run check_spec until it has 
             return {
                 messages: [
                     { role: 'user', content: { type: 'resource', resource: { uri: SKILL_URI, mimeType: 'text/markdown', text: body } } },
-                    { role: 'user', content: { type: 'resource', resource: { uri: 'skill://elicitjs/elicit/references/design.md', mimeType: 'text/markdown', text: references.design } } },
+                    ...['principles', 'design', 'glyphs'].map((name) => ({
+                        role: 'user',
+                        content: { type: 'resource', resource: { uri: `skill://elicitjs/elicit/references/${name}.md`, mimeType: 'text/markdown', text: references[name] } },
+                    })),
                     {
                         role: 'user',
                         content: {
                             type: 'text',
                             text: `Design a new ElicitJS technique to ask me this: ${goal}
 
-Follow the design steps above. Say in two or three sentences which fields you ask, the gesture for each and the metaphor, then ${build ? 'build it as a spec (JSON, or code where it needs JavaScript; see elicitjs_docs "build"), review it with check_spec (steps and a png render), and give me the spec and the shape of the rows an answer produces.' : `build it as a JSON spec${chat ? '' : ', review it with check_spec (steps and a png render)'} and ask me with ask_with_visual.`}`,
+Follow the design principles and steps above. Say in two or three sentences which fields you ask, the gesture for each and the metaphor, then ${build ? 'build it as a spec (JSON, or code where it needs JavaScript; see elicitjs_docs "build"), review it with check_spec (steps and a png render), and give me the spec and the shape of the rows an answer produces.' : `build it as a JSON spec${chat ? '' : ', review it with check_spec (steps and a png render)'} and ask me with ask_with_visual.`}`,
                         },
                     },
                 ],

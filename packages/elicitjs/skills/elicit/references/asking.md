@@ -8,7 +8,7 @@ A card asks one question, in the person's words, and the answer is what they mov
 |---|---|
 | one number: how likely, how much | `slider`, `thermometer`, or a `needle` gauge |
 | a best guess and how sure | `interval`; a 2-D guess, `ellipse` |
-| how likely each outcome is | `probabilityTokens` or `histogram` |
+| how likely each outcome is | `probabilityTokens` or `histogram`: outcomes, not error bars |
 | shares of a whole | `allocation`; for up to five parts, an `arc` pie split with `stack.edge` |
 | an order | `ranking` |
 | agreement | `likert` for one statement, `matrix` for several |
@@ -43,9 +43,14 @@ A seed anchors the answer: people move little from where a value starts.
 - When they answer in words instead, take the words.
 - To change the card, send its `specId` with a patch that carries their rows in, so their work stays.
 
-## Checklist
+## Verify
 
 1. One question, with `title` and `caption`.
 2. The technique fits the answer's shape.
 3. Labels, units and domains are the person's.
 4. Seeds are neutral or said to be yours, and meet the card's rules.
+
+## Sources
+
+- [principles.md](principles.md): what research on reading charts says about answering them.
+- https://elicitjs.github.io/widgets.md lists every widget and its options.

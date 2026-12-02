@@ -16,6 +16,7 @@ import { layoutIO } from '../fit.js';
 import { createMotion, easeRows } from '../motion.js';
 import { createNodeMotion } from './carry.js';
 import { fieldsOf } from '../schema.js';
+import { warnScope } from '../dev.js';
 import { cursorFor, planeCursorFor } from '../../edit/cursor.js';
 import {
     markLabel,
@@ -395,10 +396,10 @@ export function createRender(chart, deps) {
             // Row handles are dropped on locked rows and when no edit is active.
             // Dropped before featureNodes is written, so picking never sees them.
             const hasLiveEdit = activeEdits(feature).length > 0;
-            const nodes = feature.build(currentData, chart.scales, chart.innerWidth, chart.innerHeight, {
+            const nodes = warnScope(feature.specPath, () => feature.build(currentData, chart.scales, chart.innerWidth, chart.innerHeight, {
                 tables: drawn, schema: schemaSpec, table: feature.table,
                 nodeBox: nodeBoxRule(), nodePorts: nodePortsRule,
-            }).filter((/** @type {any} */ node) => !(node && node.rowHandle && (!hasLiveEdit
+            })).filter((/** @type {any} */ node) => !(node && node.rowHandle && (!hasLiveEdit
                 || (isLocked && isNodeLocked(node, feature, currentData, isLocked)))));
             featureNodes[feature.id] = nodes;
 
@@ -610,9 +611,10 @@ export function createRender(chart, deps) {
         let floor = scene.children.findIndex((/** @type {any} */ n) => !n.panel);
         if (floor < 0) floor = scene.children.length;
         allGuides.forEach(guide => {
-            const nodes = guide.build(
+            const at = (spec.guides || []).indexOf(guide);
+            const nodes = warnScope(at < 0 ? undefined : `guides[${at}]`, () => guide.build(
                 guideCtx.data, chart.scales, chart.innerWidth, chart.innerHeight, guideCtx,
-            ) || [];
+            )) || [];
             nodes.forEach((/** @type {any} */ node) => {
                 node.guide = true;
                 if (node.background) scene.children.splice(floor++, 0, node);

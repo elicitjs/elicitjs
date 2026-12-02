@@ -132,7 +132,7 @@ function frameDomain(spec, localRange, schema) {
     if (Array.isArray(domain) && domain.length && isDiscreteField(spec, schema)) return domain.slice();
     if (Array.isArray(domain) && domain.length) return [domain[0], domain[domain.length - 1]];
     warn(
-        `frame:domain:${spec.field}`,
+        'schema-incomplete', `frame:domain:${spec.field}`,
         `field "${spec.field}" is encoded in a composite's local frame, but the schema ` +
         `declares no domain for it — a frame maps the field's DOMAIN onto the glyph's local ` +
         `box, so without one it falls back to [0, 1]. Declare it: ` +
@@ -299,7 +299,7 @@ export function composite(options = {}) {
 
         if (framed.length && part.supportsSeries) {
             warn(
-                `composite:series:${name}:${i}`,
+                'degraded-drawing', `composite:series:${name}:${i}`,
                 `composite "${name}" contains a series mark (${part.type || 'a line-family mark'}) ` +
                 `with local (frame) channels. A frame is per ROW, so the mark is built one row at a ` +
                 `time and cannot group rows into a series. Position it on the global scales, or ` +

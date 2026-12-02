@@ -30,8 +30,8 @@ function contain(options = {}) {
     let resolvedFit = fit;
     if (!VALID_FIT.includes(/** @type {any} */ (fit))) {
         warn(
-            'layout:hierarchy.contain:fit',
-            `layout.hierarchy.contain({ fit: ${JSON.stringify(fit)} }): use true, false, "x" or "y". Ignoring.`
+            'invalid-value', 'layout:hierarchy.contain:fit',
+            `layout.hierarchy.contain({ fit: ${JSON.stringify(fit)} }): use true, false, "x" or "y". Ignoring.`, { at: 'fit' }
         );
         resolvedFit = false;
     }
@@ -58,8 +58,8 @@ function scopedOptions(type, options) {
     const checked = layoutOptions(type, options);
     if (checked && /** @type {any} */ (checked).table != null) {
         warn(
-            `layout:${type}:table`,
-            `layout.${type}({ table }): this layout works on the ${type.split('.')[0]}'s nodes table, so \`table\` is ignored.`
+            'ignored-option', `layout:${type}:table`,
+            `layout.${type}({ table }): this layout works on the ${type.split('.')[0]}'s nodes table, so \`table\` is ignored.`, { at: 'table' }
         );
     }
     return checked;
@@ -74,8 +74,8 @@ function oneOf(type, key, value, allowed) {
     if (value === undefined) return allowed[0];
     if (allowed.includes(value)) return value;
     warn(
-        `layout:${type}:${key}`,
-        `layout.${type}({ ${key}: ${JSON.stringify(value)} }): use ${allowed.map((v) => `"${v}"`).join(', ')}. Using "${allowed[0]}".`
+        'invalid-value', `layout:${type}:${key}`,
+        `layout.${type}({ ${key}: ${JSON.stringify(value)} }): use ${allowed.map((v) => `"${v}"`).join(', ')}. Using "${allowed[0]}".`, { at: key }
     );
     return allowed[0];
 }
@@ -246,8 +246,8 @@ export function pack(options = {}) {
     let keep = checked.keep;
     if (keep !== undefined && !KEEPS.includes(keep)) {
         warn(
-            'layout:pack:keep',
-            `layout.pack({ keep: ${JSON.stringify(keep)} }): use one of ${KEEPS.map((k) => `"${k}"`).join(', ')}. Packing by "distance".`
+            'invalid-value', 'layout:pack:keep',
+            `layout.pack({ keep: ${JSON.stringify(keep)} }): use one of ${KEEPS.map((k) => `"${k}"`).join(', ')}. Packing by "distance".`, { at: 'keep' }
         );
         keep = 'distance';
     }

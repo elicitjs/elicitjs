@@ -376,10 +376,67 @@
     overflow-y: auto;
     max-height: 460px;
   }
-  /* Prose fences sit as direct children of <Section>. */
+  /* Prose fences sit as direct children of <Section>, in a copyable wrapper. */
   section > pre.code,
-  .docs-content > pre.code {
+  .docs-content > pre.code,
+  section > .copyable,
+  .docs-content > .copyable {
     margin: 0.75rem 0 1rem;
+  }
+
+  /* A code panel with a copy button in its top corner. The button shows on
+     hover or focus, and always on a touch screen. */
+  .copyable {
+    position: relative;
+    min-width: 0;
+  }
+  .copyable > pre {
+    padding-right: 2.6rem;
+  }
+  .copy-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    height: 1.75rem;
+    min-width: 1.75rem;
+    justify-content: center;
+    padding: 0 0.4rem;
+    border-radius: calc(var(--radius) - 2px);
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+    background: transparent;
+    cursor: pointer;
+  }
+  .copy-button svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .copy-button:hover {
+    color: var(--foreground);
+    background: color-mix(in oklab, var(--code-foreground) 8%, transparent);
+  }
+  .copy-button.has-label {
+    padding: 0 0.6rem;
+  }
+  .copy-float {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    color: var(--code-muted);
+    background: var(--code);
+    border: 1px solid var(--code-border);
+    opacity: 0;
+    transition: opacity 120ms ease;
+  }
+  .copyable:hover .copy-float,
+  .copy-float:focus-visible,
+  .copy-float[aria-label="Copied"] {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .copy-float {
+      opacity: 0.85;
+    }
   }
   .code code {
     font-family: inherit;
@@ -1642,5 +1699,181 @@
   }
   @media (max-width: 520px) {
     .lx-row { grid-template-columns: 1fr; gap: 0.25rem; }
+  }
+}
+
+/* ---- Coding agents page: the setup prompt, example chats and tool cards ---- */
+@layer components {
+  .setup-prompt .copy-float {
+    opacity: 1;
+    color: var(--primary);
+  }
+  .setup-prompt pre.code {
+    white-space: pre-wrap;
+    padding-right: 8.5rem;
+  }
+
+  .agent-chat {
+    margin: 0.75rem 0 1.75rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--card);
+    overflow: hidden;
+  }
+  .agent-chat-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+  }
+  .agent-chat-dots {
+    display: inline-flex;
+    gap: 0.35rem;
+  }
+  .agent-chat-dots i {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: #ee6a5f;
+  }
+  .agent-chat-dots i:nth-child(2) { background: #f5bd4f; }
+  .agent-chat-dots i:nth-child(3) { background: #61c454; }
+  .agent-chat-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1rem;
+    background: color-mix(in oklab, var(--muted) 55%, var(--card));
+  }
+  .agent-msg {
+    margin: 0;
+  }
+  .agent-msg-person {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: 0.6rem 0.85rem;
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--accent);
+    color: var(--foreground);
+  }
+  .agent-msg-agent {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  .agent-avatar {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 0.65rem;
+    font-weight: 600;
+  }
+  .agent-reply {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .agent-reply > p {
+    margin: 0.15rem 0 0;
+  }
+  .agent-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    overflow: hidden;
+  }
+  .agent-card-chart {
+    padding: 0.75rem 0.5rem 0.25rem;
+  }
+  .agent-card-chart > div {
+    width: 100%;
+    margin: 0 auto;
+  }
+  .agent-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding: 0.55rem 0.75rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem;
+  }
+  .agent-reads {
+    flex: 1 1 14rem;
+    min-width: 0;
+    color: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+  }
+  .agent-reads b {
+    font-family: var(--font-sans, inherit);
+    font-weight: 600;
+    color: var(--foreground);
+    margin-right: 0.35rem;
+  }
+  .agent-card-actions {
+    display: inline-flex;
+    gap: 0.4rem;
+    margin-left: auto;
+  }
+  .agent-button {
+    height: 1.85rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--card);
+    color: var(--foreground);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .agent-button:hover {
+    background: var(--muted);
+  }
+  .agent-submit {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .agent-submit:hover {
+    background: color-mix(in oklab, var(--primary) 85%, black);
+  }
+
+  .tool-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 0.75rem;
+    margin: 0.75rem 0 1rem;
+  }
+  .tool-group {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .tool-group h3 {
+    margin: 0 0 0.3rem;
+    font-size: 0.95rem;
+  }
+  .tool-group p {
+    margin: 0 0 0.6rem;
+    font-size: 0.85rem;
+    color: var(--muted-foreground);
+  }
+  .tool-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
   }
 }

@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { LIB_DIR } from './config.js';
 import { createScope } from './scope.js';
+import { warningLine } from './report.js';
 
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 
@@ -405,10 +406,9 @@ async function runOnce(input, opts, during, asJson) {
     asyncErrors.length = 0;
 
     const origWarn = console.warn, origError = console.error, origLog = console.log, origInfo = console.info;
-    const onWarn = (...a) => {
-        const s = a.map(formatArg).join(' ');
-        (s.includes('[elicit]') ? warnings : logs).push(s);
-    };
+    // The library's warnings arrive as records; anything else on console.warn is a log.
+    const offWarning = E.onWarning((w) => { warnings.push(warningLine(w)); return false; });
+    const onWarn = (...a) => { logs.push(a.map(formatArg).join(' ')); };
     console.warn = onWarn;
     console.error = (...a) => logs.push('error: ' + a.map(formatArg).join(' '));
     console.log = console.info = (...a) => logs.push(a.map(formatArg).join(' '));
@@ -560,6 +560,7 @@ async function runOnce(input, opts, during, asJson) {
         }
         if (rec) rec.stop();
         console.warn = origWarn; console.error = origError; console.log = origLog; console.info = origInfo;
+        offWarning();
     }
     return {
         ok: errors.length === 0,

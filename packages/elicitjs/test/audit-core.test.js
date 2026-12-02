@@ -117,7 +117,7 @@ describe('spec.lock', () => {
         });
         const hits = seen.filter((m) => m.includes('spec.lock'));
         expect(hits.length).toBe(1);
-        expect(hits[0].startsWith('[elicit] spec.lock')).toBe(true);
+        expect(hits[0].startsWith('[elicit] invalid-value: spec.lock')).toBe(true);
     });
 
     it('stays quiet with warnings off', () => {

@@ -20,8 +20,8 @@ export function image(options = {}) {
     const opts = normalizeMarkOptions(options, { mark: 'image', allow: MARK_OPTIONS.image });
     const { channels = {} } = opts;
     if (!channels.src) {
-        warn('image:nosrc', 'plot.image() has no `src` channel, so it draws nothing. ' +
-            'Pass a URL: src: "photo.png", or a column of URLs: channels: { src: { field: "…" } }.');
+        warn('missing-option', 'image:nosrc', 'plot.image() has no `src` channel, so it draws nothing. ' +
+            'Pass a URL: src: "photo.png", or a column of URLs: channels: { src: { field: "…" } }.', { at: 'channels.src' });
     }
 
     /** @param {import('../types').ScaleMap} scales */
