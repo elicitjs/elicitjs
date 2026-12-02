@@ -31,7 +31,7 @@ export function shape(options = {}) {
         const unit = unitShape(spec == null ? 'circle' : String(spec));
         if (unit) return unit;
         warn(
-            `shape:symbol:unparsed:${String(spec).slice(0, 24)}`,
+            'invalid-value', `shape:symbol:unparsed:${String(spec).slice(0, 24)}`,
             `shape(): "${String(spec).slice(0, 40)}" is not a shape name (${DEFAULT_SHAPES.join(', ')}) ` +
             `or an SVG path this mark can read; drawing a circle instead.`
         );

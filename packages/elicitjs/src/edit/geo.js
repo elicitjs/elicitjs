@@ -22,9 +22,9 @@ export function move(options = {}) {
     // Longitude and latitude place as a pair, so there is no offset along one to keep.
     if (options.mode === 'relative') {
         warn(
-            'geo.move:relative',
+            'ignored-option', 'geo.move:relative',
             'edit.geo.move({ mode: "relative" }) is not a mode a map position has: longitude and ' +
-            'latitude go through the projection together, so the row follows the pointer. Ignoring mode.'
+            'latitude go through the projection together, so the row follows the pointer. Ignoring mode.', { at: 'mode' }
         );
         options = { ...options, mode: 'absolute' };
     }
@@ -126,7 +126,7 @@ export function createRect(options = {}) {
             for (const ch of ctx.channels) by[ch.name] = ch;
             if (BOX.some((name) => !by[name])) {
                 warn(
-                    'geo.createRect:channels',
+                    'edit-never-fires', 'geo.createRect:channels',
                     'edit.geo.createRect needs west, east, south and north channels bound to fields on its ' +
                     'geoRect; one is missing, so no box is added.'
                 );

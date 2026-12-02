@@ -25,14 +25,14 @@ export function findEdit(chart, part, want) {
         const named = all.find((e) => e.name === want.name);
         if (!named) {
             const names = all.map((e) => e.name).filter(Boolean);
-            warn(`ui:edit:none:${want.name}`, `ui.${part}: no edit is named "${want.name}", so nothing drives this action. Named edits: ${names.length ? names.map((n) => `"${n}"`).join(', ') : 'none'}.`);
+            warn('unknown-name', `ui:edit:none:${want.name}`, `ui.${part}: no edit is named "${want.name}", so nothing drives this action. Named edits: ${names.length ? names.map((n) => `"${n}"`).join(', ') : 'none'}.`);
         }
         return named || null;
     }
     const found = want.where ? all.find(want.where) : null;
     if (!found) return null;
     if (found.name == null) {
-        warn(`ui:edit:unnamed:${found.type}:${found.mark}`, `ui.${part}: the ${found.type} edit on mark "${found.mark}" has no name, so the UI can't drive it. Name it in the spec, e.g. { name: "${found.type.split('.').pop()}" }.`);
+        warn('missing-option', `ui:edit:unnamed:${found.type}:${found.mark}`, `ui.${part}: the ${found.type} edit on mark "${found.mark}" has no name, so the UI can't drive it. Name it in the spec, e.g. { name: "${found.type.split('.').pop()}" }.`);
         return null;
     }
     return found;
@@ -64,7 +64,7 @@ export function valueOf(chart, part, where) {
     const { mark, channel } = where;
     const scale = chart.scale(channel, mark != null ? { mark } : {});
     if (!scale || scale.field == null) {
-        warn(`ui:channel:${mark || ''}:${channel}`, `ui.${part}: ${mark != null ? `mark "${mark}"` : 'no mark'} binds no field on its "${channel}" channel, so there is no value to write.`);
+        warn('edit-never-fires', `ui:channel:${mark || ''}:${channel}`, `ui.${part}: ${mark != null ? `mark "${mark}"` : 'no mark'} binds no field on its "${channel}" channel, so there is no value to write.`);
         return null;
     }
     const field = scale.field;

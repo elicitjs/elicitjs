@@ -65,7 +65,7 @@ function linkFieldsOf(ctx, channels) {
 /** @param {string} edit */
 function warnRefs(edit) {
     warn(
-        `${edit}:refs`,
+        'schema-incomplete', `${edit}:refs`,
         `edit.network.${edit}() cannot find the link table's endpoint columns. Declare them ` +
         'as references (source: { type: "ref" }, target: { type: "ref" }), or name them on the ' +
         'link mark: channels: { source: { field: … }, target: { field: … } }.'
@@ -377,7 +377,7 @@ export function reverse(options = {}) {
             // Undirected: swapping has no visible effect, so warn instead.
             if (isDirected(/** @type {any} */ (ctx).schemaSpec) === false) {
                 warn(
-                    'reverse:undirected',
+                    'edit-never-fires', 'reverse:undirected',
                     'edit.network.reverse() is on a links table declared directed: false, ' +
                     'where source and target name the same relationship either way round — ' +
                     'so swapping them has no visible effect. Declare directed: true, or drop ' +

@@ -17,10 +17,10 @@ export function follow(options = {}) {
     const followers = Array.isArray(field) ? field : (field != null ? [field] : []);
     if (!lead || !followers.length) {
         warn(
-            'follow:fields',
+            'missing-option', 'follow:fields',
             "follow() needs the columns that follow and the column they follow — " +
             "follow({ field: ['lo', 'hi'], lead: 'mean' }). Without them the constraint " +
-            'accepts every edit unchanged.'
+            'accepts every edit unchanged.', { at: 'field' }
         );
         return defineConstraint(() => undefined, { type: 'follow', options: { lead }, field: followers, table });
     }

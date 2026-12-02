@@ -170,7 +170,7 @@ function normalizeTable(name, entry) {
     const facts = linkFactsOf(entry);
     if (Object.keys(facts).length) {
         warn(
-            `schema:${name}:fact-as-column`,
+            'invalid-value', `schema:${name}:fact-as-column`,
             `table "${name}" states ${Object.keys(facts).map((k) => `\`${k}\``).join(', ')} beside its ` +
             `columns. Read as the table's fact; the long form keeps the two apart: ` +
             `${name}: { ${Object.entries(facts).map(([k, v]) => `${k}: ${v}`).join(', ')}, fields: { … } }.`
@@ -294,7 +294,7 @@ export function normalizeSchema(schema) {
         for (const fact of LINK_FACTS) {
             if (/** @type {any} */ (table)[fact] === undefined) continue;
             warn(
-                `schema:${fact}:${name}`,
+                'ignored-option', `schema:${fact}:${name}`,
                 `table "${name}" declares \`${fact}\`, but that describes the pairs of ` +
                 `\`ref\` columns in a links table, and this table fills the "${table.role}" role. ` +
                 `Move it to the table filling the "links" role, or drop it.`
@@ -500,11 +500,11 @@ export function normalizeData(data, spec) {
     for (const [name, rows] of Object.entries(data)) {
         if (!tables[name]) {
             warn(
-                `data:table:${name}`,
+                'undeclared-data', `data:table:${name}`,
                 `data has a table "${name}" that the schema does not declare. The schema is ` +
                 `the contract of the elicited dataset, so every table belongs in it; these ` +
                 `rows are ignored. Declared tables: ` +
-                `${Object.keys(spec.tables).map((n) => `"${n}"`).join(', ')}.`
+                `${Object.keys(spec.tables).map((n) => `"${n}"`).join(', ')}.`, { path: `data.${name}` }
             );
             continue;
         }
@@ -800,11 +800,11 @@ export function validateDataset(schema, data, label = 'data') {
 
     if (!fields.length) {
         warn(
-            'schema:missing',
+            'no-schema', 'schema:missing',
             `${label} was given but the spec declares no schema. The schema is the contract ` +
             `of the elicited dataset — it owns each field's measurement type and domain, and ` +
             `is what a created row is minted from. Inferring both from the data for now; ` +
-            `declare it:\n${schemaSource(inferSchema(data))}`
+            `declare it:\n${schemaSource(inferSchema(data))}`, { path: 'schema' }
         );
         return;
     }
@@ -812,7 +812,7 @@ export function validateDataset(schema, data, label = 'data') {
     for (const col of columnsOf(data)) {
         if (declared[col]) continue;
         warn(
-            `schema:extra:${col}`,
+            'undeclared-data', `schema:extra:${col}`,
             `${label} has a column "${col}" that the schema does not declare. The schema is ` +
             `the contract of the elicited dataset, so every column belongs in it — an ` +
             `undeclared one gets no domain, no type and no creation default, so a row made ` +
@@ -828,7 +828,7 @@ export function validateDataset(schema, data, label = 'data') {
         if (!spec.type) {
             if (spec.domain) {
                 warn(
-                    `schema:notype:${field}`,
+                    'schema-incomplete', `schema:notype:${field}`,
                     `schema.${field} declares a domain but no \`type\`. A field's measurement ` +
                     `type is required — without it the type is inferred from the data and can ` +
                     `disagree with the domain you declared. Add ` +
@@ -841,7 +841,7 @@ export function validateDataset(schema, data, label = 'data') {
         const bad = values.find((v) => contradictsType(v, spec.type));
         if (bad !== undefined) {
             warn(
-                `schema:type:${field}`,
+                'type-mismatch', `schema:type:${field}`,
                 `${label} has a value in "${field}" (${JSON.stringify(bad)}) that contradicts its ` +
                 `declared type "${spec.type}". The schema owns the data type; either fix the ` +
                 `value or declare the type the data actually has.`
@@ -855,7 +855,7 @@ export function validateDataset(schema, data, label = 'data') {
         const out = values.find((v) => outsideDomain(v, spec.type, domain));
         if (out !== undefined) {
             warn(
-                `schema:domain:${field}`,
+                'out-of-domain', `schema:domain:${field}`,
                 `${label} has a value in "${field}" (${JSON.stringify(out)}) outside its declared ` +
                 `domain ${JSON.stringify(spec.domain)}. The domain is what the axis spans, so ` +
                 `that row draws clipped or off-plot. Widen the domain or fix the data.`
@@ -897,7 +897,7 @@ function validateTree(spec, tables, label) {
     if (!name) return;
     if (!nestingOf(spec)) {
         warn(
-            `schema:nesting:${name}`,
+            'schema-incomplete', `schema:nesting:${name}`,
             `table "${name}" fills the "nesting" role, which needs two \`ref\` columns (the ` +
             `contained node, then its container) and a \`key: true\` column on the nodes ` +
             `table for them to name. Nothing can be nested until then.`
@@ -911,7 +911,7 @@ function validateTree(spec, tables, label) {
     };
     for (const p of treeProblems(spec, tables)) {
         warn(
-            `schema:tree:${name}:${p.kind}`,
+            'seed-rows', `schema:tree:${name}:${p.kind}`,
             `${label}.${name} nests ${JSON.stringify(p.child)} in ${JSON.stringify(p.parent)}, ` +
             `but ${JSON.stringify(p.child)} ${WHY[p.kind]}. The row is ignored.`
         );
@@ -939,7 +939,7 @@ function validatePairs(spec, tables, name, label) {
         const b = row[target];
         if (table.selfLoops === false && a != null && a === b) {
             warn(
-                `schema:selfLoops:${name}`,
+                'seed-rows', `schema:selfLoops:${name}`,
                 `${label} has a link from ${JSON.stringify(a)} to itself, but the "${name}" table ` +
                 `declares selfLoops: false. Remove the row, or declare selfLoops: true.`
             );
@@ -949,7 +949,7 @@ function validatePairs(spec, tables, name, label) {
             const key = JSON.stringify(ordered);
             if (seen.has(key)) {
                 warn(
-                    `schema:multi:${name}`,
+                    'seed-rows', `schema:multi:${name}`,
                     `${label} links ${JSON.stringify(a)} and ${JSON.stringify(b)} more than once, ` +
                     `but the "${name}" table declares multi: false. Remove the duplicate, or ` +
                     `declare multi: true.`
@@ -979,7 +979,7 @@ function validateRefs(spec, tables, name, label) {
         const target = refTargetOf(spec, fieldSpec);
         if (!target) {
             warn(
-                `schema:ref:${name}:${field}`,
+                'schema-incomplete', `schema:ref:${name}:${field}`,
                 `schema.${name}.${field} is a \`ref\` but its target cannot be resolved` +
                 `${fieldSpec.to ? ` (to: ${JSON.stringify(fieldSpec.to)})` : ''}. A ref points at ` +
                 `a table's \`key: true\` column — declare one, or name the column with ` +
@@ -991,7 +991,7 @@ function validateRefs(spec, tables, name, label) {
         const bad = valuesOf(rows, field).find((v) => !known.has(v));
         if (bad !== undefined) {
             warn(
-                `schema:dangling:${name}:${field}`,
+                'seed-rows', `schema:dangling:${name}:${field}`,
                 `${label} has a value in "${field}" (${JSON.stringify(bad)}) that names no row of ` +
                 `"${target.table}" (its ${JSON.stringify(target.field)}). A \`ref\` must name an ` +
                 `existing identity — a link to a node that isn't there connects nothing, and ` +

@@ -41,11 +41,11 @@ export function layoutOptions(type, options) {
         if (allow.includes(key)) continue;
         const fix = MISTAKEN_LAYOUT_OPTIONS[key];
         warn(
-            `layoutopt:${type}:${key}`,
+            'unknown-option', `layoutopt:${type}:${key}`,
             fix
                 ? `layout.${type}({ ${key}: … }): ${fix}`
                 : `layout.${type}({ ${key}: … }) is not an option this layout reads, so it is ignored. ` +
-                  `layout.${type} options are: ${allow.slice().sort().join(', ')}.`,
+                  `layout.${type} options are: ${allow.slice().sort().join(', ')}.`, { at: key, hint: fix },
         );
     }
     return options;
@@ -62,9 +62,9 @@ export function scopeOption(type, scope) {
     if (scope === undefined || typeof scope === 'function') return scope;
     if (typeof scope === 'string' && LAYOUT_SCOPES.includes(scope)) return scope;
     warn(
-        `layout:${type}:in`,
+        'invalid-value', `layout:${type}:in`,
         `layout.${type}({ in: ${JSON.stringify(scope)} }) is not a valid scope. ` +
-        `Use ${LAYOUT_SCOPES.map((s) => `"${s}"`).join(', ')}, or a predicate function (parent, i, rows) => boolean.`
+        `Use ${LAYOUT_SCOPES.map((s) => `"${s}"`).join(', ')}, or a predicate function (parent, i, rows) => boolean.`, { at: 'in' }
     );
     return undefined;
 }
@@ -77,8 +77,8 @@ export function scopeOption(type, scope) {
 export function rowTest(type, where) {
     if (where === undefined || typeof where === 'function') return where;
     warn(
-        `layout:${type}:where`,
-        `layout.${type}({ where }) takes a function (d, i, rows) => boolean. Every row takes part.`
+        'invalid-value', `layout:${type}:where`,
+        `layout.${type}({ where }) takes a function (d, i, rows) => boolean. Every row takes part.`, { at: 'where' }
     );
     return undefined;
 }
@@ -93,8 +93,8 @@ export function pixels(type, key, v, fallback) {
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
     if (v !== undefined) {
         warn(
-            `layout:${type}:${key}`,
-            `layout.${type}({ ${key}: ${JSON.stringify(v)} }) takes a number of px, 0 or more. Using ${fallback}.`
+            'invalid-value', `layout:${type}:${key}`,
+            `layout.${type}({ ${key}: ${JSON.stringify(v)} }) takes a number of px, 0 or more. Using ${fallback}.`, { at: key }
         );
     }
     return fallback;

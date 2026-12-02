@@ -6,11 +6,22 @@
 //   Noted:
 //   • …
 //
-// Every `[elicit]` warning is a Fix: it means the spec is wrong. The exception is
-// a renderer that can't draw an effect here (no WebGL or filters in jsdom).
+// Every `[elicit]` warning is a Fix: it means the spec is wrong. A warning reads
+// `[elicit] <code> at <path>: <message> Hint: <hint>` (`warningLine`). The exception
+// is a renderer that can't draw an effect here (no WebGL or filters in jsdom).
 
 /** Warnings about the headless renderer, not about the spec. */
-const HEADLESS = /this renderer cannot/;
+const HEADLESS = /^\[elicit\] renderer-unsupported\b.*this renderer cannot/;
+
+/**
+ * One line for a library warning record (`onWarning`): the code, where in the
+ * spec, the message and what to do. Self-contained: html.js inlines it in a page.
+ * @param {{ code: string, message: string, path?: string, hint?: string }} w
+ * @returns {string}
+ */
+export function warningLine(w) {
+    return `[elicit] ${w.code}${w.path ? ` at ${w.path}` : ''}: ${w.message}${w.hint ? ` Hint: ${w.hint}` : ''}`;
+}
 
 /**
  * @param {{ errors: string[], warnings: string[], noted?: string[], next: string, again: string }} r

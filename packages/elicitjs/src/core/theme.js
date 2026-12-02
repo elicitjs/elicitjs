@@ -242,7 +242,7 @@ function expandTheme(user, depth = 0) {
     const named = themes;
     const base = depth < 8 && Object.prototype.hasOwnProperty.call(named, name) ? named[name] : null;
     if (!base) {
-        warn(`theme:unknown:${name}`, `theme "${name}" is not a built-in theme (${Object.keys(themes).join(', ')}); using the default look.`);
+        warn('unknown-name', `theme:unknown:${name}`, `theme "${name}" is not a built-in theme (${Object.keys(themes).join(', ')}); using the default look.`, { path: 'theme' });
         return own;
     }
     return deepMerge(expandTheme(base, depth + 1), own);

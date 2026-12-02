@@ -1528,11 +1528,20 @@ export function themeOf(scales: any): import("../types.js").Theme;
  */
 export function markDefaults(scales: any, name: string, fallbacks: Record<string, any>): Record<string, any>;
 // ── from src/core/dev.js ────────────────────────────────────────────────────
+export type WarningCode = import("../index.js").WarningCode;
+export type WarningRecord = import("../index.js").WarningRecord;
 /**
- * Warn once per `key`. The `[elicit]` prefix is added here — call sites pass the
- * message only.
+ * Warn once per `key`. The `[elicit] code:` prefix is added here — call sites pass the
+ * message only. `info.path` is a path from the spec root; `info.at` is one inside the
+ * current `warnScope`. `info.hint` replaces the code's own fix.
+ * @param {WarningCode} code
  * @param {string} key dedup key; include the mark/feature so two bad marks both report
  * @param {string} message
+ * @param {{ path?: string, at?: string, hint?: string }} [info]
  * @returns {void}
  */
-export function warn(key: string, message: string): void;
+export function warn(code: WarningCode, key: string, message: string, info?: {
+    path?: string;
+    at?: string;
+    hint?: string;
+}): void;

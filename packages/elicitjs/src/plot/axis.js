@@ -90,9 +90,9 @@ export function tickFormatter(scale, tickFormat) {
     if (!(scale && scale.temporal)) return resolveFormat(tickFormat);
     if (tickFormat.includes('%')) return timeFormat(tickFormat);
     warn(
-        `tickFormat:temporal:${tickFormat}`,
+        'invalid-value', `tickFormat:temporal:${tickFormat}`,
         `tickFormat: "${tickFormat}" is a number format, and this scale is temporal, so it is ignored. ` +
-        'Write a time format ("%b %Y"), or pass format.time("%b %Y").'
+        'Write a time format ("%b %Y"), or pass format.time("%b %Y").', { at: 'tickFormat' }
     );
     return null;
 }
@@ -245,10 +245,10 @@ export function axis(options = {}) {
     // Only the spec's `axes` config pairs an axis with a grid (core/axes.js).
     if (options.grid) {
         warn(
-            `axis:grid:${options.channel || 'x'}`,
+            'ignored-option', `axis:grid:${options.channel || 'x'}`,
             'axis({ grid: … }) does nothing on an axis you compose yourself: the axis draws no gridlines. ' +
             'Add elements.gridX() / elements.gridY() beside it, or set it in the spec\'s ' +
-            '`axes: { y: { grid: true } }`.'
+            '`axes: { y: { grid: true } }`.', { at: 'grid' }
         );
     }
     const {

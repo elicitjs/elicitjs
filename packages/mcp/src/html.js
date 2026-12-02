@@ -15,6 +15,7 @@ import { build } from 'esbuild';
 import { LIB_DIR } from './config.js';
 import { createScope } from './scope.js';
 import { specCode } from './runtime.js';
+import { warningLine } from './report.js';
 
 const require = createRequire(import.meta.url);
 
@@ -130,11 +131,12 @@ ${lib ? `<script type="text/plain" id="elicit-lib">${scriptSafe(lib)}</script>` 
 <script type="application/json" id="extras">${scriptSafe(JSON.stringify(extras))}</script>
 <script type="module">
   const state = (window.__elicit = { ready: false, error: null, warnings: [] });
-  const origWarn = console.warn;
-  console.warn = (...a) => { const s = a.map(String).join(' '); if (s.includes('[elicit]')) state.warnings.push(s); origWarn.apply(console, a); };
+  const warningLine = ${warningLine.toString()};
   const showError = (e) => { state.error = String(e && e.stack || e); document.getElementById('error').textContent = state.error; };
   try {
     ${loader}
+    // The library's warnings, as records; the console still prints them.
+    E.onWarning((w) => { state.warnings.push(warningLine(w)); });
     // Code that calls setTheme() itself still wins: it runs after this.
     E.setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : null);
     const createScope = ${createScope.toString()};

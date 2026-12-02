@@ -14,7 +14,7 @@ import { resolveChannels } from '../../edit/route.js';
 import { axisOf } from '../encoding.js';
 import { isDiscrete, positionOnScale } from '../scales.js';
 import { markCenter } from '../../edit/shared.js';
-import { warn } from '../dev.js';
+import { warn, joinPath } from '../dev.js';
 
 /**
  * @typedef {object} NodeMotionDeps
@@ -44,9 +44,9 @@ export function createNodeMotion(chart, deps) {
         if (!motion || !feature || feature.motion !== true) return false;
         if (feature.views && feature.views !== 'data') return false;
         if (nodesTable && feature.table === nodesTable) {
-            warn(`motion:nodes:${feature.id}`,
+            warn('ignored-option', `motion:nodes:${feature.id}`,
                 `mark "${feature.id}" sets motion: true over the "${nodesTable}" table of a ${schemaSpec.structure}. `
-                + 'Links dock from the rows, so they would not follow an eased node; this mark is drawn at once.');
+                + 'Links dock from the rows, so they would not follow an eased node; this mark is drawn at once.', { path: joinPath(feature.specPath, 'motion') });
             return false;
         }
         return true;
@@ -160,9 +160,9 @@ export function createNodeMotion(chart, deps) {
 
             const stuck = nodes.find((n) => n && n.index != null && !geometryOf(n));
             if (stuck) {
-                warn(`motion:path:${feature.id}`,
+                warn('ignored-option', `motion:path:${feature.id}`,
                     `mark "${feature.id}" sets motion: true but draws a ${stuck.type} per row, `
-                    + 'which cannot be eased. It is drawn at once.');
+                    + 'which cannot be eased. It is drawn at once.', { path: joinPath(feature.specPath, 'motion') });
             }
 
             // The carried row, in every motion mark that draws the edited column there.

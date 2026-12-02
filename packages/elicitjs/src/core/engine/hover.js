@@ -59,7 +59,7 @@ export function createHover(state, deps) {
             table = ref.table != null ? ref.table : schemaSpec.primary;
             index = ref.index;
             if (!schemaSpec.tables[table]) {
-                warn(`hover:table:${table}`, `hover({ table: "${table}" }): the dataset has no table "${table}", so the hover was cleared. Tables: ${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}.`);
+                warn('unknown-table', `hover:table:${table}`, `hover({ table: "${table}" }): the dataset has no table "${table}", so the hover was cleared. Tables: ${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}.`);
                 index = null;
             }
         }

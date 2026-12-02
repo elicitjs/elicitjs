@@ -268,7 +268,7 @@ export function createDataset(spec, makeChart) {
         const t = schemaSpec.tables[table];
         if (!t || !t.fields[field]) {
             warn(
-                `setDomain:field:${table}.${field}`,
+                'unknown-column', `setDomain:field:${table}.${field}`,
                 `setDomain("${field}"): table "${table}" declares no field "${field}". ` +
                 `Declared fields: ${t ? Object.keys(t.fields).map((f) => `"${f}"`).join(', ') : 'none'}.`
             );
@@ -277,13 +277,13 @@ export function createDataset(spec, makeChart) {
         const seed = seedSchemaSpec.tables[table] && seedSchemaSpec.tables[table].fields[field];
         const next = domain == null ? (seed && seed.domain) : domain;
         if (!Array.isArray(next)) {
-            warn(`setDomain:domain:${field}`, `setDomain("${field}"): no domain to set (none declared to restore).`);
+            warn('bad-call', `setDomain:domain:${field}`, `setDomain("${field}"): no domain to set (none declared to restore).`);
             return false;
         }
         const problem = domainProblem(next, t.fields[field]);
         if (problem) {
             warn(
-                `setDomain:shape:${table}.${field}`,
+                'bad-call', `setDomain:shape:${table}.${field}`,
                 `setDomain("${field}", ${JSON.stringify(next)}): ${problem}, so the domain is not set.`
             );
             return false;
@@ -308,7 +308,7 @@ export function createDataset(spec, makeChart) {
         const t = schemaSpec.tables[table];
         if (!t || !t.fields[field]) {
             warn(
-                `set:field:${table}.${field}`,
+                'unknown-column', `set:field:${table}.${field}`,
                 `set("${field}"): table "${table}" declares no field "${field}". ` +
                 `Declared fields: ${t ? Object.keys(t.fields).map((f) => `"${f}"`).join(', ') : 'none'}.`
             );
@@ -318,7 +318,7 @@ export function createDataset(spec, makeChart) {
         const i = Number.isInteger(index) && index >= 0 ? rowIndexOf(table, index) : -1;
         if (i < 0 || i >= rows.length) {
             warn(
-                `set:index:${table}`,
+                'bad-call', `set:index:${table}`,
                 `set("${field}", …, { index: ${index} }): table "${table}" has ` +
                 `${reportedRows(table).length} rows; index counts them from 0, context rows left out.`
             );
@@ -328,7 +328,7 @@ export function createDataset(spec, makeChart) {
         const coerced = coerceToType(value, t.fields[field]);
         if (coerced === undefined) {
             warn(
-                `set:value:${table}.${field}`,
+                'type-mismatch', `set:value:${table}.${field}`,
                 `set("${field}", ${JSON.stringify(value)}): a ${t.fields[field].type} field cannot hold this value.`
             );
             return false;
@@ -337,7 +337,7 @@ export function createDataset(spec, makeChart) {
         const fit = fitToDomain(coerced, t.fields[field]);
         if (!fit.ok) {
             warn(
-                `set:domain:${table}.${field}`,
+                'out-of-domain', `set:domain:${table}.${field}`,
                 `set("${field}", ${JSON.stringify(value)}): the value is not in the field's domain ` +
                 `${JSON.stringify(t.fields[field].domain)}, so nothing is written. Add it to the domain, ` +
                 `or declare the field open: true.`
@@ -374,7 +374,7 @@ export function createDataset(spec, makeChart) {
     /** @param {string} type @param {Function} cb */
     const on = (type, cb) => {
         if (type !== 'change' && type !== 'select' && type !== 'hover') {
-            warn(`on:${type}`, `on("${type}"): no such event. A dataset fires "change", "select" and "hover"; a chart also fires "stage", "render" and "destroy".`);
+            warn('unknown-name', `on:${type}`, `on("${type}"): no such event. A dataset fires "change", "select" and "hover"; a chart also fires "stage", "render" and "destroy".`);
             return () => false;
         }
         const set = listeners[/** @type {'change' | 'select' | 'hover'} */ (type)];

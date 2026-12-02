@@ -12,9 +12,9 @@ import { warn } from '../core/dev.js';
 export function oneField(type, field) {
     if (!Array.isArray(field)) return field;
     warn(
-        `${type}:field:list`,
+        'invalid-value', `${type}:field:list`,
         `${type}({ field: [${field.map((f) => `"${f}"`).join(', ')}] }): this rule is about one column, ` +
-        `so only "${field[0]}" is read. Declare one ${type}() per column.`
+        `so only "${field[0]}" is read. Declare one ${type}() per column.`, { at: 'field' }
     );
     return field[0];
 }

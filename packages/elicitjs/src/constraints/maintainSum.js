@@ -47,9 +47,9 @@ export function maintainSum(options = {}) {
     const field = oneField('maintainSum', named);
     if (typeof total !== 'number') {
         warn(
-            'maintainSum:target',
+            'missing-option', 'maintainSum:target',
             'maintainSum() needs the total the rows must sum to — maintainSum({ total: 100 }). ' +
-            'Without one the constraint accepts every edit unchanged.'
+            'Without one the constraint accepts every edit unchanged.', { at: 'total' }
         );
         return defineConstraint(() => undefined, { type: 'maintainSum', options: { total, strategy }, field, table });
     }

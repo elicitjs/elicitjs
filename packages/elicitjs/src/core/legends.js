@@ -92,7 +92,7 @@ export function legendsFromChannels(features, legendsOpt) {
         if (!here.length) continue;      // no encoding at all: legend.build warns
         if (here.length > 1) {
             warn(
-                `legend:ambiguous:${el.channel}`,
+                'missing-option', `legend:ambiguous:${el.channel}`,
                 `legend({ channel: "${el.channel}" }) — "${el.channel}" carries ` +
                 `${here.length} encodings (${here.map((e) => `"${e.field}"`).join(', ')}), and a ` +
                 `legend is a key for one. Name which: legend({ channel: "${el.channel}", ` +
@@ -143,7 +143,7 @@ export function legendsFromChannels(features, legendsOpt) {
         // misleading grey bar; say so instead of drawing one.
         if (!LEGENDABLE.includes(channel)) {
             warn(
-                `legend:channel:${channel}`,
+                'invalid-value', `legend:channel:${channel}`,
                 `a legend was asked for on channel "${channel}", which has no legend form. ` +
                 `Legendable channels are ${LEGENDABLE.join(', ')}.` +
                 (channel === 'x' || channel === 'y' ? ' An axis is the key for x/y.' : '')

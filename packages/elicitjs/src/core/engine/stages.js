@@ -61,7 +61,7 @@ export function createStages(deps) {
     const setStage = (stage) => {
         // An edit's `stage` is compared with `===`, so "1" would match nothing.
         if (!Number.isInteger(stage) || stage < 0) {
-            warn('stage:value', `chart.setStage(${typeof stage === 'string' ? JSON.stringify(stage) : String(stage)}): a stage is a whole number, 0 or more, so the stage stays ${currentStage}.`);
+            warn('bad-call', 'stage:value', `chart.setStage(${typeof stage === 'string' ? JSON.stringify(stage) : String(stage)}): a stage is a whole number, 0 or more, so the stage stays ${currentStage}.`);
             return;
         }
         applyStage(stage);

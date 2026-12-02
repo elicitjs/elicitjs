@@ -180,7 +180,7 @@ export function cut(options = {}) {
             const cat = stackCategory(ctx);
             if (!cat) {
                 warn(
-                    'stack:cut:field',
+                    'edit-never-fires', 'stack:cut:field',
                     'edit.stack.cut() needs a `stack` channel on the mark: it names the new segment ' +
                     'in that field. Without it the new row would have no category, so the cut is refused.'
                 );
@@ -192,7 +192,7 @@ export function cut(options = {}) {
             const minted = newCategory(cat, values, local, label);
             if (minted === undefined) {
                 warn(
-                    `stack:domainfull:${cat.field}`,
+                    'write-refused', `stack:domainfull:${cat.field}`,
                     `edit.stack.cut() has no category left to give a new segment: this stack already ` +
                     `uses every value in schema.${cat.field}'s domain (${JSON.stringify(cat.order)}). ` +
                     `A declared domain is the whole vocabulary, so the cut is refused. Declare more ` +

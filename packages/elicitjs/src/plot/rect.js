@@ -85,7 +85,7 @@ export function rect(options = {}) {
     if (heightOpt !== undefined && !channels.height) channels.height = constant(heightOpt);
     if (cornerOpt !== undefined && !channels.cornerRadius) channels.cornerRadius = constant(cornerOpt);
     if (channels.rx) {
-        warn('rect:rx', 'rect(): the corner radius channel is `cornerRadius`; `rx` is not read.');
+        warn('ignored-channel', 'rect:rx', 'rect(): the corner radius channel is `cornerRadius`; `rx` is not read.', { at: 'channels.rx', hint: 'Write `cornerRadius`.' });
     }
 
     const { xKey, yKey } = positionalKeys(channels);
@@ -129,7 +129,7 @@ export function rect(options = {}) {
             const { x: xScale, y: yScale } = scales;
             const rectDefaults = markDefaults(scales, 'rect', { fill: themeOf(scales).ink });
             if (rectDefaults.rx !== undefined) {
-                warn('rect:theme:rx', 'theme: a rect\'s corner radius token is `marks.rect.cornerRadius`; `marks.rect.rx` is not read.');
+                warn('unknown-option', 'rect:theme:rx', 'theme: a rect\'s corner radius token is `marks.rect.cornerRadius`; `marks.rect.rx` is not read.', { path: 'theme.marks.rect.rx', hint: 'Write `cornerRadius`.' });
             }
 
             // A forced value axis draws baseline to value; a band has neither.
@@ -137,7 +137,7 @@ export function rect(options = {}) {
                 && !hasSpan(channels, forcedValueAxis)
                 && !channels[forcedValueAxis === 'x' ? 'width' : 'height']) {
                 const variant = forcedValueAxis === 'x' ? 'rectX' : 'rectY';
-                warn(`rect:value:band:${opts.id || forcedValueAxis}`,
+                warn('scale-mismatch', `rect:value:band:${opts.id || forcedValueAxis}`,
                     `${variant}() draws ${forcedValueAxis} from the baseline to a value, but its ` +
                     `${forcedValueAxis} scale is a band of categories, which has no baseline, so the ` +
                     `rect has no extent there. Use rect() to fill the band, or bind a quantitative ` +

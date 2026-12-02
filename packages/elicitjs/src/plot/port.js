@@ -38,9 +38,9 @@ export function portRolesOf(value, directed) {
         return list.filter((/** @type {any} */ s) => {
             if (LINK_SIDES.includes(s)) return true;
             warn(
-                `ports:side:${s}`,
+                'invalid-value', `ports:side:${s}`,
                 `ports got ${JSON.stringify(s)}${where}, which is not an edge. Use any of ` +
-                `${LINK_SIDES.map((x) => `"${x}"`).join(', ')}. Skipping it.`
+                `${LINK_SIDES.map((x) => `"${x}"`).join(', ')}. Skipping it.`, { at: 'channels.ports' }
             );
             return false;
         });
@@ -52,10 +52,10 @@ export function portRolesOf(value, directed) {
         const into = sidesOf(value.in, ' in `in`');
         if (directed === false && (value.out || value.in)) {
             warn(
-                'ports:undirected',
+                'ignored-option', 'ports:undirected',
                 'ports splits its sides into `out` and `in`, but the links table is declared ' +
                 'directed: false, so a link has no direction to leave or enter by. Using every ' +
-                'side listed, both ways. List them as one array instead.'
+                'side listed, both ways. List them as one array instead.', { at: 'channels.ports' }
             );
             for (const s of [...out, ...into]) roles[s] = 'both';
         } else {
@@ -64,9 +64,9 @@ export function portRolesOf(value, directed) {
         }
     } else {
         warn(
-            'ports:value',
+            'invalid-value', 'ports:value',
             `ports got ${JSON.stringify(value)}. Use true, a side, a list of sides, or ` +
-            '{ out: [...], in: [...] }.'
+            '{ out: [...], in: [...] }.', { at: 'channels.ports' }
         );
         return null;
     }

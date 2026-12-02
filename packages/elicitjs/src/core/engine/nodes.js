@@ -40,7 +40,7 @@ export function createNodes(chart, deps) {
     const portFeatures = features.filter((f) => f && f.portHost && f.table === nodesTableName);
     if (portFeatures.length > 1) {
         warn(
-            'ports:hosts',
+            'edit-conflict', 'ports:hosts',
             `${portFeatures.length} marks draw ports over the "${nodesTableName}" table; only the ` +
             `first (${markLabel(portFeatures[0].portHost)}) decides where links may meet a node. ` +
             'Put `ports` on one mark.'
@@ -133,7 +133,7 @@ export function createNodes(chart, deps) {
             const nodes = structureNodes(l.structure);
             if (!nodes) {
                 warn(
-                    `layout:${l.type}:structure`,
+                    'structure-mismatch', `layout:${l.type}:structure`,
                     l.structure === 'network'
                         ? `layout.${l.type}() places nodes by their links, but this dataset has no links table ` +
                           `(a network, or a hierarchy that declares one). Ignoring it.`
@@ -150,7 +150,7 @@ export function createNodes(chart, deps) {
             const resolved = schemaSpec.byRole[l.table] || (schemaSpec.tables[l.table] && l.table);
             if (!resolved) {
                 warn(
-                    `layout:table:${l.table}`,
+                    'unknown-table', `layout:table:${l.table}`,
                     `layout.${l.type}({ table: "${l.table}" }): schema declares no table or role "${l.table}". ` +
                     `Declared tables: ${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}. ` +
                     `Falling back to "${defaultLayoutTable}".`
@@ -309,7 +309,7 @@ export function createNodes(chart, deps) {
                 const scope = l.options ? l.options.in : undefined;
                 if (scope !== 'containers' && typeof scope !== 'function') continue;
                 warn(
-                    `layout:${l.type}:in:${table}`,
+                    'ignored-option', `layout:${l.type}:in:${table}`,
                     `layout.${l.type}({ in: ${typeof scope === 'function' ? 'fn' : '"containers"'} }) applies to table "${table}", ` +
                     'which is not a hierarchy, so there are no containers and the layout does nothing. ' +
                     'Leave `in` unset (or "all") to lay out every row.'
@@ -451,7 +451,7 @@ export function createNodes(chart, deps) {
         const checked = checkRows(table, rows, { field: list[0], fields: list });
         if (checked) return checked;
         warn(
-            `layout:constraints:${table}`,
+            'write-refused', `layout:constraints:${table}`,
             `a layout settled rows of "${table}" that the dataset's constraints reject, so the layout's rows ` +
             'are kept as they are. Loosen the constraint, or the layout (its `where`, `gap` or size).'
         );

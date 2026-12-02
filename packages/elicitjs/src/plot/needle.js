@@ -56,11 +56,11 @@ export function needle(options = {}) {
     for (const dead of ['arc', 'orient', 'start', 'end']) {
         if (options && options[dead] !== undefined) {
             warn(
-                `needle:span:${dead}`,
+                'ignored-option', `needle:span:${dead}`,
                 `needle({ ${dead}: … }) does nothing: a needle's sweep is the theta scale's ` +
                 `range. Set it on the channel — channels: { theta: { field, scale: { range: ` +
                 `[180, 0] } } } — or chart-wide with scales: { theta: { range } }; axisRadial ` +
-                `takes arc/orient/start/end for the chrome.`
+                `takes arc/orient/start/end for the chrome.`, { at: dead }
             );
         }
     }
@@ -68,11 +68,11 @@ export function needle(options = {}) {
     // ignores it, so warn instead of pointing at 0° silently.
     if (opts.channels && opts.channels.angle && !opts.channels.theta) {
         warn(
-            'needle:angle',
+            'ignored-channel', 'needle:angle',
             'needle({ channels: { angle: … } }) — a needle\'s direction is `theta`, the '
             + 'polar angular POSITION (what axisRadial draws). `angle` is a mark\'s '
             + 'rotation in place and this mark does not read it, so the needle would '
-            + 'point at 0°. Rename the channel to `theta`.'
+            + 'point at 0°. Rename the channel to `theta`.', { at: 'channels.angle', hint: 'Rename the channel to `theta`.' }
         );
     }
     const {

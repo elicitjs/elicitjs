@@ -89,9 +89,9 @@ export function remaining(options = {}) {
             const rule = sumConstraint(ctx?.constraints || [], fieldOpt);
             const target = typeof total === 'number' ? total : (rule ? rule.options.total : null);
             if (target == null) {
-                warn('remaining:total', 'guides.remaining() found no total, so it draws nothing. Pass ' +
+                warn('missing-option', 'remaining:total', 'guides.remaining() found no total, so it draws nothing. Pass ' +
                     '`total`, or declare constraints.maintainSum({ total }) on the dataset' +
-                    (fieldOpt != null ? ` for "${fieldOpt}".` : '.'));
+                    (fieldOpt != null ? ` for "${fieldOpt}".` : '.'), { at: 'total' });
                 return [];
             }
 
@@ -106,9 +106,9 @@ export function remaining(options = {}) {
             const numeric = (column && column.type === 'quantitative')
                 || !data.length || data.some((d) => d && typeof d[field] === 'number');
             if (!numeric) {
-                warn(`remaining:field:${field}`, `guides.remaining(): "${field}" is not a numeric column of the ` +
+                warn('unknown-column', `remaining:field:${field}`, `guides.remaining(): "${field}" is not a numeric column of the ` +
                     'chart\'s rows, so there is nothing to sum and it draws nothing. Name the column: ' +
-                    'guides.remaining({ field: "…" }).');
+                    'guides.remaining({ field: "…" }).', { at: 'field' });
                 return [];
             }
 

@@ -23,10 +23,10 @@ export function proximity(options = {}) {
     const { mark, stroke, strokeDash: strokeDasharray, strokeWidth, opacity } = options;
     if (mark == null) {
         warn(
-            'proximity:mark',
+            'missing-option', 'proximity:mark',
             'guides.proximity() needs `mark`: the id of the mark whose proximity ' +
             'catchment it draws (guides.proximity({ mark: "line" }) beside ' +
-            'lineY({ id: "line", … })). Without one it draws nothing.'
+            'lineY({ id: "line", … })). Without one it draws nothing.', { at: 'mark' }
         );
     }
 

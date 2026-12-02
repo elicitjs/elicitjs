@@ -257,7 +257,7 @@ export function createSelection(state, deps) {
         // An out-of-range index clears, as documented; a table that is not there is a mistake.
         const stray = /** @type {any} */ (given.find((r) => r != null && typeof r === 'object' && !(schemaSpec.tables || {})[r.table]));
         if (stray) {
-            warn('select:table', `select(${show(stray)}): the dataset has no table "${stray.table}", so that row was not selected. ` +
+            warn('unknown-table', 'select:table', `select(${show(stray)}): the dataset has no table "${stray.table}", so that row was not selected. ` +
                 `Its tables are ${Object.keys(schemaSpec.tables || {}).map((t) => `"${t}"`).join(', ')}.`);
         }
         if (!rows.length) return driveSelection({ index: null, clear: true });
@@ -277,7 +277,7 @@ export function createSelection(state, deps) {
         const r = rowOf(ref);
         if (!r) {
             warn(
-                'toggleSelection:index',
+                'bad-call', 'toggleSelection:index',
                 `toggleSelection(${show(ref)}): there is no such row. A bare index counts the rows ` +
                 `getData() reports in the primary table, from 0 (${reportedRows(schemaSpec.primary).length} now); ` +
                 `{ table, index } names a row of another table. Nothing was selected.`

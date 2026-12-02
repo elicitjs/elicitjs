@@ -20,16 +20,16 @@ export function attach(chart, parts) {
     const list = flatten(parts);
     for (const part of list) {
         if (!part || typeof part.mount !== 'function') {
-            warn('ui:part', 'ui.attach(chart, parts): every part needs a `mount(ctx)` function. Build one with ui.custom(mount).');
+            warn('bad-call', 'ui:part', 'ui.attach(chart, parts): every part needs a `mount(ctx)` function. Build one with ui.custom(mount).');
         }
     }
     if (!chart || typeof chart.dom !== 'function') {
-        warn('ui:chart', 'ui.attach(chart, parts): `chart` must be a chart, as `Elicit(spec)` returns.');
+        warn('bad-call', 'ui:chart', 'ui.attach(chart, parts): `chart` must be a chart, as `Elicit(spec)` returns.');
         return { detach() {} };
     }
     // A destroyed chart draws no more frames and fires no `destroy` to detach on.
     if (chart.destroyed) {
-        warn('ui:attach:destroyed', 'ui.attach(chart, parts): this chart was destroyed, so nothing was attached. Attach to a live chart.');
+        warn('bad-call', 'ui:attach:destroyed', 'ui.attach(chart, parts): this chart was destroyed, so nothing was attached. Attach to a live chart.');
         return { detach() {} };
     }
     const host = chart.dom();
@@ -84,7 +84,7 @@ export function attach(chart, parts) {
  */
 export function custom(mount) {
     if (typeof mount !== 'function') {
-        warn('ui:custom', 'ui.custom(mount): `mount` must be a function of the layer context.');
+        warn('bad-call', 'ui:custom', 'ui.custom(mount): `mount` must be a function of the layer context.');
         return { type: 'custom', mount: () => {} };
     }
     return { type: 'custom', mount };

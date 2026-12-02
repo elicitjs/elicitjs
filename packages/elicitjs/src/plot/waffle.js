@@ -52,7 +52,7 @@ function domainExtent(scale) {
     }
     // The cell count is domainSpan / unit, so a missing domain breaks the grid.
     warn(
-        'waffle:domain',
+        'schema-incomplete', 'waffle:domain',
         'a waffle needs a declared DOMAIN on its value axis — one cell is a fixed '
         + 'quantity, so the number of cells is (domain span / unit). Without it the '
         + 'domain falls back to [0, 1] and the grid stops being countable. Declare it: '
@@ -84,8 +84,8 @@ export function waffle(options = {}) {
     if (!SHAPES.includes(shape)) {
         const hint = shape === 'rect' ? ' A square cell is \'square\'.'
             : shape === 'symbol' ? ' Bind a `symbol` channel to draw glyph cells.' : '';
-        warn(`waffle:shape:${shape}`, `waffle({ shape: ${JSON.stringify(shape)} }) is not one of ` +
-            `${SHAPES.join(', ')}; drawing square cells.${hint}`);
+        warn('invalid-value', `waffle:shape:${shape}`, `waffle({ shape: ${JSON.stringify(shape)} }) is not one of ` +
+            `${SHAPES.join(', ')}; drawing square cells.${hint}`, { at: 'shape' });
     }
 
     const { xKey, yKey } = positionalKeys(channels);
@@ -170,11 +170,11 @@ export function waffle(options = {}) {
                 const exactCells = domainSpan / unit;
                 if (Math.abs(exactCells - Math.round(exactCells)) > 1e-9) {
                     warn(
-                        'waffle:unit',
+                        'degraded-drawing', 'waffle:unit',
                         `a waffle's domain span (${domainSpan}) is not a whole number of `
                         + `\`unit\`s (${unit}) — it needs ${exactCells.toFixed(2)} cells, so the `
                         + `grid is rounded to ${Math.round(exactCells)} and one cell no longer `
-                        + `means exactly ${unit}. Pick a unit that divides the domain.`
+                        + `means exactly ${unit}. Pick a unit that divides the domain.`, { at: 'unit' }
                     );
                 }
                 const totalCells = Math.max(1, Math.round(exactCells));

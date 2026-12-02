@@ -128,9 +128,9 @@ export function tileUrl(url, tile, subdomains = ['a', 'b', 'c']) {
         : '';
     if (!subdomains.length && url.includes('{s}')) {
         warn(
-            'geoTile:subdomains',
+            'missing-option', 'geoTile:subdomains',
             `geoTile: the tile url "${url}" has a {s} host, but \`subdomains\` is empty, so {s} is left ` +
-            'blank and the tiles will not load. Pass the hosts: subdomains: ["a", "b", "c"].'
+            'blank and the tiles will not load. Pass the hosts: subdomains: ["a", "b", "c"].', { at: 'subdomains' }
         );
     }
     return url

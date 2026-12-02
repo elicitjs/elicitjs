@@ -27,7 +27,7 @@ import { D3Renderer } from "./renderers/d3-renderer/index.js";
 import { CanvasRenderer } from "./renderers/canvas/index.js";
 import { setTheme, resolveTheme, DEFAULT_THEME } from "./core/theme.js";
 import { themes } from "./core/themes.js";
-import { setWarnings } from "./core/dev.js";
+import { setWarnings, onWarning } from "./core/dev.js";
 import { compile, registerFunction, recorder } from "./json/index.js";
 
 export {
@@ -59,7 +59,9 @@ export {
   resolveTheme,
   DEFAULT_THEME,
   // Warnings are on by default, off under NODE_ENV=production or setWarnings(false).
+  // `onWarning` hands each one over as a record: { code, message, path, hint, key }.
   setWarnings,
+  onWarning,
   // The JSON spec layer: `Elicit(compile(json))`. A spec names its functions,
   // which `registerFunction` (or `compile`'s `functions` option) supplies.
   compile,

@@ -132,7 +132,7 @@ export function resolveScales(features, tables, spec, dims) {
         if (chSpec.scale !== undefined || chSpec.type !== undefined) {
           // Key is `fnopt:`; plot/mark.js owns `fn:<channel>`.
           warnOnce(
-            `fnopt:${ch}`,
+            'ignored-option', `fnopt:${ch}`,
             `channel "${ch}" is derived ({ fn }) — its result is used ` +
               `as-is in visual space, so its "${chSpec.scale !== undefined ? "scale" : "type"}" ` +
               `is ignored. Drop it, or use a field channel if you want a scale.`,
@@ -149,7 +149,7 @@ export function resolveScales(features, tables, spec, dims) {
       ]) {
         if (chSpec[key] === undefined) continue;
         warnOnce(
-          `stray:${key}:${ch}`,
+          'ignored-option', `stray:${key}:${ch}`,
           `channel "${ch}" declares "${key}", which is ignored. Move it to ` +
             `${where}: ${key === "range" ? `scale: { range: [...] }` : `schema: { <field>: { domain: [...] } }`}.`,
         );
@@ -157,7 +157,7 @@ export function resolveScales(features, tables, spec, dims) {
 
       if (strayDomain(chSpec.scale)) {
         warnOnce(
-          `stray:domain:scale:${ch}`,
+          'ignored-option', `stray:domain:scale:${ch}`,
           `channel "${ch}" declares "domain" inside its \`scale\`, which is ignored. A domain ` +
             `describes the data, so it lives on the spec's schema: schema: { <field>: { domain: [...] } }.`,
         );
@@ -236,7 +236,7 @@ export function resolveScales(features, tables, spec, dims) {
     const entries = a.schemas;
     for (const f of a.undeclared) {
       warnOnce(
-        `schema:${f}:${channel}`,
+        'unknown-column', `schema:${f}:${channel}`,
         `field "${f}" is encoded on channel "${channel}" but not declared in ` +
           `schema; inferring its type and domain from data. Declare it in the Elicit ` +
           `spec's schema — the schema is the contract of the elicited dataset.`,
@@ -277,7 +277,7 @@ export function resolveScales(features, tables, spec, dims) {
     const declared = entries.map((e) => e.type).filter(Boolean);
     if (new Set(declared).size > 1) {
       warnOnce(
-        `measure:${channel}`,
+        'scale-mismatch', `measure:${channel}`,
         `fields ${a.fields.map((f) => `"${f}"`).join(", ")} share channel "${channel}" ` +
           `but declare different schema types (${[...new Set(declared)].join(", ")}). ` +
           `Using "${declared[0]}".`,
@@ -293,7 +293,7 @@ export function resolveScales(features, tables, spec, dims) {
     // An unknown name builds a linear scale; say so rather than draw it quietly.
     if (!opt.instance && !SCALE_TYPES.includes(type)) {
       warnOnce(
-        `scale:type:${channel}:${type}`,
+        'invalid-value', `scale:type:${channel}:${type}`,
         `channel "${channel}" names scale type "${type}", which is not one this library ` +
           `builds, so it gets a linear scale. Scale types are: ${SCALE_TYPES.join(", ")}.`,
       );
@@ -314,7 +314,7 @@ export function resolveScales(features, tables, spec, dims) {
       const [lo, hi] = [Math.min(...nums), Math.max(...nums)];
       if (nums.length && lo <= 0 && hi >= 0) {
         warnOnce(
-          `scale:log:${channel}`,
+          'scale-mismatch', `scale:log:${channel}`,
           `channel "${channel}" has a log scale over the domain [${lo}, ${hi}], which includes ` +
             `zero. log is undefined at zero, so nothing can be placed and no gesture inverts. ` +
             `Use scale: "symlog", or declare a domain that starts above zero.`,
@@ -329,7 +329,7 @@ export function resolveScales(features, tables, spec, dims) {
     const fromScheme = schemeRange(opt.scheme, type, domain.length);
     if (opt.scheme && !fromScheme) {
       warnOnce(
-        `scheme:${opt.scheme}`,
+        'unknown-name', `scheme:${opt.scheme}`,
         `channel "${channel}" names colour scheme "${opt.scheme}", which is not one this ` +
           `library knows, so the channel's default range is used instead. Scheme names ` +
           `are d3's, lower-case: blues, viridis, turbo, rdbu, tableau10, …`,
@@ -393,18 +393,20 @@ export function resolveScales(features, tables, spec, dims) {
     if (entry == null) continue;
     if (strayDomain(entry)) {
       warnOnce(
-        `stray:domain:scales:${key}`,
+        'ignored-option', `stray:domain:scales:${key}`,
         `spec.scales.${key} declares "domain", which is ignored. A domain describes the ` +
           `data, so it lives on the spec's schema: schema: { <field>: { domain: [...] } }.`,
+        { path: `scales.${key}.domain` },
       );
     }
     if (readScales.has(key)) continue;
     const axis = axisOf(key);
     warnOnce(
-      `scales:key:${key}`,
+      'unknown-option', `scales:key:${key}`,
       `spec.scales.${key} is not read, so it is ignored: no mark encodes a field through a ` +
         `"${key}" scale. Its keys are channel names (x, y, fill, size, …)` +
         (axis && axis !== key ? `; "${key}" shares the "${axis}" scale, so write scales: { ${axis}: … }.` : "."),
+      { path: `scales.${key}` },
     );
   }
 
@@ -418,7 +420,7 @@ export function resolveScales(features, tables, spec, dims) {
     const width = slotWidthOf(parentScale);
     if (width === undefined) {
       warnOnce(
-        `offset:${channel}:parent`,
+        'scale-mismatch', `offset:${channel}:parent`,
         parentScale
           ? `channel "${channel}" nests a second category inside each "${parent}" category, ` +
             `but "${parent}" is continuous here, so there is no slot to divide and the offset ` +

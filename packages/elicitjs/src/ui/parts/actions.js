@@ -28,7 +28,7 @@ export function actions(options = {}) {
     const asked = options.placement !== undefined ? options.placement : 'top-right';
     const placement = PLACEMENTS.includes(asked) ? asked : 'top-right';
     if (placement !== asked) {
-        warn('ui:actions:placement', `ui.actions: no placement is named ${JSON.stringify(asked)}, so the icons sit at "top-right". Placements: ${PLACEMENTS.join(', ')}.`);
+        warn('invalid-value', 'ui:actions:placement', `ui.actions: no placement is named ${JSON.stringify(asked)}, so the icons sit at "top-right". Placements: ${PLACEMENTS.join(', ')}.`);
     }
     return {
         type: 'actions',

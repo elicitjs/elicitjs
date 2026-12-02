@@ -41,9 +41,9 @@ export function resolveLock(lock, seedCount, table) {
     if (typeof lock === 'function') return (d, i) => !!lock(d, i, table);
     if (lock === true || lock === 'seed') return (_d, i) => i < seedCount();
     warn(
-        'spec:lock',
+        'invalid-value', 'spec:lock',
         `spec.lock: expected "seed", true, or a (datum, index) => boolean ` +
-        `predicate; got ${JSON.stringify(lock)}. Nothing is locked.`
+        `predicate; got ${JSON.stringify(lock)}. Nothing is locked.`, { path: 'lock' }
     );
     return null;
 }
@@ -64,10 +64,10 @@ export function resolveContext(context, table) {
     if (context === true) return () => true;
     if (typeof context === 'function') return (d, i) => !!context(d, i, table);
     warn(
-        'spec:context',
+        'invalid-value', 'spec:context',
         `spec.context: expected true (every seeded row) or a (datum, index, table) => ` +
         `boolean predicate over the seeded rows; got ${JSON.stringify(context)}. ` +
-        `No row is context.`
+        `No row is context.`, { path: 'context' }
     );
     return null;
 }

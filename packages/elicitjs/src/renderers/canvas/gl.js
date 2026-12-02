@@ -50,12 +50,12 @@ function context() {
         }));
         if (!gl) {
             unavailable = true;
-            warn('looks:webgl', 'looks: this browser gave no WebGL context, so shader looks are skipped and the chart draws without them.');
+            warn('load-failed', 'looks:webgl', 'looks: this browser gave no WebGL context, so shader looks are skipped and the chart draws without them.');
             return null;
         }
     }
     if (lost || !gl || gl.isContextLost()) {
-        warn('looks:webgl:lost', 'looks: the WebGL context was lost, so shader looks are skipped until the browser restores it.');
+        warn('load-failed', 'looks:webgl:lost', 'looks: the WebGL context was lost, so shader looks are skipped until the browser restores it.');
         return null;
     }
     return gl;
@@ -100,7 +100,7 @@ function programOf(g, look) {
     }
     if (!program || log) {
         warn(
-            `looks:compile:${look.type}:${source.length}:${log}`,
+            'authoring', `looks:compile:${look.type}:${source.length}:${log}`,
             `looks.${look.type}(): the shader did not compile, so the look is skipped. ${log.replace(/\0/g, '').trim()}`,
         );
         programs.set(source, null);
@@ -166,7 +166,7 @@ export function shade(source, looks, frame) {
     const { width, height } = source;
     const limit = g.getParameter(g.MAX_TEXTURE_SIZE);
     if (width > limit || height > limit) {
-        warn('looks:size', `looks: the chart is ${width}x${height} device px, past this GPU's ${limit}px texture limit, so shader looks are skipped.`);
+        warn('renderer-unsupported', 'looks:size', `looks: the chart is ${width}x${height} device px, past this GPU's ${limit}px texture limit, so shader looks are skipped.`);
         return null;
     }
     if (canvas.width !== width || canvas.height !== height) {
@@ -183,7 +183,7 @@ export function shade(source, looks, frame) {
         g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, source);
     } catch {
         // A canvas that drew a cross-origin image cannot be read back.
-        warn('looks:tainted', 'looks: the chart drew an image from another origin without CORS (a map tile, say), so its pixels cannot be read and shader looks are skipped.');
+        warn('renderer-unsupported', 'looks:tainted', 'looks: the chart drew an image from another origin without CORS (a map tile, say), so its pixels cannot be read and shader looks are skipped.');
         return null;
     }
 

@@ -46,10 +46,10 @@ export function claimPick(options, type, pick) {
     const { pick: given, ...rest } = options || {};
     if (given != null && given !== pick) {
         warn(
-            `fixedpick:${type}`,
+            'ignored-option', `fixedpick:${type}`,
             `${type} is bound to the "${pick}" driver — it reads a zone lock only that ` +
             `driver writes — so { pick: "${given}" } is ignored. Drop it, or use an edit ` +
-            `that supports the strategy you want (move/moveSpan take any pick).`
+            `that supports the strategy you want (move/moveSpan take any pick).`, { at: 'pick' }
         );
     }
     return rest;
@@ -152,7 +152,7 @@ export function nextSeriesKey(data, seriesField, schema) {
         const key = nextCategory(data, seriesField, fs.domain, { open: !!fs.open, label: seriesField });
         if (key === undefined) {
             warn(
-                `series:exhausted:${seriesField}`,
+                'write-refused', `series:exhausted:${seriesField}`,
                 `every declared category of "${seriesField}" already has a line, and the domain is ` +
                 `closed, so no new series can be started. Declare more categories, or ` +
                 `\`open: true\` on the field.`
@@ -580,7 +580,7 @@ export function invertAlongTrack(ch, node, datum, pointer) {
     const track = node && node.track;
     if (!track) {
         warn(
-            `length:notrack:${ch.field}`,
+            'edit-never-fires', `length:notrack:${ch.field}`,
             `An edit on the \`length\` channel needs a route to read the pointer along, and this mark ` +
             `draws none. \`length\` is a track's channel: use plot.track, or slide() for a drag that ` +
             `adds to the value.`

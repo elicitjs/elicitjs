@@ -57,9 +57,9 @@ export function dotStack(options = {}) {
     // pitch is known before there is any data.
     const tokenRadius = (channels.size && channels.size.value != null) ? +channels.size.value : 7;
     if (channels.size && channels.size.value == null) {
-        warn('dotStack:size', 'dotStack(): `size` is one radius for every token (the stack\'s pitch is ' +
+        warn('channel-form', 'dotStack:size', 'dotStack(): `size` is one radius for every token (the stack\'s pitch is ' +
             '2·size + gap), so a field or a function on it is ignored and the tokens draw at 7px. ' +
-            'Pass a constant: size: 7.');
+            'Pass a constant: size: 7.', { at: 'size' });
     }
 
     return {

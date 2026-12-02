@@ -246,9 +246,9 @@ export function sweep(options = {}) {
     // The sweep driver sets no grab anchor, so only absolute mode works.
     if (options.mode === 'relative') {
         warn(
-            'sweep:relative',
+            'ignored-option', 'sweep:relative',
             'edit.line.sweep({ mode: "relative" }) is not a mode a sweep has — the pointer\'s ' +
-            'POSITION is the value it paints. Ignoring mode.'
+            'POSITION is the value it paints. Ignoring mode.', { at: 'mode' }
         );
         options = { ...options, mode: 'absolute' };
     }

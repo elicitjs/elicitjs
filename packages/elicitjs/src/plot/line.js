@@ -116,7 +116,7 @@ function buildLine(options, defaultConnect = 'domain') {
                     rawChannel(channels, 'curve', group[0].d, curve, group[0].i, currentData));
                 if (closed && !CLOSED_CURVES[seriesCurve]) {
                     warn(
-                        `line:closedcurve:${seriesCurve}`,
+                        'degraded-drawing', `line:closedcurve:${seriesCurve}`,
                         `a closed path cannot run the "${seriesCurve}" curve round its join, so it is drawn ` +
                         `with straight sides. The curves that close are ${Object.keys(CLOSED_CURVES).join(', ')}.`
                     );

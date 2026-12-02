@@ -26,13 +26,13 @@ import { resolveGuideOptions, warnUnknownGuideOptions } from './shared.js';
 function spanOf(span, scale, full, axis) {
     if (span == null) return [0, full];
     if (!Array.isArray(span) || span.length !== 2) {
-        warn(`guides.image:${axis}`, `guides.image({ ${axis}: … }) takes a [lo, hi] pair in data units; ` +
-            `drawing the image across the whole plot on ${axis}.`);
+        warn('invalid-value', `guides.image:${axis}`, `guides.image({ ${axis}: … }) takes a [lo, hi] pair in data units; ` +
+            `drawing the image across the whole plot on ${axis}.`, { at: axis });
         return [0, full];
     }
     if (!scale) {
-        warn(`guides.image:${axis}:noscale`, `guides.image({ ${axis}: […] }): the chart has no ${axis} scale ` +
-            `to place it with; drawing the image across the whole plot on ${axis}.`);
+        warn('ignored-option', `guides.image:${axis}:noscale`, `guides.image({ ${axis}: […] }): the chart has no ${axis} scale ` +
+            `to place it with; drawing the image across the whole plot on ${axis}.`, { at: axis });
         return [0, full];
     }
     const a = scale.encode(span[0]);
@@ -56,7 +56,7 @@ export function image(options = {}) {
             const { scales, width, height } = ctx;
             const { src, x, y, opacity } = resolveGuideOptions(options, ctx);
             if (src == null || src === '') {
-                warn('guides.image:src', 'guides.image() has no `src`, so it draws nothing.');
+                warn('missing-option', 'guides.image:src', 'guides.image() has no `src`, so it draws nothing.', { at: 'src' });
                 return [];
             }
             const xs = spanOf(x, scales.x, width, 'x');

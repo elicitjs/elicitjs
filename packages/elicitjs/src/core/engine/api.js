@@ -55,7 +55,7 @@ export function createChartApi(chart, deps) {
     /** @param {string} call */
     const gone = (call) => {
         if (!destroyed) return false;
-        warn(`chart:destroyed:${call}`, `chart.${call}(): this chart was destroyed, so the call does nothing. Make a new chart with Elicit(spec) or dataset.chart(spec).`);
+        warn('bad-call', `chart:destroyed:${call}`, `chart.${call}(): this chart was destroyed, so the call does nothing. Make a new chart with Elicit(spec) or dataset.chart(spec).`);
         return true;
     };
 
@@ -67,14 +67,14 @@ export function createChartApi(chart, deps) {
     /** @param {any} event @param {string} call */
     const eventOf = (event, call) => {
         if (!event || typeof event !== 'object' || typeof event.type !== 'string') {
-            warn('emit:event', `${call}: an event is an object with a \`type\`, such as { type: "click", x, y } in inner pixels. Nothing was sent.`);
+            warn('bad-call', 'emit:event', `${call}: an event is an object with a \`type\`, such as { type: "click", x, y } in inner pixels. Nothing was sent.`);
             return null;
         }
         const node = event.node;
         if (node && typeof node === 'object' && node.featureId == null && typeof node.mark === 'string') {
             const live = nodeOf(node);
             if (!live) {
-                warn(`emit:node:${node.mark}`, `${call}: the view given as \`node\` (mark "${node.mark}", index ${node.index}) names no row's piece drawn in this frame, so nothing was sent. Read it again with chart.scene() after a render; a view with no row (an axis tick, a context row) has nothing to act on.`);
+                warn('bad-call', `emit:node:${node.mark}`, `${call}: the view given as \`node\` (mark "${node.mark}", index ${node.index}) names no row's piece drawn in this frame, so nothing was sent. Read it again with chart.scene() after a render; a view with no row (an axis tick, a context row) has nothing to act on.`);
                 return null;
             }
             return { ...event, node: live };
@@ -111,8 +111,8 @@ export function createChartApi(chart, deps) {
                 if (!hit || (active && !hit.active)) hit = { feature, edit, active };
             }
         }
-        if (distinct.size === 0) warn(`control:none:${name}`, `chart.control("${name}"): no edit is named "${name}".`);
-        if (distinct.size > 1) warn(`control:many:${name}`, `chart.control("${name}"): ${distinct.size} different edits share the name "${name}"; driving the first.`);
+        if (distinct.size === 0) warn('unknown-name', `control:none:${name}`, `chart.control("${name}"): no edit is named "${name}".`);
+        if (distinct.size > 1) warn('edit-conflict', `control:many:${name}`, `chart.control("${name}"): ${distinct.size} different edits share the name "${name}"; driving the first.`);
         return hit;
     };
 
@@ -155,21 +155,21 @@ export function createChartApi(chart, deps) {
             const { feature, edit } = found;
             const call = `chart.control("${name}", ${index}).${method}()`;
             if (!rowTargeted(edit)) {
-                warn(`control:plane:${name}`, `${call}: this edit has pick: "${edit.pick}", which finds its target from the pointer, so a row index cannot drive it. Send the gesture with chart.emit({ type, x, y }) in inner pixels instead.`);
+                warn('bad-call', `control:plane:${name}`, `${call}: this edit has pick: "${edit.pick}", which finds its target from the pointer, so a row index cannot drive it. Send the gesture with chart.emit({ type, x, y }) in inner pixels instead.`);
                 return null;
             }
             if (!found.active) {
-                warn(`control:stage:${name}`, `${call}: this edit runs at stage ${edit.stage} and the chart is at stage ${stages.getStage()}, so nothing was written.`);
+                warn('write-refused', `control:stage:${name}`, `${call}: this edit runs at stage ${edit.stage} and the chart is at stage ${stages.getStage()}, so nothing was written.`);
                 return null;
             }
             if (!Number.isInteger(index)) {
                 const got = typeof index === 'string' ? `the string ${JSON.stringify(index)}` : String(index);
-                warn(`control:target:${name}`, `chart.control("${name}", …).${method}(): the target is a row index, a whole number counted from 0, or { index, channel?, side? }. It got ${got}, so nothing was written.`);
+                warn('bad-call', `control:target:${name}`, `chart.control("${name}", …).${method}(): the target is a row index, a whole number counted from 0, or { index, channel?, side? }. It got ${got}, so nothing was written.`);
                 return null;
             }
             const row = index >= 0 ? rowOf(feature) : -1;
             if (row < 0 || row >= tableOf(feature).length) {
-                warn(`control:index:${name}`, `${call}: there is no row ${index}. The index counts the rows getData() reports, from 0, context rows left out.`);
+                warn('bad-call', `control:index:${name}`, `${call}: there is no row ${index}. The index counts the rows getData() reports, from 0, context rows left out.`);
                 return null;
             }
             const node = nodeFor(feature, edit, row, ref);
@@ -177,7 +177,7 @@ export function createChartApi(chart, deps) {
                 const which = ref && (ref.channel != null || ref.side != null)
                     ? ` with ${[ref.channel != null ? `channel "${ref.channel}"` : '', ref.side != null ? `side "${ref.side}"` : ''].filter(Boolean).join(' and ')}`
                     : '';
-                warn(`control:node:${name}:${index}`, `${call}: row ${index} draws no node${which} this edit acts on${typeof edit.grabs === 'function' ? ' (it acts only on some of a row\'s nodes, such as the handle on a boundary, and this row has none)' : ''}.`);
+                warn('bad-call', `control:node:${name}:${index}`, `${call}: row ${index} draws no node${which} this edit acts on${typeof edit.grabs === 'function' ? ' (it acts only on some of a row\'s nodes, such as the handle on a boundary, and this row has none)' : ''}.`);
                 return null;
             }
             return { feature, edit, row, node };
@@ -217,28 +217,28 @@ export function createChartApi(chart, deps) {
                 }
                 // A click edit takes no value: a drag sent to it would do nothing.
                 if (edit.gesture !== 'drag') {
-                    warn(`control:trigger:${name}`, `chart.control("${name}").set(): this ${edit.type} edit runs on a ${edit.gesture} and takes no value, so nothing was written. Run it with .fire(). To write a chosen value, put edit.set({ name }) on the channel and call .set(value) on that, or call chart.set(field, value, { index }).`);
+                    warn('bad-call', `control:trigger:${name}`, `chart.control("${name}").set(): this ${edit.type} edit runs on a ${edit.gesture} and takes no value, so nothing was written. Run it with .fire(). To write a chosen value, put edit.set({ name }) on the channel and call .set(value) on that, or call chart.set(field, value, { index }).`);
                     return;
                 }
                 const { x, y, encoded, bad } = dragPointer(t, value);
                 if (value === undefined || bad) {
                     const show = (/** @type {any} */ v) => (typeof v === 'string' ? JSON.stringify(v) : String(v));
                     const domain = bad && typeof bad.channel.scale.domain === 'function' ? bad.channel.scale.domain() : null;
-                    warn(`control:value:${name}`, bad
+                    warn('bad-call', `control:value:${name}`, bad
                         ? `chart.control("${name}").set(${show(bad.value)}): the "${bad.channel.name}" channel's scale has no place for ${show(bad.value)}, so nothing was written.${domain ? ` Its domain is [${domain.map(show).join(', ')}].` : ''}`
                         : `chart.control("${name}").set(): no value was given, so nothing was written.`);
                     return;
                 }
                 // `inverts: 'domain'` (slide) maps pointer travel, not a scale's pixel.
                 if (!encoded || edit.inverts === 'domain') {
-                    warn(`control:encode:${name}`, `chart.control("${name}").set(): this ${edit.type} edit doesn't read its value off a channel's scale, so a value can't be turned into a pointer. Drive it with begin(), emit({ type: "drag", x, y }) in inner pixels, then end().`);
+                    warn('bad-call', `control:encode:${name}`, `chart.control("${name}").set(): this ${edit.type} edit doesn't read its value off a channel's scale, so a value can't be turned into a pointer. Drive it with begin(), emit({ type: "drag", x, y }) in inner pixels, then end().`);
                     return;
                 }
                 const event = { type: 'drag', node, x, y, editName: name };
                 const s = strokes.get(name);
                 if (s) {
                     if (s.row !== t.row) {
-                        warn(`control:stroke:${name}`, `chart.control("${name}", ${index}).set(): begin() opened a stroke on another row; end() it first.`);
+                        warn('bad-call', `control:stroke:${name}`, `chart.control("${name}", ${index}).set(): begin() opened a stroke on another row; end() it first.`);
                         return;
                     }
                     s.at = { x, y };

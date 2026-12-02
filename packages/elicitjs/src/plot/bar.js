@@ -70,7 +70,7 @@ function warnOverlap(data, channels, catChannel, valueChannel, catKey) {
         const below = valueField != null ? drawn.filter((i) => Number(data[i][valueField]) < 0).length : 0;
         const above = drawn.length - below;
         if (Math.max(above, below) < 2) continue;
-        warn('bar:overlap',
+        warn('degraded-drawing', 'bar:overlap',
             `bar(): ${Math.max(above, below)} rows share the band "${group.rep[cat.field]}" and draw over ` +
             `each other. Bind the \`stack\` channel to stack them, or \`${offset}\` to place them side by side.`);
         return;
@@ -109,10 +109,10 @@ export function bar(options = {}) {
     const stackField = stackFieldOf(channels);
     const doStack = !!stackField && !hasXSpan && !hasYSpan;
     if (stackField && !doStack) {
-        warn('bar:stack:span', 'bar(): a span (x1/x2 or y1/y2) places each bar itself, so the `stack` channel is ignored.');
+        warn('ignored-channel', 'bar:stack:span', 'bar(): a span (x1/x2 or y1/y2) places each bar itself, so the `stack` channel is ignored.', { at: 'channels.stack' });
     }
     if (channels.series) {
-        warn('bar:series', 'bar() has no `series` channel. To stack segments, bind `stack` to the field that names them.');
+        warn('ignored-channel', 'bar:series', 'bar() has no `series` channel. To stack segments, bind `stack` to the field that names them.', { at: 'channels.series' });
     }
 
     const markEdits = edits || [];
@@ -161,14 +161,14 @@ export function bar(options = {}) {
             // `requires`: a bar with no category channel (one stacked bar) is valid.
             const catScale = /** @type {any} */ (horizontal ? yScale : xScale);
             if (channels[catChannel] && catScale && !isBand(catScale)) {
-                warn(`bar:category:${opts.id || catChannel}`,
+                warn('scale-mismatch', `bar:category:${opts.id || catChannel}`,
                     `bar(): a bar takes its position and thickness from its category's band, but its ` +
                     `"${catChannel}" scale is ${catScale.kind || 'not a band'}, so there is no band and the ` +
                     `bar is not centred on its value. Declare the field categorical or ordinal on the ` +
                     `schema, or draw an interval on a number line with rect() and ${catChannel}1/${catChannel}2.`);
             }
             if (isBand(horizontal ? xScale : yScale)) {
-                warn(`bar:value:band:${opts.id || valueChannel}`,
+                warn('scale-mismatch', `bar:value:band:${opts.id || valueChannel}`,
                     `bar(): the value axis "${valueChannel}" is a band of categories, which has no baseline, ` +
                     `so the bars have no length. Bind a quantitative field to "${valueChannel}", or turn the ` +
                     `bar with orientation: "${horizontal ? 'vertical' : 'horizontal'}".`);
@@ -183,7 +183,7 @@ export function bar(options = {}) {
             if (!stacks && !spanned) warnOverlap(currentData, channels, catChannel, valueChannel, catKey);
             // A stack adds parts up from the baseline; a negative one has no interval.
             if (stacks && currentData.some((d) => d && Number(d[valueKey]) < 0)) {
-                warn(`bar:stack:negative:${opts.id || valueKey}`,
+                warn('degraded-drawing', `bar:stack:negative:${opts.id || valueKey}`,
                     `bar(): a stacked bar has a negative value in "${valueKey}". A stack adds its parts up ` +
                     `from the baseline, so a negative part draws nothing and the parts after it stack as ` +
                     `if it were absent. Keep the stacked field at 0 or above, or draw the rows unstacked.`);
@@ -195,7 +195,7 @@ export function bar(options = {}) {
                 ? { fill: themeOf(scales).ink, stroke: themeOf(scales).handleStroke, strokeWidth: 1 }
                 : { fill: themeOf(scales).ink });
             if (barDefaults.rx !== undefined) {
-                warn('bar:theme:rx', 'theme: a bar\'s corner radius token is `marks.bar.cornerRadius`; `marks.bar.rx` is not read.');
+                warn('unknown-option', 'bar:theme:rx', 'theme: a bar\'s corner radius token is `marks.bar.cornerRadius`; `marks.bar.rx` is not read.', { path: 'theme.marks.bar.rx', hint: 'Write `cornerRadius`.' });
             }
             const rx = cornerOpt ?? barDefaults.cornerRadius;
 

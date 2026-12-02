@@ -27,7 +27,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  */
 export function registerIcon(name, path) {
     if (typeof name !== 'string' || !name || typeof path !== 'string' || !path) {
-        warn('ui:icon:register', 'registerIcon(name, path): both must be non-empty strings; `path` is SVG path data on a 16 x 16 grid.');
+        warn('bad-call', 'ui:icon:register', 'registerIcon(name, path): both must be non-empty strings; `path` is SVG path data on a 16 x 16 grid.');
         return;
     }
     registry.set(name, path);
@@ -57,7 +57,7 @@ export function iconElement(doc, icon) {
     svg.setAttribute('class', 'elicit-ui-icon');
     const d = registry.get(text);
     if (!d) {
-        warn(`ui:icon:${text}`, `ui: no icon is named "${text}". Built in: ${iconNames().join(', ')}. Add one with authoring.registerIcon(name, path), or pass SVG markup or an element.`);
+        warn('unknown-name', `ui:icon:${text}`, `ui: no icon is named "${text}". Built in: ${iconNames().join(', ')}. Add one with authoring.registerIcon(name, path), or pass SVG markup or an element.`);
         return svg;
     }
     const path = doc.createElementNS(SVG_NS, 'path');

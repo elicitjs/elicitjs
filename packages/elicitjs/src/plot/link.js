@@ -131,7 +131,7 @@ function resolveSide(value, which) {
     const v = String(value);
     if (LINK_SIDES.includes(v)) return v;
     warn(
-        `link:side:${v}`,
+        'invalid-value', `link:side:${v}`,
         `link() got ${which}: ${JSON.stringify(value)}, which is not an edge. Use ` +
         `${LINK_SIDES.map((s) => `"${s}"`).join(', ')}, or null to let the end slide ` +
         `along the box toward the other node. Sliding.`
@@ -150,7 +150,7 @@ function resolveOffset(value, which) {
     const v = +value;
     if (!Number.isFinite(v)) {
         warn(
-            `link:offset:${which}`,
+            'invalid-value', `link:offset:${which}`,
             `link() got ${which}: ${JSON.stringify(value)}, which is not a number. It is a ` +
             `fraction of the edge from its midpoint, between ${-MAX_SLIDE} and ${MAX_SLIDE}. ` +
             `Using the midpoint.`
@@ -180,7 +180,7 @@ function resolveArrow(value, directed) {
         case 'both': return { source: true, target: true };
         default:
             warn(
-                `link:arrow:${v}`,
+                'invalid-value', `link:arrow:${v}`,
                 `link() got arrow: ${JSON.stringify(v)}, which it doesn't know. Use ` +
                 `"none", "target", "source", "both", or "auto" (the target end when the ` +
                 `links table declares directed: true). Drawing no arrowhead.`
@@ -332,7 +332,7 @@ export function link(options = {}) {
             const join = resolveJoin(channels, context, context ? context.table : '');
             if (!join) {
                 warn(
-                    'link:structure',
+                    'structure-mismatch', 'link:structure',
                     'link() needs a network dataset: declare schema: { structure: "network", ' +
                     'tables: { nodes: {…}, links: {…} } }. Without a links table there is nothing ' +
                     'for it to draw.'
@@ -341,7 +341,7 @@ export function link(options = {}) {
             }
             if (!join.keyField) {
                 warn(
-                    'link:key',
+                    'schema-incomplete', 'link:key',
                     'link() cannot find the column that identifies a node. Mark one in the node ' +
                     'table with `key: true` (e.g. id: { type: "categorical", key: true }). ' +
                     'No links are drawn until it can.'
@@ -350,7 +350,7 @@ export function link(options = {}) {
             }
             if (!join.sourceField || !join.targetField) {
                 warn(
-                    'link:refs',
+                    'schema-incomplete', 'link:refs',
                     'link() cannot find the link table\'s endpoint columns. Declare them as ' +
                     'references — source: { type: "ref" }, target: { type: "ref" } — or name them ' +
                     'with channels: { source: { field: … }, target: { field: … } }.'
@@ -471,7 +471,7 @@ export function link(options = {}) {
                 if (kind === 'loop' && !selfLoop) {
                     // A loop is drawn for a link from a node to itself, never asked for.
                     warn(
-                        'link:curve:loop',
+                        'invalid-value', 'link:curve:loop',
                         'link() got curve: "loop" on a link between two different nodes. A loop is what a link ' +
                         'from a node to itself draws; it is not a curve to choose. Use one of ' +
                         `${LINK_CURVES.map((c) => `"${c}"`).join(', ')}. Drawing a straight line.`
@@ -479,7 +479,7 @@ export function link(options = {}) {
                     kind = 'line';
                 } else if (!LINK_SHAPES[kind]) {
                     warn(
-                        `link:curve:${kind}`,
+                        'invalid-value', `link:curve:${kind}`,
                         `link() got curve: "${kind}", which it doesn't know. Use one of ` +
                         `${LINK_CURVES.map((c) => `"${c}"`).join(', ')}. Drawing a straight line.`
                     );
@@ -549,7 +549,7 @@ export function link(options = {}) {
 
                 if (entry.anchors === 'box') {
                     if (/** @type {any} */ (sourceBox).angle || /** @type {any} */ (targetBox).angle) {
-                        warn(`link:${kind}:angle`, `link() with curve: "${kind}" routes on the screen's axes, so it meets a turned node on the upright box around it, not on the node's own sides. Use a chord curve ("line", "bezier", …) to dock on the turned sides.`);
+                        warn('degraded-drawing', `link:${kind}:angle`, `link() with curve: "${kind}" routes on the screen's axes, so it meets a turned node on the upright box around it, not on the node's own sides. Use a chord curve ("line", "bezier", …) to dock on the turned sides.`);
                     }
                     seg = { x1, y1, x2, y2 };
                     shapeOpts.source = sourceBox;
