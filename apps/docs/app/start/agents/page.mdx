@@ -1,0 +1,167 @@
+import { DocShell } from "../../../components/DocShell";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { AgentChat, SetupPrompt, ToolGroups } from "../../../components/AgentChat";
+import { setupPrompt, budget, forecast, feeling, gauge, diagram, ranking, rankingCode } from "./_chats";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Using Elicit.js with coding agents
+
+<Lead>
+  An agent can ask you with a chart instead of a question in words. In a chat, it shows an Elicit.js card, you answer by dragging, drawing or clicking, and it reads your answer as rows. In a codebase, it writes Elicit.js into your app. The `elicitjs-mcp` server and the agent skill that ships with the package give it both.
+</Lead>
+
+<Section id="quick-start" title="Quick start">
+
+Paste this into your agent. It sets up the server, checks it, and asks you a first question.
+
+<SetupPrompt text={setupPrompt} />
+
+To set it up by hand, see [Install and configure](#install).
+
+</Section>
+
+<Section id="examples" title="What you can ask">
+
+Each chat below is live. Answer the card: the line under it is what the agent reads while you work, and **Submit** sends it as your next message.
+
+### Split a budget
+
+<AgentChat
+  prompt="We have $100k for next quarter. Ask me how I'd split it across hiring, marketing, tools and travel."
+  reply="Drag each bar to set its share. The four always add up to 100."
+  spec={budget}
+  after="Thanks. I'll plan the quarter around this split: {answer}."
+/>
+
+### Draw a forecast
+
+<AgentChat
+  prompt="I have a hunch about our sign-ups for the next ten weeks. Let me draw it instead of typing numbers."
+  reply="Draw your forecast on the card. I'll compare it with the real numbers as they come in."
+  spec={forecast}
+  after="Got your line: {answer}. I'll check it against the real numbers each week."
+/>
+
+### Show a feeling
+
+<AgentChat
+  prompt="The launch is next week. Ask me how I'm feeling about it."
+  reply="Shape the face until it looks the way you feel."
+  spec={feeling}
+  after="Thanks. I read that as {answer}, each on a scale from -1 to 1."
+/>
+
+### Point to a likelihood
+
+<AgentChat
+  prompt="How likely is it that we ship by March? Ask me in words, not percentages."
+  reply="Point the needle at how likely you think it is."
+  spec={gauge}
+  after="Recorded: {answer}. I'll list what would move it either way."
+/>
+
+### Build a diagram together
+
+<AgentChat
+  prompt="Help me map what drives churn. Start a diagram and I'll add to it."
+  reply="Here's a start with three ideas. Add yours, link what causes what, and rename anything."
+  spec={diagram}
+  after="Your map has {answer}. I'll look for data on each link."
+/>
+
+### Write it into your app
+
+In `build` mode the agent writes the card into your code and tests it with `check_spec` before it hands it over.
+
+<AgentChat
+  prompt="Add a question to our onboarding survey where people rank five features."
+  reply="I've added it to the survey. Here's the code, and the card it draws:"
+  code={rankingCode}
+  spec={ranking}
+  after="Each response now saves the order: {answer}."
+/>
+
+</Section>
+
+<Section id="tools" title="What the server provides">
+
+<ToolGroups groups={[
+  { title: "Ask in a chat", text: "Shows a card in the conversation. Your changes reach the agent as context, and Submit sends your answer as a message.", tools: ["ask_with_visual"] },
+  { title: "Look it up", text: "The skill, a keyword, a docs page or example, or a search, by one string.", tools: ["elicitjs_docs"] },
+  { title: "Check and test", text: "Builds a spec headlessly, lists what to fix, answers it as a person would, and renders it to PNG.", tools: ["check_spec"] },
+  { title: "Export", text: "Writes a page with the card and the library, which opens from disk.", tools: ["export_html"] },
+  { title: "Prompts", text: "Slash commands in hosts that list prompts: ask with a card, or design a new way to ask.", tools: ["author_elicit_chart", "design_elicitation"] },
+]} />
+
+`ELICITJS_MCP_MODE` picks the tools:
+
+- `chat` asks a person in a chat host, such as Claude Desktop: `ask_with_visual` and `elicitjs_docs`.
+- `build` is for an agent writing Elicit.js into an app: `elicitjs_docs`, `check_spec` and `export_html`.
+
+Leave out `ELICITJS_MCP_MODE` for all four tools. Specs are JSON, the form `compile()` reads. The server is alpha.
+
+</Section>
+
+<Section id="install" title="Install and configure">
+
+In Claude Code, add the server in `build` mode:
+
+```bash
+claude mcp add elicitjs-build -e ELICITJS_MCP_MODE=build -- npx -y elicitjs-mcp
+```
+
+In Claude Desktop, add it in `chat` mode to `claude_desktop_config.json`, then restart the app:
+
+```json
+{
+  "mcpServers": {
+    "elicitjs": {
+      "command": "npx",
+      "args": ["-y", "elicitjs-mcp"],
+      "env": { "ELICITJS_MCP_MODE": "chat" }
+    }
+  }
+}
+```
+
+Other clients take the same command, `npx -y elicitjs-mcp`. For PNG rendering in `check_spec`, also run `npx playwright install chromium` once.
+
+</Section>
+
+<Section id="skill" title="The skill">
+
+The `elicit` skill is a short `SKILL.md` with reference files: how to write a spec, ask well, design a new technique, and build Elicit.js into an app. It ships inside the npm package, so an agent reads the version that matches the library you installed: `node_modules/elicitjs/skills/elicit/SKILL.md`.
+
+To tell every agent that works in a project to read it, run this in the project's folder:
+
+```bash
+npx -y elicitjs-mcp setup
+```
+
+It adds a short block to the project's `AGENTS.md`, and to its `CLAUDE.md` when that file does not already read `AGENTS.md`. Running it again refreshes the block and leaves the rest of the file alone.
+
+To add the skill to your agent's own skills folder instead:
+
+```bash
+npx skills add elicitjs/elicitjs --skill elicit
+```
+
+`skills add` copies the skill from the GitHub repository, so it follows the latest source rather than your installed version.
+
+</Section>
+
+<Section id="markdown" title="The docs as Markdown">
+
+The site publishes three plain-text forms of these pages:
+
+- [`/llms.txt`](https://elicitjs.github.io/llms.txt) lists every page with a one-line description, grouped as the sidebar groups them.
+- [`/llms-full.txt`](https://elicitjs.github.io/llms-full.txt) holds every page in one file.
+- Each page's route plus `.md` is that page alone: its prose, each example's title and code, and its API reference. This page is [`/start/agents.md`](https://elicitjs.github.io/start/agents.md).
+
+The examples name keywords bare and call the docs' `mount(node)`. [Reading the examples](/start#examples) shows how they map to your own code.
+
+</Section>

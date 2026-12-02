@@ -1,0 +1,7 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "ElicitJS",
+  "description": "Elicit.js is a declarative grammar for visual elicitation: charts people edit to tell you what they think. Each gesture maps back through the chart's scales and writes the dataset.",
+  "folders": ["apps/docs/app"],
+  "excludeFolders": ["apps/docs/app/test", "apps/docs/app/playground"]
+}

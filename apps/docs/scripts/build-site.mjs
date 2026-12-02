@@ -18,7 +18,11 @@
  *     trusted to be current in the tree. A stale index is the one kind of
  *     documentation error that looks authoritative.
  *   - EXCLUDE. `/test` is a local scratch page for driving the library during
- *     development; it is not documentation and must not ship.
+ *     development; it is not documentation and must not ship. gen-llms.mjs
+ *     keeps its own copy of this list.
+ *
+ * After the export, gen-llms.mjs writes the docs as Markdown for language
+ * models: /llms.txt, /llms-full.txt and a <route>.md beside every page.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -92,6 +96,12 @@ for (const route of EXCLUDE) {
   fs.rmSync(path.join(outDir, `${route}.html`), { force: true });
   fs.rmSync(path.join(outDir, `${route}.txt`), { force: true });
 }
+
+step("Writing the docs as Markdown (llms.txt, llms-full.txt, <route>.md)");
+execFileSync("node", [path.join(docsRoot, "scripts/gen-llms.mjs"), outDir], {
+  cwd: docsRoot,
+  stdio: "inherit",
+});
 
 const pageCount = sh("find", [outDir, "-name", "index.html"])
   .split("\n")
