@@ -42,6 +42,7 @@ if (systemDark) systemDark.addEventListener('change', () => { if (drawn && !host
 
 let pending = null;
 let specId = null;     // the result's handle for this spec, named in the readback
+let library = null;    // `elicitjs@<version>` the server drew it with, stored with the rows
 let fields = [];       // the fields the card's edits write, from the result's _meta
 const titleOf = (spec) => spec.title || (spec.widget && spec.widget.question);
 /** Send the person's answer so far now. `submitted`: they pressed Submit. */
@@ -59,6 +60,7 @@ function send(submitted = false) {
         stageLabel: chart.getStageLabel(),
         title: titleOf(spec),
         specId,
+        library,
     });
     return app.updateModelContext(params).catch(() => { /* a host without model context still draws */ });
 }
@@ -156,6 +158,7 @@ function onResult(result) {
         return;
     }
     specId = (result.structuredContent && result.structuredContent.specId) || null;
+    library = (result.structuredContent && result.structuredContent.library) || null;
     fields = (result._meta && result._meta['elicitjs/fields']) || [];
     const spec = (result._meta && result._meta['elicitjs/spec'])
         || (result.structuredContent && result.structuredContent.spec)

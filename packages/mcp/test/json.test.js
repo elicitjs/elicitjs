@@ -120,6 +120,15 @@ describe('specId and patch', () => {
         expect(again.result.structuredContent.specId).toBe(id);
     });
 
+    it('lets a path name an array item by its id, name or unique type', async () => {
+        const { result } = await call(client, 'check_spec', { spec: SHARES });
+        const id = result.structuredContent.specId;
+        const patched = await call(client, 'check_spec', { specId: id, patch: [{ op: 'replace', path: '/constraints/maintainSum/total', value: 50 }], steps: [{ control: 'm0.y.move', index: 0, set: 30 }] });
+        expect(sum(patched.result.structuredContent.final)).toBeCloseTo(50, 6);
+        const missing = await call(client, 'check_spec', { specId: id, patch: [{ op: 'remove', path: '/marks/lineY' }] });
+        expect(missing.text).toMatch(/no item with id, name or type "lineY"/);
+    });
+
     it('keeps the id of a spec with something to fix, so the fix can be a patch', async () => {
         const bad = await call(client, 'ask_with_visual', { spec: { ...SHARES, marks: [{ ...SHARES.marks[0], colour: 'red' }] } });
         expect(bad.result.isError).toBe(true);

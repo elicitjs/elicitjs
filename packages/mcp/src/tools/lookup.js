@@ -3,7 +3,7 @@
 //
 // One string in, resolved in this order:
 //   "" / "guide"            SKILL.md (the same text the Skills extension serves)
-//   "steps", "expressions"  a reference file of the skill
+//   "spec", "steps", …       a reference file of the skill
 //   "widgets", "edit"       a namespace, listed with each keyword's options
 //   "marks/line", "index"   a docs page, section, example or library doc
 //   "barY", "FieldSchema"   a keyword in full, or a type from types.d.ts
@@ -79,7 +79,8 @@ export async function lookup(query) {
     const type = typeWithParents(cat.typesDts, q);
     if (type.length) return { text: `// types.d.ts\n${type.join('\n\n')}` };
 
-    const part = section(skill.body, q);
+    // A section of the guide, else of the first reference that has it.
+    const part = [skill.body, ...Object.values(skill.references)].map((t) => section(t, q)).find(Boolean);
     if (part) return { text: part };
 
     const note = getCorpus().index.missing ? 'The docs index is missing; run `npm run build:docs-index -w elicitjs-mcp` at the repo root.\n\n' : '';
@@ -97,7 +98,7 @@ export function registerLookupTool(server) {
         {
             title: 'Look up ElicitJS',
             description:
-                'How to build an ElicitJS card, by one string: "guide" (how to write a spec), a guide reference ("asking", "steps", "expressions", "code"), a namespace ("widgets", "edit"), a keyword or type ("barY", "line.draw", "maintainSum", "FieldSchema"), a docs id ("index", "marks/line", "example:…"), or words to search ("allocate a budget").',
+                'How to build an ElicitJS card, by one string: "guide" (how to write a spec), a guide reference ("spec", "asking", "design", "steps"), a namespace ("widgets", "edit"), a keyword or type ("barY", "line.draw", "maintainSum", "FieldSchema"), a docs id ("index", "marks/line", "example:…"), or words to search ("allocate a budget").',
             inputSchema: z.object({ q: z.string() }),
             annotations: readOnly('Look up ElicitJS'),
         },

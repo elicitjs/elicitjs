@@ -1,13 +1,14 @@
-// skill.js — the elicit skill: skills/elicit/SKILL.md and its reference files.
+// skill.js — the elicit skill: SKILL.md and its reference files.
 //
-// The folder is the only copy. The server serves it through the MCP Skills
-// extension (skill://elicitjs/elicit/…), and through `elicitjs_docs` for hosts without
-// it: `elicitjs_docs("guide")` is SKILL.md, `elicitjs_docs("steps")` is references/steps.md.
+// The folder ships in the elicitjs package (`elicitjs/skills/elicit`), so the skill
+// always matches the library version the tools run. It is the only copy. The server
+// serves it through the MCP Skills extension (skill://elicitjs/elicit/…), and through
+// `elicitjs_docs` for hosts without it: `elicitjs_docs("guide")` is SKILL.md, `elicitjs_docs("steps")` is references/steps.md.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { LIB_DIR } from './config.js';
 
-export const SKILLS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills');
+export const SKILLS_DIR = path.join(LIB_DIR, 'skills');
 export const SKILL_URI = 'skill://elicitjs/elicit/SKILL.md';
 
 const read = (...p) => fs.readFileSync(path.join(SKILLS_DIR, 'elicit', ...p), 'utf8');

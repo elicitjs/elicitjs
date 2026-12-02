@@ -4,6 +4,19 @@
 // stdout carries the protocol, so nothing else may write to it: console output
 // goes to stderr before anything else is imported.
 const toStderr = (...a) => process.stderr.write(a.map(String).join(' ') + '\n');
+
+// `elicitjs-mcp setup [folder]` writes the agent guide into a project and exits.
+if (process.argv[2] === 'setup') {
+    const { setup } = await import('./setup.js');
+    try {
+        process.stdout.write(setup(process.argv[3] || '.').join('\n') + '\n');
+        process.exit(0);
+    } catch (e) {
+        toStderr(`elicitjs-mcp setup: ${e.message}`);
+        process.exit(1);
+    }
+}
+
 console.log = console.info = console.debug = toStderr;
 
 const { serveStdio } = await import('@modelcontextprotocol/server/stdio');

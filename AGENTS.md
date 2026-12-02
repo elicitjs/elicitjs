@@ -3,11 +3,13 @@
 ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from the root.
 
 - `packages/elicitjs` — the library, published to npm. Its design rules are in
-  `packages/elicitjs/AGENTS.md` and `.claude/rules/`, scoped by path.
+  `packages/elicitjs/AGENTS.md` and `.claude/rules/`, scoped by path. It ships the `elicit`
+  agent skill, `packages/elicitjs/skills/elicit/`, the one copy every route serves.
 - `apps/docs` — the documentation site (Next.js) and the library's regression surface. Follow
   `apps/docs/STYLE.md` for any docs prose.
-- `packages/mcp` — `elicitjs-mcp`, the MCP server (private, not published). It depends on the
-  library as the `elicitjs` workspace package and reads `apps/docs` to build its docs index.
+- `packages/mcp` — `elicitjs-mcp`, the MCP server, published to npm on its own. It depends on the
+  library as the `elicitjs` workspace package (a semver range npm links in the workspace), serves
+  the library's skill, and reads `apps/docs` to build its docs index.
   `packages/mcp/README.md` covers its tools, setup and tests; `PROPOSAL.md` there is the agent
   interface proposal.
 
@@ -27,10 +29,13 @@ npm run check:warnings && npm run verify:browser
   word (`--list` shows the sections). `check:warnings` takes `--only` too. Both take
   `--base=http://localhost:3000` to use a running dev server.
 - `npm run dev` — docs dev server on port 3000.
-- `npm run build:site` — the static export, `apps/docs/out/`.
+- `npm run build:site` — the static export, `apps/docs/out/`. It ends with `apps/docs/scripts/gen-llms.mjs`,
+  which writes `llms.txt`, `llms-full.txt` and a `<route>.md` per page from `lib/nav.ts` and each `page.mdx`.
 - `npm run test:mcp` — the MCP's tests. `npm run build:mcp` rebuilds its docs index and `show`
   card; run it after a docs or library change the MCP should see.
 - Anything not wrapped at the root runs with `-w elicitjs`, `-w elicitjs-docs` or `-w elicitjs-mcp`.
+  `npm run gen:schema -w elicitjs` and `gen:warnings` regenerate `spec.schema.json` and the skill's
+  `references/warnings.md`; `npm test` fails when either is stale.
 
 ## Deploying the docs
 

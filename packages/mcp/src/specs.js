@@ -5,7 +5,9 @@
 // server mints and the model passes back as a tool argument. Each spec a tool
 // receives (even one with something to fix) gets an id; `{ specId, patch }`
 // applies a JSON Patch (RFC 6902) to that spec and gets a new id, so every
-// version stays addressable. The store keeps the latest MAX in memory and is
+// version stays addressable. A path may name an array item by its `id`, its
+// `name` or, when only one item has it, its `type` (`/marks/barY/channels/y`),
+// because a model slips on indices. The store keeps the latest MAX in memory and is
 // gone when the server restarts.
 
 const MAX = 100;
@@ -36,6 +38,7 @@ function locate(doc, path, op) {
     const parts = path.slice(1).split('/').map(unescape);
     let parent = doc;
     for (const p of parts.slice(0, -1)) {
+        if (Array.isArray(parent)) { parent = parent[index(parent, p, op, path, false)]; continue; }
         if (parent == null || typeof parent !== 'object' || !(p in parent)) throw new Error(`patch ${op}: "${path}" does not exist`);
         parent = parent[p];
     }
@@ -43,8 +46,19 @@ function locate(doc, path, op) {
     return { parent, key: parts[parts.length - 1] };
 }
 
+/** The item an array path segment names by `id`, then `name`, then a `type` only one item has. */
+function named(arr, key, op, path) {
+    for (const field of ['id', 'name', 'type']) {
+        const hits = arr.flatMap((item, i) => (item && typeof item === 'object' && item[field] === key ? [i] : []));
+        if (hits.length === 1) return hits[0];
+        if (hits.length > 1) throw new Error(`patch ${op}: ${hits.length} items have ${field} "${key}" at "${path}"; use an index (${hits.join(', ')}) or give each an id`);
+    }
+    throw new Error(`patch ${op}: no item with id, name or type "${key}" at "${path}"`);
+}
+
 function index(arr, key, op, path, allowEnd) {
     if (key === '-' && allowEnd) return arr.length;
+    if (!/^\d+$/.test(key)) return named(arr, key, op, path);
     const i = Number(key);
     if (!Number.isInteger(i) || i < 0 || i > arr.length || (!allowEnd && i === arr.length)) throw new Error(`patch ${op}: no index ${key} at "${path}"`);
     return i;

@@ -12,7 +12,7 @@ One repository, npm workspaces:
 elicitjs/
 ├── packages/
 │   ├── elicitjs/    the library, published to npm as `elicitjs`
-│   └── mcp/         the MCP server, `elicitjs-mcp` (private, not published)
+│   └── mcp/         the MCP server, `elicitjs-mcp` (published on its own)
 ├── apps/
 │   └── docs/        the documentation site (Next.js), and the regression surface
 └── package.json     workspaces + root scripts
@@ -40,7 +40,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 |---|---|
 | `npm run dev` | Serve the docs site (live examples) |
 | `npm run build:lib` | Build the publishable ESM bundle → `packages/elicitjs/dist/elicit.js` |
-| `npm run build:site` | Build the static docs export → `apps/docs/out/` |
+| `npm run build:site` | Build the static docs export → `apps/docs/out/`, with `llms.txt`, `llms-full.txt` and a `.md` per page |
 | `npm run typecheck` | `tsc --noEmit` against `src/types.d.ts` |
 | `npm test` | Unit tests (vitest): dispatch, option validation, the vocabulary gates, a jsdom smoke round-trip |
 | `npm run check:exports` | Gate: the runtime surface, `src/index.d.ts` and `src/vocabulary.js` agree in both directions |
@@ -51,8 +51,13 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run test:mcp` | The MCP server's tests |
 | `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index (see [The MCP server](#the-mcp-server)) |
 
-Library-only scripts (`gen:types`, `verify:touch`, …) run in the package:
+Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, `verify:touch`, …) run in the package:
 `npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
+
+`gen:schema` writes `packages/elicitjs/spec.schema.json`, the JSON Schema of a JSON spec, from the
+keyword and option tables and the `.d.ts` files. `gen:warnings` writes the skill's
+`references/warnings.md` from the warning codes in `src/core/dev.js`. `npm test` fails when either
+file is stale, so run them after changing an option, a type or a warning code.
 
 ## The gates
 
@@ -135,8 +140,9 @@ The server runs in one of three modes, `chat`, `build` or `all` (`ELICITJS_MCP_M
 instructions and server name, and `test/server.test.js` holds each to its token budget.
 The server instructions list the widgets with their options, read at start-up from the
 library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, so a widget change needs no rebuild.
-The guide is the `elicit` skill in `packages/mcp/skills/elicit/`, served through the MCP Skills
-extension and through the `elicitjs_docs` tool. `test/server.test.js` fails when the tool definitions,
+The guide is the `elicit` skill in `packages/elicitjs/skills/elicit/`. It ships in the library's
+npm package, so an agent reads the copy that matches the installed version; the MCP serves the
+same folder through the Skills extension and through the `elicitjs_docs` tool. `test/server.test.js` fails when the tool definitions,
 the instructions or a skill file grow past a set size: every token there is paid on every turn.
 
 ## Publishing the library
@@ -148,8 +154,8 @@ npm publish --tag alpha                  # publishConfig.tag is not honoured; pa
 git push && git push --tags
 ```
 
-`prepublishOnly` runs `build:lib`, so `dist/` is always rebuilt from the committed
-source. Check the publish output says **`with tag alpha`**. Add a line to `CHANGELOG.md`
+`prepublishOnly` checks that `spec.schema.json` and the skill's `warnings.md` are current, then
+runs `build:lib`, so `dist/` is always rebuilt from the committed source. Check the publish output says **`with tag alpha`**. Add a line to `CHANGELOG.md`
 before `npm version`.
 
 Two things that shipped as real mistakes and are worth guarding against:
@@ -159,6 +165,20 @@ Two things that shipped as real mistakes and are worth guarding against:
   or `npm --prefix`, so your shell never leaves the repo.
 - **npm only refreshes the package page on publish.** A README fix does not reach
   npmjs.com until the next version goes out.
+
+## Publishing the MCP server
+
+```bash
+cd packages/mcp
+npm version prerelease --preid alpha     # 0.1.0-alpha.N → alpha.N+1
+npm publish --tag alpha
+```
+
+`prepublishOnly` rebuilds the card and the docs index from the monorepo, so publish from
+here. Its `elicitjs` dependency is a range (`^0.4.0-alpha.0`): when the library's minor
+version moves, raise the range in the same commit, or npm stops linking the workspace and
+installs the published library instead. Publish the library first when the server needs
+its new version.
 
 ## Publishing the documentation
 
@@ -175,3 +195,9 @@ npm run build:site && npx serve apps/docs/out    # preview exactly what would sh
 ```
 
 `https://elicitjs.github.io/DEPLOY.json` names the commit the live build came from.
+
+The build also writes the docs as Markdown for coding agents (`apps/docs/scripts/gen-llms.mjs`):
+`/llms.txt` lists every page in sidebar order, `/llms-full.txt` holds them all, and each page has a
+`<route>.md` with its prose, example code and API reference. A new page needs its entry in
+`apps/docs/lib/nav.ts` to appear there; the script warns about a `page.mdx` the nav leaves out.
+`npm run gen:llms -w elicitjs-docs` rewrites them into an existing `out/`.
