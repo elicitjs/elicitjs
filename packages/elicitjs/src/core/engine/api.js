@@ -1,6 +1,6 @@
 // @ts-check
 import { collectEdits, resolveChannels } from '../../edit/route.js';
-import { markCenter, pointerForValue } from '../../edit/shared.js';
+import { markCenter, pointerForValue, nodeForRow } from '../../edit/shared.js';
 import { encodeChannel } from '../../plot/mark.js';
 import { fieldsOf } from '../schema.js';
 import { warn } from '../dev.js';
@@ -116,18 +116,10 @@ export function createChartApi(chart, deps) {
         return hit;
     };
 
-    // The scene node an edit acts on for a row: of the row's nodes, the one the
-    // edit `grabs` (a stack's edge handle, an area's y2 handle). `ref` narrows it
-    // to one handle (a port's side, a link's end). Not cached; nodes rebuild each update.
-    const nodeFor = (/** @type {any} */ feature, /** @type {any} */ edit, /** @type {number} */ row, /** @type {any} */ ref = null) => {
-        const own = (featureNodes[feature.id] || []).filter((/** @type {any} */ n) => n && !n.ghost && n.index === row
-            && (!ref || ref.channel == null || n.channel === ref.channel)
-            && (!ref || ref.side == null || n.side === ref.side));
-        if (typeof edit.grabs !== 'function') return own[0] || null;
-        // A node tagged for exactly this edit beats one any edit may grab.
-        return own.find((/** @type {any} */ n) => n.channel != null && edit.grabs(n))
-            || own.find((/** @type {any} */ n) => edit.grabs(n)) || null;
-    };
+    // The scene node an edit acts on for a row (`nodeForRow`). Not cached; nodes
+    // rebuild each update.
+    const nodeFor = (/** @type {any} */ feature, /** @type {any} */ edit, /** @type {number} */ row, /** @type {any} */ ref = null) =>
+        nodeForRow(featureNodes[feature.id], edit, row, ref);
 
     // The open begin()…end() stroke per edit name, shared by every handle, so
     // `control(n).begin()` and a later `control(n).end()` pair up.

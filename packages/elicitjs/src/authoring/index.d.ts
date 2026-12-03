@@ -971,15 +971,47 @@ export const NAMESPACES: import("../json/keywords.js").Namespaces;
 export function resolveFormat(format: string | ((v: any) => string) | null | undefined): (v: any) => string;
 // ── from src/edit/shared.js ─────────────────────────────────────────────────
 /**
- * Strip a `pick` an edit bound to one driver cannot honour, and warn.
- * Used by edits that read a zone lock only their driver writes
- * (`brushSpan`, `brushRect`, `geo.brush`).
+ * Drop a `pick` the edit cannot honour, and warn. The edit then keeps its own
+ * default. A pick that names an author's driver passes, unless `bound`: an edit
+ * that needs one driver's lifecycle (a brush's zone, a connect's drop) takes no
+ * other driver at all.
  * @param {any} options
- * @param {string} type the edit's type, for the message
- * @param {string} pick the driver it is bound to
- * @returns {any} the options without `pick`
+ * @param {string} type the edit's type
+ * @param {string[]} accepted the picks it takes
+ * @param {string} [why] what the edit needs, for the message
+ * @param {boolean} [bound] drop any pick outside `accepted`, an author's driver too
+ * @returns {any} the options, without `pick` when it was dropped
  */
-export function claimPick(options: any, type: string, pick: string): any;
+export function acceptPick(options: any, type: string, accepted: string[], why?: string, bound?: boolean): any;
+/**
+ * Drop a `gesture` the edit cannot honour, and warn. The edit keeps its own.
+ * @param {any} options
+ * @param {string} type the edit's type
+ * @param {string[]} accepted the gestures it takes
+ * @param {string} [why] what goes wrong with another, for the message
+ * @returns {any} the options, without `gesture` when it was dropped
+ */
+export function acceptGesture(options: any, type: string, accepted: string[], why?: string): any;
+/**
+ * Does this edit act on this node? An edit with no `grabs` acts on every node.
+ * @param {any} edit @param {any} node
+ * @returns {boolean}
+ */
+export function grabsNode(edit: any, node: any): boolean;
+/**
+ * The node an edit acts on for a row: of the row's nodes, the one it `grabs` (a
+ * stack's boundary, an area's y2 handle), a node tagged for it first. `ref`
+ * narrows it to one handle (`{ channel?, side? }`).
+ * @param {any[] | null | undefined} nodes the mark's built nodes
+ * @param {any} edit
+ * @param {number | null | undefined} row
+ * @param {{ channel?: any, side?: any } | null} [ref]
+ * @returns {any | null}
+ */
+export function nodeForRow(nodes: any[] | null | undefined, edit: any, row: number | null | undefined, ref?: {
+    channel?: any;
+    side?: any;
+} | null): any | null;
 /**
  * Normalize an edit spec into the canonical Edit descriptor the engine routes to.
  *
@@ -992,8 +1024,8 @@ export function claimPick(options: any, type: string, pick: string): any;
 export function makeEdit(spec: any): import("../types.js").Edit;
 /**
  * Restrict an edit to one tagged handle of a multi-handle feature (an area's
- * y1/y2 edges), by wrapping its `when` to match the node's `channel` tag.
- * An untagged or absent node passes, so plane/probe picks still fire.
+ * y1/y2 edges): it `grabs` only an untagged node or one tagged `name`, and its
+ * apply does nothing on another. `when` stays the author's.
  * @param {any} edit
  * @param {string} name the `channel` tag this edit owns
  * @returns {any}
@@ -1047,8 +1079,9 @@ export function mintDatum(ctx: import("../types.js").EditContext, { defaults, se
     label?: string;
 }): Record<string, any> | undefined;
 /**
- * The scene node an edit is acting on: `ctx.node` for a direct pick, else the
- * mark in `ctx.marks` at `ctx.index` (a plane pick carries no node).
+ * The scene node an edit is acting on: `ctx.node`, which every driver that finds
+ * a row passes too, else the row's node the edit grabs (a gesture sent with a row
+ * and no node).
  * @param {import('../types.js').EditContext} ctx
  * @returns {any | null}
  */
@@ -1141,6 +1174,14 @@ export function recenterSpan(node: any, chA: import("../types.js").ResolvedChann
     b: any;
 } | undefined;
 export function andWhen(guard: (ctx: any) => boolean, userWhen: ((ctx: any) => boolean) | null | undefined): (ctx: any) => boolean;
+export namespace PICKS {
+    let row: string[];
+    let paint: string[];
+    let place: string[];
+}
+/** The gestures of an edit that takes one step per gesture (a click edit). A drag
+ *  would run it on every tick. */
+export const STEP_GESTURES: string[];
 // ── from src/core/schema.js ─────────────────────────────────────────────────
 /**
  * The starting values a minted datum gets from the dataset schema: every declared
@@ -1266,11 +1307,14 @@ export type DriverContext = {
     session: DriverSession;
     preview: DriverPreview;
     stage: DriverStage;
+    /**
+     * `node` is the scene node the driver chose, handed to the edit as `ctx.node`
+     */
     runEdit: (edit: import("../types.js").Edit, index: number | null, at?: {
         x: number;
         y: number;
-    }) => boolean;
-    previewEdit: (edit: import("../types.js").Edit, index: number | null) => boolean;
+    }, node?: any) => boolean;
+    previewEdit: (edit: import("../types.js").Edit, index: number | null, node?: any) => boolean;
     reachable?: ((edit: import("../types.js").Edit, index: number | null, node?: any) => string[] | null) | undefined;
 };
 export type Driver = {

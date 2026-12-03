@@ -115,7 +115,7 @@ A stacked bar divides one total among its rows. Three gestures reshape it, the s
 - `edit.stack.edge()` — **drag** a boundary to move value across it. Only the two segments it separates change.
 - `edit.stack.merge()` — **double-click** a boundary to fuse those two back into one.
 
-All three preserve the band's total. Cutting divides a magnitude, dragging moves value from one row to its neighbour, and merging adds two into one. Boundary handles appear once one of these edits is set, and take the shared `handles` / `handleSize` / `handleColor` options.
+All three preserve the band's total. Cutting divides a magnitude, dragging moves value from one row to its neighbour, and merging adds two into one. Boundary handles appear once one of these edits is set, and take the shared `handles` / `handleSize` / `handleColor` options. With `pick: "nearest"`, a press near a boundary grabs it, which helps with thin segments. A focused boundary also takes the arrow keys.
 
 A cut mints a row and writes its category into the `stack` field, taking a value from that field's schema domain, so building a stack takes no typing. The new segment takes a category that sorts next to the one you cut, so the other segments keep their places. A **closed** domain (the default) hands out the values that band doesn't yet use, and refuses the cut once they run out. Each band draws from its own copy of the domain, so `bonds` in 2023 and `bonds` in 2024 are both available.
 

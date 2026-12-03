@@ -9,7 +9,7 @@
 // A port drop pins that side; a body drop writes `null`. Link columns come from the
 // link mark's channels (`ctx.targetChannels` for connect). See .claude/rules/network.md.
 
-import { makeEdit, mintDatum, andWhen } from './shared.js';
+import { makeEdit, mintDatum, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
 import { HANDLE_DEFAULTS } from '../plot/mark.js';
 import { pickThreshold, HIT_TOLERANCE } from './pick.js';
 import { nodeBoxesOf, boxAt } from '../plot/nodeBox.js';
@@ -216,7 +216,8 @@ function linked(ctx, fields, a, b, skip) {
  * @returns {import('../types').Edit}
  */
 export function connect(options = {}) {
-    const { defaults = {}, threshold, ...rest } = options;
+    const { defaults = {}, threshold, ...rest } = acceptPick(options, 'network.connect', ['direct'],
+        'the connect driver serves it from the node you press', true);
     return makeEdit({
         type: 'network.connect',
         gesture: 'drag',
@@ -289,7 +290,8 @@ export function connect(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function rewire(options = {}) {
-    const { threshold, when: userWhen, channel, channels, ...rest } = options;
+    const { threshold, channel, channels, ...rest } = acceptPick(options, 'network.rewire', ['direct'],
+        'the connect driver serves it from the end handle you press', true);
     const endsAllowed = channel ? [channel] : Array.isArray(channels) ? channels : ['source', 'target'];
     /** @param {import('../types').EditContext} ctx @returns {'source' | 'target' | null} */
     const endOf = (ctx) => {
@@ -304,13 +306,8 @@ export function rewire(options = {}) {
         threshold: threshold != null ? threshold : CONNECT_THRESHOLD,
         ...rest,
         channels: endsAllowed,
-        // It acts on the end handles it may move.
+        // It acts on the end handles it may move, not the link body.
         grabs: (/** @type {any} */ node) => endsAllowed.includes(node.channel),
-        // Only an end handle, not the link body.
-        when: andWhen((ctx) => {
-            const end = endOf(ctx);
-            return !!end && endsAllowed.includes(end);
-        }, userWhen),
         // Ports the moved end could land on, excluding the other end's node
         // (a drop there removes the link).
         targets: (/** @type {import('../types').EditContext} */ ctx) => {
@@ -328,7 +325,7 @@ export function rewire(options = {}) {
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const nodes = nodesOf(ctx);
             const end = endOf(ctx);
-            if (!nodes || !end || ctx.index == null || !ctx.datum) return undefined;
+            if (!nodes || !end || !endsAllowed.includes(end) || ctx.index == null || !ctx.datum) return undefined;
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});
             if (!fields) { warnRefs('rewire'); return undefined; }
             const field = end === 'source' ? fields.source : fields.target;
@@ -369,7 +366,8 @@ export function reverse(options = {}) {
         gesture: 'click',
         pick: 'direct',
         scope: 'network',
-        ...options,
+        ...acceptGesture(acceptPick(options, 'network.reverse', PICKS.row), 'network.reverse', STEP_GESTURES,
+            'a drag would reverse the link on every tick'),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (!ctx.datum) return undefined;
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});

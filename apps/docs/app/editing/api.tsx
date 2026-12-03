@@ -38,11 +38,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "pick",
-        type: "'direct'|'nearest'|'plane'|'probe'|'sweep'|'draw'|'brush'|'brushRect'|'moveSeries'|'slide'|'pan'|'axisDrag'|string",
+        type: "'direct'|'nearest'|'plane'|'probe'|'sweep'|'draw'|'brush'|'brushRect'|'moveSeries'|'slide'|'pan'|string",
         default: "'direct'",
         desc: (
           <>
-            How the gesture selects its target. Everything but <code className="inline">direct</code> and <code className="inline">plane</code> routes through a driver; register your own with <code className="inline">authoring.registerDriver</code> and name it here.
+            How the gesture selects its target. Everything but <code className="inline">direct</code> and <code className="inline">plane</code> routes through a driver; register your own with <code className="inline">authoring.registerDriver</code> and name it here. Each edit takes the picks that fit it; another logs a warning and the edit keeps its default.
           </>
         ),
       },
@@ -255,7 +255,7 @@ export const api: ApiEntry[] = [
         name: "node",
         type: "FeatureNode | null",
         default: "—",
-        desc: "The scene node under the pointer (direct pick), or null on the plane.",
+        desc: "The scene node the edit acts on: the one under the pointer, or the one a nearest, sweep or probe pick chose. Null when the gesture names no row (plane).",
       },
       {
         name: "value",

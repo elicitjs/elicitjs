@@ -10,7 +10,7 @@
 // uses its own probe x. Within VERTICAL_EPS_PX of the pivot column a rotation holds.
 // A pinned parameter (no field) is never written.
 
-import { makeEdit, claimEdge } from './shared.js';
+import { makeEdit, claimEdge, acceptPick, PICKS } from './shared.js';
 import { anchorsOf, valueAt } from '../plot/trendGeometry.js';
 
 // Pixel distance from the pivot column within which the line counts as vertical.
@@ -124,7 +124,8 @@ function writeParams(ctx, byChannel) {
  * @returns {import('../types').Edit}
  */
 function trendEdit(type, claims, solve, options, writes = [claims]) {
-    const { anchor, probe, ...rest } = options || {};
+    const { anchor, probe, ...rest } = acceptPick(options, type, [...PICKS.row, 'plane'],
+        'it writes the row the gesture names, or every row on the plane');
     return claimEdge(makeEdit({
         type,
         gesture: 'drag',

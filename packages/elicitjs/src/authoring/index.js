@@ -97,8 +97,10 @@ export {
     makeEdit,
     // claim an edit for one tagged handle of a multi-handle feature.
     claimEdge,
-    // strip a `pick` an edit cannot honour, and say so.
-    claimPick,
+    // drop a `pick` or `gesture` an edit cannot honour, and say so; the pick sets.
+    acceptPick, acceptGesture, PICKS, STEP_GESTURES,
+    // does an edit act on a node (its `grabs`), and which of a row's nodes it acts on.
+    grabsNode, nodeForRow,
     // compose an edit's own structural guard with an author-supplied `when`.
     andWhen,
     // the single seed-and-invert core every creator builds on.

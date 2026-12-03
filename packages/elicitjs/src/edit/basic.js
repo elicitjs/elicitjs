@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, claimPick, invertAlongTrack, seriesKeyOf } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, seriesKeyOf } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain } from '../core/schema.js';
@@ -41,6 +41,12 @@ function translatePaired(pair, pointer, grab, start) {
     return { [pair[0].field]: from[0] + delta, [pair[1].field]: from[1] + delta };
 }
 
+// What a pick or gesture check says each kind of edit needs.
+const WRITES_ROW = 'it writes the row the gesture names';
+const STEP = 'one gesture is one step, and a drag would run it on every tick';
+const PLACES = 'it places a new row at the pointer, so it names no row';
+const COMMIT = 'it writes the value a commit carries';
+
 const warnRelativeLength = () => warn(
     'ignored-option', 'move:relative:length',
     'move({ mode: "relative" }) on a track\'s `length` reads the pointer along the route, ' +
@@ -52,8 +58,8 @@ const warnRelativeLength = () => warn(
  * move — inverts the pointer on each positional channel through its scale.
  *
  * Modes:
- *   - `absolute` (default): the pointer's position is the value. Required by
- *     plane/nearest picks.
+ *   - `absolute` (default): the pointer's position is the value. Takes pick
+ *     `direct`, `nearest`, `sweep` or `probe`.
  *   - `relative`: the value moves by the drag delta from the grab, so the grab
  *     offset is kept. For marks with area. The `move` driver anchors it at
  *     dragstart, so it is always direct-pick.
@@ -61,23 +67,17 @@ const warnRelativeLength = () => warn(
  * @returns {import('../types').Edit}
  */
 export function move(options = {}) {
-    const { mode = 'absolute', ...rest } = options;
-    const relative = mode === 'relative';
-    if (relative && rest.pick != null && rest.pick !== 'direct') {
-        warn(
-            'ignored-option', 'move:relative:pick',
-            `move({ mode: "relative" }) is direct-pick: it measures from where you GRABBED ` +
-            `the mark, so there has to be a mark under the press. { pick: "${rest.pick}" } is ` +
-            `ignored. Use the default mode: "absolute" with that pick.`, { at: 'pick' }
-        );
-    }
+    const relative = options.mode === 'relative';
+    const type = /** @type {any} */ (options).type || 'move';
+    const { mode = 'absolute', ...rest } = relative
+        ? acceptPick(options, type, ['direct'], 'a relative move measures from where you grabbed the mark; use mode: "absolute" for another pick', true)
+        : acceptPick(options, type, PICKS.paint, WRITES_ROW);
     return makeEdit({
         type: 'move',
         inverts: true,
         gesture: 'drag',
         mode,
         ...rest,
-        ...(relative ? { pick: 'direct' } : {}),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const next = { ...ctx.datum };
             const center = markCenter(resolveMarkNode(ctx));
@@ -125,7 +125,7 @@ export function moveSpan(options = {}) {
         type: 'moveSpan',
         inverts: true,
         gesture: 'drag',
-        ...options,
+        ...acceptPick(options, 'moveSpan', PICKS.paint, WRITES_ROW),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const [chA, chB] = ctx.channels;
             const node = resolveMarkNode(ctx);
@@ -148,7 +148,7 @@ export function moveSpan(options = {}) {
 export function brushSpan(options = {}) {
     // Only the brush driver sets the zone, so `pick` is fixed. `edgeInset` passes
     // through onto the descriptor for the driver.
-    const rest = claimPick(options, 'brushSpan', 'brush');
+    const rest = acceptPick(options, 'brushSpan', ['brush'], 'the brush driver holds the zone it reads', true);
     return makeEdit({
         type: 'brushSpan',
         inverts: true,
@@ -208,7 +208,8 @@ export function brushSpan(options = {}) {
 export function brushRect(options = {}) {
     // `pick` is fixed to the driver. `resize`/`move` are restated so their
     // defaults land on the descriptor, where the driver reads them.
-    const { resize = 'both', move = true, ...rest } = claimPick(options, 'brushRect', 'brushRect');
+    const { resize = 'both', move = true, ...rest } = acceptPick(options, /** @type {any} */ (options).type || 'brushRect', ['brushRect'],
+        'the brushRect driver holds the zone it reads', true);
     return makeEdit({
         type: 'brushRect',
         inverts: true,
@@ -309,7 +310,9 @@ export const slideAnchorKey = (axis, field) => `${axis}:${field}`;
 
 /**
  * slide — maps pointer travel along one axis linearly across the channel's domain.
- * The recommended edit for a magnitude channel like `size`. Always direct-pick.
+ * The recommended edit for a magnitude channel like `size`. A relative slide takes
+ * pick `direct` or `slide` (the nearest mark); an absolute one `direct`, `nearest`,
+ * `sweep` or `probe`.
  *
  * Modes:
  *   - `relative` (default): the value changes by the travel since the grab. The
@@ -324,19 +327,12 @@ export const slideAnchorKey = (axis, field) => `${axis}:${field}`;
  * @returns {import('../types').Edit}
  */
 export function slide(options = {}) {
-    const { axis = 'x', increase, extent, mode = 'relative', ...rest } = options;
+    // A relative slide needs the slide driver's anchor: `direct` (the mark under
+    // the press) or `slide` (the nearest mark). An absolute one takes any row pick.
+    const { axis = 'x', increase, extent, mode = 'relative', ...rest } = options.mode === 'absolute'
+        ? acceptPick(options, 'slide', PICKS.paint, WRITES_ROW)
+        : acceptPick(options, 'slide', ['direct', 'slide'], 'a relative slide needs the slide driver\'s anchor; use mode: "absolute" for another pick', true);
     const { towardSmaller } = slideAxis(axis, increase);
-    // A relative slide needs the slide driver's anchor: only `direct` or `slide`
-    // picks work. Any other pick would run it twice per tick, so drop it.
-    if (mode === 'relative' && rest.pick != null && rest.pick !== 'direct' && rest.pick !== 'slide') {
-        warn(
-            'ignored-option', 'slide:relative:pick',
-            `slide({ mode: "relative" }) needs the slide driver's dragstart anchor, so it is ` +
-            `served by that driver alone. { pick: "${rest.pick}" } is ignored (direct pick); ` +
-            `use mode: "absolute" with that pick, or pick: "slide" for the plane form.`, { at: 'pick' }
-        );
-        delete rest.pick;
-    }
     // An absolute slide's track for one mark: the pixels where the value is the
     // domain's start and its end, oriented so `increase` grows the value.
     /** @param {{ cx: number, cy: number }} c @param {any} ch */
@@ -416,7 +412,7 @@ export function resize(options = {}) {
         type: 'resize',
         inverts: true,
         gesture: 'drag',
-        ...options,
+        ...acceptPick(options, 'resize', PICKS.paint, WRITES_ROW),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             // resolveMarkNode, not ctx.node: a plane pick carries no node.
@@ -436,14 +432,16 @@ export function resize(options = {}) {
  *   pivot: 'plot' (default) — plot centre; 'mark' — markCentre of the hit node
  *   fold:  true (default) — fold into (-90, 90] for direction-agnostic lines;
  *          false — full-circle degrees for gauges/dials
- *   pick:  'plane' (default) or 'direct' (a needle handle). A gesture that
- *          targets a row writes that row only; one with no row writes every row.
+ *   pick:  'plane' (default), or a pick that names a row: 'direct' (a needle
+ *          handle), 'nearest', 'sweep', 'probe'. A gesture that targets a row
+ *          writes that row only; one with no row writes every row.
  *   relativeTo: another angular channel; the value is the absolute angle from it.
  * @param {import('../types').RotateOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function rotate(options = {}) {
-    const { relativeTo, pivot = 'plot', fold = true, ...rest } = options;
+    const { relativeTo, pivot = 'plot', fold = true, ...rest } = acceptPick(options, 'rotate', [...PICKS.paint, 'plane'],
+        'it writes the row the gesture names, or every row on the plane');
     const pointerAngle = (/** @type {import('../types').EditContext} */ ctx) => {
         let cx = (ctx.width || 0) / 2;
         let cy = (ctx.height || 0) / 2;
@@ -539,7 +537,7 @@ export function cycle(options = {}) {
     return makeEdit({
         type: 'cycle',
         gesture: 'click',
-        ...options,
+        ...acceptGesture(acceptPick(options, 'cycle', PICKS.row, WRITES_ROW), 'cycle', STEP_GESTURES, STEP),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             if (!ch || !ctx.datum) return undefined;
@@ -569,7 +567,8 @@ export function cycle(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function create(options = {}) {
-    const { defaults = {}, ...rest } = options;
+    const type = /** @type {any} */ (options).type || 'create';
+    const { defaults = {}, ...rest } = acceptGesture(acceptPick(options, type, PICKS.place, PLACES), type, STEP_GESTURES, STEP);
     return makeEdit({
         type: 'create',
         gesture: 'click',
@@ -596,7 +595,7 @@ export function create(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function toggle(options = {}) {
-    const { defaults = {}, ...rest } = options;
+    const { defaults = {}, ...rest } = acceptGesture(acceptPick(options, 'toggle', PICKS.place, PLACES), 'toggle', STEP_GESTURES, STEP);
     return makeEdit({
         type: 'toggle',
         gesture: 'click',
@@ -621,8 +620,8 @@ export function toggle(options = {}) {
 }
 
 /**
- * remove — deletes the targeted datum. `pick` is 'direct' (the clicked mark) or
- * 'nearest'. When another click edit is on the mark, split them with `when`
+ * remove — deletes the targeted datum. `pick` is 'direct' (the clicked mark),
+ * 'nearest' or 'probe'. When another click edit is on the mark, split them with `when`
  * (e.g. `cycle({ when: when.noAlt })` + `remove({ when: when.alt })`).
  * @param {import('../types').EditOptions} [options]
  * @returns {import('../types').Edit}
@@ -632,7 +631,7 @@ export function remove(options = {}) {
         type: 'remove',
         gesture: 'click',
         cardinality: 'delete',
-        ...options,
+        ...acceptGesture(acceptPick(options, 'remove', PICKS.row, WRITES_ROW), 'remove', STEP_GESTURES, STEP),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (ctx.index == null) return undefined; // no target resolved
             return ctx.data.filter((_, i) => i !== ctx.index);
@@ -689,7 +688,7 @@ export function set(options = {}) {
         type: 'set',
         gesture: 'commit',
         pick: 'direct',
-        ...options,
+        ...acceptGesture(acceptPick(options, 'set', ['direct'], COMMIT), 'set', ['commit'], COMMIT),
         apply: writeValue
     });
 }
@@ -717,7 +716,7 @@ export function editText(options = {}) {
         pick: 'direct',
         channels: ['text'],
         inline: true,
-        ...options,
+        ...acceptGesture(acceptPick(options, 'editText', ['direct'], COMMIT), 'editText', ['commit'], COMMIT),
         apply: writeValue
     });
 }
@@ -734,7 +733,7 @@ export function rank(options = {}) {
         type: 'rank',
         inverts: true,
         gesture: 'drag',
-        ...options,
+        ...acceptPick(options, 'rank', PICKS.row, WRITES_ROW),
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.channels[0];
             if (!ch || !ctx.datum || ctx.index == null) return undefined;
@@ -786,7 +785,8 @@ export function rank(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function select(options = {}) {
-    const { exclusive = true, toggle = true, multi = false, ...rest } = options;
+    const { exclusive = true, toggle = true, multi = false, ...rest } =
+        acceptGesture(acceptPick(options, 'select', PICKS.row, WRITES_ROW), 'select', STEP_GESTURES, STEP);
     return makeEdit({
         type: 'select',
         gesture: 'click',

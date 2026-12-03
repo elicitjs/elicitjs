@@ -170,8 +170,10 @@ describe('edit.network.rewire', () => {
     });
 
     it('only claims an end handle, never the link body', () => {
-        expect(rewire.when(ctxFor(rewire, { pointer: { x: 0, y: 0 }, links, index: 0, node: { index: 0 } }))).toBe(false);
-        expect(rewire.when(ctxFor(rewire, { pointer: { x: 0, y: 0 }, links, index: 0, node: end }))).toBe(true);
+        expect(rewire.grabs({ index: 0 })).toBe(false);
+        expect(rewire.grabs(end)).toBe(true);
+        // A body that reaches it anyway writes nothing.
+        expect(rewire.apply(ctxFor(rewire, { pointer: { x: 0, y: 0 }, links, index: 0, node: { index: 0 } }))).toBeUndefined();
     });
 });
 

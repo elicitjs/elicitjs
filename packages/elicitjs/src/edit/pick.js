@@ -4,7 +4,7 @@
 //
 // Geometry tests run in the mark's unrotated frame (`unrotate` about `markCenter`).
 
-import { markCenter } from './shared.js';
+import { markCenter, grabsNode } from './shared.js';
 import { textBox } from '../core/measure.js';
 
 /**
@@ -46,6 +46,8 @@ export function distanceToMark(mark, px, py) {
     if (mark.type === 'line') {
         return segDist(p.x, p.y, mark.x1, mark.y1, mark.x2, mark.y2);
     }
+    // A pie/donut slice: 0 inside, else to its nearest side.
+    if (mark.sector) return sectorDistance(mark.sector, px, py);
     if (mark.type === 'path') {
         // A filled shape: inside its outline polygon is distance 0.
         if (mark.polygon && pointInPolygon(mark.points || [], p.x, p.y)) return 0;
@@ -64,6 +66,30 @@ export function distanceToMark(mark, px, py) {
         return best;
     }
     return Infinity;
+}
+
+/**
+ * Distance from a point to an annular sector `{ cx, cy, r0, r1, a0, a1 }` (degrees,
+ * y up, as `plot/arc.js` stamps it): 0 inside.
+ * @param {any} s @param {number} px @param {number} py
+ * @returns {number}
+ */
+function sectorDistance(s, px, py) {
+    const { cx, cy, r0, r1, a0, a1 } = s;
+    const inner = Math.max(0, r0 || 0);
+    const d = Math.hypot(px - cx, py - cy);
+    const sweep = a1 - a0;
+    const dir = Math.sign(sweep) || 1;
+    const theta = Math.atan2(-(py - cy), px - cx) * 180 / Math.PI;
+    const from = ((((theta - a0) * dir) % 360) + 360) % 360;
+    if (from <= Math.abs(sweep)) return Math.max(0, inner - d, d - r1);
+    // Outside the angle: the nearer of the two straight sides.
+    const side = (/** @type {number} */ a) => {
+        const rad = a * Math.PI / 180;
+        const cos = Math.cos(rad), sin = Math.sin(rad);
+        return segDist(px, py, cx + inner * cos, cy - inner * sin, cx + r1 * cos, cy - r1 * sin);
+    };
+    return Math.min(side(a0), side(a1));
 }
 
 /**
@@ -177,6 +203,64 @@ export function nearestNode(marks, px, py, threshold, series) {
         if (d < bestDist) { bestDist = d; best = mark; }
     });
     return best != null && bestDist <= threshold ? best : null;
+}
+
+/**
+ * The node a proximity pick lands on, among the nodes at least one of `edits`
+ * grabs. The node under the pointer wins, topmost first, as a direct press would
+ * take it. Else the nearest within `threshold`; a tie (two bars in one column,
+ * both at distance 0) goes to the one nearer in 2D, then to the topmost.
+ * @param {any[]} marks the mark's nodes, in paint order
+ * @param {number} px @param {number} py
+ * @param {number} threshold
+ * @param {any[]} edits
+ * @param {any} [series] restrict to marks with this `series` key
+ * @returns {any | null}
+ */
+export function nearestTarget(marks, px, py, threshold, edits, series) {
+    // Datum-bearing nodes only; a locked row is not a target (spec.lock). Under a
+    // raised plane the nodes take no pointer, so `pointerEvents` is not read.
+    const list = (marks || []).filter((m) => m && m.index != null && !m.locked && !m.ghost
+        && !m.guide && !m.background
+        && (series === undefined || m.series === series)
+        && edits.some((e) => grabsNode(e, m)));
+    for (let i = list.length - 1; i >= 0; i--) {
+        if (containsPoint(list[i], px, py)) return list[i];
+    }
+    let best = null;
+    let bestDist = Infinity;
+    let bestFlat = Infinity;
+    for (let i = list.length - 1; i >= 0; i--) {
+        const m = list[i];
+        const d = distanceToMark(m, px, py);
+        if (d > threshold || d > bestDist) continue;
+        const flat = m.type === 'rect' ? rectDistance(m, px, py) : d;
+        if (d < bestDist || flat < bestFlat) { best = m; bestDist = d; bestFlat = flat; }
+    }
+    return best;
+}
+
+/**
+ * Is `b` the same handle as `a`, one frame later? Same row, tag and shape kind.
+ * @param {any} a @param {any} b
+ * @returns {boolean}
+ */
+export function sameHandle(a, b) {
+    return !!a && !!b && a.index === b.index && a.type === b.type
+        && (a.channel ?? null) === (b.channel ?? null) && (a.side ?? null) === (b.side ?? null)
+        && !!a.edge === !!b.edge;
+}
+
+/**
+ * True 2D distance from a point to a rect (0 inside), in its unrotated frame.
+ * @param {any} mark @param {number} px @param {number} py
+ * @returns {number}
+ */
+function rectDistance(mark, px, py) {
+    const p = unrotate(mark, px, py);
+    const dx = Math.max(mark.x - p.x, 0, p.x - (mark.x + mark.width));
+    const dy = Math.max(mark.y - p.y, 0, p.y - (mark.y + mark.height));
+    return Math.hypot(dx, dy);
 }
 
 /**

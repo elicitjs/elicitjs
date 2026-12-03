@@ -5,7 +5,8 @@ import { isNodeLocked } from '../lock.js';
 import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../edit/route.js';
 import { hitTestAny } from '../../edit/pick.js';
 import { portKey } from '../../plot/port.js';
-import { needsPlaneOnTop } from '../../edit/drivers/index.js';
+import { needsPlaneOnTop, rowTargeted } from '../../edit/drivers/index.js';
+import { grabsNode } from '../../edit/shared.js';
 import { stateEffectNodes, outlineNodes, effectStyleFor, othersOf } from '../effects.js';
 import { neighboursOf } from '../neighbours.js';
 import { panelNodes } from '../panel.js';
@@ -421,6 +422,10 @@ export function createRender(chart, deps) {
             // Only direct-pick edits make nodes editable; plane picks own the cursor.
             const directEdits = activeEdits(feature).filter(e => e.pick === 'direct');
             const editable = directEdits.length > 0;
+            // A drag edit whose driver only chooses the row (nearest, sweep) takes the
+            // arrow keys on a focused node; the press stays with the plane.
+            const keyEdits = activeEdits(feature).filter(e => e.pick !== 'direct' && e.gesture === 'drag'
+                && rowTargeted(e) && !e.target && typeof e.targets !== 'function');
             // The cursor the edits imply. Per node only when an edit `grabs` some nodes.
             const perNode = directEdits.some(e => typeof e.grabs === 'function');
             const authored = directEdits.some(e => e.cursor);
@@ -470,6 +475,7 @@ export function createRender(chart, deps) {
                 else if (portHosted && !locked && node.pointerEvents == null) node.hoverable = true;
                 else if (rowHover && node.index != null && node.pointerEvents == null) node.hoverable = true;
                 else if (node.pointerEvents == null) node.pointerEvents = 'none';
+                if (!node.editable && !locked && node.index != null && keyEdits.some((e) => grabsNode(e, node))) node.focusable = true;
                 if (inlineEdit && !locked) {
                     node.editText = true;
                     if (inlineEdit.multiline) node.multiline = true;

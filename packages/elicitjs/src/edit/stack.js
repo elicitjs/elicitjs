@@ -8,7 +8,7 @@
 // preserved by arithmetic, not `maintainSum`. Magnitudes are re-derived from the
 // live `ctx.data` each tick, since the node is a frame behind.
 
-import { makeEdit, andWhen, schemaDefaults, nextCategory } from './shared.js';
+import { makeEdit, schemaDefaults, nextCategory, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
 import { stackLayout, stackFieldOf, stackOrder } from '../plot/stack.js';
 import { pointerDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
@@ -21,6 +21,16 @@ import { warn } from '../core/dev.js';
  * @property {number} n how many slices the group has
  * @property {number} total the group's total magnitude
  */
+
+/** A segment body, not a boundary handle. @param {any} node */
+const isSegment = (node) => !!(node && node.stack && !node.edge);
+/** A boundary handle between two segments. @param {any} node */
+const isBoundary = (node) => !!(node && node.edge && node.stack);
+
+// The picks a stack edit takes. Each needs the node it acts on, which a direct
+// press and a driver that chooses a node both hand it.
+const NEEDS_NODE = 'it needs the segment or boundary it acts on';
+const STEP = 'one gesture is one cut or merge, and a drag would run it on every tick';
 
 /**
  * Pointer → cumulative magnitude, keyed by `geometry.kind`. Each result is
@@ -149,7 +159,8 @@ function newCategory(cat, values, local, label) {
  * @returns {import('../types').Edit}
  */
 export function cut(options = {}) {
-    const { defaults = {}, label, when: userWhen, ...rest } = options;
+    const checked = acceptGesture(acceptPick(options, 'stack.cut', PICKS.row, NEEDS_NODE), 'stack.cut', STEP_GESTURES, STEP);
+    const { defaults = {}, label, ...rest } = checked;
     return makeEdit({
         type: 'stack.cut',
         gesture: 'click',
@@ -158,12 +169,11 @@ export function cut(options = {}) {
         // Writes domain and rows; constraints still run over the rows.
         target: 'domain',
         ...rest,
-        grabs: (/** @type {any} */ node) => !!(node.stack && !node.edge),
         // A segment body, not a boundary handle.
-        when: andWhen((/** @type {import('../types').EditContext} */ ctx) =>
-            !!(ctx.node && ctx.node.stack && !ctx.node.edge), userWhen),
+        grabs: isSegment,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const node = /** @type {any} */ (ctx.node);
+            if (!isSegment(node)) return undefined;
             const g = groupOf(node, ctx);
             if (!g) return undefined;
             const { members, local, field, total, bounds } = g;
@@ -251,7 +261,7 @@ export function cut(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function edge(options = {}) {
-    const { when: userWhen, ...rest } = options;
+    const rest = acceptPick(options, 'stack.edge', PICKS.row, NEEDS_NODE);
     return makeEdit({
         type: 'stack.edge',
         // Not `inverts`: it inverts through `node.stack`, not a channel's scale.
@@ -259,10 +269,9 @@ export function edge(options = {}) {
         pick: 'direct',
         scope: 'stack',
         ...rest,
-        grabs: (/** @type {any} */ node) => !!(node.edge && node.stack),
-        when: andWhen((/** @type {import('../types').EditContext} */ ctx) =>
-            !!(ctx.node && ctx.node.edge && ctx.node.stack), userWhen),
+        grabs: isBoundary,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            if (!isBoundary(ctx.node)) return undefined;
             const g = groupOf(/** @type {any} */ (ctx.node), ctx);
             if (!g) return undefined;
             const { members, local, field, mags, total, bounds } = g;
@@ -297,7 +306,7 @@ export function edge(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function merge(options = {}) {
-    const { when: userWhen, ...rest } = options;
+    const rest = acceptGesture(acceptPick(options, 'stack.merge', PICKS.row, NEEDS_NODE), 'stack.merge', STEP_GESTURES, STEP);
     return makeEdit({
         type: 'stack.merge',
         gesture: 'dblclick',
@@ -305,10 +314,9 @@ export function merge(options = {}) {
         scope: 'stack',
         cardinality: 'delete',
         ...rest,
-        grabs: (/** @type {any} */ node) => !!(node.edge && node.stack),
-        when: andWhen((/** @type {import('../types').EditContext} */ ctx) =>
-            !!(ctx.node && ctx.node.edge && ctx.node.stack), userWhen),
+        grabs: isBoundary,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            if (!isBoundary(ctx.node)) return undefined;
             const g = groupOf(/** @type {any} */ (ctx.node), ctx);
             if (!g) return undefined;
             const { members, local, field, mags } = g;

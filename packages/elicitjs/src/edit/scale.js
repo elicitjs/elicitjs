@@ -3,7 +3,7 @@
 // (scope 'scale'). They carry `target: 'domain'` and return
 // { domains, data?, tables?, resize? } for the engine's domain commit.
 
-import { makeEdit, andWhen } from './shared.js';
+import { makeEdit, acceptPick } from './shared.js';
 import { axisOf } from '../core/encoding.js';
 import { DEFAULT_MARGINS } from '../core/scene.js';
 
@@ -109,12 +109,14 @@ const withAction = (action, edit) => ({ ...edit, action });
  *
  * `mode`: 'rescale' (default) keeps the chart size; 'grow' keeps band size and
  * resizes the chart by a step per category (positional scales only).
- * Other options are forwarded to all three edits; `when` narrows each guard.
+ * Other options, `when` among them, are forwarded to all three edits.
  * @param {any} [options]
  * @returns {import('../types').Edit[]}
  */
 export function categories(options = {}) {
-    const { field, mode = 'rescale', when: userWhen, ...rest } = options;
+    // An element's edit is direct: it acts on the "+", label or "×" pressed.
+    const { field, mode = 'rescale', ...rest } = acceptPick(options, 'scale.categories', ['direct'],
+        'it acts on the element node you press', true);
     const grow = mode === 'grow';
 
     /** @param {import('../types').EditContext} ctx @returns {{ table: string, field: string }[]} */
@@ -138,8 +140,9 @@ export function categories(options = {}) {
         scope: 'scale',
         target: 'domain',
         ...rest,
-        when: andWhen((/** @type {import('../types').EditContext} */ ctx) => !!(ctx.node && ctx.node.addCategory), userWhen),
+        grabs: (/** @type {any} */ node) => !!node.addCategory,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            if (!ctx.node || !ctx.node.addCategory) return undefined;
             const name = ctx.value != null ? String(ctx.value).trim() : '';
             if (!name) return undefined;
             const domain = domainOf(ctx);
@@ -163,7 +166,7 @@ export function categories(options = {}) {
         scope: 'scale',
         target: 'domain',
         ...rest,
-        when: andWhen((/** @type {import('../types').EditContext} */ ctx) => !!(ctx.node && ctx.node.category != null), userWhen),
+        grabs: (/** @type {any} */ node) => node.category != null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const from = ctx.node && ctx.node.category;
             const to = ctx.value != null ? String(ctx.value).trim() : '';
@@ -190,7 +193,7 @@ export function categories(options = {}) {
         scope: 'scale',
         target: 'domain',
         ...rest,
-        when: andWhen((/** @type {import('../types').EditContext} */ ctx) => !!(ctx.node && ctx.node.removeCategory != null), userWhen),
+        grabs: (/** @type {any} */ node) => node.removeCategory != null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const cat = ctx.node && ctx.node.removeCategory;
             if (cat == null) return undefined;

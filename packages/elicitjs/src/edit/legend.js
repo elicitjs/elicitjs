@@ -6,7 +6,9 @@
 //   elements.legend({ channel: 'fill', edit: edit.legend.category() })
 //   elements.legend({ channel: 'fill', edit: edit.legend.value() })
 
-import { makeEdit } from './shared.js';
+import { makeEdit, acceptPick } from './shared.js';
+
+const ELEMENT = 'a legend edit acts on the swatch or handle you press';
 
 /**
  * Write `value` into `field` on every row the legend targets (`node.indices`,
@@ -39,7 +41,8 @@ export function category(options = {}) {
         gesture: 'click',
         pick: 'direct',
         scope: 'legend',
-        ...options,
+        ...acceptPick(options, 'legend.category', ['direct'], ELEMENT, true),
+        grabs: (/** @type {any} */ node) => node.category !== undefined,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             // The column the legend's own encoding uses.
             const field = ctx.channels[0]?.field;
@@ -63,7 +66,8 @@ export function value(options = {}) {
         gesture: 'drag',
         pick: 'direct',
         scope: 'legend',
-        ...options,
+        ...acceptPick(options, 'legend.value', ['direct'], ELEMENT, true),
+        grabs: (/** @type {any} */ node) => node.rampStart != null && node.rampEnd != null,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const node = ctx.node;
             if (!node || node.rampStart == null || node.rampEnd == null) return undefined;

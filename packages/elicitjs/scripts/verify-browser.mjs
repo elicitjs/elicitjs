@@ -2101,6 +2101,68 @@ async function main() {
                 Math.abs(pieTotal(postP) - pieTotal(preP)) < 1e-6, `${pieTotal(preP)} -> ${pieTotal(postP)}`);
         });
 
+        await section('Arrow keys on stack boundaries and nearest picks', async () => {
+            // A key step goes to the node the edit grabs, as a press does. On a stack
+            // that is the boundary handle, so a step on the SECOND boundary moves the
+            // pair it separates and keeps the total. A nearest-pick edit takes focus too.
+            console.log('\nArrow keys: stack boundaries (/marks/bar #slice)');
+            await open('/marks/bar', '#slice svg rect.mark');
+            const sliceEl = '#slice .chart > div';
+            const rows = () => page.$eval(sliceEl, (e) => e.__chart.getData());
+            const band = (rs) => rs.filter((r) => r.year === '2023');
+            const sum = (rs) => band(rs).reduce((a, r) => a + Number(r.pct), 0);
+            const svg = page.locator('#slice svg').first();
+            await svg.scrollIntoViewIfNeeded();
+            await page.waitForTimeout(150);
+            // Two cuts give three segments in the first band, so two boundaries.
+            for (let k = 0; k < 2; k++) {
+                const b = await svg.locator('rect.mark').first().boundingBox();
+                await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.5);
+                await page.waitForTimeout(200);
+            }
+            const handles = svg.locator('circle');
+            check('keys: two boundaries to step', (await handles.count()) === 2, `${await handles.count()} handles`);
+            check('keys: a boundary handle takes focus', (await handles.nth(1).getAttribute('tabindex')) === '0');
+            for (const which of [0, 1]) {
+                const before = await rows();
+                await handles.nth(which).focus();
+                await page.keyboard.press('ArrowUp');
+                await page.waitForTimeout(120);
+                const after = await rows();
+                const changed = after.filter((r, i) => Number(r.pct) !== Number(before[i].pct));
+                check(`keys: a step on boundary ${which + 1} moves exactly its two rows`,
+                    changed.length === 2, `${changed.length} rows changed`);
+                check(`keys: a step on boundary ${which + 1} keeps the total`,
+                    Math.abs(sum(after) - sum(before)) < 1e-6, `${sum(before)} -> ${sum(after)}`);
+                check(`keys: a step on boundary ${which + 1} leaves no segment at zero`,
+                    band(after).every((r) => Number(r.pct) > 0), JSON.stringify(band(after).map((r) => r.pct)));
+            }
+
+            // -- A nearest pick takes the arrow keys (continues on the page above)
+            console.log('\nArrow keys: nearest pick (/marks/bar #editing)');
+            const charts = '#editing .chart > div';
+            const idx = await page.$$eval(charts, (els) => els.findIndex((e) => {
+                const d = e.__chart && e.__chart.getData();
+                return d && d.length === 4 && d[3].x === 'D' && d[3].y === 60 && d[0].y === 20;
+            }));
+            check('keys: found the nearest-pick example', idx >= 0, `index ${idx}`);
+            if (idx < 0) return;
+            const near = page.locator(charts).nth(idx);
+            const bar = near.locator('rect.mark').nth(1);
+            await bar.scrollIntoViewIfNeeded();
+            check('keys: a nearest-pick bar takes focus', (await bar.getAttribute('tabindex')) === '0');
+            const nearRows = () => page.$$eval(charts, (els, i) => els[i].__chart.getData(), idx);
+            const n0 = await nearRows();
+            await bar.focus();
+            await page.keyboard.press('ArrowUp');
+            await page.waitForTimeout(120);
+            const n1 = await nearRows();
+            check('keys: ArrowUp moves the focused bar one step',
+                Math.abs(n1[1].y - (n0[1].y + 1)) < 0.01, `${n0[1].y} -> ${n1[1].y}`);
+            check('keys: the other bars are untouched',
+                [0, 2, 3].every((i) => n1[i].y === n0[i].y), JSON.stringify(n1.map((r) => r.y)));
+        });
+
         await section('Grouped bars and waffles (xOffset)', async () => {
             // A nested category splits each band into sub-bands. The geometry is the
             // whole feature, and a drag has to land on the sub-band the pointer is over:
