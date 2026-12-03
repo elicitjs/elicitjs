@@ -152,7 +152,7 @@ export const UI_OPTIONS = {
 export const EDIT_UNIVERSAL_OPTIONS = [
     'type', 'name', 'gesture', 'channel', 'channels', 'when', 'pick', 'threshold',
     'scope', 'constrain', 'guide', 'stage', 'advance', 'target',
-    'cardinality', 'inverts', 'viewport', 'table', 'apply',
+    'cardinality', 'inverts', 'viewport', 'magnifies', 'table', 'apply',
     'targets', 'cursor', 'grabs',
 ];
 
@@ -184,8 +184,8 @@ export const EDIT_OPTIONS = {
     'line.removeSeries': ['series'],
     'line.moveSeries': [],
     'axis.scale': ['field', 'mode'],
-    'axis.zoom': ['field', 'factor', 'limit', 'minSpan'],
-    'axis.pan': ['field', 'limit'],
+    'view.zoom': ['factor', 'limit', 'minSpan', 'min', 'max', 'mode'],
+    'view.pan': ['limit'],
     'scale.categories': ['field', 'mode'],
     'legend.category': [],
     'legend.value': [],

@@ -124,6 +124,21 @@ function stamp(scale, type) {
 }
 
 /**
+ * A copy of a scale with another domain or range, keeping what was stamped on it
+ * (its fields, its flags).
+ * @param {any} scale
+ * @param {{ domain?: any[], range?: any[] }} change
+ * @returns {import('../types').Scale}
+ */
+export function rescaled(scale, { domain, range }) {
+    const next = scale.copy();
+    if (domain) next.domain(domain);
+    if (range) next.range(range);
+    for (const key of Object.keys(scale)) if (!(key in next)) next[key] = scale[key];
+    return stamp(next, scale.type);
+}
+
+/**
  * Adopt a user-built scale (`scale: d3.scaleBand().padding(0.3)`): sniff its
  * capabilities and, for a positional channel with no range of its own, give it the
  * plot's pixel range. A colour scale keeps its own range.
@@ -324,6 +339,8 @@ export function createFrameScale({ domain, localRange, origin = 0, halfSize = 1,
     // The glyph's radius, so a `slide` on a frame channel sweeps its domain in one
     // radius (edit/basic.js: slideExtent). Not a capability; nothing branches on it.
     /** @type {any} */ (scale).frameExtent = Math.abs(halfSize) || undefined;
+    // How its range lands on the plot, so a size zoom can map it (core/magnify.js).
+    /** @type {any} */ (scale).frameFamily = family;
     return scale;
 }
 

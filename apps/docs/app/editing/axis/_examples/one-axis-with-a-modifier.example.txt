@@ -12,9 +12,11 @@ const chart = Elicit({
     value: { type: "quantitative", domain: [0, 100] },
   },
   data,
-  axes: {
-    x: { edit: edit.axis.zoom({ when: when.noAlt, minSpan: 3 }) },
-    y: { edit: edit.axis.zoom({ when: when.alt, minSpan: 10 }) },
+  view: {
+    edits: [
+      edit.view.zoom({ channels: ["x"], when: when.noAlt, minSpan: 3 }),
+      edit.view.zoom({ channels: ["y"], when: when.alt, minSpan: 10 }),
+    ],
   },
   marks: [
     lineY({

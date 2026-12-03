@@ -373,12 +373,22 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "edit.axis.scale · zoom · pan",
+        name: "edit.axis.scale",
         type: "axis",
         default: "axis",
         desc: (
           <>
-            Reshape a positional <b>domain</b> rather than the dataset: drag an axis end, zoom with the wheel, or drag the plot to pan.
+            Reshape a positional <b>domain</b> rather than the dataset: drag an axis end to rescale it.
+          </>
+        ),
+      },
+      {
+        name: "edit.view.zoom · pan",
+        type: "view",
+        default: "view",
+        desc: (
+          <>
+            Move the view rather than the dataset: zoom with the wheel, or drag the plot to pan. Declared in the spec&rsquo;s <code className="inline">view</code>. See <a href="/editing/axis#wheel">Zoom &amp; pan</a>.
           </>
         ),
       },

@@ -5,11 +5,17 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Added**
+- `view: { edits: [...] }` on the spec holds the edits on the view itself: `edit.view.zoom()` and `edit.view.pan()`. They move the `x` and `y` domains together and need no axis, so a chart with `axes: false` zooms. `channels: ["x"]` moves one axis.
+- `edit.view.zoom({ mode: "magnify" })` scales sizes, text, strokes and layout gaps with the zoom. A size edit writes the same value at any zoom level.
+- `edit.view.zoom({ min, max })`: the zoom levels it stops at, as multiples of the declared view.
+- `edit.view.zoom()` and `edit.view.pan()` work on a map. They write the `lon` and `lat` domains and the projection moves to show that window, so a map view is undoable and `setDomain` sets it. A `lon` or `lat` domain written after the chart is made is the window on show; a declared one still only limits where a pin goes. `mode: "magnify"` scales pins, strokes and labels with the map.
+- `setDomain(field, null)` on a field declared with no domain takes a written domain away.
 - `pick: "nearest"` (and `probe`) works on every edit that acts on part of a mark: `edit.stack.cut`, `edge` and `merge`, `edit.waffle.fill`. A proximity pick hands the edit the same node a press would. On a row with several nodes, it takes the one the edit `grabs`: a stack's boundary handle rather than its segment.
 - The arrow keys work for a drag edit with a `nearest` or `sweep` pick, and on a pie's boundaries.
 - `authoring.acceptPick`, `acceptGesture`, `PICKS`, `STEP_GESTURES`, `grabsNode` and `nodeForRow`.
 
 **Changed**
+- `edit.axis.zoom()` → `edit.view.zoom({ channels: ["x"] })` and `edit.axis.pan()` → `edit.view.pan({ channels: ["x"] })` (`["y"]` for the y axis), declared under `view: { edits: [...] }` instead of on an axis. Their `field` option is removed: they write every field on the axis.
 - An edit warns about a `pick` it can't use and keeps its default. Before, it was silently dead (`move({ pick: "plane" })`), or silently taken from the driver it needs (`edit.network.connect({ pick: "nearest" })`). See the Pick section of the docs' Editing page for which edits take which picks.
 - A click edit (`remove`, `cycle`, `select`, `toggle`, `create`, `edit.stack.cut`, `merge`, …) warns about `gesture: "drag"` and keeps its own, since a drag ran it on every tick.
 - `Edit.grabs` also decides which nodes an edit fires on, not only where its cursor shows. The stack, `scale.categories`, `network.rewire` and area/trend handle checks moved from `when` into `grabs`, so `when` is only the author's.

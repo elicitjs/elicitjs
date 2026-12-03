@@ -271,7 +271,7 @@ export function createNodes(chart, deps) {
         /** @type {((row: any, i: number, rows: any[]) => any) | null} */
         const extentRule = glyphParts.size
             ? (row, i, rows) => {
-                const s = chart.scales, w = chart.innerWidth, h = chart.innerHeight;
+                const s = chart.baseScales || chart.scales, w = chart.innerWidth, h = chart.innerHeight;
                 let host = null, own = null;
                 // A turned box takes the upright space around it.
                 for (const f of hosts) {
@@ -477,7 +477,8 @@ export function createNodes(chart, deps) {
             table,
             tables: from,
             hosts: cfg.hosts,
-            scales: chart.scales,
+            // Settled at the declared size, so a size zoom never moves a row.
+            scales: chart.baseScales || chart.scales,
             width: chart.innerWidth,
             height: chart.innerHeight,
             before,

@@ -1,5 +1,5 @@
 // @ts-check
-// pan driver — the drag lifecycle for edit.axis.pan. Stores the previous tick's
+// pan driver — the drag lifecycle for edit.view.pan. Stores the previous tick's
 // pointer as `panFrom`, runs the edit, then advances it. Stepping per tick (not
 // from the press) lets a mid-drag zoom compose. Sets a `grab` / `grabbing` cursor.
 

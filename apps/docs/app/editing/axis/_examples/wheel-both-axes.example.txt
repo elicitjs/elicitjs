@@ -9,11 +9,8 @@ const chart = Elicit({
     { x: 12, y: 20 }, { x: 24, y: 42 }, { x: 38, y: 35 }, { x: 47, y: 58 },
     { x: 55, y: 51 }, { x: 63, y: 70 }, { x: 71, y: 64 }, { x: 86, y: 82 },
   ],
-  // The wheel zooms each axis about the value under the pointer.
-  axes: {
-    x: { edit: edit.axis.zoom() },
-    y: { edit: edit.axis.zoom() },
-  },
+  // The wheel zooms x and y by one factor, about the value under the pointer.
+  view: { edits: [edit.view.zoom()] },
   marks: [
     point({
       fill: "#8A78C0", size: 6,

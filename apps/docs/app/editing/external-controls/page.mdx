@@ -207,7 +207,7 @@ Pass an array to `chart.select` for several rows at once. See [Selection](/editi
 
 <Section id="domain" title="Driving a domain">
 
-`chart.setDomain(field, domain)` writes a field's domain from outside the chart, for a zoom button or a "reset view" control. It commits like [`edit.axis.zoom()`](/editing/axis#wheel) and `edit.axis.pan()`: one undo step, a `change` notification, and every scale updates. Pass `null` to restore the domain declared in the schema.
+`chart.setDomain(field, domain)` writes a field's domain from outside the chart, for a zoom button or a "reset view" control. It commits like [`edit.view.zoom()`](/editing/axis#wheel) and `edit.view.pan()`: one undo step, a `change` notification, and every scale updates. Pass `null` to restore the domain declared in the schema.
 
 ```js
 chart.setDomain("x", [20, 40]);   // zoom to 20–40

@@ -43,6 +43,7 @@ export function assembleFeatures(spec, theme) {
         ...autoAxes(userFeatures, axesOpt, theme),
         ...userFeatures,
         ...legendsFromChannels(userFeatures, legends),
+        ...viewFeature(spec.view),
     ].flat(Infinity);
 
     features.forEach((feature, index) => {
@@ -50,6 +51,30 @@ export function assembleFeatures(spec, theme) {
         if (!feature.id) { feature.id = `feature-${index}`; feature.autoId = true; }
     });
     return features;
+}
+
+/**
+ * `spec.view` as a feature: it draws nothing and carries the view's edits. It
+ * views the x and y scales, so its edits resolve their fields from them.
+ * @param {any} view
+ * @returns {any[]}
+ */
+function viewFeature(view) {
+    if (view == null) return [];
+    if (typeof view !== 'object' || Array.isArray(view)) {
+        warn('invalid-value', 'spec:view', 'view is an object: view: { edits: [edit.view.zoom(), edit.view.pan()] }. It is ignored.', { path: 'view' });
+        return [];
+    }
+    const extra = Object.keys(view).filter((k) => k !== 'edits');
+    if (extra.length) {
+        warn('unknown-option', `spec:view:${extra.join(',')}`, `view has no option ${extra.map((k) => `"${k}"`).join(', ')}; it takes { edits }.`, { path: `view.${extra[0]}` });
+    }
+    const edits = [view.edits].flat(Infinity).filter((e) => e && typeof e.apply === 'function');
+    if (!edits.length) return [];
+    return [{
+        id: 'view', type: 'view', views: 'scale', isView: true, specPath: 'view',
+        edits, build: () => [],
+    }];
 }
 
 /**

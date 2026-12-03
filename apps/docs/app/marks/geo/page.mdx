@@ -41,7 +41,7 @@ A bare projection name such as `projection: "mercator"` fits the whole world. Po
 
 For globe or regional projections such as `"orthographic"` or `"conic-conformal"`, pass `rotate: [-lon, -lat]` in the `projection` options object to centre on `[lon, lat]`.
 
-`lon` and `lat` are placed through the projection, so their `schema` entries only need `{ type: "quantitative" }`. Declare a `domain` on either to bound where a pin can be dropped or dragged.
+`lon` and `lat` are placed through the projection, so their `schema` entries only need `{ type: "quantitative" }`. Declare a `domain` on either to bound where a pin can be dropped or dragged. With [zoom and pan](#zoom-pan), the domains hold the window on show.
 
 <Example
   code={frameByBbox}
@@ -69,17 +69,21 @@ For globe or regional projections such as `"orthographic"` or `"conic-conformal"
 
 <Section id="zoom-pan" title="Zooming and panning">
 
-To zoom and pan a map, pass a live `d3.geoMercator()` instance as `projection` and mutate its `scale` and `translate` from two `custom` edits:
+A map zooms and pans with the same view edits as any chart: `view: { edits: [edit.view.zoom(), edit.view.pan()] }`. The wheel zooms about the place under the pointer. A drag on open map pans; a drag on a pin, vertex or study box still edits that mark.
 
-- **Wheel zoom** (`gesture: "wheel", pick: "plane", viewport: true`): scale `proj` about `ctx.pointer` so the geographic point under the cursor stays fixed.
-- **Drag pan** (`gesture: "drag", pick: "pan", viewport: true`): shift `proj.translate()` by the pointer travel from `ctx.session.panFrom`. Dragging open map pans the view; dragging a pin, vertex, or study box still edits that mark.
+On a map the view edits write the `lon` and `lat` domains, and the projection moves to show that window. So a map view is undoable, and `chart.setDomain("lon", [west, east])` with `chart.setDomain("lat", [south, north])` sets it from a button. `chart.setDomain("lon", null)` restores the declared domain, or the view the projection framed when none is declared.
 
-Attach both edits to the same mark that carries any other plane edit (such as `edit.geo.create()` on `geoPoint`), or to `geoTile()` / `geoBasemap()` when no other mark takes plane gestures. Set `margins: { top: 0, right: 0, bottom: 0, left: 0 }` so tiles, vector outlines, and marks clip cleanly to the frame. Every mark and `edit.geo.*` gesture reads the live projection on each render, so raster tiles load at the new zoom level and edits stay aligned.
+- **Limits:** `min` and `max` are zoom levels, as multiples of the view the projection frames. A declared `lon` or `lat` domain is the widest window the view reaches; `limit: false` lifts it.
+- **Both axes:** a projection places longitude and latitude together, so a map moves both. `channels` and `minSpan` have no effect.
+- **Projections:** the window is exact on a cylindrical projection such as `"mercator"` or `"equirectangular"`. On a conic or azimuthal projection the view fits the window's bounding box, so it shows a little more at the corners.
+- **Sizes:** pins, strokes and labels keep their pixel size. `edit.view.zoom({ mode: "magnify" })` scales them with the map. `geoTile()` and `geoBasemap()` keep their stroke width in both modes.
+
+Set `margins: { top: 0, right: 0, bottom: 0, left: 0 }` so tiles, vector outlines and marks clip to the frame. Raster tiles load at the zoom level on show.
 
 <Example
   code={zoomAndPanTiles}
   title="Zoom and pan an OpenStreetMap basemap"
-  blurb="Wheel zooms about the cursor; dragging open map pans via pick: 'pan'. Buttons zoom about the centre and reset the view."
+  blurb="edit.view.zoom({ min, max }) and edit.view.pan() in the view. The buttons write the same lon and lat domains with setDomain()."
   try={(
     <>
       <b>Scroll</b> to zoom · <b>drag</b> open map to pan · <b>drag</b> a pin to move it · <b>click</b> open map to add a pin.
@@ -90,7 +94,7 @@ Attach both edits to the same mark that carries any other plane edit (such as `e
 <Example
   code={zoomAndPanBasemap}
   title="Zoom and pan a GeoJSON basemap"
-  blurb="Fit a live d3.geoMercator() with .fitExtent() once, then zoom and pan over the vector outlines. Reset calls .fitExtent() again."
+  blurb="The projection is fitted to the GeoJSON once. Zoom and pan write the lon and lat domains; Reset takes them away with setDomain(field, null)."
   try={(
     <>
       <b>Scroll</b> to zoom · <b>drag</b> open map to pan · <b>drag</b> or <b>click</b> to edit pins.

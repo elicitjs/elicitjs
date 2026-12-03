@@ -15,7 +15,9 @@ import { warn, warningsEnabled } from './dev.js';
  *   invert: (p: [number, number]) => [number, number] | null,
  *   path: (object?: any) => string | null,
  *   invertible: boolean,
- *   raw: any
+ *   raw: any,
+ *   level?: number,
+ *   shift?: [number, number]
  * }} ProjectionContext
  */
 
@@ -317,4 +319,75 @@ export function projectBounds(projection, west, south, east, north) {
     const y0 = Math.min(...ys);
     const y1 = Math.max(...ys);
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/**
+ * The visible window of a map: the lon and lat domains a zoom, a pan or
+ * `setDomain` wrote.
+ * @typedef {{ lon: [number, number], lat: [number, number] }} MapWindow
+ */
+
+/**
+ * `base` moved so `win` fills the plot: one scale about one point, in pixels, so
+ * it works for any projection. On a cylindrical projection (mercator) the window
+ * is a rectangle and the fit is exact; elsewhere its bounding box is fitted.
+ * `level` is how many times larger than `base` it draws.
+ * @param {ProjectionContext} base
+ * @param {MapWindow} win
+ * @param {{ width: number, height: number }} dims
+ * @returns {ProjectionContext}
+ */
+function fitWindow(base, win, dims) {
+    const r = projectBounds(base, win.lon[0], win.lat[0], win.lon[1], win.lat[1]);
+    if (!r || !(r.width > 0) || !(r.height > 0)) return base;
+    const k = Math.min(dims.width / r.width, dims.height / r.height);
+    if (!Number.isFinite(k) || k <= 0) return base;
+    const bx = dims.width / 2 - k * (r.x + r.width / 2);
+    const by = dims.height / 2 - k * (r.y + r.height / 2);
+    const raw = base.raw;
+    const moved = d3.geoTransform({
+        point(x, y) { this.stream.point(x * k + bx, y * k + by); },
+    });
+    const path = d3.geoPath({ stream: (/** @type {any} */ out) => raw.stream(moved.stream(out)) });
+    return {
+        apply(p) {
+            const q = base.apply(p);
+            return q ? [q[0] * k + bx, q[1] * k + by] : null;
+        },
+        invert(p) {
+            if (!p || p[0] == null || p[1] == null) return null;
+            return base.invert([(p[0] - bx) / k, (p[1] - by) / k]);
+        },
+        path(object) {
+            return object == null ? null : path(object);
+        },
+        invertible: base.invertible,
+        // What the tile layer reads: the scale as drawn.
+        raw: typeof raw.scale === 'function' ? { scale: () => raw.scale() * k, stream: raw.stream } : raw,
+        level: k,
+        shift: [bx, by],
+    };
+}
+
+/**
+ * The chart's projection for this frame: `spec.projection` as declared, or moved
+ * to show `win` when the lon and lat domains have been written.
+ * @param {string | ProjectionOptions | any | null | undefined} projectionOpt
+ * @param {{ width: number, height: number }} dims
+ * @param {MapWindow | null} win
+ * @returns {ProjectionContext | null}
+ */
+export function createViewProjection(projectionOpt, dims, win) {
+    const base = createProjection(projectionOpt, dims);
+    if (!base || !win || typeof base.raw.stream !== 'function') return base;
+    const view = fitWindow(base, win, dims);
+    if (view === base || !(/** @type {number} */ (view.level) > 1)) return view;
+    // A projection made here can be made again, finer: curves are resampled in
+    // the base's pixels, which the view draws `level` times larger.
+    const own = typeof projectionOpt === 'string'
+        ? { type: projectionOpt }
+        : (projectionOpt && typeof projectionOpt === 'object' && typeof projectionOpt.stream !== 'function' && !projectionOpt.raw ? projectionOpt : null);
+    if (!own) return view;
+    const fine = createProjection({ ...own, precision: (own.precision != null ? own.precision : 0.15) / /** @type {number} */ (view.level) }, dims);
+    return fine ? fitWindow(fine, win, dims) : view;
 }

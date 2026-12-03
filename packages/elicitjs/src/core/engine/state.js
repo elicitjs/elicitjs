@@ -21,6 +21,8 @@
  * @property {number} innerWidth  the plot rect's width (curW minus the effective margins)
  * @property {number} innerHeight  the plot rect's height
  * @property {import('../../types').ScaleMap} scales  the global scales, re-resolved every render
+ * @property {import('../../types').ScaleMap} baseScales  the scales marks build with: `scales`, or the declared-domain scales while a size zoom is on (core/magnify.js)
+ * @property {import('../magnify.js').Magnify | null} magnify  the size zoom between `baseScales` and `scales`, or null
  * @property {boolean} planeRaised  was the interaction plane on top at the last render?
  * @property {boolean} sceneHasOnHover  does the last built scene carry an `onHover` node (a port)?
  * @property {boolean} stroking  is a layout drag stroke in progress? (nothing is pushed apart mid-stroke)

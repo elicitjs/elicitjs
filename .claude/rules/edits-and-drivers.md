@@ -84,6 +84,9 @@ paths:
 ## Axis edits, zoom, pan
 
 - `edit.axis.scale` is `pick: 'direct'`, claimed by the `axisDrag` driver by type; the plane stays down.
-- `edit.axis.zoom` is `pick: 'plane'` on `gesture: 'wheel'`; never raises the plane. Renderers report wheel (and prevent scroll) only when `RenderContext.hasWheel`. Ticks coalesce into one undo entry.
-- `edit.axis.pan` has its own `pan` driver; each tick shifts by pointer travel since the last tick through the live scale (so a mid-drag zoom composes). Zoom and pan share `fitWithin`/`ceilingOf`.
+- Zoom and pan are the view's (`edit/view.js`, `scope: 'view'`), declared under `spec.view`. `viewFeature` (`engine/features.js`) turns that into a feature that draws nothing and `views: 'scale'`, so its edits resolve their fields from the x and y scales. Never put zoom or pan back on an axis or a mark.
+- `channels` names the axes a view edit moves (default both). With both, a zoom applies one factor, so x and y stay in step.
+- `edit.view.zoom` is `pick: 'plane'` on `gesture: 'wheel'`; never raises the plane. Renderers report wheel (and prevent scroll) only when `RenderContext.hasWheel`. Ticks coalesce into one undo entry.
+- `edit.view.pan` has its own `pan` driver; each tick shifts by pointer travel since the last tick through the live scale (so a mid-drag zoom composes). Zoom and pan share `fitWithin`/`ceilingOf`.
+- `mode: 'magnify'` sets `Edit.magnifies`. A chart with such an edit builds every row-drawing mark at the declared domain (`chart.baseScales`) and maps the nodes and node boxes to the view (`core/magnify.js`); `chart.scales` carries the view's positions and length scales with their ranges grown. Layout settles at `baseScales`, so a zoom never moves a row. Everything else (edits, picking, guides, `ui`) reads view pixels. A new geometry field on a node needs a line in `magnifyNode`.
 - Both write the domain via `commitDomainEdit` — never a view transform. `ds.setDomain(field, domain | null)` is the external twin (`null` restores `seedSchema`); the domain is the dataset's, so every chart over it zooms. Both declare `viewport: true`, which turns on clipping.

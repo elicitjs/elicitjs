@@ -5195,6 +5195,53 @@ async function main() {
                 ds1.x0 > ds0.x0 + 2 && near(ds1.x1 - ds1.x0, ds0.x1 - ds0.x0) && near(ds1.y1 - ds1.y0, ds0.y1 - ds0.y0),
                 `${JSON.stringify(ds0)} -> ${JSON.stringify(ds1)}`);
 
+            // Magnify: sizes and text follow the zoom, a layout keeps its rows, and a
+            // grip writes the same width at any zoom level.
+            console.log('\nZoom sizes and text (/editing/axis#magnify)');
+            await open('/editing/axis', '#magnify svg rect.mark');
+            {
+                await page.locator('#magnify .chart').first().scrollIntoViewIfNeeded();
+                const mgBox = () => page.$eval(chartOf('magnify'), (e) => e.__chart.scene({ mark: 'step/body', index: 0 })[0].box);
+                const mgFont = () => page.$eval('#magnify svg text.mark', (t) => parseFloat(getComputedStyle(t).fontSize));
+                const mgRows = async () => (await data('magnify')).steps;
+                const rows0 = await mgRows();
+                const b0 = await mgBox();
+                const f0 = await mgFont();
+                const mid = await at('magnify', { mark: 'step/body', index: 0 });
+                await page.mouse.move(mid.x, mid.y);
+                await page.mouse.wheel(0, -380);
+                await page.waitForTimeout(450);
+                const b1 = await mgBox();
+                const f1 = await mgFont();
+                const k = b1.width / b0.width;
+                check('magnify: a wheel zoom grows the note', k > 1.5, `${b0.width} -> ${b1.width}`);
+                check('magnify: the text grows by the same factor', Math.abs(f1 / f0 - k) < 0.05, `${f0} -> ${f1} at ${k.toFixed(2)}x`);
+                check('magnify: the height grows with the width', Math.abs(b1.height / b0.height - k) < 0.05, `${b0.height} -> ${b1.height}`);
+                const rows1 = await mgRows();
+                check('magnify: zooming moves no row of the layout',
+                    rows1.every((r, i) => Math.abs(r.x - rows0[i].x) < 1e-6 && Math.abs(r.y - rows0[i].y) < 1e-6 && r.w === rows0[i].w),
+                    `${JSON.stringify(rows0[0])} -> ${JSON.stringify(rows1[0])}`);
+                // A grip dragged 60 px at k times the size widens the note by 60 / k.
+                const c = await at('magnify', { mark: 'step/body', index: 0 });
+                await page.mouse.move(c.x - 20, c.y - 6);
+                await page.mouse.move(c.x, c.y);
+                await page.waitForTimeout(150);
+                const grips = await page.$$eval('#magnify .elicit-ui-handle:not([hidden])', (gs) => gs.map((g) => {
+                    const r = g.getBoundingClientRect();
+                    return { label: g.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2 };
+                }));
+                const right = grips.find((g) => /right/.test(g.label));
+                check('magnify: the grips sit on the zoomed note', !!right && Math.abs(right.x - (c.x + b1.width / 2)) < 6, JSON.stringify({ grips, c, w: b1.width }));
+                if (right) {
+                    await drag(right, { x: right.x + 60, y: right.y + 2 });
+                    const rows2 = await mgRows();
+                    check('magnify: a grip writes the same width at any zoom', Math.abs((rows2[0].w - rows1[0].w) - 60 / k) <= 1.5,
+                        `${rows1[0].w} -> ${rows2[0].w} at ${k.toFixed(2)}x`);
+                    const b2 = await mgBox();
+                    check('magnify: the note widens by what the pointer travelled', Math.abs((b2.width - b1.width) - 60) <= 3, `${b1.width} -> ${b2.width}`);
+                }
+            }
+
             // A shape is a mark: picked inside its body and moved by move().
             console.log('\nShape mark (/marks/shape)');
             await open('/marks/shape', '#named svg path.mark-line');
@@ -6179,6 +6226,8 @@ async function main() {
             // Preset values on a continuous channel, and rows of the page's own.
             await page.locator('#menu-rows .chart').scrollIntoViewIfNeeded();
             await page.waitForSelector('#menu-rows .elicit-ui', { state: 'attached' });
+            // Let the scroll settle before aiming at a bar.
+            await page.waitForTimeout(150);
             const r0 = (await data('menu-rows')).map((d) => d.hours);
             const bar0 = await at('menu-rows', { mark: 'bar', index: 0 });
             await page.mouse.click(bar0.x, bar0.y, { button: 'right' });
@@ -6524,6 +6573,49 @@ async function main() {
             const pins2 = await rows('points');
             check('geo: a click on the map adds a pin there', pins2.length === 3
                 && close(pins2[2].lon, pins0[1].lon - 60 / k, 2 / k) && pins2[2].lat < pins0[1].lat, JSON.stringify(pins2[2]));
+
+            // -- Zoom and pan: the view edits write the lon and lat domains.
+            // Each example mounts its buttons beside the chart, so find the chart by its own box.
+            const zoomChart = (n) => page.locator('#zoom-pan .chart').nth(n).locator('> div').first();
+            const zoomPins = (n) => zoomChart(n).evaluate((e) => {
+                const c = e.__chart;
+                return c.scene().filter((s) => s.type === 'circle' && s.index != null && s.center).map((s) => c.toClient(s.center));
+            });
+            for (const [n, name] of [[0, 'tiles'], [1, 'basemap']]) {
+                await zoomChart(n).scrollIntoViewIfNeeded();
+                const z0 = await zoomPins(n);
+                const tileZ = () => zoomChart(n).evaluate((e) => {
+                    const href = [...e.querySelectorAll('image')].map((i) => i.getAttribute('href') || '').find((h) => /\/\d+\/\d+\/\d+\.png/.test(h));
+                    return href ? Number(href.match(/\/(\d+)\/\d+\/\d+\.png/)[1]) : null;
+                });
+                const tz0 = await tileZ();
+                await page.mouse.move(z0[0].x, z0[0].y);
+                await page.mouse.wheel(0, -380);
+                await page.waitForTimeout(450);
+                const z1 = await zoomPins(n);
+                const grew = (z1[1].x - z1[0].x) / (z0[1].x - z0[0].x);
+                check(`geo ${name}: the wheel zooms about the pin under the pointer`, grew > 1.5
+                    && close(z1[0].x, z0[0].x, 1.5) && close(z1[0].y, z0[0].y, 1.5), `${grew.toFixed(2)}x, pin ${z0[0].x},${z0[0].y} -> ${z1[0].x},${z1[0].y}`);
+                const schema = await zoomChart(n).evaluate((e) => e.__chart.getSchema());
+                check(`geo ${name}: the zoom wrote the lon and lat domains`, Array.isArray(schema.lon.domain) && Array.isArray(schema.lat.domain), JSON.stringify(schema.lon));
+                if (tz0 != null) {
+                    const tz1 = await tileZ();
+                    check('geo tiles: the tiles load at the zoom level on show', tz1 > tz0, `z${tz0} -> z${tz1}`);
+                }
+                // Drag open map: every pin follows the pointer.
+                const frame = await zoomChart(n).boundingBox();
+                const open0 = { x: frame.x + 30, y: frame.y + 30 };
+                await pull(open0, { x: open0.x + 50, y: open0.y + 20 });
+                const z2 = await zoomPins(n);
+                check(`geo ${name}: a drag on open map pans with the pointer`, close(z2[0].x - z1[0].x, 50, 2) && close(z2[0].y - z1[0].y, 20, 2),
+                    `${(z2[0].x - z1[0].x).toFixed(1)}, ${(z2[0].y - z1[0].y).toFixed(1)}`);
+                const before = await zoomChart(n).evaluate((e) => e.__chart.getData());
+                await zoomChart(n).evaluate((e) => { e.__chart.undo(); e.__chart.undo(); });
+                await page.waitForTimeout(200);
+                const z3 = await zoomPins(n);
+                check(`geo ${name}: undo takes the view back and leaves the pins`, close(z3[0].x, z0[0].x, 1.5) && close(z3[1].x, z0[1].x, 1.5)
+                    && JSON.stringify(await zoomChart(n).evaluate((e) => e.__chart.getData())) === JSON.stringify(before), `${z0[1].x} -> ${z3[1].x}`);
+            }
 
             // -- A drawn line.
             await chartIn('lines', 0).scrollIntoViewIfNeeded();

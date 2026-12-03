@@ -51,7 +51,8 @@ import { anchor, newSeries, draw, sweep, removeSeries, moveSeries } from './line
 // Line-scoped: need series grouping (`scope: 'line'`).
 export const line = { anchor, newSeries, draw, sweep, removeSeries, moveSeries };
 
-import { scale as axisScale, zoom as axisZoom, pan as axisPan } from './axis.js';
+import { scale as axisScale } from './axis.js';
+import { zoom as viewZoom, pan as viewPan } from './view.js';
 import { categories as scaleCategories } from './scale.js';
 
 // Scale-scoped: edit the domain of the scale an axis or legend draws.
@@ -59,7 +60,10 @@ import { categories as scaleCategories } from './scale.js';
 export const scale = { categories: scaleCategories };
 
 // Axis-scoped: edit a positional axis's range.
-export const axis = { scale: axisScale, zoom: axisZoom, pan: axisPan };
+export const axis = { scale: axisScale };
+
+// View-scoped: zoom and pan the chart's view (`spec.view`).
+export const view = { zoom: viewZoom, pan: viewPan };
 
 import { category as legendCategory, value as legendValue } from './legend.js';
 

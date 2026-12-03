@@ -308,6 +308,10 @@ export interface ProjectionContext {
   path(object?: any): string | null;
   invertible: boolean;
   raw: any;
+  /** How many times larger than the declared projection it draws; set once the view has moved. */
+  level?: number;
+  /** The pixel shift that goes with `level`: view = declared * level + shift. */
+  shift?: [number, number];
 }
 
 export interface ProjectionSpec {
@@ -332,7 +336,7 @@ export interface EditContext {
   pointer: { x: number; y: number };
   node: any | null;
   event: any;
-  // A wheel gesture's travel in pixels, normalized by the renderer (edit.axis.zoom reads deltaY).
+  // A wheel gesture's travel in pixels, normalized by the renderer (edit.view.zoom reads deltaY).
   deltaX?: number;
   deltaY?: number;
   // A gesture-supplied payload value, for edits whose input isn't a pixel: the
@@ -582,6 +586,10 @@ export interface Edit {
   // the marks to it unless the spec says `clip: false`. A capability, so a
   // custom view edit gets the same treatment.
   viewport?: boolean;
+  // Does a zoom through this edit scale sizes as well as positions
+  // (`edit.view.zoom({ mode: 'magnify' })`)? Then the chart draws every pixel
+  // length times the view's zoom level.
+  magnifies?: boolean;
   // Does this edit read a positional SPAN PAIR (x1/x2 or y1/y2)? Then, placed at
   // mark level with no `channels`, collectEdits supplies the mark's own pair.
   spans?: boolean;
@@ -643,6 +651,7 @@ export interface EditOptions {
   cardinality?: 'append' | 'appendMany' | 'toggle' | 'delete' | null;
   inverts?: boolean | 'domain';
   viewport?: boolean;
+  magnifies?: boolean;
   // The rest of the descriptor an author may override (see Edit).
   table?: string;
   scope?: Edit['scope'];
@@ -2834,6 +2843,9 @@ export interface ChartSpec {
   //           space for a scale the mark already makes countable by eye, so it
   //           defaults off like a legend rather than on like x/y.
   axes?: false | { x?: AxisOptions | false; y?: AxisOptions | false; origin?: boolean; count?: boolean | AxisOptions };
+  // Edits on the view itself, the x and y domains as a window: `edit.view.zoom()`
+  // and `edit.view.pan()`. They need no axis, so a chart with `axes: false` zooms too.
+  view?: { edits?: Edit[] };
   // The legend counterpart to `axes` — the IMPLICIT layer for the NON-positional
   // scales, desugared into legend marks by core/legends.js's autoLegends.
   //   true              one legend per non-positional channel bound to a field
@@ -2912,7 +2924,7 @@ export interface ChartSpec {
    *  any mark with `clip: false` are not clipped. `{ padding }` clips to the plot
    *  rect grown by `padding` pixels — on every side, or per side — so a point on a
    *  domain edge draws whole. Default: on when an edit moves a domain as a
-   *  window (`edit.axis.zoom`, `edit.axis.pan`), off otherwise. */
+   *  window (`edit.view.zoom`, `edit.view.pan`), off otherwise. */
   clip?: boolean | ClipSpec;
   // NO index signature. The spec's key set is CLOSED: an unknown key is a typo
   // that would otherwise draw a wrong chart in silence, and core/guards.js reports
@@ -2966,7 +2978,7 @@ export interface Dataset {
   // Also clears the undo history: a reseed is a new starting point, not an edit.
   setData(data: Datum[] | Record<string, Datum[]>): void;
   /**
-   * Set a field's DOMAIN from outside — the external twin of `edit.axis.zoom` /
+   * Set a field's DOMAIN from outside — the external twin of `edit.view.zoom` /
    * `edit.axis.scale`: a zoom button, a "reset view" control. Undoable, and
    * notifies `change`. `null` restores the declared domain. Returns false (and
    * warns) when the field is not declared.
@@ -3680,21 +3692,25 @@ export interface AxisScaleOptions extends EditOptions {
   /** 'rescale' (default) re-divides the axis in place; 'grow' resizes the chart. */
   mode?: 'rescale' | 'grow';
 }
-/** `edit.axis.zoom`: the wheel narrows or widens the axis's domain about the value under the pointer. */
-export interface AxisZoomOptions extends EditOptions {
-  /** The schema field whose domain the axis edits, when the channel carries more than one. */
-  field?: string;
+/** `edit.view.zoom`: the wheel narrows or widens the view about the value under the pointer.
+ *  `channels` names the axes it zooms: `['x', 'y']` (default), `['x']` or `['y']`. */
+export interface ViewZoomOptions extends EditOptions {
   /** How much one notch (100 px of wheel delta) scales the span. Default 1.2. */
   factor?: number;
-  /** The widest the domain may zoom out to: the declared domain (default), an explicit [lo, hi], or false. */
+  /** The widest a domain may zoom out to: the declared domain (default), an explicit [lo, hi], or false. */
   limit?: 'declared' | any[] | false;
-  /** The narrowest span it may zoom in to, in data units. */
+  /** The narrowest span it may zoom in to, in data units. For a zoom on one axis. */
   minSpan?: number;
+  /** The lowest zoom level, as a multiple of the declared view (0.5 shows twice as much). */
+  min?: number;
+  /** The highest zoom level, as a multiple of the declared view (8 draws eight times larger). */
+  max?: number;
+  /** 'domain' (default) moves positions only; 'magnify' also scales sizes, text and layout gaps. */
+  mode?: 'domain' | 'magnify';
 }
-/** `edit.axis.pan`: drag the plot to slide the axis's domain along. */
-export interface AxisPanOptions extends EditOptions {
-  /** The schema field whose domain the axis edits, when the channel carries more than one. */
-  field?: string;
+/** `edit.view.pan`: drag the plot to slide the view along.
+ *  `channels` names the axes it pans: `['x', 'y']` (default), `['x']` or `['y']`. */
+export interface ViewPanOptions extends EditOptions {
   /** How far it may pan: the declared domain (default), an explicit [lo, hi], or false. */
   limit?: 'declared' | any[] | false;
 }

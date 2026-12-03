@@ -35,6 +35,7 @@ export const SCOPE_CAPABILITY = {
     stack: { flag: 'supportsStack', expects: 'a stacked mark (bar with a `stack` channel, or arc/donut)' },
     waffle: { flag: 'supportsWaffle', expects: 'a waffle mark' },
     axis: { flag: 'isAxis', expects: 'an axis element (axisX/axisY/axisRadial)' },
+    view: { flag: 'isView', expects: "the chart's view (`view: { edits: [...] }`)" },
     trend: { flag: 'supportsTrend', expects: 'a trend mark (trend/trendBand)' },
     network: { flag: 'supportsNetwork', expects: 'a link mark' },
     legend: { flag: 'isLegend', expects: 'a legend element' },
@@ -524,6 +525,8 @@ export const CHART_KEYS = [
     // The three kinds of feature: marks view data, elements view a scale, guides
     // view state. Plus the implicit layers that desugar into elements.
     'marks', 'elements', 'guides', 'axes', 'legends',
+    // Edits on the view itself: zoom and pan.
+    'view',
     // Scales (per channel). No `domain` here — a domain describes the data.
     'scales', 'projection',
     // Presentation

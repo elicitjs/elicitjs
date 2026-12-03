@@ -271,6 +271,10 @@ export function createRecorder(namespaces) {
                     return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) =>
                         [k, isPlain(v) ? options(v, [owner], `${key}.${k}`) : plain(v, `${key}.${k}`)]));
                 }
+                if (key === 'view' && isPlain(value)) {
+                    return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) =>
+                        [k, own(SPEC_SLOTS, k) ? slot(v, k, `view.${k}`) : plain(v, `view.${k}`)]));
+                }
                 if (key === 'scales' && isPlain(value)) {
                     return Object.fromEntries(Object.entries(value).map(([k, v]) =>
                         [k, typeof v === 'function' ? ref(v, signatureOf(['scales'], k), `scales.${k}`, `${k}Scale`) : plain(v, `scales.${k}`)]));

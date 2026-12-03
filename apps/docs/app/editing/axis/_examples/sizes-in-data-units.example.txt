@@ -1,5 +1,6 @@
-// Each shape stores its edges as data: x0–x1 and y0–y1. A rect drawn
-// between them goes through the scales, so it grows as you zoom in.
+// A workaround, with no size scaling: each shape stores its edges as data,
+// x0–x1 and y0–y1. The four edges are positions, so they move with the zoom
+// and the shape grows between them.
 const data = [
   { kind: "box",    x0: 10, x1: 40, y0: 60, y1: 85 },
   { kind: "box",    x0: 52, x1: 70, y0: 30, y1: 52 },
@@ -22,10 +23,7 @@ const chart = Elicit({
     y1: { type: "quantitative", domain: [0, 100] },
   },
   data,
-  axes: {
-    x: { edits: [edit.axis.zoom({ minSpan: 10 }), edit.axis.pan()] },
-    y: { edits: [edit.axis.zoom({ minSpan: 10 }), edit.axis.pan()] },
-  },
+  view: { edits: [edit.view.zoom({ max: 8 }), edit.view.pan()] },
   marks: [
     rect({
       channels: {

@@ -13,9 +13,12 @@ const chart = Elicit({
   },
   data,
   // Zoom and pan both write the week domain, so each picks up where the
-  // other left off.
-  axes: {
-    x: { edits: [edit.axis.zoom({ minSpan: 4 }), edit.axis.pan()] },
+  // other left off. `channels: ["x"]` leaves y alone.
+  view: {
+    edits: [
+      edit.view.zoom({ channels: ["x"], minSpan: 4 }),
+      edit.view.pan({ channels: ["x"] }),
+    ],
   },
   marks: [
     lineY({ stroke: "#2B5D87", strokeWidth: 2, channels: { x: { field: "week" }, y: { field: "rain" } } }),
