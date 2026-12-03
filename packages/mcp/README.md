@@ -7,7 +7,7 @@ Specs are JSON, as `compile()` takes them. The local server also runs JavaScript
 | Tool | What it does |
 |---|---|
 | `ask_with_visual` | Puts the chart in front of the person as an MCP App card. It checks the spec first and draws nothing if there is something to fix. The result names the chart's `chartId`. With `chartId`, draws that chart again with its current rows. `display` asks the host for `inline`, `fullscreen` or `pip`. |
-| `read_chart` | The chart as it is now: who changed it last, what changed from the seed, and all its rows. Without `chartId`, lists the charts in this session. |
+| `read_chart` | The chart as it is now: who changed it last, what changed from the seed, and all its rows. Without `chartId`, lists the newest 10 charts. |
 | `update_chart` | Writes all of a chart's rows, with the `rev` that `read_chart` gave; the card on screen picks them up. A write made on an older `rev` is refused and returns the current rows. Also takes `display`. |
 | `elicitjs_docs` | Reads anything by one string: `guide`, a guide reference (`steps`, `expressions`, `code`), a namespace (`widgets`), a keyword or type (`barY`, `FieldSchema`), a docs id (`index`, `marks/line`, `example:…`), or words to search. |
 | `check_spec` | Builds the chart headlessly. Lists what to fix (errors and `[elicit]` warnings) and the edit names. With `steps`, answers it and reports what each step changed and the final rows. With `render`, also returns a PNG from headless Chromium or SVG from jsdom. |
