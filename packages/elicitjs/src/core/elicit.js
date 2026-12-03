@@ -1,6 +1,6 @@
 // @ts-check
 import { clipRect, clipProblem, DEFAULT_MARGINS } from './scene.js';
-import { resolveScales } from './resolve.js';
+import { resolveView, magnifyFeature } from './magnify.js';
 import { collectEdits } from '../edit/route.js';
 import { clipVisible } from '../edit/pick.js';
 import { autoEditGuides } from '../edit/guide.js';
@@ -217,6 +217,14 @@ function createChart(dataset, spec) {
     const featureById = new Map();
     for (const f of features) if (!featureById.has(f.id)) featureById.set(f.id, f);
 
+    // Does a view edit scale sizes with the zoom (`mode: 'magnify'`)? Then every
+    // mark that draws rows builds at the declared domain and is mapped to the
+    // view (core/magnify.js). Read over every stage, so a stage change never flips it.
+    const magnifies = features.some((f) => collectEdits(f).some((e) => e.magnifies));
+    if (magnifies) {
+        for (const f of features) if (!f.views || f.views === 'data') magnifyFeature(f, chart);
+    }
+
     // The node table's rules (box, ports, contains) and spatial layout settling
     // (`spec.layout` + `mark.contains`), read once at chart assembly (engine/nodes.js).
     const {
@@ -232,7 +240,7 @@ function createChart(dataset, spec) {
     const channelsDrawing = viewerChannelsOf(features);
 
     // The resolver sees the resolved theme, for its colour-range fallbacks.
-    const liveSpec = { ...spec, schema, schemaSpec, theme };
+    const liveSpec = { ...spec, schema, schemaSpec, seedSchemaSpec, theme };
 
     // The primary table's invariants, for the guide layer.
     const datasetConstraints = constraintsIn(schemaSpec.primary);
@@ -324,12 +332,17 @@ function createChart(dataset, spec) {
     // 2. Scales: one global scale per channel, from every feature's channels and
     //    the schema. Recomputed each render so inferred domains track edits.
     const dims = { width: chart.innerWidth, height: chart.innerHeight };
-    chart.scales = resolveScales(features, chart.tables, liveSpec, dims);
+    {
+        const view = resolveView(features, chart.tables, liveSpec, dims, seedSchemaSpec, magnifies);
+        chart.scales = view.scales;
+        chart.baseScales = view.base;
+        chart.magnify = view.magnify;
+    }
 
     // Rendering (engine/render.js): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
     const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),

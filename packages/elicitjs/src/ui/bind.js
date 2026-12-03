@@ -73,11 +73,14 @@ export function valueOf(chart, part, where) {
     const declared = chart.edits(mark != null ? { mark } : {}).find((e) => e.name != null && e.gesture === 'commit'
         && !e.cardinality && e.channels.includes(channel)) || null;
     const paints = channel === 'fill' || channel === 'stroke';
+    const live = () => chart.scale(channel, mark != null ? { mark } : {}) || scale;
     return {
-        channel, field, table, scale,
+        channel, field, table,
+        // Read when asked: a zoom, a pan or a resize changes the scale a part holds.
+        get scale() { return live(); },
         edit: declared ? declared.name : null,
         values: scale.kind && scale.kind !== 'continuous' ? scale.domain : null,
-        swatch: (value) => (paints && scale.encode ? String(scale.encode(value)) : null),
+        swatch: (value) => { const s = live(); return paints && s.encode ? String(s.encode(value)) : null; },
         read: (index) => { const row = rowsIn(chart, table)[index]; return row ? row[field] : undefined; },
         write(index, value) {
             if (declared && declared.name != null) chart.control(declared.name, index).set(value);

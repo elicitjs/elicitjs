@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Zoom is a DOMAIN change: a wheel over the plot narrows the axis's declared
+// Zoom is a DOMAIN change: a wheel over the plot narrows the view's declared
 // domain about the value under the pointer, through the same commit a handle
 // drag takes (undoable, notified), and `setDomain` is its external twin.
 import { describe, it, expect } from 'vitest';
@@ -16,7 +16,7 @@ function chart(extra = {}) {
         width: 300, height: 200, margins: { top: 10, right: 10, bottom: 10, left: 10 },
         schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 10] } },
         data: [{ x: 50, y: 5 }],
-        axes: { x: { edit: edit.axis.zoom() }, y: {} },
+        view: { edits: [edit.view.zoom({ channels: ['x'] })] },
         onChange: (d) => changes.push(d),
         marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         ...extra,
@@ -25,7 +25,7 @@ function chart(extra = {}) {
     return { el, changes };
 }
 
-describe('edit.axis.zoom', () => {
+describe('edit.view.zoom', () => {
     it('narrows the x domain about the pointer on a wheel-up, and widens on wheel-down up to the declared domain', async () => {
         const { el } = chart();
         await tick();
@@ -53,7 +53,7 @@ describe('edit.axis.zoom', () => {
 
     it('a wheel edit never raises the plane', async () => {
         const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.js');
-        const e = edit.axis.zoom();
+        const e = edit.view.zoom();
         expect(e.pick).toBe('plane');
         expect(driverFor(e).name).toBe('plane');
         expect(needsPlaneOnTop([e])).toBe(false);
@@ -62,7 +62,7 @@ describe('edit.axis.zoom', () => {
 
 describe('el.setDomain', () => {
     it('sets a field domain, notifies, and null restores the declared one', async () => {
-        const { el, changes } = chart({ axes: { x: {}, y: {} } });
+        const { el, changes } = chart({ view: undefined });
         await tick();
         expect(el.setDomain('x', [20, 40])).toBe(true);
         expect(el.getSchema().x.domain).toEqual([20, 40]);
@@ -96,7 +96,7 @@ describe('zoom on a log axis', () => {
             schema: { x: { type: 'quantitative', domain: [100, 1e6] }, y: { type: 'quantitative', domain: [0, 10] } },
             data: [{ x: 1000, y: 5 }],
             scales: { x: { type: 'log' } },
-            axes: { x: { edit: edit.axis.zoom() }, y: {} },
+            view: { edits: [edit.view.zoom({ channels: ['x'] })] },
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
         document.body.appendChild(el.dom());
@@ -113,12 +113,9 @@ describe('zoom on a log axis', () => {
 
 // Pan: a plane drag slides the domain by the pointer's pixel travel. Inner plot
 // is 280 × 180 px, so on x one pixel is 100/280 of a unit at the declared domain.
-describe('edit.axis.pan', () => {
+describe('edit.view.pan', () => {
     const panChart = (extra = {}) => chart({
-        axes: {
-            x: { edits: [edit.axis.zoom(), edit.axis.pan()] },
-            y: { edits: [edit.axis.pan()] },
-        },
+        view: { edits: [edit.view.zoom({ channels: ['x'] }), edit.view.pan()] },
         ...extra,
     });
     const drag = (el, from, to) => {
@@ -129,8 +126,8 @@ describe('edit.axis.pan', () => {
 
     it('is served by its own driver, raises the plane, and draws no axis handles', async () => {
         const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.js');
-        const e = edit.axis.pan();
-        expect(e.type).toBe('axis.pan');
+        const e = edit.view.pan();
+        expect(e.type).toBe('view.pan');
         expect(driverFor(e).name).toBe('pan');
         expect(needsPlaneOnTop([e])).toBe(true);
         expect(e.viewport).toBe(true);
@@ -213,13 +210,13 @@ describe('clip', () => {
         const off = chart({ clip: false });
         await tick();
         expect(off.el.dom().querySelector('g.mark-layer').getAttribute('clip-path')).toBeNull();
-        const plain = chart({ axes: { x: {}, y: {} } });
+        const plain = chart({ view: undefined });
         await tick();
         expect(plain.el.dom().querySelector('g.mark-layer').getAttribute('clip-path')).toBeNull();
     });
 
     it('keeps a chart element\'s handles out of the clip', async () => {
-        const { el } = chart({ axes: { x: { edit: edit.axis.scale() }, y: { edit: edit.axis.zoom() } } });
+        const { el } = chart({ axes: { x: { edit: edit.axis.scale() }, y: {} }, view: { edits: [edit.view.zoom({ channels: ['y'] })] } });
         await tick();
         const handles = [...el.dom().querySelectorAll('g.chrome-layer circle.mark')].filter((c) => c.__data__ && c.__data__.axisHandle);
         expect(handles.length).toBe(2);
@@ -228,7 +225,7 @@ describe('clip', () => {
 
     it('a mark zoomed out of the plot rect is not grabbed past the axis', async () => {
         const { el } = chart({
-            axes: { x: { edits: [edit.axis.zoom(), edit.axis.pan()] }, y: {} },
+            view: { edits: [edit.view.zoom({ channels: ['x'] }), edit.view.pan({ channels: ['x'] })] },
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
         });
         await tick();
@@ -276,14 +273,14 @@ describe('clip: padding and per-mark opt-out', () => {
     });
 
     it('a padding turns the clip on for a chart with no zoom or pan', async () => {
-        const { el } = chart({ axes: { x: {}, y: {} }, clip: { padding: 4 } });
+        const { el } = chart({ view: undefined, clip: { padding: 4 } });
         await tick();
         expect(el.dom().querySelector('g.mark-layer').getAttribute('clip-path')).toMatch(/^url\(#/);
     });
 
     it('a mark with clip: false paints outside the clip and is grabbed past the axis', async () => {
         const { el } = chart({
-            axes: { x: { edit: edit.axis.zoom() }, y: {} },
+            view: { edits: [edit.view.zoom({ channels: ['x'] })] },
             marks: [
                 plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } }),
                 plot.point({ clip: false, channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } }),
@@ -305,5 +302,83 @@ describe('clip: padding and per-mark opt-out', () => {
     it('a composite with clip: false stamps it on every part', () => {
         const parts = plot.composite({ clip: false, parts: [plot.point({}), plot.text({ clip: true })] });
         expect(parts.map((p) => p.clip)).toEqual([false, true]);
+    });
+});
+
+describe('the view', () => {
+    const board = (edits, extra = {}) => chart({ axes: false, view: { edits }, ...extra });
+
+    it('zooms both axes by one factor about the pointer, with no axes drawn', async () => {
+        const { el } = board([edit.view.zoom()]);
+        await tick();
+        el.emit({ type: 'wheel', x: 70, y: 45, deltaY: -100, rawEvent: {} });
+        const { x, y } = el.getSchema();
+        expect((x.domain[1] - x.domain[0]) / 100).toBeCloseTo((y.domain[1] - y.domain[0]) / 10, 9);
+        expect(x.domain[1] - x.domain[0]).toBeLessThan(100);
+        // The value under the pointer stays put: x = 25 at 70 of 280 px.
+        expect(x.domain[0] + (x.domain[1] - x.domain[0]) * 0.25).toBeCloseTo(25, 6);
+    });
+
+    it('stops at min and max, as multiples of the declared view', async () => {
+        const { el } = board([edit.view.zoom({ max: 2, min: 0.5, limit: false })]);
+        await tick();
+        for (let i = 0; i < 12; i++) el.emit({ type: 'wheel', x: 140, y: 90, deltaY: -100, rawEvent: {} });
+        let d = el.getSchema().x.domain;
+        expect(d[1] - d[0]).toBeCloseTo(50, 6);
+        for (let i = 0; i < 24; i++) el.emit({ type: 'wheel', x: 140, y: 90, deltaY: 100, rawEvent: {} });
+        d = el.getSchema().x.domain;
+        expect(d[1] - d[0]).toBeCloseTo(200, 6);
+        const y = el.getSchema().y.domain;
+        expect(y[1] - y[0]).toBeCloseTo(20, 6);
+    });
+
+    it('pans both axes in one drag', async () => {
+        const { el } = board([edit.view.zoom(), edit.view.pan()]);
+        await tick();
+        el.emit({ type: 'wheel', x: 140, y: 90, deltaY: -200, rawEvent: {} });
+        const before = el.getSchema();
+        el.emit({ type: 'dragstart', x: 140, y: 90, rawEvent: {} });
+        el.emit({ type: 'drag', x: 120, y: 100, rawEvent: {} });
+        el.emit({ type: 'dragend', x: 120, y: 100, rawEvent: {} });
+        const after = el.getSchema();
+        expect(after.x.domain[0]).toBeGreaterThan(before.x.domain[0]);
+        expect(after.y.domain[0]).toBeGreaterThan(before.y.domain[0]);
+    });
+
+    it('warns on a view edit placed on an axis, and on a channel that is not x or y', async () => {
+        const seen = [];
+        const { onWarning } = await import('../src/index.js');
+        setWarnings(true);
+        const off = onWarning((w) => seen.push(w.code));
+        edit.view.zoom({ channels: ['size'] });
+        chart({ axes: { x: { edit: edit.view.zoom() }, y: {} } });
+        await tick();
+        off();
+        setWarnings(false);
+        expect(seen).toContain('invalid-value');
+        expect(seen).toContain('edit-never-fires');
+    });
+});
+
+describe('the view in a JSON spec', () => {
+    it('compiles view edits and records them back', async () => {
+        const { compile, recorder } = await import('../src/json/index.js');
+        const json = {
+            width: 300, height: 200, axes: false,
+            schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ x: 50, y: 5 }],
+            view: { edits: [{ type: 'view.zoom', mode: 'magnify', max: 4 }, { type: 'view.pan', channels: ['x'] }] },
+            marks: [{ type: 'point', channels: { x: { field: 'x' }, y: { field: 'y' } } }],
+        };
+        const spec = compile(json);
+        expect(spec.view.edits.map((e) => e.type)).toEqual(['view.zoom', 'view.pan']);
+        expect(spec.view.edits[0].magnifies).toBe(true);
+        expect(spec.view.edits[1].channels).toEqual(['x']);
+        const el = Elicit(spec);
+        document.body.appendChild(el.dom());
+        await tick();
+        el.emit({ type: 'wheel', x: 140, y: 90, deltaY: -100, rawEvent: {} });
+        expect(el.getSchema().x.domain[1] - el.getSchema().x.domain[0]).toBeLessThan(100);
+        expect(typeof recorder).toBe('function');
     });
 });

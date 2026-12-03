@@ -22,7 +22,7 @@ import {
   offsetParentOf,
   frameSpecOf,
 } from "./encoding.js";
-import { createProjection } from "./projection.js";
+import { createViewProjection } from "./projection.js";
 
 // Scales re-resolve every render; `warn` dedups once per key.
 import { warn as warnOnce } from "./dev.js";
@@ -52,6 +52,38 @@ function normalizeScaleOption(opt) {
  */
 function strayDomain(opt) {
   return !!opt && typeof opt === "object" && opt.domain !== undefined && typeof opt.domain !== "function";
+}
+
+/**
+ * A map's window: the lon and lat domains, once a zoom, a pan or `setDomain` has
+ * written one. Null while both are as declared, when the projection draws as the
+ * spec fitted it and a declared domain only limits a write.
+ * @param {Record<string, { fieldRefs: { table: string, field: string }[], schemas: any[] }>} acc
+ * @param {Record<string, string>} bucketChannel
+ * @param {import('../types').SchemaSpec | null | undefined} seed the schema as declared
+ * @returns {import('./projection.js').MapWindow | null}
+ */
+function mapWindowOf(acc, bucketChannel, seed) {
+  if (!seed) return null;
+  /** @type {(number[] | null)[]} */
+  const now = [null, null];
+  let moved = false;
+  for (const [bucket, a] of Object.entries(acc)) {
+    const pair = pairOf(bucketChannel[bucket] || bucket);
+    if (!pair) continue;
+    const domain = unionDomains("quantitative", a.schemas.map((e) => e.domain).filter(Boolean));
+    if (!domain || domain.length < 2) continue;
+    const was = unionDomains("quantitative", a.fieldRefs
+      .map((r) => /** @type {any[]} */ (seed.tables[r.table] && seed.tables[r.table].fields[r.field] && seed.tables[r.table].fields[r.field].domain))
+      .filter(Boolean));
+    const lo = Math.min(...domain.map(Number));
+    const hi = Math.max(...domain.map(Number));
+    if (!(hi > lo)) continue;
+    if (!was || Math.min(...was.map(Number)) !== lo || Math.max(...was.map(Number)) !== hi) moved = true;
+    now[pair.component] = [lo, hi];
+  }
+  if (!moved || !now[0] || !now[1]) return null;
+  return { lon: /** @type {[number, number]} */ (now[0]), lat: /** @type {[number, number]} */ (now[1]) };
 }
 
 /**
@@ -207,7 +239,7 @@ export function resolveScales(features, tables, spec, dims) {
 
   // The chart's projection. It rides on the scale map (a reserved key), and the
   // paired lon/lat scales below go through it.
-  const projection = createProjection(spec.projection, dims);
+  const projection = createViewProjection(spec.projection, dims, spec.projection != null ? mapWindowOf(acc, bucketChannel, /** @type {any} */ (spec).seedSchemaSpec) : null);
   if (projection) /** @type {any} */ (scales).projection = projection;
 
   // Which encoding this is among those sharing a channel (first-seen order). The

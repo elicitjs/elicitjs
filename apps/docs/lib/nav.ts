@@ -74,7 +74,7 @@ export const SITE: NavGroup[] = [
       { href: "/editing/existence", title: "Adding, removing & locking rows", chip: "Add & remove" },
       { href: "/editing/selection", title: "Selection", chip: "Selection" },
       { href: "/editing/probe", title: "Probe & stages", chip: "Probe" },
-      { href: "/editing/axis", title: "Axes: rescale, zoom & pan", chip: "Zoom & pan" },
+      { href: "/editing/axis", title: "Axes and view: rescale, zoom & pan", chip: "Zoom & pan" },
       { href: "/editing/legend", title: "Legend pickers", chip: "Pickers" },
       { href: "/editing/history", title: "History & undo", chip: "Undo" },
       { href: "/editing/external-controls", title: "External controls", chip: "Controls" },

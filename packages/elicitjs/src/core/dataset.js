@@ -276,6 +276,18 @@ export function createDataset(spec, makeChart) {
         }
         const seed = seedSchemaSpec.tables[table] && seedSchemaSpec.tables[table].fields[field];
         const next = domain == null ? (seed && seed.domain) : domain;
+        // Declared with no domain: null takes a written one away again (a map's window).
+        if (domain == null && !Array.isArray(next) && t.fields[field].domain !== undefined) {
+            history.endTxn();
+            history.recordHistory();
+            const { domain: _written, ...bare } = t.fields[field];
+            t.fields[field] = bare;
+            for (const c of charts) c.drop('preview');
+            notifyChange();
+            history.endTxn();
+            refresh();
+            return true;
+        }
         if (!Array.isArray(next)) {
             warn('bad-call', `setDomain:domain:${field}`, `setDomain("${field}"): no domain to set (none declared to restore).`);
             return false;

@@ -108,7 +108,7 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
 - `series` is the public channel; `seriesKey` the internal feature field.
 - `pick` values are target strategies or driver keys (`direct`, `nearest`, `plane`, `sweep`, `draw`, …).
 - `constrain` (edit-scoped) vs `constraints` (the dataset's invariants on `spec`).
-- `mode` means only how an edit reads the pointer (`absolute|relative`), plus `edit.axis.scale`'s `rescale|grow`. A constraint's violation behaviour is `strategy`; `Mark.requires` arity is `match`; `widgets.labeledValue` uses `input`.
+- `mode` means only how an edit reads the pointer (`absolute|relative`), plus what else a domain edit changes: `edit.axis.scale`'s `rescale|grow` and `edit.view.zoom`'s `domain|magnify`. A constraint's violation behaviour is `strategy`; `Mark.requires` arity is `match`; `widgets.labeledValue` uses `input`.
 - `guide: true` on an `Edit` means "self-draw"; `Constraint.guide` is a drawer function. Deliberately different.
 - `marks` / "mark" in the public surface and dev-facing messages; `feature` / `FeatureNode` / `featureId` inside the engine (one mark may flatten into several features).
 - `strokeDash` is the author's word; `strokeDasharray` is the paint field.

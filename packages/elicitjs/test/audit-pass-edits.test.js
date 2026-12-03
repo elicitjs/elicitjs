@@ -434,13 +434,13 @@ describe('toggle on a temporal slot', () => {
     });
 });
 
-describe('edit.axis.zoom', () => {
+describe('edit.view.zoom', () => {
     it('keeps minSpan inside the limit', async () => {
         const el = Elicit({
             width: 430, height: 400, margins: { top: 0, right: 0, bottom: 20, left: 30 },
             schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] } },
             data: [{ x: 50, y: 50 }],
-            axes: { x: { edit: edit.axis.zoom({ minSpan: 20 }) }, y: {} },
+            view: { edits: [edit.view.zoom({ channels: ['x'], minSpan: 20 })] },
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
         document.body.appendChild(el.dom());

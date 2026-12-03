@@ -1,41 +1,14 @@
 const W = 520, H = 360;
 const scaleForZoom = (z) => (256 * 2 ** z) / (2 * Math.PI);
-const zoomOf = (s) => Math.log2((2 * Math.PI * s) / 256);
-const [MIN_SCALE, MAX_SCALE] = [scaleForZoom(2), scaleForZoom(18)];
 
-const HOME = { center: [139.6917, 35.6895], zoom: 11 };
-
-// A live d3.geoMercator() instance lets gestures and buttons update scale
-// and translate in place; tiles and geo marks re-project on every render.
+// The home view: Tokyo at slippy-map zoom 11. Zoom and pan never change it.
+const HOME_ZOOM = 11;
 const proj = d3.geoMercator()
-  .center(HOME.center)
-  .scale(scaleForZoom(HOME.zoom))
+  .center([139.6917, 35.6895])
+  .scale(scaleForZoom(HOME_ZOOM))
   .translate([W / 2, H / 2]);
-
-// Scale about a pixel anchor (x, y) so the point under the pointer stays put.
-const zoomAt = (factor, x, y) => {
-  const s0 = proj.scale();
-  const s1 = Math.max(MIN_SCALE, Math.min(MAX_SCALE, s0 * factor));
-  if (s1 === s0) return false;
-  const r = s1 / s0;
-  const [tx, ty] = proj.translate();
-  proj.scale(s1).translate([x - (x - tx) * r, y - (y - ty) * r]);
-  return true;
-};
-
-const zoomMap = custom((ctx) => {
-  const delta = Number(ctx.deltaY) || Number(ctx.deltaX) || 0;
-  if (!delta) return undefined;
-  return zoomAt(Math.pow(1.2, -delta / 100), ctx.pointer.x, ctx.pointer.y) ? ctx.data : undefined;
-}, { gesture: "wheel", pick: "plane", viewport: true });
-
-const panMap = custom((ctx) => {
-  const from = ctx.session && ctx.session.panFrom;
-  if (!from) return undefined;
-  const [tx, ty] = proj.translate();
-  proj.translate([tx + ctx.pointer.x - from.x, ty + ctx.pointer.y - from.y]);
-  return ctx.data;
-}, { gesture: "drag", pick: "pan", viewport: true });
+// Zoom levels are multiples of the home view: out to z2, in to z18.
+const [MIN, MAX] = [2 ** (2 - HOME_ZOOM), 2 ** (18 - HOME_ZOOM)];
 
 const chart = Elicit({
   width: W, height: H,
@@ -51,10 +24,13 @@ const chart = Elicit({
     lat:   { type: "quantitative" },
     place: { type: "categorical" },
   },
+  // The same view edits as any chart. Tiles load at the zoom level on show.
+  view: {
+    edits: [edit.view.zoom({ min: MIN, max: MAX }), edit.view.pan()],
+  },
   marks: [
     geoTile(),
-    // Place zoomMap and panMap alongside edit.geo.create() so one mark owns
-    // all plane gestures. Direct drags on a pin still move the pin.
+    // A drag on a pin still moves the pin; a drag on open map pans.
     geoPoint({
       size: 7, fill: "#EE7B5E", stroke: "#fff", strokeWidth: 2,
       channels: {
@@ -64,24 +40,44 @@ const chart = Elicit({
       edits: [
         edit.geo.move(),
         edit.geo.create({ defaults: { place: "new pin" } }),
-        zoomMap,
-        panMap,
       ],
     }),
   ],
 });
 mount(chart.dom());
 
+// The window on show: the lon and lat domains, or the home view before any zoom.
+const edge = (x, y) => proj.invert([x, y]);
+const HOME = {
+  lon: [edge(0, H / 2)[0], edge(W, H / 2)[0]],
+  lat: [edge(W / 2, H)[1], edge(W / 2, 0)[1]],
+};
+const windowNow = () => {
+  const s = chart.getSchema();
+  return { lon: s.lon.domain || HOME.lon, lat: s.lat.domain || HOME.lat };
+};
+const levelNow = () => {
+  const [lo, hi] = windowNow().lon;
+  return (HOME.lon[1] - HOME.lon[0]) / (hi - lo);
+};
+
+// A button writes the same domains the wheel does.
+const zoomBy = (k) => {
+  const level = levelNow() * k;
+  if (level < MIN || level > MAX) return;
+  const win = windowNow();
+  for (const field of ["lon", "lat"]) {
+    const [lo, hi] = win[field];
+    const mid = (lo + hi) / 2;
+    const half = (hi - lo) / 2 / k;
+    chart.setDomain(field, [mid - half, mid + half]);
+  }
+};
+
 const controls = document.createElement("div");
 controls.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font:12px system-ui";
 const readout = document.createElement("span");
 readout.style.color = "#6F8294";
-
-const show = () => {
-  const c = proj.invert([W / 2, H / 2]);
-  readout.textContent = `z${zoomOf(proj.scale()).toFixed(1)} · [${c[0].toFixed(3)}, ${c[1].toFixed(3)}]`;
-};
-const redraw = () => { chart.setStage(chart.getStage()); show(); };
 
 const addButton = (label, onclick) => {
   const b = document.createElement("button");
@@ -90,14 +86,17 @@ const addButton = (label, onclick) => {
   b.style.cssText = "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
   controls.append(b);
 };
-addButton("Zoom in",  () => { if (zoomAt(1.5, W / 2, H / 2)) redraw(); });
-addButton("Zoom out", () => { if (zoomAt(1 / 1.5, W / 2, H / 2)) redraw(); });
-addButton("Reset",    () => {
-  proj.center(HOME.center).scale(scaleForZoom(HOME.zoom)).translate([W / 2, H / 2]);
-  redraw();
-});
+addButton("Zoom in",  () => zoomBy(1.5));
+addButton("Zoom out", () => zoomBy(1 / 1.5));
+// null takes the written domain away: the map draws as the projection framed it.
+addButton("Reset",    () => { chart.setDomain("lon", null); chart.setDomain("lat", null); });
 controls.append(readout);
 mount(controls);
 
+const show = () => {
+  const { lon, lat } = windowNow();
+  const z = HOME_ZOOM + Math.log2(levelNow());
+  readout.textContent = `z${z.toFixed(1)} · [${((lon[0] + lon[1]) / 2).toFixed(3)}, ${((lat[0] + lat[1]) / 2).toFixed(3)}]`;
+};
 chart.on("change", show);
 show();

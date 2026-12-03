@@ -17,8 +17,11 @@ const chart = Elicit({
   data,
   // Clip to the plot, grown by 6 px on every side.
   clip: { padding: 6 },
-  axes: {
-    x: { edits: [edit.axis.zoom({ minSpan: 5 }), edit.axis.pan()] },
+  view: {
+    edits: [
+      edit.view.zoom({ channels: ["x"], minSpan: 5 }),
+      edit.view.pan({ channels: ["x"] }),
+    ],
   },
   marks: [
     lineY({ stroke: "#EE7B5E", strokeWidth: 2, channels: { x: { field: "day" }, y: { field: "high" } } }),

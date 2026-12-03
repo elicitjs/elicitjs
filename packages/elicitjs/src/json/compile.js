@@ -308,6 +308,11 @@ export function createCompiler(namespaces) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
                     [k, isPlain(v) ? options(v, ['axis'], `axes.${k}`) : v]));
             }
+            // The view holds edits and nothing else.
+            if (key === 'view' && isPlain(value)) {
+                return Object.fromEntries(Object.entries(value).map(([k, v]) =>
+                    [k, own(SPEC_SLOTS, k) ? slot(v, k, `view.${k}`) : v]));
+            }
             if (key === 'legends' && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
                     [k, isPlain(v) ? options(v, ['legend'], `legends.${k}`) : v]));

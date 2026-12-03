@@ -14,14 +14,15 @@ import panAndZoom from './_examples/pan-and-zoom.example.txt';
 import clipPadAndLabels from './_examples/clip-pad-and-labels.example.txt';
 import oneAxisWithAModifier from './_examples/one-axis-with-a-modifier.example.txt';
 import sizesInDataUnits from './_examples/sizes-in-data-units.example.txt';
+import zoomABoard from './_examples/zoom-a-board.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
 }
 
-# Axes: rescale, zoom & pan
+# Axes and view: rescale, zoom & pan
 
-<Lead>An axis with an `edit` rewrites the field's **domain** on the schema, where a mark edit rewrites a **datum**. Drag a numeric axis to change its range, or let the wheel zoom it and a drag pan it. A categorical axis gains controls to **add, rename and remove** categories. The grid, guides and marks follow the new domain, and `chart.setDomain(field, domain)` does the same from a button. Read it with `chart.getSchema()`. The dataset is unchanged, except that removing a category deletes its rows.</Lead>
+<Lead>An axis with an `edit` rewrites the field's **domain** on the schema, where a mark edit rewrites a **datum**. Drag a numeric axis to change its range. A categorical axis gains controls to **add, rename and remove** categories. The chart's `view` takes the edits that move the whole plot: the wheel zooms it and a drag pans it. The grid, guides and marks follow the new domain, and `chart.setDomain(field, domain)` does the same from a button. Read it with `chart.getSchema()`. The dataset is unchanged, except that removing a category deletes its rows.</Lead>
 
 <ApiReference entries={api} />
 
@@ -85,18 +86,20 @@ The domain belongs to the **scale**, so the same edit works on any element that 
 
 <Section id="wheel" title="Zoom with the wheel">
 
-Put `edit.axis.zoom()` on an axis in `axes`, one per axis you want to zoom. Scroll up to zoom in and down to zoom out. The value under the pointer stays where it is.
+Put `edit.view.zoom()` in the spec's `view`: `view: { edits: [edit.view.zoom()] }`. Scroll up to zoom in and down to zoom out. The value under the pointer stays where it is.
 
-The declared domain is the zoom-out ceiling, so you can always scroll back to the full view and no further. Set `limit` to an explicit `[lo, hi]` for a different ceiling, or `false` for none.
+It zooms `x` and `y` by one factor. Set `channels: ["x"]` or `channels: ["y"]` to zoom one axis and leave the other alone. The view needs no axis, so a chart with `axes: false` zooms the same way.
+
+The declared domain is the zoom-out ceiling, so you can always scroll back to the full view and no further. Set `limit` to an explicit `[lo, hi]` for a different ceiling, or `false` for none. `min` and `max` set the zoom levels it stops at, as multiples of the declared view: `max: 8` stops at eight times the declared size.
 
 A burst of wheel ticks is one step in [history](/editing/history), so one undo restores the domain from before you scrolled. Each tick notifies `change`, and `chart.getSchema()` reads the current domain. The domain is the dataset's, so [charts that share a dataset](/dataset) zoom together.
 
-Zoom works on numeric and temporal axes. Mark edits keep working at every zoom level: drag a point and it inverts through the zoomed scale. The buttons call `chart.setDomain` for each axis (see [below](#set-domain)).
+Zoom works on numeric and temporal axes, and on [a map](/marks/geo#zoom-pan), where it moves the `lon` and `lat` domains. Mark edits keep working at every zoom level: drag a point and it inverts through the zoomed scale. The buttons call `chart.setDomain` for each axis (see [below](#set-domain)).
 
 <Example
   code={wheelBothAxes}
   title="Zoom both axes"
-  blurb="edit.axis.zoom() on x and y, plus buttons that zoom about the centre."
+  blurb="edit.view.zoom() in view, plus buttons that zoom about the centre."
   try={(
     <>
       <b>Scroll</b> over the plot or <b>click</b> Zoom in · <b>drag</b> a point at any zoom level.
@@ -108,18 +111,18 @@ Zoom works on numeric and temporal axes. Mark edits keep working at every zoom l
 
 <Section id="pan" title="Pan by dragging">
 
-Add `edit.axis.pan()` to the same axis. Drag the plot and the domain follows the pointer. A pan on `x` follows horizontal travel and a pan on `y` follows vertical travel, so a pan on both moves the view diagonally.
+Add `edit.view.pan()` beside the zoom. Drag the plot and the view follows the pointer, on both axes. `channels: ["x"]` pans along `x` only.
 
 A press on a mark with an edit of its own still edits that mark. A press anywhere else on the plot pans.
 
 Pan stops at the declared domain, keeping the span. Set `limit` as on zoom. One drag is one undo step.
 
-Zoom and pan write the same domain, so they combine. Each starts from where the other left it, and you can scroll to zoom in the middle of a drag.
+Zoom and pan write the same domains, so they combine. Each starts from where the other left it, and you can scroll to zoom in the middle of a drag.
 
 <Example
   code={panAndZoom}
   title="Zoom and pan a year of data"
-  blurb="edit.axis.zoom() and edit.axis.pan() on x. The buttons zoom about the centre of the view."
+  blurb="edit.view.zoom() and edit.view.pan() with channels: [&quot;x&quot;]. The buttons zoom about the centre of the view."
   try={(
     <>
       <b>Scroll</b> or <b>click</b> Zoom in · <b>drag</b> the plot to pan · <b>drag</b> a point to edit it.
@@ -129,18 +132,43 @@ Zoom and pan write the same domain, so they combine. Each starts from where the 
 
 </Section>
 
-<Section id="data-sizes" title="Sizes that zoom">
+<Section id="magnify" title="Zoom sizes and text">
 
-Zoom changes the domain, so only what goes through a scale moves with it. A `size`, `width` or `height` in pixels stays the same on screen at every zoom level.
+Zoom changes the domain, so by default only positions move with it. A `size`, `width`, `height` or font size in pixels stays the same on screen at every zoom level.
 
-To make a shape grow as you zoom in, store its edges as data and draw it between them. A `rect` with `x1`/`x2` and `y1`/`y2` spans those values on the zoomed scales. A corner radius of at least half the side draws a circle. Give the plot the same pixels per unit on both axes, so a circle stays round.
+`edit.view.zoom({ mode: "magnify" })` scales every pixel length with the view. The sizes you write are the sizes at the declared domain. At twice the zoom a box, its text, its stroke and its corner radius all draw twice as large. Axes, legends and `ui` grips keep their size.
+
+A size that is data stays data. Drag a grip at twice the zoom and 40 pixels of travel write 20 units, so the value you elicit is the same at any zoom level.
+
+A [layout](/layout) reads its `gap`, `rankGap` and `padding` at the declared size too. Zooming in spreads the rows and grows the gaps together, and the positions the layout wrote stay as they are.
+
+Zoom both axes, as the default does. With `channels: ["x"]`, widths follow the zoom and heights keep their size, so shapes stretch.
+
+<Example
+  code={zoomABoard}
+  title="Zoom a board of notes"
+  blurb="mode: &quot;magnify&quot; on edit.view.zoom(), with axes: false and a layered layout."
+  try={(
+    <>
+      <b>Scroll</b> to zoom · <b>drag</b> the plot to pan · <b>drag</b> a note to move it, or a grip on its side to resize it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="data-sizes" title="Sizes in data units">
+
+This is a workaround for a chart that zooms in the default mode. It scales no size. It stores each shape's edges as data and draws the shape between them, and positions move with the zoom.
+
+A `rect` with `x1`/`x2` and `y1`/`y2` spans those values on the zoomed scales, so it grows as you zoom in. A corner radius of at least half the side draws a circle. Give the plot the same pixels per unit on both axes, so a circle stays round. Text and strokes keep their pixel size.
 
 Drag a shape with `move({ channels: ["x1", "x2", "y1", "y2"], mode: "relative" })`. It moves both edges by the same amount on each axis, so the shape keeps its size.
 
 <Example
   code={sizesInDataUnits}
   title="Boxes and circles in data units"
-  blurb="rect with x1/x2 and y1/y2 from the data; zoom and pan on both axes."
+  blurb="rect with x1/x2 and y1/y2 from the data; zoom and pan on the view."
   try={(
     <>
       <b>Scroll</b> to zoom · <b>drag</b> the plot to pan · <b>drag</b> a shape to move it.
@@ -154,7 +182,7 @@ Drag a shape with `move({ channels: ["x1", "x2", "y1", "y2"], mode: "relative" }
 
 A zoomed or panned chart clips its marks to the plot area, axis to axis. A mark past an axis is hidden, and only the part inside the plot takes a press or shows a tip. Axes, legends and guides keep drawing in the margins.
 
-Clipping is on by default whenever an axis carries `edit.axis.zoom()` or `edit.axis.pan()`. Set `clip: false` on the spec to turn it off, or `clip: true` to clip a chart with neither.
+Clipping is on by default whenever the view carries `edit.view.zoom()` or `edit.view.pan()`. Set `clip: false` on the spec to turn it off, or `clip: true` to clip a chart with neither.
 
 `clip: { padding: 6 }` clips to the plot area grown by 6 pixels, so a point on the edge of the domain draws whole. Pass one number for every side, or `{ top, right, bottom, left }` for each side. A `padding` turns clipping on.
 
@@ -175,14 +203,14 @@ Set `clip: false` on a mark to draw it past the clip, such as a label in the mar
 
 <Section id="modifier" title="One axis at a time">
 
-A plain wheel zooms every axis carrying `edit.axis.zoom()`. Give each a `when` to split them by modifier key: `when.noAlt` on one axis and `when.alt` on the other.
+A plain wheel runs every `edit.view.zoom()` in the view. Declare one per axis with `channels`, and give each a `when` to split them by modifier key: `when.noAlt` on one and `when.alt` on the other.
 
 `minSpan` sets the narrowest the domain may zoom in to, in data units. Here time stops at three months and value at ten units.
 
 <Example
   code={oneAxisWithAModifier}
   title="Time with the wheel, value with Alt"
-  blurb="when.noAlt on x and when.alt on y; minSpan caps how far each zooms in."
+  blurb="Two zooms, one per channel: when.noAlt on x and when.alt on y; minSpan caps how far each zooms in."
   try={(
     <>
       <b>Scroll</b> to zoom time · <b>Alt + scroll</b> to zoom value · <b>drag</b> a point on the line.

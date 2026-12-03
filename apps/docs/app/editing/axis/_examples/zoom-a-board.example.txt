@@ -1,0 +1,78 @@
+// Steps of a process. The layout places them; the links follow.
+const chart = Elicit({
+  width: 520, height: 380,
+  margins: { top: 12, right: 12, bottom: 12, left: 12 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      steps: {
+        role: "nodes",
+        fields: {
+          id: { type: "categorical", key: true, open: true },
+          label: { type: "categorical", open: true },
+          w: { type: "quantitative", domain: [70, 220] },
+          x: { type: "quantitative", domain: [0, 100] },
+          y: { type: "quantitative", domain: [0, 100] },
+        },
+      },
+      flows: {
+        role: "links",
+        directed: true,
+        fields: { source: { type: "ref" }, target: { type: "ref" } },
+      },
+    },
+  },
+  data: {
+    steps: [
+      { id: "ask", label: "Ask the question", w: 120 },
+      { id: "draw", label: "Draw a first guess", w: 120 },
+      { id: "show", label: "Show the data", w: 120 },
+      { id: "revise", label: "Revise the guess", w: 120 },
+      { id: "save", label: "Save both answers", w: 120 },
+    ],
+    flows: [
+      { source: "ask", target: "draw" },
+      { source: "draw", target: "show" },
+      { source: "draw", target: "save" },
+      { source: "show", target: "revise" },
+      { source: "revise", target: "save" },
+    ],
+  },
+  // "magnify" scales boxes, text, strokes and the layout's gaps with the view.
+  // `max: 6` stops at six times the declared size.
+  view: {
+    edits: [edit.view.zoom({ mode: "magnify", max: 6 }), edit.view.pan()],
+  },
+  marks: [
+    link({ stroke: "#46596B", strokeWidth: 1.5, curve: "orthogonal" }),
+    sticker({
+      id: "step",
+      fill: "#ECF3F9", stroke: "#1D4467",
+      cornerRadius: 10, maxWidth: 220,
+      edits: [editText({ multiline: true })],
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        y: { field: "y" },
+        // The width is data. A grip writes the same value at any zoom.
+        width: { field: "w", scale: { range: [70, 220] } },
+        text: { field: "label" },
+      },
+    }),
+  ],
+  layout: [layout.network.layered({ direction: "down", gap: 18, rankGap: 26 })],
+});
+mount(chart.dom());
+
+ui.attach(chart, [ui.handles({ on: { mark: "step" } })]);
+
+// A readout of the zoom level: the declared span over the current one.
+const readout = document.createElement("div");
+readout.style.cssText = "margin-top:8px;font:12px system-ui;color:#6F8294";
+mount(readout);
+const show = () => {
+  const [lo, hi] = chart.getSchema().tables.steps.fields.x.domain;
+  readout.textContent = `zoom ${Math.round(100 / (hi - lo) * 100)}%`;
+};
+chart.on("change", show);
+show();

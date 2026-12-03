@@ -187,7 +187,7 @@ export const api: ApiEntry[] = [
       {
         name: "clip",
         type: "boolean | { padding }",
-        default: "on with edit.axis.zoom or edit.axis.pan",
+        default: "on with edit.view.zoom or edit.view.pan",
         desc: (
           <>
             Confine the marks to the plot rect, so a zoomed mark stops at the axes. <code className="inline">padding</code> grows the rect by that many pixels. See <a href="/editing/axis#clip">Clip to the plot</a>.
@@ -211,6 +211,16 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             Global axis convenience — desugars into axis/grid marks; <code className="inline">false</code> drops them.
+          </>
+        ),
+      },
+      {
+        name: "view",
+        type: "{ edits }",
+        default: "—",
+        desc: (
+          <>
+            Edits on the view itself: <code className="inline">edit.view.zoom()</code> and <code className="inline">edit.view.pan()</code>. See <a href="/editing/axis#wheel">Zoom &amp; pan</a>.
           </>
         ),
       },

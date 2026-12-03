@@ -1,6 +1,7 @@
 // @ts-check
 import { SceneGraph, paintOrder } from '../scene.js';
 import { resolveScales } from '../resolve.js';
+import { resolveView } from '../magnify.js';
 import { isNodeLocked } from '../lock.js';
 import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../edit/route.js';
 import { hitTestAny } from '../../edit/pick.js';
@@ -61,6 +62,8 @@ function applyGhostStyle(node, ghost) {
  * @property {any} liveSpec
  * @property {Record<string, import('../../types').FieldSchema>} schema
  * @property {import('../../types').SchemaSpec} schemaSpec
+ * @property {import('../../types').SchemaSpec} seedSchemaSpec  the schema as declared
+ * @property {boolean} magnifies  does a view edit scale sizes with the zoom?
  * @property {any[]} allGuides
  * @property {import('../../types').Constraint[]} datasetConstraints
  * @property {boolean} tracksPointer
@@ -110,7 +113,7 @@ function applyGhostStyle(node, ghost) {
  */
 export function createRender(chart, deps) {
     const {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt, motionDuration, rendered,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Does this feature draw the dataset's rows? Elements draw a scale, and map
@@ -217,14 +220,19 @@ export function createRender(chart, deps) {
     // SCALES: re-resolve the global scales from the live data, stamp the reserved keys on
     // the scale map, and settle a hierarchy. Returns whether the settle moved rows.
     const resolvePass = () => {
-        chart.scales = resolveScales(features, chart.tables, liveSpec, dims);
+        const view = resolveView(features, chart.tables, liveSpec, dims, seedSchemaSpec, magnifies);
+        chart.scales = view.scales;
+        chart.baseScales = view.base;
+        chart.magnify = view.magnify;
         // Reserved non-Scale keys on the scale map, shared by build() and edit ctx:
         // projection (set by resolveScales), theme, selection (first selected
         // primary row, or null), selectionAll (every selected row per table), and schema.
-        /** @type {any} */ (chart.scales).theme = theme;
-        /** @type {any} */ (chart.scales).selection = selectionPrimary();
-        /** @type {any} */ (chart.scales).selectionAll = selectionList;
-        /** @type {any} */ (chart.scales).schema = schema;
+        for (const map of new Set([chart.scales, chart.baseScales])) {
+            /** @type {any} */ (map).theme = theme;
+            /** @type {any} */ (map).selection = selectionPrimary();
+            /** @type {any} */ (map).selectionAll = selectionList;
+            /** @type {any} */ (map).schema = schema;
+        }
         warnProjectionCartesianMix(features, chart.scales);
         // Settle the hierarchy against the current scales, if this chart's pixels
         // are the ones its rows are settled in. Another chart's rows are drawn as stored.

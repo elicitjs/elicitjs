@@ -303,8 +303,7 @@ export function ElementsTable() {
               <code className="inline">axisY</code>
             </td>
             <td>
-              <code className="inline">edit.axis.scale</code> / <code className="inline">zoom</code> /{' '}
-              <code className="inline">pan</code>, <code className="inline">edit.scale.categories</code>
+              <code className="inline">edit.axis.scale</code>, <code className="inline">edit.scale.categories</code>
             </td>
             <td>domain end grips / category labels</td>
           </tr>
