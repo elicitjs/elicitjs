@@ -82,9 +82,11 @@ describe("an edit's own guard survives a caller's `when`", () => {
         expect(edit.geo.createRect({ when: yes }).when(over)).toBe(false);
         expect(edit.geo.createRect({ when: yes }).when({ pointer: { x: 50, y: 50 }, marks: over.marks })).toBe(true);
     });
-    it('network.rewire', () => {
-        expect(edit.network.rewire({ when: yes }).when(body)).toBe(false);
-        expect(edit.network.rewire({ when: yes }).when({ node: { channel: 'source' } })).toBe(true);
+    it('network.rewire: the end-handle guard is `grabs`, which a `when` cannot widen', () => {
+        const e = edit.network.rewire({ when: yes });
+        expect(e.when(body)).toBe(true);
+        expect(e.grabs(body.node)).toBe(false);
+        expect(e.grabs({ channel: 'source' })).toBe(true);
     });
 });
 

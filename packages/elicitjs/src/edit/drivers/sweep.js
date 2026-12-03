@@ -4,7 +4,7 @@
 // nearest series and, on a band, the nearest edge, which it then paints alone.
 
 import { nearestMark, nearestMarkOnAxis, nearestNode, nearestSeries, pickThreshold } from '../pick.js';
-import { markCenter } from '../shared.js';
+import { markCenter, grabsNode, nodeForRow } from '../shared.js';
 import { screenAxisOf } from '../../core/encoding.js';
 
 /** @type {import('./index.js').Driver} */
@@ -16,6 +16,8 @@ export const sweepDriver = {
     targetsRow: true,
     onEvent({ event, edits, marks, session, runEdit }) {
         const threshold = pickThreshold(edits[0]);
+        // Only the nodes some edit acts on are aimed at (a stack's boundary, not its segment).
+        const aimed = (marks || []).filter((m) => m && edits.some((e) => grabsNode(e, m)));
         // One positional channel: sweep along the other axis. Both x and y: 2D.
         const chans = edits[0].channels || ['y'];
         // Read by screen axis, so a span end (x1, y2) counts as its axis does.
@@ -30,8 +32,8 @@ export const sweepDriver = {
          * @param {any} lockSeries @param {string | null} edge
          */
         const resolve = (lockSeries, edge) => twoD
-            ? nearestMark(marks, event.x, event.y, threshold, lockSeries)
-            : nearestMarkOnAxis(marks, event.x, event.y, threshold, axis, lockSeries,
+            ? nearestMark(aimed, event.x, event.y, threshold, lockSeries)
+            : nearestMarkOnAxis(aimed, event.x, event.y, threshold, axis, lockSeries,
                 (m) => edge == null || m.channel == null || m.channel === edge);
 
         /**
@@ -41,16 +43,17 @@ export const sweepDriver = {
          * @returns {string | null}
          */
         const edgeAt = (lockSeries) => {
-            const edged = (marks || []).filter((m) => m && m.channel != null);
+            const edged = aimed.filter((m) => m.channel != null);
             const near = edged.length
                 ? nearestNode(edged, event.x, event.y, Infinity, lockSeries)
-                : nearestNode(marks, event.x, event.y, threshold, lockSeries);
+                : nearestNode(aimed, event.x, event.y, threshold, lockSeries);
             return near && near.channel != null ? near.channel : null;
         };
 
         /**
          * Run the edits that govern this tick's edge. An edit with no channels runs
-         * with the swept channels; one naming several is narrowed to the edge.
+         * with the swept channels; one naming several is narrowed to the edge. Each
+         * gets the row's node it acts on, on that edge.
          * @param {number} index @param {string | null} edge @param {{ x: number, y: number }} [at]
          */
         const paint = (index, edge, at) => {
@@ -62,7 +65,10 @@ export const sweepDriver = {
                     if (!own.includes(edge)) continue;
                     if (own.length > 1) view = { ...edit, channels: [edge] };
                 }
-                if (runEdit(view, index, at)) changed = true;
+                const node = nodeForRow(marks, view, index, edge != null ? { channel: edge } : null)
+                    || nodeForRow(marks, view, index);
+                if (!node && aimed.some((m) => m.index === index)) continue;
+                if (runEdit(view, index, at, node || undefined)) changed = true;
             }
             return changed;
         };
@@ -81,8 +87,8 @@ export const sweepDriver = {
             /** @type {{ index: number, at: { x: number, y: number }, c: number }[]} */
             const out = [];
             const seen = new Set();
-            for (const m of marks || []) {
-                if (!m || m.index == null || m.locked || seen.has(m.index)) continue;
+            for (const m of aimed) {
+                if (m.index == null || m.locked || seen.has(m.index)) continue;
                 if (lockSeries !== undefined && m.series !== lockSeries) continue;
                 if (edge != null && m.channel != null && m.channel !== edge) continue;
                 // markCenter, so a bar's rect counts as well as a handle circle.

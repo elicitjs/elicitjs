@@ -4,7 +4,7 @@
 // geographic channels named for it. Each one here is that preset: `move`, `create`,
 // `draw`, `moveSeries` and `brush` add no write path of their own.
 
-import { makeEdit, mintDatum, andWhen, invertChannel } from './shared.js';
+import { makeEdit, mintDatum, andWhen, invertChannel, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
 import { rectAt } from './pick.js';
 import { move as moveEdit, create as createEdit, brushRect } from './basic.js';
 import { draw as drawLine, moveSeries as moveLine } from './line.js';
@@ -105,7 +105,9 @@ export function createRect(options = {}) {
         height = 6,
         edgeInset = 8,
         ...rest
-    } = /** @type {any} */ (options);
+    } = /** @type {any} */ (acceptGesture(acceptPick(options, 'geo.createRect', PICKS.place,
+        'it places a new box at the pointer, so it names no row'), 'geo.createRect', STEP_GESTURES,
+        'one gesture is one box, and a drag would run it on every tick'));
     return makeEdit({
         type: 'geo.createRect',
         gesture: 'click',

@@ -1,7 +1,7 @@
 // edit.hierarchy.* — edits on a hierarchy's containment. Re-parenting writes the
 // nesting table (`table: 'nesting'`) from a gesture on a node mark.
 
-import { makeEdit, mintDatum } from './shared.js';
+import { makeEdit, mintDatum, acceptPick } from './shared.js';
 import { nestingOf, treeOf } from '../core/hierarchy.js';
 import { boxAt } from '../plot/nodeBox.js';
 
@@ -20,7 +20,8 @@ import { boxAt } from '../plot/nodeBox.js';
  * @returns {import('../types').Edit}
  */
 export function nest(options = {}) {
-    const { defaults = {}, ...rest } = options;
+    const { defaults = {}, ...rest } = acceptPick(options, 'hierarchy.nest', ['direct'],
+        'the nest driver serves it from the node you press, and commits on release', true);
     return makeEdit({
         type: 'hierarchy.nest',
         gesture: 'drag',

@@ -2,6 +2,25 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Added**
+- `pick: "nearest"` (and `probe`) works on every edit that acts on part of a mark: `edit.stack.cut`, `edge` and `merge`, `edit.waffle.fill`. A proximity pick hands the edit the same node a press would. On a row with several nodes, it takes the one the edit `grabs`: a stack's boundary handle rather than its segment.
+- The arrow keys work for a drag edit with a `nearest` or `sweep` pick, and on a pie's boundaries.
+- `authoring.acceptPick`, `acceptGesture`, `PICKS`, `STEP_GESTURES`, `grabsNode` and `nodeForRow`.
+
+**Changed**
+- An edit warns about a `pick` it can't use and keeps its default. Before, it was silently dead (`move({ pick: "plane" })`), or silently taken from the driver it needs (`edit.network.connect({ pick: "nearest" })`). See the Pick section of the docs' Editing page for which edits take which picks.
+- A click edit (`remove`, `cycle`, `select`, `toggle`, `create`, `edit.stack.cut`, `merge`, …) warns about `gesture: "drag"` and keeps its own, since a drag ran it on every tick.
+- `Edit.grabs` also decides which nodes an edit fires on, not only where its cursor shows. The stack, `scale.categories`, `network.rewire` and area/trend handle checks moved from `when` into `grabs`, so `when` is only the author's.
+- A probe keeps the row its press took until the release.
+- `authoring.claimPick` → `authoring.acceptPick(options, type, accepted, why?, bound?)`.
+
+**Fixed**
+- An arrow key on a stacked bar's second or later boundary wrote wrong values (`[30, 20, 10]` → `[30, 0, 30]`).
+- `edit.line.draw({ pick: "sweep" })` appended a row with no series value.
+- Nearest picks now measure a pie slice's distance.
+
 ## 0.5.0-alpha.0
 
 **Added**

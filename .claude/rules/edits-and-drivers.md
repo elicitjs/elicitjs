@@ -18,6 +18,8 @@ paths:
 
 - An edit is `{ type, gesture, channels, when, pick, scope, threshold, into, constrain, guide, apply }` built by `makeEdit` (`src/edit/shared.js`). `apply(ctx)` is pure: returns a datum (direct edit), a full array (whole-dataset edit) or `undefined` (no-op). Never mutate `ctx.data`.
 - Declare capabilities: `cardinality` (`'append' | 'appendMany' | 'toggle' | 'delete'`) for creators, `inverts: true` if it runs the pointer through a scale (the dead-drag guard checks it). Never a list of type names.
+- An edit that acts on some of a mark's nodes (a stack's boundary, an area's y2 handle, a legend swatch) declares `grabs(node)`, and its `apply` returns `undefined` on any other node. `grabs` decides which nodes it fires on everywhere: direct dispatch, `grabbableAt`, the proximity drivers, the keyboard step, `chart.control`, the cursor. Never gate on the node in `when`: `when` is the author's, and a plane press has no node when it is asked.
+- Every factory vets its `pick` with `acceptPick(options, type, accepted, why, bound)` and a click edit its `gesture` with `acceptGesture(…, STEP_GESTURES)` (`edit/shared.js`): a pick it can't use warns and is dropped, so the edit keeps its default. `PICKS.row` (writes the row a gesture names), `PICKS.paint` (also sweeps), `PICKS.place` (names no row). `bound: true` for an edit that needs one driver's lifecycle (brush, draw, moveSeries, connect, rewire, nest, axis, relative move/slide) or is an element edit: it drops an author's driver name too. Otherwise an unknown name passes for a custom driver. `BUILTIN_PICKS` is held equal to the driver registry by `test/edit-picks.test.js`.
 - `computeEdit` returns one discriminated `EditResult` (`kind: 'rows' | 'domain' | 'selection'`), no sentinel keys.
 - `resolveChannels` (`edit/route.js`) drops channels the mark doesn't encode as a field; otherwise a drag on a `{ value }` channel can write a column literally named `"undefined"` into the elicited data.
 
@@ -43,7 +45,8 @@ paths:
 - A driver may claim a direct-pick edit by capability (relative `slide`/`move`); `runDrivers` then hands it `ctx.index` and the plane stays down. Don't force an edit onto the plane when it only needs a dragstart snapshot.
 - Sessions are per feature (`ui.session[featureId]`), shared by every driver on that mark. Each driver lists `sessionKeys`; the engine's `session.clear()` nulls exactly those. Never wholesale-clear.
 - `Driver.options` declares the knobs it reads; `warnUnknownEditOptions` subtracts them.
-- `targetsRow: true` (`nearest`, `sweep`) means the driver only chooses a row, so `chart.control(name, i)` runs that edit directly on row `i`. Other plane edits warn on `control().set()`; `control(name).emit({ type, x, y })` runs one at a point. Never emulate the plane with a synthetic gesture at the row's pixel.
+- `targetsRow: true` (`nearest`, `sweep`) means the driver only chooses a row, so `chart.control(name, i)` and a keyboard step run that edit directly on row `i` (`rowTargeted` in `drivers/index.js`). Other plane edits warn on `control().set()`; `control(name).emit({ type, x, y })` runs one at a point. Never emulate the plane with a synthetic gesture at the row's pixel.
+- A driver that chooses a target chooses a node, not a row: `nearestTarget` (`edit/pick.js`) searches only the nodes its edits `grab` (under the pointer first, topmost, else nearest with a 2D tie-break), and the driver calls `runEdit(edit, node.index, at, node)` so the edit reads `ctx.node` as on a press. A stroke keeps its node in the session and finds it again each frame with `sameHandle`, since nodes rebuild every render. `nodeForRow` is the one resolver from a row to the node an edit acts on (`resolveMarkNode`, `control`, `sweep`).
 - A sweep locks an edge; it doesn't run every edit on a band each tick.
 
 ## Dispatch and arbitration
@@ -55,6 +58,7 @@ paths:
 - An edit only external control should fire declares `gesture: 'commit'`: no pointer makes it.
 - Plane arbitration (`livePlaneEdits`): the engine asks each plane edit's `when` on dragstart/click/hover and latches for the stroke. A stroke's drag and dragend carry `event.latched`, and `computeEdit` does not ask again: a `when` that reads the pointer (`when.far`, `moveSeries`'s own) is true only at the press. If none accepts, `hitTest` the pointer and re-route as a direct gesture (`fallbackHit`, also latched). A press on a mark whose direct edit accepts it grabs that mark first. Drivers never consult `when` themselves.
 - Direct strokes latch the same way (`strokeDirect` in `dispatchDirectEdits`): each direct edit's `when` is asked at dragstart, only the edits that accepted get the drag and dragend, and those carry `event.latched`. A keyboard nudge is a whole stroke at once and is not latched.
+- A keyboard nudge reaches every drag edit that can run on a named row (`rowTargeted`): direct ones, and those of a `targetsRow` driver, whose nodes the state pass flags `focusable` (focus without taking the press from the plane). An edit that `grabs` steps from its node's own pixel, as `control`'s `dragPointer` does, not from the row's x/y.
 - `rotate` writes the row its gesture targeted (`ctx.index != null`), and every row only when there is none (a plane drag).
 - `nextStage()` stops at "done": one past the last stage any edit declares (`doneStage` in `engine/stages.js`).
 - Selection: the API names a primary-table row by its bare index and another table's row as `{ table, index }`, in getters, the `select` event and the setters (which take either). The primary selection is the lowest selected index, the same in `getSelection()`, `ctx.selection`, `selectionPrimary` and the event's first argument.
@@ -74,7 +78,7 @@ paths:
 
 - The cursor comes from the edits, never the node's shape (`edit/cursor.js`): a drag along x → `ew-resize`, along y → `ns-resize`, both or unknown → `move`; click → `pointer`; typed → `text`. The axis is the edit's travel `axis` (slide), else its resolved channels.
 - Order on a node: the author's `cursor` option, the node's own `cursor` (a handle the mark knows better: a needle's `grab`), then the heuristic.
-- An edit that acts on some of the mark's nodes declares `grabs(node)`, so the other nodes don't show its cursor.
+- An edit's `grabs(node)` keeps its cursor off the other nodes, as it keeps the edit off them.
 - The raised plane's resting cursor: an edit's `cursor`, its `Driver.cursor` (draw → `crosshair`), the travel axis of row-targeting drags, else `pointer`. A session `cursor` overrides per hover.
 
 ## Axis edits, zoom, pan

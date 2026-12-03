@@ -8,11 +8,15 @@
 //   moveSeries   — drag a whole line or closed region (drag)
 
 import { warn } from '../core/dev.js';
-import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, rowPixel, andWhen, claimPick } from './shared.js';
+import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, rowPixel, andWhen, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
 import { nearestSeries, nearestMark, nearestMarkOnAxis, resolveThreshold } from './pick.js';
 import { SERIES_GRAB } from './drivers/moveSeries.js';
 import { resolveSamples } from '../core/samples.js';
 import { move } from './basic.js';
+
+// What a pick or gesture check says these edits need.
+const PLACES = 'it places points at the pointer; `into` chooses the line';
+const STEP = 'one gesture is one step, and a drag would run it on every tick';
 
 /**
  * anchor — add one point to a line, at the inverted pointer.
@@ -24,7 +28,8 @@ import { move } from './basic.js';
  * @returns {import('../types').Edit}
  */
 export function anchor(options = {}) {
-    const { into = 'nearest', series: seriesField, ...rest } = options;
+    const { into = 'nearest', series: seriesField, ...rest } =
+        acceptGesture(acceptPick(options, 'line.anchor', PICKS.place, PLACES), 'line.anchor', STEP_GESTURES, STEP);
     const threshold = resolveThreshold(options.threshold);
     return makeEdit({
         type: 'line.anchor',
@@ -66,7 +71,8 @@ export function anchor(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function newSeries(options = {}) {
-    const { along = 'x', value = 'y', samples, series: seriesField, ...rest } = options;
+    const { along = 'x', value = 'y', samples, series: seriesField, ...rest } =
+        acceptGesture(acceptPick(options, 'line.newSeries', PICKS.place, PLACES), 'line.newSeries', STEP_GESTURES, STEP);
     return makeEdit({
         type: 'line.newSeries',
         gesture: 'dblclick',
@@ -126,10 +132,11 @@ export function newSeries(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function draw(options = {}) {
+    // The draw driver holds the stroke this edit reads; no other driver can serve it.
     const {
         along = 'x', value = 'y', samples, minDist = 8,
         into = 'nearest', series: seriesField, ...rest
-    } = options;
+    } = acceptPick(options, /** @type {any} */ (options).type || 'line.draw', ['draw'], 'the draw driver holds the stroke it reads', true);
     // Seed values for the other columns of each row a stroke adds.
     const defaults = /** @type {any} */ (options).defaults || {};
     return makeEdit({
@@ -252,6 +259,8 @@ export function sweep(options = {}) {
         );
         options = { ...options, mode: 'absolute' };
     }
+    // A sweep is a move served by the sweep driver; for another pick, use move().
+    options = acceptPick(options, 'line.sweep', ['sweep'], 'it is a move served by the sweep driver; use edit.move() for another pick', true);
     // A scoped edit's type is its dotted path, so drivers that claim `move` skip it.
     return move(/** @type {any} */ ({ pick: 'sweep', guide: true, scope: 'line', ...options, type: 'line.sweep' }));
 }
@@ -263,7 +272,9 @@ export function sweep(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function removeSeries(options = {}) {
-    const { series: seriesField, ...rest } = options;
+    const { series: seriesField, ...rest } = acceptGesture(
+        acceptPick(options, 'line.removeSeries', PICKS.row, 'it removes the series of the row the gesture names'),
+        'line.removeSeries', STEP_GESTURES, STEP);
     return makeEdit({
         type: 'line.removeSeries',
         gesture: 'click',
@@ -292,7 +303,8 @@ export function removeSeries(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function moveSeries(options = {}) {
-    const rest = claimPick(options, 'line.moveSeries', 'moveSeries');
+    const rest = acceptPick(options, /** @type {any} */ (options).type || 'line.moveSeries', ['moveSeries'],
+        'the moveSeries driver holds the press it measures from', true);
     const threshold = rest.threshold != null ? rest.threshold : SERIES_GRAB;
     return makeEdit({
         type: 'line.moveSeries',

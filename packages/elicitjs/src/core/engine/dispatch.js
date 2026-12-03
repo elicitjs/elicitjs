@@ -1,10 +1,10 @@
 // @ts-check
 import { encodeChannel } from '../../plot/mark.js';
-import { markCenter, nudgeTarget, nudgeTravel, pointerForValue } from '../../edit/shared.js';
+import { markCenter, nudgeTarget, nudgeTravel, pointerForValue, grabsNode } from '../../edit/shared.js';
 import { resolveChannels } from '../../edit/route.js';
 import { axisOf, pointerForChannel } from '../encoding.js';
 import { hitTest, hitTestTouch } from '../../edit/pick.js';
-import { drivers, driverFor } from '../../edit/drivers/index.js';
+import { drivers, driverFor, rowTargeted } from '../../edit/drivers/index.js';
 import { elementEffectOf } from '../effects.js';
 
 /**
@@ -59,15 +59,6 @@ export function createDispatch(chart, deps) {
     const { endTxn, recordHistory } = history;
     const update = () => deps.update();
 
-    // Can an edit run on a row the caller already names? A direct edit always can;
-    // a plane edit can when its driver's only job is choosing the row.
-    /** @param {import('../../types').Edit} edit @returns {boolean} */
-    const rowTargeted = (edit) => {
-        if (edit.pick === 'direct') return true;
-        const d = /** @type {any} */ (driverFor(edit));
-        return !!(d && d.targetsRow);
-    };
-
     // Does this feature draw the dataset's rows (not a scale, not map chrome)?
     const drawsRows = (/** @type {any} */ f) => !f.views || f.views === 'data';
     // The row this chart's pointer is over: a hovered mark's, else a proximity
@@ -104,9 +95,11 @@ export function createDispatch(chart, deps) {
         let changed = false;
         // An external event may name one edit (`event.editName`); then only that one
         // runs. A keyboard step lists the edits it is for (`event.only`).
+        // An edit that acts on some of the mark's nodes (`grabs`) takes only those.
         let direct = activeEdits(feature).filter(e => e.pick === 'direct'
             && (!event.editName || e.name === event.editName)
-            && (!event.only || event.only.some((/** @type {any} */ o) => sameEdit(o, e))));
+            && (!event.only || event.only.some((/** @type {any} */ o) => sameEdit(o, e)))
+            && (!event.node || grabsNode(e, event.node)));
         // The inline editor's commit carries typed text: only a typed edit takes it.
         if (event.type === 'commit' && !event.editName && direct.some(e => e.inline)) {
             direct = direct.filter(e => e.inline);
@@ -132,10 +125,13 @@ export function createDispatch(chart, deps) {
         if (lifecycle.length && runDrivers(feature, event, lifecycle, index)) changed = true;
 
         if (index == null) return changed;
-        // `chart.control(name, index)` also runs a named plane edit whose driver only
-        // chooses a row (`targetsRow`) directly on this row.
-        const addressed = event.editName
-            ? activeEdits(feature).filter(e => e.pick !== 'direct' && e.name === event.editName && rowTargeted(e))
+        // `chart.control(name, index)` and a keyboard step also run a plane edit whose
+        // driver only chooses a row (`targetsRow`) directly on this row.
+        const addressed = event.editName || (event.nudge && event.only)
+            ? activeEdits(feature).filter(e => e.pick !== 'direct' && rowTargeted(e)
+                && (event.editName ? e.name === event.editName
+                    : event.only.some((/** @type {any} */ o) => sameEdit(o, e)))
+                && grabsNode(e, event.node))
             : [];
         [...direct.filter(e => !driverFor(e)), ...addressed]
             .filter(e => e.gesture === event.type)
@@ -184,14 +180,17 @@ export function createDispatch(chart, deps) {
         // each with the pointer it starts at and the one it steps to.
         /** @type {{ edit: any, from: { x: number, y: number }, to: { x: number, y: number }, stroke: boolean }[]} */
         const own = [];
+        // Every drag edit that can run on a named row: direct ones and those whose
+        // driver only chooses the row (nearest, sweep).
         const drags = feature && datum && index != null
-            ? activeEdits(feature).filter((e) => e.pick === 'direct' && e.gesture === 'drag'
+            ? activeEdits(feature).filter((e) => rowTargeted(e) && e.gesture === 'drag'
                 // A drop (connect, nest) and a domain edit are not a row's value.
                 && !e.target && typeof e.targets !== 'function'
-                && (typeof e.grabs !== 'function' || e.grabs(node)))
+                && grabsNode(e, node))
             : [];
         for (const edit of drags) {
-            const stroke = !!driverFor(edit);
+            // A direct edit with a driver (a relative drag) measures from the press.
+            const stroke = edit.pick === 'direct' && !!driverFor(edit);
             const resolved = resolveChannels(edit.channels, channels, ks, feature);
             // A radius or an angle is read about the mark's centre.
             const pivots = edit.inverts === true && resolved.length > 0 && resolved.every((ch) =>
@@ -218,15 +217,19 @@ export function createDispatch(chart, deps) {
             }
             // The edit's own inverse, when it has one (an absolute slide's track).
             const inverse = /** @type {any} */ (edit).pointerAt;
-            const at = typeof inverse === 'function' ? inverse({ channels: resolved, datum, node, index }) : null;
+            // An edit that acts on some of the row's nodes (a stack's boundary) reads
+            // the pointer against that node, so it steps from the node's own pixel.
+            const handle = typeof edit.grabs === 'function';
+            const at = typeof inverse === 'function' ? inverse({ channels: resolved, datum, node, index })
+                : handle ? { x: from.cx, y: from.cy } : null;
             // Neither its own pointer nor a press to measure from: the row's x/y serves it.
-            if (!at && !stroke) continue;
+            if (!at && !stroke && edit.pick === 'direct') continue;
             const p0 = at || { x: atX, y: atY };
             own.push({
                 edit, stroke, from: p0,
                 to: {
-                    x: p0.x + nudgeTravel(ks.x, atX, dx, coarse, chart.innerWidth),
-                    y: p0.y + nudgeTravel(ks.y, atY, dy, coarse, chart.innerHeight),
+                    x: p0.x + nudgeTravel(ks.x, p0.x, dx, coarse, chart.innerWidth),
+                    y: p0.y + nudgeTravel(ks.y, p0.y, dy, coarse, chart.innerHeight),
                 },
             });
         }
@@ -278,11 +281,15 @@ export function createDispatch(chart, deps) {
         if (edits.length === 0) return false;
         const fid = feature.id;
 
-        /** @param {import('../../types').Edit} edit @param {number | null} index @param {{ x: number, y: number }} [at] a pointer to run at instead of the event's */
-        const runFeatureEdit = (edit, index, at) =>
-            runEdit(feature, edit, at ? { ...event, x: at.x, y: at.y } : event, index);
-        /** @param {import('../../types').Edit} edit @param {number | null} index */
-        const previewFeatureEdit = (edit, index) => previewEdit(feature, edit, event, index);
+        // `node`: the node the driver chose, which the edit reads as `ctx.node`.
+        /** @param {any} at @param {any} node */
+        const eventAt = (at, node) => (at || node !== undefined
+            ? { ...event, ...(at ? { x: at.x, y: at.y } : {}), ...(node !== undefined ? { node } : {}) }
+            : event);
+        /** @param {import('../../types').Edit} edit @param {number | null} index @param {{ x: number, y: number }} [at] a pointer to run at instead of the event's @param {any} [node] */
+        const runFeatureEdit = (edit, index, at, node) => runEdit(feature, edit, eventAt(at, node), index);
+        /** @param {import('../../types').Edit} edit @param {number | null} index @param {any} [node] */
+        const previewFeatureEdit = (edit, index, node) => previewEdit(feature, edit, eventAt(undefined, node), index);
 
         // The feature's uncommitted proposal and the stage cursor, handed to drivers.
         const preview = {
@@ -429,6 +436,7 @@ export function createDispatch(chart, deps) {
         const owner = hit ? featureById.get(hit.featureId) : null;
         const press = event.type === 'dragstart';
         const accepts = owner && activeEdits(owner).some((e) => e.pick === 'direct'
+            && grabsNode(e, hit)
             && (!press || STROKE_GESTURES.includes(e.gesture))
             && arbitrates(owner, e, { ...event, type, node: hit }));
         return accepts ? hit : null;

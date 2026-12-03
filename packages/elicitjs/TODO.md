@@ -205,3 +205,20 @@ release).
 answer and edits the live chart: the MCP Apps findings, the use cases, what the library
 needs (actor on changes, `ds.apply`, an actor-aware lock) and a roadmap. It lives in
 `packages/mcp/PROPOSAL.md`.
+
+---
+
+## 8. `rotate`'s default pick
+
+*Written 2026-12-03, from the edit consistency pass.* `rotate` is the only value
+edit whose default pick is `plane`. A press on one needle turns every row, and
+`pivot: 'mark'` falls back to the plot centre, because a plane press names no node.
+
+**Decide:** keep `plane` as the default, or default to `direct` (the row pressed)
+and make an author write `pick: 'plane'` to turn every row. The second matches
+every other value edit, but it changes what an existing spec does, so it needs a
+CHANGELOG line.
+
+**Work if it changes:** the default in `rotate` (`src/edit/basic.js`), the docs
+examples that rely on turning every row, and the tests that call `rotate()`
+(`grep -l "rotate(" test/`).

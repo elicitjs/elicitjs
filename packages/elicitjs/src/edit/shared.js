@@ -34,25 +34,108 @@ export const andWhen = (guard, userWhen) =>
     (ctx) => guard(ctx) && (typeof userWhen === 'function' ? !!userWhen(ctx) : true);
 
 /**
- * Strip a `pick` an edit bound to one driver cannot honour, and warn.
- * Used by edits that read a zone lock only their driver writes
- * (`brushSpan`, `brushRect`, `geo.brush`).
- * @param {any} options
- * @param {string} type the edit's type, for the message
- * @param {string} pick the driver it is bound to
- * @returns {any} the options without `pick`
+ * The picks the built-in drivers answer to, plus `direct`. A pick outside this
+ * list names an author's driver, which no factory can vet; `warnUnclaimedPick`
+ * reports one that no driver claims. `test/edit-picks.test.js` holds it equal to
+ * the driver registry.
  */
-export function claimPick(options, type, pick) {
-    const { pick: given, ...rest } = options || {};
-    if (given != null && given !== pick) {
-        warn(
-            'ignored-option', `fixedpick:${type}`,
-            `${type} is bound to the "${pick}" driver — it reads a zone lock only that ` +
-            `driver writes — so { pick: "${given}" } is ignored. Drop it, or use an edit ` +
-            `that supports the strategy you want (move/moveSpan take any pick).`, { at: 'pick' }
-        );
-    }
+export const BUILTIN_PICKS = [
+    'direct', 'plane', 'nearest', 'sweep', 'draw', 'brush', 'brushRect', 'probe',
+    'axisDrag', 'slide', 'move', 'moveSeries', 'connect', 'nest', 'pan',
+];
+
+/**
+ * The picks an edit takes, by what it needs from the gesture.
+ *   row:   writes the row the gesture names; a driver that finds the row works.
+ *   paint: also writes each row a sweep crosses.
+ *   place: places at the pointer and names no row.
+ */
+export const PICKS = {
+    row: ['direct', 'nearest', 'probe'],
+    paint: ['direct', 'nearest', 'sweep', 'probe'],
+    place: ['plane', 'probe'],
+};
+
+/** The gestures of an edit that takes one step per gesture (a click edit). A drag
+ *  would run it on every tick. */
+export const STEP_GESTURES = ['click', 'dblclick', 'commit'];
+
+/**
+ * Drop a `pick` the edit cannot honour, and warn. The edit then keeps its own
+ * default. A pick that names an author's driver passes, unless `bound`: an edit
+ * that needs one driver's lifecycle (a brush's zone, a connect's drop) takes no
+ * other driver at all.
+ * @param {any} options
+ * @param {string} type the edit's type
+ * @param {string[]} accepted the picks it takes
+ * @param {string} [why] what the edit needs, for the message
+ * @param {boolean} [bound] drop any pick outside `accepted`, an author's driver too
+ * @returns {any} the options, without `pick` when it was dropped
+ */
+export function acceptPick(options, type, accepted, why = '', bound = false) {
+    const given = options && options.pick;
+    if (given == null || accepted.includes(given) || (!bound && !BUILTIN_PICKS.includes(given))) return options || {};
+    const { pick: _dropped, ...rest } = options;
+    warn(
+        'ignored-option', `pick:${type}:${given}`,
+        `edit.${type}() takes pick ${listOf(accepted)}${why ? `: ${why}` : ''}. ` +
+        `{ pick: "${given}" } is ignored.`, { at: 'pick' }
+    );
     return rest;
+}
+
+/**
+ * Drop a `gesture` the edit cannot honour, and warn. The edit keeps its own.
+ * @param {any} options
+ * @param {string} type the edit's type
+ * @param {string[]} accepted the gestures it takes
+ * @param {string} [why] what goes wrong with another, for the message
+ * @returns {any} the options, without `gesture` when it was dropped
+ */
+export function acceptGesture(options, type, accepted, why = '') {
+    const given = options && options.gesture;
+    if (given == null || accepted.includes(given)) return options || {};
+    const { gesture: _dropped, ...rest } = options;
+    warn(
+        'ignored-option', `gesture:${type}:${given}`,
+        `edit.${type}() takes gesture ${listOf(accepted)}${why ? `: ${why}` : ''}. ` +
+        `{ gesture: "${given}" } is ignored.`, { at: 'gesture' }
+    );
+    return rest;
+}
+
+/** @param {string[]} names @returns {string} */
+const listOf = (names) => names.length === 1
+    ? `"${names[0]}" only`
+    : `${names.slice(0, -1).map((n) => `"${n}"`).join(', ')} or "${names[names.length - 1]}"`;
+
+/**
+ * Does this edit act on this node? An edit with no `grabs` acts on every node.
+ * @param {any} edit @param {any} node
+ * @returns {boolean}
+ */
+export function grabsNode(edit, node) {
+    return !!node && (typeof edit.grabs !== 'function' || !!edit.grabs(node));
+}
+
+/**
+ * The node an edit acts on for a row: of the row's nodes, the one it `grabs` (a
+ * stack's boundary, an area's y2 handle), a node tagged for it first. `ref`
+ * narrows it to one handle (`{ channel?, side? }`).
+ * @param {any[] | null | undefined} nodes the mark's built nodes
+ * @param {any} edit
+ * @param {number | null | undefined} row
+ * @param {{ channel?: any, side?: any } | null} [ref]
+ * @returns {any | null}
+ */
+export function nodeForRow(nodes, edit, row, ref = null) {
+    if (row == null || !nodes) return null;
+    const own = nodes.filter((n) => n && !n.ghost && n.index === row
+        && (!ref || ref.channel == null || n.channel === ref.channel)
+        && (!ref || ref.side == null || n.side === ref.side));
+    if (!edit || typeof edit.grabs !== 'function') return own[0] || null;
+    return own.find((n) => n.channel != null && edit.grabs(n))
+        || own.find((n) => edit.grabs(n)) || null;
 }
 
 /**
@@ -115,21 +198,21 @@ export function makeEdit(spec) {
 
 /**
  * Restrict an edit to one tagged handle of a multi-handle feature (an area's
- * y1/y2 edges), by wrapping its `when` to match the node's `channel` tag.
- * An untagged or absent node passes, so plane/probe picks still fire.
+ * y1/y2 edges): it `grabs` only an untagged node or one tagged `name`, and its
+ * apply does nothing on another. `when` stays the author's.
  * @param {any} edit
  * @param {string} name the `channel` tag this edit owns
  * @returns {any}
  */
 export function claimEdge(edit, name) {
-    const inner = edit.when;
+    const inner = edit.apply;
     return {
         ...edit,
         grabs: (/** @type {any} */ node) => node.channel == null || node.channel === name,
-        when: (/** @type {import('../types').EditContext} */ ctx) => {
+        apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const ch = ctx.node && ctx.node.channel;
-            if (ch != null && ch !== name) return false;
-            return inner ? inner(ctx) : true;
+            if (ch != null && ch !== name) return undefined;
+            return inner(ctx);
         }
     };
 }
@@ -272,15 +355,15 @@ function keyFieldOf(schema) {
 }
 
 /**
- * The scene node an edit is acting on: `ctx.node` for a direct pick, else the
- * mark in `ctx.marks` at `ctx.index` (a plane pick carries no node).
+ * The scene node an edit is acting on: `ctx.node`, which every driver that finds
+ * a row passes too, else the row's node the edit grabs (a gesture sent with a row
+ * and no node).
  * @param {import('../types').EditContext} ctx
  * @returns {any | null}
  */
 export function resolveMarkNode(ctx) {
     if (ctx.node) return ctx.node;
-    if (ctx.index == null || !ctx.marks) return null;
-    return ctx.marks.find((m) => m && m.index === ctx.index) || null;
+    return nodeForRow(ctx.marks, /** @type {any} */ (ctx).edit, ctx.index);
 }
 
 /**

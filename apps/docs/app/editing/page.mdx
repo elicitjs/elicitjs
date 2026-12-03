@@ -39,6 +39,14 @@ export default function Layout({ children }) {
 
 `pick: "direct"` uses the mark under the pointer. `pick: "nearest"` takes the closest mark within a pixel threshold, so you can grab small marks from nearby empty space. `guide: true` draws the snap ring.
 
+An edit acts on the same part of a mark whichever way it finds it: `edit.stack.edge()` drags a boundary handle, not the segment, under `direct` and `nearest` alike. Each edit takes the picks that fit what it writes:
+
+- An edit that writes a row (`move`, `cycle`, `remove`, `edit.stack.*`, …) takes `direct`, `nearest` or `probe`. A drag that paints values (`move`, `slide`, `resize`) also takes `sweep`.
+- An edit that places a new row (`create`, `toggle`, `edit.line.anchor()`) takes `plane` or `probe`.
+- An edit served by one driver (`edit.line.draw()`, the brushes, `edit.network.connect()`, `edit.axis.*`, the legend edits) takes only its own pick.
+
+Any other pick logs a warning, and the edit keeps its default. So does a drag `gesture` on a click edit such as `remove` or `cycle`.
+
 <Example
   code={nearestPickFromEmptySpace}
   title="Nearest pick from empty space"

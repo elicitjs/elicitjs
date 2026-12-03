@@ -858,7 +858,7 @@ export class D3Renderer {
   /**
    * Keyboard access to a mark, attached wherever `drag` is. Arrow keys emit a
    * `nudge` (one step, not a pixel delta); the engine sizes the step from the scale.
-   * Only `editable` nodes take focus. `focusOutline` shows the native focus ring.
+   * Only `editable` and `focusable` nodes take focus. `focusOutline` shows the native focus ring.
    * @param {(e: any) => void} onEvent
    * @param {boolean} [focusOutline]
    * @returns {(sel: any) => void}
@@ -874,12 +874,12 @@ export class D3Renderer {
     };
     return (/** @type {any} */ sel) => {
       sel
-        .attr("tabindex", (/** @type {any} */ d) => (d.editable ? 0 : null))
-        .attr("role", (/** @type {any} */ d) => (d.editable ? "button" : null))
+        .attr("tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
+        .attr("role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
         // Hide the browser focus ring unless `focusOutline`.
         .style("outline", focusOutline ? null : "none")
         .on("keydown", (/** @type {any} */ event, /** @type {any} */ d) => {
-          if (!d || !d.editable) return;
+          if (!d || !(d.editable || d.focusable)) return;
           const arrow = ARROWS[event.key];
           if (!arrow) return;
           event.preventDefault(); // don't scroll the page out from under it
