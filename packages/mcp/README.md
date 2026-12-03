@@ -6,7 +6,9 @@ Specs are JSON, as `compile()` takes them. The local server also runs JavaScript
 
 | Tool | What it does |
 |---|---|
-| `ask_with_visual` | Puts the chart in front of the person as an MCP App card. It checks the spec first and draws nothing if there is something to fix. What the person does comes back to the assistant as context. |
+| `ask_with_visual` | Puts the chart in front of the person as an MCP App card. It checks the spec first and draws nothing if there is something to fix. The result names the chart's `chartId`. With `chartId`, draws that chart again with its current rows. `display` asks the host for `inline`, `fullscreen` or `pip`. |
+| `read_chart` | The chart as it is now: who changed it last, what changed from the seed, and all its rows. Without `chartId`, lists the charts in this session. |
+| `update_chart` | Writes all of a chart's rows, with the `rev` that `read_chart` gave; the card on screen picks them up. A write made on an older `rev` is refused and returns the current rows. Also takes `display`. |
 | `elicitjs_docs` | Reads anything by one string: `guide`, a guide reference (`steps`, `expressions`, `code`), a namespace (`widgets`), a keyword or type (`barY`, `FieldSchema`), a docs id (`index`, `marks/line`, `example:…`), or words to search. |
 | `check_spec` | Builds the chart headlessly. Lists what to fix (errors and `[elicit]` warnings) and the edit names. With `steps`, answers it and reports what each step changed and the final rows. With `render`, also returns a PNG from headless Chromium or SVG from jsdom. |
 | `export_html` | Writes a page with the chart, in the system's light or dark mode, a live view of its rows and Undo/Redo/Copy JSON, carrying the library so it opens from disk. `library: "file"` writes a small page plus `elicitjs.js`, a classic script that sets `window.elicitjs`, for your own page to load with `<script src>`. Local server only. |
@@ -17,15 +19,17 @@ One server, three jobs. `ELICITJS_MCP_MODE` picks the tools, the instructions an
 
 | Mode | Server name | Tools | For |
 |---|---|---|---|
-| `chat` | `elicitjs` | `ask_with_visual`, `elicitjs_docs` | asking the person in a chat host (Claude Desktop, claude.ai). Specs are JSON only. |
+| `chat` | `elicitjs` | `ask_with_visual`, `read_chart`, `update_chart`, `elicitjs_docs` | asking the person in a chat host (Claude Desktop, claude.ai). Specs are JSON only. |
 | `build` | `elicitjs-build` | `elicitjs_docs`, `check_spec`, `export_html` | an agent writing ElicitJS into an app (Claude Code, Cursor). The instructions point to `references/build.md`: install, mount, read and save the answer, and what JavaScript adds. |
-| `all` (default) | `elicitjs` | all four | development and testing. |
+| `all` (default) | `elicitjs` | all six | development and testing. |
+
+`chat` and `all` also register `card_sync`, the card's own tool. It is app-only (`_meta.ui.visibility: ["app"]`), so a host keeps it from the model.
 
 Configure one entry per job; both run the same `src/cli.js`. `ELICITJS_MCP_TOOLS=chat`, the earlier spelling, still means `chat`.
 
 ### What the assistant reads
 
-The server keeps what every turn carries small: four short tool definitions and the server instructions. The `ask_with_visual` description says when to reach for it in the words a person uses (rate, rank, split a budget, draw a trend, drop pins, add to a diagram). The instructions list the 13 widgets, each with what it asks and its options; the options come from the library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, and only the one-line purposes in `src/recipes.js` are hand-written. So a widget question is one `ask_with_visual` call.
+The server keeps what every turn carries small: short tool definitions and the server instructions. The `ask_with_visual` description says when to reach for it in the words a person uses (rate, rank, split a budget, draw a trend, drop pins, add to a diagram). The instructions list the 13 widgets, each with what it asks and its options; the options come from the library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, and only the one-line purposes in `src/recipes.js` are hand-written. So a widget question is one `ask_with_visual` call.
 
 The rest is the `elicit` skill: a short `SKILL.md` and reference files. It ships inside the library's npm package, `elicitjs/skills/elicit/`, so it always matches the library version the tools run. That folder is the only copy. A coding agent without this server reads it from `node_modules`; this server serves it three ways:
 - the [MCP Skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension) (`io.modelcontextprotocol/skills`), as `skill://elicitjs/elicit/SKILL.md`. A host that supports it shows the model only the skill's name and description, and loads the files when the model needs them;
@@ -152,18 +156,32 @@ Both tools also check how the card asks (`src/design.js`). Seeds that break a `m
 
 ### The `ask_with_visual` card
 
-In a host that draws MCP App cards, `ask_with_visual` is how a person answers a chart in the conversation:
+In a host that draws MCP App cards, `ask_with_visual` is how a person answers or edits a chart in the conversation, with the assistant:
 
-1. `ask_with_visual` runs the same check as `check_spec`. If anything needs fixing, it returns an error that lists it and draws nothing; the card says the assistant is revising the chart. Otherwise the result tells the assistant to say what to do on the card and end its turn.
-2. Otherwise the card draws the chart live, with Undo, Redo and Reset, and Submit where the host takes a message from the card.
-3. After each change, the card sends the assistant a short readback through `updateModelContext`: the card's `specId`, the cells that changed from the starting rows, rows added or removed, the rows still at their seed, and the stage. All the rows go with it as structured content. A change still waiting to be sent goes out when the host tears the card down.
-4. Submit says the answer is final. The card sends the readback once more, marked as submitted, then a `ui/message` as the person, which starts the assistant's turn: `My answer to "Split the budget": A 40; B 30; C 20; D 10.` The message names each row's value while the card is one table of 12 rows or fewer; otherwise it says only that they answered, and the rows are in the context. The card stays editable, and a later change can be submitted again. Only a click sends a message. A host without `ui/message` shows no Submit, and the context updates work alone.
+1. `ask_with_visual` runs the same check as `check_spec`. If anything needs fixing, it returns an error that lists it and draws nothing; the card says the assistant is revising the chart. Otherwise the server keeps the chart under a new `chartId` (such as `c3f9a1b`), and the result tells the assistant to say what to do on the card and end its turn.
+2. The card draws the chart live, with Undo, Redo and Reset, Full screen and Float where the host offers those modes, and Submit where the host takes a message from the card.
+3. After each change, the card sends the person's rows to the server with `card_sync`. Every 2 seconds while it is visible, it asks the server for anything newer. MCP Apps has no push into an open card, so polling is how the assistant's changes arrive.
+4. The assistant reads the chart with `read_chart` whenever it needs it: after Submit, when the person types about the chart, or before it changes it. It writes with `update_chart`. The card shows the new rows within a poll, and says the assistant changed the chart. Undo there puts back the rows from before that change.
+5. Submit sends a message as the person, which starts the assistant's turn: `My answer to "Split the budget" (chart c1): A 40; B 30; C 20; D 10.` The message names each row's value while the card is one table of 12 rows or fewer; otherwise it says only that they answered. Either way the assistant reads the rows with `read_chart`. The card stays editable, and a later change can be submitted again. Only a click sends a message. A host without `ui/message` shows no Submit.
+6. Each change also goes to the assistant's context through `updateModelContext`, for hosts that deliver it: the card's `chartId` and `specId`, the cells that changed from the starting rows, rows added or removed, the rows still at their seed, and the stage.
+
+The card calls `card_sync` whether or not the host lists `serverTools`, because hosts differ on that. After a save goes through, the card says "Saved". If a call fails, the card says so, stops polling until a later change gets through, and its context readback tells the assistant that those rows are newer than `read_chart`'s. Until a card reaches the server, `read_chart` warns that a readback that came with the person's message is newer than the rows it returns.
+
+Every write counts up the chart's `rev`. `update_chart` takes the `rev` the assistant read. If the person changed the chart since, nothing is written, and the result carries their rows to start from. The person's changes always land: their card shows what they did. When a change of theirs replaces an assistant write they hadn't seen yet, the next `read_chart` says so.
+
+`update_chart` checks the rows the way the library does: a value that contradicts the schema's type is refused. So are values that break a `maintainSum` total.
+
+A chart outlives its card. `ask_with_visual` with `chartId` draws it again at the bottom of the chat with its current rows. Add a `spec`, or a `specId` and `patch`, to change how it looks; its rows stay. Two cards for one chart stay in step.
+
+Charts are files, one per chart, in `~/.elicitjs-mcp/charts/` (or `ELICITJS_MCP_CHARTS`). A host may run more than one server process: Claude Desktop sends the model's calls to one and the card's calls to another, and the files are what they share. Every call reads the chart's file and replaces it whole. Charts outlast a restart and a new chat; the newest 50 are kept. Without `chartId`, `read_chart` lists the newest 10.
+
+`display` on `ask_with_visual` or `update_chart` asks the host to show the card `inline`, `fullscreen` or as `pip`, a floating window that stays while the chat scrolls. The card asks only for a mode the host lists in `availableDisplayModes`, and the host decides.
 
 The rows still at their seed are listed for a one-table dataset only: a value the person has not moved is the assistant's seed, not their answer. A diagram's untouched nodes are not listed.
 
 The card follows the host's light or dark mode, or the system's when the host names none. In dark mode the chart draws in the library's `dark` theme with no backdrop of its own, so it sits on the host's surface. A spec's own `theme` layers on top. When the mode changes, the card draws the chart again with the person's rows and stage as they are; their undo history starts again. The buttons and status line take the host's colours, with dark fallbacks for a host that sends none.
 
-The card reads the spec from the tool call's input, or from the result's `_meta` when the call sent a patch. The result carries the edit names and the `specId`. The card sends all the rows only while there are 50 or fewer; past that, only the changes. A host that reopens a card without its result gets it back, because the card calls `ask_with_visual` again with its own arguments.
+The card reads the spec from the result's `_meta`, or from the tool call's input. The result carries the edit names, the `chartId` and the `specId`. The context update carries all the rows only while there are 50 or fewer; past that, only the changes. A host that reopens a card without its result gets it back: the card calls `card_sync` with its own arguments, and the server returns the chart that call opened.
 
 The card is `ui/`, built into one self-contained file, `assets/view.html`, by `npm run build:ui -w elicitjs-mcp`. Rebuild it after the library changes.
 
@@ -214,4 +232,4 @@ After the docs change, run `npm run build:docs-index -w elicitjs-mcp`. It reads 
 
 `test/server.test.js` holds a token budget: it fails when the tool definitions, the instructions or a skill file pass a set size. Raise a limit only on purpose; the first two are paid on every turn. `test/protocol.test.js` starts `src/cli.js` and connects as a 2026-07-28 client and as a 2025-era one.
 
-`test/card.test.js` runs the card in Chromium under a host built on ext-apps' `AppBridge`: it drags a bar and checks the readback the assistant receives, presses Submit and checks the message, and switches the host from dark to light after a drag and checks the bars kept their heights. It skips when Chromium is not installed.
+`test/card.test.js` runs the card in Chromium under a host built on ext-apps' `AppBridge`, which passes the card's calls to the real server: it drags a bar and checks the readback the assistant receives and the rows `read_chart` returns, presses Submit and checks the message, writes rows with `update_chart` and checks the card shows them and Undo takes them back, asks for fullscreen and pip from the card and from the assistant, draws a chart again by `chartId`, and switches the host from dark to light after a drag and checks the bars kept their heights. It skips when Chromium is not installed.

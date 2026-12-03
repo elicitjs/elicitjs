@@ -21,7 +21,7 @@ describe('src/cli.js over stdio', () => {
             try {
                 expect(client.getNegotiatedProtocolVersion()).toBe(version);
                 const { tools } = await client.listTools();
-                expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'elicitjs_docs']);
+                expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'card_sync', 'elicitjs_docs', 'read_chart', 'update_chart']);
                 const skills = new SkillsClient(client);
                 expect(skills.supported).toBe(true);
                 expect((await skills.list()).skills.map((s) => s.frontmatter.name)).toEqual(['elicit']);
@@ -44,7 +44,7 @@ describe('src/cli.js over stdio', () => {
         }
         const chat = await open('legacy', { ELICITJS_MCP_TOOLS: 'chat' });
         try {
-            expect((await chat.listTools()).tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'elicitjs_docs']);
+            expect((await chat.listTools()).tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'card_sync', 'elicitjs_docs', 'read_chart', 'update_chart']);
         } finally {
             await chat.close();
         }

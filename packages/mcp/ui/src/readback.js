@@ -129,10 +129,11 @@ const ANSWER_LIMIT = 12;
  * The message Submit sends as the person: their answer in a line they would
  * write. Names each row's value while the card is one small table and the
  * fields its edits write are known; otherwise says only that they answered.
- * @param {{ now: any, keys?: Record<string, string>, fields?: string[], title?: string }} s
+ * The chart's id goes with it, so the model can read the chart itself.
+ * @param {{ now: any, keys?: Record<string, string>, fields?: string[], title?: string, chartId?: string | null }} s
  */
-export function answerText({ now, keys = {}, fields = [], title }) {
-    const on = title ? ` to "${title}"` : ' on the chart';
+export function answerText({ now, keys = {}, fields = [], title, chartId = null }) {
+    const on = `${title ? ` to "${title}"` : ' on the chart'}${chartId ? ` (chart ${chartId})` : ''}`;
     const rows = Array.isArray(now) ? now : null;
     // An edit that adds rows (a widget's pick) names no field: then every field but the key.
     const known = fields.length ? fields : [...new Set((rows || []).flatMap((r) => (r && typeof r === 'object' ? Object.keys(r) : [])))].filter((f) => f !== keys.data);
@@ -158,11 +159,13 @@ export function answerText({ now, keys = {}, fields = [], title }) {
  * person pressed Submit, so these rows are their answer, not work in progress.
  * `library` (`elicitjs@<version>`) goes with the rows, so a stored answer says
  * which version drew it.
- * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string, specId?: string, library?: string, submitted?: boolean }} s
+ * `synced`: the card's last call reached the server, so read_chart has these rows too.
+ * @param {{ start: any, now: any, keys?: Record<string, string>, stage?: number, stageLabel?: string | null, title?: string, specId?: string, chartId?: string | null, synced?: boolean, library?: string, submitted?: boolean }} s
  */
-export function readback({ start, now, keys, stage, stageLabel, title, specId, library, submitted = false }) {
+export function readback({ start, now, keys, stage, stageLabel, title, specId, chartId = null, synced = true, library, submitted = false }) {
     const list = changes(start, now, keys);
-    const card = `${title ? `"${title}"` : 'the ElicitJS card'}${specId ? ` (specId ${specId})` : ''}`;
+    const ids = [chartId && `chart ${chartId}`, specId && `specId ${specId}`].filter(Boolean).join(', ');
+    const card = `${title ? `"${title}"` : 'the ElicitJS card'}${ids ? ` (${ids})` : ''}`;
     const lines = [
         submitted ? `The person pressed Submit on ${card}: this is their answer.` : `The person is answering ${card} on screen.`,
         list.length ? `Changes from the starting rows (${list.length}):` : submitted ? 'They kept the starting rows as they were.' : 'They have not changed anything yet.',
@@ -175,7 +178,11 @@ export function readback({ start, now, keys, stage, stageLabel, title, specId, l
         lines.push(`Still at their starting values (${still.length} of ${now.length} rows)${named}. ${submitted ? 'They submitted these as your seed had them.' : 'A value they have not moved is your seed, not their answer.'}`);
     }
     if (stage != null) lines.push(`Stage: ${stage}${stageLabel ? ` (${stageLabel})` : ''}.`);
-    lines.push(`These rows are their answer${submitted ? '' : ' so far'}. Another ask_with_visual call draws a new card from its spec, so write these rows into it (its data, or a widget's value) to keep what they did.`);
+    lines.push(chartId && synced
+        ? `These rows are their answer${submitted ? '' : ' so far'}. read_chart("${chartId}") gives the chart as it is now, and update_chart changes it.`
+        : chartId
+        ? `These rows are their answer${submitted ? '' : ' so far'}, newer than what read_chart("${chartId}") returns: this card can't reach the server here. Answer from these rows, and write them with update_chart before you change the chart.`
+        : `These rows are their answer${submitted ? '' : ' so far'}. Another ask_with_visual call draws a new card from its spec, so write these rows into it (its data, or a widget's value) to keep what they did.`);
     // All the rows go along only while they are few; past that the changes carry the answer.
     const count = Object.values(tables(now)).reduce((n, rows) => n + rows.length, 0);
     const small = count <= ROWS_LIMIT;
@@ -188,6 +195,7 @@ export function readback({ start, now, keys, stage, stageLabel, title, specId, l
             ...(stage != null ? { stage } : {}),
             ...(submitted ? { submitted: true } : {}),
             ...(specId ? { specId } : {}),
+            ...(chartId ? { chartId } : {}),
             ...(library ? { library } : {}),
         },
     };

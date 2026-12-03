@@ -12,7 +12,7 @@ describe('the local server', () => {
 
     it('lists exactly these tools', async () => {
         const { tools } = await client.listTools();
-        expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'check_spec', 'elicitjs_docs', 'export_html']);
+        expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'card_sync', 'check_spec', 'elicitjs_docs', 'export_html', 'read_chart', 'update_chart']);
         expect(tools.find((t) => t.name === 'check_spec').inputSchema.properties.code).toBeTruthy();
     });
 
@@ -130,11 +130,11 @@ describe('a server that is not local', () => {
 });
 
 describe('the modes', () => {
-    it('chat: ask_with_visual and elicitjs_docs, named elicitjs, with no check_spec', async () => {
+    it('chat: the card tools and elicitjs_docs, named elicitjs, with no check_spec', async () => {
         const client = await connect({ mode: 'chat' });
         expect(client.getServerVersion().name).toBe('elicitjs');
         const { tools } = await client.listTools();
-        expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'elicitjs_docs']);
+        expect(tools.map((t) => t.name).sort()).toEqual(['ask_with_visual', 'card_sync', 'elicitjs_docs', 'read_chart', 'update_chart']);
         expect(instructions('chat')).not.toMatch(/check_spec/);
         const prompt = await client.getPrompt({ name: 'author_elicit_chart', arguments: { goal: 'a diagram' } });
         expect(prompt.messages[1].content.text).toMatch(/using ask_with_visual: a diagram/);
@@ -165,12 +165,15 @@ describe('the token budget', () => {
     const tokens = (s) => Math.ceil(s.length / 3.6);
 
     it('keeps the tool definitions and instructions small', async () => {
-        const all = await (await connect()).listTools();
-        const chat = await (await connect({ mode: 'chat' })).listTools();
-        const build = await (await connect({ mode: 'build' })).listTools();
-        expect(tokens(JSON.stringify(all.tools))).toBeLessThan(1650);
-        expect(tokens(JSON.stringify(chat.tools))).toBeLessThan(650);
-        expect(tokens(JSON.stringify(build.tools))).toBeLessThan(1200);
+        // What the model sees: a host keeps an app-only tool (card_sync) for the card.
+        const seen = async (o) => (await (await connect(o)).listTools()).tools.filter((t) => !(t._meta?.ui?.visibility || ['model']).every((v) => v === 'app'));
+        const all = await seen();
+        const chat = await seen({ mode: 'chat' });
+        const build = await seen({ mode: 'build' });
+        expect(all.map((t) => t.name)).not.toContain('card_sync');
+        expect(tokens(JSON.stringify(all))).toBeLessThan(2150);
+        expect(tokens(JSON.stringify(chat))).toBeLessThan(1150);
+        expect(tokens(JSON.stringify(build))).toBeLessThan(1200);
         for (const mode of ['chat', 'build', 'all']) expect(tokens(instructions(mode)), mode).toBeLessThan(750);
     });
 

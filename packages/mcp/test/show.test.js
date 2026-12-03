@@ -152,6 +152,11 @@ describe('the readback', () => {
         expect(unchanged({ nodes: [], links: [] }, { nodes: [], links: [] })).toBeNull();
     });
 
+    it('says whether read_chart has the rows, by whether the card reached the server', () => {
+        expect(readback({ start, now: start, chartId: 'c1' }).content[0].text).toMatch(/read_chart\("c1"\) gives the chart as it is now/);
+        expect(readback({ start, now: start, chartId: 'c1', synced: false }).content[0].text).toMatch(/newer than what read_chart\("c1"\) returns: this card can't reach the server here\. Answer from these rows/);
+    });
+
     it('says when nothing has changed', () => {
         expect(readback({ start, now: start }).content[0].text).toMatch(/not changed anything/);
     });
