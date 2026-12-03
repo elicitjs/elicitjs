@@ -13,6 +13,7 @@ import wheelBothAxes from './_examples/wheel-both-axes.example.txt';
 import panAndZoom from './_examples/pan-and-zoom.example.txt';
 import clipPadAndLabels from './_examples/clip-pad-and-labels.example.txt';
 import oneAxisWithAModifier from './_examples/one-axis-with-a-modifier.example.txt';
+import sizesInDataUnits from './_examples/sizes-in-data-units.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -122,6 +123,27 @@ Zoom and pan write the same domain, so they combine. Each starts from where the 
   try={(
     <>
       <b>Scroll</b> or <b>click</b> Zoom in · <b>drag</b> the plot to pan · <b>drag</b> a point to edit it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="data-sizes" title="Sizes that zoom">
+
+Zoom changes the domain, so only what goes through a scale moves with it. A `size`, `width` or `height` in pixels stays the same on screen at every zoom level.
+
+To make a shape grow as you zoom in, store its edges as data and draw it between them. A `rect` with `x1`/`x2` and `y1`/`y2` spans those values on the zoomed scales. A corner radius of at least half the side draws a circle. Give the plot the same pixels per unit on both axes, so a circle stays round.
+
+Drag a shape with `move({ channels: ["x1", "x2", "y1", "y2"], mode: "relative" })`. It moves both edges by the same amount on each axis, so the shape keeps its size.
+
+<Example
+  code={sizesInDataUnits}
+  title="Boxes and circles in data units"
+  blurb="rect with x1/x2 and y1/y2 from the data; zoom and pan on both axes."
+  try={(
+    <>
+      <b>Scroll</b> to zoom · <b>drag</b> the plot to pan · <b>drag</b> a shape to move it.
     </>
   )}
 />

@@ -5109,6 +5109,30 @@ async function main() {
                     highAfter !== highBefore && !!l1 && Math.abs(l1.y - l0.y) > 10, `${highBefore} -> ${highAfter}`);
             } else check('clip: the last point and its label render', false);
 
+            // Sizes in data units: a span rect grows with a wheel zoom, and a relative
+            // move shifts both edges, keeping the size.
+            console.log('\nSizes that zoom (/editing/axis#data-sizes)');
+            await open('/editing/axis', '#data-sizes svg rect.mark');
+            const dsEl = '#data-sizes .chart > div';
+            const dsWidth = () => page.$eval('#data-sizes svg g.mark-layer rect.mark', (r) => r.getBoundingClientRect().width);
+            const w0 = await dsWidth();
+            const dsPlane = await boxCentre(page.locator('#data-sizes svg rect.plane').first());
+            await page.mouse.move(dsPlane.x, dsPlane.y);
+            await page.mouse.wheel(0, -240);
+            await page.waitForTimeout(250);
+            const w1 = await dsWidth();
+            check('data sizes: a wheel zoom grows a span rect', w1 > w0 * 1.2, `${w0} -> ${w1}`);
+            await page.$eval(dsEl, (e) => { e.__chart.setDomain('x0', null); e.__chart.setDomain('y0', null); });
+            await page.waitForTimeout(150);
+            const ds0 = (await page.$eval(dsEl, (e) => e.__chart.getData()))[1];
+            const box = await boxCentre(page.locator('#data-sizes svg g.mark-layer rect.mark').nth(1));
+            await dragPage(box.x, box.y, box.x + 30, box.y + 24);
+            const ds1 = (await page.$eval(dsEl, (e) => e.__chart.getData()))[1];
+            const near = (a, b) => Math.abs(a - b) < 1e-6;
+            check('data sizes: a drag moves the shape and keeps its size',
+                ds1.x0 > ds0.x0 + 2 && near(ds1.x1 - ds1.x0, ds0.x1 - ds0.x0) && near(ds1.y1 - ds1.y0, ds0.y1 - ds0.y0),
+                `${JSON.stringify(ds0)} -> ${JSON.stringify(ds1)}`);
+
             // A shape is a mark: picked inside its body and moved by move().
             console.log('\nShape mark (/marks/shape)');
             await open('/marks/shape', '#named svg path.mark-line');
