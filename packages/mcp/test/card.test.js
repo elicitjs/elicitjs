@@ -20,14 +20,22 @@ iframe.style.cssText = 'width:700px;height:420px;border:0';
 iframe.srcdoc = window.__VIEW;
 document.body.append(iframe);
 await new Promise((r) => { iframe.onload = r; });
-const caps = { updateModelContext: { text: {} }, serverTools: {}, ...(window.__MESSAGES ? { message: { text: {} } } : {}) };
-const bridge = new AppBridge(null, { name: 'test-host', version: '0' }, caps, window.__HOST_CONTEXT ? { hostContext: window.__HOST_CONTEXT } : {});
+const caps = { updateModelContext: { text: {} }, ...(window.__HOST.listsServerTools === false ? {} : { serverTools: {} }), ...(window.__MESSAGES ? { message: { text: {} } } : {}) };
+const hostContext = { availableDisplayModes: ['inline', 'fullscreen', 'pip'], displayMode: 'inline', ...(window.__HOST_CONTEXT || {}) };
+const bridge = new AppBridge(null, { name: 'test-host', version: '0' }, caps, { hostContext });
 window.__bridge = bridge;
 window.__messages = [];
+window.__called = [];
+window.__modes = [];
 bridge.onmessage = async (p) => { window.__messages.push(p); return {}; };
 bridge.onupdatemodelcontext = async (p) => { window.__contexts.push(p); return {}; };
-// A host that kept no result answers the card's own call to show.
-bridge.oncalltool = async (p) => { window.__called = p.name; return window.__FALLBACK; };
+// The card's calls go to the real server, through the test's MCP client.
+bridge.oncalltool = async (p) => {
+  window.__called.push(p.name);
+  if (window.__HOST.refusesCalls) throw new Error('Tool not available');
+  return window.__callServer(p.name, p.arguments);
+};
+bridge.onrequestdisplaymode = async ({ mode }) => { window.__modes.push(mode); bridge.setHostContext({ ...hostContext, displayMode: mode }); return { mode }; };
 bridge.oninitialized = async () => {
   await bridge.sendToolInput({ arguments: window.__INPUT });
   if (window.__RESULT) await bridge.sendToolResult(window.__RESULT);
@@ -38,14 +46,14 @@ await bridge.connect(new PostMessageTransport(iframe.contentWindow, iframe.conte
 
 const scriptSafe = (s) => s.replace(/<\/script/gi, '<\\/script');
 
-async function hostPage(input, result, fallback = null, hostContext = null, messages = false) {
+async function hostPage(input, result, hostContext = null, messages = false, host = {}) {
     const bundle = await build({
         stdin: { contents: HOST, resolveDir: here, loader: 'js' },
         bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, logLevel: 'silent',
     });
     const view = fs.readFileSync(VIEW_FILE, 'utf8');
     return `<!doctype html><html><body>
-<script>window.__VIEW = ${scriptSafe(JSON.stringify(view))}; window.__INPUT = ${JSON.stringify(input)}; window.__RESULT = ${JSON.stringify(result)}; window.__FALLBACK = ${JSON.stringify(fallback)}; window.__HOST_CONTEXT = ${JSON.stringify(hostContext)}; window.__MESSAGES = ${messages};</script>
+<script>window.__VIEW = ${scriptSafe(JSON.stringify(view))}; window.__INPUT = ${JSON.stringify(input)}; window.__RESULT = ${JSON.stringify(result)}; window.__HOST_CONTEXT = ${JSON.stringify(hostContext)}; window.__MESSAGES = ${messages}; window.__HOST = ${JSON.stringify(host)};</script>
 <script type="module">${scriptSafe(bundle.outputFiles[0].text)}</script>
 </body></html>`;
 }
@@ -53,20 +61,43 @@ async function hostPage(input, result, fallback = null, hostContext = null, mess
 describe('the show card', () => {
     let browser = null;
     let client;
+    // The card talks to a server of its own, as in Claude Desktop, which runs two:
+    // they share only the charts folder.
+    let cardClient;
     beforeAll(async () => {
         client = await connect({ local: false });
+        cardClient = await connect({ local: false });
         try { browser = await getBrowser(); } catch { browser = null; }
     });
     afterAll(async () => { await closeBrowser(); });
 
-    async function open(spec, { withResult = true, hostContext = null, messages = false } = {}) {
-        const { result } = await call(client, 'ask_with_visual', { spec });
+    /** A host page for the card a call opened. `withResult: false` is a host that kept no result; 'text' one that passes only its text. */
+    /** `host`: `{ listsServerTools: false }` leaves serverTools out of the capabilities; `{ refusesCalls: true }` fails the card's calls. */
+    async function open(spec, { withResult = true, hostContext = null, messages = false, input = { spec }, host = {} } = {}) {
+        const { result } = await call(client, 'ask_with_visual', input);
         const page = await (await browser.newContext()).newPage();
-        const html = withResult ? await hostPage({ spec }, result, null, hostContext, messages) : await hostPage({ spec }, null, result, hostContext, messages);
-        await page.setContent(html, { waitUntil: 'load' });
+        await page.exposeFunction('__callServer', async (name, args) => (await cardClient.callTool({ name, arguments: args })));
+        await page.setContent(await hostPage(input, withResult === 'text' ? { content: result.content } : withResult ? result : null, hostContext, messages, host), { waitUntil: 'load' });
         await page.waitForFunction(() => window.__sent === true, null, { timeout: 15000 });
         const frame = page.frames().find((f) => f !== page.mainFrame());
-        return { page, frame };
+        return { page, frame, result };
+    }
+
+    /** The bars, left to right: the bar-sized rects (the plot background is far wider). */
+    const barsOf = (frame) => frame.$$eval('#chart svg rect.mark', (rects) => rects
+        .map((r) => r.getBoundingClientRect())
+        .filter((b) => b.width > 30 && b.width < 150 && b.height > 20)
+        .sort((a, b) => a.left - b.left)
+        .map((b) => ({ x: b.left, y: b.top, w: b.width, h: Math.round(b.height) })));
+
+    /** Drag the first bar up by 60 px. */
+    async function dragFirstBar(page, frame) {
+        const [bar] = await barsOf(frame);
+        const box = await (await page.$('iframe')).boundingBox();
+        await page.mouse.move(box.x + bar.x + bar.w / 2, box.y + bar.y + 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + bar.x + bar.w / 2, box.y + bar.y - 60, { steps: 8 });
+        await page.mouse.up();
     }
 
     it('draws the chart, and a drag reaches the model as context', async (ctx) => {
@@ -97,7 +128,7 @@ describe('the show card', () => {
         expect(rows[0].n).toBeGreaterThan(25);
         expect(rows.reduce((a, r) => a + r.n, 0)).toBeCloseTo(100, 6);
         // The readback names the card, and counts the rows still at their seed.
-        expect(last.content[0].text).toMatch(/\(specId s\d+\)/);
+        expect(last.content[0].text).toMatch(/\(chart c[0-9a-f]+, specId s\d+\)/);
         expect(last.structuredContent.unchanged).toBe(rows.filter((r) => r.n === 25).length);
 
         // Undo puts the rows back, and says so.
@@ -117,7 +148,7 @@ describe('the show card', () => {
         await page.waitForFunction(() => window.__messages.length === 1, null, { timeout: 5000 });
         const [message] = await page.evaluate(() => window.__messages);
         expect(message.role).toBe('user');
-        expect(message.content[0].text).toBe('My answer to "Split the shares": A 25; B 25; C 25; D 25.');
+        expect(message.content[0].text).toMatch(/^My answer to "Split the shares" \(chart c[0-9a-f]+\): A 25; B 25; C 25; D 25\.$/);
         // The rows went to the context first, marked as submitted.
         const last = await page.evaluate(() => window.__contexts[window.__contexts.length - 1]);
         expect(last.structuredContent.submitted).toBe(true);
@@ -139,7 +170,7 @@ describe('the show card', () => {
         await frame.waitForSelector('#chart svg');
         await frame.click('#submit');
         await page.waitForFunction(() => window.__messages.length === 1, null, { timeout: 5000 });
-        expect((await page.evaluate(() => window.__messages[0])).content[0].text).toBe('My answer to "Remote work helps.": Agree.');
+        expect((await page.evaluate(() => window.__messages[0])).content[0].text).toMatch(/^My answer to "Remote work helps\." \(chart c[0-9a-f]+\): Agree\.$/);
         await page.context().close();
     });
 
@@ -155,7 +186,8 @@ describe('the show card', () => {
         expect(dark.theme).toBe('dark');
 
         // The bars, left to right: the bar-sized rects.
-        const bars = () => frame.$$eval('#chart svg rect', (rects) => rects
+        // The bars are the mark rects: a selection outline on the dragged bar is a rect too.
+        const bars = () => frame.$$eval('#chart svg rect.mark', (rects) => rects
             .map((r) => r.getBoundingClientRect())
             .filter((b) => b.width > 30 && b.width < 150 && b.height > 20)
             .sort((a, b) => a.left - b.left)
@@ -182,11 +214,7 @@ describe('the show card', () => {
         if (!browser) ctx.skip();
         const first = await call(client, 'ask_with_visual', { spec: SHARES });
         const input = { specId: first.result.structuredContent.specId, patch: [{ op: 'replace', path: '/width', value: 500 }] };
-        const { result } = await call(client, 'ask_with_visual', input);
-        const page = await (await browser.newContext()).newPage();
-        await page.setContent(await hostPage(input, result), { waitUntil: 'load' });
-        await page.waitForFunction(() => window.__sent === true, null, { timeout: 15000 });
-        const frame = page.frames().find((f) => f !== page.mainFrame());
+        const { page, frame } = await open(null, { input });
         await frame.waitForSelector('#chart svg');
         expect(Number(await frame.getAttribute('#chart svg', 'width'))).toBe(500);
         await page.context().close();
@@ -196,7 +224,7 @@ describe('the show card', () => {
         if (!browser) ctx.skip();
         const { page, frame } = await open(SHARES, { withResult: false });
         await frame.waitForSelector('#chart svg', { timeout: 10000 });
-        expect(await page.evaluate(() => window.__called)).toBe('ask_with_visual');
+        expect(await page.evaluate(() => window.__called[0])).toBe('card_sync');
         await page.context().close();
     });
 
@@ -205,6 +233,125 @@ describe('the show card', () => {
         const { page, frame } = await open({ ...SHARES, marks: [{ ...SHARES.marks[0], colour: 'red' }] });
         await frame.waitForFunction(() => /revising/.test(document.getElementById('status').textContent), null, { timeout: 5000 });
         expect(await frame.$('#chart svg')).toBeNull();
+        await page.context().close();
+    });
+
+    it("saves the person's rows on the server, where read_chart finds them", async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame, result } = await open({ ...SHARES, title: 'Split the shares', caption: 'Drag a bar.' });
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+        await dragFirstBar(page, frame);
+        await expect.poll(async () => (await call(client, 'read_chart', { chartId })).result.structuredContent.rev, { timeout: 5000 }).toBeGreaterThan(0);
+        const read = await call(client, 'read_chart', { chartId });
+        expect(read.text).toMatch(/last changed by the person/);
+        expect(read.text).toMatch(/row 0: n 25 → \d/);
+        expect(read.result.structuredContent.data[0].n).toBeGreaterThan(25);
+        await page.context().close();
+    });
+
+    it("shows the model's rows, and Undo takes them back", async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame, result } = await open({ ...SHARES, title: 'Split the shares', caption: 'Drag a bar.' });
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+        const seeded = (await barsOf(frame)).map((b) => b.h);
+
+        const data = [{ cat: 'A', n: 70 }, { cat: 'B', n: 10 }, { cat: 'C', n: 10 }, { cat: 'D', n: 10 }];
+        const wrote = await call(client, 'update_chart', { chartId, rev: 0, data });
+        expect(wrote.result.isError).toBeFalsy();
+        await frame.waitForFunction(() => /assistant changed the chart/.test(document.getElementById('status').textContent), null, { timeout: 6000 });
+        const theirs = (await barsOf(frame)).map((b) => b.h);
+        expect(theirs[0]).toBeGreaterThan(seeded[0] * 2);
+        expect(await frame.isDisabled('#undo')).toBe(false);
+
+        // Undo puts back the rows from before the model's write, and that is the person's change.
+        await frame.click('#undo');
+        expect((await barsOf(frame)).map((b) => b.h)).toEqual(seeded);
+        await expect.poll(async () => (await call(client, 'read_chart', { chartId })).result.structuredContent.by, { timeout: 5000 }).toBe('person');
+        expect((await call(client, 'read_chart', { chartId })).result.structuredContent.data).toEqual(SHARES.data);
+
+        // A write made on an old read is refused, with the rows to start from.
+        const stale = await call(client, 'update_chart', { chartId, rev: 1, data });
+        expect(stale.result.isError).toBe(true);
+        expect(stale.text).toMatch(/Nothing was written: the chart changed since rev 1/);
+        await page.context().close();
+    });
+
+    it('marks a submitted answer on the server', async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame, result } = await open({ ...SHARES, title: 'Split the shares', caption: 'Drag a bar.' }, { messages: true });
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+        await frame.click('#submit');
+        await page.waitForFunction(() => window.__messages.length === 1, null, { timeout: 5000 });
+        const read = await call(client, 'read_chart', { chartId });
+        expect(read.result.structuredContent.submitted).toBe(true);
+        expect(read.text).toMatch(/pressed Submit on these rows/);
+        await page.context().close();
+    });
+
+    it('shows fullscreen or pip when the person or the model asks', async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame, result } = await open(SHARES, { input: { spec: SHARES, display: 'fullscreen' } });
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+        await page.waitForFunction(() => window.__modes.includes('fullscreen'), null, { timeout: 5000 });
+        expect(await frame.textContent('#fullscreen')).toBe('Exit full screen');
+
+        // The person floats it.
+        await frame.click('#pip');
+        await page.waitForFunction(() => window.__modes.at(-1) === 'pip', null, { timeout: 5000 });
+        expect(await frame.textContent('#pip')).toBe('Dock');
+
+        // The model puts it back inline.
+        await call(client, 'update_chart', { chartId, display: 'inline' });
+        await page.waitForFunction(() => window.__modes.at(-1) === 'inline', null, { timeout: 6000 });
+        expect(await frame.textContent('#pip')).toBe('Float');
+        await page.context().close();
+    });
+
+    it('draws a chart again with its rows as they are', async (ctx) => {
+        if (!browser) ctx.skip();
+        const first = await call(client, 'ask_with_visual', { spec: SHARES });
+        const { chartId } = first.result.structuredContent;
+        await call(client, 'update_chart', { chartId, rev: 0, data: [{ cat: 'A', n: 40 }, { cat: 'B', n: 20 }, { cat: 'C', n: 20 }, { cat: 'D', n: 20 }] });
+        const { page, frame, result } = await open(null, { input: { chartId } });
+        expect(result.structuredContent.chartId).toBe(chartId);
+        await frame.waitForSelector('#chart svg');
+        const [a, b] = (await barsOf(frame)).map((x) => x.h);
+        expect(Math.abs(a - b * 2)).toBeLessThanOrEqual(2);
+        expect(await frame.textContent('#status')).toMatch(/as it is now/);
+        await page.context().close();
+    });
+
+    it("syncs with a host that runs the card's calls without listing serverTools", async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame, result } = await open(SHARES, { host: { listsServerTools: false } });
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+        await dragFirstBar(page, frame);
+        await expect.poll(async () => (await call(client, 'read_chart', { chartId })).result.structuredContent.rev, { timeout: 5000 }).toBeGreaterThan(0);
+        expect(await frame.textContent('#status')).toMatch(/^Saved\./);
+        await page.context().close();
+    });
+
+    it("says on the card when the host won't run its calls", async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame } = await open(SHARES, { host: { refusesCalls: true } });
+        await frame.waitForSelector('#chart svg');
+        await dragFirstBar(page, frame);
+        await frame.waitForFunction(() => /can't read this card here \(.*Tool not available.*\)/.test(document.getElementById('status').textContent), null, { timeout: 5000 });
+        await page.context().close();
+    });
+
+    it('finds its chart when the host passes only the result text', async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame, result } = await open(SHARES, { withResult: 'text' });
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+        await dragFirstBar(page, frame);
+        await expect.poll(async () => (await call(client, 'read_chart', { chartId })).result.structuredContent.rev, { timeout: 5000 }).toBeGreaterThan(0);
         await page.context().close();
     });
 });

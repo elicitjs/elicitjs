@@ -90,7 +90,7 @@ In `build` mode the agent writes the card into your code and tests it with `chec
 <Section id="tools" title="What the server provides">
 
 <ToolGroups groups={[
-  { title: "Ask in a chat", text: "Shows a card in the conversation. Your changes reach the agent as context, and Submit sends your answer as a message.", tools: ["ask_with_visual"] },
+  { title: "Ask in a chat", text: "Shows a card in the conversation. The agent reads the chart as you leave it and can change it too; your edits and its edits show on the same card. Submit carries on the chat without typing. The card can go full screen or float.", tools: ["ask_with_visual", "read_chart", "update_chart"] },
   { title: "Look it up", text: "The skill, a keyword, a docs page or example, or a search, by one string.", tools: ["elicitjs_docs"] },
   { title: "Check and test", text: "Builds a spec headlessly, lists what to fix, answers it as a person would, and renders it to PNG.", tools: ["check_spec"] },
   { title: "Export", text: "Writes a page with the card and the library, which opens from disk.", tools: ["export_html"] },
@@ -99,10 +99,10 @@ In `build` mode the agent writes the card into your code and tests it with `chec
 
 `ELICITJS_MCP_MODE` picks the tools:
 
-- `chat` asks a person in a chat host, such as Claude Desktop: `ask_with_visual` and `elicitjs_docs`.
+- `chat` asks a person in a chat host, such as Claude Desktop: `ask_with_visual`, `read_chart`, `update_chart` and `elicitjs_docs`.
 - `build` is for an agent writing Elicit.js into an app: `elicitjs_docs`, `check_spec` and `export_html`.
 
-Leave out `ELICITJS_MCP_MODE` for all four tools. Specs are JSON, the form `compile()` reads. The server is alpha.
+Leave out `ELICITJS_MCP_MODE` for all six tools. Specs are JSON, the form `compile()` reads. The server is alpha.
 
 </Section>
 

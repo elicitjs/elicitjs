@@ -38,10 +38,13 @@ A seed anchors the answer: people move little from where a value starts.
 
 ## After you ask
 
-- End your turn. Their changes reach you as context with their next message, typed or sent by Submit.
+- End your turn. They answer on the card, then press Submit or type.
+- Read the chart with `read_chart` and its `chartId` before you answer about it. They may change it at any time, with or without Submit.
 - Repeat the answer in a sentence, in their units, then act on it.
 - When they answer in words instead, take the words.
-- To change the card, send its `specId` with a patch that carries their rows in, so their work stays.
+- To change its rows, send the whole data to `update_chart` with the `rev` that `read_chart` gave. If they changed it since, nothing is written: make your change on the rows the result gives.
+- To change how it looks, call `ask_with_visual` with its `chartId` and a `specId` and patch. Their rows stay.
+- If they can't see the card (far up the chat), call `ask_with_visual` with only its `chartId` to draw it again. `display: "pip"` asks the host to float it.
 
 ## Verify
 

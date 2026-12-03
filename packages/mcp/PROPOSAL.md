@@ -186,9 +186,15 @@ the whole spec resent each call.
   answer. Independent of 1a.
 - **Phase 1b — one-way, done properly.** A Submit button in the card's own HTML, shown only
   when the tool call asks for one; `get_state`; session id per card; CSP for tiles.
-- **Phase 2 — agent edits the live card, with what exists.** In-process session store;
-  `update(session, steps)` in the simulate step form; card polls `sync` and applies through
-  `chart.control`; continuation card as fallback.
+- **Phase 2 — agent edits the live card, with what exists.** Built as a chart store
+  (`src/charts.js`) keyed by `chartId`: the card sends the person's rows and polls the
+  app-only `card_sync`; the model calls `read_chart` and `update_chart` (whole rows, with the
+  `rev` it read; a stale write is refused). Writes go through `setData`, not `chart.control`:
+  a co-author adds, renames and connects, which a gesture can't. The card keeps its own undo
+  step for a model write, because `setData` clears the history. `ask_with_visual` with a
+  `chartId` is the continuation card; `display` asks for fullscreen or pip. The store is
+  files (`~/.elicitjs-mcp/charts/`): Claude Desktop runs two server processes and sends the
+  card's app-only calls to the other one, so a store in memory never saw the card.
 - **Phase 3 — the library protocol.** Items 1–5, each shippable alone. Docs page "Agents".
 - **Phase 4 — the map.** Item 6 and a map recipe. The geo axis and closed regions are done.
 - **Phase 5 — more transports.** App-provided-tools adapter; localhost page; streamable HTTP

@@ -4,7 +4,8 @@
 // machine: `code` input, which runs JavaScript, and the tool that writes files.
 //
 // `mode` picks the job, and with it the tools, the instructions and the name:
-//   chat   'elicitjs': ask the person in a chat host. ask_with_visual, elicitjs_docs.
+//   chat   'elicitjs': ask the person in a chat host. ask_with_visual, read_chart,
+//          update_chart (and the card's own card_sync), elicitjs_docs.
 //   build  'elicitjs-build': an agent writes ElicitJS into an app. elicitjs_docs,
 //          check_spec, export_html; the instructions point to references/build.md.
 //   all    'elicitjs': every tool, for development and testing.
@@ -21,6 +22,8 @@ import { libVersion } from './config.js';
 import { registerLookupTool } from './tools/lookup.js';
 import { registerSpecTools } from './tools/spec.js';
 import { registerShowTool } from './tools/show.js';
+import { registerChartTools } from './tools/chart.js';
+import { createChartStore } from './charts.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8'));
@@ -56,7 +59,7 @@ export function instructions(mode = 'all') {
         ].join('\n');
     }
     return [
-        'Call ask_with_visual when the answer is easier to show than to tell, or the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" matches the technique to the answer\'s shape. End your turn: their changes reach you as context with their next message, typed or sent by Submit.',
+        'Call ask_with_visual when the answer is easier to show than to tell, or the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" matches the technique to the answer\'s shape. End your turn. They may change it at any time: call read_chart before you answer about it.',
         '',
         ...WIDGETS(),
         '',
@@ -75,7 +78,12 @@ export function createServer({ local = true, mode = 'all' } = {}) {
     const build = mode === 'build';
     const server = new McpServer({ name: build ? 'elicitjs-build' : 'elicitjs', version: pkg.version }, { instructions: instructions(mode) });
 
-    if (!build) registerShowTool(server);
+    if (!build) {
+        // The charts on screen, shared by the card and the model, for this connection.
+        const charts = createChartStore();
+        registerShowTool(server, charts);
+        registerChartTools(server, charts);
+    }
     registerLookupTool(server);
     if (!chat) registerSpecTools(server, { local });
     skills.attach(server);
