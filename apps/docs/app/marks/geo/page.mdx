@@ -57,7 +57,7 @@ For globe or regional projections such as `"orthographic"` or `"conic-conformal"
 <Example
   code={centreAndSwitchLocations}
   title="Centre on coordinates and switch locations"
-  blurb="A live d3.geoMercator() takes .center([lon, lat]), .scale(scaleForZoom(z)), and .translate([W / 2, H / 2]). Update it and call setData() (or setStage(getStage())) to jump to a new city."
+  blurb="A live d3.geoMercator() with .center([lon, lat]), .scale(scaleForZoom(z)) and .translate([W / 2, H / 2]) frames the first view. A button writes the lon and lat domains with setDomain() to jump to a new city."
   try={(
     <>
       <b>Click</b> a city button to reframe the map · <b>click</b> the map to drop a pin · <b>drag</b> a pin to move it.

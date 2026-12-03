@@ -11,11 +11,14 @@ const PLACES = {
   Vancouver: { center: [-123.1207, 49.268], zoom: 12, pins: [{ lon: -123.1207, lat: 49.2827, place: "Downtown" }, { lon: -123.1560, lat: 49.2680, place: "Kitsilano" }] },
 };
 
-// Pass a live d3.geoMercator() instance to set centre and scale directly.
-const proj = d3.geoMercator()
-  .center(PLACES.Tokyo.center)
-  .scale(scaleForZoom(PLACES.Tokyo.zoom))
+// A projection centred on [lon, lat] at slippy-map zoom z.
+const projectionAt = (center, zoom) => d3.geoMercator()
+  .center(center)
+  .scale(scaleForZoom(zoom))
   .translate([W / 2, H / 2]);
+
+// Pass a live d3.geoMercator() instance to frame the first view.
+const proj = projectionAt(PLACES.Tokyo.center, PLACES.Tokyo.zoom);
 
 const chart = Elicit({
   width: W, height: H,
@@ -46,9 +49,21 @@ controls.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center
 const readout = document.createElement("span");
 readout.style.color = "#6F8294";
 
+// The lon and lat window a centre and a zoom level show.
+const windowAt = (center, zoom) => {
+  const p = projectionAt(center, zoom);
+  return {
+    lon: [p.invert([0, H / 2])[0], p.invert([W, H / 2])[0]],
+    lat: [p.invert([W / 2, H])[1], p.invert([W / 2, 0])[1]],
+  };
+};
+
+// The lon and lat domains are the map's view, so setDomain() moves it.
 const goTo = (name) => {
   const { center, zoom, pins } = PLACES[name];
-  proj.center(center).scale(scaleForZoom(zoom)).translate([W / 2, H / 2]);
+  const { lon, lat } = windowAt(center, zoom);
+  chart.setDomain("lon", lon);
+  chart.setDomain("lat", lat);
   chart.setData(pins);
   readout.textContent = `${name} · [${center[0].toFixed(2)}, ${center[1].toFixed(2)}] · z${zoom}`;
 };

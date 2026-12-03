@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        Chart option. Accepts a named projection (fits the world), an options object fitted to a GeoJSON <code className="inline">domain</code>, or a live <code className="inline">d3.geo*</code> instance (required when setting <code className="inline">center</code> / <code className="inline">scale</code> directly or mutating the view to zoom and pan). Auto axes default off when set.
+        Chart option. Accepts a named projection (fits the world), an options object fitted to a GeoJSON <code className="inline">domain</code>, or a live <code className="inline">d3.geo*</code> instance (required when setting <code className="inline">center</code> / <code className="inline">scale</code> directly). It frames the first view; <a href="/marks/geo#zoom-pan">zoom and pan</a> move the view through the <code className="inline">lon</code> and <code className="inline">lat</code> domains. Auto axes default off when set.
       </>
     ),
     signatures: [
