@@ -2,7 +2,7 @@ import type { ApiEntry } from '../../lib/types';
 
 export const api: ApiEntry[] = [
   {
-    name: "ui.attach(chart, parts)",
+    name: "ui.attach(chart, parts, options?)",
     json: false,
     summary: (
       <>
@@ -16,6 +16,7 @@ export const api: ApiEntry[] = [
     options: [
       { name: "chart", type: "Chart", default: "—", desc: <>What <code className="inline">Elicit(spec)</code> or <code className="inline">dataset.chart(spec)</code> returns.</> },
       { name: "parts", type: "UiPart | UiPart[]", default: "—", desc: "The parts to mount. Nested arrays are flattened." },
+      { name: "options.motion", type: "boolean | { duration }", default: "false", desc: <>Fade icons, handles and menus in as they appear, and icons and handles out as they go. <code className="inline">true</code> takes 150 ms. Off when the reader&rsquo;s system asks for reduced motion.</> },
     ],
     returns: (
       <>

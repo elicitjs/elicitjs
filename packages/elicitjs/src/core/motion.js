@@ -9,6 +9,8 @@
 // engine/render.js `liveTables`): the eased value is a real value of its column.
 // A mark with `motion: true` eases its NODES after `build()` (`easeNodes`,
 // engine/carry.js): a discrete scale has nothing between two slots.
+// A third eases how far each row is into each effect state (engine/fade.js), so
+// feedback fades in and out (`effects.motion`).
 
 import { warn } from './dev.js';
 
@@ -79,11 +81,13 @@ function damp(x, v, goal, time, dt) {
  *   values to draw a key at instead of its goal: never eased, and where it eases from once let go
  * @property {(key: any, was: Record<string, number>, goal: Record<string, number>) => number} [slow]
  *   a factor on the duration for one key
+ * @property {(key: any) => Record<string, number> | null | undefined} [start]
+ *   where a key seen for the first time starts (default: at its goal)
  *
  * @typedef {object} Track
  * @property {(goals: Map<any, Record<string, number>>, options?: StepOptions) => Map<any, Record<string, number>>} step
  *   The values to draw this frame for each key, on their way to `goals`.
- *   A key seen for the first time starts at its goal.
+ *   A key seen for the first time starts at its goal, or at `start(key)`.
  * @property {(key: any) => boolean} arrived  was this key drawn at its goal on the last step?
  *
  * @typedef {object} Motion
@@ -120,14 +124,19 @@ export function createMotion(duration) {
         let short = new Set();
         return {
             arrived: (key) => !short.has(key),
-            step(goals, { snap = false, fixed, slow, carried } = {}) {
+            step(goals, { snap = false, fixed, slow, carried, start } = {}) {
                 /** @type {typeof state} */
                 const next = new Map();
                 /** @type {Map<any, Record<string, number>>} */
                 const out = new Map();
                 short = new Set();
                 for (const [key, goal] of goals) {
-                    const was = snap ? undefined : state.get(key);
+                    let was = snap ? undefined : state.get(key);
+                    const from0 = !was && !snap && start ? start(key) : null;
+                    if (from0) {
+                        was = {};
+                        for (const name of Object.keys(from0)) was[name] = { x: from0[name], v: 0 };
+                    }
                     const held = !was || !!(fixed && fixed(key));
                     const hand = carried ? carried(key) : null;
                     /** @type {Record<string, number>} */

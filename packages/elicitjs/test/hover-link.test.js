@@ -20,13 +20,14 @@ function captureWarnings(fn) {
     return seen;
 }
 
+// Every chart here sets `motion: false`: the tests read which rows are lit, not when.
 const data = () => ({
     schema: { x: { type: 'quantitative', domain: [0, 4] }, y: { type: 'quantitative', domain: [0, 100] } },
     data: [0, 1, 2].map((x) => ({ x, y: 50 })),
 });
 // A view-only chart: no edits.
 const view = (extra = {}) => ({
-    width: 300, height: 200,
+    width: 300, height: 200, motion: false,
     marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
     ...extra,
 });
@@ -57,7 +58,7 @@ describe('a lone chart', () => {
 
     it('does not send its hover to the dataset', async () => {
         const chart = mount(Elicit({
-            ...data(), width: 300, height: 200,
+            ...data(), width: 300, height: 200, motion: false,
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
         }));
         await tick();
@@ -89,7 +90,7 @@ describe('a lone chart', () => {
 
     it('selected.others mutes the unselected rows, but not a hovered one', async () => {
         const chart = mount(Elicit({
-            ...data(), width: 300, height: 200,
+            ...data(), width: 300, height: 200, motion: false,
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
             effects: { selected: { others: { opacity: 0.2 } } },
         }));
@@ -157,7 +158,7 @@ describe('two charts on one dataset', () => {
 
     it("a commit in another chart drops the hover", async () => {
         const { ds, A, B } = await pair(view(), {
-            width: 300, height: 200,
+            width: 300, height: 200, motion: false,
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move({ name: 'drag' }) } } })],
         });
         over(A, 1);
@@ -168,7 +169,7 @@ describe('two charts on one dataset', () => {
 
     it('a press on a hover-only mark is not swallowed', async () => {
         const { ds, A } = await pair({
-            width: 300, height: 200,
+            width: 300, height: 200, motion: false,
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits: [edit.create({ name: 'add' })] })],
         });
         const node = circleOf(A, 0).__data__;
@@ -191,9 +192,9 @@ describe('neighbours', () => {
     };
     const keys = (list) => list.map((n) => `${n.table}:${n.index}`).sort();
 
-    it("a node's links and a link's nodes", () => {
-        expect(keys(neighboursOf(network, tables, 'nodes', 0))).toEqual(['links:0']);
-        expect(keys(neighboursOf(network, tables, 'nodes', 1))).toEqual(['links:0', 'links:1']);
+    it("a node's links and the nodes across them, a link's nodes", () => {
+        expect(keys(neighboursOf(network, tables, 'nodes', 0))).toEqual(['links:0', 'nodes:1']);
+        expect(keys(neighboursOf(network, tables, 'nodes', 1))).toEqual(['links:0', 'links:1', 'nodes:0', 'nodes:2']);
         expect(keys(neighboursOf(network, tables, 'links', 1))).toEqual(['nodes:1', 'nodes:2']);
     });
 
@@ -213,9 +214,32 @@ describe('neighbours', () => {
         expect(inNodes).toEqual([1, 2]);
     });
 
+    it('a linked container brings what is nested inside it', () => {
+        const tree = normalizeSchema({
+            structure: 'hierarchy',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true } },
+                nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+                links: { role: 'links', fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+            },
+        });
+        const rows = {
+            nodes: ['front', 'ui', 'back', 'api', 'db'].map((id) => ({ id })),
+            nesting: [{ child: 'ui', parent: 'front' }, { child: 'api', parent: 'back' }, { child: 'db', parent: 'back' }],
+            links: [{ source: 'front', target: 'back' }],
+        };
+        const nodesOf = (table, i) => neighboursOf(tree, rows, table, i).filter((n) => n.table === 'nodes').map((n) => n.index).sort();
+        // front: its own child, the container across its link, and that one's contents.
+        expect(nodesOf('nodes', 0)).toEqual([1, 2, 3, 4]);
+        // A child lights its links' ends, never its parent.
+        expect(nodesOf('nodes', 1)).toEqual([]);
+        // The link: both containers and everything in them.
+        expect(nodesOf('links', 0)).toEqual([0, 1, 2, 3, 4]);
+    });
+
     it('lights the links of a hovered node and mutes the other links', async () => {
         const chart = mount(Elicit({
-            width: 300, height: 200,
+            width: 300, height: 200, motion: false,
             schema: {
                 structure: 'network',
                 tables: {
@@ -236,7 +260,8 @@ describe('neighbours', () => {
             .filter((p) => p.__data__ && p.__data__.index != null && !p.__data__.hit);
         const mutedLinks = linkPaths.filter((p) => Number(p.style.opacity) === 0.2).map((p) => p.__data__.index);
         expect([...new Set(mutedLinks)]).toEqual([1]);
-        expect(faded(chart)).toEqual([1, 2]);
+        // Node b is across the hovered node's link: lit, not muted.
+        expect(faded(chart)).toEqual([2]);
     });
 
     it('warns on a dataset that links no rows', () => {
@@ -250,7 +275,7 @@ describe('map chrome', () => {
         const square = (x) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] } });
         const shapes = { type: 'FeatureCollection', features: [square(0), square(1), square(2)] };
         const chart = mount(Elicit({
-            width: 300, height: 200,
+            width: 300, height: 200, motion: false,
             schema: { lon: { type: 'quantitative', domain: [0, 3] }, lat: { type: 'quantitative', domain: [0, 1] } },
             data: [{ lon: 0.5, lat: 0.5 }, { lon: 1.5, lat: 0.5 }],
             projection: { type: 'mercator', domain: shapes },

@@ -9,7 +9,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "effects: { hovered, selected, target, grabbed }",
+      "effects: { hovered, selected, target, grabbed, motion }",
     ],
     options: [
       {
@@ -45,6 +45,16 @@ export const api: ApiEntry[] = [
         ),
       },
       {
+        name: "motion",
+        type: "boolean",
+        default: "on with a mute, neighbours or a linked hover",
+        desc: (
+          <>
+            Fade each change of state in and out over the spec&rsquo;s <code className="inline">motion.duration</code>. <code className="inline">true</code> fades every state, <code className="inline">false</code> none. Off when the spec sets <code className="inline">motion: false</code> or the reader asks for reduced motion.
+          </>
+        ),
+      },
+      {
         name: "<state>.filter",
         type: "string",
         default: "—",
@@ -70,7 +80,7 @@ export const api: ApiEntry[] = [
         name: "<state>.neighbours",
         type: "boolean",
         default: "false",
-        desc: "Network and hierarchy datasets only. The highlight also covers the rows linked to the row in this state: a node's links, a link's two nodes, and everything nested inside a hierarchy node.",
+        desc: "Network and hierarchy datasets only. The highlight also covers the rows linked to the row in this state: a node's links and the nodes at their other ends, a link's two nodes, and everything nested inside any hierarchy node it lights.",
       },
       {
         name: "hovered.link",

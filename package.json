@@ -15,12 +15,12 @@
     "build:site": "npm run build:site -w elicitjs-docs",
     "build:mcp": "npm run build -w elicitjs-mcp",
     "typecheck": "npm run typecheck -w elicitjs",
-    "test": "npm test -w elicitjs",
+    "test": "npm test -w elicitjs --",
     "test:mcp": "npm test -w elicitjs-mcp",
     "check:exports": "npm run check:exports -w elicitjs",
     "check:bundle": "npm run check:bundle -w elicitjs",
-    "check:warnings": "npm run check:warnings -w elicitjs",
-    "verify:browser": "npm run verify:browser -w elicitjs",
+    "check:warnings": "npm run check:warnings -w elicitjs --",
+    "verify:browser": "npm run verify:browser -w elicitjs --",
     "check:changed": "node scripts/check-changed.mjs"
   }
 }

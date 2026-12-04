@@ -139,6 +139,7 @@ export const WIDGET_OPTIONS = {
  *  is attached to a chart and has no JSON form.
  *  @type {Record<string, string[]>} */
 export const UI_OPTIONS = {
+    attach: ['motion'],
     contextMenu: ['items'],
     actions: ['on', 'items', 'reach', 'placement'],
     handles: ['on', 'resize', 'rotate', 'move'],

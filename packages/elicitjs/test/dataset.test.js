@@ -135,8 +135,9 @@ const circleOf = (chart, i) => [...chart.dom().querySelectorAll('g.mark-layer ci
 const cyOf = (chart, i) => Number(circleOf(chart, i).getAttribute('cy'));
 const outlines = (chart) => chart.dom().querySelectorAll('g.effects-data > *').length;
 
+// The fade is off: these tests read which rows are lit, not when.
 const pointView = (y = {}, extra = {}) => ({
-    width: 300, height: 200,
+    width: 300, height: 200, motion: false,
     marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', ...y } } })],
     ...extra,
 });

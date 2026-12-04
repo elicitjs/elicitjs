@@ -39,4 +39,4 @@ ui.attach(chart, [
       { edit: "delete", icon: "trash", label: "Remove", tone: "danger" },
     ],
   }),
-]);
+], { motion: true }); // the icons fade in and out

@@ -2705,6 +2705,11 @@ export interface EffectsSpec {
   target?: false | string | EffectStyle;
   /** An active drag is holding this mark. */
   grabbed?: false | string | EffectStyle;
+  /** Fade every state in and out over `motion.duration`, instead of switching it at
+   *  once. Default: on when a highlight changes other rows too (a state sets
+   *  `others` or `neighbours`, or hover is linked across charts), off otherwise.
+   *  Off when `motion` is `false` or the reader asks for reduced motion. */
+  motion?: boolean;
 }
 
 // The `hovered` state also says whether this chart's hover is the dataset's.
@@ -4300,6 +4305,12 @@ export interface MenuEntry {
   onSelect?: (target: MenuTarget) => void;
   separator?: boolean;
   heading?: string;
+}
+
+export interface UiAttachOptions {
+  /** Fade the layer's icons, handles and menus in and out. `true` takes 150 ms;
+   *  `{ duration }` sets it. Off when the reader asks for reduced motion. Default false. */
+  motion?: boolean | { duration?: number };
 }
 
 export interface ContextMenuOptions {
