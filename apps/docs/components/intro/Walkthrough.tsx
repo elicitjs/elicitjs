@@ -289,10 +289,12 @@ export function Walkthrough() {
       }
       const u = progress(stepEls.current[active]);
       if (bar) bar.style.transform = `scaleX(${u})`;
-      // A new drag starts from the step's own answer, on freshly drawn nodes.
+      // A new drag starts from the step's own answer, on freshly drawn nodes,
+      // and picks its way from that answer: one you have moved may leave no
+      // room in the usual direction.
       if (!pointer.holding) {
         if (u > 0) restore();
-        gesture = step.demo(slot);
+        gesture = step.demo(slot, source.getData() as Row[]);
       }
       // The chart may not have drawn yet.
       if (!gesture) { if (tries++ < 30) requestAnimationFrame(scrub); return; }

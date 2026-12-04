@@ -151,51 +151,80 @@ chart.on("change", () => {
 
 /* ── Demos: the gesture the pointer shows on each step ──────────────── */
 
-/** Find a step's gesture on its drawn chart; null until the chart has drawn. */
-export type Demo = (root: HTMLElement) => Gesture | null;
+/**
+ * Find a step's gesture on its drawn chart, given the rows it draws; null until
+ * the chart has drawn. A gesture starts from whatever answer the chart holds,
+ * so it goes the usual way when there is room and turns round when there is not.
+ */
+export type Demo = (root: HTMLElement, rows: { cause: string; share: number }[]) => Gesture | null;
+
+/** How far a gesture goes along its usual direction: `want` if there is that
+ * much room ahead, `-want` if there is room behind, else as far as the roomier
+ * side allows. It stops `keep` short of either end. */
+const reach = (want: number, ahead: number, behind: number, keep = 4) => {
+  if (ahead - keep >= want) return want;
+  if (behind - keep >= want) return -want;
+  return ahead >= behind ? Math.max(0, ahead - keep) : -Math.max(0, behind - keep);
+};
 
 const barOf = (root: HTMLElement, i: number) =>
   findTarget(root, (n) => n.type === 'rect' && n.bandAxis === 'x' && n.editable && n.index === i);
 
-/** Raise bar `i` by `dy` pixels. */
+/** Raise bar `i` by `dy` pixels, or lower it if it is near the top. The scale's
+ * top, 100, sits at y = 0. */
 const raiseBar = (i: number, dy: number): Demo => (root) => {
   const target = barOf(root, i);
   if (!target) return null;
-  const x = target.node.x + target.node.width / 2, y = target.node.y;
-  return { target, path: [[x, y], [x, y - dy]] };
+  const { x: left, y, width, height } = target.node;
+  const x = left + width / 2, d = reach(dy, y, height);
+  return { target, path: [[x, y], [x, y - d]] };
 };
 
-/** Slide stack edge `k` right by `dx` pixels. */
+/** Slide stack edge `k` right by `dx` pixels, or left if the segment after it
+ * is nearly gone. If neither segment beside it has room, it slides the edge
+ * that has the most. */
 const slideEdge = (k: number, dx: number): Demo => (root) => {
-  const target = findTarget(root, (n) => n.edge && n.stack && n.index === k);
+  const edges = findTargets(root, (n) => n.edge && n.stack);
+  const seg = (i: number) => findTarget(root, (n) => n.type === 'rect' && n.stack && n.index === i)?.node.width ?? 0;
+  const room = (e: (typeof edges)[number]) => {
+    const ahead = seg(e.node.hiIndex), behind = seg(e.node.loIndex);
+    return { ahead, behind, d: reach(dx, ahead, behind) };
+  };
+  let target = edges.find((e) => e.node.index === k);
   if (!target) return null;
+  if (Math.abs(room(target).d) < dx) target = edges.reduce((a, b) => (Math.abs(room(b).d) > Math.abs(room(a).d) ? b : a));
   const { cx, cy } = target.node;
-  return { target, path: [[cx, cy], [cx + dx, cy]] };
+  return { target, path: [[cx, cy], [cx + room(target).d, cy]] };
 };
 
-/** Paint three more rows of row `i`'s squares. */
-const paintWaffle = (i: number): Demo => (root) => {
+/** Paint three more rows of column `i`'s squares, or clear three if the column
+ * is nearly full. Each row holds `multiple` squares, one point each. */
+const paintWaffle = (i: number, multiple: number): Demo => (root, rows) => {
   const cells = findTargets(root, (n) => n.type === 'rect' && n.editable && n.index === i);
-  if (!cells.length) return null;
+  if (!cells.length || !rows[i]) return null;
   // Rows of squares, bottom first; the right-hand square of a row sets a whole row.
-  const rows = [...new Set(cells.map((c) => Math.round(c.node.y)))].sort((a, b) => b - a);
-  const filled = (n: SceneNode) => n.fill && n.fill !== cells[cells.length - 1].node.fill;
-  const top = rows.findIndex((ry) => !cells.some((c) => Math.round(c.node.y) === ry && filled(c.node))) - 1;
+  const ys = [...new Set(cells.map((c) => Math.round(c.node.y)))].sort((a, b) => b - a);
+  const filled = Math.round(rows[i].share / multiple);
   const at = (r: number): Pt => {
-    const row = cells.filter((c) => Math.round(c.node.y) === rows[Math.max(0, Math.min(rows.length - 1, r))]);
+    const row = cells.filter((c) => Math.round(c.node.y) === ys[Math.max(0, Math.min(ys.length - 1, r))]);
     const right = row.reduce((a, b) => (b.node.x > a.node.x ? b : a));
     return [right.node.x + right.node.width / 2, right.node.y + right.node.height / 2];
   };
-  const from = Math.max(0, top);
-  return { target: cells[0], path: [at(from), at(from + 3)] };
+  // Start on the top painted row; keep at least one row painted.
+  const from = Math.max(0, filled - 1);
+  return { target: cells[0], path: [at(from), at(from + reach(3, ys.length - 1 - from, from, 0))] };
 };
 
-/** Raise house `i` by `dy` pixels from its wall top. */
+/** Raise house `i` by `dy` pixels from its wall top, or lower it if it is near
+ * full height. The walls span frame x ±0.55, and their top runs over `TOP` as
+ * the share goes from 0 to 100, from a floor at frame y -0.95. */
 const raiseHouse = (i: number, dy: number): Demo => (root) => {
   const target = findTarget(root, (n) => n.type === 'rect' && n.editable && n.cursor === 'ns-resize' && n.index === i);
   if (!target) return null;
-  const x = target.node.x + target.node.width / 2, y = target.node.y + 3;
-  return { target, path: [[x, y], [x, y - dy]] };
+  const { x: left, y: top, width, height } = target.node;
+  const unit = width / 1.1, low = (TOP[0] + 0.95) * unit, high = (TOP[1] + 0.95) * unit;
+  const x = left + width / 2, y = top + 3, d = reach(dy, high - height, height - low);
+  return { target, path: [[x, y], [x, y - d]] };
 };
 
 /* ── The steps ───────────────────────────────────────────────────────── */
@@ -330,7 +359,7 @@ export const STEPS: Step[] = [
   ],`) + LISTEN,
     build: () => ({ constrained: true, spec: { ...FRAME, marks: [P.waffleY({ multiple: 5,
       channels: { x: { field: 'cause' }, count: { field: 'share', edit: Ed.waffle.fill() }, fill: { field: 'cause' } } })] } }),
-    demo: paintWaffle(1),
+    demo: paintWaffle(1, 5),
   },
   {
     id: 'composite',

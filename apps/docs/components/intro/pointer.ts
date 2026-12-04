@@ -31,12 +31,13 @@ export function findTargets(root: HTMLElement, test: (node: SceneNode) => boolea
   return out;
 }
 
-/** Inner pixels (the node's own space) to a point in `host`'s box. */
-function toHost(target: Target, host: HTMLElement, [x, y]: Pt): Pt {
-  const parent = target.el.parentNode as SVGGraphicsElement | null;
-  const ctm = parent?.getScreenCTM?.();
+/** Inner pixels (the node's own space) to a point in `host`'s box, through the
+ * screen matrix of `space`, the group the node is drawn in. Null when `space`
+ * is no longer drawn. */
+function toHost(space: SVGGraphicsElement | null, host: HTMLElement, [x, y]: Pt): Pt | null {
+  const ctm = space?.isConnected ? space.getScreenCTM?.() : null;
+  if (!ctm) return null;
   const box = host.getBoundingClientRect();
-  if (!ctm) return [0, 0];
   const p = new DOMPoint(x, y).matrixTransform(ctm);
   return [p.x - box.left, p.y - box.top];
 }
@@ -64,6 +65,10 @@ export class FakePointer {
   readonly el: HTMLDivElement;
   private held: Gesture | null = null;
   private last: Pt = [0, 0];
+  /** The group the held node is drawn in. A drag can redraw the node itself as
+   * a new element, for one that grows from nothing, so the pointer keeps the
+   * group it found at the press. */
+  private space: SVGGraphicsElement | null = null;
   constructor(private host: HTMLElement) {
     this.el = document.createElement('div');
     this.el.className = 'walk-pointer';
@@ -83,8 +88,10 @@ export class FakePointer {
    */
   scrub(chart: Chart, gesture: Gesture, u: number) {
     const at = along(gesture.path, u);
+    const live = gesture.target.el.parentNode as SVGGraphicsElement | null;
     if (u > 0 && !this.held) {
       this.held = gesture;
+      this.space = live;
       const [x, y] = gesture.path[0];
       chart.emit({ type: 'dragstart', node: gesture.target.node, x, y });
       this.press(true);
@@ -94,7 +101,8 @@ export class FakePointer {
       this.last = at;
     }
     if (u <= 0) this.release(chart);
-    this.place(toHost(gesture.target, this.host, at));
+    const p = toHost(gesture.target.el.isConnected ? live : this.space, this.host, at);
+    if (p) this.place(p);
     this.show(true);
   }
 
@@ -103,6 +111,7 @@ export class FakePointer {
     if (!this.held) return;
     chart.emit({ type: 'dragend', node: this.held.target.node, x: this.last[0], y: this.last[1] });
     this.held = null;
+    this.space = null;
     this.press(false);
   }
   get holding() { return this.held !== null; }
