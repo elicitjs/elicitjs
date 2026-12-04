@@ -3793,6 +3793,62 @@ async function main() {
                 JSON.stringify(keyAfter.map((/** @type {any} */ d) => d.id)));
         });
 
+        await section('Text: typing over a label', async () => {
+            // The editor stands in for the label: same place, same font and colour,
+            // the label hidden beneath it. It used to open a fixed-size form field
+            // about half a line above the text, with the label still showing through.
+            console.log('\nText editing (/marks/text)');
+            await open('/marks/text', '#editing .chart svg text.mark');
+            const chart = page.locator('#editing .chart').nth(2); // "Type to edit content"
+            await chart.scrollIntoViewIfNeeded();
+            await page.waitForTimeout(200);
+            const labels = () => chart.evaluate((el) =>
+                el.querySelector('div').__chart.getData().map((d) => d.label));
+            const before = await labels();
+            const label = chart.locator('svg text.mark').first();
+            await label.dblclick();
+            await page.waitForTimeout(200);
+            const place = async () => chart.evaluate((el) => {
+                const text = el.querySelector('svg text.mark');
+                const field = el.querySelector('foreignObject.text-editor input');
+                if (!field) return null;
+                const a = text.getBoundingClientRect();
+                const b = field.getBoundingClientRect();
+                return {
+                    hidden: getComputedStyle(text).visibility === 'hidden',
+                    dx: Math.abs((a.x + a.width / 2) - (b.x + b.width / 2)),
+                    dy: Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)),
+                    width: b.width,
+                    color: [getComputedStyle(text).fill, getComputedStyle(field).color],
+                };
+            });
+            const opened = await place();
+            check('text: double-clicking a label opens its editor', !!opened);
+            check('text: the label hides while its editor is open', !!opened && opened.hidden);
+            check('text: the editor sits on the label, not above it',
+                !!opened && opened.dx < 3 && opened.dy < 3, JSON.stringify(opened));
+            check('text: the editor types in the label\'s colour',
+                !!opened && opened.color[0] === opened.color[1], opened && opened.color.join(' vs '));
+            await page.keyboard.type('a much longer label than before');
+            const grown = await place();
+            check('text: the editor grows with what is typed',
+                !!grown && !!opened && grown.width > opened.width + 40,
+                `${opened && opened.width} -> ${grown && grown.width}`);
+            await page.keyboard.press('Escape');
+            await page.waitForTimeout(150);
+            check('text: Esc closes the editor and shows the label again',
+                !(await chart.locator('foreignObject.text-editor').count()) &&
+                (await label.evaluate((t) => getComputedStyle(t).visibility)) !== 'hidden');
+            check('text: Esc writes nothing', JSON.stringify(await labels()) === JSON.stringify(before));
+            await label.dblclick();
+            await page.waitForTimeout(200);
+            await page.keyboard.type('renamed');
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(200);
+            check('text: Enter commits the typed text', (await labels())[0] === 'renamed',
+                JSON.stringify(await labels()));
+        });
+
         await section('Sticker: a box sized by its text, typed into', async () => {
             // Every check here is invisible to typecheck and check:warnings — the page
             // renders either way. The drag one in particular: with `editText` on the
@@ -3876,9 +3932,30 @@ async function main() {
             await page.waitForTimeout(250);
             check('sticker: double-clicking the body opens the editor',
                 !!(await page.$('#editing .chart svg foreignObject.text-editor')));
-            const editorTag = await page.$eval('#editing .chart svg foreignObject.text-editor *',
+            const editorTag = await page.$eval(
+                '#editing .chart svg foreignObject.text-editor :is(input, textarea)',
                 (n) => n.tagName.toLowerCase()).catch(() => 'none');
             check('sticker: multiline gives a textarea', editorTag === 'textarea', editorTag);
+            // The editor stands in for the label: the label hides, and the typed text
+            // sits where the label was drawn, in its font.
+            const stCover = await page.$eval('#editing .chart svg', (svg) => {
+                const label = svg.querySelector('text.mark');
+                const field = svg.querySelector('foreignObject.text-editor textarea');
+                const a = label.getBoundingClientRect();
+                const b = field.getBoundingClientRect();
+                return {
+                    hidden: getComputedStyle(label).visibility === 'hidden',
+                    dy: Math.abs((a.y + a.height / 2) - (b.y + b.height / 2)),
+                    size: [getComputedStyle(label).fontSize, getComputedStyle(field).fontSize],
+                    top: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === field,
+                };
+            });
+            check('sticker: the label hides while its editor is open', stCover.hidden);
+            check('sticker: the typed text sits where the label was drawn',
+                stCover.dy < 3, `off by ${stCover.dy.toFixed(1)}px`);
+            check('sticker: the editor types in the label\'s font size',
+                stCover.size[0] === stCover.size[1], stCover.size.join(' vs '));
+            check('sticker: nothing in the chart covers the editor', stCover.top);
             const editorW = await page.$eval('#editing .chart svg foreignObject.text-editor',
                 (n) => +n.getAttribute('width')).catch(() => -1);
             check('sticker: the editor is sized to the box, not the 140px default',

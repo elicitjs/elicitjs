@@ -23,6 +23,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `authoring.claimPick` → `authoring.acceptPick(options, type, accepted, why?, bound?)`.
 
 **Fixed**
+- The inline text editor (`editText()`) opens on the text it replaces, in that text's font, colour and alignment, and hides it while you type. It used to open about half a line above a label, as a white form field with the label showing through. On a sticker it keeps the note's colour and wraps as the note does. On bare text it grows as you type. A legend rename is typed over the category's label instead of on its chip. A raised plane no longer covers the editor, and pressing or scrolling inside it no longer reaches the chart.
 - An arrow key on a stacked bar's second or later boundary wrote wrong values (`[30, 20, 10]` → `[30, 0, 30]`).
 - `edit.line.draw({ pick: "sweep" })` appended a row with no series value.
 - Nearest picks now measure a pie slice's distance.

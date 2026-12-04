@@ -98,4 +98,5 @@ Decide by the data model, not the look. A new mark when the data model changes; 
 - `editText` declares `inline: true`; the engine flags nodes of a feature carrying it as `node.editText`, and renderers route dblclick by that flag. Never let a mark decide (`hasEditText`) or branch on `e.type === 'editText'`.
 - Put `editText` on the shape you grab (a sticker's rect), not its label — a text node's hit disc sits dead centre and would eat the drag.
 - The editor opens with the column's value: the tagging pass stamps `node.editValue`; `node.text` wins where both exist. Single-line opens selected; multiline places the caret.
-- A typable node with no box (a path) must state `editBox`.
+- A typable node with no box (a path) must state `editBox`. A box whose text sits at one side states `editBox.textAnchor` (a legend chip's rename is typed over its label).
+- The editor stands in for the text it replaces: the node itself if it is text, else the inert text of the same row in the same glyph (`node.glyph`) or mark. It takes that text's font, colour and place, hides it while open, and grows as you type.

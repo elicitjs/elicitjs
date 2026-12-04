@@ -463,6 +463,8 @@ export function createRender(chart, deps) {
                 : null;
             nodes.forEach((/** @type {any} */ node) => {
                 node.featureId = feature.id;
+                // A composite's parts share it: the inline editor finds a box's label by it.
+                if (feature.glyph) node.glyph = feature.glyph;
                 // Each node row paints as one unit, a container beneath what it holds (see paintOrder).
                 if (tree && typeof node.index === 'number') {
                     node.stack = tree.paintRank(node.index);

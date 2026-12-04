@@ -2117,13 +2117,18 @@ export interface FeatureNode {
   // Where the inline editor should sit, in the node's own pixel space. A plain
   // data descriptor (the node.frame / node.stack / node.sector family), so a
   // sticker's editor fills its box instead of the renderer's 140px default.
-  editBox?: { x: number; y: number; width: number; height: number };
+  // `textAnchor` aligns the typed text in it (default 'middle'); an anchored box
+  // hugs its text, as a label beside a legend chip does.
+  editBox?: { x: number; y: number; width: number; height: number; textAnchor?: 'start' | 'middle' | 'end' };
   // The editor takes a <textarea> and Enter inserts a newline rather than
   // committing. A declared capability — never inferred from editBox's height.
   multiline?: boolean;
   data?: Datum;
   index?: number;
   featureId?: string;
+  // The composite this node's mark is a part of (`Mark.glyph`), stamped by the
+  // engine. The inline editor finds a box's label by it.
+  glyph?: string;
   // Set by the engine when the node's feature has a direct-pick edit, so the
   // renderer shows an interactive cursor on it.
   editable?: boolean;

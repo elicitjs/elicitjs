@@ -630,6 +630,15 @@ function buildSwatches(nodes, o) {
                 chip.editText = true;
                 // Seeds the editor, since the chip paints no text of its own.
                 chip.editValue = String(value);
+                // The rename is typed over the label beside the chip, not on the chip.
+                const h = Math.round(fontSize * 1.35) + 4;
+                chip.editBox = {
+                    x: sx + swatchSize + 1,
+                    y: sy + swatchSize * 0.75 - fontSize * 0.32 - h / 2,
+                    width: o.labelW + 6,
+                    height: h,
+                    textAnchor: 'start',
+                };
             }
         }
         nodes.push(chip);
