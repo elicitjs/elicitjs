@@ -13,6 +13,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `pick: "nearest"` (and `probe`) works on every edit that acts on part of a mark: `edit.stack.cut`, `edge` and `merge`, `edit.waffle.fill`. A proximity pick hands the edit the same node a press would. On a row with several nodes, it takes the one the edit `grabs`: a stack's boundary handle rather than its segment.
 - The arrow keys work for a drag edit with a `nearest` or `sweep` pick, and on a pie's boundaries.
 - `authoring.acceptPick`, `acceptGesture`, `PICKS`, `STEP_GESTURES`, `grabsNode` and `nodeForRow`.
+- `effects.motion` fades each change of state in and out: the highlight, the outline, the `others` mute, `neighbours`, a hover from a linked chart, and ports showing on hover. It is on by default where a highlight changes other rows (a state with `others` or `neighbours`, or a linked hover); `true` fades every state and `false` none. It takes `motion.duration`.
+- `ui.attach(chart, parts, { motion })` fades the layer's icons, handles and menus. `true` takes 150 ms; `{ duration }` sets it.
 
 **Changed**
 - `edit.axis.zoom()` → `edit.view.zoom({ channels: ["x"] })` and `edit.axis.pan()` → `edit.view.pan({ channels: ["x"] })` (`["y"]` for the y axis), declared under `view: { edits: [...] }` instead of on an axis. Their `field` option is removed: they write every field on the axis.
@@ -21,6 +23,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `Edit.grabs` also decides which nodes an edit fires on, not only where its cursor shows. The stack, `scale.categories`, `network.rewire` and area/trend handle checks moved from `when` into `grabs`, so `when` is only the author's.
 - A probe keeps the row its press took until the release.
 - `authoring.claimPick` → `authoring.acceptPick(options, type, accepted, why?, bound?)`.
+- `neighbours: true` on a node also lights the nodes at the other ends of its links, not only the links. In a hierarchy, every node it lights brings its contents, so a container lit across a link lights what is nested inside it.
+- A mute (`others`), `neighbours` and a linked hover now fade in and out by default. `effects: { motion: false }` switches them at once as before.
 
 **Fixed**
 - The inline text editor (`editText()`) opens on the text it replaces, in that text's font, colour and alignment, and hides it while you type. It used to open about half a line above a label, as a white form field with the label showing through. On a sticker it keeps the note's colour and wraps as the note does. On bare text it grows as you type. A legend rename is typed over the category's label instead of on its chip. A raised plane no longer covers the editor, and pressing or scrolling inside it no longer reaches the chart.

@@ -13,6 +13,7 @@ import hoveredThenSelected from './_examples/hovered-then-selected.example.txt';
 import switchingAStateOff from './_examples/switching-a-state-off.example.txt';
 import muteTheRest from './_examples/mute-the-rest.example.txt';
 import hoverAFactor from './_examples/hover-a-factor.example.txt';
+import fadeInAndOut from './_examples/fade-in-and-out.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -20,9 +21,36 @@ export default function Layout({ children }) {
 
 # Interaction effects
 
-<Lead>An **effect** is transient feedback for the state of an interaction: `hovered`, `selected`, `target`, `grabbed`. Set them in `effects: { ... }` on the `Elicit` spec. Effects style a mark on top of its paint, so a data-driven `fill` or `stroke` comes back when the state ends. To draw the rules a gesture obeys, such as a clamp's bounds or a pick's reach, see [Guides](/guides).</Lead>
+<Lead>An **effect** is how a mark looks while something happens to its row: the pointer is over it, it is selected, a drag holds it. Set effects in `effects: { ... }` on the `Elicit` spec. They paint over the mark and never change the data, so a data-driven `fill` comes back when the state ends. To draw the rules a gesture obeys, such as a clamp's bounds, see [Guides](/guides).</Lead>
 
 <ApiReference entries={api} />
+
+<Section id="model" title="How highlighting works">
+
+Every effect answers four questions. Each has its own option.
+
+| Question | Option | Default |
+| --- | --- | --- |
+| Which rows are in a state? | the state: `hovered`, `selected`, `target`, `grabbed` | set by the pointer and the selection |
+| How does a row in the state look? | the state's own options: restyle props and `outline` | an outline |
+| How do the other rows look meanwhile? | `others`, the mute | unchanged |
+| Which rows count as in the state? | `neighbours`, and `hovered.link` across charts | the row itself, in this chart |
+
+A state's own options are its **highlight**. `others` is its **mute**: it restyles every row in no state, for as long as the state holds a row. A row in any state is never muted.
+
+By default, hover lights only the editable mark under the pointer. Set `others` or `neighbours` on `hovered`, or link hover across charts, and hover lights the whole row: every mark that draws it, view-only marks too.
+
+`motion` sits beside the states and fades every change in and out. It is on by default wherever a highlight changes other rows: a mute, `neighbours`, or a linked hover. See [Fade in and out](#motion).
+
+```js
+effects: {
+  hovered: { neighbours: true, others: { opacity: 0.2 } },  // light the row and what it links to, fade the rest
+  selected: { outline: { width: 4 } },
+  motion: true,                                              // fade every state, plain hover too
+}
+```
+
+</Section>
 
 <Section id="states" title="The states">
 
@@ -58,9 +86,9 @@ Point at a draggable bar and it responds before you press.
 
 </Section>
 
-<Section id="mechanisms" title="The two mechanisms">
+<Section id="mechanisms" title="The highlight: restyle and outline">
 
-Each state paints in one of two ways, and can use both at once.
+A state's highlight paints in one of two ways, and can use both at once.
 
 **Element props** restyle the mark itself: `filter`, `opacity`, `fill`, `stroke`,
 `strokeWidth`, `cursor`. They override the mark's own paint while the state holds,
@@ -148,14 +176,14 @@ Setting `others` on `hovered` makes hover apply to the row: every mark that draw
 
 <Section id="neighbours" title="Neighbours in a network">
 
-`neighbours: true` extends a state's highlight to the rows linked to it. Hover a node and its links light up; hover a link and its two nodes do. In a [hierarchy](/marks/hierarchy), a node also lights everything nested inside it.
+`neighbours: true` extends a state's highlight to the rows linked to it. Hover a node and its links light up, with the nodes at their other ends. Hover a link and its two nodes light up. In a [hierarchy](/marks/hierarchy), every node it lights brings everything nested inside it, so a container lit across a link lights its contents too.
 
 `neighbours` applies to network and hierarchy datasets, where a `ref` column links one row to another. On a dataset with a single table it does nothing and logs a warning.
 
 <Example
   code={hoverAFactor}
   title="What a factor touches"
-  blurb="neighbours lights the hovered factor's links. others fades every other factor and link."
+  blurb="neighbours lights the hovered factor's links and the factors they connect it to. others fades the rest."
   try={(
     <>
       <b>Hover</b> a factor, then a link.
@@ -168,6 +196,31 @@ Setting `others` on `hovered` makes hover apply to the row: every mark that draw
 <Section id="link" title="Hover across charts">
 
 `hovered` takes one more option, `link`. With `link: true` the chart's hover is the dataset's: the hovered row lights up in every chart on that dataset, and the other rows fade. It is on by default when two or more charts share a dataset. See [Linked hover](/dataset#hover).
+
+</Section>
+
+<Section id="motion" title="Fade in and out">
+
+`effects.motion` fades each change of state in and out instead of switching it at once. The highlight, the outline and the mute all ease, and a row leaving a state fades out.
+
+It is on by default wherever a highlight changes other rows too: a state with `others` or `neighbours`, or a hover linked across charts. A plain hover outline switches at once. `motion: true` fades every state, and `motion: false` switches every state at once.
+
+The fade takes the spec's `motion.duration`, 220 ms by default. `motion: false` on the spec turns it off with the rest of the chart's motion, as does reduced motion in the reader's system. Only the drawing fades; the data and the selection change at once.
+
+<Example
+  code={fadeInAndOut}
+  title="A linked hover that fades"
+  blurb="Two charts on one dataset. Hover a district in either: it lights in both, and the other rows fade to 0.2."
+  try={(
+    <>
+      <b>Move</b> across the bars, then across the dots.
+    </>
+  )}
+/>
+
+Set `effects: { motion: false }` on a chart to switch its states at once.
+
+To fade the [UI layer](/ui#motion) too, pass `{ motion: true }` to `ui.attach`.
 
 </Section>
 

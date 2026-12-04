@@ -7,6 +7,11 @@ const CSS = `
 .elicit-ui{position:absolute;inset:0;pointer-events:none;z-index:1;font-family:system-ui,sans-serif;font-size:var(--elicit-ui-font-size);line-height:1.3;color:var(--elicit-ui-ink)}
 .elicit-ui>*{position:absolute;left:0;top:0}
 .elicit-ui [hidden]{display:none!important}
+.elicit-ui[data-motion]>*{transition:opacity var(--elicit-ui-motion) ease-out,display var(--elicit-ui-motion) allow-discrete,overlay var(--elicit-ui-motion) allow-discrete}
+.elicit-ui[data-motion]>[hidden]{opacity:0}
+.elicit-ui[data-motion]>[hidden] *{pointer-events:none!important}
+@starting-style{.elicit-ui[data-motion]>*{opacity:0}}
+@media (prefers-reduced-motion:reduce){.elicit-ui[data-motion]>*{transition:none}}
 .elicit-ui-group{display:flex;gap:calc(var(--elicit-ui-gap)*.5);pointer-events:none}
 .elicit-ui-button{pointer-events:auto;box-sizing:border-box;width:var(--elicit-ui-size);height:var(--elicit-ui-size);padding:0;display:grid;place-items:center;flex:none;border:1px solid var(--elicit-ui-border);border-radius:50%;background:var(--elicit-ui-surface);color:var(--elicit-ui-ink);box-shadow:0 1px 3px var(--elicit-ui-shadow);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
 .elicit-ui-button:hover,.elicit-ui-button:focus-visible,.elicit-ui-button[data-active]{border-color:var(--elicit-ui-accent);color:var(--elicit-ui-accent);outline:none}

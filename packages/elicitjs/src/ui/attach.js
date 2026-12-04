@@ -2,6 +2,8 @@
 import { warn } from '../core/dev.js';
 import { ensureStyles, applyTokens } from './styles.js';
 import { createContext } from './context.js';
+import { warnUnknownUiOptions } from './guard.js';
+import { UI_OPTIONS } from '../vocabulary.js';
 
 /** @param {any} parts @returns {any[]} */
 const flatten = (parts) => (Array.isArray(parts) ? parts.flat(Infinity) : [parts]).filter(Boolean);
@@ -14,9 +16,13 @@ const flatten = (parts) => (Array.isArray(parts) ? parts.flat(Infinity) : [parts
  * and is torn down by `detach()` or by `chart.destroy()`.
  * @param {import('../types').Chart} chart
  * @param {import('../types').UiPart | import('../types').UiPart[] | any[]} parts
+ * @param {import('../types').UiAttachOptions} [options]
  * @returns {{ detach: () => void }}
  */
-export function attach(chart, parts) {
+export function attach(chart, parts, options = {}) {
+    warnUnknownUiOptions('attach', options, UI_OPTIONS.attach);
+    const { motion } = options;
+    const fade = fadeOf(motion);
     const list = flatten(parts);
     for (const part of list) {
         if (!part || typeof part.mount !== 'function') {
@@ -36,6 +42,12 @@ export function attach(chart, parts) {
     const doc = host.ownerDocument;
     const layer = doc.createElement('div');
     layer.className = 'elicit-ui';
+    // Fade in and out: the stylesheet transitions every element of a layer
+    // marked `data-motion`, over this duration.
+    if (fade) {
+        layer.setAttribute('data-motion', '');
+        layer.style.setProperty('--elicit-ui-motion', `${fade}ms`);
+    }
 
     /** @type {(() => void)[]} */
     let disposers = [];
@@ -74,6 +86,22 @@ export function attach(chart, parts) {
     const offDestroy = chart.on('destroy', detach);
     mount();
     return { detach };
+}
+
+/** How long the layer fades, in ms, or 0. */
+const DEFAULT_FADE = 150;
+
+/** @param {any} motion @returns {number} */
+function fadeOf(motion) {
+    if (motion == null || motion === false) return 0;
+    if (motion === true) return DEFAULT_FADE;
+    if (typeof motion === 'object') {
+        const d = motion.duration;
+        if (d === undefined) return DEFAULT_FADE;
+        if (typeof d === 'number' && d >= 0) return d;
+    }
+    warn('invalid-value', 'ui:attach:motion', 'ui.attach(chart, parts, { motion }): `motion` is true, false or `{ duration }` in milliseconds.');
+    return 0;
 }
 
 /**

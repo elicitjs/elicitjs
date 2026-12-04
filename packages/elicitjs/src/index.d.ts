@@ -77,6 +77,7 @@ import type {
   UiPart,
   UiContext,
   ContextMenuOptions,
+  UiAttachOptions,
   ActionsOptions,
   HandlesOptions,
   NetworkOptions,
@@ -498,7 +499,7 @@ export const guides: {
  */
 export const ui: {
   /** Lay parts over a chart. Torn down by `detach()` or by `chart.destroy()`. */
-  attach(chart: Chart, parts: UiPart | (UiPart | UiPart[])[]): { detach(): void };
+  attach(chart: Chart, parts: UiPart | (UiPart | UiPart[])[], options?: UiAttachOptions): { detach(): void };
   /** A part of your own. */
   custom(mount: (ctx: UiContext) => void | (() => void)): UiPart;
   /** A menu on right-click, over a mark or over empty space. */

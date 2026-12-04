@@ -48,7 +48,9 @@ export function hoverGroup(ctx, config) {
         if (target != null && active != null && config.same(target, active)) return;
         if (target == null && active == null) return;
         light(active, false);
-        clear();
+        // A fading layer keeps the old buttons until the next target, so they fade out.
+        if (target == null && ctx.layer.hasAttribute('data-motion')) offs.splice(0).forEach((off) => off());
+        else clear();
         active = target;
         if (target != null) {
             config.build(target, (el) => group.appendChild(el), (off) => offs.push(off));

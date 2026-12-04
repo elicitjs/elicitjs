@@ -186,3 +186,31 @@ describe('the part context', () => {
         expect(seen).toEqual([['menu', { x: 100, y: 50 }], ['leave', null]]);
     });
 });
+
+describe('ui.attach motion', () => {
+    it('marks the layer to fade, over 150 ms or the duration given', async () => {
+        const a = mount(flowSpec());
+        const b = mount(flowSpec());
+        const c = mount(flowSpec());
+        await tick();
+        ui.attach(a, [], { motion: true });
+        ui.attach(b, [], { motion: { duration: 300 } });
+        ui.attach(c, []);
+        const layer = (el) => el.dom().querySelector('.elicit-ui');
+        expect(layer(a).hasAttribute('data-motion')).toBe(true);
+        expect(layer(a).style.getPropertyValue('--elicit-ui-motion')).toBe('150ms');
+        expect(layer(b).style.getPropertyValue('--elicit-ui-motion')).toBe('300ms');
+        expect(layer(c).hasAttribute('data-motion')).toBe(false);
+    });
+
+    it('warns on an unknown option and a bad motion', async () => {
+        const el = mount(flowSpec());
+        await tick();
+        const seen = captureWarnings(setWarnings, () => {
+            ui.attach(el, [], { motoin: true });
+            ui.attach(el, [], { motion: 'slow' });
+        });
+        expect(seen.some((w) => w.includes('ui.attach: unknown option "motoin"'))).toBe(true);
+        expect(seen.some((w) => w.includes('`motion` is true, false or `{ duration }`'))).toBe(true);
+    });
+});

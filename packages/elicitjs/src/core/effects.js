@@ -22,6 +22,7 @@ import { warn } from './dev.js';
 // the mute: how rows in no state look while this state has a row. `neighbours`
 // extends the highlight to the row's linked rows (network / hierarchy data).
 // `hovered` also takes `link`: whether this chart's hover is the dataset's.
+// Beside the states, `motion` says whether they fade in and out.
 
 
 /** The element-effect properties, applied as CSS style props by the renderer. */
@@ -112,6 +113,13 @@ export function resolveEffects(user = {}, base = DEFAULT_EFFECTS) {
         if (s.others && s.others.outline) {
             warn('ignored-option', `effects:others:outline:${state}`, `effects.${state}.others.outline: "others" restyles the other rows (opacity, filter, fill, stroke, strokeWidth) and draws no outline; ignored.`, { path: `effects.${state}.others.outline` });
         }
+    }
+    // Whether the states fade in and out; unset, the engine decides (engine/render.js).
+    const motion = spec.motion !== undefined ? spec.motion : d.motion;
+    if (motion !== undefined && typeof motion !== 'boolean') {
+        warn('invalid-value', 'effects:motion', `effects.motion: expected true or false, got ${JSON.stringify(motion)}; using the default.`, { path: 'effects.motion' });
+    } else if (motion !== undefined) {
+        out.motion = motion;
     }
     const link = out.hovered.link;
     if (link != null && link !== true && link !== false && link !== 'receive') {

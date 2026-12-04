@@ -38,6 +38,18 @@ The layer has no JSON form. A chart built with `compile(json)` takes the same `u
 
 </Section>
 
+<Section id="motion" title="Fade in and out">
+
+Pass `{ motion: true }` to fade the parts in as they appear. Icons and handles fade out as they go, and menus fade in. `{ motion: { duration } }` sets the time in milliseconds (150 by default). With reduced motion turned on in the reader's system, they appear at once.
+
+```js
+ui.attach(chart, [ui.actions(), ui.handles()], { motion: true });
+```
+
+The chart's own feedback fades with `effects.motion`. See [Fade in and out](/effects#motion).
+
+</Section>
+
 <Section id="edits" title="What a part can change">
 
 A part writes in two ways, and which one depends on what changes.
