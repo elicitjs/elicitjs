@@ -3,7 +3,7 @@
 // joins are drawn but never counted. `move` on `length` follows the route.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings, compile } from '../src/index.js';
-import { routeOf, alongRoute, trackFraction } from '../src/plot/trackGeometry.js';
+import { routeOf, alongRoute, trackFraction, walkOfTrack, followWalk, lengthAtWalk } from '../src/plot/trackGeometry.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
@@ -62,6 +62,29 @@ describe('trackGeometry', () => {
     });
 });
 
+describe('a walk along the route', () => {
+    const route = routeOf(TWO_LANES);
+    const walk = walkOfTrack({ lanes: route.lanes.map((l) => l.pts), join: 'round' });
+
+    it('runs through the joins, which hold no length', () => {
+        expect(walk.total).toBeCloseTo(600);
+        // Longer than the lanes: the half circle between them.
+        expect(walk.w[walk.w.length - 1]).toBeGreaterThan(600 + 10);
+        const turn = followWalk(walk, { x: 306, y: 55 });
+        expect(lengthAtWalk(walk, turn)).toBeCloseTo(300);
+    });
+
+    it('follows the pointer from where it is, never leaving for another lane', () => {
+        let at = followWalk(walk, { x: 150, y: 50 });
+        expect(lengthAtWalk(walk, at)).toBeCloseTo(150);
+        // Straight down onto the other lane: it stays on this one.
+        expect(lengthAtWalk(walk, followWalk(walk, { x: 150, y: 60 }, at))).toBeCloseTo(150);
+        // Along the lane, round the turn and back along the next.
+        for (const p of [{ x: 300, y: 50 }, { x: 305, y: 53 }, { x: 305, y: 57 }, { x: 290, y: 60 }]) at = followWalk(walk, p, at);
+        expect(lengthAtWalk(walk, at)).toBeCloseTo(310);
+    });
+});
+
 describe('plot.track', () => {
     function chart(channels = {}, extra = {}) {
         const el = Elicit({
@@ -70,7 +93,7 @@ describe('plot.track', () => {
             data: [{ name: 'a', v: 150 }],
             marks: [plot.track({
                 path: TWO_LANES, join: 'round',
-                channels: { length: { field: 'v', edit: edit.move() }, strokeWidth: { value: 6 }, ...channels },
+                channels: { length: { field: 'v', edit: edit.move({ mode: 'absolute' }) }, strokeWidth: { value: 6 }, ...channels },
             })],
             ...extra,
         });
@@ -90,7 +113,7 @@ describe('plot.track', () => {
         expect(bar.track.total).toBeCloseTo(600);
     });
 
-    it('move drags the end of the bar along the route and round the turn', async () => {
+    it('an absolute move drags the end of the bar along the route and round the turn', async () => {
         const el = chart();
         await tick();
         const [, bar] = nodes(el);
@@ -110,6 +133,57 @@ describe('plot.track', () => {
         el.emit({ type: 'drag', node: bar, x: 100, y: 58 });
         el.emit({ type: 'dragend', node: bar, x: 100, y: 58 });
         expect(el.getData()[0].v).toBeCloseTo(100, 0);
+    });
+
+    it('move with no mode is relative: the point grabbed walks along the route, and the end moves as far', async () => {
+        const el = chart({ length: { field: 'v', edit: edit.move() } });
+        await tick();
+        const [, bar] = nodes(el);
+        // Grab the middle of the bar: the press writes nothing.
+        el.emit({ type: 'dragstart', node: bar, x: 50, y: 50 });
+        expect(el.getData()[0].v).toBe(150);
+        // 50px along: the end moves 50px, not to the pointer.
+        el.emit({ type: 'drag', node: bar, x: 100, y: 50 });
+        expect(el.getData()[0].v).toBeCloseTo(200, 0);
+        // Straight down onto the next lane: the grabbed point stays on its own.
+        el.emit({ type: 'drag', node: bar, x: 100, y: 60 });
+        expect(el.getData()[0].v).toBeCloseTo(200, 0);
+        // Along, round the turn and 50 back: 300 walked in all.
+        for (const [x, y] of [[250, 50], [300, 50], [305, 53], [305, 57], [250, 60]]) el.emit({ type: 'drag', node: bar, x, y });
+        el.emit({ type: 'dragend', node: bar, x: 250, y: 60 });
+        expect(el.getData()[0].v).toBeCloseTo(450, 0);
+    });
+
+    it('a grab inside the bar can still empty it and fill it, by pushing past the ends of the route', async () => {
+        const el = chart({ length: { field: 'v', edit: edit.move() } });
+        await tick();
+        const [, bar] = nodes(el);
+        // Grabbed 100 in from the start of a 150 bar: back to the start leaves 50.
+        el.emit({ type: 'dragstart', node: bar, x: 100, y: 50 });
+        el.emit({ type: 'drag', node: bar, x: 0, y: 50 });
+        expect(el.getData()[0].v).toBeCloseTo(50, 0);
+        // Pushing on past the start empties it.
+        el.emit({ type: 'drag', node: bar, x: -60, y: 50 });
+        el.emit({ type: 'dragend', node: bar, x: -60, y: 50 });
+        expect(el.getData()[0].v).toBe(0);
+        // Grabbed on the empty route ahead of the end: pushing past the far end fills it.
+        el.emit({ type: 'dragstart', node: bar, x: 200, y: 50 });
+        for (const [x, y] of [[300, 50], [305, 53], [305, 57], [250, 60], [100, 60], [0, 60], [-100, 60], [-250, 60]]) el.emit({ type: 'drag', node: bar, x, y });
+        el.emit({ type: 'dragend', node: bar, x: -250, y: 60 });
+        expect(el.getData()[0].v).toBe(600);
+    });
+
+    it('guide: { track: true } draws the whole route faintly beneath the bar', async () => {
+        const el = chart({ length: { field: 'v', edit: edit.move({ guide: { track: true } }) } });
+        await tick();
+        const route = [...el.dom().querySelectorAll('path')].map((p) => p.__data__).find((n) => n && n.guide && n.background);
+        expect(route).toBeTruthy();
+        // The whole route, round the turn, in the bar's ink.
+        expect(Math.max(...route.points.map((p) => p[0]))).toBeGreaterThan(300);
+        expect(route.points[route.points.length - 1]).toEqual([0, 60]);
+        expect(route.strokeWidth).toBe(6);
+        expect(route.opacity).toBeLessThan(0.5);
+        expect(route.pointerEvents).toBe('none');
     });
 
     it('slide still adds to the value', async () => {

@@ -119,6 +119,131 @@ export function pathOfLines(lines) {
     return lines.map((pts) => 'M' + pts.map(([x, y]) => `${f(x)},${f(y)}`).join('L')).join('');
 }
 
+/**
+ * A node's `track` back as a route.
+ * @param {{ lanes: [number, number][][] }} track
+ * @returns {{ lanes: Lane[], total: number }}
+ */
+export function routeOfTrack(track) {
+    const lanes = track.lanes.map((pts) => {
+        const cum = [0];
+        for (let k = 1; k < pts.length; k++) {
+            cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+        }
+        return { pts, cum, len: cum[cum.length - 1] };
+    });
+    return { lanes, total: lanes.reduce((sum, l) => sum + l.len, 0) };
+}
+
+/**
+ * The bar of a track drawn `reach` px along its route.
+ * @param {{ lanes: [number, number][][], join: 'round' | 'straight' | 'none' }} track
+ * @param {number} reach
+ * @returns {{ d: string, points: [number, number][] }}
+ */
+export function barOfTrack(track, reach) {
+    const route = routeOfTrack(track);
+    const lines = alongRoute(route, route.total > 0 ? reach / route.total : 0, track.join);
+    return { d: pathOfLines(lines), points: lines.flat() };
+}
+
+/**
+ * The route as one line to drag along: the lanes and the joins between them.
+ * Each point carries the readable length there (`s`); a join holds none, so its
+ * points keep the length where its lanes meet. With join 'none' the walk goes
+ * straight across the gap. `w` is the length walked to each point.
+ * @typedef {{ pts: [number, number][], s: number[], w: number[], total: number }} Walk
+ * @param {{ lanes: [number, number][][], join: 'round' | 'straight' | 'none' }} track
+ * @returns {Walk}
+ */
+export function walkOfTrack(track) {
+    const route = routeOfTrack(track);
+    const join = track.join === 'none' ? 'straight' : track.join;
+    /** @type {[number, number][]} */
+    const pts = [];
+    /** @type {number[]} */
+    const s = [];
+    let s0 = 0;
+    route.lanes.forEach((lane, k) => {
+        if (k > 0) for (const p of joinPoints(route.lanes[k - 1], lane, join)) { pts.push(p); s.push(s0); }
+        lane.pts.forEach((p, j) => { pts.push(p); s.push(s0 + lane.cum[j]); });
+        s0 += lane.len;
+    });
+    const w = [0];
+    for (let k = 1; k < pts.length; k++) w.push(w[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+    return { pts, s, w, total: route.total };
+}
+
+/**
+ * The point of a walk nearest the pointer, as a length walked. With `at` (where
+ * the drag is now) it is the nearest point reached by walking from there while
+ * the pointer gets closer, so it never leaves for another part of the route.
+ * During a drag the walk carries on past either end in a straight line, so a
+ * point grabbed inside the bar can still push its end to 0 or to the full route.
+ * @param {Walk} walk
+ * @param {{ x: number, y: number }} pointer
+ * @param {number | null} [at]
+ * @returns {number}
+ */
+export function followWalk(walk, pointer, at = null) {
+    const { pts, w } = walk;
+    const n = pts.length - 1;
+    if (n < 1) return 0;
+    const open = at != null && Number.isFinite(at);
+    /** @param {number} k */
+    const near = (k) => {
+        const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
+        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+        // Past the ends only on the first and last pieces, and only during a drag.
+        const lo = open && k === 0 ? -Infinity : 0, hi = open && k === n - 1 ? Infinity : 1;
+        const t = len2 > 0 ? Math.max(lo, Math.min(hi, ((pointer.x - ax) * dx + (pointer.y - ay) * dy) / len2)) : 0;
+        return { d: Math.hypot(pointer.x - (ax + dx * t), pointer.y - (ay + dy * t)), u: w[k] + t * (w[k + 1] - w[k]) };
+    };
+    if (!open) {
+        let best = near(0);
+        for (let k = 1; k < n; k++) { const c = near(k); if (c.d < best.d) best = c; }
+        return best.u;
+    }
+    let k0 = 0;
+    while (k0 < n - 1 && w[k0 + 1] < at) k0++;
+    let best = near(k0);
+    let prev = best.d;
+    for (let k = k0 + 1; k < n; k++) {
+        const c = near(k);
+        if (c.d > prev + 1e-9) break;
+        prev = c.d;
+        if (c.d < best.d) best = c;
+    }
+    prev = near(k0).d;
+    for (let k = k0 - 1; k >= 0; k--) {
+        const c = near(k);
+        if (c.d > prev + 1e-9) break;
+        prev = c.d;
+        if (c.d < best.d) best = c;
+    }
+    return best.u;
+}
+
+/**
+ * The readable length at a length walked. Past either end it runs on at one px
+ * a px, so it can fall below 0 or pass the total; the caller clamps the value.
+ * @param {Walk} walk @param {number} u
+ * @returns {number}
+ */
+export function lengthAtWalk(walk, u) {
+    const { s, w } = walk;
+    if (u <= 0) return (s[0] || 0) + u;
+    const end = w[w.length - 1];
+    if (u >= end) return (s[s.length - 1] || 0) + (u - end);
+    for (let k = 1; k < w.length; k++) {
+        if (u <= w[k]) {
+            const span = w[k] - w[k - 1];
+            return span > 0 ? s[k - 1] + ((u - w[k - 1]) / span) * (s[k] - s[k - 1]) : s[k];
+        }
+    }
+    return s[s.length - 1] || 0;
+}
+
 // Pieces the follow walk steps through, in px. Short, so the walk is local.
 const PIECE = 4;
 

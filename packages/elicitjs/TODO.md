@@ -222,3 +222,47 @@ CHANGELOG line.
 **Work if it changes:** the default in `rotate` (`src/edit/basic.js`), the docs
 examples that rely on turning every row, and the tests that call `rotate()`
 (`grep -l "rotate(" test/`).
+
+---
+
+## 9. Ease a value from A to B, on any mark
+
+**Idea (2026-12-05).** When a value changes, any mark could draw it travelling
+from the old value to the new one, instead of jumping. It matters most when no
+hand is on the chart: an agent or a widget sets a value (`ds.set`,
+`control().set()`, an MCP `update_chart`), and the reader should see what moved.
+
+**What exists.** `motion: true` eases a mark's NODES (`core/motion.js`,
+`engine/carry.js`): rects, circles, lines, text, placed shapes, and a track's bar
+by how far along its route it reaches (`node.reach`). But:
+- Data from outside is drawn at once (`snapAll` in `carry.apply`), which is the
+  case this idea is about.
+- A path drawn from many rows (a line, an area) and an unplaced path cannot ease.
+- On a track, easing during a drag felt jerky next to a relative `move`, which is
+  the track's default now. Easing pays off for a change made without a drag.
+
+**Open.**
+- Ease outside changes by default when `motion` is on, or behind an option?
+- Ease in data space (`easeRows`, as the hierarchy does) so lines and areas follow,
+  or keep it to nodes?
+- One undoable change should ease once, and a stream of agent writes should bend
+  the motion, not restart it (the damper already keeps its velocity).
+
+---
+
+## 10. A click that sets a value at the pointer
+
+**Idea (2026-12-05).** A press that puts the value where you click: on a track,
+press on the empty route and the end of the bar goes there. The user wants it as
+its own edit, not part of `move`: `move` on a track is relative now (one-to-one
+with the hand), and mixing a jump on press into it made it feel random.
+
+**Why it needs care.**
+- Name and placement: a new keyword or a `gesture: 'click'` form of an existing
+  edit? It should work beyond tracks (a bar's length, a slider, a ring), so it is
+  probably universal.
+- Living with `move` on the same channel: a press must decide between "set here"
+  (click) and "start a drag" without a stray write when a drag starts.
+- Picks: direct only, or also `nearest` (click near a mark)?
+- On a track, the absolute inversion already exists (`invertAlongTrack`), which a
+  click edit could reuse; elsewhere `invertChannel` does the same.

@@ -1420,8 +1420,8 @@ async function main() {
         });
 
         await section('Wrapped bars (/case-studies/du-bois)', async () => {
-            // A track draws each bar along its route, and move() on length drags the
-            // end of the bar along it. Chart pixels are svg pixels (margins are 0).
+            // A track draws each bar along its route, and move() on length walks the
+            // point grabbed along it; the end moves as far. Chart pixels are svg pixels (margins are 0).
             console.log('\nWrapped bars (/case-studies/du-bois)');
             await open('/case-studies/du-bois', '#courses .chart svg path');
             const wChart = (id) => page.locator(`#${id} .chart`).first();
@@ -1446,10 +1446,13 @@ async function main() {
             const wNormal = (await wData('courses'))[4].students;
             check('wrapped bars: dragging Normal round the turn carries it into the next lane', wNormal > 1085 && wNormal < 1120, `students ${wNormal}`);
             // Business (12) has almost no bar. A press further along its route
-            // (y 28, x 500) puts the end there: 310 / 400 * 900 = 698.
+            // (y 28, x 500) writes nothing; dragging 40px on adds 40 / 400 * 900 = 90.
             await wPath('courses', [[500, 28], [500, 28]]);
+            const wPress = (await wData('courses'))[0].students;
+            check('wrapped bars: a press on an empty part of a route writes nothing', wPress === 12, `students ${wPress}`);
+            await wPath('courses', [[500, 28], [540, 28]]);
             const wBusiness = (await wData('courses'))[0].students;
-            check('wrapped bars: a press on an empty part of a route moves the end there', wBusiness > 680 && wBusiness < 715, `students ${wBusiness}`);
+            check('wrapped bars: a drag from there moves the end as far as the pointer walks', wBusiness > 95 && wBusiness < 110, `students ${wBusiness}`);
             // B (1,750) ends on its second lane (y 87.6) at x 462. Drag it back to the
             // left end, round the turn and along the third lane (y 98.4) to x 200:
             // 3,000 + 130 / 470 * 1,500 = 3,415. B wraps a second time and the rows
@@ -1462,6 +1465,22 @@ async function main() {
             const wC1 = await wLabelY();
             check('wrapped bars: dragging B round the left turn wraps it again', wB > 3350 && wB < 3480, `B ${wB}`);
             check('wrapped bars: the rows after B move down', wC1 - wC0 > 5, `C label y ${wC0} -> ${wC1}`);
+        });
+
+        await section('Track route guide (/marks/track)', async () => {
+            // `guide: { track: true }` draws each ring's whole circle faintly, beneath the rings.
+            console.log('\nTrack route guide (/marks/track)');
+            await open('/marks/track', '#route .chart svg path');
+            const svg = page.locator('#route .chart svg').first();
+            const found = await svg.evaluate((s) => {
+                const paths = [...s.querySelectorAll('path')];
+                const faint = paths.filter((p) => Math.abs(parseFloat(getComputedStyle(p).opacity) - 0.15) < 0.01);
+                const bars = paths.filter((p) => p.getAttribute('stroke') === '#50AEB7' && parseFloat(getComputedStyle(p).opacity) > 0.9);
+                const before = faint.length && bars.length
+                    && !!(faint[0].compareDocumentPosition(bars[0]) & Node.DOCUMENT_POSITION_FOLLOWING);
+                return { faint: faint.length, bars: bars.length, before };
+            });
+            check('track route guide: one faint full circle per ring, beneath the rings', found.faint === 3 && found.before, JSON.stringify(found));
         });
 
         await section('Resize scales the whole glyph (/marks/face)', async () => {

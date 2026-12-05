@@ -28,7 +28,7 @@ export const api: ApiEntry[] = [
       {
         name: "mode",
         type: "'absolute'|'relative'",
-        default: "'absolute'",
+        default: "'absolute' ('relative' on a track's length)",
         desc: (
           <>
             <code className="inline">absolute</code> puts the mark&rsquo;s centre at the pointer.{" "}
@@ -36,6 +36,8 @@ export const api: ApiEntry[] = [
             point you grabbed stays under the pointer — use it on anything with area, such as a{" "}
             <code className="inline">rect</code> or a <a href="/marks/sticker">sticker</a>, where an
             absolute move snaps the mark as soon as you press it. Relative mode is direct-pick.
+            On a <a href="/marks/track">track</a>&rsquo;s <code className="inline">length</code> it is the
+            default: the point you grab walks along the route, and the end of the bar moves as far.
           </>
         ),
       },

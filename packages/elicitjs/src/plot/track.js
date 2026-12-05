@@ -113,7 +113,8 @@ export function track(options = {}) {
                 const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
                 const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
                 const grab = Math.max(HIT_WIDTH, +style.strokeWidth || 0);
-                const trackData = { lanes: route.lanes.map((l) => l.pts), total: route.total, slack: grab };
+                const trackData = { lanes: route.lanes.map((l) => l.pts), total: route.total, slack: grab, join };
+                const reach = (Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0) * route.total;
 
                 rows.push([
                     {
@@ -139,6 +140,8 @@ export function track(options = {}) {
                         fill: 'none',
                         cx, cy,
                         track: trackData,
+                        // How far along the route the bar is drawn, in px: what `motion` eases.
+                        reach,
                         data: d,
                         index: i,
                     },

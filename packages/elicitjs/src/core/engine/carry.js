@@ -10,6 +10,7 @@
 
 import { easeNodes, geometryOf } from '../motion.js';
 import { placeShape } from '../../plot/shapes.js';
+import { barOfTrack } from '../../plot/trackGeometry.js';
 import { resolveChannels } from '../../edit/route.js';
 import { axisOf } from '../encoding.js';
 import { isDiscrete, positionOnScale } from '../scales.js';
@@ -61,8 +62,14 @@ export function createNodeMotion(chart, deps) {
         return [Math.min(a, b), Math.max(a, b)];
     };
 
-    /** A `shape` moved: bake its path at the new centre. @param {any} node */
+    /** A `shape` moved: bake its path at the new centre. A track's bar: draw it as far as it reaches. @param {any} node */
     const redraw = (node) => {
+        if (node.track) {
+            const { d, points } = barOfTrack(node.track, node.reach);
+            node.d = d;
+            node.points = points;
+            return;
+        }
         const { unit, r, angle } = node.placed;
         const { d, points } = placeShape(unit, node.cx, node.cy, r, angle);
         node.d = d;
@@ -174,6 +181,7 @@ export function createNodeMotion(chart, deps) {
                 }
             }
             // What a pointer holds is never eased: the grabbed row, a proximity driver's row.
+            // A track's bar is the exception: it fills along its route to where the drag puts it.
             const session = ui.session && ui.session[feature.id];
             const active = session && session.activeIndex != null ? session.activeIndex : null;
             const inHand = grabbed && grabbed.table === feature.table ? grab.index : null;
@@ -189,7 +197,7 @@ export function createNodeMotion(chart, deps) {
                     return `${k}\u0000${n}`;
                 },
                 snap,
-                fixed: (node) => node.index != null && (node.index === inHand || node.index === active),
+                fixed: (node) => node.index != null && !node.track && (node.index === inHand || node.index === active),
                 shift: by ? (node) => (node.index === /** @type {any} */ (carry).index ? by : null) : undefined,
                 redraw,
             });

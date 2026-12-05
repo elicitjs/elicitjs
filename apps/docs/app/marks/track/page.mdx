@@ -24,15 +24,21 @@ The schema's domain spans the whole route: the domain's maximum draws all of it,
 
 `path` is in plot pixels. A function of the row, `(d, i, data) => string`, gives each row its own route. When `x`, `y` or `size` is bound, the path is in unit form and placed the way [`shape`](/marks/shape) places one: centred at `x`/`y`, fitted to a box of radius `size`, turned by `angle`. One path then draws a route for every row.
 
-`move()` puts the end of the bar at the point of the route nearest the pointer. You can press anywhere on the route, even where no bar is drawn, so a bar at zero can still be grabbed. During a drag the end follows the route from where it was, so it doesn't jump to a part of the route that only passes close by. `slide()` on `length` also works: it adds to the value as you drag along one axis.
+`move()` on `length` drags the bar along its route. The point you press walks along the route after the pointer, and the end of the bar moves as far. A press writes nothing, and the bar never jumps to a part of the route that only passes close by. To carry a bar onto its next lane, drag round the turn. To empty a bar or fill it, keep dragging past the end of the route. You can press anywhere on the route, even where no bar is drawn, so a bar at zero can still be grabbed.
+
+`move({ mode: "absolute" })` puts the end of the bar at the point of the route nearest the pointer instead, so a press moves the end there. During a drag the end follows the route from where it was. `slide()` on `length` also works: it adds to the value as you drag along one axis.
+
+`guide: { track: true }` on the edit draws the whole route faintly beneath the bar, in the bar's own ink, so a reader can see where the bar can go. It is off by default. `track: { color, width, opacity, dash }` restyles it.
+
+With `motion: true` on the mark, the bar fills along its route to a new value instead of jumping there. Only the drawing is eased: the data has the new value at once.
 
 <Example
   code={progressRings}
   title="Project progress"
-  blurb="One circular path, placed per row by x and size. move() on length writes done."
+  blurb="One circular path, placed per row by x and size. move() on length writes done, and its guide draws each full circle faintly."
   try={(
     <>
-      <b>Drag the end of a ring</b> round its circle · <b>press</b> anywhere on a grey circle to jump the ring there.
+      <b>Drag any part of a ring</b> round its circle · start on the faint circle past its end to grab a ring at zero.
     </>
   )}
 />
