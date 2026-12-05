@@ -6,7 +6,7 @@ import { visualForChannel, pointerForChannel, axisOf, screenAxisOf } from '../co
 import { rangeExtent } from '../core/scales.js';
 import { schemaDefaults } from '../core/schema.js';
 import { warn } from '../core/dev.js';
-import { trackFraction } from '../plot/trackGeometry.js';
+import { trackFraction, lengthAtWalk } from '../plot/trackGeometry.js';
 import { EDIT_UNIVERSAL_OPTIONS, EDIT_OPTIONS } from '../vocabulary.js';
 
 /**
@@ -673,6 +673,21 @@ export function invertAlongTrack(ch, node, datum, pointer) {
     const current = datum && datum[ch.field] != null ? ch.scale.encode(datum[ch.field]) : undefined;
     const f = trackFraction(track, pointer, typeof current === 'number' ? current : undefined, track.slack);
     return f === undefined ? undefined : ch.scale.invertValue(f);
+}
+
+/**
+ * A relative `move` on a track's `length`: the value at the grab, plus how far
+ * the grabbed point has walked along the route since (the `move` driver walks it).
+ * @param {import('../types').ResolvedChannel} ch
+ * @param {{ startValue: any, walk: import('../plot/trackGeometry.js').Walk, grabAt: number, at: number } | undefined} anchor
+ * @returns {any}
+ */
+export function walkedAlongTrack(ch, anchor) {
+    if (!ch || !ch.scale || !ch.scale.invertible || !anchor || !anchor.walk || !(anchor.walk.total > 0)) return undefined;
+    const from = anchor.startValue != null ? ch.scale.encode(anchor.startValue) : 0;
+    const walked = lengthAtWalk(anchor.walk, anchor.at) - lengthAtWalk(anchor.walk, anchor.grabAt);
+    const f = (typeof from === 'number' && Number.isFinite(from) ? from : 0) + walked / anchor.walk.total;
+    return ch.scale.invertValue(Math.max(0, Math.min(1, f)));
 }
 
 /**

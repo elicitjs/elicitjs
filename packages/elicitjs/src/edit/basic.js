@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, seriesKeyOf } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain } from '../core/schema.js';
@@ -47,29 +47,26 @@ const STEP = 'one gesture is one step, and a drag would run it on every tick';
 const PLACES = 'it places a new row at the pointer, so it names no row';
 const COMMIT = 'it writes the value a commit carries';
 
-const warnRelativeLength = () => warn(
-    'ignored-option', 'move:relative:length',
-    'move({ mode: "relative" }) on a track\'s `length` reads the pointer along the route, ' +
-    'which has no offset to keep; it moves the end of the bar to the pointer as the default mode does. ' +
-    'For a drag that adds to the value, use slide().', { at: 'mode' }
-);
-
 /**
  * move — inverts the pointer on each positional channel through its scale.
  *
  * Modes:
  *   - `absolute` (default): the pointer's position is the value. Takes pick
- *     `direct`, `nearest`, `sweep` or `probe`.
+ *     `direct`, `nearest`, `sweep` or `probe`. On a track's `length` the
+ *     default is relative instead.
  *   - `relative`: the value moves by the drag delta from the grab, so the grab
  *     offset is kept. For marks with area. The `move` driver anchors it at
- *     dragstart, so it is always direct-pick.
+ *     dragstart, so it is always direct-pick. On a track's `length`, the point
+ *     grabbed walks along the route after the pointer, and the end moves as far.
  * @param {import('../types').MoveOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function move(options = {}) {
     const relative = options.mode === 'relative';
     const type = /** @type {any} */ (options).type || 'move';
-    const { mode = 'absolute', ...rest } = relative
+    // Unstated, `mode` stays unset on the descriptor: absolute, except on a
+    // track's `length`, where the `move` driver walks the grab along the route.
+    const { mode, ...rest } = relative
         ? acceptPick(options, type, ['direct'], 'a relative move measures from where you grabbed the mark; use mode: "absolute" for another pick', true)
         : acceptPick(options, type, PICKS.paint, WRITES_ROW);
     return makeEdit({
@@ -83,13 +80,16 @@ export function move(options = {}) {
             const center = markCenter(resolveMarkNode(ctx));
             // Relative: re-encode the dragstart value, add the pointer's displacement
             // in pixels, and invert through the scale (so band axes still snap).
-            const lock = relative ? (/** @type {any} */ (ctx.session || {}).move) : null;
+            const lock = relative || mode == null ? (/** @type {any} */ (ctx.session || {}).move) : null;
             const anchor = lock && lock.anchors;
             for (const ch of ctx.channels) {
                 // A track's length reads the pointer along the route, not an axis.
                 if (ch.name === 'length') {
-                    if (relative) warnRelativeLength();
-                    const value = invertAlongTrack(ch, resolveMarkNode(ctx), ctx.datum, ctx.pointer);
+                    // Relative when stated, or when unstated and the driver walked the grab.
+                    const walked = anchor && anchor[ch.field] && anchor[ch.field].walk;
+                    const value = relative || (mode == null && walked)
+                        ? walkedAlongTrack(ch, anchor && anchor[ch.field])
+                        : invertAlongTrack(ch, resolveMarkNode(ctx), ctx.datum, ctx.pointer);
                     if (value !== undefined) next[ch.field] = value;
                     continue;
                 }

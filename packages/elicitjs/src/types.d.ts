@@ -705,7 +705,8 @@ export interface MoveOptions extends EditOptions {
   // from where you grabbed, preserving the grab offset, which is what a mark with
   // real AREA needs (pressing a sticker near its corner must not teleport its
   // centre to the pointer). Relative is direct-pick and uses the `move` driver's
-  // dragstart snapshot.
+  // dragstart snapshot. On a track's `length` the default is 'relative': the
+  // point grabbed walks along the route, and the end of the bar moves as far.
   mode?: 'absolute' | 'relative';
 }
 
@@ -1144,7 +1145,8 @@ export interface MarkOptions {
    * eased; along an edited channel whose scale has slots (band, point) it is drawn
    * at the pointer and eases into its slot on release. Only the drawing is eased,
    * never the data. Off when `ChartSpec.motion` is `false` or the reader asks for
-   * reduced motion. A mark that draws a path per row cannot be eased and warns.
+   * reduced motion. A track's bar fills along its route, even while it is
+   * dragged. Any other mark that draws a path per row cannot be eased and warns.
    */
   motion?: boolean;
   /**

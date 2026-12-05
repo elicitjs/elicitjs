@@ -236,7 +236,8 @@ export function easeRows(track, rows, columns, { keyOf, snap, fixed, slow }) {
 /**
  * The numbers that place each scene primitive. A path has no entry: its position
  * is baked into `d`. One that says how it was placed (`node.placed`, a `shape`)
- * eases by its centre and is redrawn there; any other path is drawn at once.
+ * eases by its centre and is redrawn there; a track's bar eases by how far along
+ * its route it reaches (`node.reach`); any other path is drawn at once.
  * @type {Record<string, string[]>}
  */
 export const NODE_GEOMETRY = {
@@ -257,6 +258,8 @@ const PLACED = ['cx', 'cy'];
  */
 export function geometryOf(node) {
     if (!node) return undefined;
+    // A track's bar eases by how far along its route it is drawn.
+    if (node.track) return Number.isFinite(node.reach) ? ['reach'] : [];
     return NODE_GEOMETRY[node.type] || (node.placed ? PLACED : undefined);
 }
 
@@ -278,6 +281,7 @@ const SATELLITES = ['editBox', 'effectShape'];
  *   redraw?: (node: any) => void }} options
  *   `shift`: draw this node that far from its goal (the pointer carries it).
  *   `redraw`: a moved node whose shape is baked from its position (`node.placed`)
+ *   or a track's bar drawn part-way along its route (`node.reach`)
  * @returns {Set<any>} the nodes drawn short of their goal this frame
  */
 export function easeNodes(track, nodes, { keyOf, snap, fixed, shift, redraw }) {
@@ -317,15 +321,16 @@ export function easeNodes(track, nodes, { keyOf, snap, fixed, shift, redraw }) {
     for (const [key, values] of drawn) {
         const node = nodeOf.get(key);
         const goal = /** @type {Record<string, number>} */ (goals.get(key));
-        let dx = 0, dy = 0;
+        let dx = 0, dy = 0, changed = false;
         for (const f of Object.keys(values)) {
             if (values[f] === goal[f]) continue;
+            changed = true;
             // The first position field on each axis says how far the node moved.
             if (FIELD_AXIS[f] === 'x' && !dx) dx = values[f] - goal[f];
             if (FIELD_AXIS[f] === 'y' && !dy) dy = values[f] - goal[f];
             node[f] = values[f];
         }
-        if ((dx || dy) && node.placed && redraw) redraw(node);
+        if (((dx || dy) && node.placed) || (changed && node.track)) { if (redraw) redraw(node); }
         if (dx || dy) {
             for (const name of SATELLITES) {
                 const part = node[name];

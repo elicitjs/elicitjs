@@ -464,3 +464,44 @@ describe('motion on a continuous drag', () => {
         el.destroy();
     });
 });
+
+describe('a track with motion', () => {
+    // Two lanes 40px apart, so a drag onto the second jumps the value.
+    const chart = () => {
+        const el = Elicit({
+            width: 400, height: 120, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: { v: { type: 'quantitative', domain: [0, 600] } },
+            data: [{ v: 150 }],
+            marks: [plot.track({
+                id: 'bars', motion: true, path: 'M0,50 L300,50 M300,90 L0,90', join: 'round',
+                channels: { length: { field: 'v', edit: edit.move({ mode: 'absolute' }) }, strokeWidth: { value: 6 } },
+            })],
+        });
+        document.body.appendChild(el.dom());
+        vi.advanceTimersByTime(1);
+        return el;
+    };
+    const bar = (el) => [...el.dom().querySelectorAll('path')].map((p) => p.__data__).find((n) => n && n.track && !n.hit);
+
+    it('fills the bar along its route to a value that jumped, even in the hand', () => {
+        setWarnings(false);
+        const el = chart();
+        const node = bar(el);
+        el.emit({ type: 'dragstart', node, x: 150, y: 50 });
+        el.emit({ type: 'drag', node, x: 150, y: 90 });
+        // The data is there at once; the drawing is on its way.
+        expect(el.getData()[0].v).toBeCloseTo(450, 0);
+        const reaches = [];
+        for (let k = 0; k < 6; k++) { frames(1); reaches.push(bar(el).reach); }
+        expect(reaches[0]).toBeGreaterThan(150);
+        expect(reaches[reaches.length - 1]).toBeLessThan(450);
+        for (let k = 1; k < reaches.length; k++) expect(reaches[k]).toBeGreaterThan(reaches[k - 1]);
+        // Drawn part-way: along the whole first lane and into the turn.
+        const mid = bar(el);
+        expect(Math.max(...mid.points.map((p) => p[0]))).toBeGreaterThan(299);
+        frames(60);
+        expect(bar(el).reach).toBeCloseTo(450, 1);
+        el.emit({ type: 'dragend', node, x: 150, y: 90 });
+        el.destroy();
+    });
+});

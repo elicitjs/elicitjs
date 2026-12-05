@@ -15,6 +15,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `authoring.acceptPick`, `acceptGesture`, `PICKS`, `STEP_GESTURES`, `grabsNode` and `nodeForRow`.
 - `effects.motion` fades each change of state in and out: the highlight, the outline, the `others` mute, `neighbours`, a hover from a linked chart, and ports showing on hover. It is on by default where a highlight changes other rows (a state with `others` or `neighbours`, or a linked hover); `true` fades every state and `false` none. It takes `motion.duration`.
 - `ui.attach(chart, parts, { motion })` fades the layer's icons, handles and menus. `true` takes 150 ms; `{ duration }` sets it.
+- `guide: { track: true }` on a `move()` on a track's `length` draws the whole route faintly beneath the bar, in the bar's own ink.
+- `motion: true` on `plot.track` fills the bar along its route to a new value. Before, it warned that a path can't be eased.
 
 **Changed**
 - `edit.axis.zoom()` → `edit.view.zoom({ channels: ["x"] })` and `edit.axis.pan()` → `edit.view.pan({ channels: ["x"] })` (`["y"]` for the y axis), declared under `view: { edits: [...] }` instead of on an axis. Their `field` option is removed: they write every field on the axis.
@@ -23,6 +25,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `Edit.grabs` also decides which nodes an edit fires on, not only where its cursor shows. The stack, `scale.categories`, `network.rewire` and area/trend handle checks moved from `when` into `grabs`, so `when` is only the author's.
 - A probe keeps the row its press took until the release.
 - `authoring.claimPick` → `authoring.acceptPick(options, type, accepted, why?, bound?)`.
+- `move()` on a track's `length` is relative by default: the point you grab walks along the route, and the end of the bar moves as far. A press writes nothing. `move({ mode: "absolute" })` keeps the old behaviour, where the end goes to the pointer.
 - `neighbours: true` on a node also lights the nodes at the other ends of its links, not only the links. In a hierarchy, every node it lights brings its contents, so a container lit across a link lights what is nested inside it.
 - A mute (`others`), `neighbours` and a linked hover now fade in and out by default. `effects: { motion: false }` switches them at once as before.
 

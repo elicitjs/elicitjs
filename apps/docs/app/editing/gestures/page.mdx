@@ -27,7 +27,7 @@ export default function Layout({ children }) {
 
 `move()` inverts the pointer on each positional channel it governs. On `x` and `y` together it is a 2D drag. On `y` alone it is a 1D bar drag.
 
-By default, the mark's centre snaps to the pointer. On marks with area, such as `rect` or `sticker`, pass `mode: "relative"`: the mark moves by the drag distance and keeps its grab offset.
+By default, the mark's centre snaps to the pointer. On marks with area, such as `rect` or `sticker`, pass `mode: "relative"`: the mark moves by the drag distance and keeps its grab offset. On a [track](/marks/track)'s `length`, relative is the default: the point you grab walks along the route.
 
 <Example
   code={moveAPoint}

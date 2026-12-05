@@ -71,7 +71,7 @@ paths:
 
 ## Pointer modes
 
-- `move` defaults to absolute (required for plane/nearest picks); `move({ mode: 'relative' })` for marks with area, anchored per field at dragstart by the `move` driver, forcing `pick: 'direct'`. Never make relative the default.
+- `move` defaults to absolute (required for plane/nearest picks); `move({ mode: 'relative' })` for marks with area, anchored per field at dragstart by the `move` driver, forcing `pick: 'direct'`. Never make relative the default, with one exception: an unstated `mode` stays unset on the descriptor, and the `move` driver claims such a move on `length`, where a track's grab walks along the route. `mode: 'absolute'` there opts out.
 - `slide` defaults to relative: the driver freezes `{ startPx, startValue }` per `${axis}:${field}` (`slideAnchorKey`). `extent` defaults to the frame's `frameExtent` inside a composite box.
 
 ## Cursors

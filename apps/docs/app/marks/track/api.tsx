@@ -49,7 +49,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Mark-level edits. <code className="inline">move()</code> on <code className="inline">length</code> drags the end of the bar along the route; <code className="inline">slide()</code> adds to it along one axis.
+            Mark-level edits. <code className="inline">move()</code> on <code className="inline">length</code> walks the bar along the route from where you grab it (<code className="inline">mode: &quot;absolute&quot;</code> puts the end at the pointer); <code className="inline">slide()</code> adds to it along one axis.
           </>
         ),
       },

@@ -18,19 +18,12 @@ const chart = Elicit({
   ],
   constraints: [snap({ step: 1 })],
   marks: [
-    // The full circle, faint, under each ring.
     track({
       path: ring,
       channels: {
         x: { field: "project" }, size: { value: 50 }, y: { value: 75 },
-        stroke: { value: "#dddddd" }, strokeWidth: { value: 12 },
-      },
-    }),
-    track({
-      path: ring,
-      channels: {
-        x: { field: "project" }, size: { value: 50 }, y: { value: 75 },
-        length: { field: "done", edit: move() },
+        // The guide draws the full circle, faint, under each ring.
+        length: { field: "done", edit: move({ guide: { track: true } }) },
         stroke: { value: "#50AEB7" }, strokeWidth: { value: 12 },
       },
     }),

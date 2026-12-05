@@ -7,6 +7,7 @@ import { driverFor } from './drivers/index.js';
 import { isBand, isDiscrete, rangeExtent } from '../core/scales.js';
 import { axisOf } from '../core/encoding.js';
 import { markCenter } from './shared.js';
+import { barOfTrack } from '../plot/trackGeometry.js';
 
 const DEFAULT_CONSTRAINT_COLOR = '#e4572e';
 
@@ -22,7 +23,8 @@ const DEFAULT_CONSTRAINT_COLOR = '#e4572e';
  * `bounds`   — constraint boundaries on the edit's value channel (clamp band and
  *              limits, snap stops, maintainSum cap).
  * `catchment`— the radius of a proximity pick. Only for drivers that `select`.
- * `track`    — where a handle can travel (from its `node.dm`).
+ * `track`    — where a handle can travel (from its `node.dm`), or a track's
+ *              whole route, drawn faintly beneath its bar.
  * @type {any}
  */
 const GUIDE_PARTS = {
@@ -36,6 +38,9 @@ const GUIDE_PARTS = {
     catchment: { dash: '2 4', width: 1, opacity: 0.45 },
     track: { dash: '3 3', width: 2, opacity: 0.35 },
 };
+
+/** How faint a track's route is drawn. */
+const ROUTE_OPACITY = 0.15;
 
 /** Which parts `guide: true` turns on. `track` is opt-in. */
 const GUIDE_TRUE_PARTS = ['bounds', 'catchment'];
@@ -205,7 +210,24 @@ function trackGuide(feature, edit, ctx, style) {
         strokeDasharray: style.dash, opacity: style.opacity,
         fill: 'none', guide: true, pointerEvents: 'none',
     };
+    // A track's route, unless the author restyles it: the bar's own ink, faint.
+    const raw = /** @type {any} */ (edit.guide && typeof edit.guide === 'object' ? edit.guide : {});
+    const own = raw.track && typeof raw.track === 'object' ? raw.track : {};
     for (const mark of marks) {
+        if (mark && mark.track && !mark.hit && (!claims || claims.includes('length'))) {
+            const { d, points } = barOfTrack(mark.track, mark.track.total);
+            nodes.push({
+                type: 'path', d, points,
+                stroke: own.color || raw.color || mark.stroke,
+                strokeWidth: own.width != null ? own.width : mark.strokeWidth,
+                strokeDasharray: own.dash || null,
+                opacity: own.opacity != null ? own.opacity : ROUTE_OPACITY,
+                fill: 'none', guide: true, pointerEvents: 'none',
+                // Beneath the bars, not over them.
+                background: true,
+            });
+            continue;
+        }
         const dm = mark && mark.dm;
         if (!dm) continue;
         // The cross-axis coordinate is the handle's current centre.

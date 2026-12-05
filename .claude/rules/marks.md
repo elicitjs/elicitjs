@@ -73,7 +73,10 @@ Decide by the data model, not the look. A new mark when the data model changes; 
 - `plot.track` draws a value as a length along a route (`plot/track.js`, geometry in `plot/trackGeometry.js`). The `length` channel's range is `[0, 1]` (`channelRange`): the fraction of the route's readable length. Rows share a scale only when their routes are the same length; that is the author's route, not a mark option.
 - Each `M` in `path` starts a lane. Only lanes count; `join` (`'round' | 'straight' | 'none'`) draws between them and holds no value. `path` is in pixels unless x, y or size is bound, then unit form placed by `placeShape`.
 - Each row emits a `hit` path over the whole route and the bar. All hit paths go beneath all bars, since routes can run under other rows. Both nodes stamp `node.track` (`{ lanes, total, slack }`, plain data).
-- `move` on `length` inverts through `node.track` (`invertAlongTrack` in `edit/shared.js`): the nearest point, followed from the row's current value so a drag doesn't jump to a lane that only passes close by. `slide` needs nothing (it interpolates the domain).
+- An absolute `move` on `length` inverts through `node.track` (`invertAlongTrack` in `edit/shared.js`): the nearest point, followed from the row's current value so a drag doesn't jump to a lane that only passes close by. `slide` needs nothing (it interpolates the domain).
+- `move()` on `length` is relative unless it says `mode: 'absolute'`: the `move` driver builds a walk of the route at dragstart (lanes and joins, `walkOfTrack`), and each tick walks the grabbed point locally after the pointer (`followWalk`), never jumping. During a drag the walk runs on past both ends in a straight line, so a grab offset never stops the bar short of 0 or full. The value moves by the readable length walked (`walkedAlongTrack`).
+- `guide: { track: true }` on the edit draws the whole route beneath the bar (`trackGuide` in `edit/guide.js`): the bar's ink and width at low opacity, a `background` node, unless the author restyles the part.
+- `motion: true` eases a track's bar by `node.reach` (px along the route); `carry.js` redraws `d` with `barOfTrack`. The one exception to "the grabbed row is never eased": a bar in the hand fills along its route.
 
 ## Glyphs (`composite`)
 

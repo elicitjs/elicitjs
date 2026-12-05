@@ -375,7 +375,7 @@ export const api: ApiEntry[] = [
         name: "track",
         type: "boolean | object",
         default: "off",
-        desc: "Where a handle can travel. Opt-in: extra ink on a chart that already shows the handle, and worth it when the range isn't obvious.",
+        desc: "Where a handle can travel, or a track's whole route, faint beneath its bar. Opt-in: extra ink on a chart that already shows the handle, and worth it when the range isn't obvious.",
       },
       {
         name: "color",
