@@ -1,5 +1,5 @@
 // @ts-check
-import { refTargetOf } from './schema.js';
+import { refTargetOf, isRefType } from './schema.js';
 import { nestingOf, treeOf } from './hierarchy.js';
 
 /**
@@ -19,7 +19,7 @@ function refsOf(spec) {
     const out = [];
     for (const [name, table] of Object.entries(spec.tables)) {
         for (const [field, fieldSpec] of Object.entries(table.fields)) {
-            if (!fieldSpec || fieldSpec.type !== 'ref') continue;
+            if (!fieldSpec || !isRefType(fieldSpec.type)) continue;
             const target = refTargetOf(spec, fieldSpec);
             if (target) out.push({ table: name, field, target });
         }

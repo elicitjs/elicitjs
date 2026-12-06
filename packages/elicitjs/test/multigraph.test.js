@@ -15,7 +15,7 @@ const schemaOf = (facts) => normalizeSchema({
             x: { type: 'quantitative', domain: [0, 400] },
             y: { type: 'quantitative', domain: [0, 300] },
         },
-        links: { role: 'links', ...facts, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+        links: { role: 'links', ...facts, fields: { source: { type: 'source' }, target: { type: 'target' } } },
     },
 });
 

@@ -115,7 +115,7 @@ function createChart(dataset, spec) {
     const effects = resolveEffects(effectsSpec, theme.effects);
     for (const state of Object.keys(effects)) {
         if (effects[state].neighbours && !hasNeighbours(dataset.schemaSpec)) {
-            warn('structure-mismatch', `effects:neighbours:${state}`, `effects.${state}.neighbours: this dataset links no rows (no "ref" column), so there are no neighbours to show. It applies to network and hierarchy datasets.`, { path: `effects.${state}.neighbours` });
+            warn('structure-mismatch', `effects:neighbours:${state}`, `effects.${state}.neighbours: this dataset links no rows (no "ref" column), so there are no neighbours to show. It applies to a network dataset.`, { path: `effects.${state}.neighbours` });
         }
     }
     // Looks restyle the finished drawing (core/looks.js).
@@ -209,8 +209,11 @@ function createChart(dataset, spec) {
     const nodesTableName = schemaSpec.byRole.nodes || null;
     desugarPorts(features, nodesTableName);
 
-    // `mark.contains` sugar under a hierarchy, plus guards for removed channel syntax (engine/features.js).
-    const hierarchyNodes = nestingOf(schemaSpec) ? nodesTableName : null;
+    // The node table the dataset's tree joins, or null. Whether this chart draws
+    // it as containers is the chart's to say (engine/nodes.js).
+    const tree = nestingOf(schemaSpec);
+    const hierarchyNodes = tree ? tree.nodes : null;
+    // `mark.contains` sugar, plus guards for removed channel syntax (engine/features.js).
     const markContains = desugarContains(features, hierarchyNodes);
     // A `fold` channel on the hierarchy's node mark, and its button (engine/features.js).
     const foldRule = desugarFold(features, hierarchyNodes);

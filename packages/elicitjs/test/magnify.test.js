@@ -109,7 +109,7 @@ describe('magnify on a board of notes', () => {
                             y: { type: 'quantitative', domain: [0, 100] },
                         },
                     },
-                    flows: { role: 'links', directed: true, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+                    flows: { role: 'links', directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
                 },
             },
             data: {

@@ -73,7 +73,7 @@ describe('one spec, several charts', () => {
         structure: 'network',
         tables: {
             nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] } },
-            links: { source: { type: 'ref' }, target: { type: 'ref' } },
+            links: { source: { type: 'source' }, target: { type: 'target' } },
         },
     };
 
@@ -100,8 +100,8 @@ describe('one spec, several charts', () => {
         mount({
             width: 400, height: 300, axes: false,
             schema: {
-                structure: 'hierarchy',
-                tables: { ...network.tables, nesting: { child: { type: 'ref' }, parent: { type: 'ref' } } },
+                structure: 'network',
+                tables: { ...network.tables, nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } } },
             },
             data: { nodes: [{ id: 'a', x: 1, y: 1 }], nesting: [] },
             marks: [mark],
@@ -166,7 +166,7 @@ describe('a constraint about a column or table that is not there', () => {
         structure: 'network',
         tables: {
             nodes: { id: { type: 'categorical', key: true } },
-            links: { source: { type: 'ref' }, target: { type: 'ref' }, weight: { type: 'quantitative', domain: [0, 10] } },
+            links: { source: { type: 'source' }, target: { type: 'target' }, weight: { type: 'quantitative', domain: [0, 10] } },
         },
     };
 
@@ -179,9 +179,9 @@ describe('a constraint about a column or table that is not there', () => {
 
     it('warns when `table` names no table or role', () => {
         const named = captureWarnings(() => Elicit.dataset({ schema: xy, constraints: [constraints.custom(() => undefined, { table: 'lnks' })] }));
-        expect(named.some((w) => w.includes('table "lnks"') && w.includes('names no table'))).toBe(true);
+        expect(named.some((w) => w.includes('table: "lnks"') && w.includes('names no table'))).toBe(true);
         const flat = captureWarnings(() => Elicit.dataset({ schema: xy, constraints: [constraints.contain({ maxDepth: 1 })] }));
-        expect(flat.some((w) => w.includes('contain()') && w.includes('table "nesting"'))).toBe(true);
+        expect(flat.some((w) => w.includes('contain') && w.includes('"tree" stands for the only tree table') && w.includes('declares no links table declared `tree`'))).toBe(true);
     });
 
     it('stays quiet on a valid spec', () => {
@@ -490,7 +490,7 @@ describe('every constraint takes `table`', () => {
         structure: 'network',
         tables: {
             nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 100] } },
-            links: { source: { type: 'ref' }, target: { type: 'ref' }, w: { type: 'quantitative', domain: [0, 10] } },
+            links: { source: { type: 'source' }, target: { type: 'target' }, w: { type: 'quantitative', domain: [0, 10] } },
         },
     };
 
@@ -515,7 +515,7 @@ describe('every constraint takes `table`', () => {
         });
         expect(w).toEqual([]);
         expect(constraints.count({ max: 3, table: 'links' }).table).toBe('links');
-        expect(constraints.contain().table).toBe('nesting');
+        expect(constraints.contain().table).toBe('tree');
     });
 });
 
@@ -524,7 +524,7 @@ describe("an edit's `table` takes a name or a role", () => {
         structure: 'network',
         tables: {
             claims: { role: 'nodes', fields: { id: { type: 'categorical', key: true } } },
-            supports: { role: 'links', fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+            supports: { role: 'links', fields: { source: { type: 'source' }, target: { type: 'target' } } },
         },
     });
     const { targetTableOf } = createTables({ tables: { claims: [], supports: [] }, contextRows: {} }, { spec: {}, schemaSpec });
@@ -605,10 +605,10 @@ describe('a temporal column holds Dates', () => {
 
 describe('contain checks the seed', () => {
     const schema = {
-        structure: 'hierarchy',
+        structure: 'network',
         tables: {
             nodes: { id: { type: 'categorical', key: true }, kind: { type: 'categorical', domain: ['lane', 'card'] } },
-            nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+            nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
         },
     };
     const nodes = [{ id: 'L', kind: 'lane' }, { id: 'C', kind: 'card' }, { id: 'D', kind: 'card' }, { id: 'E', kind: 'card' }];

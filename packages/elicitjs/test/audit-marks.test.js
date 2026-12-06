@@ -199,7 +199,7 @@ describe('link without a node key', () => {
             structure: 'network',
             tables: {
                 nodes: { id: { type: 'categorical' }, x: { type: 'quantitative' }, y: { type: 'quantitative' } },
-                links: { role: 'links', fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+                links: { role: 'links', fields: { source: { type: 'source' }, target: { type: 'target' } } },
             },
         });
         const links = [{ source: 'a', target: 'b' }];
@@ -274,7 +274,7 @@ describe('a tip over a curved link', () => {
                 structure: 'network',
                 tables: {
                     nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] } },
-                    links: { role: 'links', fields: { source: { type: 'ref' }, target: { type: 'ref' }, why: { type: 'categorical' } } },
+                    links: { role: 'links', fields: { source: { type: 'source' }, target: { type: 'target' }, why: { type: 'categorical' } } },
                 },
             },
             data: { nodes: [{ id: 'a', x: 100, y: 150 }, { id: 'b', x: 300, y: 150 }], links: [{ source: 'a', target: 'b', why: 'because' }] },

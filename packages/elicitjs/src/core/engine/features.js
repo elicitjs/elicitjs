@@ -6,6 +6,7 @@ import { foldButton } from '../../plot/foldButton.js';
 import { tip as tipGuide } from '../../guides/tip.js';
 import { warn, joinPath } from '../dev.js';
 import { markLabel } from '../guards.js';
+import { soleLinks, linksProblem } from '../schema.js';
 
 /**
  * Flattens the spec's marks, elements and implicit layers into one ordered
@@ -79,8 +80,9 @@ function viewFeature(view) {
 }
 
 /**
- * Resolve the table each feature draws: its `table` name, else the table
- * filling its `tableRole`, else the primary.
+ * Resolve the table each feature draws: its `table` name, else the only links
+ * table for a mark that draws links (`tableRole`), else the primary. A links
+ * mark with several tables to choose from draws none, and says so.
  *
  * @param {any[]} features
  * @param {import('../../types').SchemaSpec} schemaSpec
@@ -96,9 +98,21 @@ export function bindFeatureTables(features, schemaSpec) {
                 `Falling back to "${schemaSpec.primary}".`, { path: joinPath(feature.specPath, 'table') }
             );
         }
-        feature.table = (named != null && schemaSpec.tables[named])
-            ? named
-            : (schemaSpec.byRole[feature.tableRole] || schemaSpec.primary);
+        if (named != null && schemaSpec.tables[named]) return;
+        if (feature.tableRole !== 'links') {
+            feature.table = schemaSpec.byRole[feature.tableRole] || schemaSpec.primary;
+            return;
+        }
+        const found = soleLinks(schemaSpec);
+        if (!found.table && found.candidates.length) {
+            warn(
+                'unknown-table', `${markLabel(feature)}:table:links`,
+                `mark ${markLabel(feature)} names no table, and ${linksProblem('links', found.candidates)} ` +
+                'It draws nothing until then.', { path: joinPath(feature.specPath, 'table') }
+            );
+        }
+        // With no links table at all, the mark's own build says what it needs.
+        feature.table = found.table || (found.candidates.length ? null : schemaSpec.primary);
     });
 }
 
@@ -172,9 +186,9 @@ export function desugarFold(features, hierarchyNodes) {
         if (!hierarchyNodes || host.table !== hierarchyNodes) {
             warn(
                 'structure-mismatch', `${markLabel(host)}:fold:table`,
-                `mark ${markLabel(host)} has a \`fold\` channel, but it does not draw the nodes of a hierarchy, ` +
-                'so there is nothing inside its rows to fold away. Declare schema: { structure: "hierarchy", tables: { nodes, nesting } } ' +
-                'and put `fold` on the mark drawing the nodes.', { path: at }
+                `mark ${markLabel(host)} has a \`fold\` channel, but it does not draw the nodes of a tree, ` +
+                'so there is nothing below its rows to fold away. Declare a links table as a tree ' +
+                '(`nesting: true` or `tree: true`) and put `fold` on the mark drawing its nodes.', { path: at }
             );
             continue;
         }
@@ -289,9 +303,9 @@ export function desugarContains(features, hierarchyNodes) {
         if (!hierarchyNodes || f.table !== hierarchyNodes) {
             warn(
                 'structure-mismatch', `${markLabel(f)}:contains:table`,
-                `mark ${markLabel(f)} states \`contains\`, but it does not draw the nodes of a hierarchy, ` +
-                'so nothing can be nested in its rows. Declare schema: { structure: "hierarchy", tables: { nodes, nesting } } ' +
-                'and put `contains` on the mark drawing the nodes.', { path: joinPath(f.specPath, 'contains') }
+                `mark ${markLabel(f)} states \`contains\`, but it does not draw the nodes of a tree, ` +
+                'so nothing can be nested in its rows. Declare a links table as a tree ' +
+                '(`nesting: true` or `tree: true`) and put `contains` on the mark drawing its nodes.', { path: joinPath(f.specPath, 'contains') }
             );
             continue;
         }

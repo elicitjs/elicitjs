@@ -303,6 +303,8 @@ export function layoutIO(scales, hosts) {
  * @typedef {object} SettleOptions
  * @property {import('../types').SchemaSpec} spec
  * @property {string} table  the table being settled
+ * @property {boolean} [contained]  does the chart draw the tree over this table
+ *   as containers? False settles it as a flat table. Default true
  * @property {Record<string, import('../types').Datum[]>} tables
  * @property {any[]} hosts  the marks drawing `table` that declare `nodeBox`,
  *   in preference order; a row's host is the first that yields it a box
@@ -344,7 +346,7 @@ export function layoutIO(scales, hosts) {
  * @property {((i: number, rows: any[]) => any) | null} [spaceBox]  the box a row
  *   is pushed apart by, when it differs from the space it takes (a folded node).
  *   Null for the row's own extent
- * @property {{ layouts: import('../types').LayoutSpec[], edgesOf: ((tables: Record<string, any[]>, rows: any[]) => [number, number][]) | null } | null} [graph]
+ * @property {{ layouts: import('../types').LayoutSpec[], edgesOf: ((layout: import('../types').LayoutSpec, tables: Record<string, any[]>, rows: any[]) => [number, number][]) | null } | null} [graph]
  *   the network layouts and tidy passes on this table, and the links between its
  *   rows by index
  */
@@ -357,14 +359,15 @@ export function layoutIO(scales, hosts) {
  * @returns {import('../types').Datum[]}
  */
 export function settleLayout({
-    spec, table, tables, hosts, scales, width, height,
+    spec, table, contained = true, tables, hosts, scales, width, height,
     before = null, frozen = null, locked = null,
     containOf = null, arrangeOf = null, dodges = null, custom = null,
     spacing = false, emptied = null, since = null, anchors = null,
     extents = null, keepSize = null, yields = null, passing = false, holds = null, graph = null,
     spaceBox = null,
 }) {
-    const nesting = nestingOf(spec);
+    // A tree is settled as containers only in a chart that draws it that way.
+    const nesting = contained ? nestingOf(spec) : null;
     const isHierarchy = !!(nesting && nesting.nodes === table);
     const rows = tables ? tables[table] : null;
     if (!rows || !rows.length || !hosts || !hosts.length) return rows || [];
@@ -599,7 +602,7 @@ export function settleLayout({
             }
             const places = placeNetwork(l, {
                 boxes: work.map((_, i) => (takesPart(i) ? extentOf(i) : null)),
-                edges: graph.edgesOf ? graph.edgesOf(tables, work) : [],
+                edges: graph.edgesOf ? graph.edgesOf(l, tables, work) : [],
                 unplaced,
                 floating,
                 locked: lockedRows,

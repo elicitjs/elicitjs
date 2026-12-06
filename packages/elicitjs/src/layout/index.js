@@ -26,7 +26,7 @@ const DEFAULT_GAP = 8;
  */
 function contain(options = {}) {
     const type = 'hierarchy.contain';
-    const { where, padding, fit = false } = scopedOptions(type, options);
+    const { where, padding, fit = false, table } = scopedOptions(type, options);
     let resolvedFit = fit;
     if (!VALID_FIT.includes(/** @type {any} */ (fit))) {
         warn(
@@ -39,6 +39,8 @@ function contain(options = {}) {
         type,
         pass: 'contain',
         structure: 'hierarchy',
+        needs: 'tree',
+        table,
         options: { where: rowTest(type, where), padding, fit: resolvedFit },
     });
 }
@@ -47,22 +49,15 @@ function contain(options = {}) {
 export const hierarchy = { contain };
 
 /**
- * A scoped layout's options. It always works on its structure's nodes, so a
- * `table` is ignored.
+ * A scoped layout's options. Its `table` names the links table it works from,
+ * needed only when the schema declares several that fit.
  * @template {Record<string, any>} T
  * @param {string} type
  * @param {T} options
  * @returns {T}
  */
 function scopedOptions(type, options) {
-    const checked = layoutOptions(type, options);
-    if (checked && /** @type {any} */ (checked).table != null) {
-        warn(
-            'ignored-option', `layout:${type}:table`,
-            `layout.${type}({ table }): this layout works on the ${type.split('.')[0]}'s nodes table, so \`table\` is ignored.`, { at: 'table' }
-        );
-    }
-    return checked;
+    return layoutOptions(type, options);
 }
 
 /**
@@ -88,12 +83,14 @@ function oneOf(type, key, value, allowed) {
  */
 function layered(options = {}) {
     const type = 'network.layered';
-    const { direction, gap, rankGap, place, where } = scopedOptions(type, options);
+    const { direction, gap, rankGap, place, where, table } = scopedOptions(type, options);
     return makeLayout({
         type,
         pass: 'network',
         algorithm: 'layered',
         structure: 'network',
+        needs: 'links',
+        table,
         options: {
             direction: oneOf(type, 'direction', direction, DIRECTIONS),
             gap: pixels(type, 'gap', gap, 24),
@@ -112,12 +109,14 @@ function layered(options = {}) {
  */
 function tree(options = {}) {
     const type = 'network.tree';
-    const { direction, gap, rankGap, place, where } = scopedOptions(type, options);
+    const { direction, gap, rankGap, place, where, table } = scopedOptions(type, options);
     return makeLayout({
         type,
         pass: 'network',
         algorithm: 'tree',
         structure: 'network',
+        needs: 'tree',
+        table,
         options: {
             direction: oneOf(type, 'direction', direction, [...DIRECTIONS, 'radial']),
             gap: pixels(type, 'gap', gap, 12),
@@ -136,12 +135,14 @@ function tree(options = {}) {
  */
 function force(options = {}) {
     const type = 'network.force';
-    const { length, gap, place, where } = scopedOptions(type, options);
+    const { length, gap, place, where, table } = scopedOptions(type, options);
     return makeLayout({
         type,
         pass: 'network',
         algorithm: 'force',
         structure: 'network',
+        needs: 'links',
+        table,
         options: {
             length: pixels(type, 'length', length, 100) || 100,
             gap: pixels(type, 'gap', gap, 8),

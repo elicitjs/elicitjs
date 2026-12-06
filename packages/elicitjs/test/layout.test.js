@@ -7,7 +7,7 @@ import { Elicit, plot, edit, constraints, layout, setWarnings } from '../src/ind
 setWarnings(false);
 
 const hierarchySchema = {
-    structure: 'hierarchy',
+    structure: 'network',
     tables: {
         nodes: {
             id: { type: 'categorical', key: true },
@@ -17,7 +17,7 @@ const hierarchySchema = {
             w: { type: 'quantitative', domain: [0, 400], default: 100 },
             h: { type: 'quantitative', domain: [0, 300], default: 60 },
         },
-        nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+        nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
     },
 };
 
@@ -136,7 +136,7 @@ describe('multi-level Kanban composition (layout.row + layout.column + layout.co
 describe('mark.contains sugar on multiple marks', () => {
     it('lets one mark contain while a sibling mark over the same table cannot', () => {
         const schema = {
-            structure: 'hierarchy',
+            structure: 'network',
             tables: {
                 nodes: {
                     id: { type: 'categorical', key: true },
@@ -147,7 +147,7 @@ describe('mark.contains sugar on multiple marks', () => {
                     h: { type: 'quantitative', domain: [0, 300], default: 60 },
                     r: { type: 'quantitative', domain: [0, 50], default: 12 },
                 },
-                nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+                nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
             },
         };
         const el = Elicit({
@@ -275,7 +275,7 @@ describe('non-hierarchy structures (flat table and network)', () => {
                 structure: 'network',
                 tables: {
                     nodes: flatSchema,
-                    links: { source: { type: 'ref' }, target: { type: 'ref' } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
                 },
             },
             data: {

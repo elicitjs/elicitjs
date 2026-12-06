@@ -30,7 +30,7 @@ export const WARNINGS = {
     'out-of-domain': { means: 'A value outside its field\'s domain.', fix: 'Widen the domain.' },
     'seed-rows': { means: 'Seeded rows break a rule; kept.', fix: 'Fix the data or rule.' },
     'scale-mismatch': { means: 'A scale kind the feature cannot use.', fix: 'Declare the field\'s type.' },
-    'structure-mismatch': { means: 'Needs a network or hierarchy.', fix: 'Declare `schema.structure`.' },
+    'structure-mismatch': { means: 'Needs a links table, or one declared a tree.', fix: 'Declare the table in `schema.tables`.' },
     'degraded-drawing': { means: 'Draws, but not as asked.', fix: 'Change what the message names.' },
     'edit-never-fires': { means: 'An edit that can never write.', fix: 'Move it where it can act.' },
     'edit-conflict': { means: 'Two edits or marks compete.', fix: 'Keep one, or split with `when`.' },

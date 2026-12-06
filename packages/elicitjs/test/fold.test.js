@@ -13,10 +13,10 @@ const nest = (child, parent) => ({ child, parent });
 
 describe('foldOf', () => {
     const spec = normalizeSchema({
-        structure: 'hierarchy',
+        structure: 'network',
         tables: {
             nodes: { id: { type: 'categorical', key: true } },
-            nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+            nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
         },
     });
     const nodes = ['g', 'a', 'h', 'b', 'c'].map((id) => ({ id }));
@@ -61,7 +61,7 @@ describe('foldOf', () => {
 
 // pixel == data on x; y is flipped (domain 0..300 over 300px).
 const schema = {
-    structure: 'hierarchy',
+    structure: 'network',
     tables: {
         nodes: {
             id: { type: 'categorical', key: true },
@@ -71,8 +71,8 @@ const schema = {
             h: { type: 'quantitative', domain: [0, 300], default: 16 },
             folded: { type: 'boolean' },
         },
-        nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
-        links: { source: { type: 'ref' }, target: { type: 'ref' } },
+        nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+        links: { source: { type: 'source' }, target: { type: 'target' } },
     },
 };
 const box = (id, x, y, w = 40, h = 20) => ({ id, x, y, w, h, folded: false });
@@ -90,7 +90,7 @@ const boxes = (fold, edits = []) => plot.rect({
 const chartOf = (data, fold, { edits = [], layouts = [] } = {}) => {
     const el = Elicit({
         width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
-        schema, data, layout: layouts, marks: [boxes(fold, edits), plot.link({ id: 'links' })],
+        schema, data, layout: layouts, marks: [boxes(fold, edits), plot.link({ id: 'links', table: 'links' })],
     });
     document.body.appendChild(el.dom());
     return el;
@@ -277,7 +277,7 @@ describe('a chart that draws the nesting as links', () => {
             width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
             schema, data,
             marks: [
-                plot.link({ id: 'tree', table: 'nesting', channels: { source: { field: 'parent' }, target: { field: 'child' } } }),
+                plot.link({ id: 'tree', table: 'nesting' }),
                 plot.point({
                     id: 'dots', size: 8,
                     channels: {

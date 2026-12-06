@@ -1,8 +1,8 @@
 // @ts-check
 import { rawChannel } from '../../plot/mark.js';
-import { portRolesOf } from '../../plot/port.js';
+import { portRolesOf, portsDirected } from '../../plot/port.js';
 import { boxBounds } from '../../plot/linkRouter.js';
-import { isDirected, linksIn, linkEndsOf } from '../schema.js';
+import { linksIn, soleLinks, linksProblem } from '../schema.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
 import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.js';
 import { warn } from '../dev.js';
@@ -103,22 +103,39 @@ export function createNodes(chart, deps) {
     /** @type {((row: any, i: number, rows: any[]) => Record<string, string> | null) | null} */
     const nodePortsRule = portsFeature
         ? (row, i, rows) => portRolesOf(
-            rawChannel(portsFeature.channels, 'ports', row, false, i, rows), isDirected(schemaSpec)
+            rawChannel(portsFeature.channels, 'ports', row, false, i, rows), portsDirected(portsFeature, schemaSpec)
         )
         : null;
 
     // ── Bucket `spec.layout` descriptors by target table ────────────────────
     const defaultLayoutTable = hierarchyNodes || schemaSpec.primary;
     /**
-     * Where a scoped layout finds its nodes, or null when the dataset lacks what it
-     * needs. A network layout needs links: a network, or a hierarchy that declares a
-     * links table. A hierarchy layout needs a hierarchy.
-     * @param {string} structure
+     * The links table a scoped layout works from: the one its `table` names, else
+     * the only one that fits what it needs (`needs`: any links table, or a tree).
+     * Null, with a warning, when there is none or several.
+     * @param {import('../../types').LayoutSpec} l
+     * @returns {import('../../types').LinksSpec | null}
      */
-    const structureNodes = (structure) => {
-        const nodes = schemaSpec.byRole.nodes || null;
-        if (structure === 'network') return schemaSpec.byRole.links ? nodes : null;
-        return schemaSpec.structure === structure ? nodes : null;
+    const linksFor = (l) => {
+        const need = l.needs === 'tree' ? 'tree' : 'links';
+        const what = need === 'tree' ? 'works on a tree' : 'places nodes by their links';
+        if (l.table != null) {
+            const named = linksIn(schemaSpec, l.table);
+            if (named && (need !== 'tree' || named.tree)) return named;
+            warn(
+                'unknown-table', `layout:${l.type}:table:${l.table}`,
+                `layout.${l.type}({ table: "${l.table}" }) ${what}, but "${l.table}" is not a ` +
+                `${need === 'tree' ? 'links table declared `tree` (or `nesting`)' : 'links table'}. Ignoring it.`
+            );
+            return null;
+        }
+        const found = soleLinks(schemaSpec, need);
+        if (found.table) return linksIn(schemaSpec, found.table);
+        warn(
+            'structure-mismatch', `layout:${l.type}:structure`,
+            `layout.${l.type}() ${what}, but ${linksProblem(need, found.candidates)} Ignoring it.`
+        );
+        return null;
     };
     /** @type {Map<string, import('../../types').LayoutSpec[]>} */
     const layoutsByTable = new Map();
@@ -130,21 +147,11 @@ export function createNodes(chart, deps) {
     };
     for (const l of specLayout || []) {
         if (!l || typeof l !== 'object' || typeof l.type !== 'string') continue;
-        // A scoped layout (`layout.network.*`, `layout.hierarchy.*`) needs its structure.
-        if (l.structure) {
-            const nodes = structureNodes(l.structure);
-            if (!nodes) {
-                warn(
-                    'structure-mismatch', `layout:${l.type}:structure`,
-                    l.structure === 'network'
-                        ? `layout.${l.type}() places nodes by their links, but this dataset has no links table ` +
-                          `(a network, or a hierarchy that declares one). Ignoring it.`
-                        : `layout.${l.type}() needs a ${l.structure} (\`schema: { structure: "${l.structure}", tables: { … } }\`), ` +
-                          `but this dataset is a ${schemaSpec.structure}. Ignoring it.`
-                );
-                continue;
-            }
-            addLayout(nodes, l);
+        // A scoped layout (`layout.network.*`, `layout.hierarchy.*`) places the
+        // nodes its links table joins.
+        if (l.needs) {
+            const links = linksFor(l);
+            if (links) addLayout(links.nodes, { ...l, links: links.table });
             continue;
         }
         let target = defaultLayoutTable;
@@ -180,9 +187,10 @@ export function createNodes(chart, deps) {
         return !m.where || !!m.where(row, i, rows);
     };
 
-    // A `link` mark over the nesting table draws containment as links, a tree, so
-    // this chart keeps no default walls around a container's contents.
-    const nestingAsLinks = !!nesting && features.some((f) => f && f.type === 'link' && f.table === nesting.table);
+    // A chart draws containment only when it says so: `layout.hierarchy.contain()`
+    // or a mark's `contains`. A tree in the dataset alone puts nothing inside anything.
+    const contained = !!hierarchyNodes && (markContains.length > 0
+        || (layoutsByTable.get(hierarchyNodes) || []).some((l) => l.pass === 'contain'));
 
     /**
      * Which rows may hold others: `constraints.contain({ parent })` and `mark.contains`.
@@ -221,20 +229,17 @@ export function createNodes(chart, deps) {
         : null;
 
     /**
-     * The links of a network as pairs of node row indices, source first. The ends are
-     * the columns the link mark binds to `source` / `target`, else the links table's
-     * first two `ref` columns.
+     * The links a network layout follows, as pairs of node row indices, source first.
+     * @param {import('../../types').LayoutSpec} l
      * @param {Record<string, any[]>} tables
      * @param {any[]} nodeRows
      * @returns {[number, number][]}
      */
-    const linkEdges = (tables, nodeRows) => {
-        const links = linksIn(schemaSpec, schemaSpec.byRole.links);
+    const linkEdges = (l, tables, nodeRows) => {
+        const links = linksIn(schemaSpec, l.links);
         const key = links ? links.key : null;
-        if (!links || !key) return [];
-        const linkMark = features.find((f) => f && f.table === links.table && f.channels && (f.channels.source || f.channels.target));
-        const { source, target } = linkEndsOf(schemaSpec, links.table, linkMark ? linkMark.channels : null);
-        if (!source || !target) return [];
+        if (!links || !key || !links.source || !links.target) return [];
+        const { source, target } = links;
         /** @type {Map<any, number>} */
         const at = new Map();
         nodeRows.forEach((row, i) => { if (row && !at.has(row[key])) at.set(row[key], i); });
@@ -257,7 +262,9 @@ export function createNodes(chart, deps) {
     for (const table of tableSet) {
         const hosts = hostsFor(table);
         if (!hosts.length) continue;
-        const isHierarchy = table === hierarchyNodes;
+        // The table a tree joins, and whether this chart draws that tree as containers.
+        const isTree = table === hierarchyNodes;
+        const isHierarchy = isTree && contained;
         const list = layoutsByTable.get(table) || [];
 
         // A composite takes space as a whole: the union of every part's box over the
@@ -312,8 +319,8 @@ export function createNodes(chart, deps) {
                 warn(
                     'ignored-option', `layout:${l.type}:in:${table}`,
                     `layout.${l.type}({ in: ${typeof scope === 'function' ? 'fn' : '"containers"'} }) applies to table "${table}", ` +
-                    'which is not a hierarchy, so there are no containers and the layout does nothing. ' +
-                    'Leave `in` unset (or "all") to lay out every row.'
+                    'where this chart draws no containers, so the layout does nothing. ' +
+                    'Declare `layout.hierarchy.contain()` over a tree table, or leave `in` unset (or "all") to lay out every row.'
                 );
             }
         }
@@ -321,8 +328,7 @@ export function createNodes(chart, deps) {
         /**
          * Container geometry (`padding`, `fit`) for row `i` of a hierarchy: merges
          * matching `mark.contains` sugar first, then explicit `layout.hierarchy.contain(...)`
-         * rules (later wins). Returns default walls when a hierarchy container has
-         * no explicit `contain` geometry.
+         * rules (later wins). A container none of them names keeps the default walls.
          * @type {((row: any, i: number, rows: any[]) => { padding: import('../fit.js').Sides, fit: import('../fit.js').FitAxes } | null) | null}
          */
         const containOf = isHierarchy
@@ -344,10 +350,9 @@ export function createNodes(chart, deps) {
                     if (opt.padding !== undefined) padding = opt.padding;
                     if (opt.fit !== undefined) fit = opt.fit;
                 }
-                // A hierarchy container with no explicit geometry still keeps default
-                // walls (10px padding, unfitted) so children stay inside it, unless
-                // the chart draws the nesting as links: then nothing is inside anything.
-                if (!matched && (nestingAsLinks || (containsRule && !containsRule(row, i, rows)))) return null;
+                // A container with no geometry of its own keeps the default walls
+                // (10px padding, unfitted), unless it may hold nothing.
+                if (!matched && containsRule && !containsRule(row, i, rows)) return null;
                 return { padding: paddingOf(padding), fit: fitAxesOf(fit) };
             }
             : null;
@@ -395,12 +400,12 @@ export function createNodes(chart, deps) {
             : null;
 
         tableConfigs.set(table, {
-            hosts, extentRule, containOf, arrangeOf, dodgeRule, customLayouts, isHierarchy,
+            hosts, extentRule, containOf, arrangeOf, dodgeRule, customLayouts, isHierarchy, isTree,
             graph: graphLayouts.length
                 ? { layouts: graphLayouts, edgesOf: graphLayouts.some((l) => l.pass === 'network') ? linkEdges : null }
                 : null,
             // A network layout places nodes by their links, so a change to the links re-settles it.
-            follows: graphLayouts.some((l) => l.pass === 'network') && schemaSpec.byRole.links ? [schemaSpec.byRole.links] : [],
+            follows: [...new Set(graphLayouts.filter((l) => l.pass === 'network' && l.links).map((l) => /** @type {string} */ (l.links)))],
         });
     }
 
@@ -486,7 +491,7 @@ export function createNodes(chart, deps) {
         const was = (from && from[table]) || [];
         // A commit that opened a folded node: with `room: 'push'` it holds its
         // place and its neighbours make room; with 'overlap' it is spaced as folded.
-        const folds = cfg.isHierarchy && fold.on;
+        const folds = cfg.isTree && fold.on;
         const opened = folds && foldRule ? fold.openedBy(before, was) : null;
         const pushes = !!(opened && foldRule && foldRule.room === 'push');
         let anchors = dodge ? dodge.anchors : null;
@@ -507,6 +512,7 @@ export function createNodes(chart, deps) {
         return keepConstraints(table, was, settleLayout({
             spec: schemaSpec,
             table,
+            contained: cfg.isHierarchy,
             tables: from,
             hosts: cfg.hosts,
             // Settled at the declared size, so a size zoom never moves a row.

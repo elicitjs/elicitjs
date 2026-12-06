@@ -21,7 +21,7 @@ Each prints `[elicit] <code>: <message>` once. `onWarning(cb)` gets `{ code, mes
 | `out-of-domain` | A value outside its field's domain. | Widen the domain. |
 | `seed-rows` | Seeded rows break a rule; kept. | Fix the data or rule. |
 | `scale-mismatch` | A scale kind the feature cannot use. | Declare the field's type. |
-| `structure-mismatch` | Needs a network or hierarchy. | Declare `schema.structure`. |
+| `structure-mismatch` | Needs a links table, or one declared a tree. | Declare the table in `schema.tables`. |
 | `degraded-drawing` | Draws, but not as asked. | Change what the message names. |
 | `edit-never-fires` | An edit that can never write. | Move it where it can act. |
 | `edit-conflict` | Two edits or marks compete. | Keep one, or split with `when`. |

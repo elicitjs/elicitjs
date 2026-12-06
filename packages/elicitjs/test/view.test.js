@@ -34,7 +34,7 @@ const flowSpec = (extra = {}) => ({
                     y: { type: 'quantitative', domain: [0, 100] },
                 },
             },
-            flows: { role: 'links', fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+            flows: { role: 'links', fields: { source: { type: 'source' }, target: { type: 'target' } } },
         },
     },
     data: {

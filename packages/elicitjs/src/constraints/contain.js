@@ -19,16 +19,16 @@ import { nestingOf, treeOf } from '../core/hierarchy.js';
  * @returns {import('../types').Constraint}
  */
 export function contain(options = {}) {
-    const { parent, child, maxDepth, maxChildren, table = 'nesting' } = constraintOptions('contain', options);
+    const { parent, child, maxDepth, maxChildren, table = 'tree' } = constraintOptions('contain', options);
 
     /**
      * Every way these nesting rows break the rule: the nesting row and a key
      * naming the break, so a proposal can be judged on the breaks it adds.
-     * @param {any} schemaSpec @param {Record<string, any[]>} tables @param {any[]} nestRows
+     * @param {any} schemaSpec @param {Record<string, any[]>} tables @param {any[]} nestRows @param {string} [name] the tree table
      * @returns {{ row: number, key: string }[]}
      */
-    const problems = (schemaSpec, tables, nestRows) => {
-        const nesting = schemaSpec ? nestingOf(schemaSpec) : null;
+    const problems = (schemaSpec, tables, nestRows, name) => {
+        const nesting = schemaSpec ? nestingOf(schemaSpec, name) : null;
         if (!nesting || !nestRows || !nestRows.length) return [];
         const nodeRows = (tables && tables[nesting.nodes]) || [];
         const index = new Map();
@@ -37,7 +37,7 @@ export function contain(options = {}) {
             if (k !== undefined && k !== null && !index.has(k)) index.set(k, i);
         });
         const tree = typeof maxDepth === 'number'
-            ? treeOf(schemaSpec, { ...tables, [nesting.table]: nestRows })
+            ? treeOf(schemaSpec, { ...tables, [nesting.table]: nestRows }, nesting.table)
             : null;
 
         /** @type {{ row: number, key: string }[]} */
@@ -65,9 +65,9 @@ export function contain(options = {}) {
 
     return defineConstraint(
         (ctx) => {
-            const next = problems(ctx.schemaSpec, ctx.tables || {}, ctx.data);
+            const next = problems(ctx.schemaSpec, ctx.tables || {}, ctx.data, ctx.table);
             if (!next.length) return undefined;
-            const had = new Set(problems(ctx.schemaSpec, ctx.tables || {}, ctx.oldData).map((p) => p.key));
+            const had = new Set(problems(ctx.schemaSpec, ctx.tables || {}, ctx.oldData, ctx.table).map((p) => p.key));
             return next.some((p) => !had.has(p.key)) ? false : undefined;
         },
         {
@@ -75,7 +75,7 @@ export function contain(options = {}) {
             table,
             options: { parent, child, maxDepth, maxChildren },
             // The seed check (core/engine/tables.js): the rows that break the rule.
-            audit: (ctx) => [...new Set(problems(ctx.schemaSpec, ctx.tables || {}, ctx.data).map((p) => p.row))],
+            audit: (ctx) => [...new Set(problems(ctx.schemaSpec, ctx.tables || {}, ctx.data, ctx.table).map((p) => p.row))],
             // Which node rows may hold others: the engine reads it for drops and spacing.
             ...(typeof parent === 'function' ? { holds: parent } : {}),
         }

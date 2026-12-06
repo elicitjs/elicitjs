@@ -27,7 +27,7 @@ import { routingGrid, resolveEnds, facingSide, loopSides, sideNormal, fromBox as
 import { roleAllows } from './port.js';
 import { nodeChannelsOf, nodeBoxesOf } from './nodeBox.js';
 import { HIT_WIDTH } from './hitpath.js';
-import { isDirected, linksIn, linkEndsOf } from '../core/schema.js';
+import { isDirected, linksIn } from '../core/schema.js';
 import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
 
@@ -60,24 +60,22 @@ const LABEL_RADIUS = 3;
 const LABEL_OPACITY = 0.9;
 
 /**
- * Resolve the join from the schema and the channel map. Per build, since only the
- * engine knows the structure.
- * @param {Record<string, any>} channels
+ * Resolve the join from the schema: the links table this mark draws, its two
+ * ends and the nodes they name. Per build, since only the engine knows it.
  * @param {import('../types').MarkBuildContext | undefined} context
  * @param {string} table this mark's table name
  * @returns {any | null}
  */
-function resolveJoin(channels, context, table) {
+function resolveJoin(context, table) {
     if (!context || !context.schema) return null;
     const spec = context.schema;
     const links = linksIn(spec, table);
     if (!links || !spec.tables[links.nodes]) return null;
-    const ends = linkEndsOf(spec, table, channels);
     return {
         rows: (context.tables && context.tables[links.nodes]) || [],
         nodesName: links.nodes,
-        sourceField: ends.source,
-        targetField: ends.target,
+        sourceField: links.source,
+        targetField: links.target,
         // The node table's `key: true` field.
         keyField: links.key,
     };
@@ -266,7 +264,7 @@ export function link(options = {}) {
         allow: MARK_OPTIONS.link,
     });
     const {
-        channels = {}, edits, table,
+        channels: given = {}, edits, table,
         curve = 'line', curvature = 'auto', spread = AUTO_SPREAD,
         arrow = 'auto', arrowSize = 6, loopRadius = LOOP_RADIUS,
         inset = 0, sourceInset, targetInset, format: formatOpt,
@@ -278,6 +276,19 @@ export function link(options = {}) {
     } = opts;
 
     const format = resolveFormat(formatOpt);
+    const channels = { ...given };
+    // The schema names a link's ends; a channel here only carries an edit.
+    for (const end of ['source', 'target']) {
+        if (!channels[end] || channels[end].field == null) continue;
+        warn(
+            'ignored-channel', `link:${end}:field`,
+            `link(): the \`${end}\` channel names a field ("${channels[end].field}"), but the schema says which ` +
+            `column is each end of a link (type: "source" / "target", or "parent" / "child" in a tree). The field is ignored.`,
+            { at: `channels.${end}.field` }
+        );
+        const { field: _field, ...rest } = channels[end];
+        channels[end] = rest;
+    }
     // An end gets a handle when an edit writes its column (on the channel, or a
     // mark-level edit naming it, like `edit.network.rewire()`).
     /** @param {string} name */
@@ -312,13 +323,15 @@ export function link(options = {}) {
          * @returns {import('../types').FeatureNode[]}
          */
         build: (currentData, scales, width, height, context) => {
-            const join = resolveJoin(channels, context, context ? context.table : '');
+            // Several links tables and none named: the engine has said so.
+            if (context && context.schema && context.table == null) return [];
+            const join = resolveJoin(context, context ? context.table : '');
             if (!join) {
                 warn(
                     'structure-mismatch', 'link:structure',
-                    'link() needs a network dataset: declare schema: { structure: "network", ' +
-                    'tables: { nodes: {…}, links: {…} } }. Without a links table there is nothing ' +
-                    'for it to draw.'
+                    'link() draws a links table: declare schema: { structure: "network", ' +
+                    'tables: { nodes: {…}, links: { source: { type: "source" }, target: { type: "target" } } } }, ' +
+                    'and name the table with `table` when the mark is to draw another.'
                 );
                 return [];
             }
@@ -328,15 +341,6 @@ export function link(options = {}) {
                     'link() cannot find the column that identifies a node. Mark one in the node ' +
                     'table with `key: true` (e.g. id: { type: "categorical", key: true }). ' +
                     'No links are drawn until it can.'
-                );
-                return [];
-            }
-            if (!join.sourceField || !join.targetField) {
-                warn(
-                    'schema-incomplete', 'link:refs',
-                    'link() cannot find the link table\'s endpoint columns. Declare them as ' +
-                    'references — source: { type: "ref" }, target: { type: "ref" } — or name them ' +
-                    'with channels: { source: { field: … }, target: { field: … } }.'
                 );
                 return [];
             }

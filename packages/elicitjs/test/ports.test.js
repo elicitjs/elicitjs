@@ -36,8 +36,8 @@ const spec = normalizeSchema({
             role: 'links',
             directed: true,
             fields: {
-                source: { type: 'ref' },
-                target: { type: 'ref' },
+                source: { type: 'source' },
+                target: { type: 'target' },
                 fromSide: { type: 'categorical', domain: ['top', 'right', 'bottom', 'left'] },
                 toSide: { type: 'categorical', domain: ['top', 'right', 'bottom', 'left'] },
             },
@@ -190,7 +190,7 @@ describe('a ports channel', () => {
                         x: { type: 'quantitative', domain: [0, 400] },
                         y: { type: 'quantitative', domain: [0, 300] },
                     },
-                    links: { source: { type: 'ref' }, target: { type: 'ref' } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
                 },
             },
             scales: { x: { range: [0, 400] }, y: { range: [0, 300] } },
@@ -232,7 +232,7 @@ describe('ports on a glyph', () => {
                 valence: { type: 'quantitative', domain: [-1, 1] },
                 arousal: { type: 'quantitative', domain: [-1, 1] },
             },
-            links: { source: { type: 'ref' }, target: { type: 'ref' } },
+            links: { source: { type: 'source' }, target: { type: 'target' } },
         },
     };
     const nodes = [
@@ -283,7 +283,7 @@ describe('any mark that draws a shape is a node', () => {
                 y: { type: 'quantitative', domain: [0, 300] },
                 label: { type: 'categorical' },
             },
-            links: { source: { type: 'ref' }, target: { type: 'ref' } },
+            links: { source: { type: 'source' }, target: { type: 'target' } },
         },
     };
     const nodes = [

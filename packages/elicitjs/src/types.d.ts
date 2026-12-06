@@ -25,7 +25,10 @@ export type ScaleType =
 // which is why it lives here beside the other measures rather than in a join block.
 // It behaves as a category everywhere a scale is concerned — a key IS a category —
 // but its DOMAIN is derived from the column it points at, so the two can't drift.
-export type MeasureType = 'quantitative' | 'categorical' | 'ordinal' | 'boolean' | 'temporal' | 'ref';
+export type MeasureType =
+  | 'quantitative' | 'categorical' | 'ordinal' | 'boolean' | 'temporal' | 'ref'
+  // A `ref` that is also one end of a link (see TableSpec).
+  | 'source' | 'target' | 'parent' | 'child';
 
 // A scale's own configuration — everything about HOW a field is drawn that isn't
 // the data's business. The domain is deliberately absent: it belongs to the data,
@@ -119,28 +122,40 @@ export type Schema = Record<string, FieldSchema>;
 // a set of named tables, each filling a ROLE the structure defines.
 //
 //   'table'   (the default)  one table, role `data`
-//   'network'                roles `nodes` and `links`
-//   'hierarchy'              roles `nodes` and `nesting` (one row = "child is inside
-//                            parent", two `ref` columns), plus an optional `links`
+//   'network'                role `nodes`, and one or more tables in the role `links`
 //
-// The NAME is the data key; the ROLE is what the structure means by it. Marks and
-// edits resolve a table by ROLE, which is what lets an argument map call its tables
-// `claims` / `supports` with no `table:` written anywhere. See core/schema.js for
-// the role table (STRUCTURES) — adding a structure is a row there and nowhere else.
-export type Structure = 'table' | 'network' | 'hierarchy';
+// A table with no role is plain data, reached by name (`table: "teams"`).
+//
+// A LINKS table joins two rows of the nodes table. It names its two ends by column
+// type, never by column order or name: `source` and `target`, or, in a tree,
+// `parent` and `child` (the parent is the source). It states what it is as keys
+// beside its fields: `directed`, `multi`, `selfLoops`, and `tree` or `nesting` (two
+// names for one fact: one parent per child, no cycles). A hierarchy is a network
+// whose links table is a tree. A table is a links table when it says
+// `role: "links"`, is named `links`, states one of those facts, or has an end column.
+//
+// The NAME is the data key; the ROLE is what the structure means by it. A feature
+// that needs a links table (or a tree) and names none takes the only one that fits;
+// with several it must name one with `table`. See core/schema.js (STRUCTURES).
+export type Structure = 'table' | 'network';
 
-// A table in the author's LONG form. `role` is only needed when the table's NAME
-// differs from the role it fills; a bare `Schema` in its place is the short form.
+// A table in the author's LONG form. `role` is only needed when nothing else says
+// it; a bare `Schema` in its place is the short form.
 export interface TableSpec {
   role?: string;
   fields: Schema;
-  // Links only: does an ordered pair of this table's `ref` columns mean a
-  // DIRECTION? See TableSchema.directed — the flag is tri-state on purpose.
+  // Links only: does an ordered pair of this table's ends mean a DIRECTION? See
+  // TableSchema.directed — the flag is tri-state on purpose.
   directed?: boolean;
   // Links only: may one pair be joined by more than one link? See TableSchema.multi.
   multi?: boolean;
   // Links only: may a link join a node to itself? See TableSchema.selfLoops.
   selfLoops?: boolean;
+  // Links only: one parent per child and no cycles. Brings `directed: true`,
+  // `multi: false` and `selfLoops: false`; stating the opposite of one throws.
+  tree?: boolean;
+  // The same fact as `tree`, by its other name.
+  nesting?: boolean;
 }
 
 // `DatasetSpec.schema` as an author may write it. A bare field map is a single-table
@@ -213,11 +228,17 @@ export type LinkArrow = 'none' | 'target' | 'source' | 'both' | 'auto';
 export interface TableSchema {
   // The table's name — its key in `data`, in `getData()`, and in a mark's `table`.
   name: string;
-  role: string;
+  // 'data' | 'nodes' | 'links', or null for a table with no role.
+  role: string | null;
   fields: Schema;
   // The `key: true` field, or null. What a `ref` points at by default.
   key: string | null;
-  // Links only. Does an ordered pair of this table's `ref` columns mean a
+  // The link facts as the author stated them (`nesting` stays `nesting`), for
+  // `getSchema()`. The fields below hold them resolved, implied ones included.
+  stated?: Record<string, boolean>;
+  // Links only. One parent per child and no cycles (`tree` or `nesting`).
+  tree?: boolean;
+  // Links only. Does an ordered pair of this table's ends mean a
   // DIRECTION? TRI-STATE, and callers must keep all three apart:
   //   true       source→target is a direction — arrows by default, reciprocal
   //              pairs bow apart, `edit.network.reverse` is meaningful.
@@ -3929,8 +3950,12 @@ export interface LayoutSpec {
   pass: LayoutPass;
   options?: Record<string, any>;
   table?: string;
-  /** The structure a scoped layout needs. It works on that structure's nodes table. */
+  /** A scoped layout's namespace: `layout.network.*` or `layout.hierarchy.*`. */
   structure?: 'network' | 'hierarchy';
+  /** What a scoped layout works from: any links table, or one declared a tree. */
+  needs?: 'links' | 'tree';
+  /** The links table the engine resolved for it (its `table`, else the only one that fits). */
+  links?: string;
   /** A `slot` layout's arrangement (`core/arrange.js`): `'row' | 'column' | 'grid' | 'pack'`. */
   arrange?: string;
   /** A `network` layout's algorithm (`core/graph/`): `'layered' | 'tree' | 'force'`. */
@@ -3942,13 +3967,15 @@ export interface LayoutSpec {
  *  the rows are the roots, so `'containers'` and a predicate pick nothing and warn. */
 export type LayoutScope = 'all' | 'roots' | 'containers' | ((parent: Datum, i: number, data: Datum[]) => boolean);
 export interface LayoutUniversalOptions {
-  /** Target table by name or role (defaults to hierarchy `nodes` or primary table). */
+  /** The table whose rows it places, by name or role (default: the primary table). */
   table?: string;
   /** Which rows the layout acts on (default: every row). The others stay where they are. */
   where?: (d: Datum, i: number, data: Datum[]) => boolean;
 }
-/** `layout.hierarchy.contain`: works on the hierarchy's nodes table. */
+/** `layout.hierarchy.contain`: works on the nodes a tree table joins. */
 export interface ContainLayoutOptions {
+  /** The tree table it works from. Needed only when the schema declares several. */
+  table?: string;
   /** The containers that take this `padding` and `fit` (default: all). Which rows may
    *  hold others is `constraints.contain({ parent })` or a mark's `contains`, not this. */
   where?: (d: Datum, i: number, data: Datum[]) => boolean;
@@ -3998,8 +4025,10 @@ export interface TidyLayoutOptions extends LayoutUniversalOptions {
 /** Which rows a network layout positions: `'new'` only rows with no position yet
  *  (placed, locked and just-dropped rows stay), `'all'` every row on every commit. */
 export type LayoutPlace = 'new' | 'all';
-/** `layout.network.layered`: works on the nodes table of a dataset with links. */
+/** `layout.network.layered`: places the nodes a links table joins. */
 export interface LayeredLayoutOptions {
+  /** The links table it follows. Needed only when the schema declares several that fit. */
+  table?: string;
   /** Which way the links run (default `'down'`). */
   direction?: 'down' | 'right' | 'up' | 'left';
   /** Space in px between neighbours in a rank (default 24). */
@@ -4011,8 +4040,10 @@ export interface LayeredLayoutOptions {
   /** Which nodes the layout places (default: every node). The others stay where they are. */
   where?: (d: Datum, i: number, data: Datum[]) => boolean;
 }
-/** `layout.network.tree`: works on the nodes table of a dataset with links. */
+/** `layout.network.tree`: places the nodes a tree table joins. */
 export interface TreeLayoutOptions {
+  /** The tree table it follows. Needed only when the schema declares several that fit. */
+  table?: string;
   /** Which way the tree grows from its root, or `'radial'` for rings round it (default `'down'`). */
   direction?: 'down' | 'right' | 'up' | 'left' | 'radial';
   /** Space in px between neighbours at one depth (default 12). */
@@ -4024,8 +4055,10 @@ export interface TreeLayoutOptions {
   /** Which nodes the layout places (default: every node). The others stay where they are. */
   where?: (d: Datum, i: number, data: Datum[]) => boolean;
 }
-/** `layout.network.force`: works on the nodes table of a dataset with links. */
+/** `layout.network.force`: places the nodes a links table joins. */
 export interface ForceLayoutOptions {
+  /** The links table it follows. Needed only when the schema declares several that fit. */
+  table?: string;
   /** How far apart, in px, two linked nodes' centres sit (default 100). */
   length?: number;
   /** Space in px kept between boxes (default 8). */

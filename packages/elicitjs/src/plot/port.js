@@ -11,7 +11,7 @@
 
 import { rawChannel, resolveHandles } from './mark.js';
 import { anchorOn, LINK_SIDES } from './linkRouter.js';
-import { isDirected } from '../core/schema.js';
+import { isDirected, tableNamed } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 
 /**
@@ -93,6 +93,18 @@ export function roleAllows(role, end) {
 }
 
 /**
+ * Is the links table a port feature's links go to directed: the table its
+ * `connect` edit writes, else the only links table.
+ * @param {any} feature a port feature
+ * @param {import('../types').SchemaSpec} schema
+ * @returns {boolean | undefined}
+ */
+export function portsDirected(feature, schema) {
+    const edit = (feature.edits || []).find((/** @type {any} */ e) => e && e.table != null);
+    return isDirected(schema, edit ? tableNamed(schema, edit.table).table : undefined);
+}
+
+/**
  * The port feature a `ports` channel desugars into, built once per host. The
  * channel's edit becomes a mark-level edit (it writes the link table); the value
  * is read raw, per row.
@@ -103,7 +115,8 @@ export function roleAllows(role, end) {
 export function portFeature(host, spec) {
     const { edit, ...value } = spec || {};
     const channels = { ports: value };
-    return /** @type {any} */ ({
+    /** @type {any} */
+    const feature = {
         id: `${host.id}/ports`,
         type: 'port',
         // Same table and glyph as its node, so it paints with it.
@@ -128,7 +141,7 @@ export function portFeature(host, spec) {
         build: (currentData, scales, width, height, context) => {
             if (typeof host.nodeBox !== 'function') return [];
             const handle = resolveHandles(scales, {});
-            const directed = context && context.schema ? isDirected(context.schema) : undefined;
+            const directed = context && context.schema ? portsDirected(feature, context.schema) : undefined;
             /** @type {import('../types').FeatureNode[]} */
             const out = [];
             currentData.forEach((d, index) => {
@@ -164,5 +177,6 @@ export function portFeature(host, spec) {
             });
             return out;
         },
-    });
+    };
+    return feature;
 }

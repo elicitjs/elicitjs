@@ -5,11 +5,13 @@
 // creation defaults (schemaDefaults) and checks the seed rows once per Elicit() /
 // setData() (validateTables). Scales are resolved in core/resolve.js.
 //
-// `structure` names the tables' roles (`table` -> `data`; `network` -> `nodes`,
-// `links`; `hierarchy` -> `nodes`, `nesting`, optional `links`); readers resolve by
-// role, never by name. Sugars: (1) a bare field map is a single-table schema, (2) a
-// bare table entry takes its role from its name, (3) a bare-array `data` is the
-// primary table. See .claude/rules/data-and-schema.md.
+// `structure` names the tables' roles (`table` -> `data`; `network` -> `nodes` and
+// one or more `links` tables); a table with no role is plain data. A links table
+// names its two ends by column type (`source`/`target`, or `parent`/`child` in a
+// tree) and states its facts (`directed`, `multi`, `selfLoops`, `tree`/`nesting`).
+// Sugars: (1) a bare field map is a single-table schema, (2) a bare table entry
+// named after a role takes it, (3) a bare-array `data` is the primary table.
+// See .claude/rules/data-and-schema.md.
 
 import { warn } from './dev.js';
 import { inferMeasureType, inferDomainFromValues, isDiscreteMeasure } from './encoding.js';
@@ -21,14 +23,29 @@ const SAMPLE_ROWS = 200;
 
 // ── Structures ──────────────────────────────────────────────────────────────
 // A structure is a role list plus its primary role; a new structure is a row here.
-// `optional` roles may be left out (a hierarchy may have no links; a network must).
+// A role in `many` may be filled by several tables (a network's links).
 // Names describe the data, never the visual (`network`, not `graph`).
-/** @type {Record<string, { roles: string[], primary: string, optional?: string[] }>} */
+/** @type {Record<string, { roles: string[], primary: string, many?: string[] }>} */
 export const STRUCTURES = {
     table: { roles: ['data'], primary: 'data' },
-    network: { roles: ['nodes', 'links'], primary: 'nodes' },
-    hierarchy: { roles: ['nodes', 'nesting', 'links'], optional: ['links'], primary: 'nodes' },
+    network: { roles: ['nodes', 'links'], primary: 'nodes', many: ['links'] },
 };
+
+/**
+ * The column types that say which end of a link a column is. Each is a `ref`
+ * with that meaning: `source`/`target` on any links table, `parent`/`child` on a
+ * tree, where the parent is the source and the child the target.
+ */
+export const END_TYPES = ['source', 'target', 'parent', 'child'];
+
+/**
+ * Does this type name a row of another table: `ref`, or one of the END_TYPES?
+ * @param {any} type
+ * @returns {boolean}
+ */
+export function isRefType(type) {
+    return type === 'ref' || END_TYPES.includes(type);
+}
 
 /** The structure assumed when a schema declares none — one table, named `data`. */
 const DEFAULT_STRUCTURE = 'table';
@@ -63,10 +80,59 @@ function looksLikeFieldSchema(v) {
  *   directed   source→target is a direction (tri-state; see normalizeTable)
  *   multi      one pair may be joined by more than one link
  *   selfLoops  a link may join a node to itself
+ *   tree       one parent per child and no cycles; `nesting` is its second spelling
  *
  * Facts about the data, read here so the network edits cannot disagree.
  */
-const LINK_FACTS = ['directed', 'multi', 'selfLoops'];
+const LINK_FACTS = ['directed', 'multi', 'selfLoops', 'tree', 'nesting'];
+
+/**
+ * What a fact brings with it, and why. Stating the opposite of an implied fact
+ * throws; a new fact that implies others is a row here.
+ * @type {Record<string, { fact: string, value: boolean, why: string }[]>}
+ */
+const FACT_IMPLIES = {
+    tree: [
+        { fact: 'directed', value: true, why: 'it runs from each parent to its child' },
+        { fact: 'multi', value: false, why: 'a child has one parent' },
+        { fact: 'selfLoops', value: false, why: 'nothing is its own parent' },
+    ],
+};
+
+/**
+ * A table's facts as the engine reads them: what it states plus what that
+ * implies. Throws when a stated fact contradicts an implied one.
+ * @param {string} name the table's name
+ * @param {Record<string, boolean>} stated
+ * @returns {{ directed?: boolean, multi?: boolean, selfLoops?: boolean, tree?: boolean }}
+ */
+function resolveFacts(name, stated) {
+    if (typeof stated.tree === 'boolean' && typeof stated.nesting === 'boolean' && stated.tree !== stated.nesting) {
+        throw new Error(
+            `[elicit] table "${name}" declares tree: ${stated.tree} and nesting: ${stated.nesting}. ` +
+            `They are two names for one fact: state it once.`
+        );
+    }
+    const word = stated.nesting ? 'nesting' : 'tree';
+    /** @type {Record<string, boolean>} */
+    const out = {};
+    for (const fact of ['directed', 'multi', 'selfLoops']) {
+        if (typeof stated[fact] === 'boolean') out[fact] = stated[fact];
+    }
+    if (stated.tree || stated.nesting) {
+        out.tree = true;
+        for (const rule of FACT_IMPLIES.tree) {
+            if (out[rule.fact] !== undefined && out[rule.fact] !== rule.value) {
+                throw new Error(
+                    `[elicit] table "${name}" declares ${word}: true and ${rule.fact}: ${out[rule.fact]}. ` +
+                    `A ${word} is ${rule.fact}: ${rule.value} (${rule.why}). Drop \`${rule.fact}\`.`
+                );
+            }
+            out[rule.fact] = rule.value;
+        }
+    }
+    return out;
+}
 
 /**
  * The keys a table wrapper may carry beside its columns. `role` is what the
@@ -112,7 +178,7 @@ function keyFieldOf(fields, name) {
  * The LINK_FACTS an entry states, each only when it is a boolean — an absent fact
  * stays absent, so "not stated" never reads as `false`.
  * @param {any} entry
- * @returns {{ directed?: boolean, multi?: boolean, selfLoops?: boolean }}
+ * @returns {Record<string, boolean>}
  */
 function linkFactsOf(entry) {
     /** @type {Record<string, boolean>} */
@@ -124,14 +190,15 @@ function linkFactsOf(entry) {
 }
 
 /**
- * Bring a table entry to `{ role, fields, key, directed, multi, selfLoops }`.
+ * Bring a table entry to `{ role, fields, key, stated, …facts }`. `role` is the one
+ * the entry states, or null; `normalizeSchema` settles it.
  *
- * `directed` lives on the table (resolved via `byRole`) and is tri-state: `true`
- * (arrows, reciprocal pairs apart, `reverse` meaningful), `false` (A→B and B→A are
- * one edge), `undefined` (no opinion; must behave as before the flag existed).
- * `multi` and `selfLoops` say whether a gesture may add a parallel link or a loop;
- * both default to no. Existing rows still draw; only an explicit `false` reports
- * them (`validateTables`).
+ * `directed` lives on the table and is tri-state: `true` (arrows, reciprocal pairs
+ * apart, `reverse` meaningful), `false` (A→B and B→A are one edge), `undefined`
+ * (no opinion; must behave as before the flag existed). `multi` and `selfLoops`
+ * say whether a gesture may add a parallel link or a loop; both default to no.
+ * Existing rows still draw; only an explicit `false` reports them
+ * (`validateTables`). `tree` (or `nesting`) brings the other three with it.
  *
  * @param {string} name the table's name (its data key)
  * @param {any} entry
@@ -157,12 +224,14 @@ function normalizeTable(name, entry) {
             );
         }
         const fields = booleanDomains(name, entry.fields || {});
+        const stated = linkFactsOf(entry);
         return {
             name,
-            role: entry.role || name,
+            role: typeof entry.role === 'string' ? entry.role : null,
             fields,
             key: keyFieldOf(fields, name),
-            ...linkFactsOf(entry),
+            stated,
+            ...resolveFacts(name, stated),
         };
     }
     // Bare field-map sugar: the role is the table's own name. A boolean under a
@@ -189,7 +258,7 @@ function normalizeTable(name, entry) {
         );
     }
     const fields = booleanDomains(name, entry);
-    return { name, role: name, fields, key: keyFieldOf(fields, name), ...facts };
+    return { name, role: null, fields, key: keyFieldOf(fields, name), stated: facts, ...resolveFacts(name, facts) };
 }
 
 /** The one domain a boolean field has. */
@@ -246,8 +315,12 @@ export function normalizeSchema(schema) {
     const def = STRUCTURES[structure];
     if (!def) {
         throw new Error(
-            `[elicit] unknown schema structure "${structure}". Known structures: ` +
-            `${Object.keys(STRUCTURES).map((s) => `"${s}"`).join(', ')}.`
+            structure === 'hierarchy'
+                ? `[elicit] schema structure "hierarchy" is gone. A hierarchy is a network whose links ` +
+                  `table is a tree: structure: "network", tables: { nodes: { … }, nesting: { nesting: true, ` +
+                  `fields: { parent: { type: "parent" }, child: { type: "child" } } } }.`
+                : `[elicit] unknown schema structure "${structure}". Known structures: ` +
+                  `${Object.keys(STRUCTURES).map((s) => `"${s}"`).join(', ')}.`
         );
     }
 
@@ -289,31 +362,63 @@ export function normalizeSchema(schema) {
         );
     }
 
+    const many = def.many || [];
     /** @type {Record<string, import('../types').TableSchema>} */
     const tables = {};
     /** @type {Record<string, string>} */
     const byRole = {};
+    /** @type {Set<string>} */
+    const filled = new Set();
     for (const [name, entry] of Object.entries(rawTables)) {
         const table = normalizeTable(name, entry);
-        if (!def.roles.includes(table.role)) {
+        const facts = Object.keys(/** @type {any} */ (table).stated);
+        const ends = Object.keys(table.fields).filter((f) => table.fields[f] && END_TYPES.includes(table.fields[f].type));
+        // What makes it a links table without saying so: a fact, or a column that is an end.
+        const linkish = facts.length
+            ? `declares \`${facts[0]}\``
+            : ends.length ? `has a column of type "${table.fields[ends[0]].type}" ("${ends[0]}")` : null;
+        // The role it states, else the one it is named after, else `links` when a
+        // fact or an end says so. A table with none is plain data.
+        let role = table.role;
+        if (role == null) role = def.roles.includes(name) ? name : (linkish ? 'links' : null);
+        if (role === 'nesting') {
             throw new Error(
-                `[elicit] table "${name}" claims role "${table.role}", which structure ` +
-                `"${structure}" does not define. Its roles are ` +
-                `${def.roles.map((r) => `"${r}"`).join(', ')}.`
+                `[elicit] table "${name}" claims role "nesting", which is gone. A nesting is a links ` +
+                `table that says so: ${name}: { nesting: true, fields: { parent: { type: "parent" }, ` +
+                `child: { type: "child" } } }.`
             );
         }
-        if (byRole[table.role]) {
+        if (role != null && !def.roles.includes(role)) {
             throw new Error(
-                `[elicit] tables "${byRole[table.role]}" and "${name}" both claim role ` +
-                `"${table.role}". Each role is filled by exactly one table.`
+                role === 'links'
+                    ? `[elicit] table "${name}" ${linkish || 'claims role "links"'}, which makes it a links table, ` +
+                      `but structure "${structure}" has none. Declare structure: "network", with a nodes table for the links to join.`
+                    : `[elicit] table "${name}" claims role "${role}", which structure ` +
+                      `"${structure}" does not define. Its roles are ` +
+                      `${def.roles.map((r) => `"${r}"`).join(', ')}.`
             );
         }
-        byRole[table.role] = name;
+        if (linkish && role !== 'links') {
+            throw new Error(
+                `[elicit] table "${name}" fills the "${role}" role but ${linkish}, which only a links ` +
+                `table does. Move it to a links table, or drop it.`
+            );
+        }
+        if (role != null && !many.includes(role)) {
+            if (byRole[role]) {
+                throw new Error(
+                    `[elicit] tables "${byRole[role]}" and "${name}" both claim role ` +
+                    `"${role}". That role is filled by exactly one table.`
+                );
+            }
+            byRole[role] = name;
+        }
+        if (role != null) filled.add(role);
+        table.role = role;
         tables[name] = table;
     }
 
-    const optional = def.optional || [];
-    const missing = def.roles.filter((r) => !byRole[r] && !optional.includes(r));
+    const missing = def.roles.filter((r) => !filled.has(r));
     if (missing.length) {
         throw new Error(
             `[elicit] structure "${structure}" needs a table for ` +
@@ -323,20 +428,6 @@ export function normalizeSchema(schema) {
         );
     }
 
-    // The link facts only mean something on the links table; warn elsewhere.
-    for (const [name, table] of Object.entries(tables)) {
-        if (table.role === 'links') continue;
-        for (const fact of LINK_FACTS) {
-            if (/** @type {any} */ (table)[fact] === undefined) continue;
-            warn(
-                'ignored-option', `schema:${fact}:${name}`,
-                `table "${name}" declares \`${fact}\`, but that describes the pairs of ` +
-                `\`ref\` columns in a links table, and this table fills the "${table.role}" role. ` +
-                `Move it to the table filling the "links" role, or drop it.`
-            );
-        }
-    }
-
     /** @type {import('../types').SchemaSpec} */
     const spec = { structure, tables, byRole, primary: byRole[def.primary], links: [] };
     spec.links = resolveLinks(spec);
@@ -344,27 +435,71 @@ export function normalizeSchema(schema) {
 }
 
 /**
- * Every table whose rows join two rows of the nodes table, resolved once: its two
- * ends, the table and key they name, and its facts. A nesting table is one of
- * them, with `tree`; its parent is the source and its child the target.
+ * Every links table, resolved once: its two ends, the table and key they name,
+ * and its facts. The ends are the columns typed `source` and `target`, or, in a
+ * tree, `parent` and `child` (the parent is the source). Column order and column
+ * names mean nothing. Throws when a links table does not name both ends.
  * @param {import('../types').SchemaSpec} spec
  * @returns {import('../types').LinksSpec[]}
  */
 function resolveLinks(spec) {
     /** @type {import('../types').LinksSpec[]} */
     const out = [];
-    const nodes = spec.byRole.nodes || spec.primary;
-    const key = spec.tables[nodes] ? spec.tables[nodes].key : null;
     for (const [name, table] of Object.entries(spec.tables)) {
-        if (table.role !== 'links' && table.role !== 'nesting') continue;
-        const refs = Object.keys(table.fields).filter((f) => table.fields[f] && table.fields[f].type === 'ref');
-        const tree = table.role === 'nesting';
-        // A nesting table declares the child first.
-        const [source, target] = tree ? [refs[1], refs[0]] : [refs[0], refs[1]];
+        if (table.role !== 'links') continue;
+        const fields = table.fields;
+        const typed = (/** @type {string} */ type) => Object.keys(fields).filter((f) => fields[f] && fields[f].type === type);
+        const tree = !!table.tree;
+        const family = typed('parent').length || typed('child').length;
+        if (family && !tree) {
+            throw new Error(
+                `[elicit] table "${name}" has a column of type "parent" or "child", which only a tree ` +
+                `has. Say it is one: ${name}: { nesting: true, fields: { … } } (or tree: true). ` +
+                `For a plain link, use the types "source" and "target".`
+            );
+        }
+        if (family && (typed('source').length || typed('target').length)) {
+            throw new Error(
+                `[elicit] table "${name}" mixes "parent"/"child" columns with "source"/"target" ones. ` +
+                `Name its two ends with one pair.`
+            );
+        }
+        const [from, to] = family ? ['parent', 'child'] : ['source', 'target'];
+        const sources = typed(from), targets = typed(to);
+        if (sources.length !== 1 || targets.length !== 1) {
+            const refs = typed('ref');
+            throw new Error(
+                `[elicit] table "${name}" is a links table, so it needs one column of type "${from}" and ` +
+                `one of type "${to}"${tree && !family ? ' (or "parent" and "child")' : ''}. It has ` +
+                `${sources.length} and ${targets.length}.` +
+                (refs.length >= 2
+                    ? ` \`type: "ref"\` no longer names an end: give ${refs.slice(0, 2).map((f) => `"${f}"`).join(' and ')} those types.`
+                    : '')
+            );
+        }
+        const a = refTargetOf(spec, fields[sources[0]]);
+        const b = refTargetOf(spec, fields[targets[0]]);
+        if (a && b && (a.table !== b.table || a.field !== b.field)) {
+            throw new Error(
+                `[elicit] table "${name}" joins "${a.table}.${a.field}" to "${b.table}.${b.field}". ` +
+                `Both ends of a link name rows of one table by one key.`
+            );
+        }
+        const at = a || b;
         out.push({
-            table: name, source: source || null, target: target || null, nodes, key, tree,
-            directed: table.directed, multi: !!table.multi, selfLoops: !!table.selfLoops,
+            table: name, source: sources[0], target: targets[0],
+            nodes: at ? at.table : (spec.byRole.nodes || spec.primary),
+            key: at ? at.field : null,
+            tree, directed: table.directed, multi: !!table.multi, selfLoops: !!table.selfLoops,
         });
+    }
+    // One tree for now: containment, fold and nest all read "the tree".
+    const trees = out.filter((l) => l.tree);
+    if (trees.length > 1) {
+        throw new Error(
+            `[elicit] the schema declares ${trees.length} tree tables (${trees.map((l) => `"${l.table}"`).join(', ')}). ` +
+            'A dataset holds one tree for now. Keep `tree` (or `nesting`) on one of them; the others can stay plain links tables.'
+        );
     }
     return out;
 }
@@ -390,21 +525,76 @@ export function linksIn(spec, table) {
 }
 
 /**
- * The links table a reader means: the one it names, else the table filling the
- * `links` role.
+ * The links table a feature means when it names none: the only one that fits its
+ * need. With several (or none) `table` is null, and the caller says so.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {'links' | 'tree'} [need] any links table, or one that is a tree
+ * @returns {{ table: string | null, candidates: string[] }}
+ */
+export function soleLinks(spec, need = 'links') {
+    const candidates = linksOf(spec).filter((l) => need !== 'tree' || l.tree).map((l) => l.table);
+    return { table: candidates.length === 1 ? candidates[0] : null, candidates };
+}
+
+/**
+ * Why `soleLinks` found no table, as the end of a warning.
+ * @param {'links' | 'tree'} need
+ * @param {string[]} candidates
+ * @returns {string}
+ */
+export function linksProblem(need, candidates) {
+    const kind = need === 'tree' ? 'links table declared `tree` (or `nesting`)' : 'links table';
+    return candidates.length
+        ? `the schema declares ${candidates.length} that fit (${candidates.map((n) => `"${n}"`).join(', ')}). Name one with \`table\`.`
+        : `the schema declares no ${kind}.`;
+}
+
+/** The words that name the only links table of a kind. @type {Record<string, 'links' | 'tree'>} */
+const LINK_KINDS = { links: 'links', tree: 'tree', nesting: 'tree' };
+
+/**
+ * The table a `table` option means, as an edit, a constraint or a layout gives
+ * it: a table's name, a role, or a kind of links table (`links`; `tree` or
+ * `nesting`) when the schema declares exactly one of that kind.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {any} named
+ * @returns {{ table: string | undefined, why: string }} `why` ends a warning when it names none
+ */
+export function tableNamed(spec, named) {
+    if (named == null) return { table: undefined, why: '' };
+    if (spec.tables[named]) return { table: named, why: '' };
+    if (spec.byRole[named]) return { table: spec.byRole[named], why: '' };
+    const need = LINK_KINDS[named];
+    if (need) {
+        const found = soleLinks(spec, need);
+        return {
+            table: found.table || undefined,
+            why: `"${named}" stands for the only ${need === 'tree' ? 'tree' : 'links'} table, but ${linksProblem(need, found.candidates)}`,
+        };
+    }
+    return {
+        table: undefined,
+        why: `"${named}" names no table or role of this schema (tables: ` +
+            `${Object.keys(spec.tables).map((n) => `"${n}"`).join(', ')}; ` +
+            `roles: ${Object.keys(spec.byRole).map((n) => `"${n}"`).join(', ')}).`,
+    };
+}
+
+/**
+ * The links table a reader means: the one it names, else the only one.
  * @param {import('../types').SchemaSpec} spec
  * @param {string | null} [table]
  * @returns {import('../types').LinksSpec | null}
  */
 function linksNamed(spec, table) {
-    return linksIn(spec, table != null ? table : spec && spec.byRole && spec.byRole.links);
+    return linksIn(spec, table != null ? table : soleLinks(spec).table);
 }
 
 /**
  * Is this links table directed? The one reader of the flag. `undefined` (no
  * opinion) must stay distinct from `false` (unordered pairs).
  * @param {import('../types').SchemaSpec} spec
- * @param {string | null} [table] a links table's name; the `links` role when omitted
+ * @param {string | null} [table] a links table's name; the only links table when omitted
  * @returns {boolean | undefined}
  */
 export function isDirected(spec, table) {
@@ -417,29 +607,12 @@ export function isDirected(spec, table) {
  * (`multi`) and a link from a node to itself (`selfLoops`). Read here, once, so
  * `connect` and `rewire` cannot disagree. Unstated means no.
  * @param {import('../types').SchemaSpec} spec
- * @param {string | null} [table] a links table's name; the `links` role when omitted
+ * @param {string | null} [table] a links table's name; the only links table when omitted
  * @returns {{ multi: boolean, selfLoops: boolean }}
  */
 export function linkRulesOf(spec, table) {
     const links = linksNamed(spec, table);
     return { multi: !!(links && links.multi), selfLoops: !!(links && links.selfLoops) };
-}
-
-/**
- * The columns naming a link's two ends, as a `link` mark draws them: the columns
- * its `source` / `target` channels name, else the table's own ends.
- * @param {import('../types').SchemaSpec} spec
- * @param {string | null | undefined} table the links table
- * @param {Record<string, any> | null} [channels] the link mark's channel map
- * @returns {{ source: string | null, target: string | null }}
- */
-export function linkEndsOf(spec, table, channels) {
-    const links = linksIn(spec, table);
-    const named = (/** @type {string} */ ch) => (channels && channels[ch] && channels[ch].field != null ? channels[ch].field : null);
-    return {
-        source: named('source') || (links && links.source) || null,
-        target: named('target') || (links && links.target) || null,
-    };
 }
 
 /**
@@ -475,11 +648,14 @@ export function denormalizeSchema(spec) {
     /** @type {Record<string, any>} */
     const tables = {};
     for (const [name, t] of Object.entries(spec.tables)) {
-        const facts = linkFactsOf(t);
-        const extra = Object.keys(facts).length ? facts : null;
-        tables[name] = t.role === name && !extra
+        // The facts as the author stated them (`nesting` stays `nesting`).
+        const stated = /** @type {any} */ (t).stated || {};
+        // A role the entry need not say: none, its own name, or `links`, which
+        // its end columns already say.
+        const implied = t.role == null || t.role === name || t.role === 'links';
+        tables[name] = implied && !Object.keys(stated).length
             ? t.fields
-            : { ...(t.role === name ? {} : { role: t.role }), ...extra, fields: t.fields };
+            : { ...(implied ? {} : { role: t.role }), ...stated, fields: t.fields };
     }
     return { structure: spec.structure, tables };
 }
@@ -547,7 +723,7 @@ export function enforceRefs(spec, tables) {
     const refs = [];
     for (const [name, table] of Object.entries(spec.tables)) {
         for (const [field, fieldSpec] of Object.entries(table.fields)) {
-            if (!fieldSpec || fieldSpec.type !== 'ref') continue;
+            if (!fieldSpec || !isRefType(fieldSpec.type)) continue;
             const target = refTargetOf(spec, fieldSpec);
             if (target) refs.push({ table: name, field, target });
         }
@@ -1005,29 +1181,29 @@ export function validateTables(spec, tables, label = 'data') {
         const scoped = names.length > 1 ? `${label}.${name}` : label;
         validateDataset(spec.tables[name].fields, tables[name] || [], scoped);
         validateRefs(spec, tables, name, scoped);
-        if (spec.tables[name].role === 'links') validatePairs(spec, tables, name, scoped);
+        const links = linksIn(spec, name);
+        // A tree has its own check, which covers a second parent and a loop.
+        if (links && !links.tree) validatePairs(spec, tables, name, scoped);
+        if (links && links.tree) validateTree(spec, tables, name, label);
     }
-    validateTree(spec, tables, label);
 }
 
 /**
- * What a hierarchy's nesting table must be to describe a tree: two `ref` columns,
- * one parent per child, nothing inside itself. The engine drops the offending rows
- * (`enforceTree`); this is what tells the author it did.
+ * What a tree table's rows must be: one parent per child, nothing inside itself.
+ * The engine drops the offending rows (`enforceTree`); this is what tells the
+ * author it did.
  * @param {import('../types').SchemaSpec} spec
  * @param {Record<string, import('../types').Datum[]>} tables
+ * @param {string} name the tree table
  * @param {string} label
  * @returns {void}
  */
-function validateTree(spec, tables, label) {
-    const name = spec.byRole.nesting;
-    if (!name) return;
-    if (!nestingOf(spec)) {
+function validateTree(spec, tables, name, label) {
+    if (!nestingOf(spec, name)) {
         warn(
             'schema-incomplete', `schema:nesting:${name}`,
-            `table "${name}" fills the "nesting" role, which needs two \`ref\` columns (the ` +
-            `contained node, then its container) and a \`key: true\` column on the nodes ` +
-            `table for them to name. Nothing can be nested until then.`
+            `table "${name}" is a tree, but the table its ends name has no \`key: true\` column ` +
+            `for them to name. Nothing can be nested until then.`
         );
         return;
     }
@@ -1036,7 +1212,7 @@ function validateTree(spec, tables, label) {
         self: 'is nested inside itself',
         cycle: 'would sit inside one of its own descendants',
     };
-    for (const p of treeProblems(spec, tables)) {
+    for (const p of treeProblems(spec, tables, name)) {
         warn(
             'seed-rows', `schema:tree:${name}:${p.kind}`,
             `${label}.${name} nests ${JSON.stringify(p.child)} in ${JSON.stringify(p.parent)}, ` +
@@ -1102,7 +1278,7 @@ function validateRefs(spec, tables, name, label) {
     if (!rows.length) return;
 
     for (const [field, fieldSpec] of Object.entries(fields)) {
-        if (!fieldSpec || fieldSpec.type !== 'ref') continue;
+        if (!fieldSpec || !isRefType(fieldSpec.type)) continue;
         const target = refTargetOf(spec, fieldSpec);
         if (!target) {
             warn(

@@ -12,7 +12,7 @@
 import { rawChannel } from '../../plot/mark.js';
 import { foldOf, foldLinks } from '../fold.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
-import { isDirected, linksIn, linkEndsOf } from '../schema.js';
+import { isDirected, linksIn } from '../schema.js';
 import { emptySize, paddingOf } from '../fit.js';
 
 /**
@@ -129,9 +129,9 @@ export function createFold(chart, deps) {
         const out = [];
         for (const m of features) {
             if (!m || m.type !== 'link' || !m.table || m.table === nodesTable) continue;
-            if (out.some((e) => e.table === m.table) || !linksIn(schemaSpec, m.table)) continue;
-            const { source, target } = linkEndsOf(schemaSpec, m.table, m.channels);
-            if (source && target) out.push({ table: m.table, source, target });
+            const links = linksIn(schemaSpec, m.table);
+            if (out.some((e) => e.table === m.table) || !links || !links.source || !links.target) continue;
+            out.push({ table: m.table, source: links.source, target: links.target });
         }
         return out;
     };

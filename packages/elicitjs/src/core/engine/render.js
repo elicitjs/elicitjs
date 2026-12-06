@@ -13,7 +13,7 @@ import { neighboursOf } from '../neighbours.js';
 import { panelNodes } from '../panel.js';
 import { reserveLegends } from '../legends.js';
 import { reserveTitles, titleNodes } from '../titles.js';
-import { treeOf } from '../hierarchy.js';
+import { treeOf, nestingOf } from '../hierarchy.js';
 import { layoutIO } from '../fit.js';
 import { createMotion, easeRows } from '../motion.js';
 import { createNodeMotion } from './carry.js';
@@ -385,7 +385,8 @@ export function createRender(chart, deps) {
             yields: chart.strokeRow != null ? new Set([chart.strokeRow]) : null,
         }, table);
         if (!layoutTracks.has(table)) return settle();
-        const nesting = isHierarchy ? schemaSpec.byRole.nesting : null;
+        const found = isHierarchy ? nestingOf(schemaSpec) : null;
+        const nesting = found ? found.table : null;
         const key = [chart.tables[table], nesting ? chart.tables[nesting] : null,
             chart.strokeNodes, chart.strokeRow, held ? [...held].join() : '', layoutSignature(table)];
         const memo = strokeMemos.get(table);

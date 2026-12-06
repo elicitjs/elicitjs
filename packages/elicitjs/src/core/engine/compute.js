@@ -3,7 +3,7 @@ import { resolveChannels } from '../../edit/route.js';
 import { sameRows } from '../../edit/shared.js';
 import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.js';
 import { axisOf } from '../encoding.js';
-import { treeOf } from '../hierarchy.js';
+import { treeOf, nestingOf } from '../hierarchy.js';
 import { fitChannelsOf } from '../fit.js';
 import { warn } from '../dev.js';
 
@@ -55,6 +55,9 @@ export function createCompute(chart, deps) {
         selectionPrimary, commitSelectionEdit, recordHistory, notifyChange,
     } = deps;
     const applyResize = deps.applyResize;
+    // The tree table whose rows say which node is inside which.
+    const nesting = hierarchyNodes ? nestingOf(schemaSpec) : null;
+    const nestingTable = nesting ? nesting.table : null;
     /** The node box rule as the fold draws it. @param {import('../../types').NodeBoxRule | null} rule */
     const foldedBoxes = (rule) => (fold ? fold.boxRule(rule) : rule);
 
@@ -236,7 +239,7 @@ export function createCompute(chart, deps) {
                 scales: chart.scales, markChannels,
             }, own ? edit.constrain : []);
             if (!checked) return null;
-            if (markContainsGate && forTable === schemaSpec.byRole.nesting
+            if (markContainsGate && forTable === nestingTable
                 && !markContainsGate(checked, chart.tables[/** @type {string} */ (hierarchyNodes)] || [])) {
                 return null;
             }
@@ -318,7 +321,7 @@ export function createCompute(chart, deps) {
             return true;
         }
         recordHistory();
-        const settleTarget = targetTable === schemaSpec.byRole.nesting ? hierarchyNodes
+        const settleTarget = targetTable === nestingTable ? hierarchyNodes
             : layoutTableFor(targetTable);
         const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
         const tablesBefore = { ...chart.tables };
@@ -326,7 +329,7 @@ export function createCompute(chart, deps) {
         // Drop rows whose `ref` no longer resolves.
         enforceRefs(schemaSpec, chart.tables);
         // A folded node that took a new child opens (`fold: { drop: 'open' }`).
-        if (fold && targetTable === schemaSpec.byRole.nesting) fold.openOnDrop(tablesBefore);
+        if (fold && targetTable === nestingTable) fold.openOnDrop(tablesBefore);
         // Settle layout geometry (carry, arrange, dodge, fit, custom).
         if (settleTarget) {
             settleNodes(nodesBefore, heldStill(), {
@@ -415,7 +418,7 @@ export function createCompute(chart, deps) {
         // it implies instead. It is `live`: drawn in place of the committed rows, not
         // as a ghost, so a container is seen growing to take the node. `dropInto` is
         // the receiving container, for the `target` effect.
-        if (hierarchyNodes && table === schemaSpec.byRole.nesting && boxHosts.length) {
+        if (hierarchyNodes && table === nestingTable && boxHosts.length) {
             const overlay = { ...chart.tables, [table]: newData };
             const tree = treeOf(schemaSpec, overlay);
             ui.preview[feature.id] = {

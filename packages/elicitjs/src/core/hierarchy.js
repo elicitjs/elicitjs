@@ -1,7 +1,6 @@
-// Hierarchy — the one reader of a `hierarchy` structure's nesting table.
-// A hierarchy is `nodes`, `nesting` (one row = child inside parent, two `ref`
-// columns) and optional `links`. Everything that asks "who is inside whom" goes
-// through `treeOf`. Pure data: no scales, no pixels, no scene.
+// Hierarchy — the one reader of a tree table: a links table declared `tree` (or
+// `nesting`), one row = a child and its parent. Everything that asks "who is
+// inside whom" goes through `treeOf`. Pure data: no scales, no pixels, no scene.
 
 /**
  * @typedef {object} NestingSpec
@@ -12,25 +11,27 @@
  * @property {string} key     the nodes table's key column
  */
 
-/** A schema's links tables -> its nesting. The schema is replaced, never mutated. */
+/** A resolved tree table -> its nesting. */
 const nestings = new WeakMap();
 
 /**
- * Where containment lives in this schema, or null when it declares none: the
- * links table that is a tree (`spec.links`, resolved by core/schema.js). Its
- * source end is the parent and its target the child.
+ * Where containment lives in this schema: the links table that is a tree
+ * (`spec.links`, resolved by core/schema.js). `table` names it; with none, the
+ * only tree the schema declares. Null when there is none, or several and no name.
+ * Its source end is the parent and its target the child.
  * @param {import('../types').SchemaSpec} spec
+ * @param {string | null} [table]
  * @returns {NestingSpec | null}
  */
-export function nestingOf(spec) {
-    const all = spec && spec.links;
-    if (!all) return null;
-    if (nestings.has(all)) return nestings.get(all);
-    const tree = all.find((l) => l.tree);
-    const out = tree && tree.source && tree.target && tree.key
-        ? { table: tree.table, child: tree.target, parent: tree.source, nodes: tree.nodes, key: tree.key }
-        : null;
-    nestings.set(all, out);
+export function nestingOf(spec, table) {
+    const trees = spec && spec.links ? spec.links.filter((l) => l.tree) : [];
+    const tree = table != null ? trees.find((l) => l.table === table) : (trees.length === 1 ? trees[0] : null);
+    if (!tree || !tree.source || !tree.target || !tree.key) return null;
+    let out = nestings.get(tree);
+    if (!out) {
+        out = { table: tree.table, child: tree.target, parent: tree.source, nodes: tree.nodes, key: tree.key };
+        nestings.set(tree, out);
+    }
     return out;
 }
 
@@ -72,10 +73,11 @@ const cache = new WeakMap();
  * `treeProblems` reports those; this never throws.
  * @param {import('../types').SchemaSpec} spec
  * @param {Record<string, import('../types').Datum[]>} tables
+ * @param {string | null} [table] the tree table; the only one when omitted
  * @returns {Tree}
  */
-export function treeOf(spec, tables) {
-    const nesting = nestingOf(spec);
+export function treeOf(spec, tables, table) {
+    const nesting = nestingOf(spec, table);
     if (!nesting) return FLAT;
     const nodeRows = (tables && tables[nesting.nodes]) || [];
     const nestRows = (tables && tables[nesting.table]) || [];
@@ -169,10 +171,11 @@ export function treeOf(spec, tables) {
  * Half-built rows and rows naming a missing node (`enforceRefs`'s job) are skipped.
  * @param {import('../types').SchemaSpec} spec
  * @param {Record<string, import('../types').Datum[]>} tables
+ * @param {string | null} [table] the tree table; the only one when omitted
  * @returns {TreeProblem[]}
  */
-export function treeProblems(spec, tables) {
-    const nesting = nestingOf(spec);
+export function treeProblems(spec, tables, table) {
+    const nesting = nestingOf(spec, table);
     if (!nesting) return [];
     /** @type {TreeProblem[]} */
     const problems = [];
@@ -196,17 +199,23 @@ export function treeProblems(spec, tables) {
 }
 
 /**
- * Drop the nesting rows `treeProblems` reports, for data from outside a gesture
- * (the seed, `setData`). A gesture's proposal is refused instead (computeEdit).
+ * Drop the rows `treeProblems` reports from every tree table, for data from
+ * outside a gesture (the seed, `setData`). A gesture's proposal is refused
+ * instead (computeEdit).
  * @param {import('../types').SchemaSpec} spec
  * @param {Record<string, import('../types').Datum[]>} tables mutated in place
  * @returns {TreeProblem[]} what was dropped
  */
 export function enforceTree(spec, tables) {
-    const problems = treeProblems(spec, tables);
-    if (!problems.length) return problems;
-    const nesting = /** @type {NestingSpec} */ (nestingOf(spec));
-    const bad = new Set(problems.map((p) => p.row));
-    tables[nesting.table] = tables[nesting.table].filter((_, i) => !bad.has(i));
-    return problems;
+    /** @type {TreeProblem[]} */
+    const dropped = [];
+    for (const links of (spec && spec.links) || []) {
+        if (!links.tree) continue;
+        const problems = treeProblems(spec, tables, links.table);
+        if (!problems.length) continue;
+        const bad = new Set(problems.map((p) => p.row));
+        tables[links.table] = tables[links.table].filter((_, i) => !bad.has(i));
+        dropped.push(...problems);
+    }
+    return dropped;
 }

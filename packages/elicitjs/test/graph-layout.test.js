@@ -185,7 +185,7 @@ const networkSchema = {
             x: { type: 'quantitative' },
             y: { type: 'quantitative' },
         },
-        links: { directed: true, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+        links: { directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
     },
 };
 const nodeMark = () => plot.rect({
@@ -260,7 +260,9 @@ describe('layout.network.layered in a chart', () => {
 describe('layout.network.tree and force in a chart', () => {
     it('draws a tree with each parent centred over its children', () => {
         const links = [['a', 'b'], ['a', 'c'], ['b', 'd'], ['b', 'e']].map(([source, target]) => ({ source, target }));
-        const el = mount(networkSpec(ids.slice(0, 5).map((id) => ({ id, x: null, y: null })), links, [layout.network.tree()]));
+        const el = mount(networkSpec(ids.slice(0, 5).map((id) => ({ id, x: null, y: null })), links, [layout.network.tree()], {
+            schema: { ...networkSchema, tables: { ...networkSchema.tables, links: { tree: true, fields: { source: { type: 'source' }, target: { type: 'target' } } } } },
+        }));
         const r = at(el);
         expect(r.b.x).toBeCloseTo((r.d.x + r.e.x) / 2, 6);
         expect(r.a.y).toBeLessThan(r.b.y);
@@ -296,7 +298,7 @@ describe('layout.network.force in a small plot', () => {
 
 describe('a network layout in a hierarchy with links', () => {
     const schema = {
-        structure: 'hierarchy',
+        structure: 'network',
         tables: {
             nodes: {
                 id: { type: 'categorical', key: true, open: true },
@@ -306,8 +308,8 @@ describe('a network layout in a hierarchy with links', () => {
                 w: { type: 'quantitative', default: 60 },
                 h: { type: 'quantitative', default: 30 },
             },
-            nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
-            links: { directed: true, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+            nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+            links: { directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
         },
     };
     const steps = ['a', 'b', 'c', 'd', 'e'];
@@ -325,12 +327,12 @@ describe('a network layout in a hierarchy with links', () => {
             links: flows,
         },
         marks: [
-            plot.link(),
+            plot.link({ table: 'links' }),
             plot.rect({ channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } } }),
         ],
         layout: [
             layout.hierarchy.contain({ padding: 10, fit: true }),
-            layout.network.layered({ direction: 'right', where: (d) => d.kind === 'step', place }),
+            layout.network.layered({ table: 'links', direction: 'right', where: (d) => d.kind === 'step', place }),
         ],
     });
     const check = (el) => {
@@ -423,7 +425,7 @@ describe('scope', () => {
             layout: [layout.network.force({ place: 'all' })],
         });
         expect(el.getData()).toEqual(data);
-        expect(spy.mock.calls.some(([m]) => String(m).includes('layout.network.force() places nodes by their links, but this dataset has no links table'))).toBe(true);
+        expect(spy.mock.calls.some(([m]) => String(m).includes('layout.network.force() places nodes by their links, but the schema declares no links table'))).toBe(true);
         spy.mockRestore();
     });
 

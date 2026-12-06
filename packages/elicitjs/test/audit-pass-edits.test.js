@@ -739,7 +739,7 @@ describe('a selected row is named by one shape', () => {
                 structure: 'network',
                 tables: {
                     nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
-                    links: { source: { type: 'ref' }, target: { type: 'ref' } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
                 },
             },
             data: {

@@ -96,7 +96,7 @@ describe('a sticker whose only edit is on its ports', () => {
                 structure: 'network',
                 tables: {
                     nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
-                    links: { source: { type: 'ref' }, target: { type: 'ref' } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
                 },
             },
             data: { nodes: [{ id: 'a', x: 2, y: 5 }, { id: 'b', x: 8, y: 5 }], links: [] },

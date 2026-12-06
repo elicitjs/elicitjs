@@ -1,6 +1,6 @@
 // @ts-check
 import { resolveLock, resolveContext, lockConstraint } from '../lock.js';
-import { isBareForm, fieldsOf } from '../schema.js';
+import { isBareForm, fieldsOf, linksIn, tableNamed as namedTable } from '../schema.js';
 import { treeProblems } from '../hierarchy.js';
 import { applyConstraint } from '../../constraints/define.js';
 import { constraintLabel, describe } from '../guards.js';
@@ -21,16 +21,12 @@ export function createTables(state, deps) {
     // The one table a feature draws.
     /** @param {any} feature @returns {any[]} */
     const tableOf = (feature) => state.tables[feature.table] || [];
-    // A table named by role or by name, as an edit's or a constraint's `table`
-    // gives it. Undefined when it names neither.
+    // A table as an edit's or a constraint's `table` gives it (`tableNamed` in
+    // core/schema.js). Undefined when it names none.
     /** @param {any} named @returns {string | undefined} */
-    const tableNamed = (named) =>
-        named == null ? undefined : (schemaSpec.byRole[named] || (schemaSpec.tables[named] ? named : undefined));
+    const tableNamed = (named) => namedTable(schemaSpec, named).table;
     /** @param {any} named */
-    const declaredTables = (named) =>
-        `"${named}" names no table or role of this schema (tables: ` +
-        `${Object.keys(schemaSpec.tables).map((n) => `"${n}"`).join(', ')}; ` +
-        `roles: ${Object.keys(schemaSpec.byRole).map((n) => `"${n}"`).join(', ')})`;
+    const declaredTables = (named) => namedTable(schemaSpec, named).why.replace(/\.$/, '');
     // The table an edit writes: its `table` (a role or a name), else its mark's
     // table. The one resolver, so computeEdit and runEdit can't disagree.
     /** @param {any} feature @param {import('../../types').Edit} edit @returns {string} */
@@ -173,7 +169,7 @@ export function createTables(state, deps) {
         if (named != null && !found) {
             warn(
                 'unknown-table', `constraint:table:${constraintLabel(c)}:${named}`,
-                `constraint ${constraintLabel(c)} is about table ${declaredTables(named)}. ` +
+                `constraint ${constraintLabel(c)}({ table: "${named}" }): ${declaredTables(named)}. ` +
                 `It runs on "${schemaSpec.primary}" instead.`, { path: constraintPath(c) }
             );
         }
@@ -248,8 +244,8 @@ export function createTables(state, deps) {
             }
             out = r;
         }
-        if (table === schemaSpec.byRole.nesting
-            && treeProblems(schemaSpec, { ...state.tables, [table]: out }).length) return null;
+        const links = linksIn(schemaSpec, table);
+        if (links && links.tree && treeProblems(schemaSpec, { ...state.tables, [table]: out }, table).length) return null;
         return out;
     };
 

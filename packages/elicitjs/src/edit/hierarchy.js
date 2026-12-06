@@ -1,5 +1,5 @@
 // edit.hierarchy.* — edits on a hierarchy's containment. Re-parenting writes the
-// nesting table (`table: 'nesting'`) from a gesture on a node mark; folding writes
+// tree table (`table: 'tree'`) from a gesture on a node mark; folding writes
 // the column behind the node mark's `fold` channel.
 
 import { makeEdit, mintDatum, acceptPick, acceptGesture, STEP_GESTURES } from './shared.js';
@@ -27,18 +27,18 @@ export function nest(options = {}) {
         type: 'hierarchy.nest',
         gesture: 'drag',
         pick: 'direct',
-        table: 'nesting',
+        table: 'tree',
         ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
-            const nesting = nestingOf(c.schemaSpec);
+            const nesting = nestingOf(c.schemaSpec, c.table);
             if (!nesting || ctx.index == null || !c.nodeBox) return undefined;
             const rows = (c.tables || {})[nesting.nodes] || [];
             const child = rows[ctx.index];
             const childId = child ? child[nesting.key] : null;
             if (childId === undefined || childId === null) return undefined;
 
-            const tree = treeOf(c.schemaSpec, c.tables);
+            const tree = treeOf(c.schemaSpec, c.tables, c.table);
             const off = new Set([ctx.index, ...tree.descendantsOf(ctx.index)]);
             const into = boxAt(ctx.pointer, rows, c.nodeBox, {
                 accepts: (/** @type {number} */ i) => !off.has(i) && (!c.contains || c.contains(rows[i], i, rows)),

@@ -15,7 +15,7 @@ import { pickThreshold, HIT_TOLERANCE } from './pick.js';
 import { nodeBoxesOf, boxAt } from '../plot/nodeBox.js';
 import { anchorOn, LINK_SIDES } from '../plot/linkRouter.js';
 import { roleAllows, portKey } from '../plot/port.js';
-import { isDirected, linkRulesOf, linkEndsOf, linksIn } from '../core/schema.js';
+import { isDirected, linkRulesOf, linksIn } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 
 /** How near the pointer must come to a node's CENTRE for a drag to land on it, when no mark declares the node's box. */
@@ -43,29 +43,27 @@ function nodesOf(ctx) {
 }
 
 /**
- * The link columns of the table the edit writes: its two ends (the link mark's
- * `source`/`target` channels, else the table's own) and `sourceSide`/`targetSide`
- * (only where a channel names a field).
+ * The link columns of the table the edit writes: its two ends, from the schema,
+ * and `sourceSide`/`targetSide` (only where a channel names a field).
  * @param {import('../types').EditContext} ctx
  * @param {Record<string, any>} channels the link mark's channel map
  * @returns {{ source: string, target: string, sourceSide: string | null, targetSide: string | null } | null}
  */
 function linkFieldsOf(ctx, channels) {
     const spec = /** @type {any} */ (ctx).schemaSpec;
-    if (!spec) return null;
+    const links = spec ? linksIn(spec, /** @type {any} */ (ctx).table) : null;
+    if (!links || !links.source || !links.target) return null;
     const named = (/** @type {string} */ ch) => (channels[ch] && channels[ch].field != null ? channels[ch].field : null);
-    const { source, target } = linkEndsOf(spec, /** @type {any} */ (ctx).table, channels);
-    if (!source || !target) return null;
-    return { source, target, sourceSide: named('sourceSide'), targetSide: named('targetSide') };
+    return { source: links.source, target: links.target, sourceSide: named('sourceSide'), targetSide: named('targetSide') };
 }
 
 /** @param {string} edit */
 function warnRefs(edit) {
     warn(
         'schema-incomplete', `${edit}:refs`,
-        `edit.network.${edit}() cannot find the link table's endpoint columns. Declare them ` +
-        'as references (source: { type: "ref" }, target: { type: "ref" }), or name them on the ' +
-        'link mark: channels: { source: { field: … }, target: { field: … } }.'
+        `edit.network.${edit}() writes a links table, and the table it would write is not one. ` +
+        'Declare it (source: { type: "source" }, target: { type: "target" }), and name it with ' +
+        '`table` when the schema has several links tables.'
     );
 }
 

@@ -35,7 +35,7 @@ const networkSchema = (facts = { directed: true }) => ({
     structure: 'network',
     tables: {
         nodes: { id: { type: 'categorical', key: true, open: true }, x: { type: 'quantitative' }, y: { type: 'quantitative' } },
-        links: { ...facts, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+        links: { ...facts, fields: { source: { type: 'source' }, target: { type: 'target' } } },
     },
 });
 const boxMark = () => plot.rect({
@@ -88,7 +88,8 @@ describe('layout.network.tree, radial', () => {
     const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
     const links = pairs([['a', 'b'], ['a', 'c'], ['a', 'd'], ['b', 'e'], ['b', 'f'], ['c', 'g'], ['d', 'h'], ['d', 'i']]);
     const radial = () => [layout.network.tree({ direction: 'radial', place: 'all' })];
-    const big = { width: 900, height: 700 };
+    // The tree layout runs on a links table declared a tree.
+    const big = { width: 900, height: 700, schema: networkSchema({ tree: true }) };
 
     it('run on its own output moves nothing', () => {
         const first = mount({ ...network(scattered(ids), links, radial()), ...big }).getData().nodes;
@@ -116,7 +117,7 @@ describe('layout.network.tree, radial', () => {
         const star = Array.from({ length: 31 }, (_, i) => `n${i}`);
         const rows = mount({
             ...network(star.map((id) => ({ id, x: null, y: null })), star.slice(1).map((id) => ({ source: 'n0', target: id })), radial()),
-            width: 1600, height: 1600,
+            width: 1600, height: 1600, schema: networkSchema({ tree: true }),
         }).getData().nodes;
         expect(overlapping(rows)).toBe(0);
         // A ring with room keeps its radius: 30 + 40 (the widest box, plus rankGap).
@@ -248,7 +249,7 @@ describe('link shapes', () => {
                     structure: 'network',
                     tables: {
                         nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] } },
-                        links: { directed, multi: true, selfLoops: true, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+                        links: { directed, multi: true, selfLoops: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
                     },
                 },
                 data: { nodes: [{ id: 'a', x: 200, y: 150 }], links: pairs([['a', 'a'], ['a', 'a'], ['a', 'a'], ['a', 'a']]) },
@@ -520,7 +521,7 @@ describe('layout `in`, `where` and `gap`', () => {
             el = mount(flat([layout.dodge({ in: 'containers' }), layout.tidy({ in: () => true }), layout.row({ in: 'containers' })]));
             await tick();
         });
-        const said = seen.filter((m) => /which is not a hierarchy, so there are no containers/.test(m));
+        const said = seen.filter((m) => /where this chart draws no containers, so the layout does nothing/.test(m));
         expect(said.length).toBe(3);
         expect(el.getData()).toEqual([{ x: 100, y: 100 }, { x: 110, y: 100 }]);
     });
@@ -549,10 +550,10 @@ describe('layout `in`, `where` and `gap`', () => {
 
 describe('layout.hierarchy.contain({ where }) picks padding and fit only', () => {
     const schema = {
-        structure: 'hierarchy',
+        structure: 'network',
         tables: {
             nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] }, w: { type: 'quantitative' }, h: { type: 'quantitative' } },
-            nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+            nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
         },
     };
     const chart = (extra = {}) => mount({

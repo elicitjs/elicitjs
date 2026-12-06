@@ -176,7 +176,7 @@ const networkSchema = {
         links: {
             role: 'links',
             fields: {
-                source: { type: 'ref' }, target: { type: 'ref' },
+                source: { type: 'source' }, target: { type: 'target' },
                 w: { type: 'quantitative', domain: [0, 10] },
                 a: { type: 'quantitative', domain: [0, 10], default: 2 },
                 b: { type: 'quantitative', domain: [0, 10], default: 4 },
