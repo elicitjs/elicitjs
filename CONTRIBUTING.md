@@ -180,7 +180,7 @@ npm publish --tag alpha
 ```
 
 `prepublishOnly` rebuilds the card and the docs index from the monorepo, so publish from
-here. Its `elicitjs` dependency is a range (`^0.5.0-alpha.0`): when the library's minor
+here. Its `elicitjs` dependency is a range (`^0.6.0-alpha.0`): when the library's minor
 version moves, raise the range in the same commit, or npm stops linking the workspace and
 installs the published library instead. Publish the library first when the server needs
 its new version.

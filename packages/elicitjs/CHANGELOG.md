@@ -2,7 +2,7 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.6.0-alpha.0
 
 **Added**
 - `view: { edits: [...] }` on the spec holds the edits on the view itself: `edit.view.zoom()` and `edit.view.pan()`. They move the `x` and `y` domains together and need no axis, so a chart with `axes: false` zooms. `channels: ["x"]` moves one axis.
