@@ -1,5 +1,6 @@
-// One dataset, two charts. Each draws the nodes at its own position columns:
-// the boxes at x and y, the network at nx and ny.
+// One dataset, two charts, one nesting table. The first chart draws it as boxes
+// inside boxes, the second as links. Each draws the nodes at its own position
+// columns: the boxes at x and y, the network at nx and ny.
 const ds = Elicit.dataset({
   schema: {
     structure: "network",
@@ -23,13 +24,6 @@ const ds = Elicit.dataset({
           parent: { type: "parent" },
         },
       },
-      links: {
-        directed: true,
-        fields: {
-          source: { type: "source" },
-          target: { type: "target" },
-        },
-      },
     },
   },
   data: {
@@ -47,12 +41,6 @@ const ds = Elicit.dataset({
       { child: "state", parent: "front" },
       { child: "api", parent: "back" },
       { child: "db", parent: "back" },
-    ],
-    links: [
-      { source: "ui", target: "state" },
-      { source: "state", target: "api" },
-      { source: "ui", target: "api" },
-      { source: "db", target: "cache" },
     ],
   },
   constraints: [
@@ -86,7 +74,6 @@ const boxes = ds.chart({
         fold: { field: "folded", edit: edit.hierarchy.fold() },
       },
     }),
-    link({ table: "links", stroke: "#20555A", strokeWidth: 1.5 }),
     text({
       fontSize: 11,
       fill: "#20555A",
@@ -100,21 +87,15 @@ const boxes = ds.chart({
   ],
 });
 
-// The same tree as a network. This chart declares no containment, so each
-// node stays where nx and ny put it. One link mark draws the nesting table,
-// from each system to its parts; the other draws the links table.
+// The same nesting table as a network. This chart declares no containment, so
+// each node stays where nx and ny put it. `link()` draws the dataset's only
+// links table, the nesting, from each system to its parts.
 const network = ds.chart({
   width: 560, height: 260,
   margins: { top: 24, right: 40, bottom: 24, left: 40 },
   axes: false,
   marks: [
-    link({
-      table: "nesting",
-      stroke: "#9DB2BF",
-      strokeDash: "4 3",
-      arrow: "none",
-    }),
-    link({ table: "links", stroke: "#20555A", strokeWidth: 1.5 }),
+    link({ stroke: "#20555A", strokeWidth: 1.5, arrow: "none" }),
     node({
       // The label below the dot, clear of the fold button.
       dy: 26,

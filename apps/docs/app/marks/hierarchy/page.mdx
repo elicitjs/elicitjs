@@ -494,12 +494,12 @@ On a `composite`, `fold` goes on the glyph's main shape, as `ports` does. To fol
   )}
 />
 
-The fold is a column, so every chart over the [dataset](/dataset) sees it. Give each chart its own position columns and a `fold` channel on its node mark. The first chart below declares `layout.hierarchy.contain()` and draws boxes inside boxes. The second declares no containment, so each node stays where its columns put it, and a `link` mark draws the nesting table from each container to what it holds: `link({ table: "nesting" })`. Folding a node hides the links below it and draws the rest to the folded node, as it does for the links table.
+The fold is a column, so every chart over the [dataset](/dataset) sees it. Give each chart its own position columns and a `fold` channel on its node mark. The first chart below declares `layout.hierarchy.contain()` and draws boxes inside boxes. The second declares no containment, so each node stays where its columns put it, and `link()` draws the same nesting table from each container to what it holds. Folding a node hides the links below it.
 
 <Example
   code={foldLinked}
   title="Fold in two charts"
-  blurb='Boxes and a network over one dataset, each with fold: { field: "folded", edit: edit.hierarchy.fold() }.'
+  blurb='One nesting table drawn two ways: layout.hierarchy.contain() in the first chart, link() in the second. Each has fold: { field: "folded", edit: edit.hierarchy.fold() }.'
   tall
   try={(
     <>
