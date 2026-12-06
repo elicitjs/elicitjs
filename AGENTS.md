@@ -48,5 +48,7 @@ built output. Never edit it by hand.
 
 - The docs import the library through the `@elicit` alias to `packages/elicitjs/src`. A change to
   the public surface needs its docs page in the same commit.
-- A package never imports another package's files by path; the docs' alias is the one exception.
+- A package never imports another package's files by path; the docs' aliases are the exception:
+  `@elicit`, and `@elicit-schema` to `packages/elicitjs/spec.schema.json`, which the playground's
+  editor reads for its completions and checks.
 - Update `CONTRIBUTING.md` and the two `AGENTS.md` files when a path, script or workflow changes.

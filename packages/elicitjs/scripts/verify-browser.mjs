@@ -394,52 +394,52 @@ async function main() {
             }
         });
 
-        await section('Playground: Build dashboard (reactive)', async () => {
-            // The builder serialises form state to a spec on every change (every
-            // other route just evaluates a hand-written .example.txt), so this is
-            // the one new code path that can emit broken JS. Add a constraint
-            // through the Invariants tab and confirm the chart re-renders itself
-            // — no Generate step — then read the generated source back.
-            //
-            // These selectors track components/builder/*. They went stale once when
-            // the playground was rebuilt (the old `.area-viz` / `.area-secondary` /
-            // `.mark-card` rail no longer exists), and because a selector that
-            // matches nothing just TIMES OUT, the whole gate read as broken rather
-            // than as out of date. If this section fails to find an element, check
-            // CanvasPreview / ConstraintsEditor / MarkLayers before assuming a bug.
-            console.log('\nPlayground Build dashboard (/playground)');
-            await open('/playground', '.canvas-device-frame svg');
+        await section('Playground: spec editor', async () => {
+            // The playground builds a chart from the JSON in its editor. Its
+            // helpers write JSON into the editor, so this checks the path from a
+            // helper, through compile(), to a redrawn chart. Selectors track
+            // apps/docs/components/playground/*.
+            console.log('\nPlayground spec editor (/playground)');
+            await open('/playground', '.sp-chart svg');
+            const editorText = () => page.locator('.sp-editor .cm-content').innerText();
+            const chartOk = async () => {
+                const svgs = await page.locator('.sp-chart svg:not(.lucide)').count();
+                const stale = await page.locator('.sp-stale').count();
+                return { svgs, stale };
+            };
+            let state = await chartOk();
+            check('playground: the first example mounts a chart', state.svgs === 1 && state.stale === 0, JSON.stringify(state));
 
-            // The constraints editor lives behind the "Invariants" config tab.
-            await page.getByRole('button', { name: /^Invariants/ }).click();
-            await page.locator('.constraints-panel .add-inline-select').first().selectOption('clamp');
-            await page.waitForTimeout(600); // debounce (250ms) + re-eval + redraw
-            const builderErrs = await page.locator('.canvas-device-frame .live-error').allTextContents();
-            check('playground: adding a constraint re-renders with no error', builderErrs.length === 0, builderErrs.join(' | '));
-            // `:not(.lucide)`: the example toolbar's icons are svgs too.
-            const builderChartCount = await page.locator('.canvas-device-frame svg:not(.lucide)').count();
-            check('playground: the live spec mounts a chart', builderChartCount === 1, `svg=${builderChartCount}`);
+            // A helper adds a constraint: the JSON gains it and the chart redraws.
+            await page.locator('.sp-chip', { hasText: 'Constraint' }).click();
+            await page.locator('.sp-picker input').fill('clamp');
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(800); // debounce (300ms) + compile + redraw
+            check('playground: the constraint helper writes JSON', (await editorText()).includes('"type": "clamp"'));
+            state = await chartOk();
+            check('playground: the chart redraws with the constraint', state.svgs === 1 && state.stale === 0, JSON.stringify(state));
 
-            await page.getByRole('button', { name: /View Code/ }).click();
-            await page.waitForTimeout(150);
-            const generatedCode = await page.locator('.drawer-code').textContent();
-            check('playground: generated code includes the added constraint', (generatedCode || '').includes('clamp('), (generatedCode || '').slice(0, 120));
-            await page.getByRole('button', { name: /Hide Code/ }).click();
+            // A second, differently shaped mark keeps the chart drawing.
+            await page.locator('.sp-chip', { hasText: 'Mark' }).first().click();
+            await page.locator('.sp-picker input').fill('lineY');
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(800);
+            check('playground: the mark helper writes JSON', (await editorText()).includes('"type": "lineY"'));
+            state = await chartOk();
+            check('playground: the chart survives a second mark', state.svgs === 1 && state.stale === 0, JSON.stringify(state));
+            const errors = await page.locator('.sp-panel-tabs button', { hasText: 'Problems' }).locator('.sp-err').count();
+            check('playground: no errors in the spec', errors === 0);
 
-            // Adding a line mark through the catalog keeps the chart rendering: the
-            // serialiser has to emit a second, differently-shaped mark call.
-            await page.locator('.add-layer-btn').first().click();
-            await page.waitForTimeout(200);
-            // The catalog opens on its first category tab, so select the one that
-            // actually holds the line mark before reaching for it.
-            await page.locator('.catalog-tab', { hasText: 'Lines & areas' }).first().click();
-            await page.waitForTimeout(150);
-            await page.locator('.catalog-item', { hasText: 'Line / Path' }).first().click();
-            await page.waitForTimeout(600);
-            const lineErrs = await page.locator('.canvas-device-frame .live-error').allTextContents();
-            check('playground: adding a line mark keeps the chart rendering', lineErrs.length === 0, lineErrs.join(' | '));
-            const withLine = await page.locator('.drawer-code, .canvas-device-frame svg').count();
-            check('playground: the chart survives a second mark', withLine >= 1, `nodes=${withLine}`);
+            // The example search finds a docs example by a keyword its spec uses,
+            // and loading it replaces the spec and redraws.
+            await page.locator('.sp-select').click();
+            await page.locator('.sp-picker-list li').nth(20).waitFor({ timeout: 20000 }); // the docs' examples arrive
+            await page.locator('.sp-picker input').fill('maintainSum');
+            await page.keyboard.press('Enter');
+            await page.waitForTimeout(800);
+            check('playground: a docs example loads by keyword', (await editorText()).includes('"maintainSum"'));
+            state = await chartOk();
+            check('playground: the docs example draws', state.svgs === 1 && state.stale === 0, JSON.stringify(state));
         });
 
         await section('Responsive sizing', async () => {

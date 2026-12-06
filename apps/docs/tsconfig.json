@@ -17,6 +17,7 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@elicit": ["../../packages/elicitjs/src/index.d.ts"],
+      "@elicit-schema": ["../../packages/elicitjs/spec.schema.json"],
       "@/*": ["./*"]
     }
   },
