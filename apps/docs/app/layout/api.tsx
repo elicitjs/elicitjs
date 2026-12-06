@@ -13,7 +13,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "layout.hierarchy.contain({ padding?, fit?, where? }) → Layout",
+      "layout.hierarchy.contain({ padding?, fit?, where?, table? }) → Layout",
       "layout.dodge({ gap?, in?, where?, table? }) → Layout",
       "layout.row({ gap?, in?, where?, table? }) → Layout",
       "layout.column({ gap?, in?, where?, table? }) → Layout",
@@ -23,12 +23,23 @@ export const api: ApiEntry[] = [
     ],
     options: [
       {
+        name: "contain.table",
+        type: "string",
+        default: "the tree table",
+        desc: (
+          <>
+            The table declared <code className="inline">nesting: true</code> (or{" "}
+            <code className="inline">tree: true</code>) whose rows say which node is inside which.
+          </>
+        ),
+      },
+      {
         name: "contain.where",
         type: "(d, i, rows) => boolean",
         default: "all containers",
         desc: (
           <>
-            Picks the containers this padding and fit apply to. Which rows may take a drop is{" "}
+            Picks the containers this padding and fit apply to; the others keep the default padding. Which rows may take a drop is{" "}
             <code className="inline">constraints.contain</code> or a mark&rsquo;s{" "}
             <code className="inline">contains</code>.
           </>
@@ -126,65 +137,6 @@ export const api: ApiEntry[] = [
         type: "string",
         default: "nodes (hierarchy) or primary table",
         desc: <>Table name or role the layout settles in a multi-table schema. Scoped layouts (<code className="inline">layout.network.*</code>, <code className="inline">layout.hierarchy.*</code>) always settle their structure&rsquo;s nodes table.</>,
-      },
-    ],
-  },
-  {
-    name: "Network layouts",
-    json: ['layout.network.layered', 'layout.network.tree', 'layout.network.force'],
-    summary: (
-      <>
-        Place nodes from their links. Each works on the nodes table of a dataset with a
-        links table: a network, or a hierarchy that declares one.
-      </>
-    ),
-    signatures: [
-      "layout.network.layered({ direction?, gap?, rankGap?, place?, where? }) → Layout",
-      "layout.network.tree({ direction?, gap?, rankGap?, place?, where? }) → Layout",
-      "layout.network.force({ length?, gap?, place?, where? }) → Layout",
-    ],
-    options: [
-      {
-        name: "direction",
-        type: "'down' | 'right' | 'up' | 'left' (tree also 'radial')",
-        default: "'down'",
-        desc: <>Which way links run (<code className="inline">layered</code>) or the tree grows from its root (<code className="inline">tree</code>).</>,
-      },
-      {
-        name: "gap",
-        type: "number",
-        default: "24 (layered), 12 (tree), 8 (force)",
-        desc: <>Space in px between neighbouring boxes.</>,
-      },
-      {
-        name: "rankGap",
-        type: "number",
-        default: "48 (layered), 40 (tree)",
-        desc: <>Space in px between ranks or depths.</>,
-      },
-      {
-        name: "force.length",
-        type: "number",
-        default: "100",
-        desc: <>Distance in px between the centres of two linked nodes.</>,
-      },
-      {
-        name: "place",
-        type: "'new' | 'all'",
-        default: "'new'",
-        desc: (
-          <>
-            <code className="inline">"new"</code> positions only rows with no position;{" "}
-            <code className="inline">"all"</code> redraws every row when the nodes or links change.
-            Locked rows stay put.
-          </>
-        ),
-      },
-      {
-        name: "where",
-        type: "(d, i, rows) => boolean",
-        default: "every node",
-        desc: <>Picks the nodes the layout places. The others stay where they are.</>,
       },
     ],
   },

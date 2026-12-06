@@ -90,29 +90,32 @@ function dropAt(control, at) {
     control.end();
 }
 
+/** A table entry's columns, in either spelling. @param {any} entry */
+const columnsOf = (entry) => (entry && entry.fields) || entry || {};
+
+/**
+ * The column of a links table typed as one end. A tree's parent is its source.
+ * @param {Record<string, any>} columns @param {'source' | 'target'} end
+ * @returns {string | undefined}
+ */
+function endColumn(columns, end) {
+    const types = end === 'source' ? ['source', 'parent'] : ['target', 'child'];
+    return Object.keys(columns).find((f) => columns[f] && types.includes(columns[f].type));
+}
+
 /**
  * The columns a link names its two nodes by, and the column that keys a node.
  * @param {import('../types').Chart} chart
  * @param {{ nodes: string, links: string }} roles
- * @param {string | null} linkMark
  * @returns {{ source: string, target: string, key: string } | null}
  */
-function linkColumns(chart, roles, linkMark) {
+function linkColumns(chart, roles) {
     const schema = /** @type {any} */ (chart.getSchema());
     const tables = (schema && schema.tables) || {};
-    const fieldsOf = (/** @type {string} */ name) => {
-        const t = tables[name] || {};
-        return t.fields || t;
-    };
-    const links = fieldsOf(roles.links);
-    const refs = Object.keys(links).filter((f) => links[f] && links[f].type === 'ref');
-    const named = (/** @type {string} */ ch) => {
-        const s = linkMark != null ? chart.scale(ch, { mark: linkMark }) : null;
-        return s && s.field != null ? s.field : null;
-    };
-    const source = named('source') || refs[0];
-    const target = named('target') || refs[1];
-    const nodeFields = fieldsOf(roles.nodes);
+    const links = columnsOf(tables[roles.links]);
+    const source = endColumn(links, 'source');
+    const target = endColumn(links, 'target');
+    const nodeFields = columnsOf(tables[roles.nodes]);
     const key = Object.keys(nodeFields).find((f) => nodeFields[f] && nodeFields[f].key);
     return source && target && key ? { source, target, key } : null;
 }
@@ -128,9 +131,9 @@ function linkColumns(chart, roles, linkMark) {
  */
 function splitLink(chart, found, link, point) {
     const roles = found.roles, connectName = found.connectName, rewireName = found.rewireName;
-    const cols = linkColumns(chart, roles, found.linkMark);
+    const cols = linkColumns(chart, roles);
     if (!cols) {
-        warn('schema-incomplete', 'ui:network:split:columns', 'ui.network: "Add node in between" needs the links table\'s two `ref` columns and a `key: true` column on the nodes table.');
+        warn('schema-incomplete', 'ui:network:split:columns', 'ui.network: "Add node in between" needs the links table\'s `source` and `target` columns and a `key: true` column on the nodes table.');
         return;
     }
     const linkRows = () => rowsIn(chart, roles.links);
@@ -181,22 +184,31 @@ function splitLink(chart, found, link, point) {
 }
 
 /**
- * The tables a network dataset names for its nodes and its links.
+ * The tables a network dataset names for its nodes and its links. With several
+ * links tables, the one that is not a tree, when there is one such.
  * @param {import('../types').Chart} chart
- * @returns {{ nodes: string | null, links: string | null }}
+ * @returns {{ nodes: string | null, links: string | null, all: string[] }}
  */
 function rolesOf(chart) {
     const schema = /** @type {any} */ (chart.getSchema());
     const tables = (schema && schema.tables) || {};
-    /** @type {{ nodes: string | null, links: string | null }} */
-    const out = { nodes: null, links: null };
+    /** @type {string | null} */
+    let nodes = null;
+    /** @type {string[]} */
+    const all = [];
+    /** @type {string[]} */
+    const plain = [];
     for (const name of Object.keys(tables)) {
+        const entry = tables[name];
         // A table states its role, or takes it from its name.
-        const role = (tables[name] && tables[name].role) || name;
-        if (role === 'nodes') out.nodes = name;
-        if (role === 'links') out.links = name;
+        if (((entry && entry.role) || name) === 'nodes') nodes = name;
+        const columns = columnsOf(entry);
+        if (!endColumn(columns, 'source') || !endColumn(columns, 'target')) continue;
+        all.push(name);
+        if (!(entry && (entry.tree || entry.nesting))) plain.push(name);
     }
-    return out;
+    const links = all.length === 1 ? all[0] : plain.length === 1 ? plain[0] : null;
+    return { nodes, links, all };
 }
 
 /**
@@ -222,7 +234,10 @@ export function network(options = {}) {
         type: 'network',
         mount(ctx) {
             const { chart } = ctx;
-            const roles = rolesOf(chart);
+            const found = rolesOf(chart);
+            // The links table: the one the link edits are on, else the dataset's.
+            const linkEdit = chart.edits().find((e) => e.type === 'network.rewire' || e.type === 'network.reverse');
+            const roles = { nodes: found.nodes, links: linkEdit && linkEdit.table && found.all.includes(linkEdit.table) ? linkEdit.table : found.links };
             if (!roles.nodes || !roles.links) {
                 warn('structure-mismatch', 'ui:network:structure', 'ui.network: this chart\'s dataset is not a network (structure: "network" with a nodes and a links table), so there is nothing to attach to.');
                 return () => {};
@@ -575,7 +590,7 @@ function mountIcons(ctx, found) {
                 const choose = () => {
                     const rows = rowsIn(chart, linksTable);
                     // The columns the link names its nodes by, whatever they are called.
-                    const cols = linkColumns(chart, { nodes, links: linksTable }, rootOf(first.mark));
+                    const cols = linkColumns(chart, { nodes, links: linksTable });
                     ctx.menu(docked.map((end) => {
                         const row = /** @type {any} */ (rows[/** @type {number} */ (end.index)] || {});
                         const other = cols ? row[end.channel === 'source' ? cols.target : cols.source] : null;

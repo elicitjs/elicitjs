@@ -9,6 +9,7 @@ import elicitFromNothing from './_examples/elicit-from-nothing.example.txt';
 import beliefsOverTime from './_examples/beliefs-over-time.example.txt';
 import aKeyedTable from './_examples/a-keyed-table.example.txt';
 import barOfLinkWeights from './_examples/a-bar-of-link-weights.example.txt';
+import aYesNoField from './_examples/a-yes-no-field.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -16,7 +17,7 @@ export default function Layout({ children }) {
 
 # Data schema
 
-<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, a network of nodes and links, or a hierarchy.</Lead>
+<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, or a network of nodes and the links between them (see [Structure](/structure)).</Lead>
 
 <ApiReference entries={api} />
 
@@ -48,7 +49,7 @@ schema: {
 }
 ```
 
-`structure: "network"` gives two tables under `tables`, filling the roles `nodes` and `links`. Each has its own columns, so a node and a link both carry their own attributes.
+`structure: "network"` gives a `nodes` table and a `links` table under `tables`. Each has its own columns, so a node and a link both carry their own attributes. The column types `source` and `target` name the two ends of a link. Each is a reference to a node.
 
 ```js
 schema: {
@@ -60,8 +61,8 @@ schema: {
       y: { type: "quantitative", domain: [0, 100] },
     },
     links: {
-      source: { type: "ref" },
-      target: { type: "ref" },
+      source: { type: "source" },
+      target: { type: "target" },
     },
   },
 }
@@ -69,31 +70,15 @@ schema: {
 
 `data` is keyed by table name, and so are `getData()`, `onChange` and `setData`. Omit a table and it starts empty.
 
-Give a table a `role` to name it for your data — `claims` and `supports` rather than `nodes` and `links`. Marks and edits find their table by role, so nothing else in the spec changes. See [Network](/marks/network) for the marks and gestures that draw one.
-
-The links table also takes `directed`, which says whether `source` → `target` is ordered:
-
-```js
-links: {
-  role: "links",
-  directed: true,
-  fields: { source: { type: "ref" }, target: { type: "ref" } },
-}
-```
-
-`true` draws arrowheads and separates reciprocal links; `false` treats the pair as unordered, so `connect` refuses `b → a` once `a → b` exists. Leave it out and neither applies. See [Kinds of network](/marks/network#directed).
-
-`multi: true` lets a pair hold more than one link, and `selfLoops: true` lets a link join a node to itself. Both are off by default. See [Parallel links and loops](/marks/network#multi).
-
-`structure: "hierarchy"` gives a `nodes` table and a `nesting` table, whose rows say which node sits inside which. A `links` table is optional. See [Hierarchy](/marks/hierarchy).
+Give a table a `role` to name it for your data: `claims: { role: "nodes", fields: { … } }`. A links table can also state facts about its links, such as `directed` or `tree`, and several links tables can share a dataset. See [Structure](/structure) for networks and hierarchies.
 
 </Section>
 
 <Section id="ref" title="Keys and references">
 
-Two field declarations join one table to another. `key: true` marks the column that identifies a row. `type: "ref"` marks a column that names one.
+Two field declarations join one table to another. `key: true` marks the column that identifies a row. `type: "ref"` marks a column that names one. `source`, `target`, `parent` and `child` are references that also say which end of a link the column is.
 
-A `ref` reads its `domain` from the key column, so you list identities once. A value that names no row is reported when you seed it, and dropped when it becomes dangling: delete a node and its links go with it.
+A reference reads its `domain` from the key column, so you list identities once. It names the nodes' key unless `to: "table.column"` names another. A value that names no row is reported when you seed it, and dropped when it becomes dangling: delete a node and its links go with it.
 
 Pair `key` with `open: true` so a creating edit can mint a fresh identity automatically. Naming is a separate act: put `editText()` on a `text` mark and write the label in place.
 
@@ -119,7 +104,7 @@ None of this needs a network. A single table can declare a `key` too, and every 
 
 Every mark draws exactly one table, named by its `table` option. A single-table interface needs no `table`.
 
-With no `table`, a mark draws the **primary** table: the only one on a `structure: "table"` interface, and the nodes on a network or hierarchy. `link()` draws the links instead.
+With no `table`, a mark draws the **primary** table: the only one on a `structure: "table"` interface, and the nodes on a network. `link()` draws the links table instead.
 
 Use `table` when you want an ordinary mark over another table:
 
@@ -156,6 +141,23 @@ Positional scales are shared across the interface. Two tables that encode differ
   try={(
     <>
       <b>Double-click</b> to record a belief at a point in time · <b>drag</b> to adjust.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="boolean" title="A yes-or-no field">
+
+`type: "boolean"` on a field whose values are `true` and `false`. Its domain is always `[false, true]`, so you declare none. Declare `[true, false]` to put `true` first in a legend and its colours. A created row gets `false` unless you set a `default`. It draws like a category, and `cycle()` flips it.
+
+<Example
+  code={aYesNoField}
+  title="A yes-or-no field"
+  blurb='sure: { type: "boolean" }, coloured by fill and flipped by cycle().'
+  try={(
+    <>
+      <b>Click</b> a point to flip <code>sure</code> · <b>double-click</b> to add a point, which starts unsure.
     </>
   )}
 />

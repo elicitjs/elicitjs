@@ -17,8 +17,8 @@ const schema = normalizeSchema({
             role: 'links',
             directed: true,
             fields: {
-                source: { type: 'ref' },
-                target: { type: 'ref' },
+                source: { type: 'source' },
+                target: { type: 'target' },
                 fromSide: { type: 'categorical', domain: ['top', 'right', 'bottom', 'left'] },
                 toSide: { type: 'categorical', domain: ['top', 'right', 'bottom', 'left'] },
             },

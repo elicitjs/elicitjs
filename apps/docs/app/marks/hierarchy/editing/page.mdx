@@ -1,0 +1,71 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import rules from './_examples/rules.example.txt';
+import setData from './_examples/set-data.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Editing a hierarchy
+
+<Lead>`edit.hierarchy.nest()` drops a node into a container or out of one, and `move` carries a container with its contents. Containment is stored as rows, so `getData()` and `setData` read and write it like any other data.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="gestures" title="Dragging in and out">
+
+Put `edit.hierarchy.nest()` on the mark you drag, beside `move({ mode: "relative" })`. The move carries the node. On release, the node joins the innermost container under the pointer. Released over no container, it leaves the one it was in.
+
+While you drag, the chart shows what a release would do. The container the node would join is outlined and grows to hold it. The container it came from keeps its size while the pointer is inside it, and shrinks once the pointer leaves. Other nodes move out of the way when `layout.dodge()` or a slot layout is active. The data changes on release. Style the outline with the `target` state of `effects`.
+
+A container stays where it is when you drag a node past it or out of it. Released against a container's edge, the node you dropped moves clear of it when `layout.dodge()` is active.
+
+The layout eases to its new place. Nodes make room first and a container resizes after them. The node you drag stays on the pointer. Set the time with `motion: { duration }` on the spec, in milliseconds, or `motion: false` to draw each change at once. Motion is off when the reader's system asks for reduced motion.
+
+The same `move` moves a container, and its contents travel with it.
+
+Rules about which nodes may go where, maximum depth, or how many children a container may hold belong in `constraints.contain(...)` (or `constraints.custom` on `table: "nesting"`). A drop a rule refuses shows no outline and leaves the data unchanged.
+
+<Example
+  code={rules}
+  title="A limit on each container"
+  blurb="constraints.contain({ parent, child, maxChildren: 3 }) — three tasks per phase."
+  try={(
+    <>
+      <b>Drag</b> Review into Phase 1: it is full, so nothing lights up. <b>Drag</b> it
+      into Phase 2 instead.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="external" title="Reading and setting from outside">
+
+Containment is stored as rows, so your code reads and writes it like any other data. `getData()` returns the nesting rows and each container's fitted size.
+
+`setData` takes the same shape. Change the nesting rows and every container re-fits. A node sent with no `x` and `y` is placed inside the container it joins, clear of the nodes already there. In an arranged container it takes the last slot.
+
+```js
+const data = chart.getData();
+chart.setData({ ...data, nesting: [...data.nesting, { child: "n4", parent: "g2" }] });
+```
+
+<Example
+  code={setData}
+  title="Set from outside"
+  blurb="Each button calls setData with new nesting rows; no sizes are sent."
+  try={(
+    <>
+      <b>Click</b> the buttons, then <b>drag</b> a note. Both write the same tables.
+    </>
+  )}
+/>
+
+</Section>

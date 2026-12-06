@@ -10,16 +10,16 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       "schema: { [field]: { type, domain?, default?, open?, key? } }",
-      "schema: { structure, tables: { [name]: { role?, fields } } }",
+      "schema: { structure, tables: { [name]: { role?, directed?, multi?, selfLoops?, nesting?, fields } } }",
     ],
     options: [
       {
         name: "type",
-        type: "'quantitative'|'categorical'|'ordinal'|'temporal'|'ref'",
+        type: "'quantitative'|'categorical'|'ordinal'|'boolean'|'temporal'|'ref'|'source'|'target'|'parent'|'child'",
         default: "—",
         desc: (
           <>
-            The field’s measurement type — picks the scale family (quantitative→linear, categorical→band/ordinal, temporal→time). <code className="inline">ref</code> means the value names a row of another table by its key; it scales as a category, and its domain comes from the column it points at.
+            The field’s measurement type — picks the scale family (quantitative→linear, categorical→band/ordinal, temporal→time). <code className="inline">boolean</code> holds <code className="inline">true</code> and <code className="inline">false</code>: its domain is always <code className="inline">[false, true]</code>, it scales as a category, and a created row gets <code className="inline">false</code>. <code className="inline">ref</code> means the value names a row of another table by its key; it scales as a category, and its domain comes from the column it points at. <code className="inline">source</code> and <code className="inline">target</code> are references that name the two ends of a link, and <code className="inline">parent</code> and <code className="inline">child</code> the two ends of a link in a tree. A links table has one column of each of its pair.
           </>
         ),
       },
@@ -55,17 +55,17 @@ export const api: ApiEntry[] = [
         default: "the nodes table’s key",
         desc: (
           <>
-            On a <code className="inline">ref</code> field, which column it points at: <code className="inline">"id"</code> for a column of the nodes table, <code className="inline">"links.id"</code> for another table’s. You rarely need it.
+            On a <code className="inline">ref</code> field or a link&rsquo;s end, which column it points at: <code className="inline">"id"</code> for a column of the nodes table, <code className="inline">"links.id"</code> for another table’s. You rarely need it.
           </>
         ),
       },
       {
         name: "structure",
-        type: "'table' | 'network' | 'hierarchy'",
+        type: "'table' | 'network'",
         default: "'table'",
         desc: (
           <>
-            Which tables the dataset has. <code className="inline">"table"</code> is one, and its schema is the bare field map above. <code className="inline">"network"</code> is two, under <code className="inline">tables</code> — see <a href="/marks/network">Network</a>. <code className="inline">"hierarchy"</code> is a nodes table and a nesting table, with an optional links table — see <a href="/marks/hierarchy">Hierarchy</a>.
+            Which tables the dataset has. <code className="inline">"table"</code> is one, and its schema is the bare field map above. <code className="inline">"network"</code> is a nodes table and its links tables, under <code className="inline">tables</code> — see <a href="/marks/network">Network</a>. A links table declared <code className="inline">nesting: true</code> makes it a <a href="/marks/hierarchy">hierarchy</a>.
           </>
         ),
       },
@@ -85,7 +85,27 @@ export const api: ApiEntry[] = [
         default: "the table's name",
         desc: (
           <>
-            Which role in the structure this table fills (<code className="inline">nodes</code>, <code className="inline">links</code>, <code className="inline">nesting</code>). Separate from the name, so an argument map can call its tables <code className="inline">claims</code> and <code className="inline">supports</code> and marks still find them.
+            Which role in the structure this table fills (<code className="inline">nodes</code>, <code className="inline">links</code>). Separate from the name, so an argument map can call its tables <code className="inline">claims</code> and <code className="inline">supports</code> and marks still find them. A table that states a fact below, or has a <code className="inline">source</code> and a <code className="inline">target</code> column, is a links table without it. A table with neither a role nor a role&rsquo;s name is a plain table.
+          </>
+        ),
+      },
+      {
+        name: "directed, multi, selfLoops",
+        type: "boolean",
+        default: "—",
+        desc: (
+          <>
+            Facts about a links table, beside its <code className="inline">fields</code>: whether a link has a direction, whether two nodes can hold several links, and whether a link can join a node to itself. See <a href="/marks/network/types#kinds">Kinds of network</a>.
+          </>
+        ),
+      },
+      {
+        name: "nesting, tree",
+        type: "boolean",
+        default: "false",
+        desc: (
+          <>
+            Two names for one fact about a links table: its links form a tree, where every node has at most one parent and none sits inside itself. Its ends are the column types <code className="inline">parent</code> and <code className="inline">child</code>. It is directed, with one link between two nodes and no loops, and stating the opposite throws. A dataset holds one such table. See <a href="/marks/hierarchy">Hierarchy</a>.
           </>
         ),
       },

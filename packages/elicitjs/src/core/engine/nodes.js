@@ -1,12 +1,13 @@
 // @ts-check
 import { rawChannel } from '../../plot/mark.js';
-import { portRolesOf } from '../../plot/port.js';
+import { portRolesOf, portsDirected } from '../../plot/port.js';
 import { boxBounds } from '../../plot/linkRouter.js';
-import { isDirected } from '../schema.js';
+import { linksIn, soleLinks, linksProblem } from '../schema.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
 import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.js';
 import { warn } from '../dev.js';
 import { markLabel } from '../guards.js';
+import { createFold } from './fold.js';
 
 /**
  * The node table's rules (`nodeBox`, `ports`, `contains`) and spatial layout
@@ -26,12 +27,13 @@ import { markLabel } from '../guards.js';
  *   hierarchyNodes: string | null,
  *   isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
  *   settleTurn: (stroking: boolean) => { space: boolean } | null,
+ *   foldRule: import('./fold.js').FoldRule | null,
  * }} deps
  */
 export function createNodes(chart, deps) {
     const {
         features, schemaSpec, ui, specLayout, markContains, constraintsIn, checkRows,
-        nodesTableName, hierarchyNodes, isLockedIn,
+        nodesTableName, hierarchyNodes, isLockedIn, foldRule,
     } = deps;
 
     const finiteBox = (/** @type {any} */ b) => !!b && [b.cx, b.cy, b.hw, b.hh].every(Number.isFinite);
@@ -101,22 +103,43 @@ export function createNodes(chart, deps) {
     /** @type {((row: any, i: number, rows: any[]) => Record<string, string> | null) | null} */
     const nodePortsRule = portsFeature
         ? (row, i, rows) => portRolesOf(
-            rawChannel(portsFeature.channels, 'ports', row, false, i, rows), isDirected(schemaSpec)
+            rawChannel(portsFeature.channels, 'ports', row, false, i, rows), portsDirected(portsFeature, schemaSpec)
         )
         : null;
 
     // ── Bucket `spec.layout` descriptors by target table ────────────────────
     const defaultLayoutTable = hierarchyNodes || schemaSpec.primary;
     /**
-     * Where a scoped layout finds its nodes, or null when the dataset lacks what it
-     * needs. A network layout needs links: a network, or a hierarchy that declares a
-     * links table. A hierarchy layout needs a hierarchy.
-     * @param {string} structure
+     * The links table a scoped layout works from: the one its `table` names, else
+     * the only one that fits what it needs (`needs`: any links table, or a tree).
+     * Null, with a warning, when there is none or several.
+     * @param {import('../../types').LayoutSpec} l
+     * @returns {import('../../types').LinksSpec | null}
      */
-    const structureNodes = (structure) => {
-        const nodes = schemaSpec.byRole.nodes || null;
-        if (structure === 'network') return schemaSpec.byRole.links ? nodes : null;
-        return schemaSpec.structure === structure ? nodes : null;
+    const linksFor = (l) => {
+        const need = l.needs === 'tree' ? 'tree' : 'links';
+        const what = need === 'tree' ? 'works on a tree' : 'places nodes by their links';
+        if (l.table != null) {
+            // A named table may be looser than the one looked up (`accepts`): the tree
+            // layout draws any links table as a tree, containment needs a real one.
+            const accepts = l.accepts || need;
+            const named = linksIn(schemaSpec, l.table);
+            if (named && (accepts !== 'tree' || named.tree)) return named;
+            warn(
+                'unknown-table', `layout:${l.type}:table:${l.table}`,
+                `layout.${l.type}({ table: "${l.table}" }) ${what}, but "${l.table}" is not a ` +
+                `${accepts === 'tree' ? 'links table declared `tree` (or `nesting`)' : 'links table'}. Ignoring it.`
+            );
+            return null;
+        }
+        const found = soleLinks(schemaSpec, need);
+        if (found.table) return linksIn(schemaSpec, found.table);
+        warn(
+            'structure-mismatch', `layout:${l.type}:structure`,
+            `layout.${l.type}() ${what}, but ${linksProblem(need, found.candidates)}` +
+            `${l.accepts === 'links' && need === 'tree' && !found.candidates.length ? ' Or name any links table with `table`.' : ''} Ignoring it.`
+        );
+        return null;
     };
     /** @type {Map<string, import('../../types').LayoutSpec[]>} */
     const layoutsByTable = new Map();
@@ -128,21 +151,11 @@ export function createNodes(chart, deps) {
     };
     for (const l of specLayout || []) {
         if (!l || typeof l !== 'object' || typeof l.type !== 'string') continue;
-        // A scoped layout (`layout.network.*`, `layout.hierarchy.*`) needs its structure.
-        if (l.structure) {
-            const nodes = structureNodes(l.structure);
-            if (!nodes) {
-                warn(
-                    'structure-mismatch', `layout:${l.type}:structure`,
-                    l.structure === 'network'
-                        ? `layout.${l.type}() places nodes by their links, but this dataset has no links table ` +
-                          `(a network, or a hierarchy that declares one). Ignoring it.`
-                        : `layout.${l.type}() needs a ${l.structure} (\`schema: { structure: "${l.structure}", tables: { … } }\`), ` +
-                          `but this dataset is a ${schemaSpec.structure}. Ignoring it.`
-                );
-                continue;
-            }
-            addLayout(nodes, l);
+        // A scoped layout (`layout.network.*`, `layout.hierarchy.*`) places the
+        // nodes its links table joins.
+        if (l.needs) {
+            const links = linksFor(l);
+            if (links) addLayout(links.nodes, { ...l, links: links.table });
             continue;
         }
         let target = defaultLayoutTable;
@@ -177,6 +190,11 @@ export function createNodes(chart, deps) {
         if (!finiteBox(box) || box.hw <= 0 || box.hh <= 0) return false;
         return !m.where || !!m.where(row, i, rows);
     };
+
+    // A chart draws containment only when it says so: `layout.hierarchy.contain()`
+    // or a mark's `contains`. A tree in the dataset alone puts nothing inside anything.
+    const contained = !!hierarchyNodes && (markContains.length > 0
+        || (layoutsByTable.get(hierarchyNodes) || []).some((l) => l.pass === 'contain'));
 
     /**
      * Which rows may hold others: `constraints.contain({ parent })` and `mark.contains`.
@@ -215,31 +233,23 @@ export function createNodes(chart, deps) {
         : null;
 
     /**
-     * The links of a network as pairs of node row indices, source first. The ends are
-     * the columns the link mark binds to `source` / `target`, else the links table's
-     * first two `ref` columns.
+     * The links a network layout follows, as pairs of node row indices, source first.
+     * @param {import('../../types').LayoutSpec} l
      * @param {Record<string, any[]>} tables
      * @param {any[]} nodeRows
      * @returns {[number, number][]}
      */
-    const linkEdges = (tables, nodeRows) => {
-        const linksName = schemaSpec.byRole.links;
-        const nodesName = schemaSpec.byRole.nodes;
-        if (!linksName || !nodesName) return [];
-        const fields = schemaSpec.tables[linksName].fields;
-        const refs = Object.keys(fields).filter((f) => fields[f] && fields[f].type === 'ref');
-        const linkMark = features.find((f) => f && f.table === linksName && f.channels && (f.channels.source || f.channels.target));
-        const named = (/** @type {string} */ ch) => (linkMark && linkMark.channels[ch] && linkMark.channels[ch].field) || null;
-        const source = named('source') || refs[0];
-        const target = named('target') || refs[1];
-        const key = schemaSpec.tables[nodesName].key;
-        if (!source || !target || !key) return [];
+    const linkEdges = (l, tables, nodeRows) => {
+        const links = linksIn(schemaSpec, l.links);
+        const key = links ? links.key : null;
+        if (!links || !key || !links.source || !links.target) return [];
+        const { source, target } = links;
         /** @type {Map<any, number>} */
         const at = new Map();
         nodeRows.forEach((row, i) => { if (row && !at.has(row[key])) at.set(row[key], i); });
         /** @type {[number, number][]} */
         const out = [];
-        for (const row of tables[linksName] || []) {
+        for (const row of tables[links.table] || []) {
             if (!row) continue;
             const s = at.get(row[source]), t = at.get(row[target]);
             if (s !== undefined && t !== undefined) out.push([s, t]);
@@ -256,7 +266,9 @@ export function createNodes(chart, deps) {
     for (const table of tableSet) {
         const hosts = hostsFor(table);
         if (!hosts.length) continue;
-        const isHierarchy = table === hierarchyNodes;
+        // The table a tree joins, and whether this chart draws that tree as containers.
+        const isTree = table === hierarchyNodes;
+        const isHierarchy = isTree && contained;
         const list = layoutsByTable.get(table) || [];
 
         // A composite takes space as a whole: the union of every part's box over the
@@ -311,8 +323,8 @@ export function createNodes(chart, deps) {
                 warn(
                     'ignored-option', `layout:${l.type}:in:${table}`,
                     `layout.${l.type}({ in: ${typeof scope === 'function' ? 'fn' : '"containers"'} }) applies to table "${table}", ` +
-                    'which is not a hierarchy, so there are no containers and the layout does nothing. ' +
-                    'Leave `in` unset (or "all") to lay out every row.'
+                    'where this chart draws no containers, so the layout does nothing. ' +
+                    'Declare `layout.hierarchy.contain()` over a tree table, or leave `in` unset (or "all") to lay out every row.'
                 );
             }
         }
@@ -320,8 +332,7 @@ export function createNodes(chart, deps) {
         /**
          * Container geometry (`padding`, `fit`) for row `i` of a hierarchy: merges
          * matching `mark.contains` sugar first, then explicit `layout.hierarchy.contain(...)`
-         * rules (later wins). Returns default walls when a hierarchy container has
-         * no explicit `contain` geometry.
+         * rules (later wins). A container none of them names keeps the default walls.
          * @type {((row: any, i: number, rows: any[]) => { padding: import('../fit.js').Sides, fit: import('../fit.js').FitAxes } | null) | null}
          */
         const containOf = isHierarchy
@@ -343,8 +354,8 @@ export function createNodes(chart, deps) {
                     if (opt.padding !== undefined) padding = opt.padding;
                     if (opt.fit !== undefined) fit = opt.fit;
                 }
-                // A hierarchy container with no explicit geometry still keeps default
-                // walls (10px padding, unfitted) so children stay inside it.
+                // A container with no geometry of its own keeps the default walls
+                // (10px padding, unfitted), unless it may hold nothing.
                 if (!matched && containsRule && !containsRule(row, i, rows)) return null;
                 return { padding: paddingOf(padding), fit: fitAxesOf(fit) };
             }
@@ -393,17 +404,27 @@ export function createNodes(chart, deps) {
             : null;
 
         tableConfigs.set(table, {
-            hosts, extentRule, containOf, arrangeOf, dodgeRule, customLayouts, isHierarchy,
+            hosts, extentRule, containOf, arrangeOf, dodgeRule, customLayouts, isHierarchy, isTree,
             graph: graphLayouts.length
                 ? { layouts: graphLayouts, edgesOf: graphLayouts.some((l) => l.pass === 'network') ? linkEdges : null }
                 : null,
             // A network layout places nodes by their links, so a change to the links re-settles it.
-            follows: graphLayouts.some((l) => l.pass === 'network') && schemaSpec.byRole.links ? [schemaSpec.byRole.links] : [],
+            follows: [...new Set(graphLayouts.filter((l) => l.pass === 'network' && l.links).map((l) => /** @type {string} */ (l.links)))],
         });
     }
 
     const layoutTables = [...tableConfigs.keys()];
     const hasLayout = layoutTables.length > 0;
+
+    // A `fold` channel on the hierarchy's node mark (engine/fold.js).
+    const hierarchyConfig = hierarchyNodes ? tableConfigs.get(hierarchyNodes) : null;
+    const fold = createFold(chart, {
+        rule: hierarchyConfig ? foldRule : null, schemaSpec, features, ui,
+        paddingAt: (row, i, rows) => {
+            const c = hierarchyConfig && hierarchyConfig.containOf ? hierarchyConfig.containOf(row, i, rows) : null;
+            return c ? c.padding : undefined;
+        },
+    });
 
     // The keys of the nodes that held others at the last settle. A container
     // missing from the new tables' holders just lost its last child.
@@ -472,9 +493,30 @@ export function createNodes(chart, deps) {
         if (!cfg) return (from && from[table]) || [];
         const spacing = !!dodge && (!chart.stroking || !!dodge.preview);
         const was = (from && from[table]) || [];
+        // A commit that opened a folded node: with `room: 'push'` it holds its
+        // place and its neighbours make room; with 'overlap' it is spaced as folded.
+        const folds = cfg.isTree && fold.on;
+        const opened = folds && foldRule ? fold.openedBy(before, was) : null;
+        const pushes = !!(opened && foldRule && foldRule.room === 'push');
+        let anchors = dodge ? dodge.anchors : null;
+        let yields = dodge ? dodge.yields : null;
+        if (pushes && opened) {
+            anchors = [...(anchors || []), ...opened];
+            if (yields) yields = new Set([...yields].filter((i) => !opened.has(i)));
+        }
+        const s0 = chart.baseScales || chart.scales;
+        const ownBox = (/** @type {any} */ row, /** @type {number} */ i, /** @type {any[]} */ rows) => {
+            if (cfg.extentRule) return cfg.extentRule(row, i, rows);
+            for (const host of cfg.hosts) {
+                const b = boxBounds(host.nodeBox(row, i, rows, s0, chart.innerWidth, chart.innerHeight));
+                if (finiteBox(b)) return b;
+            }
+            return null;
+        };
         return keepConstraints(table, was, settleLayout({
             spec: schemaSpec,
             table,
+            contained: cfg.isHierarchy,
             tables: from,
             hosts: cfg.hosts,
             // Settled at the declared size, so a size zoom never moves a row.
@@ -491,14 +533,15 @@ export function createNodes(chart, deps) {
             spacing,
             emptied: cfg.isHierarchy ? emptiedIn(from) : null,
             since: dodge ? dodge.since : null,
-            anchors: dodge ? dodge.anchors : null,
+            anchors,
             keepSize: dodge ? dodge.keepSize : null,
-            yields: dodge ? dodge.yields : null,
+            yields,
             // A preview is drawn mid-drag: the row in flight passes over containers.
             passing: !!(dodge && dodge.preview),
             holds: cfg.isHierarchy ? containsRule : null,
             extents: cfg.extentRule,
             graph: cfg.graph,
+            spaceBox: folds ? fold.spaceBox(ownBox, opened) : null,
         }));
     };
 
@@ -594,6 +637,6 @@ export function createNodes(chart, deps) {
     return {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
         nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
-        settleNodes, settleOwn, settledNodes, inFlight, heldStill,
+        settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     };
 }

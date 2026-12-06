@@ -124,7 +124,7 @@ export const diagram = {
         x: { type: 'quantitative', domain: [0, 100] },
         y: { type: 'quantitative', domain: [0, 100] },
       },
-      links: { source: { type: 'ref' }, target: { type: 'ref' } },
+      links: { source: { type: 'source' }, target: { type: 'target' } },
     },
   },
   data: {

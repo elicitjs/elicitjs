@@ -202,6 +202,7 @@ export const EDIT_OPTIONS = {
     'network.rewire': [],
     'network.reverse': [],
     'hierarchy.nest': ['defaults'],
+    'hierarchy.fold': [],
     'geo.move': ['mode'],
     'geo.create': ['defaults'],
     'geo.draw': ['minDist', 'into', 'defaults'],

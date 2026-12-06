@@ -1,0 +1,53 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import beliefPinsOnVancouver from './_examples/belief-pins-on-vancouver.example.txt';
+import namedPinsYouCanRename from './_examples/named-pins-you-can-rename.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Points and labels
+
+<Lead>`geoPoint` places a dot and `geoText` a label at each row&rsquo;s `lon` and `lat`. `edit.geo.move()` drags them, `edit.geo.create()` adds one where you click, and `editText()` renames a label.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="points" title="Place and move points on the map">
+
+`geoPoint` places a row at its lon/lat through the projection. Click empty space to add a point, and drag one to move it. Lon/lat come back through `onChange` and `getData()`.
+
+<Example
+  code={beliefPinsOnVancouver}
+  title="Pins on Vancouver"
+  blurb="Seeded near Downtown & Kitsilano; click elsewhere to add more."
+  try={(
+    <>
+      <b>Click</b> to place a pin; <b>drag</b> an existing one.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="labels" title="Label and rename places">
+
+`geoText` is a text mark positioned by the projection instead of x/y scales. Every other text behaviour carries over: `editText()` to retype the content, `cycle()` to advance a categorical label, `rotate()` on `angle`. Pair it with a `geoPoint` that reads the same rows, and the label follows when you drag the dot. `dx`/`dy` offset the text from its anchor and leave the lon/lat unchanged.
+
+<Example
+  code={namedPinsYouCanRename}
+  title="Named pins you can rename"
+  blurb="geoPoint carries the drag; geoText carries the label. editText() opens an inline editor on double-click and writes the string back to the row."
+  try={(
+    <>
+      <b>Double-click</b> a name to retype it · <b>drag</b> a dot (the label follows) · <b>click</b> the map to add a pin.
+    </>
+  )}
+/>
+
+</Section>

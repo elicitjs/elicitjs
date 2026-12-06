@@ -100,8 +100,9 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
 ## Naming conventions
 
 - `channels` is a mark's channel map. `EditContext.markChannels` is that map; `Edit.channels` / `EditContext.channels` are a list of channel names.
-- `type` is a data type (`MeasureType`) on a field/channel, and the identity keyword on a feature. A scale type is `scale` / `ScaleSpec.type`. The dataset's shape is `structure` (`table`, `network`, `hierarchy` — data nouns; `network` not `graph`).
-- `table` is a name (the data key); `role` is what the structure means by it. `table:` takes a name; `Mark.tableRole` and `Edit.table` take a role.
+- `type` is a data type (`MeasureType`) on a field/channel, and the identity keyword on a feature. A scale type is `scale` / `ScaleSpec.type`. The dataset's shape is `structure` (`table`, `network` — data nouns; `network` not `graph`). A hierarchy is a network with a links table declared `nesting: true` (or `tree: true`: the one deliberate alias, see `.claude/rules/data-and-schema.md`).
+- `table` is a name (the data key); `role` is what the structure means by it (`data`, `nodes`, `links`). `table:` takes a name; `Mark.tableRole` takes a role; `Edit.table` and `Constraint.table` take a name, a role, or `links` / `tree` for the only links table of that kind.
+- The ends of a link are column types: `source`/`target`, or `parent`/`child` on a tree. Facts about a links table (`directed`, `multi`, `selfLoops`, `tree`) are root keys of its table entry.
 - One word per structure: `structure: 'network'`, `edit.network.*`, `scope: 'network'`, `supportsNetwork`.
 - `size` is a radius in px everywhere (not `r`, not `handleRadius`); a sub-element's radius is `handleSize`.
 - `fill` / `stroke` are the colour channels; there is no `color` channel.

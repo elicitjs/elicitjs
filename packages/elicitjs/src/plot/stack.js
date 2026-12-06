@@ -11,6 +11,7 @@
 
 import { categoryOf } from './mark.js';
 import { fieldsOf } from '../core/schema.js';
+import { isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 
 /**
@@ -54,7 +55,7 @@ export function checkStackChannel(mark, channels, fieldSchema) {
         return;
     }
     const type = fieldSchema && fieldSchema.type;
-    if (type && type !== 'categorical' && type !== 'ordinal') {
+    if (type && !isDiscreteMeasure(type)) {
         warn('scale-mismatch', `${mark}:stack:type:${field}`,
             `${mark}(): the \`stack\` field "${field}" is ${type}. A stack's parts are categories, ` +
             `so declare schema.${field} as categorical or ordinal.`, { at: 'channels.stack' });

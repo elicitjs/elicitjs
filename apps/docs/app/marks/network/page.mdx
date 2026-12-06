@@ -1,25 +1,10 @@
 import { DocShell } from '../../../components/DocShell';
-import { ApiReference } from '../../../components/ApiReference';
 import { Section } from '../../../components/Section';
 import { Example } from '../../../components/Example';
 import { Lead } from '../../../components/Lead';
-import { api } from './api';
 
-import argumentMap from './_examples/argument-map.example.txt';
-import weightedLinks from './_examples/weighted-links.example.txt';
 import fromEmpty from './_examples/from-empty.example.txt';
-import directed from './_examples/directed.example.txt';
-import curves from './_examples/curves.example.txt';
-import sides from './_examples/sides.example.txt';
-import routing from './_examples/routing.example.txt';
-import ports from './_examples/ports.example.txt';
-import portsRewire from './_examples/ports-rewire.example.txt';
-import portsLimits from './_examples/ports-limits.example.txt';
-import portsAny from './_examples/ports-any.example.txt';
-import stateMachine from './_examples/state-machine.example.txt';
-import emojiNodes from './_examples/emoji-nodes.example.txt';
-import facesAsNodes from './_examples/faces-as-nodes.example.txt';
-import linkAttributes from './_examples/link-attributes.example.txt';
+import argumentMap from './_examples/argument-map.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -27,13 +12,11 @@ export default function Layout({ children }) {
 
 # Network
 
-<Lead>A **network** is two tables, nodes and the links between them, declared with `structure: "network"`. `node()` draws a labelled dot, and `link()` draws one connector per link row, with arrowheads when directed; a `ports` channel marks where links can meet a node. `edit.network.connect`, `rewire` and `reverse` build the topology, and `create`, `move`, `editText` and `remove` work as on any other mark.</Lead>
-
-<ApiReference entries={api} />
+<Lead>A **network** is two tables, nodes and the links between them, declared with `structure: "network"`. `node()` draws a labelled dot, and `link()` draws one connector per link row, with arrowheads when directed. `edit.network.connect`, `rewire` and `reverse` build the topology, and `create`, `move`, `editText` and `remove` work as on any other mark.</Lead>
 
 <Section id="schema" title="Declaring the structure">
 
-`structure: "network"` gives the dataset two tables in the roles `nodes` and `links`. The default, `"table"`, is a single table declared as a bare field map.
+`structure: "network"` gives the dataset a `nodes` table and a `links` table. The default, `"table"`, is a single table declared as a bare field map.
 
 ```js
 schema: {
@@ -46,15 +29,15 @@ schema: {
       y: { type: "quantitative", domain: [0, 100] },
     },
     links: {
-      source: { type: "ref" },
-      target: { type: "ref" },
+      source: { type: "source" },
+      target: { type: "target" },
       weight: { type: "quantitative", domain: [0, 1] },
     },
   },
 }
 ```
 
-`key: true` marks the column that identifies a node. `type: "ref"` marks a column that names one; its domain is the key column's values. Pair `key` with `open: true` so a gesture that mints a node can give it a new identity.
+`key: true` marks the column that identifies a node. The column types `source` and `target` name the two ends of a link. Each is a reference to a node, so its domain is the key column's values. The types name the ends, so the column names and their order are yours. Pair `key` with `open: true` so a gesture that mints a node can give it a new identity.
 
 `data` is keyed by table name. A table you leave out starts empty.
 
@@ -82,84 +65,6 @@ data: {
 
 </Section>
 
-<Section id="directed" title="Kinds of network">
-
-Three flags on the links table say what its pairs mean. Declare them on the long form:
-
-```js
-tables: {
-  nodes: { fields: { … } },
-  links: {
-    directed: true,
-    multi: true,
-    selfLoops: true,
-    fields: { source: { type: "ref" }, target: { type: "ref" } },
-  },
-}
-```
-
-`directed` and `multi` together give the four usual kinds of network:
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th>kind</th><th><code>directed</code></th><th><code>multi</code></th><th>one pair may have</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>graph</td><td><code>false</code></td><td>—</td><td>one link</td></tr>
-      <tr><td>digraph</td><td><code>true</code></td><td>—</td><td>one link each way</td></tr>
-      <tr><td>multigraph</td><td><code>false</code></td><td><code>true</code></td><td>any number of links</td></tr>
-      <tr><td>multidigraph</td><td><code>true</code></td><td><code>true</code></td><td>any number, either way</td></tr>
-    </tbody>
-  </table>
-</div>
-
-`selfLoops: true` adds links from a node to itself to any of the four. See [Parallel links and loops](#multi).
-
-- `directed: true` draws an arrowhead at the target and bows reciprocal links apart, so `a → b` and `b → a` stay readable. It also enables `edit.network.reverse`.
-- `directed: false` treats a pair as unordered: `b → a` is the same link as `a → b`.
-- With `directed` left out, links draw without arrowheads, and `a → b` and `b → a` are two different links.
-
-<Example
-  code={directed}
-  title="Directed links"
-  blurb="directed: true — arrowheads, and a reciprocal pair that bows apart."
-  try={(
-    <>
-      <b>Alt-click</b> a connector to reverse it. <b>Shift-drag</b> between two nodes to
-      add another — connect them the other way round too, and the pair bows apart. <b>Drag</b> a node to move it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="multi" title="Parallel links and loops">
-
-`multi: true` lets `connect` and `rewire` add a link between two nodes that already share one. Links between the same two nodes fan apart (`curvature: "auto"`).
-
-`selfLoops: true` lets them link a node to itself. Drag from a port to another port of the same node, or move off the port and release on the node's body.
-
-A link from a node to itself draws as a loop. It leaves and returns by one edge, or goes round the node from an `out` port to an `in` port. More loops on the same node take the free edges first, then nest outward. `loopRadius` sets how far a loop reaches (default `22`).
-
-Rows holding a parallel pair or a loop always draw. With `multi: false` or `selfLoops: false`, they also log a warning.
-
-<Example
-  code={stateMachine}
-  title="A state machine"
-  blurb="directed, multi and selfLoops: two events from Open to Closed, and events that leave a state where it was."
-  try={(
-    <>
-      <b>Hover</b> a state and drag from a port to another state to add a transition,
-      even where one already runs. Drag to another port of the same state to add a loop.{" "}
-      <b>Double-click</b> a label to rename the event. <b>Hover</b> a transition and drag
-      an end to move it, or into empty space to delete it.
-    </>
-  )}
-/>
-
-</Section>
-
 <Section id="naming" title="Naming the tables">
 
 Name the tables for your data, and give each a `role`:
@@ -171,15 +76,17 @@ tables: {
 }
 ```
 
-`data` and `getData()` are then keyed `claims` and `supports`. Marks and edits find their table by role, so `link()` draws `supports` by default. The [argument map](#draw) below uses these names.
+`data` and `getData()` are then keyed `claims` and `supports`. Marks and edits find their table by role, so `link()` draws `supports` by default. The [argument map](#draw) below uses these names. A table with a `source` and a `target` column, or a fact such as `directed`, is a links table without the `role`.
+
+A dataset can declare several links tables. `link()`, the `edit.network.*` edits and the network layouts take the only one. With several, name it with `table`: `link({ table: "supports" })`. A links table declared `nesting: true` makes the network a [hierarchy](/marks/hierarchy).
 
 </Section>
 
 <Section id="draw" title="Drawing a network">
 
-`node()` draws a dot with a label above it. It takes `x` and `y` once for both, and draws the label from a `text` channel. It is a preset over `composite` and works on any table. Any other mark can draw the nodes too; see [What can be a node](#node-marks).
+`node()` draws a dot with a label above it. It takes `x` and `y` once for both, and draws the label from a `text` channel. It is a preset over `composite` and works on any table. Any other mark can draw the nodes too; see [What can be a node](/marks/network/drawing#node-marks).
 
-`link()` draws the links table. Each end sits at the node its `ref` column names.
+`link()` draws the links table. Each end sits at the node its `source` or `target` column names.
 
 <Example
   code={argumentMap}
@@ -190,360 +97,6 @@ tables: {
       <b>Drag</b> a node to move it. <b>Shift-drag</b> from one node to another to
       connect them. <b>Click</b> empty space to add a claim, <b>double-click</b> its
       label to write it, and <b>Alt-click</b> a node to delete it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="curves" title="Connector styles">
-
-`curve` sets a link's shape:
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th><code>curve</code></th><th>shape</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><code>"line"</code></td><td>straight segment (the default)</td></tr>
-      <tr><td><code>"step"</code></td><td>right-angled elbow, turning midway</td></tr>
-      <tr><td><code>"stepBefore"</code> / <code>"stepAfter"</code></td><td>elbow turning at the source / at the target</td></tr>
-      <tr><td><code>"orthogonal"</code></td><td>elbow that leaves each node square out of one of its edges</td></tr>
-      <tr><td><code>"arc"</code></td><td>quadratic bow to one side</td></tr>
-      <tr><td><code>"bezier"</code></td><td>cubic with square tangents</td></tr>
-    </tbody>
-  </table>
-</div>
-
-The `"step"` kinds turn on the straight line between two node positions. `"orthogonal"` leaves and arrives perpendicular to an edge of the node's shape; see [Where a link meets a node](#routing). `cornerRadius` rounds its turns (default `8`; `0` is square).
-
-Give `curve` a column to mix shapes in one mark:
-
-```js
-link({ channels: { curve: { field: "kind" } } })
-```
-
-Any column works, or `{ fn: d => … }` to map one. `arrow` reads a column the same way, so one field can drive both shape and arrowheads.
-
-`curvature` sets how far a link bows. The default, `"auto"`, fans out links that share a pair of nodes and keeps a lone link straight. On a directed network every link bows to the same side of its direction, so `a → b` and `b → a` separate. Pass a number to bow every link equally, and `spread` to change the gap `"auto"` leaves between siblings.
-
-Under `"auto"`, a lone `"arc"` draws straight. A `"line"` with curvature draws as an arc, so links sharing a pair fan apart on a plain `link()`.
-
-A link whose source and target are the same node draws a loop; see [Parallel links and loops](#multi).
-
-A `click` edit such as `reverse` or `remove` responds anywhere along the line.
-
-<Example
-  code={curves}
-  title="Connector shapes"
-  blurb="One link() mark, a kind column driving curve, at a fixed curvature: 0.1."
-  try={(
-    <>
-      <b>Click</b> a connector to step it to the next shape in the{" "}
-      <code>kind</code> domain. The label is the column, so it changes with it — and
-      stepping one to <code>line</code> draws an arc, since this mark sets a curvature.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="routing" title="Where a link meets a node">
-
-A link meets the shape the node mark draws: a dot's circle, a rect's edges, a sticker's paper. With no node mark, it ends at each node's position.
-
-How an end meets the shape depends on whether the node has [ports](#ports):
-
-- **With ports**, an end connects to a port. A pinned end uses the port on its side. An unpinned end uses the usable port facing the other node, and switches ports when the nodes pass each other.
-- **Without ports**, an unpinned end slides. It sits where the line between the two centres leaves the shape, and moves smoothly as the nodes move. A pinned end sits at the middle of its edge.
-
-`inset` sets how far from a node's shape a link stops, in px (default `0`). `sourceInset` and `targetInset` set each end. An end at a port touches the port. An arrowhead fits in the gap.
-
-An `"orthogonal"` connector leaves each end square to its edge and joins the two with the fewest turns. Two sliding ends nearly in line join with one straight leg; further apart, they join with a Z. It routes around a node in the way. Overlapping nodes get the plain route. `"line"` and `"bezier"` connectors also meet the shape, and a bezier leaves a pinned edge square-on.
-
-A node turned by `angle` turns its edges and ports with it, and a side names the node's own edge. An `"orthogonal"` connector runs on the screen's axes, so it meets a turned node on the upright box around it.
-
-`sourceOffset` and `targetOffset` move a pinned end along its edge, as a fraction from `-0.4` to `0.4`. Positive runs clockwise: right along the top, down the right, left along the bottom, up the left.
-
-<Example
-  code={routing}
-  title="Routing"
-  blurb="Notes without ports: one connector straightened, one detouring around a node, one taking the perpendicular edges."
-  try={(
-    <>
-      <b>Drag</b> <i>Legal review</i> out of the way and the long connector takes the
-      direct route. <b>Drag</b> <i>Score</i> sideways and its connector from{" "}
-      <i>Collect</i> goes from straight to a Z. <b>Drag</b> <i>Ship</i> in a circle
-      round <i>Publish</i> and watch the ends slide along the boxes.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="ports" title="Ports">
-
-A **port** is a dot on a node's edge where a link starts or ends. Declare ports with a `ports` channel on the mark that draws the nodes (any mark in [What can be a node](#node-marks)), and put `edit.network.connect()` on it:
-
-```js
-sticker({
-  channels: {
-    x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
-    y: { field: "y" },
-    text: { field: "label" },
-    ports: {
-      value: { out: ["right"], in: ["left"] },
-      edit: edit.network.connect(),
-    },
-  },
-})
-```
-
-The value sets which edges a link may use. Use `fn` or `field` instead of `value` to vary it per node.
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th><code>value</code></th><th>ports</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><code>true</code></td><td>all four edges, either way</td></tr>
-      <tr><td><code>"right"</code> or <code>["left", "right"]</code></td><td>those edges, either way</td></tr>
-      <tr><td><code>{"{ out: [\"right\"], in: [\"left\"] }"}</code></td><td>links leave by the right and arrive by the left (directed networks)</td></tr>
-      <tr><td><code>false</code></td><td>none</td></tr>
-    </tbody>
-  </table>
-</div>
-
-Hover a node to see the ports a link can leave by. Start a drag and the ports that accept it light up. Both follow the `out` and `in` edges and the dataset's constraints.
-
-Drag from a port and a dashed connector follows the pointer. Release on a port to connect there, or on a node's body to connect at its facing port. Release on empty space to cancel. Drag the body to move the node.
-
-<Example
-  code={ports}
-  title="Connecting from ports"
-  blurb="Stickers whose links leave by the right and arrive by the left."
-  try={(
-    <>
-      <b>Hover</b> a note: one port, on the right. <b>Drag</b> from it and only left-hand
-      ports appear. Drop on one and <code>getData()</code> gains a row with both sides.
-    </>
-  )}
-/>
-
-`ports: true` lets any edge connect to any edge, for a diagram you lay out freely.
-
-<Example
-  code={portsAny}
-  title="Any side to any side"
-  blurb="An undirected concept map. Two ties are pinned to edges; two meet whichever port faces the other note."
-  try={(
-    <>
-      <b>Drag</b> <i>What is at stake</i> above <i>Trust in forecasts</i>: its unpinned
-      tie moves to the facing ports. <b>Drag</b> from any port to any other note.{" "}
-      <b>Click</b> empty space for a new idea, <b>double-click</b> one to rename it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="recording" title="Recording sides">
-
-To record which edge each end uses, name the columns in `sourceSide` and `targetSide` channels on the `link` mark. Declare them in the links table as `categorical` over `"top"`, `"right"`, `"bottom"` and `"left"`:
-
-```js
-link({
-  channels: {
-    sourceSide: { field: "fromSide" },
-    targetSide: { field: "toSide" },
-  },
-})
-```
-
-The gestures write those columns, and write `source` and `target` to the links table's `ref` columns:
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th>gesture</th><th>the links table</th></tr>
-    </thead>
-    <tbody>
-      <tr><td>port to port</td><td>a new row, with both sides</td></tr>
-      <tr><td>port to a node&rsquo;s body</td><td>a new row; the target side is <code>null</code></td></tr>
-      <tr><td>a link&rsquo;s end to another node</td><td>that row re-pointed, with its new side</td></tr>
-      <tr><td>a link&rsquo;s end to empty space</td><td>that row removed</td></tr>
-    </tbody>
-  </table>
-</div>
-
-A `null` side is unpinned. It meets the facing port, or slides along a node that has no ports. With no side channel or [side option](#sides), every end is unpinned.
-
-`edit.network.rewire()` in the `link` mark's `edits` puts a handle on each end while you hover the connector. Drag one to another node to reconnect it, or into empty space to disconnect it. `rewire({ channels: ["target"] })` handles one end only.
-
-<Example
-  code={portsRewire}
-  title="Reconnect and disconnect"
-  blurb="node() dots with ports on the left and right, and rewire on the link."
-  try={(
-    <>
-      <b>Drag</b> from a port to another node&rsquo;s port. <b>Hover</b> a connector,
-      then drag its end onto another node to reconnect it, or into space to disconnect it.
-    </>
-  )}
-/>
-
-Constraints decide which ports show. Here each step shows an `out` port until it has one outgoing link.
-
-<Example
-  code={portsLimits}
-  title="Only usable ports"
-  blurb="An end step takes links in but sends none out, and a constraint allows each step one outgoing link."
-  try={(
-    <>
-      <b>Hover</b> <i>Ask</i>: no port, since it already leads somewhere. <b>Hover</b>{" "}
-      <i>Done</i>: no port either. <b>Drag</b> from <i>Check</i> and only the left-hand
-      ports of the other steps appear. Drag the end of <i>Ask</i>&rsquo;s link into
-      space and its port comes back.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="sides" title="Pinned sides">
-
-As options, `sourceSide` and `targetSide` pin every link's ends to `"top"`, `"right"`, `"bottom"` or `"left"`, so a diagram reads the same way however the boxes are arranged. Both default to `null`. A pinned end leaves its edge square-on, and routes around its own box if the other node is behind it.
-
-The options set how links draw and write nothing to the data. Give one `{ fn: d => … }` to derive a side from a column you already have. To record sides in the data, use channels; see [Recording sides](#recording).
-
-<Example
-  code={sides}
-  title="Pinned sides"
-  blurb="curve: orthogonal with sourceSide and targetSide fixed, so flow reads left to right."
-  try={(
-    <>
-      <b>Drag</b> a stage anywhere. Every connector still leaves the right edge and
-      enters the left one, and <code>getData()</code> changes only{" "}
-      <code>x</code> and <code>y</code>.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="node-marks" title="What can be a node">
-
-Any mark that draws a shape at an `x` and a `y` can draw the nodes: `point`, `rect`, `text`, a `composite`, and the rest. Point it at the nodes table; channels, scales and edits work as usual. See [Which table a mark draws](/schema#table).
-
-Links meet the shape the mark draws, and a [`ports`](#ports) channel puts ports on that shape's edges:
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th>mark</th><th>a link meets</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><code>point</code>, <code>node</code></td><td>the dot's circle, or a square symbol's edges</td></tr>
-      <tr><td><code>ellipse</code></td><td>the ellipse, at <code>rx</code> and <code>ry</code></td></tr>
-      <tr><td><code>rect</code>, <code>sticker</code></td><td>the box's edges</td></tr>
-      <tr><td><code>text</code></td><td>the box around the measured text, so an emoji or a word works</td></tr>
-      <tr><td><code>face</code>, any <code>composite</code> placing parts in its <a href="/marks/composite#box">box</a></td><td>the box's circle</td></tr>
-      <tr><td>any other <code>composite</code></td><td>its first part that draws a shape</td></tr>
-    </tbody>
-  </table>
-</div>
-
-A glyph puts `ports` on its main shape: the box's circle, or its first shape part. When a glyph draws a shape and a label, links meet the shape, so a `node()`'s links meet its dot.
-
-<Example
-  code={emojiNodes}
-  title="Emoji as nodes"
-  blurb="A plain text() mark draws the nodes, with ports on every side of each emoji."
-  try={(
-    <>
-      <b>Hover</b> an emoji and drag from a port to another to link them.{" "}
-      <b>Drag</b> an emoji to move it. <b>Hover</b> a link and drag its end to
-      re-point it, or into empty space to remove it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="faces" title="Faces as nodes">
-
-To draw the nodes with [`face`](/marks/face), give it `x` and `y` columns on the nodes table and put the `ports` channel on it. Here a link leaves by the right or the bottom and arrives by the left or the top. The face keeps its own edits: `move` on the head, and `slide` on the mouth.
-
-<Example
-  code={facesAsNodes}
-  title="Whose mood rubs off on whom"
-  blurb="face() over a network's nodes table, with ports out on the right and bottom and in on the left and top."
-  try={(
-    <>
-      <b>Hover</b> a face and drag from a port to another face to link them.{" "}
-      <b>Drag</b> a mouth to change the mood, or a face to move it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="gestures" title="Building the topology">
-
-Three edits are specific to networks. The rest is ordinary editing.
-
-`edit.network.connect()` creates a link. Put it on a [`ports`](#ports) channel, or in the node mark's `edits` to drag from a node's body. On the body, separate it from `move` with `when`: `connect({ when: when.shift })` beside `move({ when: when.noShift })`. With `selfLoops: true`, release on the starting node to draw a loop. When the nodes draw no shape, a drop within `threshold` px of a node's centre connects.
-
-`edit.network.rewire()` moves a link's ends; see [Recording sides](#recording).
-
-`edit.network.reverse()` on the `link` mark swaps the two ends on a click. Columns the link records its sides in swap with the ends, so each node keeps the port the link meets it at. Every other column stays. Give it a `when` if the mark carries another click edit. On `directed: false` it leaves the row unchanged and logs a warning.
-
-`create()` mints a node where you click. The node table's `key` gives it an identity, so you can link it straight away.
-
-`remove()` deletes a node and every link to it.
-
-[`ui.network()`](/ui/network) puts these edits behind icons and a menu: a **+** beside a port that adds a linked node, link and detach icons beside it, and a right-click menu to add a node of a chosen category.
-
-<Example
-  code={weightedLinks}
-  title="Weighted links"
-  blurb="A link's own columns drive its width and colour, and rewire moves its source end."
-  try={(
-    <>
-      <b>Drag</b> a name to move it. <b>Hover</b> a link, then drag the handle at its
-      source end onto a different person to re-point it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="attributes" title="Link attributes">
-
-A link row is a row like any other. Give the links table columns, then encode them on `link()`'s style channels or edit them with `set`, `cycle` and `editText`.
-
-`channels.text` draws a label at the midpoint, and takes `editText()` as a `text` mark does. Double-click anywhere along the connector to open the editor.
-
-`stroke` and `strokeWidth` paint the connector and its arrowhead. `fill` paints the label (default: the theme's ink).
-
-A label sits on its connector. `labelBackground` puts a plate behind it:
-
-```js
-link({ labelBackground: true, channels: { text: { field: "note" } } })
-```
-
-`true` uses the theme's backdrop, which reads as a gap in the line. Pass a colour string for any other plate. `labelOpacity` (default `0.9`) sets how much of the connector shows through. `labelPadding` and `labelRadius` size the plate.
-
-<Example
-  code={linkAttributes}
-  title="Link attributes"
-  blurb="A link's own columns drive its width, its colour and its label."
-  try={(
-    <>
-      <b>Double-click</b> a connector to retype its label. <b>Drag</b> a name to move it —
-      the connectors and their labels follow.
     </>
   )}
 />

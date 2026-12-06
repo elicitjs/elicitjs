@@ -26,7 +26,7 @@ import { createViewProjection } from "./projection.js";
 
 // Scales re-resolve every render; `warn` dedups once per key.
 import { warn as warnOnce } from "./dev.js";
-import { refDomain, fieldsOf } from "./schema.js";
+import { refDomain, fieldsOf, isRefType } from "./schema.js";
 
 /**
  * Bring the three forms a `scale` option can take to one shape.
@@ -216,7 +216,7 @@ export function resolveScales(features, tables, spec, dims) {
         const declared = fieldsFor(feature)[chSpec.field];
         // A `ref` is a category whose domain is derived from the column it points
         // at. Substituted here so the rest of resolution never sees refs.
-        if (declared && declared.type === 'ref' && schemaSpec) {
+        if (declared && isRefType(declared.type) && schemaSpec) {
           a.schemas.push({
             type: 'categorical',
             domain: refDomain(schemaSpec, declared, tables),

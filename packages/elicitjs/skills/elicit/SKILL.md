@@ -49,7 +49,7 @@ Most requests have a mark or an example already. Start from the closest one, kee
 - How a week is going, as a plant that grows: `example:case-studies/glyphs/wellbeing-plant`.
 - Things placed on a picture or floor plan: `guides.image`, `example:guides/a-floor-plan-to-place-things-on`.
 - Sticky notes to write and arrange: `sticker`, `example:marks/sticker/sticky-notes`; a flowchart: `example:marks/sticker/flowchart`.
-- Cards sorted into buckets: a hierarchy, `example:marks/hierarchy/buckets`.
+- Cards sorted into buckets: a hierarchy, `example:marks/hierarchy/containers/buckets`.
 - Bars or points dragged to an estimate: `barY` with a `move` edit, and `maintainSum` when they must add up.
 - A line they draw, such as a forecast: `line.draw`, `example:marks/line/draw-then-reshape`.
 - A diagram, mind map or concept map they add to and prune: a network schema, `example:marks/network/from-empty` (see [spec.md](references/spec.md#a-diagram)).

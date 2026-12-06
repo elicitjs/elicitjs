@@ -1,0 +1,88 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { LayoutExplorer } from '../../../../components/LayoutExplorer';
+import { api } from './api';
+
+import networkLayered from './_examples/network-layered.example.txt';
+import networkTree from './_examples/network-tree.example.txt';
+import networkForce from './_examples/network-force.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Network layouts
+
+<Lead>`layout.network.layered`, `tree` and `force` place a network&rsquo;s nodes from its links. Declare them in `layout: [...]` on the spec. `place` decides whether a layout moves only new rows or every row.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="network" title="Network layouts">
+
+`layout.network.*` places nodes from their links. Each one places the nodes a links table joins. `layered` and `force` take the dataset's only links table, and `tree` takes the table declared `tree: true` or `nesting: true`. When several tables fit, name one with `table`. With none to take, a layout logs a warning and does nothing. `where` picks the nodes it places.
+
+- `layout.network.layered({ direction, gap, rankGap, place, where, table })` draws ranks for flowcharts and causal maps. Every link runs one way (`direction`: `"down"`, `"right"`, `"up"` or `"left"`), and nodes in a rank are ordered to cut crossings. A cycle has to break somewhere, so one link in each loop points back.
+- `layout.network.tree({ direction, gap, rankGap, place, where, table })` draws a tidy tree for trees and mind maps. Each parent sits centred on its children, and siblings keep the order you drew them in. `direction: "radial"` puts the root in the middle with a ring per depth. The root is a node no link points to. Name any links table with `table` to draw the tree in it: links that make a cycle or give a node two parents are left out of the layout, with a warning.
+- `layout.network.force({ length, gap, place, where, table })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. The same rows always give the same drawing.
+
+`gap` is the space in px between neighbouring boxes, and `rankGap` the space between ranks or depths.
+
+<Example
+  code={networkLayered}
+  title="A causal map laid out in ranks"
+  blurb="layout.network.layered places factors that have no position. The loop through Supply points one link back up."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a factor anywhere: it stays where you drop it. <b>Drag</b> from a port to another factor to add a cause.
+    </>
+  )}
+/>
+
+<Example
+  code={networkTree}
+  title="A mind map as a tidy tree"
+  blurb='layout.network.tree({ direction: "right", place: "all" }) redraws the tree on every change.'
+  tall
+  try={(
+    <>
+      <b>Drag</b> Hiking below Museums and let go: the two swap places.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="place" title="Placing new rows or every row">
+
+`place` decides which rows a network layout moves.
+
+- `place: "new"` (the default) positions only rows with no `x` or `y` yet: the seed, a `setData` call, or rows added from outside. Every row that has a position stays where it is, so a participant's arrangement is never redrawn.
+- `place: "all"` redraws every row whenever the nodes or links change. It starts from the current drawing, so a dragged node changes its rank order, sibling order or starting point instead of springing back.
+
+Locked rows stay put under both.
+
+<Example
+  code={networkForce}
+  title="New concepts placed around the ones already drawn"
+  blurb='layout.network.force({ length: 80 }) places the seven concepts with no position. The three placed ones stay where they are.'
+  tall
+  try={(
+    <>
+      <b>Drag</b> any concept: nothing else moves.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="explore" title="Layouts and link shapes together">
+
+A layout places the nodes, and the link mark's `curve` draws the links between them. `sourceSide` and `targetSide` pin where a link leaves and arrives, so its ends follow the layout's direction. Links are drawn one at a time, so several can end at one point on a node, and long links in a layered drawing pass close to the nodes they skip.
+
+<LayoutExplorer />
+
+</Section>

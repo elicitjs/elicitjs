@@ -161,7 +161,7 @@ describe('data is never entered', () => {
         expect(spec.data[0].label).toBe('2020-01-01');
         const tables = compile({
             data: { nodes: [{ id: 'a', at: '2020-01-01' }], links: [] },
-            schema: { structure: 'network', tables: { nodes: { id: { type: 'categorical', key: true }, at: { type: 'temporal' } }, links: { source: { type: 'categorical', ref: 'nodes' }, target: { type: 'categorical', ref: 'nodes' } } } },
+            schema: { structure: 'network', tables: { nodes: { id: { type: 'categorical', key: true }, at: { type: 'temporal' } }, links: { source: { type: 'source' }, target: { type: 'target' } } } },
         });
         expect(tables.data.nodes[0].at).toBeInstanceOf(Date);
     });

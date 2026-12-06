@@ -13,7 +13,7 @@ import { neighboursOf } from '../neighbours.js';
 import { panelNodes } from '../panel.js';
 import { reserveLegends } from '../legends.js';
 import { reserveTitles, titleNodes } from '../titles.js';
-import { treeOf } from '../hierarchy.js';
+import { treeOf, nestingOf } from '../hierarchy.js';
 import { layoutIO } from '../fit.js';
 import { createMotion, easeRows } from '../motion.js';
 import { createNodeMotion } from './carry.js';
@@ -43,6 +43,45 @@ function applyGhostStyle(node, ghost) {
     if (g.strokeDash != null) node.strokeDasharray = g.strokeDash;
 }
 
+
+/**
+ * A count beside each link that stands for several (a fold merged them): "×3" at
+ * the middle of the link's drawn path.
+ * @param {any[]} nodes a link mark's built nodes
+ * @param {Map<number, number>} counts
+ * @param {any} theme
+ * @returns {any[]}
+ */
+function mergedBadges(nodes, counts, theme) {
+    /** @type {any[]} */
+    const out = [];
+    const ui = theme.ui || {};
+    for (const [index, n] of counts) {
+        const body = nodes.find((m) => m && m.index === index && m.type === 'path' && !m.hit && Array.isArray(m.points) && m.points.length > 1);
+        if (!body) continue;
+        const pts = body.points;
+        let total = 0;
+        for (let k = 1; k < pts.length; k++) total += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+        let left = total / 2;
+        let mid = pts[0];
+        for (let k = 1; k < pts.length; k++) {
+            const step = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+            if (step >= left) {
+                const t = step ? left / step : 0;
+                mid = [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t];
+                break;
+            }
+            left -= step;
+        }
+        out.push({
+            type: 'text', x: mid[0], y: mid[1] - 6, text: `×${n}`,
+            textAnchor: 'middle', fontSize: 10, fill: ui.muted || '#6b7280',
+            stroke: theme.background || '#fff', strokeWidth: 3,
+            data: body.data, index, pointerEvents: 'none',
+        });
+    }
+    return out;
+}
 
 /**
  * @typedef {object} RenderDeps
@@ -90,6 +129,7 @@ function applyGhostStyle(node, ghost) {
  * @property {() => Set<number> | null} heldStill
  * @property {() => number[] | null} inFlight
  * @property {(feature: any) => import('../../types').Edit[]} activeEdits
+ * @property {ReturnType<typeof import('./fold.js').createFold>} fold
  * @property {() => number} getStage
  * @property {(table: string) => Set<number>} selectionIn
  * @property {(table?: string) => number[]} selectionList
@@ -114,7 +154,7 @@ function applyGhostStyle(node, ghost) {
  */
 export function createRender(chart, deps) {
     const {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt, motionDuration, rendered,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Does this feature draw the dataset's rows? Elements draw a scale, and map
@@ -345,7 +385,8 @@ export function createRender(chart, deps) {
             yields: chart.strokeRow != null ? new Set([chart.strokeRow]) : null,
         }, table);
         if (!layoutTracks.has(table)) return settle();
-        const nesting = isHierarchy ? schemaSpec.byRole.nesting : null;
+        const found = isHierarchy ? nestingOf(schemaSpec) : null;
+        const nesting = found ? found.table : null;
         const key = [chart.tables[table], nesting ? chart.tables[nesting] : null,
             chart.strokeNodes, chart.strokeRow, held ? [...held].join() : '', layoutSignature(table)];
         const memo = strokeMemos.get(table);
@@ -378,7 +419,8 @@ export function createRender(chart, deps) {
                 rows = strokeRows(table);
             }
             const hasTrack = layoutTracks.has(table);
-            if (!hasTrack && (!rows || rows === committed)) continue;
+            const folds = isHierarchy && fold.on;
+            if (!hasTrack && !folds && (!rows || rows === committed)) continue;
             const tree = isHierarchy ? treeOf(schemaSpec, chart.tables) : null;
             const roots = isHierarchy ? [...(inFlight() || [])] : [];
             if (grabbed && grabbed.table === table && ui.grab.index != null) roots.push(ui.grab.index);
@@ -391,6 +433,8 @@ export function createRender(chart, deps) {
             let drawn = rows && rows !== committed
                 ? rows.map((row, i) => (flying.has(i) ? committed[i] : row))
                 : committed;
+            // A folded node is drawn at its folded size, eased like any size change.
+            if (folds) drawn = fold.drawRows(drawn, chart.tables);
             if (hasTrack) drawn = easedLayout(table, drawn, flying, (i) => (tree ? tree.hasChildren(i) : false), snapAll);
             if (drawn !== committed) (overrides || (overrides = {}))[table] = drawn;
         }
@@ -410,12 +454,19 @@ export function createRender(chart, deps) {
         const snapAll = chart.snapNext;
         chart.snapNext = false;
         if (fade) fade.begin(snapAll);
-        const drawn = liveTables(snapAll);
+        const live = liveTables(snapAll);
+        // What a fold hides, and the links it merges (engine/fold.js).
+        const folding = fold.on ? fold.view(live) : null;
+        chart.folding = folding;
+        const drawn = folding ? folding.tables : live;
 
         features.forEach(feature => {
             // A feature draws its committed rows, or a live proposal's. Any other
             // proposal is drawn by ghostPass.
             const currentData = drawn[feature.table] || [];
+            const hiddenRows = folding ? folding.hidden[feature.table] : null;
+            const proxyRows = folding ? folding.proxy[feature.table] : null;
+            const counts = folding && feature.table !== fold.nodesTable ? folding.count[feature.table] : null;
             const isLocked = isLockedIn(feature.table);
             // Row handles are dropped on locked rows and when no edit is active.
             // Dropped before featureNodes is written, so picking never sees them.
@@ -423,8 +474,13 @@ export function createRender(chart, deps) {
             const nodes = warnScope(feature.specPath, () => feature.build(currentData, chart.scales, chart.innerWidth, chart.innerHeight, {
                 tables: drawn, schema: schemaSpec, table: feature.table,
                 nodeBox: nodeBoxRule(), nodePorts: nodePortsRule,
+                fold: folding ? folding.state : null,
             })).filter((/** @type {any} */ node) => !(node && node.rowHandle && (!hasLiveEdit
-                || (isLocked && isNodeLocked(node, feature, currentData, isLocked)))));
+                || (isLocked && isNodeLocked(node, feature, currentData, isLocked))))
+                // A row inside a folded node is not drawn.
+                && !(hiddenRows && node && typeof node.index === 'number' && hiddenRows.has(node.index)));
+            // A link drawn for several merged ones says how many.
+            if (counts && counts.size) nodes.push(...mergedBadges(nodes, counts, theme));
             featureNodes[feature.id] = nodes;
 
             const declaredEdits = collectEdits(feature);
@@ -483,12 +539,16 @@ export function createRender(chart, deps) {
                 // Each node row paints as one unit, a container beneath what it holds (see paintOrder).
                 if (tree && typeof node.index === 'number') {
                     node.stack = tree.paintRank(node.index);
+                    // A node that holds others (what `edit.hierarchy.fold` grabs).
+                    if (tree.hasChildren(node.index)) node.holds = true;
                     // What is being carried paints above everything it passes over.
                     if (lifted && lifted.has(node.index)) node.raise = true;
                 }
                 // Chart elements and `clip: false` marks are never clipped.
                 if ((feature.views === 'scale' || feature.clip === false) && node.unclipped == null) node.unclipped = true;
-                const locked = isLocked && isNodeLocked(node, feature, currentData, isLocked);
+                // A link standing for links into a folded node is drawn, not edited.
+                const locked = (isLocked && isNodeLocked(node, feature, currentData, isLocked))
+                    || !!(proxyRows && typeof node.index === 'number' && proxyRows.has(node.index));
                 if (locked) node.locked = true;
                 if (editable && !locked) {
                     node.editable = true;
@@ -568,8 +628,9 @@ export function createRender(chart, deps) {
                     nodeBox: nodeBoxRule(),
                     nodePorts: nodePortsRule,
                 });
+                const hiddenRows = chart.folding ? chart.folding.hidden[feature.table] : null;
                 const kept = ghostNodes.filter((/** @type {any} */ node) => {
-                    const keep = node.index != null ? changedIdx.has(node.index) : true;
+                    const keep = node.index != null ? changedIdx.has(node.index) && !(hiddenRows && hiddenRows.has(node.index)) : true;
                     if (!keep) return false;
                     node.ghost = true;
                     node.featureId = feature.id;

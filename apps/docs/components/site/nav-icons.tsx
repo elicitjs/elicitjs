@@ -386,8 +386,116 @@ const ICONS: Record<string, ReactNode> = {
   ),
 };
 
-// The network chart's glyph also stands for its UI page.
-ICONS['/ui/network'] = ICONS.network;
+// ── Network, Hierarchy and Geo groups ────────────────────────────────────
+// Each overview takes its mark's glyph by slug; the pages under it are keyed by route.
+Object.assign(ICONS, {
+  '/structure': (
+    <>
+      <rect x="1.8" y="2.5" width="5" height="4.2" rx=".8" />
+      <rect x="9.2" y="9.3" width="5" height="4.2" rx=".8" {...F} opacity=".45" />
+      <path d="M4.3 6.7v4.7h4.9" />
+    </>
+  ),
+  '/marks/network/types': (
+    <>
+      <circle cx="3.5" cy="8" r="1.9" {...F} />
+      <circle cx="12.5" cy="8" r="1.9" {...F} />
+      <path d="M5.6 6.2C7 4.6 9 4.6 10.4 6.2" />
+      <path d="M5.6 9.8c1.4 1.6 3.4 1.6 4.8 0" opacity=".5" />
+      <path d="m9.3 4.6 1.1 1.6-1.9.4" />
+    </>
+  ),
+  '/marks/network/drawing': (
+    <>
+      <circle cx="3.5" cy="12" r="1.9" {...F} />
+      <circle cx="12.5" cy="4" r="1.9" {...F} />
+      <path d="M5.4 12C10 12 6 4 10.6 4" />
+    </>
+  ),
+  '/marks/network/ports': (
+    <>
+      <rect x="4" y="4" width="8" height="8" rx="1.2" />
+      <circle cx="12" cy="8" r="1.4" {...F} />
+      <circle cx="4" cy="8" r="1.4" {...F} opacity=".5" />
+      <path d="M13.4 8H15" />
+    </>
+  ),
+  '/marks/network/editing': (
+    <>
+      <circle cx="3.5" cy="11.5" r="1.9" {...F} />
+      <circle cx="12.5" cy="4.5" r="1.9" opacity=".6" />
+      <path d="M5.2 10.2 10.8 5.8" strokeDasharray="1.4 1.6" />
+    </>
+  ),
+  '/marks/network/layouts': (
+    <>
+      <path d="M8 4.5 4 11.5M8 4.5l4 7" opacity=".5" />
+      <circle cx="8" cy="3.5" r="1.8" {...F} />
+      <circle cx="4" cy="12" r="1.8" {...F} />
+      <circle cx="12" cy="12" r="1.8" {...F} />
+    </>
+  ),
+  '/marks/network/ui': (
+    <>
+      <circle cx="5" cy="9" r="3" {...F} />
+      <rect x="9.5" y="2" width="5" height="5" rx="1.2" />
+      <path d="M12 3.4v2.2M10.9 4.5h2.2" />
+    </>
+  ),
+  '/marks/hierarchy/containers': (
+    <>
+      <rect x="1.8" y="2.5" width="12.4" height="11" rx="1.4" />
+      <rect x="4" y="6.5" width="3.4" height="4.6" rx=".7" {...F} />
+      <rect x="8.6" y="6.5" width="3.4" height="4.6" rx=".7" {...F} opacity=".5" />
+    </>
+  ),
+  '/marks/hierarchy/arrange': (
+    <>
+      <rect x="3" y="1.8" width="10" height="12.4" rx="1.4" />
+      <rect x="5" y="4" width="6" height="2.2" rx=".5" {...F} />
+      <rect x="5" y="7.2" width="6" height="2.2" rx=".5" {...F} />
+      <rect x="5" y="10.4" width="6" height="2.2" rx=".5" {...F} opacity=".45" />
+    </>
+  ),
+  '/marks/hierarchy/editing': (
+    <>
+      <rect x="6" y="5" width="8.4" height="8.4" rx="1.3" />
+      <rect x="1.6" y="1.6" width="3.6" height="3.6" rx=".7" {...F} />
+      <path d="m5.6 5.6 3 3M8.6 6.2v2.4H6.2" />
+    </>
+  ),
+  '/marks/hierarchy/fold': (
+    <>
+      <rect x="2" y="4" width="12" height="8" rx="1.4" />
+      <path d="M5.5 8h5" />
+    </>
+  ),
+  '/marks/hierarchy/ui': (
+    <>
+      <rect x="1.8" y="5" width="9" height="8.5" rx="1.3" />
+      <rect x="9.5" y="1.8" width="5" height="5" rx="1.2" {...F} opacity=".3" />
+      <path d="M10.9 4.3h2.2" />
+    </>
+  ),
+  '/marks/geo/points': (
+    <>
+      <path d="M2 13.5h12" opacity=".45" />
+      <circle cx="5" cy="5.5" r="1.8" {...F} />
+      <path d="M5 7.3v4" />
+      <circle cx="11" cy="7.5" r="1.8" {...F} opacity=".55" />
+      <path d="M11 9.3v2" opacity=".55" />
+    </>
+  ),
+  '/marks/geo/shapes': (
+    <>
+      <path d="M3 11 5 4l6.5 1.5L13 12Z" fill="currentColor" fillOpacity=".2" />
+      <circle cx="3" cy="11" r="1.2" {...F} />
+      <circle cx="5" cy="4" r="1.2" {...F} />
+      <circle cx="11.5" cy="5.5" r="1.2" {...F} />
+      <circle cx="13" cy="12" r="1.2" {...F} />
+    </>
+  ),
+});
 
 /** The glyph for a nav page, or a plain dot for one with none. */
 export function NavIcon({ href, className }: { href: string; className?: string }) {

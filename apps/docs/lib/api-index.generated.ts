@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.5.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-03T20:44:43.365Z";
+export const API_GENERATED_AT = "2026-12-06T17:56:00.000Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -31,7 +31,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "edit",
     "blurb": "Edits map a gesture back through a scale to write a column.",
-    "count": 55
+    "count": 56
   },
   {
     "namespace": "constraints",
@@ -544,7 +544,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "motion",
       "contains"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/shapes"
   },
   {
     "namespace": "plot",
@@ -563,7 +563,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "motion",
       "contains"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/points"
   },
   {
     "namespace": "plot",
@@ -586,7 +586,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "motion",
       "contains"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/shapes"
   },
   {
     "namespace": "plot",
@@ -605,7 +605,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "motion",
       "contains"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/shapes"
   },
   {
     "namespace": "plot",
@@ -626,7 +626,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "motion",
       "contains"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/points"
   },
   {
     "namespace": "plot",
@@ -781,7 +781,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "motion",
       "contains"
     ],
-    "docs": "/marks/network"
+    "docs": "/marks/network/drawing"
   },
   {
     "namespace": "plot",
@@ -830,7 +830,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "motion",
       "contains"
     ],
-    "docs": "/marks/network"
+    "docs": "/marks/network/drawing"
   },
   {
     "namespace": "plot",
@@ -1874,7 +1874,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/shapes"
   },
   {
     "namespace": "edit",
@@ -1910,7 +1910,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/points"
   },
   {
     "namespace": "edit",
@@ -1949,7 +1949,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/shapes"
   },
   {
     "namespace": "edit",
@@ -1987,7 +1987,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/shapes"
   },
   {
     "namespace": "edit",
@@ -2023,7 +2023,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/points"
   },
   {
     "namespace": "edit",
@@ -2057,7 +2057,41 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/geo"
+    "docs": "/marks/geo/shapes"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.hierarchy",
+    "name": "fold",
+    "qualified": "edit.hierarchy.fold",
+    "call": "edit.hierarchy.fold(options)",
+    "own": [],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/marks/hierarchy/fold"
   },
   {
     "namespace": "edit",
@@ -2093,7 +2127,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/hierarchy"
+    "docs": "/marks/hierarchy/editing"
   },
   {
     "namespace": "edit",
@@ -2491,7 +2525,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/network"
+    "docs": "/marks/network/editing"
   },
   {
     "namespace": "edit",
@@ -2525,7 +2559,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/network"
+    "docs": "/marks/network/editing"
   },
   {
     "namespace": "edit",
@@ -2559,7 +2593,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "cursor",
       "grabs"
     ],
-    "docs": "/marks/network"
+    "docs": "/marks/network/editing"
   },
   {
     "namespace": "edit",
@@ -3586,7 +3620,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "table"
     ],
-    "docs": "/marks/hierarchy"
+    "docs": "/marks/hierarchy/containers"
   },
   {
     "namespace": "constraints",
@@ -3827,7 +3861,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "table",
       "where"
     ],
-    "docs": "/layout"
+    "docs": "/marks/network/layouts"
   },
   {
     "namespace": "layout",
@@ -3840,7 +3874,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "table",
       "where"
     ],
-    "docs": "/layout"
+    "docs": "/marks/network/layouts"
   },
   {
     "namespace": "layout",
@@ -3853,7 +3887,7 @@ export const API_INDEX: ApiIndexEntry[] = [
       "table",
       "where"
     ],
-    "docs": "/layout"
+    "docs": "/marks/network/layouts"
   },
   {
     "namespace": "layout",

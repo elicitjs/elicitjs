@@ -22,7 +22,9 @@ import { api as ellipseApi } from '../../app/marks/ellipse/api';
 import { api as curveApi } from '../../app/marks/curve/api';
 import { api as symbolApi } from '../../app/marks/symbol/api';
 import { api as geoApi } from '../../app/marks/geo/api';
-import { api as networkApi } from '../../app/marks/network/api';
+import { api as geoPointsApi } from '../../app/marks/geo/points/api';
+import { api as geoShapesApi } from '../../app/marks/geo/shapes/api';
+import { api as networkApi } from '../../app/marks/network/drawing/api';
 import { api as stickerApi } from '../../app/marks/sticker/api';
 
 export type MarkManifestEntry = {
@@ -281,7 +283,7 @@ export const MARKS: MarkManifestEntry[] = [
     family: 'node',
     label: 'Network node',
     category: 'Composites & glyphs',
-    docHref: '/marks/network',
+    docHref: '/marks/network/drawing',
     api: networkApi,
     factoryNames: { auto: 'node' },
     buildable: true,
@@ -292,7 +294,7 @@ export const MARKS: MarkManifestEntry[] = [
     family: 'link',
     label: 'Network link',
     category: 'Composites & glyphs',
-    docHref: '/marks/network',
+    docHref: '/marks/network/drawing',
     api: networkApi,
     factoryNames: { auto: 'link' },
     buildable: true,
@@ -338,8 +340,8 @@ export const MARKS: MarkManifestEntry[] = [
     family: 'geoPoint',
     label: 'Geo point pin',
     category: 'Geo & spatial',
-    docHref: '/marks/geo',
-    api: geoApi,
+    docHref: '/marks/geo/points',
+    api: geoPointsApi,
     factoryNames: { auto: 'geoPoint' },
     buildable: true,
     channels: ['lon', 'lat', 'size', 'fill'],
@@ -349,8 +351,8 @@ export const MARKS: MarkManifestEntry[] = [
     family: 'geoLine',
     label: 'Geo line path',
     category: 'Geo & spatial',
-    docHref: '/marks/geo',
-    api: geoApi,
+    docHref: '/marks/geo/shapes',
+    api: geoShapesApi,
     factoryNames: { auto: 'geoLine' },
     buildable: true,
     channels: ['lon', 'lat'],
@@ -360,8 +362,8 @@ export const MARKS: MarkManifestEntry[] = [
     family: 'geoPolygon',
     label: 'Geo polygon area',
     category: 'Geo & spatial',
-    docHref: '/marks/geo',
-    api: geoApi,
+    docHref: '/marks/geo/shapes',
+    api: geoShapesApi,
     factoryNames: { auto: 'geoPolygon' },
     buildable: true,
     channels: ['geometry', 'fill'],
@@ -371,8 +373,8 @@ export const MARKS: MarkManifestEntry[] = [
     family: 'geoRect',
     label: 'Geo bounding rect',
     category: 'Geo & spatial',
-    docHref: '/marks/geo',
-    api: geoApi,
+    docHref: '/marks/geo/shapes',
+    api: geoShapesApi,
     factoryNames: { auto: 'geoRect' },
     buildable: true,
     channels: ['west', 'south', 'east', 'north'],
@@ -382,8 +384,8 @@ export const MARKS: MarkManifestEntry[] = [
     family: 'geoText',
     label: 'Geo text label',
     category: 'Geo & spatial',
-    docHref: '/marks/geo',
-    api: geoApi,
+    docHref: '/marks/geo/points',
+    api: geoPointsApi,
     factoryNames: { auto: 'geoText' },
     buildable: true,
     channels: ['lon', 'lat', 'text'],

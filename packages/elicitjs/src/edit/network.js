@@ -15,7 +15,7 @@ import { pickThreshold, HIT_TOLERANCE } from './pick.js';
 import { nodeBoxesOf, boxAt } from '../plot/nodeBox.js';
 import { anchorOn, LINK_SIDES } from '../plot/linkRouter.js';
 import { roleAllows, portKey } from '../plot/port.js';
-import { isDirected, linkRulesOf } from '../core/schema.js';
+import { isDirected, linkRulesOf, linksIn } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 
 /** How near the pointer must come to a node's CENTRE for a drag to land on it, when no mark declares the node's box. */
@@ -28,47 +28,42 @@ const DEFAULT_EXTENT = 12;
 const LOOP_TRAVEL = 8;
 
 /**
- * The nodes-role table's name, schema, rows and key column.
+ * The table the written links join: its name, schema, rows and key column.
  * @param {import('../types').EditContext} ctx
  * @returns {{ name: string, table: any, rows: any[], key: string } | null}
  */
 function nodesOf(ctx) {
     const spec = /** @type {any} */ (ctx).schemaSpec;
     if (!spec) return null;
-    const name = spec.byRole.nodes || spec.primary;
+    const links = linksIn(spec, /** @type {any} */ (ctx).table);
+    const name = links ? links.nodes : (spec.byRole.nodes || spec.primary);
     const table = spec.tables[name];
     if (!table || !table.key) return null;
     return { name, table, rows: (/** @type {any} */ (ctx).tables || {})[name] || [], key: table.key };
 }
 
 /**
- * The link columns, from the link mark's channels: `source`/`target` (else the
- * table's two `ref` columns, in order) and `sourceSide`/`targetSide` (only where a
- * channel names a field).
+ * The link columns of the table the edit writes: its two ends, from the schema,
+ * and `sourceSide`/`targetSide` (only where a channel names a field).
  * @param {import('../types').EditContext} ctx
  * @param {Record<string, any>} channels the link mark's channel map
  * @returns {{ source: string, target: string, sourceSide: string | null, targetSide: string | null } | null}
  */
 function linkFieldsOf(ctx, channels) {
     const spec = /** @type {any} */ (ctx).schemaSpec;
-    const name = spec && (spec.byRole.links || /** @type {any} */ (ctx).table);
-    const table = spec && spec.tables[name];
-    if (!table) return null;
-    const refs = Object.keys(table.fields).filter((f) => table.fields[f] && table.fields[f].type === 'ref');
+    const links = spec ? linksIn(spec, /** @type {any} */ (ctx).table) : null;
+    if (!links || !links.source || !links.target) return null;
     const named = (/** @type {string} */ ch) => (channels[ch] && channels[ch].field != null ? channels[ch].field : null);
-    const source = named('source') || refs[0];
-    const target = named('target') || refs[1];
-    if (!source || !target) return null;
-    return { source, target, sourceSide: named('sourceSide'), targetSide: named('targetSide') };
+    return { source: links.source, target: links.target, sourceSide: named('sourceSide'), targetSide: named('targetSide') };
 }
 
 /** @param {string} edit */
 function warnRefs(edit) {
     warn(
         'schema-incomplete', `${edit}:refs`,
-        `edit.network.${edit}() cannot find the link table's endpoint columns. Declare them ` +
-        'as references (source: { type: "ref" }, target: { type: "ref" }), or name them on the ' +
-        'link mark: channels: { source: { field: … }, target: { field: … } }.'
+        `edit.network.${edit}() writes a links table, and the table it would write is not one. ` +
+        'Declare it (source: { type: "source" }, target: { type: "target" }), and name it with ' +
+        '`table` when the schema has several links tables.'
     );
 }
 
@@ -196,8 +191,9 @@ function portTargets(ctx, end) {
  */
 function linked(ctx, fields, a, b, skip) {
     const spec = /** @type {any} */ (ctx).schemaSpec;
-    if (linkRulesOf(spec).multi) return false;
-    const undirected = isDirected(spec) === false;
+    const table = /** @type {any} */ (ctx).table;
+    if (linkRulesOf(spec, table).multi) return false;
+    const undirected = isDirected(spec, table) === false;
     return ctx.data.some((d, i) => {
         if (!d || i === skip) return false;
         if (d[fields.source] === a && d[fields.target] === b) return true;
@@ -260,7 +256,7 @@ export function connect(options = {}) {
                 return datum ? [...ctx.data, datum] : undefined;
             };
 
-            const loops = linkRulesOf(/** @type {any} */ (ctx).schemaSpec).selfLoops;
+            const loops = linkRulesOf(/** @type {any} */ (ctx).schemaSpec, /** @type {any} */ (ctx).table).selfLoops;
             const start = session.fromPoint;
             const travelled = !start || Math.hypot(ctx.pointer.x - start.x, ctx.pointer.y - start.y) >= LOOP_TRAVEL;
             const to = loops
@@ -316,7 +312,7 @@ export function rewire(options = {}) {
             const places = end ? portTargets(ctx, end) : null;
             if (!places || !nodes || !ctx.datum) return places;
             // With loops allowed, the other end's node IS a place to land: a loop.
-            if (linkRulesOf(/** @type {any} */ (ctx).schemaSpec).selfLoops) return places;
+            if (linkRulesOf(/** @type {any} */ (ctx).schemaSpec, /** @type {any} */ (ctx).table).selfLoops) return places;
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});
             const otherId = fields && ctx.datum[end === 'source' ? fields.target : fields.source];
             const other = nodes.rows.findIndex((r) => r && r[nodes.key] === otherId);
@@ -333,7 +329,7 @@ export function rewire(options = {}) {
             const otherId = ctx.datum[end === 'source' ? fields.target : fields.source];
             const otherIndex = nodes.rows.findIndex((r) => r && r[nodes.key] === otherId);
 
-            const loops = linkRulesOf(/** @type {any} */ (ctx).schemaSpec).selfLoops;
+            const loops = linkRulesOf(/** @type {any} */ (ctx).schemaSpec, /** @type {any} */ (ctx).table).selfLoops;
             const to = landingOf(ctx, nodes, end, !loops && otherIndex >= 0 ? otherIndex : null);
             if (!to || to.row[nodes.key] == null) {
                 // Off every node: preview follows the pointer; commit removes the link.
@@ -373,7 +369,7 @@ export function reverse(options = {}) {
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});
             if (!fields) { warnRefs('reverse'); return undefined; }
             // Undirected: swapping has no visible effect, so warn instead.
-            if (isDirected(/** @type {any} */ (ctx).schemaSpec) === false) {
+            if (isDirected(/** @type {any} */ (ctx).schemaSpec, /** @type {any} */ (ctx).table) === false) {
                 warn(
                     'edit-never-fires', 'reverse:undirected',
                     'edit.network.reverse() is on a links table declared directed: false, ' +

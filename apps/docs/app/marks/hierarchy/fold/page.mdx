@@ -1,0 +1,76 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import fold from './_examples/fold.example.txt';
+import foldOptions from './_examples/fold-options.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Folding
+
+<Lead>A `fold` channel on the node mark folds a container to a small box and opens it again. `edit.hierarchy.fold()` puts a button on each container, and `room` and `drop` set what happens around it as it opens.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="fold" title="Folding">
+
+A `fold` channel on the node mark folds a container: its contents are hidden and it is drawn at the size it has when empty, its size columns' schema `default`. Links to the hidden nodes are drawn to the folded container. Several links between the same two nodes are drawn once, with their count beside them.
+
+The channel names a column that holds `true` for a folded node: declare it `type: "boolean"`, whose values are `true` and `false` and whose new rows start `false`. Give it `edit.hierarchy.fold()` and every node that holds others gets a button: `−` folds it, `+` opens it, and the number beside `+` is how many nodes it holds.
+
+```js
+fold: { field: "folded", edit: edit.hierarchy.fold() },
+```
+
+Folding writes that column and nothing else. Every other column keeps the value it has when the node is open, so `getData()` reports the same sizes and positions either way. Drag a folded container and its contents move with it, so they open where you left them.
+
+`fn` folds by a rule instead, with no button: `fold: { fn: (d) => d.kind === "archive" }`.
+
+<Example
+  code={fold}
+  title="Fold a system"
+  blurb='fold: { field: "folded", edit: edit.hierarchy.fold(), room: "push", drop: "open" }'
+  tall
+  try={(
+    <>
+      <b>Click</b> the <b>+</b> on Backend to open it: it pushes Cache aside.{" "}
+      <b>Click</b> the <b>−</b> on Frontend: its links to Backend merge.{" "}
+      <b>Drag</b> Logs onto a folded system: it opens to take it.
+    </>
+  )}
+/>
+
+`room` sets what happens around a container as it opens. A folded container takes only its folded box, so `layout.dodge` lets other nodes come close.
+
+- `"push"` (the default): opening it moves those nodes aside, as `layout.dodge` spaces them.
+- `"overlap"`: opening it moves nothing. It is drawn over its neighbours until the next change that spaces the nodes.
+
+`drop` sets what happens when you drag a node onto a folded container.
+
+- `"open"` (the default): the container shows open while you hold the node over it, and stays open once you drop it.
+- `"stay"`: the node goes inside and the container stays folded, holding one more.
+
+<Example
+  code={foldOptions}
+  title="Overlap and stay"
+  blurb='fold: { field: "folded", edit: edit.hierarchy.fold(), room: "overlap", drop: "stay" }'
+  tall
+  try={(
+    <>
+      <b>Click</b> the <b>+</b> on Backend: it opens over Cache. <b>Drag</b> Logs onto a
+      folded system: its count goes up and it stays folded.
+    </>
+  )}
+/>
+
+On a `composite`, `fold` goes on the glyph's main shape, as `ports` does. To fold from icons or from your own code, see [Hierarchy UI](/marks/hierarchy/ui).
+
+The fold is a column, so every chart over the [dataset](/dataset) sees it. [One tree, two drawings](/structure#two-drawings) folds a node in a chart of boxes and in a chart of links at once.
+
+</Section>

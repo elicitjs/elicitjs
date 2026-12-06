@@ -4,7 +4,7 @@
 // mapping the gesture back to data through the channel's scale.
 
 import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf } from './shared.js';
-import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees } from '../core/encoding.js';
+import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain } from '../core/schema.js';
 
@@ -513,7 +513,7 @@ function cycleDomain(ch, schema) {
     if (!scale || !(scale.kind === 'continuous' || scale.ramp)) return discreteDomain(ch, schema);
     const spec = schema && ch.field != null ? schema[ch.field] : null;
     // The field's data type, not a scale type.
-    const listed = spec && ['categorical', 'ordinal'].includes(spec.type)
+    const listed = spec && isDiscreteMeasure(spec.type)
         && Array.isArray(spec.domain) && spec.domain.length;
     if (listed) return spec.domain;
     warn(

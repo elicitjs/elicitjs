@@ -105,14 +105,14 @@ describe('a hierarchy drag with motion', () => {
     const nest = (child, parent) => ({ child, parent });
     const box = (id, x, y, w = 40, h = 20) => ({ id, x, y, w, h });
     const schema = {
-        structure: 'hierarchy',
+        structure: 'network',
         tables: {
             nodes: {
                 id: { type: 'categorical', key: true },
                 x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] },
                 w: { type: 'quantitative', domain: [0, 400] }, h: { type: 'quantitative', domain: [0, 300] },
             },
-            nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+            nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
         },
     };
     const chart = (motion) => {

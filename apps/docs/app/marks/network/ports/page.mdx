@@ -1,0 +1,207 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import routing from './_examples/routing.example.txt';
+import ports from './_examples/ports.example.txt';
+import portsAny from './_examples/ports-any.example.txt';
+import portsRewire from './_examples/ports-rewire.example.txt';
+import portsLimits from './_examples/ports-limits.example.txt';
+import sides from './_examples/sides.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Ports and routing
+
+<Lead>A link meets the shape its node mark draws. A `ports` channel puts dots on a node&rsquo;s edges where links start and end, and `sourceSide` and `targetSide` pin or record which edge each end uses.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="routing" title="Where a link meets a node">
+
+A link meets the shape the node mark draws: a dot's circle, a rect's edges, a sticker's paper. With no node mark, it ends at each node's position.
+
+How an end meets the shape depends on whether the node has [ports](#ports):
+
+- **With ports**, an end connects to a port. A pinned end uses the port on its side. An unpinned end uses the usable port facing the other node, and switches ports when the nodes pass each other.
+- **Without ports**, an unpinned end slides. It sits where the line between the two centres leaves the shape, and moves smoothly as the nodes move. A pinned end sits at the middle of its edge.
+
+`inset` sets how far from a node's shape a link stops, in px (default `0`). `sourceInset` and `targetInset` set each end. An end at a port touches the port. An arrowhead fits in the gap.
+
+An `"orthogonal"` connector leaves each end square to its edge and joins the two with the fewest turns. Two sliding ends nearly in line join with one straight leg; further apart, they join with a Z. It routes around a node in the way. Overlapping nodes get the plain route. `"line"` and `"bezier"` connectors also meet the shape, and a bezier leaves a pinned edge square-on.
+
+A node turned by `angle` turns its edges and ports with it, and a side names the node's own edge. An `"orthogonal"` connector runs on the screen's axes, so it meets a turned node on the upright box around it.
+
+`sourceOffset` and `targetOffset` move a pinned end along its edge, as a fraction from `-0.4` to `0.4`. Positive runs clockwise: right along the top, down the right, left along the bottom, up the left.
+
+<Example
+  code={routing}
+  title="Routing"
+  blurb="Notes without ports: one connector straightened, one detouring around a node, one taking the perpendicular edges."
+  try={(
+    <>
+      <b>Drag</b> <i>Legal review</i> out of the way and the long connector takes the
+      direct route. <b>Drag</b> <i>Score</i> sideways and its connector from{" "}
+      <i>Collect</i> goes from straight to a Z. <b>Drag</b> <i>Ship</i> in a circle
+      round <i>Publish</i> and watch the ends slide along the boxes.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="ports" title="Ports">
+
+A **port** is a dot on a node's edge where a link starts or ends. Declare ports with a `ports` channel on the mark that draws the nodes (any mark in [What can be a node](/marks/network/drawing#node-marks)), and put `edit.network.connect()` on it:
+
+```js
+sticker({
+  channels: {
+    x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+    y: { field: "y" },
+    text: { field: "label" },
+    ports: {
+      value: { out: ["right"], in: ["left"] },
+      edit: edit.network.connect(),
+    },
+  },
+})
+```
+
+The value sets which edges a link may use. Use `fn` or `field` instead of `value` to vary it per node.
+
+<div className="api-table-wrap">
+  <table className="api-table">
+    <thead>
+      <tr><th><code>value</code></th><th>ports</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>true</code></td><td>all four edges, either way</td></tr>
+      <tr><td><code>"right"</code> or <code>["left", "right"]</code></td><td>those edges, either way</td></tr>
+      <tr><td><code>{"{ out: [\"right\"], in: [\"left\"] }"}</code></td><td>links leave by the right and arrive by the left (directed networks)</td></tr>
+      <tr><td><code>false</code></td><td>none</td></tr>
+    </tbody>
+  </table>
+</div>
+
+Hover a node to see the ports a link can leave by. Start a drag and the ports that accept it light up. Both follow the `out` and `in` edges and the dataset's constraints.
+
+Drag from a port and a dashed connector follows the pointer. Release on a port to connect there, or on a node's body to connect at its facing port. Release on empty space to cancel. Drag the body to move the node.
+
+<Example
+  code={ports}
+  title="Connecting from ports"
+  blurb="Stickers whose links leave by the right and arrive by the left."
+  try={(
+    <>
+      <b>Hover</b> a note: one port, on the right. <b>Drag</b> from it and only left-hand
+      ports appear. Drop on one and <code>getData()</code> gains a row with both sides.
+    </>
+  )}
+/>
+
+`ports: true` lets any edge connect to any edge, for a diagram you lay out freely.
+
+<Example
+  code={portsAny}
+  title="Any side to any side"
+  blurb="An undirected concept map. Two ties are pinned to edges; two meet whichever port faces the other note."
+  try={(
+    <>
+      <b>Drag</b> <i>What is at stake</i> above <i>Trust in forecasts</i>: its unpinned
+      tie moves to the facing ports. <b>Drag</b> from any port to any other note.{" "}
+      <b>Click</b> empty space for a new idea, <b>double-click</b> one to rename it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="recording" title="Recording sides">
+
+To record which edge each end uses, name the columns in `sourceSide` and `targetSide` channels on the `link` mark. Declare them in the links table as `categorical` over `"top"`, `"right"`, `"bottom"` and `"left"`:
+
+```js
+link({
+  channels: {
+    sourceSide: { field: "fromSide" },
+    targetSide: { field: "toSide" },
+  },
+})
+```
+
+The gestures write those columns, and write the links table's `source` and `target` columns:
+
+<div className="api-table-wrap">
+  <table className="api-table">
+    <thead>
+      <tr><th>gesture</th><th>the links table</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>port to port</td><td>a new row, with both sides</td></tr>
+      <tr><td>port to a node&rsquo;s body</td><td>a new row; the target side is <code>null</code></td></tr>
+      <tr><td>a link&rsquo;s end to another node</td><td>that row re-pointed, with its new side</td></tr>
+      <tr><td>a link&rsquo;s end to empty space</td><td>that row removed</td></tr>
+    </tbody>
+  </table>
+</div>
+
+A `null` side is unpinned. It meets the facing port, or slides along a node that has no ports. With no side channel or [side option](#sides), every end is unpinned.
+
+`edit.network.rewire()` in the `link` mark's `edits` puts a handle on each end while you hover the connector. Drag one to another node to reconnect it, or into empty space to disconnect it. `rewire({ channels: ["target"] })` handles one end only.
+
+<Example
+  code={portsRewire}
+  title="Reconnect and disconnect"
+  blurb="node() dots with ports on the left and right, and rewire on the link."
+  try={(
+    <>
+      <b>Drag</b> from a port to another node&rsquo;s port. <b>Hover</b> a connector,
+      then drag its end onto another node to reconnect it, or into space to disconnect it.
+    </>
+  )}
+/>
+
+Constraints decide which ports show. Here each step shows an `out` port until it has one outgoing link.
+
+<Example
+  code={portsLimits}
+  title="Only usable ports"
+  blurb="An end step takes links in but sends none out, and a constraint allows each step one outgoing link."
+  try={(
+    <>
+      <b>Hover</b> <i>Ask</i>: no port, since it already leads somewhere. <b>Hover</b>{" "}
+      <i>Done</i>: no port either. <b>Drag</b> from <i>Check</i> and only the left-hand
+      ports of the other steps appear. Drag the end of <i>Ask</i>&rsquo;s link into
+      space and its port comes back.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="sides" title="Pinned sides">
+
+As options, `sourceSide` and `targetSide` pin every link's ends to `"top"`, `"right"`, `"bottom"` or `"left"`, so a diagram reads the same way however the boxes are arranged. Both default to `null`. A pinned end leaves its edge square-on, and routes around its own box if the other node is behind it.
+
+The options set how links draw and write nothing to the data. Give one `{ fn: d => … }` to derive a side from a column you already have. To record sides in the data, use channels; see [Recording sides](#recording).
+
+<Example
+  code={sides}
+  title="Pinned sides"
+  blurb="curve: orthogonal with sourceSide and targetSide fixed, so flow reads left to right."
+  try={(
+    <>
+      <b>Drag</b> a stage anywhere. Every connector still leaves the right edge and
+      enters the left one, and <code>getData()</code> changes only{" "}
+      <code>x</code> and <code>y</code>.
+    </>
+  )}
+/>
+
+</Section>

@@ -12,7 +12,7 @@ describe('bare links-table form with a link fact', () => {
             structure: 'network',
             tables: {
                 nodes: { id: { type: 'categorical', key: true } },
-                links: { directed: false, source: { type: 'ref' }, target: { type: 'ref' } },
+                links: { directed: false, source: { type: 'source' }, target: { type: 'target' } },
             },
         });
         expect(isDirected(spec)).toBe(false);

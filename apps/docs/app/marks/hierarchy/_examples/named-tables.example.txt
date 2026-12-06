@@ -3,7 +3,7 @@ const chart = Elicit({
   margins: { top: 20, right: 16, bottom: 16, left: 16 },
   axes: false,
   schema: {
-    structure: "hierarchy",
+    structure: "network",
     tables: {
       // Named for the data; `role` says which table each one is.
       topics: {
@@ -18,11 +18,11 @@ const chart = Elicit({
         },
       },
       memberships: {
-        role: "nesting",
+        nesting: true,
         fields: {
-          // The first ref is the contained node, the second its container.
-          quote: { type: "ref" },
-          theme: { type: "ref" },
+          // The column types say which end is which.
+          quote: { type: "child" },
+          theme: { type: "parent" },
           // A column of its own: every membership row carries one.
           coder: { type: "categorical", domain: ["seed", "participant"], default: "participant" },
         },

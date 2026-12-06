@@ -1,0 +1,94 @@
+const chart = Elicit({
+  width: 560, height: 360,
+  margins: { top: 20, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true },
+        kind: { type: "categorical", domain: ["system", "part"] },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600], default: 120 },
+        h: { type: "quantitative", domain: [0, 400], default: 80 },
+      },
+      nesting: {
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
+      },
+      links: {
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "front", label: "Frontend", kind: "system", x: 22, y: 55, w: 120, h: 80 },
+      { id: "back", label: "Backend", kind: "system", x: 72, y: 55, w: 120, h: 80 },
+      { id: "ui", label: "UI", kind: "part", x: 22, y: 68, w: 70, h: 26 },
+      { id: "state", label: "State", kind: "part", x: 22, y: 42, w: 70, h: 26 },
+      { id: "api", label: "API", kind: "part", x: 64, y: 68, w: 70, h: 26 },
+      { id: "db", label: "Database", kind: "part", x: 82, y: 42, w: 70, h: 26 },
+      { id: "cache", label: "Cache", kind: "part", x: 48, y: 12, w: 70, h: 26 },
+    ],
+    nesting: [
+      { child: "ui", parent: "front" },
+      { child: "state", parent: "front" },
+      { child: "api", parent: "back" },
+      { child: "db", parent: "back" },
+    ],
+    links: [
+      { source: "ui", target: "state" },
+      { source: "state", target: "api" },
+      { source: "api", target: "db" },
+      { source: "front", target: "back" },
+    ],
+  },
+  constraints: [
+    constraints.contain({ parent: (d) => d.kind === "system" }),
+  ],
+  layout: [
+    layout.hierarchy.contain({ padding: 16, fit: true }),
+    layout.dodge(),
+  ],
+  marks: [
+    rect({
+      cornerRadius: 6,
+      stroke: "#46596B",
+      edits: [
+        move({ channels: ["x", "y"], mode: "relative" }),
+        edit.hierarchy.nest(),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+        fill: { fn: (d) => (d.kind === "system" ? "#EDF7F8" : "#B2CEE6") },
+        // A dot on each edge while you hover: drag from one to another node.
+        ports: { value: true, edit: edit.network.connect({ table: "links" }) },
+      },
+    }),
+    link({ table: "links", stroke: "#20555A", strokeWidth: 1.5, edits: [remove({ when: when.alt })] }),
+    text({
+      fontSize: 11,
+      fill: "#20555A",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        dy: { fn: (d) => (d.kind === "system" ? -d.h / 2 - 8 : 0) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -34,7 +34,7 @@ const MASK = 'M-0.46,-0.82 L-0.46,0.82 L0.46,0.82 L0.46,-0.82 Z ' + GLASS;
 const RECORD = [52725, 53543, 52627, 52542, 54589, 54052, 45196, 44525, 45523, 47878, 50331, 51093, 51091, 49301, 43945, 42589, 44257, 43825, 46087, 46390, 47087, 45582, 44599];
 
 const hierarchy = (kinds: string[], extra: Record<string, unknown>) => ({
-  structure: 'hierarchy',
+  structure: 'network',
   tables: {
     nodes: {
       id: { type: 'categorical', key: true, open: true },
@@ -44,7 +44,7 @@ const hierarchy = (kinds: string[], extra: Record<string, unknown>) => ({
       y: { type: 'quantitative', domain: [0, 100] },
       ...extra,
     },
-    nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+    nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
   },
 });
 
@@ -223,7 +223,7 @@ export const TILES: Tile[] = [
     }),
   },
   {
-    id: 'map', what: 'Drop pins on a map', kw: 'geoPoint · geo.create', href: '/marks/geo',
+    id: 'map', what: 'Drop pins on a map', kw: 'geoPoint · geo.create', href: '/marks/geo/points',
     how: 'Click to drop a pin, drag one to move it.',
     spec: () => ({
       width: 480, height: 300, margins: { top: 10, right: 10, bottom: 10, left: 10 },
@@ -249,7 +249,7 @@ export const TILES: Tile[] = [
             x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] },
             importance: { type: 'quantitative', domain: [0, 10], default: 5 },
           },
-          links: { role: 'links', directed: true, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+          links: { role: 'links', directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
         },
       },
       data: {
@@ -274,7 +274,7 @@ export const TILES: Tile[] = [
     }),
   },
   {
-    id: 'buckets', what: 'Sort cards into buckets', kw: 'hierarchy · rect · hierarchy.nest', href: '/marks/hierarchy',
+    id: 'buckets', what: 'Sort cards into buckets', kw: 'hierarchy · rect · hierarchy.nest', href: '/marks/hierarchy/containers',
     how: 'Drag a card into a bucket.',
     spec: () => ({
       width: 520, height: 320, axes: false, margins: { top: 16, right: 14, bottom: 14, left: 14 },
@@ -312,7 +312,7 @@ export const TILES: Tile[] = [
     }),
   },
   {
-    id: 'sets', what: 'Group items into sets', kw: 'hierarchy · point · layout.pack', href: '/marks/hierarchy',
+    id: 'sets', what: 'Group items into sets', kw: 'hierarchy · point · layout.pack', href: '/marks/hierarchy/arrange',
     how: 'Drag an item from one set to the other.',
     spec: () => ({
       width: 520, height: 320, axes: false, margins: { top: 24, right: 14, bottom: 14, left: 14 },

@@ -183,7 +183,7 @@ describe('neighbours', () => {
         structure: 'network',
         tables: {
             nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 4] }, y: { type: 'quantitative', domain: [0, 4] } },
-            links: { source: { type: 'ref' }, target: { type: 'ref' } },
+            links: { source: { type: 'source' }, target: { type: 'target' } },
         },
     });
     const tables = {
@@ -200,10 +200,10 @@ describe('neighbours', () => {
 
     it('everything nested inside a hierarchy node', () => {
         const tree = normalizeSchema({
-            structure: 'hierarchy',
+            structure: 'network',
             tables: {
                 nodes: { id: { type: 'categorical', key: true } },
-                nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+                nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
             },
         });
         const rows = {
@@ -216,11 +216,11 @@ describe('neighbours', () => {
 
     it('a linked container brings what is nested inside it', () => {
         const tree = normalizeSchema({
-            structure: 'hierarchy',
+            structure: 'network',
             tables: {
                 nodes: { id: { type: 'categorical', key: true } },
-                nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
-                links: { role: 'links', fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+                nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+                links: { role: 'links', fields: { source: { type: 'source' }, target: { type: 'target' } } },
             },
         });
         const rows = {
@@ -244,7 +244,7 @@ describe('neighbours', () => {
                 structure: 'network',
                 tables: {
                     nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 4] }, y: { type: 'quantitative', domain: [0, 4] } },
-                    links: { source: { type: 'ref' }, target: { type: 'ref' } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
                 },
             },
             data: tables,
@@ -266,7 +266,7 @@ describe('neighbours', () => {
 
     it('warns on a dataset that links no rows', () => {
         const warnings = captureWarnings(() => Elicit({ ...data(), ...view({ effects: { hovered: { neighbours: true } } }) }).destroy());
-        expect(warnings.some((w) => w.includes('effects.hovered.neighbours') && w.includes('network and hierarchy'))).toBe(true);
+        expect(warnings.some((w) => w.includes('effects.hovered.neighbours') && w.includes('a network dataset'))).toBe(true);
     });
 });
 

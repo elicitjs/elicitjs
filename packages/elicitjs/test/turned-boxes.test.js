@@ -80,7 +80,7 @@ describe('a turned rect drawing nodes', () => {
                         x: { type: 'quantitative', domain: [0, 400] },
                         y: { type: 'quantitative', domain: [0, 300] },
                     },
-                    links: { source: { type: 'ref' }, target: { type: 'ref' } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
                 },
             },
             scales: { x: { range: [0, 400] }, y: { range: [0, 300] } },

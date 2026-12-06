@@ -86,15 +86,16 @@ const FLOW_SIDES: Record<string, [string, string]> = {
 };
 
 /** Each layout's options: small gaps, so every diagram fits a docs-sized chart. */
-const LAYOUT_CALL: Record<string, (direction: string, place: string) => string> = {
+const LAYOUT_CALL: Record<string, (direction: string, place: string, links: string) => string> = {
   layered: (d, p) => {
     const across = d === 'right' || d === 'left';
     return `layout.network.layered({ direction: "${d}", gap: ${across ? 14 : 16}, rankGap: ${across ? 24 : 28}, place: "${p}" })`;
   },
-  tree: (d, p) => {
-    if (d === 'radial') return `layout.network.tree({ direction: "radial", gap: 6, rankGap: 4, place: "${p}" })`;
+  // No table here is declared a tree, so the tree layout names the links table it draws.
+  tree: (d, p, links) => {
+    if (d === 'radial') return `layout.network.tree({ table: "${links}", direction: "radial", gap: 6, rankGap: 4, place: "${p}" })`;
     const across = d === 'right' || d === 'left';
-    return `layout.network.tree({ direction: "${d}", gap: ${across ? 6 : 10}, rankGap: 28, place: "${p}" })`;
+    return `layout.network.tree({ table: "${links}", direction: "${d}", gap: ${across ? 6 : 10}, rankGap: 28, place: "${p}" })`;
   },
   force: (_d, p) => `layout.network.force({ length: 80, place: "${p}" })`,
 };
@@ -162,8 +163,8 @@ function codeFor(s: State): string {
         role: "links",
         directed: ${g.directed},
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
         },
       },
     },
@@ -178,7 +179,7 @@ ${links}
     ],
   },
   layout: [
-    ${LAYOUT_CALL[s.layout](s.direction, s.place)},
+    ${LAYOUT_CALL[s.layout](s.direction, s.place, g.links)},
   ],
   marks: [
     link({ curve: "${s.curve}"${bow}${sides}${arrow}, stroke: "#5A6B7D" }),

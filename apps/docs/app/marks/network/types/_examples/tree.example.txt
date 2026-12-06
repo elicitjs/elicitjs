@@ -1,0 +1,61 @@
+const chart = Elicit({
+  width: 520, height: 300,
+  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        name: { type: "categorical", open: true },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+      },
+      // A tree: each person reports to one manager, and nobody to themselves.
+      reports: {
+        tree: true,
+        fields: {
+          manager: { type: "parent" },
+          person: { type: "child" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "ada", name: "Ada", x: 50, y: 88 },
+      { id: "bo", name: "Bo", x: 25, y: 55 },
+      { id: "cy", name: "Cy", x: 75, y: 55 },
+      { id: "di", name: "Di", x: 12, y: 18 },
+      { id: "ed", name: "Ed", x: 38, y: 18 },
+      { id: "fay", name: "Fay", x: 75, y: 18 },
+      { id: "gus", name: "Gus", x: 92, y: 80 },
+    ],
+    reports: [
+      { manager: "ada", person: "bo" },
+      { manager: "ada", person: "cy" },
+      { manager: "bo", person: "di" },
+      { manager: "bo", person: "ed" },
+      { manager: "cy", person: "fay" },
+    ],
+  },
+  marks: [
+    link({
+      inset: 3,
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+      edits: [edit.network.rewire({ channels: ["source"] })],
+    }),
+    node({
+      size: 10,
+      fill: "#50AEB7",
+      edits: [edit.network.connect({ when: when.shift })],
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], when: when.noShift }) },
+        y: { field: "y" },
+        text: { field: "name" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

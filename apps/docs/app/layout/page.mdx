@@ -3,15 +3,11 @@ import { ApiReference } from '../../components/ApiReference';
 import { Section } from '../../components/Section';
 import { Example } from '../../components/Example';
 import { Lead } from '../../components/Lead';
-import { LayoutExplorer } from '../../components/LayoutExplorer';
 import { api } from './api';
 
 import flatDodge from './_examples/flat-dodge.example.txt';
 import flatPack from './_examples/flat-pack.example.txt';
 import boardTwoLevel from './_examples/board-two-level.example.txt';
-import networkLayered from './_examples/network-layered.example.txt';
-import networkTree from './_examples/network-tree.example.txt';
-import networkForce from './_examples/network-force.example.txt';
 import tidyCards from './_examples/tidy.example.txt';
 import networkInHierarchy from './_examples/network-in-hierarchy.example.txt';
 
@@ -21,7 +17,7 @@ export default function Layout({ children }) {
 
 # Layout
 
-<Lead>A **layout** settles marks in pixel space after an edit commits, then writes the settled positions and sizes back into the dataset. Declare layouts in `layout: [...]` on the `Elicit` spec. The root layouts work on any table: `layout.dodge` keeps marks from overlapping, `layout.row`, `layout.column`, `layout.grid` and `layout.pack` arrange them into slots or clusters, `layout.tidy` lines a hand layout up, and `layout.custom` runs your own pass. A layout that needs a structure is scoped to it: `layout.network.layered`, `tree` and `force` place a [network](/marks/network)'s nodes by its links, and `layout.hierarchy.contain` sizes containers in a [hierarchy](/marks/hierarchy).</Lead>
+<Lead>A **layout** settles marks in pixel space after an edit commits, then writes the settled positions and sizes back into the dataset. Declare layouts in `layout: [...]` on the `Elicit` spec. The root layouts work on any table: `layout.dodge` keeps marks from overlapping, `layout.row`, `layout.column`, `layout.grid` and `layout.pack` arrange them into slots or clusters, `layout.tidy` lines a hand layout up, and `layout.custom` runs your own pass. A layout that needs a structure is scoped to it: `layout.network.layered`, `tree` and `force` place a network's nodes by its links (see [Network layouts](/marks/network/layouts)), and `layout.hierarchy.contain` sizes containers in a [hierarchy](/marks/hierarchy).</Lead>
 
 <ApiReference entries={api} />
 
@@ -96,7 +92,7 @@ In a [hierarchy](/marks/hierarchy), `in` scopes each rule to a level of the tree
 - `"all"` — both roots and containers (the default for `dodge` and `tidy`).
 - `(parent, i, rows) => boolean` — only inside containers matching the predicate.
 
-A flat table's rows are all roots. There, `"containers"` and a predicate match nothing, so the layout does nothing and logs a warning.
+A flat table's rows are all roots, and so are the rows of a chart that declares no containment. There, `"containers"` and a predicate match nothing, so the layout does nothing and logs a warning.
 
 Combine rules in `layout: [...]` to arrange roots one way and container contents another. `layout.hierarchy.contain({ padding, fit })` accepts `fit: true`, `"x"`, `"y"`, or `false` so containers can grow on a single axis while holding a fixed width.
 
@@ -115,65 +111,6 @@ Combine rules in `layout: [...]` to arrange roots one way and container contents
 
 </Section>
 
-<Section id="network" title="Network layouts">
-
-`layout.network.*` places nodes from their links. Each one works on the nodes table of a dataset with links: a network, or a [hierarchy](/marks/hierarchy) that declares a links table. On a dataset with no links it logs a warning and does nothing. `where` picks the nodes it places.
-
-- `layout.network.layered({ direction, gap, rankGap, place, where })` draws ranks for flowcharts and causal maps. Every link runs one way (`direction`: `"down"`, `"right"`, `"up"` or `"left"`), and nodes in a rank are ordered to cut crossings. A cycle has to break somewhere, so one link in each loop points back.
-- `layout.network.tree({ direction, gap, rankGap, place, where })` draws a tidy tree for trees and mind maps. Each parent sits centred on its children, and siblings keep the order you drew them in. `direction: "radial"` puts the root in the middle with a ring per depth. The root is a node no link points to. Links that make a cycle or give a node two parents are left out of the layout, with a warning.
-- `layout.network.force({ length, gap, place, where })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. The same rows always give the same drawing.
-
-`gap` is the space in px between neighbouring boxes, and `rankGap` the space between ranks or depths.
-
-<Example
-  code={networkLayered}
-  title="A causal map laid out in ranks"
-  blurb="layout.network.layered places factors that have no position. The loop through Supply points one link back up."
-  tall
-  try={(
-    <>
-      <b>Drag</b> a factor anywhere: it stays where you drop it. <b>Drag</b> from a port to another factor to add a cause.
-    </>
-  )}
-/>
-
-<Example
-  code={networkTree}
-  title="A mind map as a tidy tree"
-  blurb='layout.network.tree({ direction: "right", place: "all" }) redraws the tree on every change.'
-  tall
-  try={(
-    <>
-      <b>Drag</b> Hiking below Museums and let go: the two swap places.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="place" title="Placing new rows or every row">
-
-`place` decides which rows a network layout moves.
-
-- `place: "new"` (the default) positions only rows with no `x` or `y` yet: the seed, a `setData` call, or rows added from outside. Every row that has a position stays where it is, so a participant's arrangement is never redrawn.
-- `place: "all"` redraws every row whenever the nodes or links change. It starts from the current drawing, so a dragged node changes its rank order, sibling order or starting point instead of springing back.
-
-Locked rows stay put under both.
-
-<Example
-  code={networkForce}
-  title="New concepts placed around the ones already drawn"
-  blurb='layout.network.force({ length: 80 }) places the seven concepts with no position. The three placed ones stay where they are.'
-  tall
-  try={(
-    <>
-      <b>Drag</b> any concept: nothing else moves.
-    </>
-  )}
-/>
-
-</Section>
-
 <Section id="where" title="where — lay out some of the rows">
 
 Every layout takes `where: (d, i, rows) => boolean`. It picks the rows the layout acts on, and the others stay where they are. On `layout.dodge` the picked rows dodge, on `row`, `column`, `grid` and `pack` they take the slots, on `tidy` they line up, and a network layout places them, leaving links to other nodes out of the layout. On `layout.hierarchy.contain` it picks the containers its `padding` and `fit` apply to, and `layout.custom` can change only the rows it picks. Give two layouts different `where` rules to lay out two parts of one diagram differently.
@@ -183,7 +120,7 @@ In a hierarchy, a container with `fit: true` grows round the nodes the layout pl
 <Example
   code={networkInHierarchy}
   title="Two groups, each with its own layout"
-  blurb='layout.network.layered({ where: (d) => d.kind === "step" }) places the sign-up steps, and layout.network.tree({ where: (d) => d.kind === "topic" }) the help topics. The groups and the note are left where they are.'
+  blurb='layout.network.layered({ table: "links", where: (d) => d.kind === "step" }) places the sign-up steps, and layout.network.tree({ table: "links", where: (d) => d.kind === "topic" }) the help topics. The groups and the note are left where they are.'
   tall
   try={(
     <>
@@ -191,14 +128,6 @@ In a hierarchy, a container with `fit: true` grows round the nodes the layout pl
     </>
   )}
 />
-
-</Section>
-
-<Section id="explore" title="Layouts and link shapes together">
-
-A layout places the nodes, and the link mark's `curve` draws the links between them. `sourceSide` and `targetSide` pin where a link leaves and arrives, so its ends follow the layout's direction. Links are drawn one at a time, so several can end at one point on a node, and long links in a layered drawing pass close to the nodes they skip.
-
-<LayoutExplorer />
 
 </Section>
 

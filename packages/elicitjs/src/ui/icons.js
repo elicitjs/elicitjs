@@ -5,6 +5,7 @@ import { warn } from '../core/dev.js';
 /** @type {Map<string, string>} */
 const registry = new Map(Object.entries({
     plus: 'M8 3v10M3 8h10',
+    minus: 'M3 8h10',
     link: 'M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1a2.5 2.5 0 0 1-3.5-3.5l1-1',
     unlink: 'M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1a2.5 2.5 0 0 1-3.5-3.5l1-1M2.5 6.5l1.5.5M6.5 2.5l.5 1.5M13.5 9.5l-1.5-.5M9.5 13.5l-.5-1.5',
     trash: 'M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M6.8 7v3.5M9.2 7v3.5',

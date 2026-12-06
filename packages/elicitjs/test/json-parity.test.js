@@ -168,10 +168,10 @@ const FIXTURES = {
     }),
     'a hierarchy that arranges its contents': ({ plot, edit, constraints, layout }) => ({
         schema: {
-            structure: 'hierarchy',
+            structure: 'network',
             tables: {
                 nodes: { id: { type: 'categorical', key: true }, w: { type: 'quantitative', default: 120 } },
-                nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+                nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
             },
         },
         constraints: [constraints.contain({ parent: (d) => d.kind === 'lane', maxDepth: 1 })],
@@ -188,10 +188,10 @@ const FIXTURES = {
     }),
     'a hierarchy that packs its contents by angle': ({ plot, edit, layout }) => ({
         schema: {
-            structure: 'hierarchy',
+            structure: 'network',
             tables: {
                 nodes: { id: { type: 'categorical', key: true }, w: { type: 'quantitative', default: 120 } },
-                nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+                nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
             },
         },
         marks: [plot.rect({

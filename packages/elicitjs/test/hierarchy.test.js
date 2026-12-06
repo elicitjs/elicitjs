@@ -3,21 +3,21 @@
 // parent") and an optional links table. Tree-ness is the schema's statement, so the
 // engine holds it for seeds, for setData and for every edit that writes nesting.
 import { describe, it, expect, vi } from 'vitest';
-import { normalizeSchema } from '../src/core/schema.js';
+import { normalizeSchema, denormalizeSchema } from '../src/core/schema.js';
 import { nestingOf, treeOf, treeProblems, enforceTree } from '../src/core/hierarchy.js';
 import { Elicit, plot, edit, layout, constraints, setWarnings } from '../src/index.js';
 
 setWarnings(false);
 
 const schema = (extra = {}) => ({
-    structure: 'hierarchy',
+    structure: 'network',
     tables: {
         nodes: {
             id: { type: 'categorical', key: true },
             x: { type: 'quantitative', domain: [0, 100] },
             y: { type: 'quantitative', domain: [0, 100] },
         },
-        nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+        nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
         ...extra,
     },
 });
@@ -25,28 +25,97 @@ const nodes = (...ids) => ids.map((id, i) => ({ id, x: 10 + i * 10, y: 50 }));
 const nest = (child, parent) => ({ child, parent });
 
 describe('hierarchy schema', () => {
-    it('needs nodes and nesting; links is optional', () => {
+    it('is a network whose links table is a tree; other links tables are optional', () => {
         const spec = normalizeSchema(schema());
-        expect(spec.structure).toBe('hierarchy');
+        expect(spec.structure).toBe('network');
         expect(spec.primary).toBe('nodes');
-        expect(spec.byRole.links).toBeUndefined();
+        expect(spec.links.map((l) => l.table)).toEqual(['nesting']);
         expect(nestingOf(spec)).toEqual({ table: 'nesting', child: 'child', parent: 'parent', nodes: 'nodes', key: 'id' });
 
-        const linked = normalizeSchema(schema({ links: { source: { type: 'ref' }, target: { type: 'ref' } } }));
-        expect(linked.byRole.links).toBe('links');
-
-        expect(() => normalizeSchema({ structure: 'hierarchy', tables: { nodes: {} } })).toThrow(/nesting/);
+        const linked = normalizeSchema(schema({ links: { source: { type: 'source' }, target: { type: 'target' } } }));
+        expect(linked.links.map((l) => [l.table, l.tree])).toEqual([['nesting', true], ['links', false]]);
+        // Still one tree, so the hierarchy is found without naming it.
+        expect(nestingOf(linked).table).toBe('nesting');
     });
 
-    it('resolves the tables by role, whatever they are named', () => {
+    it('finds the ends by column type, whatever the tables and columns are named', () => {
         const spec = normalizeSchema({
-            structure: 'hierarchy',
+            structure: 'network',
             tables: {
                 things: { role: 'nodes', fields: { name: { type: 'categorical', key: true } } },
-                inside: { role: 'nesting', fields: { item: { type: 'ref' }, box: { type: 'ref' } } },
+                // Declared parent first: order means nothing.
+                inside: { nesting: true, fields: { box: { type: 'parent' }, item: { type: 'child' } } },
             },
         });
         expect(nestingOf(spec)).toEqual({ table: 'inside', child: 'item', parent: 'box', nodes: 'things', key: 'name' });
+    });
+
+    it('takes `tree` for `nesting`, and brings directed, multi and selfLoops with it', () => {
+        const spec = normalizeSchema({
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true } },
+                org: { tree: true, fields: { boss: { type: 'source' }, report: { type: 'target' } } },
+            },
+        });
+        expect(spec.links[0]).toMatchObject({ table: 'org', source: 'boss', target: 'report', tree: true, directed: true, multi: false, selfLoops: false });
+        expect(nestingOf(spec)).toMatchObject({ parent: 'boss', child: 'report' });
+    });
+
+    it('throws on a fact that contradicts what a tree brings', () => {
+        const withFact = (fact) => () => normalizeSchema({
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true } },
+                nesting: { nesting: true, ...fact, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+            },
+        });
+        expect(withFact({ directed: false })).toThrow(/nesting: true and directed: false/);
+        expect(withFact({ multi: true })).toThrow(/multi: true/);
+        expect(withFact({ selfLoops: true })).toThrow(/selfLoops: true/);
+        expect(withFact({ tree: false })).toThrow(/two names for one fact/);
+        // Repeating what it brings is fine.
+        expect(withFact({ directed: true, tree: true })).not.toThrow();
+    });
+
+    it('throws on a links table that does not name both ends, or names them wrongly', () => {
+        const tables = (links) => () => normalizeSchema({ structure: 'network', tables: { nodes: { id: { type: 'categorical', key: true } }, ...links } });
+        expect(tables({ links: { a: { type: 'ref' }, b: { type: 'ref' } } })).toThrow(/no longer names an end/);
+        expect(tables({ links: { a: { type: 'source' } } })).toThrow(/one column of type "source" and one of type "target"/);
+        expect(tables({ flows: { a: { type: 'parent' }, b: { type: 'child' } } })).toThrow(/only a tree has/);
+        expect(tables({ flows: { nesting: true, fields: { a: { type: 'parent' }, b: { type: 'target' } } } })).toThrow(/mixes/);
+        expect(tables({ inside: { role: 'nesting', fields: { a: { type: 'parent' }, b: { type: 'child' } } } })).toThrow(/role "nesting", which is gone/);
+        expect(() => normalizeSchema({ structure: 'hierarchy', tables: {} })).toThrow(/structure "hierarchy" is gone/);
+    });
+
+    it('makes a table a links table by its role, its name, a fact or an end column', () => {
+        const spec = normalizeSchema({
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true } },
+                links: { source: { type: 'source' }, target: { type: 'target' } },
+                supports: { role: 'links', fields: { a: { type: 'source' }, b: { type: 'target' } } },
+                attacks: { directed: true, fields: { a: { type: 'source' }, b: { type: 'target' } } },
+                cites: { from: { type: 'source' }, to: { type: 'target' } },
+                teams: { id: { type: 'categorical', key: true } },
+            },
+        });
+        expect(spec.links.map((l) => l.table)).toEqual(['links', 'supports', 'attacks', 'cites']);
+        expect(spec.tables.teams.role).toBe(null);
+        expect(() => normalizeSchema({ structure: 'network', tables: { nodes: { role: 'nodes', directed: true, fields: {} }, links: { s: { type: 'source' }, t: { type: 'target' } } } }))
+            .toThrow(/fills the "nodes" role but declares `directed`/);
+    });
+
+    it('gives back the facts as they were written', () => {
+        const written = {
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true } },
+                inside: { nesting: true, fields: { item: { type: 'child' }, box: { type: 'parent' } } },
+                links: { source: { type: 'source' }, target: { type: 'target' } },
+            },
+        };
+        expect(denormalizeSchema(normalizeSchema(written))).toEqual(written);
     });
 
     it('a network still requires its links table', () => {
@@ -84,7 +153,7 @@ describe('treeOf', () => {
     });
 
     it('is flat for a structure with no nesting', () => {
-        const net = normalizeSchema({ structure: 'network', tables: { nodes: { id: { type: 'categorical', key: true } }, links: { s: { type: 'ref' }, t: { type: 'ref' } } } });
+        const net = normalizeSchema({ structure: 'network', tables: { nodes: { id: { type: 'categorical', key: true } }, links: { s: { type: 'source' }, t: { type: 'target' } } } });
         expect(treeOf(net, { nodes: nodes('a'), links: [] }).hasChildren(0)).toBe(false);
     });
 });
@@ -149,7 +218,7 @@ describe('the engine holds the tree', () => {
 // Every chart here sets `motion: false`: the tests read the drawing right after an event.
 // Eased drawing is covered in motion.test.js.
 const boxSchema = {
-    structure: 'hierarchy',
+    structure: 'network',
     tables: {
         nodes: {
             id: { type: 'categorical', key: true },
@@ -158,7 +227,7 @@ const boxSchema = {
             w: { type: 'quantitative', domain: [0, 400] },
             h: { type: 'quantitative', domain: [0, 300] },
         },
-        nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+        nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
     },
 };
 const box = (id, x, y, w = 40, h = 20) => ({ id, x, y, w, h });
@@ -308,15 +377,15 @@ describe('nested and linked', () => {
         const el = Elicit({
             width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
             schema: {
-                structure: 'hierarchy',
-                tables: { ...boxSchema.tables, links: { source: { type: 'ref' }, target: { type: 'ref' } } },
+                structure: 'network',
+                tables: { ...boxSchema.tables, links: { source: { type: 'source' }, target: { type: 'target' } } },
             },
             data: {
                 nodes: [box('g', 0, 0), box('a', 100, 100), box('b', 300, 250)],
                 nesting: [nest('a', 'g')],
                 links: [{ source: 'a', target: 'b' }, { source: 'g', target: 'b' }],
             },
-            marks: [boxes(), plot.link({})],
+            marks: [boxes(), plot.link({ table: 'links' })],
         });
         document.body.appendChild(el.dom());
         await new Promise((r) => setTimeout(r, 0));
@@ -325,6 +394,34 @@ describe('nested and linked', () => {
         expect(warnings.filter((w) => w.includes('[elicit]'))).toEqual([]);
         expect(el.getData().links).toHaveLength(2);
         expect(el.dom().querySelectorAll('path, line, polyline').length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('a link mark that names no table draws nothing when two links tables fit, and says so', async () => {
+        const warnings = [];
+        const original = console.warn;
+        console.warn = (...args) => warnings.push(args.join(' '));
+        setWarnings(true);
+        const el = Elicit({
+            width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+            schema: {
+                structure: 'network',
+                tables: { ...boxSchema.tables, links: { source: { type: 'source' }, target: { type: 'target' } } },
+            },
+            data: {
+                nodes: [box('g', 0, 0), box('a', 100, 100), box('b', 300, 250)],
+                nesting: [nest('a', 'g')],
+                links: [{ source: 'a', target: 'b' }],
+            },
+            marks: [boxes(), plot.link({ id: 'l' })],
+        });
+        document.body.appendChild(el.dom());
+        await new Promise((r) => setTimeout(r, 0));
+        setWarnings(false);
+        console.warn = original;
+        const said = warnings.filter((w) => w.includes('[elicit]'));
+        expect(said).toHaveLength(1);
+        expect(said[0]).toMatch(/names no table.*"nesting", "links".*Name one with `table`/);
+        expect(el.scene({ mark: 'l' })).toEqual([]);
     });
 });
 
@@ -488,7 +585,7 @@ describe('a nesting table declared like any other table', () => {
         const el = Elicit({
             width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
             schema: {
-                structure: 'hierarchy',
+                structure: 'network',
                 tables: {
                     cards: {
                         role: 'nodes',
@@ -499,10 +596,10 @@ describe('a nesting table declared like any other table', () => {
                         },
                     },
                     memberships: {
-                        role: 'nesting',
+                        nesting: true,
                         fields: {
-                            item: { type: 'ref' },
-                            box: { type: 'ref' },
+                            item: { type: 'child' },
+                            box: { type: 'parent' },
                             sure: { type: 'quantitative', domain: [0, 1], default: 0.5 },
                         },
                     },
@@ -532,7 +629,7 @@ describe('a nesting table declared like any other table', () => {
         drop(1, { x: 300, y: 150 }, { x: 50, y: 150 });
         // The schema default fills the column the gesture did not state.
         expect(el.getData().memberships).toEqual([{ item: 'a', box: 'g', sure: 0.5 }]);
-        expect(el.getSchema().tables.memberships.role).toBe('nesting');
+        expect(el.getSchema().tables.memberships.nesting).toBe(true);
         expect(Object.keys(el.getData())).toEqual(['cards', 'memberships']);
     });
 });
@@ -577,6 +674,60 @@ describe('container padding', () => {
         expect(d.g.w).toBe(200);
         expect(d.a.x).toBeCloseTo(100 + 12 + 20, 5);
         expect(d.b.y).toBeCloseTo(200 - 12 - 10, 5);
+    });
+});
+
+describe('containment is the chart\'s to declare', () => {
+    const chart = (data, extra = {}) => {
+        const el = Elicit({
+            width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+            schema: boxSchema, data,
+            marks: [plot.rect({
+                id: 'boxes',
+                channels: {
+                    x: { field: 'x' }, y: { field: 'y' },
+                    width: { field: 'w', scale: null }, height: { field: 'h', scale: null },
+                },
+                edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' })],
+            })],
+            ...extra,
+        });
+        document.body.appendChild(el.dom());
+        return el;
+    };
+    const seed = () => ({ nodes: [box('g', 200, 150, 100, 60), box('a', 20, 20), box('b', 380, 280)], nesting: [nest('a', 'g'), nest('b', 'g')] });
+
+    it('a tree in the dataset puts nothing inside anything', () => {
+        const el = chart(seed());
+        expect(el.getData().nodes).toEqual(seed().nodes);
+        // A parent moves alone, and a layout takes every row, not the roots only.
+        const node = { index: 0, featureId: 'boxes' };
+        el.emit({ type: 'dragstart', node, x: 200, y: 150 });
+        el.emit({ type: 'drag', node, x: 230, y: 150 });
+        el.emit({ type: 'dragend', node, x: 230, y: 150 });
+        expect(byId(el).g.x).toBeCloseTo(230, 5);
+        expect(byId(el).a).toMatchObject({ x: 20, y: 20 });
+        const piled = chart(
+            { nodes: [box('g', 200, 150), box('a', 100, 100), box('b', 104, 100)], nesting: [nest('a', 'g'), nest('b', 'g')] },
+            { layout: [layout.dodge()] }
+        );
+        const { a, b } = byId(piled);
+        expect(Math.abs(a.x - b.x) >= 40 || Math.abs(a.y - b.y) >= 20).toBe(true);
+    });
+
+    it('`layout.hierarchy.contain()` alone holds the contents in, with the default walls', () => {
+        const d = byId(chart(seed(), { layout: [layout.hierarchy.contain()] }));
+        expect(d.g).toMatchObject({ x: 200, y: 150, w: 100, h: 60 });
+        expect(d.a.x).toBeCloseTo(150 + 10 + 20, 5);
+        expect(d.b.x).toBeCloseTo(250 - 10 - 20, 5);
+    });
+
+    it('a mark that draws the tree as links does not need saying, and changes nothing', () => {
+        const el = chart(seed(), { layout: [layout.hierarchy.contain()], marks: [
+            plot.link({ table: 'nesting' }),
+            plot.rect({ id: 'boxes', channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } } }),
+        ] });
+        expect(byId(el).a.x).toBeCloseTo(150 + 10 + 20, 5);
     });
 });
 

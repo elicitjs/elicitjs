@@ -19,7 +19,7 @@ export default function Layout({ children }) {
 
 # Scales & channels
 
-<Lead>A **data type** says what a field _is_: `quantitative`, `categorical`, `ordinal` or `temporal`. You declare it once, on the [schema](/schema). A **scale type** says how a channel _draws_ it: `linear`, `log`, `band`, `ordinal`, and so on. The scale type is normally **derived**. A categorical field on a bar’s x is a band, because a bar needs an interval; on a dot’s x it is a point, because a dot sits on a tick. When you do name a scale, `scale` takes a name, a spec, or a live d3 scale. Every positional scale is invertible, which is what makes editing possible.</Lead>
+<Lead>A **data type** says what a field _is_: `quantitative`, `categorical`, `ordinal`, `boolean` or `temporal`. You declare it once, on the [schema](/schema). A **scale type** says how a channel _draws_ it: `linear`, `log`, `band`, `ordinal`, and so on. The scale type is normally **derived**. A categorical field on a bar’s x is a band, because a bar needs an interval; on a dot’s x it is a point, because a dot sits on a tick. When you do name a scale, `scale` takes a name, a spec, or a live d3 scale. Every positional scale is invertible, which is what makes editing possible.</Lead>
 
 <ApiReference entries={api} />
 

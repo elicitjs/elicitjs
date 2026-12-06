@@ -2,13 +2,15 @@
 import { autoAxes } from '../axes.js';
 import { legendsFromChannels } from '../legends.js';
 import { portFeature } from '../../plot/port.js';
+import { foldButton } from '../../plot/foldButton.js';
 import { tip as tipGuide } from '../../guides/tip.js';
 import { warn, joinPath } from '../dev.js';
 import { markLabel } from '../guards.js';
+import { soleLinks, linksProblem } from '../schema.js';
 
 /**
  * Flattens the spec's marks, elements and implicit layers into one ordered
- * feature list, and desugars `ports`, `mark.contains` and `tip`.
+ * feature list, and desugars `ports`, `fold`, `mark.contains` and `tip`.
  * Runs once at Elicit() time; reads no chart state.
  */
 
@@ -78,8 +80,9 @@ function viewFeature(view) {
 }
 
 /**
- * Resolve the table each feature draws: its `table` name, else the table
- * filling its `tableRole`, else the primary.
+ * Resolve the table each feature draws: its `table` name, else the only links
+ * table for a mark that draws links (`tableRole`), else the primary. A links
+ * mark with several tables to choose from draws none, and says so.
  *
  * @param {any[]} features
  * @param {import('../../types').SchemaSpec} schemaSpec
@@ -95,9 +98,21 @@ export function bindFeatureTables(features, schemaSpec) {
                 `Falling back to "${schemaSpec.primary}".`, { path: joinPath(feature.specPath, 'table') }
             );
         }
-        feature.table = (named != null && schemaSpec.tables[named])
-            ? named
-            : (schemaSpec.byRole[feature.tableRole] || schemaSpec.primary);
+        if (named != null && schemaSpec.tables[named]) return;
+        if (feature.tableRole !== 'links') {
+            feature.table = schemaSpec.byRole[feature.tableRole] || schemaSpec.primary;
+            return;
+        }
+        const found = soleLinks(schemaSpec);
+        if (!found.table && found.candidates.length) {
+            warn(
+                'unknown-table', `${markLabel(feature)}:table:links`,
+                `mark ${markLabel(feature)} names no table, and ${linksProblem('links', found.candidates)} ` +
+                'It draws nothing until then.', { path: joinPath(feature.specPath, 'table') }
+            );
+        }
+        // With no links table at all, the mark's own build says what it needs.
+        feature.table = found.table || (found.candidates.length ? null : schemaSpec.primary);
     });
 }
 
@@ -141,6 +156,94 @@ export function desugarPorts(features, nodesTableName) {
     }
 }
 
+const FOLD_KEYS = ['field', 'value', 'fn', 'expr', 'edit', 'room', 'drop'];
+const FOLD_ROOM = ['push', 'overlap'];
+const FOLD_DROP = ['open', 'stay'];
+
+/**
+ * Desugar a hierarchy node mark's `fold` channel. The channel stays on the mark,
+ * read raw and without its edit; with an edit it also gets a sibling button
+ * feature (plot/foldButton.js), spliced in after the host's glyph. Returns the
+ * fold rule the engine reads (engine/fold.js), or null.
+ *
+ * @param {any[]} features
+ * @param {string | null} hierarchyNodes the nodes table, when the structure is a hierarchy
+ * @returns {import('./fold.js').FoldRule | null}
+ */
+export function desugarFold(features, hierarchyNodes) {
+    /** @type {import('./fold.js').FoldRule | null} */
+    let rule = null;
+    for (let i = 0; i < features.length; i++) {
+        const host = features[i];
+        const spec = host && !host.portHost && !host.foldHost && host.views !== 'scale' && host.channels && host.channels.fold;
+        if (!spec) continue;
+        const at = joinPath(host.specPath, 'channels.fold');
+        delete host.channels.fold;
+        if (typeof spec !== 'object') {
+            warn('invalid-value', `${markLabel(host)}:fold:type`, `mark ${markLabel(host)}: \`fold\` is a channel, { field, edit?, room?, drop? }. It is ignored.`, { path: at });
+            continue;
+        }
+        if (!hierarchyNodes || host.table !== hierarchyNodes) {
+            warn(
+                'structure-mismatch', `${markLabel(host)}:fold:table`,
+                `mark ${markLabel(host)} has a \`fold\` channel, but it does not draw the nodes of a tree, ` +
+                'so there is nothing below its rows to fold away. Declare a links table as a tree ' +
+                '(`nesting: true` or `tree: true`) and put `fold` on the mark drawing its nodes.', { path: at }
+            );
+            continue;
+        }
+        if (typeof host.nodeBox !== 'function') {
+            warn(
+                'ignored-channel', `${markLabel(host)}:fold:box`,
+                `mark ${markLabel(host)} has a \`fold\` channel, but it does not declare the box it draws, ` +
+                'so a folded node has no size to take. Put `fold` on a mark that draws a node shape: point, rect, ellipse, shape, or a composite.', { path: at }
+            );
+            continue;
+        }
+        if (rule) {
+            warn(
+                'edit-conflict', `${markLabel(host)}:fold:second`,
+                `mark ${markLabel(host)} has a \`fold\` channel, but ${markLabel(rule.host)} already folds this hierarchy. ` +
+                'Only the first is used: put `fold` on one mark.', { path: at }
+            );
+            continue;
+        }
+        for (const key of Object.keys(spec)) {
+            if (FOLD_KEYS.includes(key)) continue;
+            warn('unknown-option', `${markLabel(host)}:fold:opt:${key}`, `mark ${markLabel(host)}: the \`fold\` channel has no option "${key}". It takes ${FOLD_KEYS.join(', ')}.`, { path: joinPath(at, key) });
+        }
+        const { edit, room = 'push', drop = 'open', ...value } = spec;
+        /** @param {string} name @param {any} v @param {string[]} allowed @param {string} fallback */
+        const pick = (name, v, allowed, fallback) => {
+            if (allowed.includes(v)) return v;
+            warn('invalid-value', `${markLabel(host)}:fold:${name}`, `mark ${markLabel(host)}: \`fold: { ${name}: ${JSON.stringify(v)} }\` is not one of ${allowed.map((a) => `"${a}"`).join(', ')}. Using "${fallback}".`, { path: joinPath(at, name) });
+            return fallback;
+        };
+        rule = {
+            host,
+            channels: { fold: value },
+            room: /** @type {'push' | 'overlap'} */ (pick('room', room, FOLD_ROOM, 'push')),
+            drop: /** @type {'stay' | 'open'} */ (pick('drop', drop, FOLD_DROP, 'open')),
+        };
+        // The mark keeps the channel, read raw, so an edit of its own can name it.
+        host.channels.fold = value;
+        host.rawChannels = [...(host.rawChannels || []), 'fold'];
+        if (!edit) continue;
+        if (value.field == null) {
+            warn(
+                'edit-never-fires', `${markLabel(host)}:fold:field`,
+                `mark ${markLabel(host)}: the \`fold\` channel carries an edit but names no field, so a click has no column to write. ` +
+                'Name one: fold: { field: "folded", edit: edit.hierarchy.fold() }.', { path: at }
+            );
+            continue;
+        }
+        let after = i + 1;
+        while (host.glyph && after < features.length && features[after] && features[after].glyph === host.glyph) after++;
+        features.splice(after, 0, foldButton(host, value, edit));
+    }
+    return rule;
+}
+
 const MARK_CONTAINS_KEYS = ['where', 'padding', 'fit'];
 const VALID_FIT = [true, false, 'x', 'y'];
 
@@ -159,7 +262,7 @@ export function desugarContains(features, hierarchyNodes) {
     /** @type {{ feature: any, where: ((row: any, i: number, rows: any[]) => boolean) | null, padding: any, fit: boolean | 'x' | 'y' }[]} */
     const out = [];
     for (const f of features) {
-        if (!f || f.views === 'scale' || f.portHost) continue;
+        if (!f || f.views === 'scale' || f.portHost || f.foldHost) continue;
         // Guard removed channel-level syntax so scales aren't polluted and authors
         // get a direct pointer to the new API.
         if (f.channels) {
@@ -200,9 +303,9 @@ export function desugarContains(features, hierarchyNodes) {
         if (!hierarchyNodes || f.table !== hierarchyNodes) {
             warn(
                 'structure-mismatch', `${markLabel(f)}:contains:table`,
-                `mark ${markLabel(f)} states \`contains\`, but it does not draw the nodes of a hierarchy, ` +
-                'so nothing can be nested in its rows. Declare schema: { structure: "hierarchy", tables: { nodes, nesting } } ' +
-                'and put `contains` on the mark drawing the nodes.', { path: joinPath(f.specPath, 'contains') }
+                `mark ${markLabel(f)} states \`contains\`, but it does not draw the nodes of a tree, ` +
+                'so nothing can be nested in its rows. Declare a links table as a tree ' +
+                '(`nesting: true` or `tree: true`) and put `contains` on the mark drawing its nodes.', { path: joinPath(f.specPath, 'contains') }
             );
             continue;
         }
@@ -281,7 +384,7 @@ export function viewerChannelsOf(features) {
     /** @param {string} name @returns {Record<string, any> | null} */
     return (name) => {
         if (name in viewerChannels) return viewerChannels[name];
-        const viewers = features.filter((f) => f && f.views !== 'scale' && !f.portHost
+        const viewers = features.filter((f) => f && f.views !== 'scale' && !f.portHost && !f.foldHost
             && f.table === name && f.channels);
         const fieldOf = (/** @type {any} */ f, /** @type {string} */ ch) =>
             (f.channels[ch] && f.channels[ch].field) || null;

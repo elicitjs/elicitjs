@@ -3,7 +3,7 @@ const chart = Elicit({
   margins: { top: 16, right: 16, bottom: 16, left: 16 },
   axes: false,
   schema: {
-    structure: "hierarchy",
+    structure: "network",
     tables: {
       nodes: {
         id: { type: "categorical", key: true, open: true },
@@ -15,14 +15,17 @@ const chart = Elicit({
         h: { type: "quantitative", domain: [0, 400] },
       },
       nesting: {
-        child: { type: "ref" },
-        parent: { type: "ref" },
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
       links: {
         directed: true,
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
         },
       },
     },
@@ -81,8 +84,8 @@ const chart = Elicit({
   layout: [
     layout.hierarchy.contain({ padding: { top: 30, right: 14, bottom: 14, left: 14 }, fit: true }),
     // Each layout places only the nodes `where` picks.
-    layout.network.layered({ where: (d) => d.kind === "step", gap: 14, rankGap: 20, place: "all" }),
-    layout.network.tree({ where: (d) => d.kind === "topic", direction: "right", gap: 8, rankGap: 26, place: "all" }),
+    layout.network.layered({ table: "links", where: (d) => d.kind === "step", gap: 14, rankGap: 20, place: "all" }),
+    layout.network.tree({ table: "links", where: (d) => d.kind === "topic", direction: "right", gap: 8, rankGap: 26, place: "all" }),
     // Keep the groups and the note apart as the groups grow.
     layout.dodge({ in: "roots", gap: 16 }),
   ],
@@ -99,7 +102,7 @@ const chart = Elicit({
         fill: { fn: (d) => (d.kind === "group" ? "#F3F6F9" : d.kind === "note" ? "#FFF6DD" : "#DCEAF6") },
       },
     }),
-    link({ stroke: "#46596B", arrow: true }),
+    link({ table: "links", stroke: "#46596B", arrow: true }),
     text({
       fontSize: 11,
       fill: "#20414F",

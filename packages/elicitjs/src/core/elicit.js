@@ -22,7 +22,7 @@ import { resolveMotion } from './motion.js';
 import { createChartApi } from './engine/api.js';
 import { createView } from './engine/view.js';
 import {
-    assembleFeatures, bindFeatureTables, desugarPorts, desugarContains, tipGuidesOf, viewerChannelsOf,
+    assembleFeatures, bindFeatureTables, desugarPorts, desugarFold, desugarContains, tipGuidesOf, viewerChannelsOf,
 } from './engine/features.js';
 import { warnUnknownSpecKeys, warnRendererSupport } from './guards.js';
 import { resolveLooks } from './looks.js';
@@ -115,7 +115,7 @@ function createChart(dataset, spec) {
     const effects = resolveEffects(effectsSpec, theme.effects);
     for (const state of Object.keys(effects)) {
         if (effects[state].neighbours && !hasNeighbours(dataset.schemaSpec)) {
-            warn('structure-mismatch', `effects:neighbours:${state}`, `effects.${state}.neighbours: this dataset links no rows (no "ref" column), so there are no neighbours to show. It applies to network and hierarchy datasets.`, { path: `effects.${state}.neighbours` });
+            warn('structure-mismatch', `effects:neighbours:${state}`, `effects.${state}.neighbours: this dataset links no rows (no "ref" column), so there are no neighbours to show. It applies to a network dataset.`, { path: `effects.${state}.neighbours` });
         }
     }
     // Looks restyle the finished drawing (core/looks.js).
@@ -209,9 +209,14 @@ function createChart(dataset, spec) {
     const nodesTableName = schemaSpec.byRole.nodes || null;
     desugarPorts(features, nodesTableName);
 
-    // `mark.contains` sugar under a hierarchy, plus guards for removed channel syntax (engine/features.js).
-    const hierarchyNodes = nestingOf(schemaSpec) ? nodesTableName : null;
+    // The node table the dataset's tree joins, or null. Whether this chart draws
+    // it as containers is the chart's to say (engine/nodes.js).
+    const tree = nestingOf(schemaSpec);
+    const hierarchyNodes = tree ? tree.nodes : null;
+    // `mark.contains` sugar, plus guards for removed channel syntax (engine/features.js).
     const markContains = desugarContains(features, hierarchyNodes);
+    // A `fold` channel on the hierarchy's node mark, and its button (engine/features.js).
+    const foldRule = desugarFold(features, hierarchyNodes);
     // The feature list is fixed from here; on a shared id the first feature wins.
     /** @type {Map<string, any>} */
     const featureById = new Map();
@@ -230,10 +235,10 @@ function createChart(dataset, spec) {
     const {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
         nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
-        settleNodes, settleOwn, settledNodes, inFlight, heldStill,
+        settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     } = createNodes(chart, {
         features, schemaSpec, ui, specLayout: spec.layout || [], markContains, constraintsIn, checkRows,
-        nodesTableName, hierarchyNodes, isLockedIn,
+        nodesTableName, hierarchyNodes, isLockedIn, foldRule,
         settleTurn: (stroking) => port.settleTurn(stroking),
     });
     // The channel map of the mark that draws a table (engine/features.js).
@@ -324,7 +329,7 @@ function createChart(dataset, spec) {
         fitAxesAt, markContainsGate,
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
-        settleNodes, settledNodes, heldStill, activeEdits,
+        settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, commitSelectionEdit, recordHistory, notifyChange,
         applyResize: (size) => applyResize(size),
     });
@@ -342,7 +347,7 @@ function createChart(dataset, spec) {
     // Rendering (engine/render.js): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
     const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),

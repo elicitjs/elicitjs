@@ -1,0 +1,110 @@
+const chart = Elicit({
+  width: 560, height: 340,
+  margins: { top: 24, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true, default: "New" },
+        kind: { type: "categorical", domain: ["theme", "quote"], default: "quote" },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600], default: 110 },
+        h: { type: "quantitative", domain: [0, 400], default: 28 },
+        folded: { type: "boolean" },
+      },
+      nesting: {
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "cost", label: "Cost", kind: "theme", x: 26, y: 55, w: 130, h: 80, folded: false },
+      { id: "q1", label: "Too pricey", kind: "quote", x: 26, y: 60, w: 110, h: 28, folded: false },
+      { id: "q2", label: "Hidden fees", kind: "quote", x: 26, y: 40, w: 110, h: 28, folded: false },
+      { id: "q3", label: "Felt safe", kind: "quote", x: 70, y: 70, w: 110, h: 28, folded: false },
+      { id: "q4", label: "Who sees it?", kind: "quote", x: 74, y: 40, w: 110, h: 28, folded: false },
+    ],
+    nesting: [
+      { child: "q1", parent: "cost" },
+      { child: "q2", parent: "cost" },
+    ],
+  },
+  constraints: [
+    constraints.contain({ parent: (d) => d.kind === "theme" }),
+  ],
+  layout: [
+    layout.hierarchy.contain({ padding: { top: 28, right: 12, bottom: 12, left: 12 }, fit: true }),
+    layout.dodge(),
+  ],
+  marks: [
+    // Box and label are parts of one glyph, so a right-click on either is on the node.
+    composite({
+      id: "card",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        fold: { field: "folded" },
+      },
+      parts: [
+        rect({
+          id: "card/box",
+          cornerRadius: 6,
+          stroke: "#46596B",
+          edits: [
+            move({ channels: ["x", "y"], mode: "relative" }),
+            edit.hierarchy.nest(),
+            // gesture: "commit" is a gesture no pointer makes, so only the UI fires these.
+            create({ name: "add", gesture: "commit" }),
+            remove({ name: "delete", gesture: "commit" }),
+            edit.hierarchy.fold({ name: "fold", gesture: "commit" }),
+          ],
+          channels: {
+            width: { field: "w", scale: null },
+            height: { field: "h", scale: null },
+            fill: { field: "kind", scale: { range: ["#EDF7F8", "#EBD6AD"] } },
+          },
+        }),
+        text({
+          id: "card/label",
+          fontSize: 11,
+          fill: "#20555A",
+          channels: {
+            text: { field: "label" },
+            dy: { fn: (d) => (d.kind === "theme" && !d.folded ? -d.h / 2 + 14 : 0) },
+          },
+        }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());
+
+ui.attach(chart, [
+  ui.contextMenu({
+    items: [
+      // On empty space: add a theme or a quote, there.
+      { edit: "add", channel: "fill", mark: "card/box", label: "Add a" },
+      // On a node: its kind, then Remove.
+      { channel: "fill", mark: "card/box", label: "Kind" },
+      { separator: true },
+      { edit: "delete" },
+    ],
+  }),
+  ui.actions({
+    on: { mark: "card/box" },
+    placement: "top-right",
+    items: [
+      { edit: "fold", icon: "minus", label: "Fold", show: (v) => v.datum.kind === "theme" && !v.datum.folded },
+      { edit: "fold", icon: "plus", label: "Open", show: (v) => v.datum.folded },
+      { edit: "delete", icon: "trash", label: "Remove" },
+    ],
+  }),
+], { motion: true });
