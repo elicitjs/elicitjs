@@ -2,7 +2,7 @@ import { Playground } from '../../components/Playground';
 import barCode from './_examples/a-bar-mark.example.txt';
 import sumCode from '../constraints/_examples/bars-that-compensate.example.txt';
 import sweepCode from '../editing/sweep/_examples/draw-a-curve.example.txt';
-import geoCode from '../marks/geo/_examples/belief-pins-on-vancouver.example.txt';
+import geoCode from '../marks/geo/points/_examples/belief-pins-on-vancouver.example.txt';
 import widgetCode from '../widgets/_examples/as-a-widget.example.txt';
 import lineCode from '../marks/line/_examples/draw-then-reshape.example.txt';
 
