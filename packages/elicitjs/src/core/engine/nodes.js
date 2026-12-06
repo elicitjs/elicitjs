@@ -2,7 +2,7 @@
 import { rawChannel } from '../../plot/mark.js';
 import { portRolesOf } from '../../plot/port.js';
 import { boxBounds } from '../../plot/linkRouter.js';
-import { isDirected } from '../schema.js';
+import { isDirected, linksIn, linkEndsOf } from '../schema.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
 import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.js';
 import { warn } from '../dev.js';
@@ -229,23 +229,18 @@ export function createNodes(chart, deps) {
      * @returns {[number, number][]}
      */
     const linkEdges = (tables, nodeRows) => {
-        const linksName = schemaSpec.byRole.links;
-        const nodesName = schemaSpec.byRole.nodes;
-        if (!linksName || !nodesName) return [];
-        const fields = schemaSpec.tables[linksName].fields;
-        const refs = Object.keys(fields).filter((f) => fields[f] && fields[f].type === 'ref');
-        const linkMark = features.find((f) => f && f.table === linksName && f.channels && (f.channels.source || f.channels.target));
-        const named = (/** @type {string} */ ch) => (linkMark && linkMark.channels[ch] && linkMark.channels[ch].field) || null;
-        const source = named('source') || refs[0];
-        const target = named('target') || refs[1];
-        const key = schemaSpec.tables[nodesName].key;
-        if (!source || !target || !key) return [];
+        const links = linksIn(schemaSpec, schemaSpec.byRole.links);
+        const key = links ? links.key : null;
+        if (!links || !key) return [];
+        const linkMark = features.find((f) => f && f.table === links.table && f.channels && (f.channels.source || f.channels.target));
+        const { source, target } = linkEndsOf(schemaSpec, links.table, linkMark ? linkMark.channels : null);
+        if (!source || !target) return [];
         /** @type {Map<any, number>} */
         const at = new Map();
         nodeRows.forEach((row, i) => { if (row && !at.has(row[key])) at.set(row[key], i); });
         /** @type {[number, number][]} */
         const out = [];
-        for (const row of tables[linksName] || []) {
+        for (const row of tables[links.table] || []) {
             if (!row) continue;
             const s = at.get(row[source]), t = at.get(row[target]);
             if (s !== undefined && t !== undefined) out.push([s, t]);

@@ -27,7 +27,7 @@ import { routingGrid, resolveEnds, facingSide, loopSides, sideNormal, fromBox as
 import { roleAllows } from './port.js';
 import { nodeChannelsOf, nodeBoxesOf } from './nodeBox.js';
 import { HIT_WIDTH } from './hitpath.js';
-import { isDirected } from '../core/schema.js';
+import { isDirected, linksIn, linkEndsOf } from '../core/schema.js';
 import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
 
@@ -60,16 +60,6 @@ const LABEL_RADIUS = 3;
 const LABEL_OPACITY = 0.9;
 
 /**
- * The link table's `ref` columns in declaration order: the default `source` and `target`.
- * @param {any} table the links TableSchema
- * @returns {string[]}
- */
-function refFieldsOf(table) {
-    if (!table) return [];
-    return Object.keys(table.fields).filter((f) => table.fields[f] && table.fields[f].type === 'ref');
-}
-
-/**
  * Resolve the join from the schema and the channel map. Per build, since only the
  * engine knows the structure.
  * @param {Record<string, any>} channels
@@ -80,23 +70,16 @@ function refFieldsOf(table) {
 function resolveJoin(channels, context, table) {
     if (!context || !context.schema) return null;
     const spec = context.schema;
-    const links = spec.tables[table];
-    const nodesName = spec.byRole.nodes || spec.primary;
-    const nodes = spec.tables[nodesName];
-    if (!links || !nodes) return null;
-
-    const refs = refFieldsOf(links);
-    const sourceField = (channels.source && channels.source.field) || refs[0];
-    const targetField = (channels.target && channels.target.field) || refs[1];
-    // The node table's `key: true` field.
-    const keyField = nodes.key;
-
+    const links = linksIn(spec, table);
+    if (!links || !spec.tables[links.nodes]) return null;
+    const ends = linkEndsOf(spec, table, channels);
     return {
-        rows: (context.tables && context.tables[nodesName]) || [],
-        nodesName,
-        sourceField,
-        targetField,
-        keyField,
+        rows: (context.tables && context.tables[links.nodes]) || [],
+        nodesName: links.nodes,
+        sourceField: ends.source,
+        targetField: ends.target,
+        // The node table's `key: true` field.
+        keyField: links.key,
     };
 }
 
@@ -375,7 +358,7 @@ export function link(options = {}) {
             // Only a declared box makes a chord kind dock at the box; the fallback is a guess.
             const sized = !!rule;
 
-            const directed = isDirected(spec);
+            const directed = isDirected(spec, /** @type {any} */ (context).table);
             // `curvature: 'auto'` bows per row; a number applies to every link.
             const autoBows = curvature === 'auto'
                 ? separationBows(currentData, join.sourceField, join.targetField, directed, spread)

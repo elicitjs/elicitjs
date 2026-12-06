@@ -12,7 +12,7 @@
 import { rawChannel } from '../../plot/mark.js';
 import { foldOf, foldLinks } from '../fold.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
-import { isDirected } from '../schema.js';
+import { isDirected, linksIn, linkEndsOf } from '../schema.js';
 import { emptySize, paddingOf } from '../fit.js';
 
 /**
@@ -120,9 +120,8 @@ export function createFold(chart, deps) {
     };
 
     /**
-     * Every table a `link` mark draws, with the columns naming each end: the
-     * mark's, else the table's first two refs. Usually the links table; a link
-     * mark over the nesting table draws the tree itself.
+     * Every links table a `link` mark draws, with the columns naming each end.
+     * A link mark over the nesting table draws the tree itself.
      * @returns {{ table: string, source: string, target: string }[]}
      */
     const linkTables = () => {
@@ -130,12 +129,8 @@ export function createFold(chart, deps) {
         const out = [];
         for (const m of features) {
             if (!m || m.type !== 'link' || !m.table || m.table === nodesTable) continue;
-            if (out.some((e) => e.table === m.table) || !schemaSpec.tables[m.table]) continue;
-            const f = schemaSpec.tables[m.table].fields;
-            const refs = Object.keys(f).filter((k) => f[k] && f[k].type === 'ref');
-            const named = (/** @type {string} */ ch) => (m.channels && m.channels[ch] && m.channels[ch].field) || null;
-            const source = named('source') || refs[0];
-            const target = named('target') || refs[1];
+            if (out.some((e) => e.table === m.table) || !linksIn(schemaSpec, m.table)) continue;
+            const { source, target } = linkEndsOf(schemaSpec, m.table, m.channels);
             if (source && target) out.push({ table: m.table, source, target });
         }
         return out;
@@ -158,11 +153,9 @@ export function createFold(chart, deps) {
             count: { [nesting.nodes]: state.inside },
             proxy: {},
         };
-        const undirected = isDirected(schemaSpec) === false;
         for (const ends of linked) {
-            // Only the links table says whether it is directed; nesting has a direction.
             const folded = foldLinks(tables[ends.table] || [], ends, tables[nesting.nodes] || [], nesting.key, state,
-                ends.table === schemaSpec.byRole.links && undirected);
+                isDirected(schemaSpec, ends.table) === false);
             out.tables = { ...out.tables, [ends.table]: folded.rows };
             out.hidden[ends.table] = folded.hidden;
             out.count[ends.table] = folded.count;

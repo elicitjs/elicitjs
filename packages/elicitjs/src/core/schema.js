@@ -337,32 +337,109 @@ export function normalizeSchema(schema) {
         }
     }
 
-    return { structure, tables, byRole, primary: byRole[def.primary] };
+    /** @type {import('../types').SchemaSpec} */
+    const spec = { structure, tables, byRole, primary: byRole[def.primary], links: [] };
+    spec.links = resolveLinks(spec);
+    return spec;
 }
 
 /**
- * Is the network this schema describes directed? The one reader of the flag.
- * `undefined` (no opinion) must stay distinct from `false` (unordered pairs).
+ * Every table whose rows join two rows of the nodes table, resolved once: its two
+ * ends, the table and key they name, and its facts. A nesting table is one of
+ * them, with `tree`; its parent is the source and its child the target.
  * @param {import('../types').SchemaSpec} spec
+ * @returns {import('../types').LinksSpec[]}
+ */
+function resolveLinks(spec) {
+    /** @type {import('../types').LinksSpec[]} */
+    const out = [];
+    const nodes = spec.byRole.nodes || spec.primary;
+    const key = spec.tables[nodes] ? spec.tables[nodes].key : null;
+    for (const [name, table] of Object.entries(spec.tables)) {
+        if (table.role !== 'links' && table.role !== 'nesting') continue;
+        const refs = Object.keys(table.fields).filter((f) => table.fields[f] && table.fields[f].type === 'ref');
+        const tree = table.role === 'nesting';
+        // A nesting table declares the child first.
+        const [source, target] = tree ? [refs[1], refs[0]] : [refs[0], refs[1]];
+        out.push({
+            table: name, source: source || null, target: target || null, nodes, key, tree,
+            directed: table.directed, multi: !!table.multi, selfLoops: !!table.selfLoops,
+        });
+    }
+    return out;
+}
+
+/**
+ * Every links table of this schema, a nesting table among them. The one reader:
+ * nothing else works out which columns are a link's ends.
+ * @param {import('../types').SchemaSpec} spec
+ * @returns {import('../types').LinksSpec[]}
+ */
+export function linksOf(spec) {
+    return (spec && spec.links) || [];
+}
+
+/**
+ * The links table called `table`, or null when it is not one.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {string | null | undefined} table
+ * @returns {import('../types').LinksSpec | null}
+ */
+export function linksIn(spec, table) {
+    return linksOf(spec).find((l) => l.table === table) || null;
+}
+
+/**
+ * The links table a reader means: the one it names, else the table filling the
+ * `links` role.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {string | null} [table]
+ * @returns {import('../types').LinksSpec | null}
+ */
+function linksNamed(spec, table) {
+    return linksIn(spec, table != null ? table : spec && spec.byRole && spec.byRole.links);
+}
+
+/**
+ * Is this links table directed? The one reader of the flag. `undefined` (no
+ * opinion) must stay distinct from `false` (unordered pairs).
+ * @param {import('../types').SchemaSpec} spec
+ * @param {string | null} [table] a links table's name; the `links` role when omitted
  * @returns {boolean | undefined}
  */
-export function isDirected(spec) {
-    const name = spec && spec.byRole && spec.byRole.links;
-    const table = name ? spec.tables[name] : null;
-    return table ? table.directed : undefined;
+export function isDirected(spec, table) {
+    const links = linksNamed(spec, table);
+    return links ? links.directed : undefined;
 }
 
 /**
- * What the links table allows a gesture to make: a second link between one pair
+ * What a links table allows a gesture to make: a second link between one pair
  * (`multi`) and a link from a node to itself (`selfLoops`). Read here, once, so
  * `connect` and `rewire` cannot disagree. Unstated means no.
  * @param {import('../types').SchemaSpec} spec
+ * @param {string | null} [table] a links table's name; the `links` role when omitted
  * @returns {{ multi: boolean, selfLoops: boolean }}
  */
-export function linkRulesOf(spec) {
-    const name = spec && spec.byRole && spec.byRole.links;
-    const table = /** @type {any} */ (name ? spec.tables[name] : null);
-    return { multi: !!(table && table.multi), selfLoops: !!(table && table.selfLoops) };
+export function linkRulesOf(spec, table) {
+    const links = linksNamed(spec, table);
+    return { multi: !!(links && links.multi), selfLoops: !!(links && links.selfLoops) };
+}
+
+/**
+ * The columns naming a link's two ends, as a `link` mark draws them: the columns
+ * its `source` / `target` channels name, else the table's own ends.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {string | null | undefined} table the links table
+ * @param {Record<string, any> | null} [channels] the link mark's channel map
+ * @returns {{ source: string | null, target: string | null }}
+ */
+export function linkEndsOf(spec, table, channels) {
+    const links = linksIn(spec, table);
+    const named = (/** @type {string} */ ch) => (channels && channels[ch] && channels[ch].field != null ? channels[ch].field : null);
+    return {
+        source: named('source') || (links && links.source) || null,
+        target: named('target') || (links && links.target) || null,
+    };
 }
 
 /**
@@ -979,9 +1056,9 @@ function validateTree(spec, tables, label) {
 function validatePairs(spec, tables, name, label) {
     const table = /** @type {any} */ (spec.tables[name]);
     if (table.multi !== false && table.selfLoops !== false) return;
-    const refs = Object.keys(table.fields).filter((f) => table.fields[f] && table.fields[f].type === 'ref');
-    if (refs.length < 2) return;
-    const [source, target] = refs;
+    const links = linksIn(spec, name);
+    if (!links || !links.source || !links.target) return;
+    const { source, target } = links;
     const seen = new Set();
     for (const row of tables[name] || []) {
         if (!row) continue;

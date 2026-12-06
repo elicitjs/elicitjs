@@ -12,22 +12,26 @@
  * @property {string} key     the nodes table's key column
  */
 
+/** A schema's links tables -> its nesting. The schema is replaced, never mutated. */
+const nestings = new WeakMap();
+
 /**
- * Where containment lives in this schema, or null when it declares none. The two
- * ends are the nesting table's first two `ref` fields (child, then parent),
- * resolved by role.
+ * Where containment lives in this schema, or null when it declares none: the
+ * links table that is a tree (`spec.links`, resolved by core/schema.js). Its
+ * source end is the parent and its target the child.
  * @param {import('../types').SchemaSpec} spec
  * @returns {NestingSpec | null}
  */
 export function nestingOf(spec) {
-    const table = spec && spec.byRole && spec.byRole.nesting;
-    const nodes = spec && spec.byRole && spec.byRole.nodes;
-    if (!table || !nodes) return null;
-    const fields = spec.tables[table].fields;
-    const refs = Object.keys(fields).filter((f) => fields[f] && fields[f].type === 'ref');
-    const key = spec.tables[nodes].key;
-    if (refs.length < 2 || !key) return null;
-    return { table, child: refs[0], parent: refs[1], nodes, key };
+    const all = spec && spec.links;
+    if (!all) return null;
+    if (nestings.has(all)) return nestings.get(all);
+    const tree = all.find((l) => l.tree);
+    const out = tree && tree.source && tree.target && tree.key
+        ? { table: tree.table, child: tree.target, parent: tree.source, nodes: tree.nodes, key: tree.key }
+        : null;
+    nestings.set(all, out);
+    return out;
 }
 
 /**

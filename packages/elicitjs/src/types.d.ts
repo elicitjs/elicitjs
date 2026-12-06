@@ -248,6 +248,26 @@ export interface SchemaSpec {
   // The primary table's NAME: `data` for a table, the `nodes` table for a network.
   // A bare-array `data` seeds this one, and a mark with no `table` draws it.
   primary: string;
+  // Every links table, resolved. Read through `linksOf` / `linksIn` (core/schema.js).
+  links: LinksSpec[];
+}
+
+// A table whose rows join two rows of the nodes table, as the schema resolves it.
+export interface LinksSpec {
+  // The links table's name.
+  table: string;
+  // The columns naming each end. In a tree the source is the parent and the
+  // target the child. Null when the table does not declare the column.
+  source: string | null;
+  target: string | null;
+  // The table both ends name, and its key column.
+  nodes: string;
+  key: string | null;
+  // One parent per child and no cycles: a nesting.
+  tree: boolean;
+  directed: boolean | undefined;
+  multi: boolean;
+  selfLoops: boolean;
 }
 
 // What a scale can DO, sniffed from the scale object itself and stamped once at
