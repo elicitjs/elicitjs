@@ -14,12 +14,12 @@ const chart = Elicit({
           y: { type: "quantitative", domain: [0, 100] },
         },
       },
+      // A tree: each idea has one parent. The tree layout finds this table.
       branches: {
-        role: "links",
-        directed: true,
+        tree: true,
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
         },
       },
     },

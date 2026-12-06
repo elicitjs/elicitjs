@@ -268,6 +268,20 @@ describe('layout.network.tree and force in a chart', () => {
         expect(r.a.y).toBeLessThan(r.b.y);
     });
 
+    it('takes the tree table unnamed, and any links table by name', () => {
+        const links = [['a', 'b'], ['a', 'c'], ['b', 'd'], ['b', 'e']].map(([source, target]) => ({ source, target }));
+        const nodes = () => ids.slice(0, 5).map((id) => ({ id, x: null, y: null }));
+        setWarnings(true);
+        const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        // Plain links, no name: nothing to take.
+        const none = mount(networkSpec(nodes(), links, [layout.network.tree()]));
+        expect(at(none).b.x).toBe(null);
+        expect(spy.mock.calls.some(([m]) => String(m).includes('layout.network.tree() works on a tree, but the schema declares no tree table'))).toBe(true);
+        spy.mockRestore();
+        const r = at(mount(networkSpec(nodes(), links, [layout.network.tree({ table: 'links' })])));
+        expect(r.b.x).toBeCloseTo((r.d.x + r.e.x) / 2, 6);
+    });
+
     it('spreads a pile of nodes so no boxes overlap', () => {
         const nodes = ids.map((id, i) => ({ id, x: 200 + (i % 3) * 4, y: 150 + i * 2 }));
         const el = mount(networkSpec(nodes, chainLinks, [layout.network.force({ place: 'all', length: 90 })]));

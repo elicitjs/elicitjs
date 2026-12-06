@@ -17,8 +17,8 @@ const chart = Elicit({
       ties: {
         role: "links",
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
           note: { type: "categorical", open: true },
           trust: { type: "quantitative", domain: [0, 1] },
         },

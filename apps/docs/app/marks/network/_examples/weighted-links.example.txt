@@ -12,8 +12,8 @@ const chart = Elicit({
         y: { type: "quantitative", domain: [0, 100] },
       },
       links: {
-        source: { type: "ref" },
-        target: { type: "ref" },
+        source: { type: "source" },
+        target: { type: "target" },
         strength: { type: "quantitative", domain: [0, 1], default: 0.5 },
       },
     },

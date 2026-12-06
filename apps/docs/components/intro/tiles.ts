@@ -34,7 +34,7 @@ const MASK = 'M-0.46,-0.82 L-0.46,0.82 L0.46,0.82 L0.46,-0.82 Z ' + GLASS;
 const RECORD = [52725, 53543, 52627, 52542, 54589, 54052, 45196, 44525, 45523, 47878, 50331, 51093, 51091, 49301, 43945, 42589, 44257, 43825, 46087, 46390, 47087, 45582, 44599];
 
 const hierarchy = (kinds: string[], extra: Record<string, unknown>) => ({
-  structure: 'hierarchy',
+  structure: 'network',
   tables: {
     nodes: {
       id: { type: 'categorical', key: true, open: true },
@@ -44,7 +44,7 @@ const hierarchy = (kinds: string[], extra: Record<string, unknown>) => ({
       y: { type: 'quantitative', domain: [0, 100] },
       ...extra,
     },
-    nesting: { child: { type: 'ref' }, parent: { type: 'ref' } },
+    nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
   },
 });
 
@@ -249,7 +249,7 @@ export const TILES: Tile[] = [
             x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] },
             importance: { type: 'quantitative', domain: [0, 10], default: 5 },
           },
-          links: { role: 'links', directed: true, fields: { source: { type: 'ref' }, target: { type: 'ref' } } },
+          links: { role: 'links', directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
         },
       },
       data: {

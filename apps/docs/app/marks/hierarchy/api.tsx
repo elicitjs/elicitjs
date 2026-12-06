@@ -2,17 +2,17 @@ import type { ApiEntry } from '../../../lib/types';
 
 export const api: ApiEntry[] = [
   {
-    name: 'structure: "hierarchy"',
+    name: "nesting: true",
     summary: (
       <>
-        Three tables: <code className="inline">nodes</code>,{" "}
-        <code className="inline">nesting</code> and an optional{" "}
-        <code className="inline">links</code>. One nesting row says one node is inside
-        another.
+        A network whose links form a tree: a <code className="inline">nodes</code> table and
+        a table declared <code className="inline">nesting: true</code> (or{" "}
+        <code className="inline">tree: true</code>). One nesting row says one node is inside
+        another. A plain <code className="inline">links</code> table is optional.
       </>
     ),
     signatures: [
-      'schema: { structure: "hierarchy", tables: { nodes, nesting, links? } }',
+      'schema: { structure: "network", tables: { nodes, nesting: { nesting: true, fields }, links? } }',
     ],
     options: [
       {
@@ -32,10 +32,10 @@ export const api: ApiEntry[] = [
         default: "required",
         desc: (
           <>
-            A field map like any other table, named anything with{" "}
-            <code className="inline">role: "nesting"</code>. Its first two{" "}
-            <code className="inline">ref</code> columns are the contained node, then its
-            container. A node has at most one container. Further columns take a{" "}
+            <code className="inline">{"{ nesting: true, fields }"}</code>, under any name. One
+            column of type <code className="inline">child</code> is the contained node and one
+            of type <code className="inline">parent</code> its container. A node has at most one
+            container. A dataset holds one such table. Further columns take a{" "}
             <code className="inline">type</code>, <code className="inline">domain</code> and{" "}
             <code className="inline">default</code> as usual.
           </>
@@ -47,9 +47,9 @@ export const api: ApiEntry[] = [
         default: "none",
         desc: (
           <>
-            As in a <a href="/marks/network">network</a>:{" "}
-            <code className="inline">link()</code> draws it and{" "}
-            <code className="inline">edit.network.*</code> edits it.
+            As in a <a href="/marks/network">network</a>. Beside a nesting table, name it:{" "}
+            <code className="inline">{'link({ table: "links" })'}</code> draws it and{" "}
+            <code className="inline">{'edit.network.connect({ table: "links" })'}</code> edits it.
           </>
         ),
       },
@@ -60,7 +60,7 @@ export const api: ApiEntry[] = [
     json: ['constraints.contain'],
     summary: (
       <>
-        Pure-data membership rule over a hierarchy&rsquo;s{" "}
+        Pure-data membership rule over the{" "}
         <code className="inline">nesting</code> table. It guards every edit and{" "}
         <code className="inline">ds.set</code>. Rows in the seed or{" "}
         <code className="inline">setData</code> that break it are kept, and one warning names them. An edit is refused only for a break it adds.
@@ -73,8 +73,8 @@ export const api: ApiEntry[] = [
       {
         name: "table",
         type: "string",
-        default: "'nesting'",
-        desc: <>The nesting table, by role or by name.</>,
+        default: "'tree'",
+        desc: <>The nesting table: its name, or <code className="inline">"tree"</code> for the only one.</>,
       },
       {
         name: "parent",
@@ -107,8 +107,9 @@ export const api: ApiEntry[] = [
     json: ['contains'],
     summary: (
       <>
-        Shorthand option on any shape mark in a hierarchy. Scopes container eligibility
-        to rows boxed by that mark and configures their{" "}
+        Shorthand option on any shape mark over the nodes of a nesting table. It draws
+        the tree as containers, scopes container eligibility to rows boxed by that mark and
+        configures their{" "}
         <code className="inline">padding</code> and <code className="inline">fit</code>.
         Equivalent to <code className="inline">constraints.contain</code> plus{" "}
         <code className="inline">layout.hierarchy.contain</code> for that mark.

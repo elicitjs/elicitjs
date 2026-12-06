@@ -120,12 +120,15 @@ export function createNodes(chart, deps) {
         const need = l.needs === 'tree' ? 'tree' : 'links';
         const what = need === 'tree' ? 'works on a tree' : 'places nodes by their links';
         if (l.table != null) {
+            // A named table may be looser than the one looked up (`accepts`): the tree
+            // layout draws any links table as a tree, containment needs a real one.
+            const accepts = l.accepts || need;
             const named = linksIn(schemaSpec, l.table);
-            if (named && (need !== 'tree' || named.tree)) return named;
+            if (named && (accepts !== 'tree' || named.tree)) return named;
             warn(
                 'unknown-table', `layout:${l.type}:table:${l.table}`,
                 `layout.${l.type}({ table: "${l.table}" }) ${what}, but "${l.table}" is not a ` +
-                `${need === 'tree' ? 'links table declared `tree` (or `nesting`)' : 'links table'}. Ignoring it.`
+                `${accepts === 'tree' ? 'links table declared `tree` (or `nesting`)' : 'links table'}. Ignoring it.`
             );
             return null;
         }
@@ -133,7 +136,8 @@ export function createNodes(chart, deps) {
         if (found.table) return linksIn(schemaSpec, found.table);
         warn(
             'structure-mismatch', `layout:${l.type}:structure`,
-            `layout.${l.type}() ${what}, but ${linksProblem(need, found.candidates)} Ignoring it.`
+            `layout.${l.type}() ${what}, but ${linksProblem(need, found.candidates)}` +
+            `${l.accepts === 'links' && need === 'tree' && !found.candidates.length ? ' Or name any links table with `table`.' : ''} Ignoring it.`
         );
         return null;
     };

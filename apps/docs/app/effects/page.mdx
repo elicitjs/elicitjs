@@ -178,7 +178,7 @@ Setting `others` on `hovered` makes hover apply to the row: every mark that draw
 
 `neighbours: true` extends a state's highlight to the rows linked to it. Hover a node and its links light up, with the nodes at their other ends. Hover a link and its two nodes light up. In a [hierarchy](/marks/hierarchy), every node it lights brings everything nested inside it, so a container lit across a link lights its contents too.
 
-`neighbours` applies to network and hierarchy datasets, where a `ref` column links one row to another. On a dataset with a single table it does nothing and logs a warning.
+`neighbours` applies to a network dataset, where a links table joins one row to another. On a dataset with a single table it does nothing and logs a warning.
 
 <Example
   code={hoverAFactor}

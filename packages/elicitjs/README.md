@@ -93,7 +93,7 @@ const bars = ds.chart({ marks: [plot.barY({ channels })] });
 const dots = ds.chart({ marks: [plot.point({ channels })] });
 ```
 
-An edit in either chart redraws the other. The charts share rows, schema, constraints, undo history, selection and hover. Marks, size, theme and stages belong to each chart. A schema can also declare `structure: "network"` with node and link tables, or a hierarchy of nested nodes.
+An edit in either chart redraws the other. The charts share rows, schema, constraints, undo history, selection and hover. Marks, size, theme and stages belong to each chart. A schema can also declare `structure: "network"` with node and link tables. A links table declared `nesting: true` makes it a hierarchy of nested nodes.
 
 ## Widgets
 

@@ -18,7 +18,7 @@ paths:
 - Constraint guides go through `constraintGuide`'s switch in `src/edit/guide.js` (or no guide, fine for `count`/`unique`). No separate guide module.
 - Referential integrity is the engine's (`enforceRefs`), not a constraint. A constraint returns rows only for the table it was given.
 - `strategy` names what a constraint does on violation (`count`/`unique`, `maintainSum`'s `cap|normalize|redistribute`, `ordering`'s `push|reject`). A refusal is `'reject'` everywhere.
-- Every constraint takes `table` (`CONSTRAINT_UNIVERSAL_OPTIONS`): a name or a role, resolved once in `core/engine/tables.js` (`tableNamed`, shared with an edit's `table`). Each factory passes it to `defineConstraint`; `contain` defaults it to `'nesting'`.
+- Every constraint takes `table` (`CONSTRAINT_UNIVERSAL_OPTIONS`): a name or a role, resolved once in `core/engine/tables.js` (`tableNamed`, shared with an edit's `table`). Each factory passes it to `defineConstraint`; `contain` defaults it to `'tree'`, the only tree table.
 - `count` leaves context rows out (`ctx.isContext`).
 - A rule that can judge the seed declares `audit(ctx) → row indices` (`contain` does). `auditRows` runs it over the seed and after `setData`: the rows are kept and one warning names them. Such a rule then judges only the breaks an edit adds, or the seed would block every later edit.
 - A nesting rule that limits which nodes may hold others declares `holds(row, i, rows) → boolean` (`contain` does, from `parent`). The engine reads that capability (`containsRule` in `core/engine/nodes.js`), never the constraint's `type`.

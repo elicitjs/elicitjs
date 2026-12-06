@@ -5,7 +5,7 @@ const chart = Elicit({
   // The board is the question, so it stays where it is.
   lock: (d, i, table) => table === "nodes" && d.kind === "board",
   schema: {
-    structure: "hierarchy",
+    structure: "network",
     tables: {
       nodes: {
         id: { type: "categorical", key: true, open: true },
@@ -17,8 +17,11 @@ const chart = Elicit({
         h: { type: "quantitative", domain: [0, 400] },
       },
       nesting: {
-        child: { type: "ref" },
-        parent: { type: "ref" },
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
     },
   },

@@ -543,7 +543,7 @@ export function soleLinks(spec, need = 'links') {
  * @returns {string}
  */
 export function linksProblem(need, candidates) {
-    const kind = need === 'tree' ? 'links table declared `tree` (or `nesting`)' : 'links table';
+    const kind = need === 'tree' ? 'tree table (a links table with `tree: true` or `nesting: true`)' : 'links table';
     return candidates.length
         ? `the schema declares ${candidates.length} that fit (${candidates.map((n) => `"${n}"`).join(', ')}). Name one with \`table\`.`
         : `the schema declares no ${kind}.`;

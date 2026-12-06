@@ -31,17 +31,17 @@ export default function Layout({ children }) {
 
 # Hierarchy
 
-<Lead>A **hierarchy** is nodes that sit inside each other, declared with `structure: "hierarchy"`: one table of nodes, and a `nesting` table with one row per containment. `constraints.contain` governs which rows can hold others, [layout](/layout) rules size containers and arrange their contents (`layout.hierarchy.contain`, `layout.dodge`, `layout.row`, `layout.column`, `layout.grid`, `layout.pack`), and `edit.hierarchy.nest` drops a node into a container or out of one. A `fold` channel folds a container away to a small box and opens it again. A mark's `contains` option is a shorthand for container eligibility and fitting on that mark.</Lead>
+<Lead>A **hierarchy** is nodes that sit inside each other. The data is a network whose links form a tree: one table of nodes, and a table declared `nesting: true` with one row per containment. A chart draws it as boxes inside boxes with `layout.hierarchy.contain` or a mark's `contains`. `constraints.contain` governs which rows can hold others, [layout](/layout) rules size containers and arrange their contents (`layout.hierarchy.contain`, `layout.dodge`, `layout.row`, `layout.column`, `layout.grid`, `layout.pack`), and `edit.hierarchy.nest` drops a node into a container or out of one. A `fold` channel folds a container away to a small box and opens it again. A mark's `contains` option is a shorthand for container eligibility and fitting on that mark.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="schema" title="Declaring the structure">
 
-`structure: "hierarchy"` gives the dataset a `nodes` table and a `nesting` table. A `links` table is optional.
+Declare a `nodes` table and a table with `nesting: true` under `structure: "network"`. `tree: true` is the same fact under its other name. A plain `links` table beside it is optional.
 
 ```js
 schema: {
-  structure: "hierarchy",
+  structure: "network",
   tables: {
     nodes: {
       id: { type: "categorical", key: true, open: true },
@@ -52,14 +52,19 @@ schema: {
       h: { type: "quantitative", domain: [0, 400], default: 80 },
     },
     nesting: {
-      child: { type: "ref" },
-      parent: { type: "ref" },
+      nesting: true,
+      fields: {
+        child: { type: "child" },
+        parent: { type: "parent" },
+      },
     },
   },
 }
 ```
 
 `getData()`, `onChange` and `setData` use one array per table. A table you leave out of `data` starts empty.
+
+The schema says only that the links form a tree. Each chart says how it draws that tree. `layout.hierarchy.contain()`, or a mark's `contains`, keeps a node's contents inside it. A chart with neither leaves every node where its columns put it, and can draw the tree with a `link` mark, as the two-chart example under [Folding](#fold) does.
 
 <Example
   code={groups}
@@ -80,24 +85,30 @@ schema: {
 
 The nesting table is declared like any other table: a field map, with a type for every column.
 
-It needs two `ref` columns. The first names the contained node and the second names its container. Both point at the nodes table's `key: true` column, so their values are node identities. The column names are yours.
+It needs one column of type `child`, the contained node, and one of type `parent`, its container. Both are references to the nodes table's `key: true` column, so their values are node identities. The types name the two ends, so the column names and their order are yours.
 
 ```js
 nesting: {
-  child: { type: "ref" },    // the contained node
-  parent: { type: "ref" },   // its container
+  nesting: true,
+  fields: {
+    child: { type: "child" },    // the contained node
+    parent: { type: "parent" },   // its container
+  },
 }
 ```
 
-One row is one membership. A node with no row is at the top level. A node has at most one container, and cannot contain itself or any node inside it. A row from `data` or `setData` that breaks either rule is dropped with a warning, and so is a row that names a missing node.
+One row is one membership. A node with no row is at the top level. `nesting: true` states that a node has at most one container, and cannot contain itself or any node inside it. A row from `data` or `setData` that breaks either rule is dropped with a warning, and so is a row that names a missing node.
 
 Add any other columns you want to record about a membership. They take a `type`, a `domain` and a `default` like columns anywhere else. A row made by a drop takes each column's `default`, or the value you pass in `edit.hierarchy.nest({ defaults })`.
 
 ```js
 nesting: {
-  child: { type: "ref" },
-  parent: { type: "ref" },
-  coder: { type: "categorical", domain: ["seed", "participant"], default: "participant" },
+  nesting: true,
+  fields: {
+    child: { type: "child" },
+    parent: { type: "parent" },
+    coder: { type: "categorical", domain: ["seed", "participant"], default: "participant" },
+  },
 }
 ```
 
@@ -107,21 +118,21 @@ Deleting a node removes the nesting rows that name it. Its contents move to the 
 
 <Section id="naming" title="Naming the tables">
 
-Name the tables for your data and give each a `role`: `"nodes"`, `"nesting"` or `"links"`. A table named after its role needs no `role`, which is the short form used above.
+Name the tables for your data. The nodes table takes `role: "nodes"`; a table called `nodes` needs no `role`, which is the short form used above. The nesting table needs only `nesting: true`.
 
 ```js
 tables: {
-  topics:      { role: "nodes",   fields: { … } },
-  memberships: { role: "nesting", fields: { … } },
+  topics:      { role: "nodes", fields: { … } },
+  memberships: { nesting: true, fields: { … } },
 }
 ```
 
-`data`, `getData()` and `setData` are then keyed `topics` and `memberships`. Marks, constraints, layouts and edits find each table by its role.
+`data`, `getData()` and `setData` are then keyed `topics` and `memberships`. Marks, constraints, layouts and edits find the nodes by their role and the tree by its declaration.
 
 <Example
   code={namedTables}
   title="Named tables, and a column on the membership"
-  blurb="topics and memberships, by role. A dropped quote's row takes coder's default."
+  blurb="topics and memberships. A dropped quote's row takes coder's default."
   try={(
     <>
       <b>Drag</b> the loose quote into a theme and read its{" "}
@@ -139,7 +150,7 @@ tables: {
 Containment splits cleanly into two pieces: **eligibility** (a pure-data invariant) and **geometry** (a pixel-space layout rule).
 
 - `constraints.contain({ parent, child, maxDepth, maxChildren })` decides which rows may hold others, which may sit inside a container, and how deep or full a container may get. It guards every edit and `ds.set`. Rows in the seed or `setData` that break it are kept, and one warning names them; an edit is refused only for a break it adds.
-- `layout.hierarchy.contain({ where, padding, fit })` sets the room between a container's edge and its contents, and whether the container sizes itself to fit them (`fit: true`, `"x"`, `"y"`, or `false`). `where` picks the containers that take this padding and fit. Which rows may take a drop is still `constraints.contain` or a mark's `contains`.
+- `layout.hierarchy.contain({ where, padding, fit })` draws the tree as containers: a node's contents stay inside it and move with it. It sets the room between a container's edge and its contents, and whether the container sizes itself to fit them (`fit: true`, `"x"`, `"y"`, or `false`). `where` picks the containers that take this padding and fit; the others keep the default padding. Which rows may take a drop is still `constraints.contain` or a mark's `contains`.
 
 ```js
 constraints: [
@@ -401,7 +412,7 @@ Rules about which nodes may go where, maximum depth, or how many children a cont
 
 <Section id="links" title="Nested and linked">
 
-Add a `links` table and the nodes can be connected as in a [network](/marks/network). `link()` draws the links and meets a container at its edge. A `ports` channel and `edit.network.connect()` work on the same mark.
+Add a `links` table and the nodes can be connected as in a [network](/marks/network). The dataset then has two links tables, the nesting and the links, so name the one you mean: `link({ table: "links" })` draws the links and meets a container at its edge. A `ports` channel and `edit.network.connect({ table: "links" })` work on the node mark.
 
 <Example
   code={linked}
@@ -483,7 +494,7 @@ On a `composite`, `fold` goes on the glyph's main shape, as `ports` does. To fol
   )}
 />
 
-The fold is a column, so every chart over the [dataset](/dataset) sees it. Give each chart its own position columns and a `fold` channel on its node mark. A `link` mark can draw the nesting table too, from each container to what it holds: `table: "nesting"`. A chart that draws it this way leaves each node where its columns put it, outside its container. Folding a node hides the links inside it and draws the rest to the folded node, as it does for the links table.
+The fold is a column, so every chart over the [dataset](/dataset) sees it. Give each chart its own position columns and a `fold` channel on its node mark. The first chart below declares `layout.hierarchy.contain()` and draws boxes inside boxes. The second declares no containment, so each node stays where its columns put it, and a `link` mark draws the nesting table from each container to what it holds: `link({ table: "nesting" })`. Folding a node hides the links below it and draws the rest to the folded node, as it does for the links table.
 
 <Example
   code={foldLinked}

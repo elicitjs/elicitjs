@@ -17,7 +17,7 @@ export default function Layout({ children }) {
 
 # Data schema
 
-<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, a network of nodes and links, or a hierarchy.</Lead>
+<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, or a network of nodes and the links between them.</Lead>
 
 <ApiReference entries={api} />
 
@@ -49,7 +49,7 @@ schema: {
 }
 ```
 
-`structure: "network"` gives two tables under `tables`, filling the roles `nodes` and `links`. Each has its own columns, so a node and a link both carry their own attributes.
+`structure: "network"` gives a `nodes` table and a `links` table under `tables`. Each has its own columns, so a node and a link both carry their own attributes. The column types `source` and `target` name the two ends of a link. Each is a reference to a node.
 
 ```js
 schema: {
@@ -61,8 +61,8 @@ schema: {
       y: { type: "quantitative", domain: [0, 100] },
     },
     links: {
-      source: { type: "ref" },
-      target: { type: "ref" },
+      source: { type: "source" },
+      target: { type: "target" },
     },
   },
 }
@@ -70,31 +70,41 @@ schema: {
 
 `data` is keyed by table name, and so are `getData()`, `onChange` and `setData`. Omit a table and it starts empty.
 
-Give a table a `role` to name it for your data — `claims` and `supports` rather than `nodes` and `links`. Marks and edits find their table by role, so nothing else in the spec changes. See [Network](/marks/network) for the marks and gestures that draw one.
+Give a table a `role` to name it for your data: `claims: { role: "nodes", fields: { … } }` and `supports: { role: "links", fields: { … } }`. A table with a `source` and a `target` column is a links table without it. Marks and edits find their table by what it is, so nothing else in the spec changes. See [Network](/marks/network) for the marks and gestures that draw one.
 
-The links table also takes `directed`, which says whether `source` → `target` is ordered:
+A links table states facts about its links as keys beside `fields`:
 
 ```js
 links: {
-  role: "links",
   directed: true,
-  fields: { source: { type: "ref" }, target: { type: "ref" } },
+  fields: { source: { type: "source" }, target: { type: "target" } },
 }
 ```
 
-`true` draws arrowheads and separates reciprocal links; `false` treats the pair as unordered, so `connect` refuses `b → a` once `a → b` exists. Leave it out and neither applies. See [Kinds of network](/marks/network#directed).
+`directed: true` draws arrowheads and separates reciprocal links. `false` treats the pair as unordered, so `connect` refuses `b → a` once `a → b` exists. Leave it out and neither applies. See [Kinds of network](/marks/network#directed).
 
 `multi: true` lets a pair hold more than one link, and `selfLoops: true` lets a link join a node to itself. Both are off by default. See [Parallel links and loops](/marks/network#multi).
 
-`structure: "hierarchy"` gives a `nodes` table and a `nesting` table, whose rows say which node sits inside which. A `links` table is optional. See [Hierarchy](/marks/hierarchy).
+`nesting: true` says the links form a tree: every node has at most one parent, and no node sits inside itself. `tree: true` is the same fact under its other name. The ends of a tree are the column types `parent` and `child`:
+
+```js
+nesting: {
+  nesting: true,
+  fields: { child: { type: "child" }, parent: { type: "parent" } },
+}
+```
+
+A tree is directed, with one link between two nodes and no loops. Stating the opposite beside it (`directed: false`, `multi: true`, `selfLoops: true`) throws. A dataset holds one tree table. A chart draws it as boxes inside boxes or as links: see [Hierarchy](/marks/hierarchy).
+
+A dataset can declare several links tables, a tree among them, and tables with no role. A mark, edit or layout that works from a links table takes the only one. With several, name it with `table`: `link({ table: "links" })`.
 
 </Section>
 
 <Section id="ref" title="Keys and references">
 
-Two field declarations join one table to another. `key: true` marks the column that identifies a row. `type: "ref"` marks a column that names one.
+Two field declarations join one table to another. `key: true` marks the column that identifies a row. `type: "ref"` marks a column that names one. `source`, `target`, `parent` and `child` are references that also say which end of a link the column is.
 
-A `ref` reads its `domain` from the key column, so you list identities once. A value that names no row is reported when you seed it, and dropped when it becomes dangling: delete a node and its links go with it.
+A reference reads its `domain` from the key column, so you list identities once. It names the nodes' key unless `to: "table.column"` names another. A value that names no row is reported when you seed it, and dropped when it becomes dangling: delete a node and its links go with it.
 
 Pair `key` with `open: true` so a creating edit can mint a fresh identity automatically. Naming is a separate act: put `editText()` on a `text` mark and write the label in place.
 
@@ -120,7 +130,7 @@ None of this needs a network. A single table can declare a `key` too, and every 
 
 Every mark draws exactly one table, named by its `table` option. A single-table interface needs no `table`.
 
-With no `table`, a mark draws the **primary** table: the only one on a `structure: "table"` interface, and the nodes on a network or hierarchy. `link()` draws the links instead.
+With no `table`, a mark draws the **primary** table: the only one on a `structure: "table"` interface, and the nodes on a network. `link()` draws the links table instead.
 
 Use `table` when you want an ordinary mark over another table:
 

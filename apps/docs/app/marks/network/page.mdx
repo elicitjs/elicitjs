@@ -33,7 +33,7 @@ export default function Layout({ children }) {
 
 <Section id="schema" title="Declaring the structure">
 
-`structure: "network"` gives the dataset two tables in the roles `nodes` and `links`. The default, `"table"`, is a single table declared as a bare field map.
+`structure: "network"` gives the dataset a `nodes` table and a `links` table. The default, `"table"`, is a single table declared as a bare field map.
 
 ```js
 schema: {
@@ -46,15 +46,15 @@ schema: {
       y: { type: "quantitative", domain: [0, 100] },
     },
     links: {
-      source: { type: "ref" },
-      target: { type: "ref" },
+      source: { type: "source" },
+      target: { type: "target" },
       weight: { type: "quantitative", domain: [0, 1] },
     },
   },
 }
 ```
 
-`key: true` marks the column that identifies a node. `type: "ref"` marks a column that names one; its domain is the key column's values. Pair `key` with `open: true` so a gesture that mints a node can give it a new identity.
+`key: true` marks the column that identifies a node. The column types `source` and `target` name the two ends of a link. Each is a reference to a node, so its domain is the key column's values. The types name the ends, so the column names and their order are yours. Pair `key` with `open: true` so a gesture that mints a node can give it a new identity.
 
 `data` is keyed by table name. A table you leave out starts empty.
 
@@ -84,7 +84,7 @@ data: {
 
 <Section id="directed" title="Kinds of network">
 
-Three flags on the links table say what its pairs mean. Declare them on the long form:
+A links table states facts about its links as keys beside `fields`. Three of them say what its pairs mean:
 
 ```js
 tables: {
@@ -93,7 +93,7 @@ tables: {
     directed: true,
     multi: true,
     selfLoops: true,
-    fields: { source: { type: "ref" }, target: { type: "ref" } },
+    fields: { source: { type: "source" }, target: { type: "target" } },
   },
 }
 ```
@@ -171,7 +171,9 @@ tables: {
 }
 ```
 
-`data` and `getData()` are then keyed `claims` and `supports`. Marks and edits find their table by role, so `link()` draws `supports` by default. The [argument map](#draw) below uses these names.
+`data` and `getData()` are then keyed `claims` and `supports`. Marks and edits find their table by role, so `link()` draws `supports` by default. The [argument map](#draw) below uses these names. A table with a `source` and a `target` column, or a fact such as `directed`, is a links table without the `role`.
+
+A dataset can declare several links tables. `link()`, the `edit.network.*` edits and the network layouts take the only one. With several, name it with `table`: `link({ table: "supports" })`. A links table declared `nesting: true` makes the network a [hierarchy](/marks/hierarchy).
 
 </Section>
 
@@ -179,7 +181,7 @@ tables: {
 
 `node()` draws a dot with a label above it. It takes `x` and `y` once for both, and draws the label from a `text` channel. It is a preset over `composite` and works on any table. Any other mark can draw the nodes too; see [What can be a node](#node-marks).
 
-`link()` draws the links table. Each end sits at the node its `ref` column names.
+`link()` draws the links table. Each end sits at the node its `source` or `target` column names.
 
 <Example
   code={argumentMap}
@@ -362,7 +364,7 @@ link({
 })
 ```
 
-The gestures write those columns, and write `source` and `target` to the links table's `ref` columns:
+The gestures write those columns, and write the links table's `source` and `target` columns:
 
 <div className="api-table-wrap">
   <table className="api-table">

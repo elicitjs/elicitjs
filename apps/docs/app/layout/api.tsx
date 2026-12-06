@@ -13,7 +13,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "layout.hierarchy.contain({ padding?, fit?, where? }) → Layout",
+      "layout.hierarchy.contain({ padding?, fit?, where?, table? }) → Layout",
       "layout.dodge({ gap?, in?, where?, table? }) → Layout",
       "layout.row({ gap?, in?, where?, table? }) → Layout",
       "layout.column({ gap?, in?, where?, table? }) → Layout",
@@ -23,12 +23,23 @@ export const api: ApiEntry[] = [
     ],
     options: [
       {
+        name: "contain.table",
+        type: "string",
+        default: "the tree table",
+        desc: (
+          <>
+            The table declared <code className="inline">nesting: true</code> (or{" "}
+            <code className="inline">tree: true</code>) whose rows say which node is inside which.
+          </>
+        ),
+      },
+      {
         name: "contain.where",
         type: "(d, i, rows) => boolean",
         default: "all containers",
         desc: (
           <>
-            Picks the containers this padding and fit apply to. Which rows may take a drop is{" "}
+            Picks the containers this padding and fit apply to; the others keep the default padding. Which rows may take a drop is{" "}
             <code className="inline">constraints.contain</code> or a mark&rsquo;s{" "}
             <code className="inline">contains</code>.
           </>
@@ -134,14 +145,16 @@ export const api: ApiEntry[] = [
     json: ['layout.network.layered', 'layout.network.tree', 'layout.network.force'],
     summary: (
       <>
-        Place nodes from their links. Each works on the nodes table of a dataset with a
-        links table: a network, or a hierarchy that declares one.
+        Place nodes from their links. Each places the nodes a links table joins.{" "}
+        <code className="inline">layered</code> and <code className="inline">force</code> take
+        the only links table, and <code className="inline">tree</code> the table declared a
+        tree. Name the table with <code className="inline">table</code> when several fit.
       </>
     ),
     signatures: [
-      "layout.network.layered({ direction?, gap?, rankGap?, place?, where? }) → Layout",
-      "layout.network.tree({ direction?, gap?, rankGap?, place?, where? }) → Layout",
-      "layout.network.force({ length?, gap?, place?, where? }) → Layout",
+      "layout.network.layered({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
+      "layout.network.tree({ direction?, gap?, rankGap?, place?, where?, table? }) → Layout",
+      "layout.network.force({ length?, gap?, place?, where?, table? }) → Layout",
     ],
     options: [
       {
@@ -185,6 +198,17 @@ export const api: ApiEntry[] = [
         type: "(d, i, rows) => boolean",
         default: "every node",
         desc: <>Picks the nodes the layout places. The others stay where they are.</>,
+      },
+      {
+        name: "table",
+        type: "string",
+        default: "the only table that fits",
+        desc: (
+          <>
+            The links table the layout follows. <code className="inline">tree</code> draws the
+            tree in any links table you name, and leaves out the links that break one.
+          </>
+        ),
       },
     ],
   },

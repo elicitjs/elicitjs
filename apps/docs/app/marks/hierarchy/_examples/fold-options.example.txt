@@ -3,7 +3,7 @@ const chart = Elicit({
   margins: { top: 20, right: 16, bottom: 16, left: 16 },
   axes: false,
   schema: {
-    structure: "hierarchy",
+    structure: "network",
     tables: {
       nodes: {
         id: { type: "categorical", key: true, open: true },
@@ -17,14 +17,17 @@ const chart = Elicit({
         folded: { type: "boolean" },
       },
       nesting: {
-        child: { type: "ref" },
-        parent: { type: "ref" },
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
       links: {
         directed: true,
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
         },
       },
     },
@@ -79,7 +82,7 @@ const chart = Elicit({
         fold: { field: "folded", edit: edit.hierarchy.fold(), room: "overlap", drop: "stay" },
       },
     }),
-    link({ stroke: "#20555A", strokeWidth: 1.5 }),
+    link({ table: "links", stroke: "#20555A", strokeWidth: 1.5 }),
     text({
       fontSize: 11,
       fill: "#20555A",

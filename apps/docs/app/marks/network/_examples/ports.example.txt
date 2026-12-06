@@ -18,8 +18,8 @@ const chart = Elicit({
         role: "links",
         directed: true,
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
           // The edge each end meets, or null to slide along the box.
           fromSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
           toSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },

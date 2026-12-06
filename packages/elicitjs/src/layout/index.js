@@ -115,7 +115,10 @@ function tree(options = {}) {
         pass: 'network',
         algorithm: 'tree',
         structure: 'network',
+        // Unnamed, it takes the tree table. Named, any links table: it draws the
+        // tree in it and leaves out the links that break one.
         needs: 'tree',
+        accepts: 'links',
         table,
         options: {
             direction: oneOf(type, 'direction', direction, [...DIRECTIONS, 'radial']),

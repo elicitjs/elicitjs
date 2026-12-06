@@ -22,8 +22,8 @@ const chart = Elicit({
         multi: true,
         selfLoops: true,
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
           event: { type: "categorical", open: true },
         },
       },

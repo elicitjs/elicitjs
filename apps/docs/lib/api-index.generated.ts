@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.5.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-03T20:44:43.365Z";
+export const API_GENERATED_AT = "2026-12-06T16:30:54.259Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -31,7 +31,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "edit",
     "blurb": "Edits map a gesture back through a scale to write a column.",
-    "count": 55
+    "count": 56
   },
   {
     "namespace": "constraints",
@@ -2058,6 +2058,40 @@ export const API_INDEX: ApiIndexEntry[] = [
       "grabs"
     ],
     "docs": "/marks/geo"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.hierarchy",
+    "name": "fold",
+    "qualified": "edit.hierarchy.fold",
+    "call": "edit.hierarchy.fold(options)",
+    "own": [],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/marks/hierarchy"
   },
   {
     "namespace": "edit",

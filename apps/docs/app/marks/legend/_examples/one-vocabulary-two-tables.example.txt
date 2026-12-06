@@ -18,8 +18,8 @@ const chart = Elicit({
       ties: {
         role: "links",
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
           team: { type: "categorical", domain: ["#EE7B5E", "#50AEB7"] },
         },
       },

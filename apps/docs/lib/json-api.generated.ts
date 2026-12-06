@@ -157,6 +157,7 @@ export const JSON_KEYWORDS: Record<string, JsonKeyword> = {
   "edit.geo.brush": {"type":"geo.brush","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.geo.createRect": {"type":"geo.createRect","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.hierarchy.nest": {"type":"hierarchy.nest","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
+  "edit.hierarchy.fold": {"type":"hierarchy.fold","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.legend.category": {"type":"legend.category","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.legend.value": {"type":"legend.value","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},
   "edit.line.anchor": {"type":"line.anchor","place":"in \"edits\", or a channel's \"edit\"","positional":[],"owners":[]},

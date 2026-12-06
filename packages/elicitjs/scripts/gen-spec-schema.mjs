@@ -325,9 +325,17 @@ export async function specSchema() {
     }
     defs.channel = { type: 'object', properties: channelProps, additionalProperties: false };
     const channelNames = checker.getPropertiesOfType(resolveType('Channels')).map((p) => p.name);
+    // The fold channel: a channel plus its own keys (`FoldChannelSpec`).
+    const foldProps = { ...channelProps };
+    for (const p of checker.getPropertiesOfType(resolveType('FoldChannelSpec'))) {
+        if (p.name in foldProps) continue;
+        const s = conv(typeOf(p), slotDescriptor);
+        if (s !== null) foldProps[p.name] = s;
+    }
+    defs.foldChannel = { type: 'object', properties: foldProps, additionalProperties: false };
     defs.channels = {
         type: 'object',
-        properties: Object.fromEntries(channelNames.map((n) => [n, { $ref: '#/$defs/channel' }])),
+        properties: Object.fromEntries(channelNames.map((n) => [n, { $ref: n === 'fold' ? '#/$defs/foldChannel' : '#/$defs/channel' }])),
         additionalProperties: { $ref: '#/$defs/channel' },
     };
 

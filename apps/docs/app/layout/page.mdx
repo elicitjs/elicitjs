@@ -96,7 +96,7 @@ In a [hierarchy](/marks/hierarchy), `in` scopes each rule to a level of the tree
 - `"all"` — both roots and containers (the default for `dodge` and `tidy`).
 - `(parent, i, rows) => boolean` — only inside containers matching the predicate.
 
-A flat table's rows are all roots. There, `"containers"` and a predicate match nothing, so the layout does nothing and logs a warning.
+A flat table's rows are all roots, and so are the rows of a chart that declares no containment. There, `"containers"` and a predicate match nothing, so the layout does nothing and logs a warning.
 
 Combine rules in `layout: [...]` to arrange roots one way and container contents another. `layout.hierarchy.contain({ padding, fit })` accepts `fit: true`, `"x"`, `"y"`, or `false` so containers can grow on a single axis while holding a fixed width.
 
@@ -117,11 +117,11 @@ Combine rules in `layout: [...]` to arrange roots one way and container contents
 
 <Section id="network" title="Network layouts">
 
-`layout.network.*` places nodes from their links. Each one works on the nodes table of a dataset with links: a network, or a [hierarchy](/marks/hierarchy) that declares a links table. On a dataset with no links it logs a warning and does nothing. `where` picks the nodes it places.
+`layout.network.*` places nodes from their links. Each one places the nodes a links table joins. `layered` and `force` take the dataset's only links table, and `tree` takes the table declared `tree: true` or `nesting: true`. When several tables fit, name one with `table`. With none to take, a layout logs a warning and does nothing. `where` picks the nodes it places.
 
-- `layout.network.layered({ direction, gap, rankGap, place, where })` draws ranks for flowcharts and causal maps. Every link runs one way (`direction`: `"down"`, `"right"`, `"up"` or `"left"`), and nodes in a rank are ordered to cut crossings. A cycle has to break somewhere, so one link in each loop points back.
-- `layout.network.tree({ direction, gap, rankGap, place, where })` draws a tidy tree for trees and mind maps. Each parent sits centred on its children, and siblings keep the order you drew them in. `direction: "radial"` puts the root in the middle with a ring per depth. The root is a node no link points to. Links that make a cycle or give a node two parents are left out of the layout, with a warning.
-- `layout.network.force({ length, gap, place, where })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. The same rows always give the same drawing.
+- `layout.network.layered({ direction, gap, rankGap, place, where, table })` draws ranks for flowcharts and causal maps. Every link runs one way (`direction`: `"down"`, `"right"`, `"up"` or `"left"`), and nodes in a rank are ordered to cut crossings. A cycle has to break somewhere, so one link in each loop points back.
+- `layout.network.tree({ direction, gap, rankGap, place, where, table })` draws a tidy tree for trees and mind maps. Each parent sits centred on its children, and siblings keep the order you drew them in. `direction: "radial"` puts the root in the middle with a ring per depth. The root is a node no link points to. Name any links table with `table` to draw the tree in it: links that make a cycle or give a node two parents are left out of the layout, with a warning.
+- `layout.network.force({ length, gap, place, where, table })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. The same rows always give the same drawing.
 
 `gap` is the space in px between neighbouring boxes, and `rankGap` the space between ranks or depths.
 
@@ -183,7 +183,7 @@ In a hierarchy, a container with `fit: true` grows round the nodes the layout pl
 <Example
   code={networkInHierarchy}
   title="Two groups, each with its own layout"
-  blurb='layout.network.layered({ where: (d) => d.kind === "step" }) places the sign-up steps, and layout.network.tree({ where: (d) => d.kind === "topic" }) the help topics. The groups and the note are left where they are.'
+  blurb='layout.network.layered({ table: "links", where: (d) => d.kind === "step" }) places the sign-up steps, and layout.network.tree({ table: "links", where: (d) => d.kind === "topic" }) the help topics. The groups and the note are left where they are.'
   tall
   try={(
     <>

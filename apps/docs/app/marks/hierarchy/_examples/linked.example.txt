@@ -3,7 +3,7 @@ const chart = Elicit({
   margins: { top: 20, right: 16, bottom: 16, left: 16 },
   axes: false,
   schema: {
-    structure: "hierarchy",
+    structure: "network",
     tables: {
       nodes: {
         id: { type: "categorical", key: true, open: true },
@@ -15,14 +15,17 @@ const chart = Elicit({
         h: { type: "quantitative", domain: [0, 400], default: 80 },
       },
       nesting: {
-        child: { type: "ref" },
-        parent: { type: "ref" },
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
       links: {
         directed: true,
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
         },
       },
     },
@@ -72,10 +75,10 @@ const chart = Elicit({
         height: { field: "h", scale: null },
         fill: { fn: (d) => (d.kind === "system" ? "#EDF7F8" : "#B2CEE6") },
         // A dot on each edge while you hover: drag from one to another node.
-        ports: { value: true, edit: edit.network.connect() },
+        ports: { value: true, edit: edit.network.connect({ table: "links" }) },
       },
     }),
-    link({ stroke: "#20555A", strokeWidth: 1.5, edits: [remove({ when: when.alt })] }),
+    link({ table: "links", stroke: "#20555A", strokeWidth: 1.5, edits: [remove({ when: when.alt })] }),
     text({
       fontSize: 11,
       fill: "#20555A",

@@ -3,7 +3,7 @@ const chart = Elicit({
   margins: { top: 16, right: 16, bottom: 16, left: 16 },
   axes: false,
   schema: {
-    structure: "hierarchy",
+    structure: "network",
     tables: {
       nodes: {
         id: { type: "categorical", key: true, open: true },
@@ -15,8 +15,11 @@ const chart = Elicit({
         h: { type: "quantitative", domain: [0, 400], default: 50 },
       },
       nesting: {
-        child: { type: "ref" },
-        parent: { type: "ref" },
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
     },
   },

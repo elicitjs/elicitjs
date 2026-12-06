@@ -102,7 +102,7 @@ describe('the readback', () => {
     it('reads the key columns from a schema of either spelling', async () => {
         const { keyFields } = await import('../ui/src/readback.js');
         expect(keyFields({ cat: { type: 'categorical', key: true }, n: {} })).toEqual({ data: 'cat' });
-        expect(keyFields({ structure: 'network', tables: { nodes: { id: { key: true } }, ideas: { role: 'nodes', fields: { id: { key: true } } }, links: { source: { type: 'ref' } } } })).toEqual({ nodes: 'id', ideas: 'id' });
+        expect(keyFields({ structure: 'network', tables: { nodes: { id: { key: true } }, ideas: { role: 'nodes', fields: { id: { key: true } } }, links: { source: { type: 'source' } } } })).toEqual({ nodes: 'id', ideas: 'id' });
     });
 
     it('names the table when there are several', () => {

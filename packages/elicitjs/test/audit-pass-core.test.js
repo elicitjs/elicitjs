@@ -181,7 +181,7 @@ describe('a constraint about a column or table that is not there', () => {
         const named = captureWarnings(() => Elicit.dataset({ schema: xy, constraints: [constraints.custom(() => undefined, { table: 'lnks' })] }));
         expect(named.some((w) => w.includes('table: "lnks"') && w.includes('names no table'))).toBe(true);
         const flat = captureWarnings(() => Elicit.dataset({ schema: xy, constraints: [constraints.contain({ maxDepth: 1 })] }));
-        expect(flat.some((w) => w.includes('contain') && w.includes('"tree" stands for the only tree table') && w.includes('declares no links table declared `tree`'))).toBe(true);
+        expect(flat.some((w) => w.includes('contain') && w.includes('"tree" stands for the only tree table') && w.includes('declares no tree table'))).toBe(true);
     });
 
     it('stays quiet on a valid spec', () => {

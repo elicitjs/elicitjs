@@ -19,7 +19,7 @@ const chart = Elicit({
         role: "links",
         // Whose mood rubs off on whom.
         directed: true,
-        fields: { source: { type: "ref" }, target: { type: "ref" } },
+        fields: { source: { type: "source" }, target: { type: "target" } },
       },
     },
   },

@@ -20,7 +20,7 @@ const chart = Elicit({
       flows: {
         role: "links",
         directed: true,
-        fields: { source: { type: "ref" }, target: { type: "ref" } },
+        fields: { source: { type: "source" }, target: { type: "target" } },
       },
     },
   },

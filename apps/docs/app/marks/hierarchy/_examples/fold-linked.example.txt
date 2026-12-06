@@ -2,7 +2,7 @@
 // the boxes at x and y, the network at nx and ny.
 const ds = Elicit.dataset({
   schema: {
-    structure: "hierarchy",
+    structure: "network",
     tables: {
       nodes: {
         id: { type: "categorical", key: true, open: true },
@@ -17,14 +17,17 @@ const ds = Elicit.dataset({
         folded: { type: "boolean" },
       },
       nesting: {
-        child: { type: "ref" },
-        parent: { type: "ref" },
+        nesting: true,
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
       links: {
         directed: true,
         fields: {
-          source: { type: "ref" },
-          target: { type: "ref" },
+          source: { type: "source" },
+          target: { type: "target" },
         },
       },
     },
@@ -83,7 +86,7 @@ const boxes = ds.chart({
         fold: { field: "folded", edit: edit.hierarchy.fold() },
       },
     }),
-    link({ stroke: "#20555A", strokeWidth: 1.5 }),
+    link({ table: "links", stroke: "#20555A", strokeWidth: 1.5 }),
     text({
       fontSize: 11,
       fill: "#20555A",
@@ -97,7 +100,8 @@ const boxes = ds.chart({
   ],
 });
 
-// The same hierarchy as a network. One link mark draws the nesting table,
+// The same tree as a network. This chart declares no containment, so each
+// node stays where nx and ny put it. One link mark draws the nesting table,
 // from each system to its parts; the other draws the links table.
 const network = ds.chart({
   width: 560, height: 260,
@@ -107,11 +111,10 @@ const network = ds.chart({
     link({
       table: "nesting",
       stroke: "#9DB2BF",
-      strokeDash: [4, 3],
+      strokeDash: "4 3",
       arrow: "none",
-      channels: { source: { field: "parent" }, target: { field: "child" } },
     }),
-    link({ stroke: "#20555A", strokeWidth: 1.5 }),
+    link({ table: "links", stroke: "#20555A", strokeWidth: 1.5 }),
     node({
       // The label below the dot, clear of the fold button.
       dy: 26,

@@ -20,8 +20,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            All optional. <code className="inline">source</code>/<code className="inline">target</code> name
-            the reference columns (default: the link table’s two <code className="inline">ref</code> fields).
+            All optional. The links table&rsquo;s schema names the two ends, so no channel does.{" "}
             <code className="inline">x</code>/<code className="inline">y</code> say how a <em>node</em> is
             positioned (default: the node table’s <code className="inline">x</code> and{" "}
             <code className="inline">y</code>). <code className="inline">text</code> draws a label on the
@@ -240,12 +239,13 @@ export const api: ApiEntry[] = [
       {
         name: "table",
         type: "string",
-        default: "the links-role table",
+        default: "the only links table",
         desc: (
           <>
-            Which table to draw, by name — the universal option every mark takes. You
-            rarely need it here: <code className="inline">link</code> resolves the table
-            filling the <code className="inline">links</code> role, whatever you called it.
+            Which links table to draw, by name. A dataset with one needs no{" "}
+            <code className="inline">table</code>, whatever you called it. With several, a
+            nesting table among them, a <code className="inline">link</code> that names none
+            warns and draws nothing.
           </>
         ),
       },

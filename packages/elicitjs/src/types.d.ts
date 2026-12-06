@@ -3954,6 +3954,8 @@ export interface LayoutSpec {
   structure?: 'network' | 'hierarchy';
   /** What a scoped layout works from: any links table, or one declared a tree. */
   needs?: 'links' | 'tree';
+  /** What a table named with `table` must be, when that is looser than `needs`. */
+  accepts?: 'links' | 'tree';
   /** The links table the engine resolved for it (its `table`, else the only one that fits). */
   links?: string;
   /** A `slot` layout's arrangement (`core/arrange.js`): `'row' | 'column' | 'grid' | 'pack'`. */

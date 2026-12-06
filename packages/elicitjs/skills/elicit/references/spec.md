@@ -26,7 +26,7 @@ Use this to write or change a card. A JSON spec writes each factory call as an o
 
 ## A diagram
 
-`"schema": { "structure": "network", "tables": { "nodes": {…}, "links": {…} } }`, a `link` mark first and a `node` or `sticker` mark over the nodes. On the node mark, `create` adds a node on click, `remove` with `"when": "alt"` removes one, `network.connect` with `"when": "shift"` links two, and `editText` on its `text` channel renames one. Say those gestures in the caption.
+`"schema": { "structure": "network", "tables": { "nodes": {…}, "links": {…} } }`, a `link` mark first and a `node` or `sticker` mark over the nodes. The nodes table has a `"key": true` column. The links table names its two ends by column type: `"links": { "source": { "type": "source" }, "target": { "type": "target" } }`. For nodes inside nodes, add a table with `"nesting": true` and columns of type `"child"` and `"parent"`, declare `hierarchy.contain` in `layout`, and name the table on each `link` (`"table": "links"`): `example:marks/hierarchy/linked`. On the node mark, `create` adds a node on click, `remove` with `"when": "alt"` removes one, `network.connect` with `"when": "shift"` links two, and `editText` on its `text` channel renames one. Say those gestures in the caption.
 
 ## A map
 
