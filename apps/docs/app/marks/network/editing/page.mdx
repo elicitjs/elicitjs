@@ -1,0 +1,48 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import weightedLinks from './_examples/weighted-links.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Editing a network
+
+<Lead>`edit.network.connect`, `rewire` and `reverse` build a network&rsquo;s topology: they add a link, move its ends and swap them. `create`, `move`, `editText` and `remove` work on nodes and links as on any other mark.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="gestures" title="Building the topology">
+
+Three edits are specific to networks. The rest is ordinary editing.
+
+`edit.network.connect()` creates a link. Put it on a [`ports`](/marks/network/ports#ports) channel, or in the node mark's `edits` to drag from a node's body. On the body, separate it from `move` with `when`: `connect({ when: when.shift })` beside `move({ when: when.noShift })`. With `selfLoops: true`, release on the starting node to draw a loop. When the nodes draw no shape, a drop within `threshold` px of a node's centre connects.
+
+`edit.network.rewire()` moves a link's ends; see [Recording sides](/marks/network/ports#recording).
+
+`edit.network.reverse()` on the `link` mark swaps the two ends on a click. Columns the link records its sides in swap with the ends, so each node keeps the port the link meets it at. Every other column stays. Give it a `when` if the mark carries another click edit. On `directed: false` it leaves the row unchanged and logs a warning.
+
+`create()` mints a node where you click. The node table's `key` gives it an identity, so you can link it straight away.
+
+`remove()` deletes a node and every link to it.
+
+[`ui.network()`](/marks/network/ui) puts these edits behind icons and a menu: a **+** beside a port that adds a linked node, link and detach icons beside it, and a right-click menu to add a node of a chosen category.
+
+<Example
+  code={weightedLinks}
+  title="Weighted links"
+  blurb="A link's own columns drive its width and colour, and rewire moves its source end."
+  try={(
+    <>
+      <b>Drag</b> a name to move it. <b>Hover</b> a link, then drag the handle at its
+      source end onto a different person to re-point it.
+    </>
+  )}
+/>
+
+</Section>

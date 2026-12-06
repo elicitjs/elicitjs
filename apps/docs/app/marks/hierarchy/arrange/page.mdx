@@ -1,0 +1,117 @@
+import { DocShell } from '../../../../components/DocShell';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+
+import kanban from './_examples/kanban.example.txt';
+import rows from './_examples/rows.example.txt';
+import grid from './_examples/grid.example.txt';
+import pack from './_examples/pack.example.txt';
+import packBoxes from './_examples/pack-boxes.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Arranging contents
+
+<Lead>An arrangement rule in `layout` places a container&rsquo;s contents. `layout.row`, `layout.column` and `layout.grid` put them in slots, and `layout.pack` draws them together. In a row, column or grid, the order is the answer.</Lead>
+
+<Section id="arrange" title="Arranging contents">
+
+Add an arrangement rule to `layout` to place contents in slots or packed clusters. See [Layout](/layout) for the full vocabulary, including flat tables and networks.
+
+| Rule | Contents |
+| --- | --- |
+| `layout.dodge({ gap, where, in })` | Where you drop them, pushed apart when they overlap. |
+| `layout.row({ gap, in })` | Left to right from the top-left. A row with a fixed width wraps at it. |
+| `layout.column({ gap, in })` | Top to bottom from the top-left. A column with a fixed height wraps at it. |
+| `layout.grid({ columns, gap, in })` | Equal cells, the size of the largest node, `columns` to a row. |
+| `layout.pack({ gap, keep, in })` | Drawn together where you drop them, touching. |
+
+In a hierarchy, `row`, `column`, `grid` and `pack` default to `in: "containers"`. Pass `in: "roots"` to arrange top-level nodes, `in: "all"` for both, or `in: (d) => …` to arrange different container kinds differently — for example `layout.row({ in: "roots" })` beside `layout.column({ in: (d) => d.kind === "lane" })`.
+
+In a row, column or grid, the order of the contents is the answer. Drag a node within its container to reorder it. Drop one into a container and it takes the nearest slot. While you drag, the other nodes open a space where it will land. On release, every node snaps to its slot.
+
+A pack has no order. A node you drop there moves in to touch the others, and the others stay where they are. Nothing in a pack moves until you let go, so the node you aim at holds still. Round nodes pack as circles. Boxes pack as boxes, so they meet edge to edge.
+
+`keep` sets how a dropped node moves in:
+
+| `keep` | The node moves |
+| --- | --- |
+| `"distance"` | To the free spot nearest where you let go. The default. |
+| `"angle"` | Straight towards the node in the middle of the pack, or away from it, until it touches. Its direction from the middle stays the same. |
+
+Use `"angle"` when where a node sits around the middle is the answer.
+
+`gap` is the space between slots, 8px by default. `columns` sets a grid's cells to a row. Without it, a grid fills a fixed width, or makes a square.
+
+```js
+layout: [
+  layout.hierarchy.contain({ padding: { top: 30, right: 10, bottom: 10, left: 10 }, fit: true }),
+  layout.column({ gap: 6 }),
+]
+```
+
+The order is read from the `x` and `y` columns, which hold each node's slot. A fitted container keeps its top-left corner and grows right and down. A pack is fitted round its contents.
+
+<Example
+  code={kanban}
+  title="A board that grows"
+  blurb="layout.column({ gap: 6 }) — each lane stacks its cards and fits round them."
+  tall
+  try={(
+    <>
+      <b>Drag</b> Pilot study above Write survey. <b>Drag</b> Ethics form into Done,
+      between the cards there. Doing returns to its default size.
+    </>
+  )}
+/>
+
+<Example
+  code={rows}
+  title="Rows inside rows"
+  blurb="layout.row({ gap: 6 }) — rows hold tiles and other rows, at any depth."
+  try={(
+    <>
+      <b>Drag</b> A2 into any row. <b>Drag</b> a whole row into another one.
+    </>
+  )}
+/>
+
+<Example
+  code={grid}
+  title="A grid"
+  blurb="layout.grid({ columns: 3, gap: 8 }) — fixed boards that fill in reading order."
+  try={(
+    <>
+      <b>Drag</b> items onto Drop. <b>Drag</b> an item between two others to reorder.
+    </>
+  )}
+/>
+
+<Example
+  code={pack}
+  title="Packed circles"
+  blurb="layout.pack({ gap: 3 }) — an item lands where you drop it, touching the others."
+  try={(
+    <>
+      <b>Drag</b> Rain into Unlikely. <b>Drag</b> every item out of a set and it returns
+      to its default radius.
+    </>
+  )}
+/>
+
+<Example
+  code={packBoxes}
+  title="Packed boxes"
+  blurb={'layout.pack({ keep: "angle", gap: 6 }) — a card keeps its direction from Price.'}
+  try={(
+    <>
+      <b>Drag</b> Fuel to the far right of the board. It slides in beside Price on
+      that side.
+    </>
+  )}
+/>
+
+</Section>

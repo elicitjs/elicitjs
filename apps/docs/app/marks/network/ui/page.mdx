@@ -1,8 +1,8 @@
-import { DocShell } from '../../../components/DocShell';
-import { ApiReference } from '../../../components/ApiReference';
-import { Section } from '../../../components/Section';
-import { Example } from '../../../components/Example';
-import { Lead } from '../../../components/Lead';
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
 import { api } from './api';
 
 import flowchart from './_examples/flowchart.example.txt';
@@ -19,7 +19,7 @@ export default function Layout({ children }) {
 
 <Section id="board" title="A flowchart with its UI">
 
-The spec below is an ordinary [network](/marks/network) of [stickers](/marks/sticker) with [ports](/marks/network#ports). Every edit the UI drives has a `name`. `ui.attach(chart, [ui.network()])` finds them by what they do.
+The spec below is an ordinary [network](/marks/network) of [stickers](/marks/sticker) with [ports](/marks/network/ports#ports). Every edit the UI drives has a `name`. `ui.attach(chart, [ui.network()])` finds them by what they do.
 
 <Example
   code={flowchart}

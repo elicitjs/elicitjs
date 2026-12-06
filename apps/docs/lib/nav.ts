@@ -15,6 +15,7 @@ export const SITE: NavGroup[] = [
     chips: true,
     pages: [
       { href: "/schema", title: "Data schema", chip: "Schema" },
+      { href: "/structure", title: "Structure: networks and hierarchies", chip: "Structure" },
       { href: "/scales", title: "Scales & channels", chip: "Scales" },
       { href: "/constraints", title: "Constraints", chip: "Constraints" },
       { href: "/layout", title: "Layout", chip: "Layout" },
@@ -46,12 +47,43 @@ export const SITE: NavGroup[] = [
       { href: "/marks/composite", title: "Composite & glyph boxes", chip: "Composite", heading: "Composite" },
       { href: "/marks/face", title: "Face (emotion)", chip: "Face" },
       { href: "/marks/sticker", title: "Sticker" },
-      { href: "/marks/geo", title: "Geo", heading: "Structured" },
-      { href: "/marks/network", title: "Network (nodes & links)", chip: "Network" },
-      { href: "/marks/hierarchy", title: "Hierarchy (nested nodes)", chip: "Hierarchy" },
       { href: "/marks/axes", title: "Axis, Grid & Rule", chip: "Axis & Grid", heading: "Chart parts" },
       { href: "/marks/axis-radial", title: "Radial axis", chip: "Radial axis" },
       { href: "/marks/legend", title: "Legend" },
+    ],
+  },
+  {
+    group: "Network",
+    chips: true,
+    pages: [
+      { href: "/marks/network", title: "Network (nodes & links)", chip: "Overview" },
+      { href: "/marks/network/types", title: "Network types", chip: "Types" },
+      { href: "/marks/network/drawing", title: "Drawing nodes and links", chip: "Drawing" },
+      { href: "/marks/network/ports", title: "Ports and routing", chip: "Ports" },
+      { href: "/marks/network/editing", title: "Editing a network", chip: "Editing" },
+      { href: "/marks/network/layouts", title: "Network layouts", chip: "Layouts" },
+      { href: "/marks/network/ui", title: "Network UI", chip: "UI" },
+    ],
+  },
+  {
+    group: "Hierarchy",
+    chips: true,
+    pages: [
+      { href: "/marks/hierarchy", title: "Hierarchy (nested nodes)", chip: "Overview" },
+      { href: "/marks/hierarchy/containers", title: "Containers", chip: "Containers" },
+      { href: "/marks/hierarchy/arrange", title: "Arranging contents", chip: "Arranging" },
+      { href: "/marks/hierarchy/editing", title: "Editing a hierarchy", chip: "Editing" },
+      { href: "/marks/hierarchy/fold", title: "Folding", chip: "Folding" },
+      { href: "/marks/hierarchy/ui", title: "Hierarchy UI", chip: "UI" },
+    ],
+  },
+  {
+    group: "Geo",
+    chips: true,
+    pages: [
+      { href: "/marks/geo", title: "Geo: projections and basemaps", chip: "Basemaps" },
+      { href: "/marks/geo/points", title: "Points and labels", chip: "Points" },
+      { href: "/marks/geo/shapes", title: "Lines and areas", chip: "Lines & areas" },
     ],
   },
   {
@@ -85,7 +117,6 @@ export const SITE: NavGroup[] = [
     chips: true,
     pages: [
       { href: "/ui", title: "Menus, icons & handles", chip: "Menus & icons" },
-      { href: "/ui/network", title: "Network UI", chip: "Network UI" },
     ],
   },
   {

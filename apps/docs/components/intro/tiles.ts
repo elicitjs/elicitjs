@@ -223,7 +223,7 @@ export const TILES: Tile[] = [
     }),
   },
   {
-    id: 'map', what: 'Drop pins on a map', kw: 'geoPoint · geo.create', href: '/marks/geo',
+    id: 'map', what: 'Drop pins on a map', kw: 'geoPoint · geo.create', href: '/marks/geo/points',
     how: 'Click to drop a pin, drag one to move it.',
     spec: () => ({
       width: 480, height: 300, margins: { top: 10, right: 10, bottom: 10, left: 10 },
@@ -274,7 +274,7 @@ export const TILES: Tile[] = [
     }),
   },
   {
-    id: 'buckets', what: 'Sort cards into buckets', kw: 'hierarchy · rect · hierarchy.nest', href: '/marks/hierarchy',
+    id: 'buckets', what: 'Sort cards into buckets', kw: 'hierarchy · rect · hierarchy.nest', href: '/marks/hierarchy/containers',
     how: 'Drag a card into a bucket.',
     spec: () => ({
       width: 520, height: 320, axes: false, margins: { top: 16, right: 14, bottom: 14, left: 14 },
@@ -312,7 +312,7 @@ export const TILES: Tile[] = [
     }),
   },
   {
-    id: 'sets', what: 'Group items into sets', kw: 'hierarchy · point · layout.pack', href: '/marks/hierarchy',
+    id: 'sets', what: 'Group items into sets', kw: 'hierarchy · point · layout.pack', href: '/marks/hierarchy/arrange',
     how: 'Drag an item from one set to the other.',
     spec: () => ({
       width: 520, height: 320, axes: false, margins: { top: 24, right: 14, bottom: 14, left: 14 },

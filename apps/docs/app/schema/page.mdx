@@ -17,7 +17,7 @@ export default function Layout({ children }) {
 
 # Data schema
 
-<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, or a network of nodes and the links between them.</Lead>
+<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, or a network of nodes and the links between them (see [Structure](/structure)).</Lead>
 
 <ApiReference entries={api} />
 
@@ -70,33 +70,7 @@ schema: {
 
 `data` is keyed by table name, and so are `getData()`, `onChange` and `setData`. Omit a table and it starts empty.
 
-Give a table a `role` to name it for your data: `claims: { role: "nodes", fields: { … } }` and `supports: { role: "links", fields: { … } }`. A table with a `source` and a `target` column is a links table without it. Marks and edits find their table by what it is, so nothing else in the spec changes. See [Network](/marks/network) for the marks and gestures that draw one.
-
-A links table states facts about its links as keys beside `fields`:
-
-```js
-links: {
-  directed: true,
-  fields: { source: { type: "source" }, target: { type: "target" } },
-}
-```
-
-`directed: true` draws arrowheads and separates reciprocal links. `false` treats the pair as unordered, so `connect` refuses `b → a` once `a → b` exists. Leave it out and neither applies. See [Kinds of network](/marks/network#directed).
-
-`multi: true` lets a pair hold more than one link, and `selfLoops: true` lets a link join a node to itself. Both are off by default. See [Parallel links and loops](/marks/network#multi).
-
-`nesting: true` says the links form a tree: every node has at most one parent, and no node sits inside itself. `tree: true` is the same fact under its other name. The ends of a tree are the column types `parent` and `child`:
-
-```js
-nesting: {
-  nesting: true,
-  fields: { child: { type: "child" }, parent: { type: "parent" } },
-}
-```
-
-A tree is directed, with one link between two nodes and no loops. Stating the opposite beside it (`directed: false`, `multi: true`, `selfLoops: true`) throws. A dataset holds one tree table. A chart draws it as boxes inside boxes or as links: see [Hierarchy](/marks/hierarchy).
-
-A dataset can declare several links tables, a tree among them, and tables with no role. A mark, edit or layout that works from a links table takes the only one. With several, name it with `table`: `link({ table: "links" })`.
+Give a table a `role` to name it for your data: `claims: { role: "nodes", fields: { … } }`. A links table can also state facts about its links, such as `directed` or `tree`, and several links tables can share a dataset. See [Structure](/structure) for networks and hierarchies.
 
 </Section>
 

@@ -1,0 +1,75 @@
+import { DocShell } from '../../../../components/DocShell';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+
+import foldUi from './_examples/fold-ui.example.txt';
+import board from './_examples/board.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Hierarchy UI
+
+<Lead>The [UI layer](/ui) drives a hierarchy&rsquo;s edits from icons and a menu. `ui.actions` folds, opens and removes a node from icons beside it, and `ui.contextMenu` adds a node, changes its kind and removes it. Each action fires an edit the spec names, so containment rules and undo apply.</Lead>
+
+<Section id="icons" title="Fold from icons">
+
+To fold from your own controls, put `fold: { field }` on the node mark with no edit, so no button is drawn. Name `edit.hierarchy.fold()` and give it `gesture: "commit"`, which no pointer makes. `ui.actions` then shows it as icons beside a container, and `chart.control("fold", index).fire()` runs it from your code. It runs only on a node that holds others.
+
+```js
+edits: [edit.hierarchy.fold({ name: "fold", gesture: "commit" })],
+```
+
+On a `composite`, `fold` goes on the glyph&rsquo;s main shape, as `ports` does.
+
+<Example
+  code={foldUi}
+  title="Fold from the UI layer"
+  blurb='A composite glyph with fold: { field: "folded" } and a named fold edit, driven by ui.actions.'
+  try={(
+    <>
+      <b>Hover</b> a theme and <b>click</b> its <b>−</b> icon to fold it, then <b>+</b> to
+      open it. <b>Drag</b> a quote onto a folded theme.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="board" title="A board with its UI">
+
+`ui.contextMenu` lists the values of the node mark&rsquo;s `fill` channel. Right-click empty space to add a node of the chosen kind there, and right-click a node to change its kind or remove it. `ui.actions` puts the fold and remove icons beside a node.
+
+The box and the label are parts of one `composite`, so a right-click on either is on the node. Here `constraints.contain` lets only a theme take a drop: make a quote a theme and you can drop other quotes into it. Removing a theme moves its contents to the top level.
+
+<Example
+  code={board}
+  title="Themes and quotes from a menu"
+  blurb="create, remove and fold are named and kept for the UI with gesture: commit. The menu sets kind through fill."
+  try={(
+    <>
+      <b>Right-click</b> empty space to add a theme, then <b>drag</b> a quote into it.{" "}
+      <b>Right-click</b> a quote to make it a theme. <b>Hover</b> a theme and fold it from its icon.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="needs" title="What the spec declares">
+
+Each action needs one named edit. An action whose edit is missing is left out; an edit that is there with no `name` logs a warning.
+
+| Action | Edit | Where it goes |
+| --- | --- | --- |
+| Fold and open icons | `edit.hierarchy.fold({ name, gesture: "commit" })` | the node mark, with `fold: { field }` |
+| Add a node | `create({ name })` | the node mark |
+| Remove a node | `remove({ name })` | the node mark |
+| A node&rsquo;s kind | none | a categorical `fill` on the node mark; name it with `mark` in the menu entry |
+| Drag into a container | `edit.hierarchy.nest()` | the node mark, beside `move` |
+
+`gesture: "commit"` on `create` and `remove` keeps them for the UI, so a plain click on the board adds and removes nothing.
+
+</Section>

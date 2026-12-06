@@ -3797,7 +3797,7 @@ async function main() {
                 JSON.stringify(afterDelete.supports));
 
             // rewire: drag a link endpoint handle onto another node (second example).
-            await open('/marks/network', '#gestures .chart svg circle');
+            await open('/marks/network/editing', '#gestures .chart svg circle');
             await page.locator('#gestures .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(200);
             const wireEl = '#gestures .chart > div';
@@ -4494,6 +4494,7 @@ async function main() {
                 'no path drawn for the new link');
 
             // directed: true — arrowheads, and reverse on the links table.
+            await open('/marks/network/types', '#directed .chart svg');
             await page.locator('#directed .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const dirHeads = await page.$$eval('#directed .chart svg path',
@@ -4522,6 +4523,7 @@ async function main() {
                 JSON.stringify(dirAfter.links));
 
             // A `kind` column driving `curve`, cycled by a click.
+            await open('/marks/network/drawing', '#curves .chart svg');
             await page.locator('#curves .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const curveLabels = await page.$$eval('#curves .chart svg text.mark', (ts) => ts.map((t) => t.textContent));
@@ -4574,6 +4576,7 @@ async function main() {
             // ends; and a board whose ports a constraint and a per-row value limit.
             // What is checked is what only a browser shows: which dots are VISIBLE at
             // each moment, where they sit, and the rows a drag writes.
+            await open('/marks/network/ports', '#ports .chart svg');
             await page.locator('#ports .chart svg').first().scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const portsData = (k = 0) => page.evaluate((i) => document.querySelectorAll('#ports .chart > div')[i].__chart.getData(), k);
@@ -4763,6 +4766,7 @@ async function main() {
 
             // The dot network: ports sit on each dot's own radius (size 10), not on a
             // box the spec restated.
+            await open('/marks/network/ports', '#recording .chart svg');
             await page.locator('#recording .chart svg').nth(0).scrollIntoViewIfNeeded();
             await page.waitForTimeout(200);
             const dotGeo = await page.evaluate(() => {
@@ -4801,6 +4805,7 @@ async function main() {
             // Parallel links and loops: a links table declaring `multi` and `selfLoops`
             // lets connect make a second link between one pair and a link from a state
             // to itself; a loop is drawn docked on its node, not from its centre.
+            await open('/marks/network/types', '#multi .chart svg');
             await page.locator('#multi .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const smData = () => page.$eval('#multi .chart > div', (el) => el.__chart.getData());
@@ -4878,11 +4883,50 @@ async function main() {
             check('multi: a click on a port makes no loop', (await smData()).transitions.length === 9);
         });
 
-        await section('Emoji as nodes (/marks/network#node-marks)', async () => {
+        await section('Network types: the facts decide which links connect adds (/marks/network/types)', async () => {
+            console.log('\nNetwork types (/marks/network/types)');
+            await open('/marks/network/types', '#tree .chart svg circle');
+            const tData = (id) => page.$eval(`#${id} .chart > div`, (el) => el.__chart.getData());
+            const tAt = (id, key) => page.$eval(`#${id} .chart > div`, (el, key) => {
+                const c = el.__chart;
+                const t = Object.keys(c.getData())[0];
+                const i = c.getData()[t].findIndex((d) => d.id === key);
+                return c.toClient(c.scene({ table: t, index: i }).find((v) => v.type === 'circle' && v.center).center);
+            }, key);
+            const tConnect = async (id, a, b) => {
+                await page.locator(`#${id} .chart`).first().scrollIntoViewIfNeeded();
+                const p = await tAt(id, a), q = await tAt(id, b);
+                await page.keyboard.down('Shift');
+                await page.mouse.move(p.x, p.y);
+                await page.mouse.down();
+                await page.mouse.move((p.x + q.x) / 2, (p.y + q.y) / 2, { steps: 5 });
+                await page.mouse.move(q.x, q.y, { steps: 5 });
+                await page.mouse.up();
+                await page.keyboard.up('Shift');
+                await page.waitForTimeout(200);
+            };
+            await tConnect('graph', 'ana', 'eli');
+            await tConnect('graph', 'ben', 'ana');
+            const ties = (await tData('graph')).ties;
+            check('graph: connect adds a tie, and refuses b → a once a → b exists',
+                ties.length === 4 && ties.some((r) => r.a === 'ana' && r.b === 'eli'), JSON.stringify(ties));
+            await tConnect('multigraph', 'ana', 'ben');
+            const papers = (await tData('multigraph')).papers;
+            check('multigraph: connect adds a third link between one pair',
+                papers.filter((r) => [r.a, r.b].sort().join() === 'ana,ben').length === 4, JSON.stringify(papers));
+            await tConnect('tree', 'cy', 'gus');
+            await tConnect('tree', 'ada', 'fay');
+            await tConnect('tree', 'fay', 'ada');
+            const reports = (await tData('tree')).reports;
+            check('tree: connect adds a child, and refuses a second parent and a loop',
+                reports.length === 6 && reports.some((r) => r.manager === 'cy' && r.person === 'gus'), JSON.stringify(reports));
+        });
+
+        await section('Emoji as nodes (/marks/network/drawing#node-marks)', async () => {
             // A plain text mark declares the box of its measured text, so it can draw
             // a network's nodes: four ports per emoji, and a drag between two links them.
             console.log('\nEmoji as nodes (/marks/network#node-marks)');
-            await open('/marks/network', '#node-marks .chart svg');
+            await open('/marks/network/drawing', '#node-marks .chart svg');
             await page.locator('#node-marks .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const emData = () => page.$eval('#node-marks .chart > div', (el) => el.__chart.getData());
@@ -4916,12 +4960,12 @@ async function main() {
                 JSON.stringify(emLinks.at(-1)));
         });
 
-        await section('Faces as network nodes (/marks/network#faces)', async () => {
+        await section('Faces as network nodes (/marks/network/drawing#faces)', async () => {
             // A box-mode glyph declares its box as the node's shape, so `ports` on a
             // face sits on the head, once per face, and a connect from one face's out
             // port to another face writes a link — beside the face's own move.
             console.log('\nFaces as network nodes (/marks/network#faces)');
-            await open('/marks/network', '#faces .chart svg');
+            await open('/marks/network/drawing', '#faces .chart svg');
             await page.locator('#faces .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const fnData = () => page.$eval('#faces .chart > div', (el) => el.__chart.getData());
@@ -4963,6 +5007,7 @@ async function main() {
             // `curve`, held across a move, and — the half worth guarding — never written
             // back. A side that became a column would quietly add a drawing preference to
             // an elicited dataset, and the picture would look identical either way.
+            await open('/marks/network/ports', '#sides .chart svg');
             await page.locator('#sides .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const sideEnds = () => page.evaluate(() => {
@@ -5030,6 +5075,7 @@ async function main() {
             // Routing. An orthogonal connector chooses its edges by score and routes
             // around other nodes; a near-aligned pair joins straight. These are geometry
             // facts the page renders either way, so each is measured off the real paths.
+            await open('/marks/network/ports', '#routing .chart svg');
             await page.locator('#routing .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const routingShapes = () => page.evaluate(() => {
@@ -5096,6 +5142,7 @@ async function main() {
                 routing1.every((r) => r.inside === 0 && r.square), JSON.stringify(routing1));
 
             // A link's own columns: width, colour, and a label you can retype.
+            await open('/marks/network/drawing', '#attributes .chart svg');
             await page.locator('#attributes .chart svg').scrollIntoViewIfNeeded();
             await page.waitForTimeout(250);
             const tieWidths = await page.$$eval('#attributes .chart svg path',
@@ -5556,15 +5603,15 @@ async function main() {
                 !!thmInside && thmInside.anchor === 'start' && thmInside.inside && thmInside.above, JSON.stringify(thmInside));
         });
 
-        await section('Sorting cards into a fixed bucket (/marks/hierarchy #fixed)', async () => {
+        await section('Sorting cards into a fixed bucket (/marks/hierarchy/containers #fixed)', async () => {
             // Five cards fill one bucket's column with little to spare. Every drop must
             // leave no two cards overlapping, the drop must preview in place (no ghost),
             // and each card's box and label must paint together.
-            console.log('\nHierarchy: sorting cards into a bucket (/marks/hierarchy #fixed)');
+            console.log('\nHierarchy: sorting cards into a bucket (/marks/hierarchy/containers #fixed)');
             // Reduced motion draws each change at once, so these checks can read the
             // drawing right after an event. Eased drawing is checked after them.
             await page.emulateMedia({ reducedMotion: 'reduce' });
-            await open('/marks/hierarchy', '#fixed .chart svg rect.mark');
+            await open('/marks/hierarchy/containers', '#fixed .chart svg rect.mark');
             const hSvg = '#fixed .chart svg';
             const cardLabelBox = async (label) => {
                 const t = page.locator(`${hSvg} text`, { hasText: label }).first();
@@ -5669,7 +5716,7 @@ async function main() {
             // reorders it and opens the slot mid-drag; a drop in another lane takes the
             // nearest slot, and an emptied lane returns to its schema default.
             console.log('\nHierarchy: arranged lanes (/marks/hierarchy #arrange)');
-            await open('/marks/hierarchy', '#arrange .chart svg rect.mark');
+            await open('/marks/hierarchy/arrange', '#arrange .chart svg rect.mark');
             const kSvg = '#arrange .chart svg';
             const kChart = '#arrange .chart > div';
             const kLabel = async (label) => {
@@ -5807,14 +5854,15 @@ async function main() {
                 Math.abs(easeWRest - (await groupWidth())) < 0.01, `width ${easeWRest}`);
         });
 
-        await section('Folding a hierarchy node (/marks/hierarchy #fold)', async () => {
+        await section('Folding a hierarchy node (/marks/hierarchy/fold #fold)', async () => {
             // A fold writes the fold column only. Its button folds and opens, links to
             // what it hides merge, `room` and `drop` decide what happens around it, and
             // the UI layer can fold a composite glyph by a named edit.
-            console.log('\nHierarchy: folding (/marks/hierarchy #fold)');
+            console.log('\nHierarchy: folding (/marks/hierarchy/fold #fold)');
             await page.emulateMedia({ reducedMotion: 'reduce' });
-            await open('/marks/hierarchy', '#fold .chart svg rect.mark');
-            const fChart = (n) => page.locator('#fold .chart > div').nth(n);
+            await open('/marks/hierarchy/fold', '#fold .chart svg rect.mark');
+            let fSection = '#fold';
+            const fChart = (n) => page.locator(`${fSection} .chart > div`).nth(n);
             const fData = (n) => fChart(n).evaluate((el) => el.__chart.getData());
             const fById = async (n) => Object.fromEntries((await fData(n)).nodes.map((d) => [d.id, d]));
             // A fold button, in viewport pixels: the circle the fold channel draws on a row.
@@ -5893,39 +5941,43 @@ async function main() {
                 JSON.stringify(s2.nesting));
 
             // -- the UI layer folds a composite glyph by a named edit
-            await fChart(2).scrollIntoViewIfNeeded();
-            const theme = await fChart(2).evaluate((el) => {
+            await open('/marks/hierarchy/ui', '#icons .chart svg rect.mark');
+            fSection = '#icons';
+            await fChart(0).scrollIntoViewIfNeeded();
+            const theme = await fChart(0).evaluate((el) => {
                 const c = el.__chart;
                 const v = c.scene({ mark: 'topic/box', index: 0 }).find((s) => s.type === 'rect');
                 return c.toClient({ x: v.center.x, y: v.box.y + 4 });
             });
             await page.mouse.move(theme.x, theme.y);
             await page.waitForTimeout(300);
-            const foldIcon = fChart(2).locator('button[aria-label="Fold"]').first();
+            const foldIcon = fChart(0).locator('button[aria-label="Fold"]').first();
             check('fold: ui.actions shows a Fold icon on a theme', await foldIcon.count() > 0, 'no icon');
             if (await foldIcon.count()) {
                 await foldIcon.click();
                 await page.waitForTimeout(150);
-                const u = await fData(2);
-                check('fold: the icon folds the theme', u.nodes[0].folded === true && await fDrawn(2, 'q1') === 0, JSON.stringify(u.nodes[0]));
+                const u = await fData(0);
+                check('fold: the icon folds the theme', u.nodes[0].folded === true && await fDrawn(0, 'q1') === 0, JSON.stringify(u.nodes[0]));
             }
 
-            // -- two charts over one dataset: boxes (3) and a network (4)
-            await fChart(4).scrollIntoViewIfNeeded();
-            const netAt = () => fChart(4).evaluate((el) => Object.fromEntries(el.__chart.getData().nodes.map((d) => [d.id, [d.nx, d.ny]])));
+            // -- two charts over one dataset: boxes (0) and a network (1)
+            await open('/structure', '#two-drawings .chart svg rect.mark');
+            fSection = '#two-drawings';
+            await fChart(1).scrollIntoViewIfNeeded();
+            const netAt = () => fChart(1).evaluate((el) => Object.fromEntries(el.__chart.getData().nodes.map((d) => [d.id, [d.nx, d.ny]])));
             const netBefore = await netAt();
             // A press on the − that drifts onto the circle before the release still folds.
-            const nb = await fButton(4, 'back');
+            const nb = await fButton(1, 'back');
             await page.mouse.move(nb.x, nb.y);
             await page.mouse.down();
             await page.mouse.move(nb.x + 2, nb.y + 2, { steps: 3 });
             await page.mouse.up();
             await page.waitForTimeout(150);
-            const linked = await fData(3);
+            const linked = await fData(0);
             check('fold: a press that drifts a little still folds',
                 linked.nodes.find((d) => d.id === 'back').folded === true, JSON.stringify(linked.nodes.find((d) => d.id === 'back')));
-            check('fold: the other chart over the dataset folds it too', await fDrawn(3, 'api') === 0, `api rects ${await fDrawn(3, 'api')}`);
-            const netCircles = (id) => fChart(4).evaluate((el, key) => {
+            check('fold: the other chart over the dataset folds it too', await fDrawn(0, 'api') === 0, `api rects ${await fDrawn(0, 'api')}`);
+            const netCircles = (id) => fChart(1).evaluate((el, key) => {
                 const c = el.__chart;
                 const i = c.getData().nodes.findIndex((d) => d.id === key);
                 return c.scene({ table: 'nodes', index: i }).filter((v) => v.type === 'circle' && v.channel == null).length;
@@ -6015,6 +6067,7 @@ async function main() {
                     await page.mouse.up();
                     await page.waitForTimeout(100);
                 };
+                await open('/marks/network/layouts', '#network .chart svg');
                 const tChart = '#network .chart > div:has(text:text-is("Hiking"))';
                 const tRows = () => page.$eval(tChart, (el) => Object.fromEntries(el.__chart.getData().ideas.map((d) => [d.id, d])));
                 const tBefore = await tRows();
@@ -6638,7 +6691,7 @@ async function main() {
 
             // -- The network preset ---------------------------------------------------
             console.log('\nNetwork UI (/ui/network)');
-            await open('/ui/network', '#board .chart svg');
+            await open('/marks/network/ui', '#board .chart svg');
             await page.locator('#board .chart').scrollIntoViewIfNeeded();
             await page.waitForSelector('#board .elicit-ui', { state: 'attached' });
             const flows = async () => (await data('board')).flows.map((f) => `${f.source}>${f.target}`);
@@ -6807,7 +6860,7 @@ async function main() {
 
             // A right-press is the menu's: dragging with it held moves no note.
             {
-                await open('/ui/network', '#board .chart svg');
+                await open('/marks/network/ui', '#board .chart svg');
                 await page.locator('#board .chart').scrollIntoViewIfNeeded();
                 const note = await at('board', { mark: 'note/body', index: 1 });
                 const stepsBefore = JSON.stringify((await data('board')).steps);
@@ -6836,7 +6889,7 @@ async function main() {
             // longitude, so two seeded pins give the pixels per degree.
             {
             console.log('\nGeo gestures (/marks/geo)');
-            await open('/marks/geo', '#points .chart svg');
+            await open('/marks/geo/points', '#points .chart svg');
             // The nth chart of a section, its rows, and where its pieces sit on the page.
             const chartIn = (id, n = 0) => page.locator(`#${id} .chart > div`).nth(n);
             const rows = (id, n = 0) => chartIn(id, n).evaluate((e) => e.__chart.getData());
@@ -6878,6 +6931,7 @@ async function main() {
                 && close(pins2[2].lon, pins0[1].lon - 60 / k, 2 / k) && pins2[2].lat < pins0[1].lat, JSON.stringify(pins2[2]));
 
             // -- Zoom and pan: the view edits write the lon and lat domains.
+            await open('/marks/geo', '#zoom-pan .chart svg');
             // Each example mounts its buttons beside the chart, so find the chart by its own box.
             const zoomChart = (n) => page.locator('#zoom-pan .chart').nth(n).locator('> div').first();
             const zoomPins = (n) => zoomChart(n).evaluate((e) => {
@@ -6921,6 +6975,7 @@ async function main() {
             }
 
             // -- A drawn line.
+            await open('/marks/geo/shapes', '#lines .chart svg');
             await chartIn('lines', 0).scrollIntoViewIfNeeded();
             const frame = await chartIn('lines', 0).boundingBox();
             const a = { x: frame.x + 120, y: frame.y + 150 }, b = { x: frame.x + 380, y: frame.y + 210 };

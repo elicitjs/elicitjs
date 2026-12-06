@@ -1,4 +1,4 @@
-import type { ApiEntry } from '../../../lib/types';
+import type { ApiEntry } from '../../../../lib/types';
 
 export const api: ApiEntry[] = [
   {

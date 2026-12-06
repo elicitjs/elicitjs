@@ -1,0 +1,160 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import levels from './_examples/levels.example.txt';
+import anyNode from './_examples/any-node.example.txt';
+import spacing from './_examples/spacing.example.txt';
+import buckets from './_examples/buckets.example.txt';
+import circles from './_examples/circles.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Containers
+
+<Lead>`constraints.contain` decides which nodes may hold others. `layout.hierarchy.contain` keeps a container&rsquo;s contents inside it, and can size it to fit them. A mark&rsquo;s `contains` option is a shorthand for both, and `layout.dodge` keeps the contents apart.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="containers" title="Containers">
+
+Containment splits cleanly into two pieces: **eligibility** (a pure-data invariant) and **geometry** (a pixel-space layout rule).
+
+- `constraints.contain({ parent, child, maxDepth, maxChildren })` decides which rows may hold others, which may sit inside a container, and how deep or full a container may get. It guards every edit and `ds.set`. Rows in the seed or `setData` that break it are kept, and one warning names them; an edit is refused only for a break it adds.
+- `layout.hierarchy.contain({ where, padding, fit })` draws the tree as containers: a node's contents stay inside it and move with it. It sets the room between a container's edge and its contents, and whether the container sizes itself to fit them (`fit: true`, `"x"`, `"y"`, or `false`). `where` picks the containers that take this padding and fit; the others keep the default padding. Which rows may take a drop is still `constraints.contain` or a mark's `contains`.
+
+```js
+constraints: [
+  constraints.contain({ parent: (d) => d.kind === "group" }),
+],
+layout: [
+  layout.hierarchy.contain({ padding: 12, fit: true }),
+],
+```
+
+When a chart draws different kinds of node with separate marks, or when one mark owns its own containers, the mark option `contains` is a shorthand for both:
+
+```js
+rect({
+  contains: { where: (d) => d.kind === "group", padding: 12, fit: true },
+  channels: {
+    x: { field: "x" },
+    y: { field: "y" },
+    width: { field: "w", scale: null },
+    height: { field: "h", scale: null },
+  },
+})
+```
+
+`contains: true` lets every row drawn by that mark hold others, and `contains: (d) => …` picks rows with default padding. `scale: null` reads `w` and `h` as pixels.
+
+A fitted container writes its size back to the mark's size fields (`width`/`height`, `size`, `rx`/`ry`, or `x1`/`x2`/`y1`/`y2`), so a resize edit leaves those fitted columns alone while an empty container stays editable. When a container loses its last child, it returns to each fitted column's schema `default` and keeps its top-left corner. Declare a `default` for every fitted column; without one, the container shrinks to its padding and logs a warning.
+
+```js
+w: { type: "quantitative", domain: [0, 600], default: 130 },
+```
+
+The fitted size is in the data, so other channels can read it. The examples here place a group's name from its `h` column.
+
+<Example
+  code={levels}
+  title="Groups inside groups"
+  blurb="A container is fitted after its contents, at any depth."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a person between teams. <b>Drag</b> the Web team out of Engineering
+      and into Design. Every group it leaves or joins re-fits.
+    </>
+  )}
+/>
+
+<Example
+  code={anyNode}
+  title="Any node can hold others"
+  blurb="contains: { padding: 14, fit: true } — drop one node on another to make a group."
+  try={(
+    <>
+      <b>Drag</b> Apple onto Fruit. <b>Click</b> empty space to add a node and{" "}
+      <b>Alt-click</b> one to delete it. Deleting a group releases its contents.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="spacing" title="Padding and spacing">
+
+Every container keeps `padding` between its edge and its contents. The default is 10px. Give one number, or a side each; a side you leave out takes the default.
+
+```js
+layout: [
+  layout.hierarchy.contain({ padding: { top: 30, right: 12, bottom: 12, left: 12 }, fit: true }),
+  layout.dodge({ gap: 10 }),
+]
+```
+
+A fitted container is sized to leave that room. A container with a size of its own moves its contents inside it.
+
+Add `layout.dodge({ gap, where, in })` to push overlapping siblings apart. `gap` defaults to 8px, `where` picks the rows that take part, and `in` scopes it to `"all"` (default), `"roots"`, `"containers"`, or a container predicate. Round nodes keep the gap edge to edge. A `composite` dodges as a whole, with every part, its label included.
+
+Nodes dodge their siblings: the contents of one container dodge each other, and top-level nodes dodge each other. When two overlap, the node you just dropped stays put and the other moves the shortest distance that clears it. When that leaves no room, the contents pack in reading order from the top-left. A container that grows pushes its neighbours the same way, and they take their contents along. A pushed node stays inside its container's padding, or inside the plot at the top level.
+
+Nodes are pushed apart on release, and when data arrives through `setData`. While you drag, they are drawn where the release will put them. Seeded data is spaced once, at the start.
+
+<Example
+  code={spacing}
+  title="Room for a name, and no overlaps"
+  blurb="padding by side; layout.dodge({ gap: 10 }) pushes overlapping siblings apart on release."
+  try={(
+    <>
+      <b>Drop</b> the loose note on top of Interviews: Interviews and Survey make room.{" "}
+      <b>Drag</b> Research onto Build and let go.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="fixed" title="Fixed containers">
+
+Leave `fit` off `layout.hierarchy.contain` and a container keeps the size it was given. Use this for regions that are part of the question: buckets, lanes, zones. Lock them with `lock` so only the cards move. Cards stay inside the bucket's padding, and a locked row stays where it is when nodes dodge. Add `layout.dodge()` to keep cards from overlapping, or `layout.column()` / `layout.grid()` to put them in slots.
+
+The answer is the nesting table: one row per card, naming its bucket.
+
+<Example
+  code={buckets}
+  title="Sorting cards into buckets"
+  blurb="No fit: each bucket keeps its size and its cards inside it; nesting records the sort."
+  try={(
+    <>
+      <b>Drag</b> each card into a bucket. A card released outside every bucket has no
+      nesting row.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="shapes" title="Other shapes">
+
+`point`, `ellipse`, `shape` and a `composite` hold other nodes the same way. A round mark fits the circle that encloses its contents. A `point` writes its fitted radius to `size`, and an `ellipse` writes to `rx` and `ry`.
+
+<Example
+  code={circles}
+  title="Circles"
+  blurb="contains: { where, padding: 8, fit: true } — a set's radius encloses its items."
+  try={(
+    <>
+      <b>Drag</b> Penguin into Birds. <b>Drag</b> an item towards a set&rsquo;s edge and
+      the set grows on release.
+    </>
+  )}
+/>
+
+</Section>

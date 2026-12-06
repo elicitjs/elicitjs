@@ -1,0 +1,51 @@
+const chart = Elicit({
+  width: 460, height: 260,
+  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      // One row per factor.
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+      },
+      // One row per cause. A fact, directed, and two ends named by type.
+      links: {
+        directed: true,
+        fields: {
+          from: { type: "source" },
+          to: { type: "target" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "rain", label: "Rain", x: 15, y: 75 },
+      { id: "traffic", label: "Traffic", x: 50, y: 75 },
+      { id: "late", label: "Late to work", x: 85, y: 45 },
+      { id: "alarm", label: "Missed alarm", x: 40, y: 18 },
+    ],
+    links: [
+      { from: "rain", to: "traffic" },
+      { from: "traffic", to: "late" },
+    ],
+  },
+  marks: [
+    link({ inset: 3, stroke: "#94A5B3", strokeWidth: 1.5 }),
+    node({
+      size: 10,
+      fill: "#50AEB7",
+      edits: [edit.network.connect({ when: when.shift })],
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], when: when.noShift }) },
+        y: { field: "y" },
+        text: { field: "label" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

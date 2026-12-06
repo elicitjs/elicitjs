@@ -95,7 +95,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Facts about a links table, beside its <code className="inline">fields</code>: whether a link has a direction, whether two nodes can hold several links, and whether a link can join a node to itself. See <a href="/marks/network#directed">Kinds of network</a>.
+            Facts about a links table, beside its <code className="inline">fields</code>: whether a link has a direction, whether two nodes can hold several links, and whether a link can join a node to itself. See <a href="/marks/network/types#kinds">Kinds of network</a>.
           </>
         ),
       },

@@ -1,0 +1,121 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import cycleFillOnSelectedLocalAreas from './_examples/cycle-fill-on-selected-local-areas.example.txt';
+import drawAPathAcrossVancouver from './_examples/draw-a-path-across-vancouver.example.txt';
+import reshapeASeededBroadwayIshLine from './_examples/reshape-a-seeded-broadway-ish-line.example.txt';
+import aRouteAcrossVancouver from './_examples/a-route-across-vancouver.example.txt';
+import aRegionYouCanReshape from './_examples/a-region-you-can-reshape.example.txt';
+import studyAreasOverTheCity from './_examples/study-areas-over-the-city.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Lines and areas
+
+<Lead>`geoLine` and `geoPolygon` draw paths and regions over a map, from GeoJSON or from rows of `lon` and `lat`, and `geoRect` draws a box by its edges. `edit.geo.draw`, `moveSeries` and `brush` draw, move and resize them.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="polygons" title="Recolour neighbourhoods">
+
+Regions you already have are dataset rows with a `geometry` field: the basemap features you want answers for, copied into the data. The basemap underneath stays as it is. To reshape a region, see [Regions you can reshape](#regions).
+
+<Example
+  code={cycleFillOnSelectedLocalAreas}
+  title="Cycle fill on selected local areas"
+  blurb="Kitsilano, Fairview, Mount Pleasant, Downtown — click to cycle category."
+  try={(
+    <>
+      <b>Click</b> a shaded neighbourhood to cycle its colour.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="lines" title="Draw lines over the city">
+
+A `geoLine` with `lon`/`lat` channels draws one line across the rows, so each vertex is a row. `edit.geo.draw` adds a row at every step of a drag. Give the mark a `series` channel and each stroke starts a new line. `edit.geo.move` drags a vertex by its handle, and `remove` deletes one. Put `draw` and `move` on one mark: press a handle to reshape, or drag anywhere else to draw.
+
+<Example
+  code={drawAPathAcrossVancouver}
+  title="Draw a path across Vancouver"
+  blurb="Each stroke is one route. Every vertex is a row with its own lon and lat."
+  try={(
+    <>
+      <b>Drag</b> across the map to sketch a route · <b>drag</b> a vertex to reshape it.
+    </>
+  )}
+/>
+
+<Example
+  code={reshapeASeededBroadwayIshLine}
+  title="Reshape a seeded Broadway line"
+  blurb="Five seeded rows, one per vertex. edit.geo.move() drags each by its handle."
+  try={(
+    <>
+      <b>Drag</b> a vertex handle.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="connected" title="Connected scatter over the map">
+
+A `geoLine` and a `geoPoint` over the same rows draw a trail and its stops. Dragging a stop re-derives the trail. Rows connect in array order. An `order` channel sorts them by a column, and a `series` channel draws one trail per group.
+
+For a line you already have, give `geoLine` a `coordinates` channel (a `[[lon, lat], …]` list on each row) or a `geometry` channel (a GeoJSON `LineString`). It draws one line per row.
+
+<Example
+  code={aRouteAcrossVancouver}
+  title="A route across Vancouver"
+  blurb="Five stops connected in `stop` order. The dots are a geoPoint mark with edit.geo.move(). The trail follows because both marks read the same dataset."
+  try={(
+    <>
+      <b>Drag</b> a stop to reroute; <b>click</b> the map to append one.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="regions" title="Regions you can reshape">
+
+Give `geoPolygon` `lon`/`lat` channels and it draws a closed region across the rows, a row per vertex. A `series` channel draws one region per group. `edit.geo.move` drags a vertex, `edit.geo.moveSeries` drags the whole region by its inside, and `remove` deletes a vertex. `edit.geo.draw` adds a region: `when: when.far` keeps it to presses away from the regions already there. A `geoLine` takes the same form with `closed: true`.
+
+<Example
+  code={aRegionYouCanReshape}
+  title="A region you can reshape"
+  blurb="Four seeded rows make one region. Draw another anywhere outside it."
+  try={(
+    <>
+      <b>Drag</b> a vertex to reshape · <b>drag</b> the inside to move it · <b>drag</b> across open map to draw another.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="rects" title="Geographic rectangles">
+
+`geoRect` boxes are aligned to lon/lat, so they can look slightly curved under Mercator. Drag an edge or corner to reshape a box, drag its body to move it, or click empty space to add another. The zone you press in holds for the whole drag. The cursor shows the zone before you press.
+
+<Example
+  code={studyAreasOverTheCity}
+  title="Study areas over the city"
+  blurb={"edit.geo.brush() resizes and moves; edit.geo.createRect() mints a new box on a click in open space (a click on an existing box grabs it). Pass move: false for resize only, or { edgeInset } to widen the grab band."}
+  try={(
+    <>
+      <b>Drag</b> a corner or edge to reshape · <b>drag</b> the middle to move · <b>click</b> empty map to add a box.
+    </>
+  )}
+/>
+
+</Section>
