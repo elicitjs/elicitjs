@@ -19,12 +19,13 @@ export type ScaleType =
 // opposed to a ScaleType (how a channel draws it). scaleTypeFor translates one to
 // the other per channel. `quantitative`/`temporal` are continuous;
 // `categorical`/`ordinal` are discrete (ordinal's domain order is significant).
+// `boolean` is discrete with the domain [false, true], always: a yes/no column.
 // `ref` is a REFERENCE: the value names a row of another table by its key. It is a
 // statement about what the data means (this column identifies something elsewhere),
 // which is why it lives here beside the other measures rather than in a join block.
 // It behaves as a category everywhere a scale is concerned — a key IS a category —
 // but its DOMAIN is derived from the column it points at, so the two can't drift.
-export type MeasureType = 'quantitative' | 'categorical' | 'ordinal' | 'temporal' | 'ref';
+export type MeasureType = 'quantitative' | 'categorical' | 'ordinal' | 'boolean' | 'temporal' | 'ref';
 
 // A scale's own configuration — everything about HOW a field is drawn that isn't
 // the data's business. The domain is deliberately absent: it belongs to the data,
@@ -57,7 +58,9 @@ export interface ScaleSpec {
 // One field of the elicited-dataset schema. Declares the field's measurement
 // type and (optionally) its domain — [min,max] for quantitative/temporal, the
 // ordered value list for categorical/ordinal — and a `default` used to populate
-// the field when a datum is created (absent -> null, i.e. present but unset).
+// the field when a datum is created (absent -> null, i.e. present but unset;
+// a boolean's is false). A boolean's domain is [false, true] whatever is declared;
+// stating [true, false] only changes the order a legend or colour reads them in.
 export interface FieldSchema {
   type: MeasureType;
   domain?: any[];
@@ -846,6 +849,17 @@ export type ChannelFn = (d: Datum, i?: number, data?: Datum[]) => any;
 // channel; the fn re-derives from the committed rows on every render. A function
 // shorthand (`fill: d => …`) desugars to `{ fn }`; an explicit `{ value: someFn }`
 // stays an opaque constant, never invoked.
+// The `fold` channel: a ChannelSpec with what folding does to the nodes around it.
+export interface FoldChannelSpec extends ChannelSpec {
+  // Opening a folded node: 'push' (default) moves its neighbours aside, as
+  // `layout.dodge` spaces them; 'overlap' moves nothing, so it is drawn over them
+  // until the next change that spaces the rows.
+  room?: 'push' | 'overlap';
+  // A node dropped into a folded one: 'open' (default) opens it, and it shows open
+  // while the node is held over it; 'stay' keeps it folded, holding one more.
+  drop?: 'open' | 'stay';
+}
+
 export interface ChannelSpec {
   field?: string;
   // On a picture channel (`image`, `src`): how the picture is sized in its box,
@@ -993,6 +1007,13 @@ export interface Channels extends StyleChannels {
   // node table. Read raw. Carries `edit.network.connect()` as its edit; the engine
   // draws the ports on the mark's own box (`Mark.nodeBox`).
   ports?: ChannelSpec;
+  // Which nodes of a hierarchy are folded, on the mark drawing its nodes. Read raw:
+  // a true value folds a node that holds others. A folded node is drawn at the size
+  // it takes when empty, what it holds is not drawn, and links to what it holds are
+  // drawn to it. Nothing but the column is written, so folding moves no data. With
+  // an `edit` (`edit.hierarchy.fold()`) the engine draws a button on each node that
+  // holds others.
+  fold?: FoldChannelSpec;
   // A mark's ROTATION IN PLACE, in math degrees (0° = +x, CCW, y-up). Scaled when
   // a scale is declared so rotate() is an exact inverse; else raw. Marks that emit
   // geometry (point/rect/tick/text/curve/ellipse) stamp it on FeatureNode.angle;
@@ -1819,6 +1840,15 @@ export interface MarkBuildContext {
   // enter by (from a node mark's `ports` channel), or null when no node has ports.
   // An end on a node with ports meets it at a port.
   nodePorts?: ((row: Datum, index: number, rows: Datum[]) => Record<string, 'out' | 'in' | 'both'> | null) | null;
+  // The hierarchy's fold: the shown rows that are folded, the rows inside them,
+  // and how many each folded row holds. Absent or null when nothing is folded; the
+  // engine leaves the hidden rows' nodes out of the scene.
+  fold?: {
+    folded: Set<number>;
+    hidden: Set<number>;
+    standIn: Map<number, number>;
+    inside: Map<number, number>;
+  } | null;
 }
 
 export interface Mark {
@@ -2175,6 +2205,10 @@ export interface FeatureNode {
   // drag started on, and which way a link may use it: 'out', 'in' or 'both'.
   side?: string;
   portRole?: 'out' | 'in' | 'both';
+  // On a hierarchy's node rows: this row holds others (stamped by the engine; what
+  // `edit.hierarchy.fold` grabs). On a fold button: its node is folded.
+  holds?: boolean;
+  folded?: boolean;
   // Paint above every other node, and take pointer events only while lit. A
   // link's end handle sits on a node's edge, so it must draw over the node — and,
   // hidden, must not swallow a press meant for the port beneath it.

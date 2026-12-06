@@ -3,6 +3,7 @@ import { collectEdits, resolveChannels } from '../../edit/route.js';
 import { markCenter, pointerForValue, nodeForRow } from '../../edit/shared.js';
 import { encodeChannel } from '../../plot/mark.js';
 import { fieldsOf } from '../schema.js';
+import { isDiscreteMeasure } from '../encoding.js';
 import { warn } from '../dev.js';
 import { driverFor } from '../../edit/drivers/index.js';
 
@@ -321,7 +322,7 @@ export function createChartApi(chart, deps) {
                     domain,
                     values: (
                         (scale && (scale.kind === 'band' || scale.kind === 'point' || (scale.kind === 'discrete' && !scale.ramp)))
-                        || measure === 'categorical' || measure === 'ordinal'
+                        || isDiscreteMeasure(measure)
                     ) ? domain : null,
                     range,
                 };

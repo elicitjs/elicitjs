@@ -368,9 +368,11 @@ export const edit: {
   };
   /** The gestures that build a hierarchy's CONTAINMENT. Moving a container is the
    *  plain `move` (its contents are carried), and a node is made and deleted by
-   *  plain `create`/`remove`. */
+   *  plain `create`/`remove`. `fold` folds a node that holds others, or opens it:
+   *  it writes the column behind the node mark's `fold` channel. */
   hierarchy: {
     nest(options?: HierarchyNestOptions): Edit;
+    fold(options?: EditOptions): Edit;
   };
   /** Map edits: the universal edits with `lon`/`lat` (or a box's
    *  `west`/`east`/`south`/`north`) named for them, inverted through the chart's

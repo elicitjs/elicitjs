@@ -15,7 +15,7 @@ Use this to write or change a card. A JSON spec writes each factory call as an o
 ## The model
 
 - **One dataset.** `data` holds the rows; every mark is a view over them.
-- **The schema owns type and domain.** Declare every field with a `type` (`quantitative`, `categorical`, `ordinal`, `temporal`) and, where it matters, a `domain`. No `domain` on a channel. Dates are ISO strings.
+- **The schema owns type and domain.** Declare every field with a `type` (`quantitative`, `categorical`, `ordinal`, `boolean`, `temporal`; a boolean's domain is always `[false, true]`) and, where it matters, a `domain`. No `domain` on a channel. Dates are ISO strings.
 - **Channels.** `{ "field": "share" }` maps a column through its scale, `{ "value": 4 }` is a visual constant, `{ "datum": 50 }` a data constant, `{ "expr": "…" }` a derived value that can't carry an edit. `"fill": "teal"` and `"size": 6` on the mark are shorthands.
 - **Nothing is interactive until an edit names a column.** `"edit": { "type": "move" }` on the channel it writes; a mark's `edits` for several channels: `{ "type": "move", "channels": ["x", "y"] }`.
 - **The key says the kind:** `marks`, `guides`, `constraints`, `layout`, `looks`. A scoped keyword takes its dotted path: `line.draw`, `network.connect`.

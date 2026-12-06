@@ -5807,6 +5807,135 @@ async function main() {
                 Math.abs(easeWRest - (await groupWidth())) < 0.01, `width ${easeWRest}`);
         });
 
+        await section('Folding a hierarchy node (/marks/hierarchy #fold)', async () => {
+            // A fold writes the fold column only. Its button folds and opens, links to
+            // what it hides merge, `room` and `drop` decide what happens around it, and
+            // the UI layer can fold a composite glyph by a named edit.
+            console.log('\nHierarchy: folding (/marks/hierarchy #fold)');
+            await page.emulateMedia({ reducedMotion: 'reduce' });
+            await open('/marks/hierarchy', '#fold .chart svg rect.mark');
+            const fChart = (n) => page.locator('#fold .chart > div').nth(n);
+            const fData = (n) => fChart(n).evaluate((el) => el.__chart.getData());
+            const fById = async (n) => Object.fromEntries((await fData(n)).nodes.map((d) => [d.id, d]));
+            // A fold button, in viewport pixels: the circle the fold channel draws on a row.
+            const fButton = (n, id) => fChart(n).evaluate((el, key) => {
+                const c = el.__chart;
+                const i = c.getData().nodes.findIndex((d) => d.id === key);
+                const v = c.scene({ channel: 'fold', index: i }).find((s) => s.type === 'circle');
+                return v ? c.toClient(v.center) : null;
+            }, id);
+            const fDrawn = (n, id) => fChart(n).evaluate((el, key) => {
+                const c = el.__chart;
+                const i = c.getData().nodes.findIndex((d) => d.id === key);
+                return c.scene({ table: 'nodes', index: i }).filter((v) => v.type === 'rect').length;
+            }, id);
+            const fClick = async (n, id) => {
+                await fChart(n).scrollIntoViewIfNeeded();
+                const at = await fButton(n, id);
+                if (!at) throw new Error(`no fold button on ${id}`);
+                await page.mouse.click(at.x, at.y);
+                await page.waitForTimeout(120);
+            };
+            const fDrag = async (n, id, ontoId) => {
+                await fChart(n).scrollIntoViewIfNeeded();
+                const [from, to] = await fChart(n).evaluate((el, [a, b]) => {
+                    const c = el.__chart;
+                    const at = (key) => {
+                        const i = c.getData().nodes.findIndex((d) => d.id === key);
+                        const v = c.scene({ table: 'nodes', index: i }).find((s) => s.type === 'rect');
+                        return c.toClient(v.center);
+                    };
+                    return [at(a), at(b)];
+                }, [id, ontoId]);
+                await page.mouse.move(from.x, from.y);
+                await page.mouse.down();
+                for (let i = 1; i <= 12; i++) {
+                    await page.mouse.move(from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12);
+                    await page.waitForTimeout(8);
+                }
+                await page.mouse.up();
+                await page.waitForTimeout(150);
+            };
+
+            // -- room: 'push', drop: 'open'
+            const before = await fById(0);
+            check('fold: a folded node hides what it holds', before.back.folded === true && await fDrawn(0, 'api') === 0, `api rects ${await fDrawn(0, 'api')}`);
+            await fClick(0, 'back');
+            const opened = await fById(0);
+            const others = Object.keys(before).filter((k) => k !== 'back' && k !== 'cache' && k !== 'api' && k !== 'db');
+            check('fold: the + button opens it and only the fold column changes on it',
+                opened.back.folded === false && opened.back.w === before.back.w && opened.back.h === before.back.h && await fDrawn(0, 'api') === 1,
+                JSON.stringify(opened.back));
+            check("fold: room 'push' moves a neighbour aside as it opens",
+                opened.cache.x !== before.cache.x || opened.cache.y !== before.cache.y, `${JSON.stringify(before.cache)} -> ${JSON.stringify(opened.cache)}`);
+            check('fold: nodes away from it hold still', others.every((k) => JSON.stringify(opened[k]) === JSON.stringify(before[k])), JSON.stringify(others));
+            await fClick(0, 'front');
+            const merged = await fChart(0).evaluate((el) => [...el.querySelectorAll('svg text')].map((t) => t.textContent));
+            check('fold: links into a folded node merge, with their count', merged.includes('×2'), merged.join(','));
+            await fDrag(0, 'logs', 'front');
+            const dropped = await fData(0);
+            check("fold: drop 'open' opens the node a dragged node lands in",
+                dropped.nesting.some((r) => r.child === 'logs' && r.parent === 'front') && dropped.nodes.find((d) => d.id === 'front').folded === false,
+                JSON.stringify(dropped.nesting));
+
+            // -- room: 'overlap', drop: 'stay'
+            const b2 = await fById(1);
+            await fClick(1, 'back');
+            const o2 = await fById(1);
+            check("fold: room 'overlap' moves nothing as it opens",
+                Object.keys(b2).every((k) => k === 'back' || JSON.stringify(o2[k]) === JSON.stringify(b2[k])) && o2.back.folded === false,
+                `${JSON.stringify(b2.cache)} -> ${JSON.stringify(o2.cache)}`);
+            await fClick(1, 'front');
+            await fDrag(1, 'logs', 'front');
+            const s2 = await fData(1);
+            check("fold: drop 'stay' nests the node and keeps the node folded",
+                s2.nesting.some((r) => r.child === 'logs' && r.parent === 'front') && s2.nodes.find((d) => d.id === 'front').folded === true && await fDrawn(1, 'logs') === 0,
+                JSON.stringify(s2.nesting));
+
+            // -- the UI layer folds a composite glyph by a named edit
+            await fChart(2).scrollIntoViewIfNeeded();
+            const theme = await fChart(2).evaluate((el) => {
+                const c = el.__chart;
+                const v = c.scene({ mark: 'topic/box', index: 0 }).find((s) => s.type === 'rect');
+                return c.toClient({ x: v.center.x, y: v.box.y + 4 });
+            });
+            await page.mouse.move(theme.x, theme.y);
+            await page.waitForTimeout(300);
+            const foldIcon = fChart(2).locator('button[aria-label="Fold"]').first();
+            check('fold: ui.actions shows a Fold icon on a theme', await foldIcon.count() > 0, 'no icon');
+            if (await foldIcon.count()) {
+                await foldIcon.click();
+                await page.waitForTimeout(150);
+                const u = await fData(2);
+                check('fold: the icon folds the theme', u.nodes[0].folded === true && await fDrawn(2, 'q1') === 0, JSON.stringify(u.nodes[0]));
+            }
+
+            // -- two charts over one dataset: boxes (3) and a network (4)
+            await fChart(4).scrollIntoViewIfNeeded();
+            const netAt = () => fChart(4).evaluate((el) => Object.fromEntries(el.__chart.getData().nodes.map((d) => [d.id, [d.nx, d.ny]])));
+            const netBefore = await netAt();
+            // A press on the − that drifts onto the circle before the release still folds.
+            const nb = await fButton(4, 'back');
+            await page.mouse.move(nb.x, nb.y);
+            await page.mouse.down();
+            await page.mouse.move(nb.x + 2, nb.y + 2, { steps: 3 });
+            await page.mouse.up();
+            await page.waitForTimeout(150);
+            const linked = await fData(3);
+            check('fold: a press that drifts a little still folds',
+                linked.nodes.find((d) => d.id === 'back').folded === true, JSON.stringify(linked.nodes.find((d) => d.id === 'back')));
+            check('fold: the other chart over the dataset folds it too', await fDrawn(3, 'api') === 0, `api rects ${await fDrawn(3, 'api')}`);
+            const netCircles = (id) => fChart(4).evaluate((el, key) => {
+                const c = el.__chart;
+                const i = c.getData().nodes.findIndex((d) => d.id === key);
+                return c.scene({ table: 'nodes', index: i }).filter((v) => v.type === 'circle' && v.channel == null).length;
+            }, id);
+            check('fold: the network hides what it holds', await netCircles('api') === 0 && await netCircles('back') > 0, `api ${await netCircles('api')}`);
+            check('fold: a network that draws its nesting as links moves no node', JSON.stringify(await netAt()) === JSON.stringify(netBefore),
+                `${JSON.stringify(netBefore)} -> ${JSON.stringify(await netAt())}`);
+            await page.emulateMedia({ reducedMotion: 'no-preference' });
+        });
+
         await section('Layout: flat table dodge + multi-level board (/layout)', async () => {
             console.log('\nLayout: flat-table dodge & multi-level hierarchy (/layout)');
             await page.emulateMedia({ reducedMotion: 'reduce' });

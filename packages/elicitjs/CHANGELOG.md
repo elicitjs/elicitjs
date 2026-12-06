@@ -17,8 +17,12 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `ui.attach(chart, parts, { motion })` fades the layer's icons, handles and menus. `true` takes 150 ms; `{ duration }` sets it.
 - `guide: { track: true }` on a `move()` on a track's `length` draws the whole route faintly beneath the bar, in the bar's own ink.
 - `motion: true` on `plot.track` fills the bar along its route to a new value. Before, it warned that a path can't be eased.
+- `type: "boolean"` on a schema field: its values are `true` and `false` and its domain is always `[false, true]`. It scales as a category, `cycle()` flips it, and a created row gets `false`.
+- A `fold` channel on a hierarchy's node mark folds a container: its contents are hidden, it is drawn at its empty size, and links to what it holds are drawn to it, merged with a count. `fold: { field, edit: edit.hierarchy.fold(), room: "push" | "overlap", drop: "open" | "stay" }`. With an edit, each container gets a button. Folding writes only the fold column.
+- `edit.hierarchy.fold()` folds and opens the node it is run on. Name it with `gesture: "commit"` to run it from `ui.actions` or `chart.control`.
 
 **Changed**
+- A chart that draws a hierarchy's nesting table with a `link` mark keeps no node inside its container: each node stays where its columns put it.
 - `edit.axis.zoom()` → `edit.view.zoom({ channels: ["x"] })` and `edit.axis.pan()` → `edit.view.pan({ channels: ["x"] })` (`["y"]` for the y axis), declared under `view: { edits: [...] }` instead of on an axis. Their `field` option is removed: they write every field on the axis.
 - An edit warns about a `pick` it can't use and keeps its default. Before, it was silently dead (`move({ pick: "plane" })`), or silently taken from the driver it needs (`edit.network.connect({ pick: "nearest" })`). See the Pick section of the docs' Editing page for which edits take which picks.
 - A click edit (`remove`, `cycle`, `select`, `toggle`, `create`, `edit.stack.cut`, `merge`, …) warns about `gesture: "drag"` and keeps its own, since a drag ran it on every tick.

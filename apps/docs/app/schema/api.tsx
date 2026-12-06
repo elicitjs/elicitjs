@@ -15,11 +15,11 @@ export const api: ApiEntry[] = [
     options: [
       {
         name: "type",
-        type: "'quantitative'|'categorical'|'ordinal'|'temporal'|'ref'",
+        type: "'quantitative'|'categorical'|'ordinal'|'boolean'|'temporal'|'ref'",
         default: "—",
         desc: (
           <>
-            The field’s measurement type — picks the scale family (quantitative→linear, categorical→band/ordinal, temporal→time). <code className="inline">ref</code> means the value names a row of another table by its key; it scales as a category, and its domain comes from the column it points at.
+            The field’s measurement type — picks the scale family (quantitative→linear, categorical→band/ordinal, temporal→time). <code className="inline">boolean</code> holds <code className="inline">true</code> and <code className="inline">false</code>: its domain is always <code className="inline">[false, true]</code>, it scales as a category, and a created row gets <code className="inline">false</code>. <code className="inline">ref</code> means the value names a row of another table by its key; it scales as a category, and its domain comes from the column it points at.
           </>
         ),
       },

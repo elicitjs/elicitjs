@@ -104,10 +104,10 @@ export const network = {
     connect: networkConnect, rewire: networkRewire, reverse: networkReverse,
 };
 
-import { nest as hierarchyNest } from './hierarchy.js';
+import { nest as hierarchyNest, fold as hierarchyFold } from './hierarchy.js';
 
 // Hierarchy: build containment. `nest` goes on node marks, with no scope.
-export const hierarchy = { nest: hierarchyNest };
+export const hierarchy = { nest: hierarchyNest, fold: hierarchyFold };
 
 import {
     move as geoMove,

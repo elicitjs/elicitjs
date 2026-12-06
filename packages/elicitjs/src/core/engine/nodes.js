@@ -7,6 +7,7 @@ import { treeOf, nestingOf } from '../hierarchy.js';
 import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.js';
 import { warn } from '../dev.js';
 import { markLabel } from '../guards.js';
+import { createFold } from './fold.js';
 
 /**
  * The node table's rules (`nodeBox`, `ports`, `contains`) and spatial layout
@@ -26,12 +27,13 @@ import { markLabel } from '../guards.js';
  *   hierarchyNodes: string | null,
  *   isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
  *   settleTurn: (stroking: boolean) => { space: boolean } | null,
+ *   foldRule: import('./fold.js').FoldRule | null,
  * }} deps
  */
 export function createNodes(chart, deps) {
     const {
         features, schemaSpec, ui, specLayout, markContains, constraintsIn, checkRows,
-        nodesTableName, hierarchyNodes, isLockedIn,
+        nodesTableName, hierarchyNodes, isLockedIn, foldRule,
     } = deps;
 
     const finiteBox = (/** @type {any} */ b) => !!b && [b.cx, b.cy, b.hw, b.hh].every(Number.isFinite);
@@ -177,6 +179,10 @@ export function createNodes(chart, deps) {
         if (!finiteBox(box) || box.hw <= 0 || box.hh <= 0) return false;
         return !m.where || !!m.where(row, i, rows);
     };
+
+    // A `link` mark over the nesting table draws containment as links, a tree, so
+    // this chart keeps no default walls around a container's contents.
+    const nestingAsLinks = !!nesting && features.some((f) => f && f.type === 'link' && f.table === nesting.table);
 
     /**
      * Which rows may hold others: `constraints.contain({ parent })` and `mark.contains`.
@@ -344,8 +350,9 @@ export function createNodes(chart, deps) {
                     if (opt.fit !== undefined) fit = opt.fit;
                 }
                 // A hierarchy container with no explicit geometry still keeps default
-                // walls (10px padding, unfitted) so children stay inside it.
-                if (!matched && containsRule && !containsRule(row, i, rows)) return null;
+                // walls (10px padding, unfitted) so children stay inside it, unless
+                // the chart draws the nesting as links: then nothing is inside anything.
+                if (!matched && (nestingAsLinks || (containsRule && !containsRule(row, i, rows)))) return null;
                 return { padding: paddingOf(padding), fit: fitAxesOf(fit) };
             }
             : null;
@@ -404,6 +411,16 @@ export function createNodes(chart, deps) {
 
     const layoutTables = [...tableConfigs.keys()];
     const hasLayout = layoutTables.length > 0;
+
+    // A `fold` channel on the hierarchy's node mark (engine/fold.js).
+    const hierarchyConfig = hierarchyNodes ? tableConfigs.get(hierarchyNodes) : null;
+    const fold = createFold(chart, {
+        rule: hierarchyConfig ? foldRule : null, schemaSpec, features, ui,
+        paddingAt: (row, i, rows) => {
+            const c = hierarchyConfig && hierarchyConfig.containOf ? hierarchyConfig.containOf(row, i, rows) : null;
+            return c ? c.padding : undefined;
+        },
+    });
 
     // The keys of the nodes that held others at the last settle. A container
     // missing from the new tables' holders just lost its last child.
@@ -472,6 +489,26 @@ export function createNodes(chart, deps) {
         if (!cfg) return (from && from[table]) || [];
         const spacing = !!dodge && (!chart.stroking || !!dodge.preview);
         const was = (from && from[table]) || [];
+        // A commit that opened a folded node: with `room: 'push'` it holds its
+        // place and its neighbours make room; with 'overlap' it is spaced as folded.
+        const folds = cfg.isHierarchy && fold.on;
+        const opened = folds && foldRule ? fold.openedBy(before, was) : null;
+        const pushes = !!(opened && foldRule && foldRule.room === 'push');
+        let anchors = dodge ? dodge.anchors : null;
+        let yields = dodge ? dodge.yields : null;
+        if (pushes && opened) {
+            anchors = [...(anchors || []), ...opened];
+            if (yields) yields = new Set([...yields].filter((i) => !opened.has(i)));
+        }
+        const s0 = chart.baseScales || chart.scales;
+        const ownBox = (/** @type {any} */ row, /** @type {number} */ i, /** @type {any[]} */ rows) => {
+            if (cfg.extentRule) return cfg.extentRule(row, i, rows);
+            for (const host of cfg.hosts) {
+                const b = boxBounds(host.nodeBox(row, i, rows, s0, chart.innerWidth, chart.innerHeight));
+                if (finiteBox(b)) return b;
+            }
+            return null;
+        };
         return keepConstraints(table, was, settleLayout({
             spec: schemaSpec,
             table,
@@ -491,14 +528,15 @@ export function createNodes(chart, deps) {
             spacing,
             emptied: cfg.isHierarchy ? emptiedIn(from) : null,
             since: dodge ? dodge.since : null,
-            anchors: dodge ? dodge.anchors : null,
+            anchors,
             keepSize: dodge ? dodge.keepSize : null,
-            yields: dodge ? dodge.yields : null,
+            yields,
             // A preview is drawn mid-drag: the row in flight passes over containers.
             passing: !!(dodge && dodge.preview),
             holds: cfg.isHierarchy ? containsRule : null,
             extents: cfg.extentRule,
             graph: cfg.graph,
+            spaceBox: folds ? fold.spaceBox(ownBox, opened) : null,
         }));
     };
 
@@ -594,6 +632,6 @@ export function createNodes(chart, deps) {
     return {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
         nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
-        settleNodes, settleOwn, settledNodes, inFlight, heldStill,
+        settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     };
 }

@@ -37,6 +37,7 @@ import { warn } from '../dev.js';
  *   settledNodes: (from: Record<string, any[]>, before: any[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[],
  *   heldStill: () => Set<number> | null,
  *   activeEdits: (feature: any) => import('../../types').Edit[],
+ *   fold?: ReturnType<typeof import('./fold.js').createFold>,
  *   selectionPrimary: () => number | null,
  *   commitSelectionEdit: (sel: any, table?: string) => boolean,
  *   recordHistory: () => void,
@@ -50,10 +51,12 @@ export function createCompute(chart, deps) {
         fitAxesAt, markContainsGate,
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
-        settleNodes, settledNodes, heldStill, activeEdits,
+        settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, commitSelectionEdit, recordHistory, notifyChange,
     } = deps;
     const applyResize = deps.applyResize;
+    /** The node box rule as the fold draws it. @param {import('../../types').NodeBoxRule | null} rule */
+    const foldedBoxes = (rule) => (fold ? fold.boxRule(rule) : rule);
 
     // The scales an edit on this node inverts through: the global map overlaid with
     // the node's composite frame scales, or null when there is no frame.
@@ -153,7 +156,8 @@ export function createCompute(chart, deps) {
             session: sessionOverride !== undefined
                 ? sessionOverride
                 : (ui.session && ui.session[feature.id]) || null,
-            nodeBox: nodeBoxRule(),
+            // A folded node is aimed at by its folded box; a row inside one has none.
+            nodeBox: foldedBoxes(nodeBoxRule()),
             nodePorts: nodePortsRule,
             // Which node rows may hold others.
             contains: containsRule,
@@ -317,9 +321,12 @@ export function createCompute(chart, deps) {
         const settleTarget = targetTable === schemaSpec.byRole.nesting ? hierarchyNodes
             : layoutTableFor(targetTable);
         const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
+        const tablesBefore = { ...chart.tables };
         chart.tables[targetTable] = proposed.rows;
         // Drop rows whose `ref` no longer resolves.
         enforceRefs(schemaSpec, chart.tables);
+        // A folded node that took a new child opens (`fold: { drop: 'open' }`).
+        if (fold && targetTable === schemaSpec.byRole.nesting) fold.openOnDrop(tablesBefore);
         // Settle layout geometry (carry, arrange, dodge, fit, custom).
         if (settleTarget) {
             settleNodes(nodesBefore, heldStill(), {
@@ -445,7 +452,7 @@ export function createCompute(chart, deps) {
         const table = targetTableOf(feature, edit);
         const probeCtx = /** @type {any} */ ({
             scales: chart.scales, schemaSpec, tables: chart.tables, table, data: chart.tables[table] || [],
-            nodeBox: nodeBoxRule(), nodePorts: nodePortsRule, contains: containsRule,
+            nodeBox: foldedBoxes(nodeBoxRule()), nodePorts: nodePortsRule, contains: containsRule,
             width: chart.innerWidth, height: chart.innerHeight,
             node: node || null, edit, pointer: { x: 0, y: 0 },
             // The start row and channels, so a rewire knows its other end.

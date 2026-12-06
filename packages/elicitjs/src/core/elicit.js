@@ -22,7 +22,7 @@ import { resolveMotion } from './motion.js';
 import { createChartApi } from './engine/api.js';
 import { createView } from './engine/view.js';
 import {
-    assembleFeatures, bindFeatureTables, desugarPorts, desugarContains, tipGuidesOf, viewerChannelsOf,
+    assembleFeatures, bindFeatureTables, desugarPorts, desugarFold, desugarContains, tipGuidesOf, viewerChannelsOf,
 } from './engine/features.js';
 import { warnUnknownSpecKeys, warnRendererSupport } from './guards.js';
 import { resolveLooks } from './looks.js';
@@ -212,6 +212,8 @@ function createChart(dataset, spec) {
     // `mark.contains` sugar under a hierarchy, plus guards for removed channel syntax (engine/features.js).
     const hierarchyNodes = nestingOf(schemaSpec) ? nodesTableName : null;
     const markContains = desugarContains(features, hierarchyNodes);
+    // A `fold` channel on the hierarchy's node mark, and its button (engine/features.js).
+    const foldRule = desugarFold(features, hierarchyNodes);
     // The feature list is fixed from here; on a shared id the first feature wins.
     /** @type {Map<string, any>} */
     const featureById = new Map();
@@ -230,10 +232,10 @@ function createChart(dataset, spec) {
     const {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
         nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
-        settleNodes, settleOwn, settledNodes, inFlight, heldStill,
+        settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     } = createNodes(chart, {
         features, schemaSpec, ui, specLayout: spec.layout || [], markContains, constraintsIn, checkRows,
-        nodesTableName, hierarchyNodes, isLockedIn,
+        nodesTableName, hierarchyNodes, isLockedIn, foldRule,
         settleTurn: (stroking) => port.settleTurn(stroking),
     });
     // The channel map of the mark that draws a table (engine/features.js).
@@ -324,7 +326,7 @@ function createChart(dataset, spec) {
         fitAxesAt, markContainsGate,
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
-        settleNodes, settledNodes, heldStill, activeEdits,
+        settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, commitSelectionEdit, recordHistory, notifyChange,
         applyResize: (size) => applyResize(size),
     });
@@ -342,7 +344,7 @@ function createChart(dataset, spec) {
     // Rendering (engine/render.js): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
     const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),

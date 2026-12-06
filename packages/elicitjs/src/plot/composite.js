@@ -18,13 +18,14 @@ import {
     frameSpecOf, normalizeFrameKey, frameFamilyOf, frameLocalRange, channelRange
 } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
+import { isDiscreteMeasure } from '../core/encoding.js';
 
 // The channels that define the box. In box mode they don't trickle to parts.
 const FRAME_KEYS = ['x', 'y', 'size'];
 
 // Channels about the glyph as one node. They go on one feature (the box in box
 // mode, else the first shaped part), never on every part.
-const GLYPH_KEYS = ['ports'];
+const GLYPH_KEYS = ['ports', 'fold'];
 
 // Counts composite calls so every glyph gets its own paint group.
 let glyphSeq = 0;
@@ -103,7 +104,7 @@ function frameBox(scales, groupChannels, d, index, data, width, height) {
 }
 
 /**
- * Whether a local channel's field is categorical or ordinal (channel `type`, else
+ * Whether a local channel's field is discrete (channel `type`, else
  * the schema's).
  * @param {any} spec the ChannelSpec
  * @param {Record<string, any>} schema
@@ -113,7 +114,7 @@ function isDiscreteField(spec, schema) {
     if (!spec || spec.field == null) return false;
     const fieldSpec = schema && schema[spec.field];
     const measure = spec.type || (fieldSpec && fieldSpec.type);
-    return measure === 'categorical' || measure === 'ordinal';
+    return isDiscreteMeasure(measure);
 }
 
 /**

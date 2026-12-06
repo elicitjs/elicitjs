@@ -1,0 +1,132 @@
+// One dataset, two charts. Each draws the nodes at its own position columns:
+// the boxes at x and y, the network at nx and ny.
+const ds = Elicit.dataset({
+  schema: {
+    structure: "hierarchy",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true },
+        kind: { type: "categorical", domain: ["system", "part"] },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600], default: 110 },
+        h: { type: "quantitative", domain: [0, 400], default: 34 },
+        nx: { type: "quantitative", domain: [0, 100] },
+        ny: { type: "quantitative", domain: [0, 100] },
+        folded: { type: "boolean" },
+      },
+      nesting: {
+        child: { type: "ref" },
+        parent: { type: "ref" },
+      },
+      links: {
+        directed: true,
+        fields: {
+          source: { type: "ref" },
+          target: { type: "ref" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "front", label: "Frontend", kind: "system", x: 22, y: 55, w: 120, h: 80, nx: 20, ny: 80, folded: false },
+      { id: "back", label: "Backend", kind: "system", x: 72, y: 55, w: 120, h: 80, nx: 70, ny: 80, folded: false },
+      { id: "ui", label: "UI", kind: "part", x: 22, y: 68, w: 70, h: 26, nx: 8, ny: 30, folded: false },
+      { id: "state", label: "State", kind: "part", x: 22, y: 42, w: 70, h: 26, nx: 32, ny: 30, folded: false },
+      { id: "api", label: "API", kind: "part", x: 64, y: 68, w: 70, h: 26, nx: 58, ny: 30, folded: false },
+      { id: "db", label: "Database", kind: "part", x: 82, y: 42, w: 70, h: 26, nx: 82, ny: 30, folded: false },
+      { id: "cache", label: "Cache", kind: "part", x: 50, y: 10, w: 70, h: 26, nx: 95, ny: 72, folded: false },
+    ],
+    nesting: [
+      { child: "ui", parent: "front" },
+      { child: "state", parent: "front" },
+      { child: "api", parent: "back" },
+      { child: "db", parent: "back" },
+    ],
+    links: [
+      { source: "ui", target: "state" },
+      { source: "state", target: "api" },
+      { source: "ui", target: "api" },
+      { source: "db", target: "cache" },
+    ],
+  },
+  constraints: [
+    constraints.contain({ parent: (d) => d.kind === "system" }),
+  ],
+});
+
+// The hierarchy as boxes inside boxes.
+const boxes = ds.chart({
+  width: 560, height: 300,
+  margins: { top: 24, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  layout: [
+    layout.hierarchy.contain({ padding: 16, fit: true }),
+    layout.dodge(),
+  ],
+  marks: [
+    rect({
+      cornerRadius: 6,
+      stroke: "#46596B",
+      edits: [
+        move({ channels: ["x", "y"], mode: "relative" }),
+        edit.hierarchy.nest(),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+        fill: { fn: (d) => (d.kind === "system" ? "#EDF7F8" : "#B2CEE6") },
+        fold: { field: "folded", edit: edit.hierarchy.fold() },
+      },
+    }),
+    link({ stroke: "#20555A", strokeWidth: 1.5 }),
+    text({
+      fontSize: 11,
+      fill: "#20555A",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        dy: { fn: (d) => (d.kind === "system" && !d.folded ? -d.h / 2 - 8 : 0) },
+      },
+    }),
+  ],
+});
+
+// The same hierarchy as a network. One link mark draws the nesting table,
+// from each system to its parts; the other draws the links table.
+const network = ds.chart({
+  width: 560, height: 260,
+  margins: { top: 24, right: 40, bottom: 24, left: 40 },
+  axes: false,
+  marks: [
+    link({
+      table: "nesting",
+      stroke: "#9DB2BF",
+      strokeDash: [4, 3],
+      arrow: "none",
+      channels: { source: { field: "parent" }, target: { field: "child" } },
+    }),
+    link({ stroke: "#20555A", strokeWidth: 1.5 }),
+    node({
+      // The label below the dot, clear of the fold button.
+      dy: 26,
+      fill: (d) => (d.kind === "system" ? "#EDF7F8" : "#B2CEE6"),
+      stroke: "#46596B",
+      channels: {
+        x: { field: "nx", edit: move({ channels: ["nx", "ny"] }) },
+        y: { field: "ny" },
+        size: { fn: (d) => (d.kind === "system" ? 16 : 10) },
+        text: { field: "label" },
+        fold: { field: "folded", edit: edit.hierarchy.fold() },
+      },
+    }),
+  ],
+});
+
+mount(boxes.dom());
+mount(network.dom());

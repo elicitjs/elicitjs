@@ -9,6 +9,7 @@ import elicitFromNothing from './_examples/elicit-from-nothing.example.txt';
 import beliefsOverTime from './_examples/beliefs-over-time.example.txt';
 import aKeyedTable from './_examples/a-keyed-table.example.txt';
 import barOfLinkWeights from './_examples/a-bar-of-link-weights.example.txt';
+import aYesNoField from './_examples/a-yes-no-field.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -156,6 +157,23 @@ Positional scales are shared across the interface. Two tables that encode differ
   try={(
     <>
       <b>Double-click</b> to record a belief at a point in time · <b>drag</b> to adjust.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="boolean" title="A yes-or-no field">
+
+`type: "boolean"` on a field whose values are `true` and `false`. Its domain is always `[false, true]`, so you declare none. Declare `[true, false]` to put `true` first in a legend and its colours. A created row gets `false` unless you set a `default`. It draws like a category, and `cycle()` flips it.
+
+<Example
+  code={aYesNoField}
+  title="A yes-or-no field"
+  blurb='sure: { type: "boolean" }, coloured by fill and flipped by cycle().'
+  try={(
+    <>
+      <b>Click</b> a point to flip <code>sure</code> · <b>double-click</b> to add a point, which starts unsure.
     </>
   )}
 />

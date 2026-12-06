@@ -46,7 +46,7 @@ A chart draws one dataset. Each mark is a _view_ over that dataset: it encodes s
 
 <Section id="schema" title="The schema owns type and domain">
 
-Elicitation often starts from an empty chart, so the data can't tell you what a field is or how wide its axis runs. The `schema` states this once: each field's **type** (`quantitative`, `categorical`, `ordinal`, or `temporal`) and its **domain**. A mark may name the scale a field encodes through; when it doesn't, the scale is inferred from the type. See [Data schema](/schema) and [Scales & channels](/scales).
+Elicitation often starts from an empty chart, so the data can't tell you what a field is or how wide its axis runs. The `schema` states this once: each field's **type** (`quantitative`, `categorical`, `ordinal`, `boolean` or `temporal`) and its **domain**. A mark may name the scale a field encodes through; when it doesn't, the scale is inferred from the type. See [Data schema](/schema) and [Scales & channels](/scales).
 
 <Example
   code={schemaOwnsTheDomain}

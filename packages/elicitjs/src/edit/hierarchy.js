@@ -1,7 +1,8 @@
 // edit.hierarchy.* — edits on a hierarchy's containment. Re-parenting writes the
-// nesting table (`table: 'nesting'`) from a gesture on a node mark.
+// nesting table (`table: 'nesting'`) from a gesture on a node mark; folding writes
+// the column behind the node mark's `fold` channel.
 
-import { makeEdit, mintDatum, acceptPick } from './shared.js';
+import { makeEdit, mintDatum, acceptPick, acceptGesture, STEP_GESTURES } from './shared.js';
 import { nestingOf, treeOf } from '../core/hierarchy.js';
 import { boxAt } from '../plot/nodeBox.js';
 
@@ -54,6 +55,40 @@ export function nest(options = {}) {
                 seed: { [nesting.child]: childId, [nesting.parent]: rows[into][nesting.key] },
             });
             return row ? [...others, row] : undefined;
+        },
+    });
+}
+
+/**
+ * fold — fold a node that holds others, or open it. Writes the column behind the
+ * node mark's `fold` channel: true folds, false opens.
+ *
+ * Goes on the `fold` channel, which then draws a button on every node that holds
+ * others: `fold: { field: 'folded', edit: edit.hierarchy.fold() }`. On the node
+ * mark's own edits it toggles on a click or double-click on the node, or, with
+ * `gesture: 'commit'`, only from outside (a UI button, `chart.control`).
+ * @param {any} [options]
+ * @returns {import('../types').Edit}
+ */
+export function fold(options = {}) {
+    return makeEdit({
+        type: 'hierarchy.fold',
+        gesture: 'click',
+        pick: 'direct',
+        channels: ['fold'],
+        // Only a node that holds others has anything to fold.
+        grabs: (/** @type {any} */ node) => !!(node && node.holds),
+        ...acceptGesture(
+            acceptPick(options, 'hierarchy.fold', ['direct'], 'it folds the node you press', true),
+            'hierarchy.fold', STEP_GESTURES, 'one gesture is one step, and a drag would run it on every tick'
+        ),
+        apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            const c = /** @type {any} */ (ctx);
+            const ch = ctx.channels[0];
+            if (!ch || !ctx.datum || ctx.index == null) return undefined;
+            // Only a node that holds others has anything to fold.
+            if (!treeOf(c.schemaSpec, c.tables).hasChildren(ctx.index)) return undefined;
+            return { ...ctx.datum, [ch.field]: !ctx.datum[ch.field] };
         },
     });
 }

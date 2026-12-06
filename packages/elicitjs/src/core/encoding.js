@@ -343,8 +343,19 @@ export function frameLocalRange(channelName) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Is this data type a set of values rather than a range: categorical, ordinal or
+ * boolean.
+ * @param {any} measure
+ * @returns {boolean}
+ */
+export function isDiscreteMeasure(measure) {
+    return measure === 'categorical' || measure === 'ordinal' || measure === 'boolean';
+}
+
+/**
  * What a field's values are, from a sample: a Date is temporal, a number is
- * quantitative, anything else categorical. No values -> quantitative.
+ * quantitative, true/false boolean, anything else categorical. No values ->
+ * quantitative.
  * @param {any[]} values
  * @returns {import('../types').MeasureType}
  */
@@ -352,6 +363,7 @@ export function inferMeasureType(values) {
     const sample = values.find((v) => v != null);
     if (sample instanceof Date) return 'temporal';
     if (typeof sample === 'number') return 'quantitative';
+    if (typeof sample === 'boolean') return 'boolean';
     if (sample === undefined) return 'quantitative';
     return 'categorical';
 }

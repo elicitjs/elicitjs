@@ -12,7 +12,7 @@
 // primary table. See .claude/rules/data-and-schema.md.
 
 import { warn } from './dev.js';
-import { inferMeasureType, inferDomainFromValues } from './encoding.js';
+import { inferMeasureType, inferDomainFromValues, isDiscreteMeasure } from './encoding.js';
 import { nestingOf, treeProblems } from './hierarchy.js';
 
 // Rows scanned when validating. A violation is a property of the dataset, so a
@@ -156,7 +156,7 @@ function normalizeTable(name, entry) {
                 `long form.`
             );
         }
-        const fields = entry.fields || {};
+        const fields = booleanDomains(name, entry.fields || {});
         return {
             name,
             role: entry.role || name,
@@ -188,7 +188,42 @@ function normalizeTable(name, entry) {
             `${name}: { fields: { ${RESERVED_FIELD}: … } }.`
         );
     }
-    return { name, role: name, fields: entry, key: keyFieldOf(entry, name), ...facts };
+    const fields = booleanDomains(name, entry);
+    return { name, role: name, fields, key: keyFieldOf(fields, name), ...facts };
+}
+
+/** The one domain a boolean field has. */
+const BOOLEAN_DOMAIN = [false, true];
+
+/**
+ * Give every boolean field its domain, [false, true]. A declared one is kept only
+ * when it is those two values in some order; anything else, or `open`, warns and
+ * is replaced. Returns `fields` itself when nothing changes.
+ * @param {string} name the table's name
+ * @param {Record<string, any>} fields
+ * @returns {Record<string, any>}
+ */
+function booleanDomains(name, fields) {
+    let out = fields;
+    for (const [f, spec] of Object.entries(fields)) {
+        if (!spec || typeof spec !== 'object' || spec.type !== 'boolean') continue;
+        const d = spec.domain;
+        const fits = Array.isArray(d) && d.length === 2 && d.includes(false) && d.includes(true);
+        if (fits && !spec.open) continue;
+        if (d !== undefined && !fits) {
+            warn('invalid-value', `schema:${name}:${f}:boolean-domain`,
+                `schema field "${f}" is boolean, so its domain is [false, true]; ` +
+                `${JSON.stringify(d)} is ignored.`);
+        }
+        if (spec.open) {
+            warn('ignored-option', `schema:${name}:${f}:boolean-open`,
+                `schema field "${f}" is boolean, so its domain is always [false, true]; \`open\` is ignored.`);
+        }
+        if (out === fields) out = { ...fields };
+        const { open, ...rest } = spec;
+        out[f] = { ...rest, domain: fits ? d : BOOLEAN_DOMAIN.slice() };
+    }
+    return out;
 }
 
 /**
@@ -522,7 +557,8 @@ export function normalizeData(data, spec) {
 /**
  * The starting values a minted datum gets from the dataset schema: every declared
  * field, set to its explicit `default` when given, else `null` (present but unset,
- * to be set later by an edit). Returns {} when no schema is declared.
+ * to be set later by an edit; a boolean's is false). Returns {} when no schema is
+ * declared.
  * @param {Record<string, import('../types').FieldSchema> | undefined} schema
  * @returns {Record<string, any>}
  */
@@ -531,7 +567,8 @@ export function schemaDefaults(schema) {
     const out = {};
     if (!schema) return out;
     for (const [field, spec] of Object.entries(schema)) {
-        out[field] = spec && spec.default !== undefined ? spec.default : null;
+        if (spec && spec.default !== undefined) out[field] = spec.default;
+        else out[field] = spec && spec.type === 'boolean' ? false : null;
     }
     return out;
 }
@@ -547,6 +584,7 @@ export function inferMeasureOfDomain(domain) {
     const vals = domain || [];
     if (vals.some((v) => v instanceof Date)) return 'temporal';
     if (vals.every((v) => typeof v === 'number')) return 'quantitative';
+    if (vals.length && vals.every((v) => typeof v === 'boolean')) return 'boolean';
     return 'categorical';
 }
 
@@ -592,7 +630,8 @@ function inferSchema(data) {
     for (const field of columnsOf(data)) {
         const values = valuesOf(data, field);
         const type = inferMeasureType(values);
-        const discrete = type === 'categorical' || type === 'ordinal';
+        if (type === 'boolean') { out[field] = { type }; continue; }
+        const discrete = isDiscreteMeasure(type);
         out[field] = {
             type,
             domain: inferDomainFromValues(discrete ? 'band' : 'linear', values),
@@ -611,16 +650,16 @@ function inferSchema(data) {
  */
 function schemaSource(schema) {
     const body = Object.entries(schema)
-        .map(([f, s]) => `  ${JSON.stringify(f)}: { type: ${JSON.stringify(s.type)}, domain: ${JSON.stringify(s.domain)}`
-            + `${s.open ? ', open: true' : ''} }`)
+        .map(([f, s]) => `  ${JSON.stringify(f)}: { type: ${JSON.stringify(s.type)}`
+            + `${s.domain ? `, domain: ${JSON.stringify(s.domain)}` : ''}${s.open ? ', open: true' : ''} }`)
         .join(',\n');
     return `schema: {\n${body}\n}`;
 }
 
 /**
  * Does a value contradict a declared measure type? Lenient: a temporal field may
- * hold an epoch number or an ISO string. Only continuous measures are checked; any
- * value can be a category key (a geo mark declares GeoJSON categorical), so a
+ * hold an epoch number or an ISO string. Continuous measures and booleans are
+ * checked; any value can be a category key (a geo mark declares GeoJSON categorical), so a
  * discrete field is constrained by its domain instead.
  * @param {any} value
  * @param {import('../types').MeasureType} type
@@ -638,13 +677,15 @@ function contradictsType(value, type) {
         if (typeof value === 'string') return Number.isNaN(new Date(value).getTime());
         return true;
     }
+    if (type === 'boolean') return typeof value !== 'boolean';
     return false;
 }
 
 /**
  * Bring a value a gesture produced (a typed string, a snapped number) into the form
  * the field's measure stores: a number for quantitative (empty string -> null), a
- * Date for temporal, anything for discrete. `undefined` for a value the measure
+ * Date for temporal, true/false for boolean ("true" and "false" read as them),
+ * anything for the other discrete types. `undefined` for a value the measure
  * cannot hold, so the caller refuses the write. The one coercion site.
  * @param {any} value
  * @param {import('../types').FieldSchema | undefined} field
@@ -671,6 +712,13 @@ export function coerceToType(value, field) {
             const d = new Date(value);
             return Number.isNaN(d.getTime()) ? undefined : d;
         }
+        return undefined;
+    }
+    if (type === 'boolean') {
+        if (value == null || value === '') return null;
+        if (typeof value === 'boolean') return value;
+        if (value === 'true') return true;
+        if (value === 'false') return false;
         return undefined;
     }
     return value;
@@ -725,7 +773,7 @@ export function fitToDomain(value, field) {
         if (c === n) return { ok: true, value };
         return { ok: true, value: value instanceof Date ? new Date(c) : c };
     }
-    if (type === 'categorical' || type === 'ordinal') {
+    if (isDiscreteMeasure(type)) {
         return domain.includes(value) ? { ok: true, value } : { ok: false, value };
     }
     return { ok: true, value };
@@ -750,6 +798,8 @@ export function domainProblem(domain, field) {
         const ok = (/** @type {any} */ d) => (d instanceof Date && !Number.isNaN(d.getTime()))
             || (typeof d === 'number' && Number.isFinite(d));
         if (domain.length !== 2 || !domain.every(ok)) return 'a temporal field takes [start, end], two Dates';
+    } else if (type === 'boolean') {
+        if (domain.length !== 2 || !domain.includes(false) || !domain.includes(true)) return 'a boolean field\'s domain is [false, true]';
     } else if (type === 'categorical' || type === 'ordinal') {
         if (new Set(domain).size !== domain.length) return `a ${type} field takes a list of distinct values`;
     }
