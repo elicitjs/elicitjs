@@ -53,9 +53,3 @@ export type ExampleModule = {
 export type NavPage = { href: string; title: string; heading?: string; chip?: string };
 /** `chips` draws the group's pages as icon chips instead of a plain list. */
 export type NavGroup = { group: string; pages: NavPage[]; chips?: boolean };
-
-export type PlaygroundPreset = {
-  id: string;
-  label: string;
-  example: ExampleModule;
-};

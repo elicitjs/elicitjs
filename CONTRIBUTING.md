@@ -20,7 +20,12 @@ elicitjs/
 
 The docs import the library through an `@elicit` → `packages/elicitjs/src` alias, so
 they read your working tree directly: an edit to the library shows up in the docs on
-save, with no build step and no `npm link`. The two browser gates below drive the docs
+save, with no build step and no `npm link`. The playground reads the spec's JSON Schema
+the same way, through `@elicit-schema` → `packages/elicitjs/spec.schema.json`, so run
+`npm run gen:schema -w elicitjs` and `npm run gen:api -w elicitjs-docs` after an API change
+for its completions and hovers to follow. `gen:api` also rebuilds the playground's
+example search from the docs' examples (`lib/playground/docs-examples.generated.json`), so
+run it after adding or changing an example too. The two browser gates below drive the docs
 the same way.
 
 ```bash

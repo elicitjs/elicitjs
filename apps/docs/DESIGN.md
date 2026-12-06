@@ -85,8 +85,8 @@ and so do colours an example hardcodes.
 
 `packages/elicitjs/scripts/verify-browser.mjs` selects on section ids and descendant
 selectors: `#id .chart svg`, `.data-body`, `.live-error`, `.result`, `.grid`,
-and the playground's `.canvas-device-frame`, `.catalog-tab`, `.catalog-item`,
-`.add-layer-btn`, `.add-inline-select`, `.drawer-code`. It also takes a section's
+and the playground's `.sp-editor .cm-content`, `.sp-chart`, `.sp-stale`, `.sp-chip`,
+`.sp-picker input` and `.sp-panel-tabs`. It also takes a section's
 **first `<svg>`**, so no icon may sit before a chart inside a `<section>` or an
 example card. On `/editing/history` it clicks the page's **first** buttons
 named `Undo` and `Redo`, which must be the example's own. That is why an

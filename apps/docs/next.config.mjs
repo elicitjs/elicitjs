@@ -7,6 +7,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(__dirname, '../..');
 const libRoot = path.join(workspaceRoot, 'packages/elicitjs');
 const elicitEntry = path.join(libRoot, 'src/index.js');
+// The JSON Schema of a spec, which the playground's editor reads.
+const elicitSchema = path.join(libRoot, 'spec.schema.json');
 const rawLoader = path.join(__dirname, 'loaders/raw-string-loader.cjs');
 
 // Static export is OPT-IN, via DOCS_EXPORT=1 (see scripts/build-site.mjs).
@@ -30,6 +32,7 @@ const nextConfig = {
       // Relative to this app root — absolute paths break Turbopack
       // ("server relative imports").
       '@elicit': '../../packages/elicitjs/src/index.js',
+      '@elicit-schema': '../../packages/elicitjs/spec.schema.json',
     },
     rules: {
       '*.example.txt': {
@@ -42,6 +45,7 @@ const nextConfig = {
     config.resolve.alias = {
       ...config.resolve.alias,
       '@elicit': elicitEntry,
+      '@elicit-schema': elicitSchema,
     };
     // Plain text chart bodies — never parsed as JS (avoids dev HMR / import.meta in eval strings).
     config.module.rules.unshift({
