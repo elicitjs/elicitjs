@@ -381,22 +381,25 @@ function createChart(dataset, spec) {
         snapshot: () => ({ width: chart.curW, height: chart.curH }),
         restore: (size) => {
             if (size && (size.width !== chart.curW || size.height !== chart.curH)) applyResize(size);
-            ui.preview = null;
+            // An undo or redo replaces the rows: a stroke in flight is aborted.
+            abortStroke(true);
         },
         drop: (what) => {
             ui.preview = null;
             if (what === 'preview') return;
             // Another chart's commit or new data: the row indices these hold may be stale.
             ui.hover = null;
-            abortStroke();
+            // New data replaces the rows: a stroke in flight is aborted.
+            abortStroke(what === 'reseed');
             if (what === 'reseed') chart.snapNext = true;
         },
     });
     // Drop the gesture in flight: its proposal, its grab and every driver's latches.
-    const abortStroke = () => {
+    // `kill`: the rest of its pointer events also do nothing (engine/dispatch.js).
+    const abortStroke = (kill = false) => {
         ui.preview = null;
         ui.grab = null;
-        dropStroke();
+        dropStroke(kill);
         chart.stroking = false;
         chart.strokeTable = null;
         chart.strokeNodes = null;
