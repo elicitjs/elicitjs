@@ -25,6 +25,9 @@ import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.js';
  */
 export const LEGEND_OPTIONS = ELEMENT_OPTIONS.legend;
 
+/** The options a channel's `legend` object can add to a composed legend after it is built. */
+const LIVE_OPTIONS = ['title', 'ticks', 'tickFormat', 'swatchSize', 'gap', 'labelWidth', 'rampLength', 'rampThickness', 'row', 'stroke', 'fill', 'fontSize', 'handleColor', 'handleSize', 'field'];
+
 /** Numeric view of a domain value (a Date sorts by its timestamp). */
 const numOf = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : v);
 
@@ -137,42 +140,36 @@ export function legend(options = {}) {
         anchor = 'right',
         // Default: vertical on the sides, horizontal top/bottom.
         orientation: orientationOpt,
-        // Swatch geometry; unset, the theme's `guide.legend` tokens (14 / 6).
-        swatchSize: swatchSizeOpt,
-        gap: gapOpt,
-        labelWidth: labelWidthOpt,
-        rampLength = 140,
-        rampThickness = 12,
-        ticks = 4,
-        tickFormat,
-        title,
-        // The row the picker writes: a number, an array, or
-        // `(data, { selection }) => index`. Unset: the selection, else a sole row.
-        row,
-        // Chrome; defaults to the theme's legend tokens.
-        stroke: strokeOpt,
-        fill: fillOpt,
-        fontSize: fontSizeOpt,
-        handleColor: handleColorOpt,
-        handleSize: handleSizeOpt,
-        // The column and table an edit writes. Unset: `scale.fields[0]` and the
-        // primary table.
-        field,
         table,
         id,
     } = options;
 
+    // core/legends.js sets what a channel's `legend` object adds on the element after this
+    // runs, so each pass reads the element's value first, then the factory option.
+    // Options, as `legend()` lists them:
+    //   title         the caption; `false` turns it off.
+    //   ticks, tickFormat   a ramp's tick count (or values) and label format.
+    //   swatchSize, gap, labelWidth, rampLength, rampThickness   geometry; unset, the theme's tokens.
+    //   row           the row the picker writes: a number, an array, or
+    //                 `(data, { selection }) => index`. Unset: the selection, else a sole row.
+    //   stroke, fill, fontSize, handleColor, handleSize   chrome; defaults to the theme's legend tokens.
+    //   field         the column an edit writes. Unset: `scale.fields[0]`.
+    /** @param {any} self the legend element */
+    const live = (self) => {
+        const o = { ticks: 4, rampLength: 140, rampThickness: 12, ...options };
+        for (const k of LIVE_OPTIONS) if (self && self[k] !== undefined) o[k] = self[k];
+        return o;
+    };
+
     const orientation = orientationOpt || (anchor === 'left' || anchor === 'right' ? 'vertical' : 'horizontal');
     const vertical = orientation === 'vertical';
     const edits = elementEdits(options, channel);
-    const editable = edits.length > 0;
-    // A domain edit (edit.scale.categories) adds a typable swatch, "×" and "+". Kept
-    // apart from `editable`: a picker needs a target row, a domain edit doesn't.
-    const domainEditable = edits.some((e) => /** @type {any} */ (e).target === 'domain');
+    /** The edits now on the element. @param {any} self @returns {any[]} */
+    const editsOf = (self) => (self && self.edits) || edits;
 
     // The scale for this (channel, field) encoding; the bare channel as fallback.
-    /** @param {import('../types').ScaleMap} scales */
-    const scaleOf = (scales) => /** @type {any} */ (scaleFor(scales, channel, field));
+    /** @param {import('../types').ScaleMap} scales @param {string | undefined} field */
+    const scaleOf = (scales, field) => /** @type {any} */ (scaleFor(scales, channel, field));
 
     // Filled by core/legends.js each render: `offset` from the plot edge to the
     // legend's near edge, `size` its extent across the side.
@@ -180,12 +177,12 @@ export function legend(options = {}) {
     const place = { offset: 0, size: 0, wrap: 0 };
 
     /** Swatch geometry and title weight: option > theme legend token > default.
-     *  @param {any} thm */
-    const geometryOf = (thm) => {
+     *  @param {any} thm @param {any} o the live options */
+    const geometryOf = (thm, o) => {
         const lt = thm.guide.legend || {};
         return {
-            swatchSize: swatchSizeOpt ?? lt.swatchSize ?? 14,
-            gap: gapOpt ?? lt.gap ?? 6,
+            swatchSize: o.swatchSize ?? lt.swatchSize ?? 14,
+            gap: o.gap ?? lt.gap ?? 6,
             swatchRadius: lt.swatchRadius ?? 0,
             titleWeight: lt.titleFontWeight ?? null,
         };
@@ -196,10 +193,12 @@ export function legend(options = {}) {
      * Shared by measure() and build().
      * @param {any} scale
      * @param {any} thm
+     * @param {any} o the live options
      * @returns {{ ramp: boolean, form: 'swatches'|'ramp'|'graduated'|'fan'|'weights', values: any[], format: (v: any) => string, labelW: number, fontSize: number }}
      */
-    const readScale = (scale, thm) => {
-        const fontSize = fontSizeOpt ?? (thm.guide.legend.fontSize || 11);
+    const readScale = (scale, thm, o) => {
+        const { ticks, tickFormat } = o;
+        const fontSize = o.fontSize ?? (thm.guide.legend.fontSize || 11);
         const form = legendForm(channel, scale);
         const ramp = form !== 'swatches';
         let values, format;
@@ -217,7 +216,7 @@ export function legend(options = {}) {
             values = scale.domain();
             format = tickFormat ? tickData(scale, { tickFormat }).format : (/** @type {any} */ v) => `${v}`;
         }
-        const labelW = labelWidthOpt != null ? labelWidthOpt : estimateLabelWidth(values, format, fontSize);
+        const labelW = o.labelWidth != null ? o.labelWidth : estimateLabelWidth(values, format, fontSize);
         return { ramp, form, values, format, labelW, fontSize };
     };
 
@@ -232,7 +231,7 @@ export function legend(options = {}) {
         layer: 'background',
         // `field` is read by resolveChannels ahead of `scale.fields[0]`.
         edits,
-        field,
+        field: options.field,
         table,
         _place: place,
 
@@ -244,12 +243,16 @@ export function legend(options = {}) {
          * @returns {{ width: number, height: number } | null}
          */
         measure(scales, dims) {
-            const scale = scaleOf(scales);
+            const o = live(this);
+            const scale = scaleOf(scales, o.field);
             if (!scale || typeof scale.domain !== 'function') return null;
             const thm = themeOf(scales);
-            const { swatchSize, gap, titleWeight } = geometryOf(thm);
-            const { form, values, labelW, fontSize } = readScale(scale, thm);
-            const titleText = legendTitle(title, field, scale);
+            const { swatchSize, gap, titleWeight } = geometryOf(thm, o);
+            const { form, values, labelW, fontSize } = readScale(scale, thm, o);
+            const { rampLength, rampThickness } = o;
+            // A domain edit (edit.scale.categories) adds a typable swatch, "×" and "+".
+            const domainEditable = editsOf(this).some((e) => /** @type {any} */ (e).target === 'domain');
+            const titleText = legendTitle(o.title, o.field, scale);
             const titlePad = titleText ? fontSize + 4 : 0;
             const titleW = titleText ? measureText(titleText, { fontSize: fontSize + 1, fontWeight: titleWeight ?? 600 }) + 2 : 0;
             /** @param {{ width: number, height: number }} box */
@@ -301,9 +304,15 @@ export function legend(options = {}) {
          * @returns {import('../types').FeatureNode[]}
          */
         build(data, scales, width, height) {
-            const scale = scaleOf(scales);
+            const o = live(this);
+            const { field, row, rampLength, rampThickness } = o;
+            const scale = scaleOf(scales, field);
             if (!scale || typeof scale.domain !== 'function') return [];
             const domain = scale.domain();
+            const edits = editsOf(this);
+            const editable = edits.length > 0;
+            // Kept apart from `editable`: a picker needs a target row, a domain edit doesn't.
+            const domainEditable = edits.some((e) => /** @type {any} */ (e).target === 'domain');
             // With no categories yet, a domain edit still draws the "＋" that adds the first.
             if (!domain.length && !(domainEditable && legendForm(channel, scale) === 'swatches')) return [];
 
@@ -318,18 +327,18 @@ export function legend(options = {}) {
             }
 
             const thm = themeOf(scales);
-            const { swatchSize, gap, swatchRadius, titleWeight } = geometryOf(thm);
-            const swatchStroke = strokeOpt ?? (thm.guide.legend.stroke || '#374151');
-            const labelFill = fillOpt ?? (thm.guide.legend.labelFill || '#374151');
+            const { swatchSize, gap, swatchRadius, titleWeight } = geometryOf(thm, o);
+            const swatchStroke = o.stroke ?? (thm.guide.legend.stroke || '#374151');
+            const labelFill = o.fill ?? (thm.guide.legend.labelFill || '#374151');
             const handleStyle = resolveHandles(scales, {
                 handles: true,
-                handleSize: handleSizeOpt,
-                handleColor: handleColorOpt ?? thm.axis.handle,
+                handleSize: o.handleSize,
+                handleColor: o.handleColor ?? thm.axis.handle,
             });
             const handleColor = handleStyle.fill;
             const handleSize = handleStyle.size;
             const handleStroke = handleStyle.stroke;
-            const { form, values, format, labelW, fontSize } = readScale(scale, thm);
+            const { form, values, format, labelW, fontSize } = readScale(scale, thm, o);
             // A side band is as wide as the legend; a top or bottom band as tall.
             const onSide = anchor === 'left' || anchor === 'right';
             const across = place.size || (this.measure(scales) || { width: 0, height: 0 })[onSide ? 'width' : 'height'];
@@ -344,7 +353,7 @@ export function legend(options = {}) {
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
             let contentTop = cy0;
-            const titleText = legendTitle(title, field, scale);
+            const titleText = legendTitle(o.title, field, scale);
             if (titleText) {
                 nodes.push({
                     type: 'text', x: cx0, y: cy0 + fontSize, text: titleText,

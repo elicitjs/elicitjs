@@ -60,3 +60,53 @@ describe('a colour ramp over dates', () => {
         expect(texts(c).filter((t) => t !== 'd')).toEqual(['2021', '2023']);
     });
 });
+
+describe('a composed legend takes what the channel gives it', () => {
+    const schema = {
+        g: { type: 'categorical', domain: ['a', 'b', 'c'] },
+        h: { type: 'categorical', domain: ['p', 'q'] },
+        v: { type: 'quantitative', domain: [0, 10] },
+    };
+    const data = [{ g: 'a', h: 'p', v: 3 }];
+    const bar = (channels) => plot.barY({ channels: { x: { field: 'g' }, y: { field: 'v' }, ...channels } });
+    const chips = (c) => [...c.dom().querySelectorAll('.bg-layer rect, rect')].map((n) => n.__data__).filter((n) => n && n.category !== undefined);
+
+    it('arms the edit given on the channel', async () => {
+        const c = mount({
+            schema, data,
+            marks: [bar({ fill: { field: 'g', legend: { edit: edit.legend.category() } } }), elements.legendColor({ anchor: 'bottom' })],
+        });
+        await tick();
+        expect(chips(c)).toHaveLength(3);
+        c.emit({ type: 'click', node: chips(c)[1] });
+        expect(c.getData()[0].g).toBe('b');
+    });
+
+    it('arms a legend-scoped edit on the channel', async () => {
+        const c = mount({
+            schema, data,
+            marks: [bar({ fill: { field: 'g', edit: edit.legend.category() } }), elements.legendColor()],
+        });
+        await tick();
+        expect(chips(c)).toHaveLength(3);
+    });
+
+    it('takes the title from the channel', async () => {
+        const c = mount({
+            schema, data,
+            marks: [bar({ fill: { field: 'g', legend: { title: 'Region' } } }), elements.legendColor()],
+        });
+        await tick();
+        expect(texts(c)).toContain('Region');
+    });
+
+    it('draws the field the channel names when the element names none', async () => {
+        const c = mount({
+            schema, data,
+            marks: [bar({ fill: { field: 'g' } }), plot.point({ channels: { x: { field: 'g' }, y: { field: 'v' }, fill: { field: 'h', legend: { title: 'H' } } } }), elements.legendColor({ field: 'h' })],
+        });
+        await tick();
+        expect(texts(c)).toContain('H');
+        expect(texts(c)).toContain('p');
+    });
+});
