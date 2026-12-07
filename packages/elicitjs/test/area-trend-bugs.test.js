@@ -92,3 +92,51 @@ describe('handles for a channel with an edit', () => {
         expect([...new Set(circles(c).map((n) => n.channel))]).toEqual(['intercept']);
     });
 });
+
+describe('a trend on log scales', () => {
+    // Inner plot 300x200; both axes log over [1, 100], so a decade is half the axis.
+    const logSchema = {
+        x: { type: 'quantitative', domain: [1, 100] }, y: { type: 'quantitative', domain: [1, 100] },
+        intercept: { type: 'quantitative' }, slope: { type: 'quantitative' },
+    };
+    const chart = (scale, edits = {}) => mount({
+        schema: logSchema,
+        data: [{ intercept: 5, slope: 0.5 }],
+        marks: [plot.trend({ channels: {
+            x: { field: 'x', scale }, y: { field: 'y', scale },
+            intercept: { field: 'intercept', edit: edit.trend.intercept() },
+            slope: { field: 'slope', edit: edit.trend.slope() },
+            ...edits,
+        } })],
+    });
+    const xAt = (px) => 10 ** (2 * px / 300);
+    const yAt = (py) => 10 ** (2 * (200 - py) / 200);
+
+    it('draws the data-space line as a curve through the scales', async () => {
+        const c = await chart('log');
+        const drawn = nodesOf(c, 'path').find((n) => n.points && n.points.length > 2 && !n.channel);
+        expect(drawn).toBeTruthy();
+        for (const [px, py] of drawn.points) {
+            expect(yAt(py)).toBeCloseTo(5 + 0.5 * xAt(px), 4);
+        }
+        // Not collinear in pixels: the middle bows away from the chord.
+        const pts = drawn.points;
+        const [a, m, b] = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]];
+        const chord = a[1] + (b[1] - a[1]) * (m[0] - a[0]) / (b[0] - a[0]);
+        expect(Math.abs(m[1] - chord)).toBeGreaterThan(2);
+    });
+
+    it('keeps the grips on the drawn line', async () => {
+        const c = await chart('log');
+        const grips = circles(c);
+        expect(grips.map((g) => g.channel).sort()).toEqual(['intercept', 'slope', 'slope']);
+        // A grip pulled in along the curve sits on a sample chord: well under a pixel off.
+        for (const g of grips) expect(yAt(g.cy)).toBeCloseTo(5 + 0.5 * xAt(g.cx), 1);
+    });
+
+    it('keeps the two-point line on linear scales', async () => {
+        const c = await chart(undefined);
+        expect(nodesOf(c, 'line').length).toBeGreaterThan(0);
+        expect(nodesOf(c, 'path').filter((n) => n.points && !n.channel)).toHaveLength(0);
+    });
+});

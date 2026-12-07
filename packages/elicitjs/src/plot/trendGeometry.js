@@ -171,12 +171,14 @@ export const valueAt = (p, x) => p.a + p.b * x;
 
 /**
  * Clip an infinite line through (x1,y1)-(x2,y2) to the plot rectangle [0,w]×[0,h].
- * Returns the clipped segment, or null if it misses the plot entirely.
+ * Returns the clipped segment, or null if it misses the plot entirely. With `bounded`
+ * the line stops at its two ends instead of running on to every plot edge.
  * @param {number} x1 @param {number} y1 @param {number} x2 @param {number} y2
  * @param {number} w @param {number} h
+ * @param {boolean} [bounded]
  * @returns {{ x1: number, y1: number, x2: number, y2: number } | null}
  */
-function clipLineToPlot(x1, y1, x2, y2, w, h) {
+function clipLineToPlot(x1, y1, x2, y2, w, h, bounded = false) {
     const dx = x2 - x1;
     const dy = y2 - y1;
     // Degenerate: a point. Keep it only if it sits inside the plot.
@@ -187,8 +189,8 @@ function clipLineToPlot(x1, y1, x2, y2, w, h) {
 
     // Liang–Barsky against [0,w] × [0,h], with t unbounded so the infinite line
     // reaches every plot edge.
-    let t0 = -Infinity;
-    let t1 = Infinity;
+    let t0 = bounded ? 0 : -Infinity;
+    let t1 = bounded ? 1 : Infinity;
     /** @param {number} p @param {number} q */
     const clip = (p, q) => {
         if (p === 0) return q >= 0;
@@ -283,6 +285,124 @@ export function lineSegment(params, scales, channels, width, height) {
         px(x1), py(valueAt(params, x1)),
         width, height
     );
+}
+
+/**
+ * Does this axis map data to pixels along a straight line? Read off the scale's own
+ * output at the domain ends and between them, so any scale that is affine passes.
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @param {string} name 'x' or 'y'
+ * @returns {boolean}
+ */
+function isAffine(scales, channels, name) {
+    const spec = channels[name];
+    const scale = /** @type {any} */ (scales[name]);
+    if ((spec && spec.scale === null) || !scale) return true;
+    const dom = scale.domainConfig;
+    if (!Array.isArray(dom) || dom.length < 2) return true;
+    const a = Number(dom[0]);
+    const b = Number(dom[dom.length - 1]);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return true;
+    const at = (/** @type {number} */ t) => Number(scale.encode(a + t * (b - a), NaN));
+    const p0 = at(0);
+    const p1 = at(1);
+    if (!Number.isFinite(p0) || !Number.isFinite(p1)) return true;
+    const tol = 1e-6 * Math.abs(p1 - p0) + 1e-9;
+    return [0.25, 0.5, 0.75].every((t) => Math.abs(at(t) - (p0 + t * (p1 - p0))) <= tol);
+}
+
+/** Samples along a curved trend line; enough that a log or pow bend reads as smooth. */
+const CURVE_SAMPLES = 96;
+
+/**
+ * The line y = a + b·x as a polyline in plot pixels, for a log, pow or other scale
+ * where the line bends. Sampled at even steps along x in pixels, so a log axis keeps
+ * its detail where the pixels are, then clipped to the plot. Null when it misses the plot.
+ * @param {{ a: number, b: number }} params
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @param {number} width
+ * @param {number} height
+ * @returns {[number, number][] | null}
+ */
+export function linePath(params, scales, channels, width, height) {
+    const { x0, x1 } = domainEndsOf(scales);
+    const xs = /** @type {any} */ (scales.x);
+    const raw = channels.x && channels.x.scale === null;
+    const px = (/** @type {number} */ x) => encodeValue(scales, channels, 'x', x, NaN);
+    const py = (/** @type {number} */ y) => encodeValue(scales, channels, 'y', y, NaN);
+    const p0 = Number(px(x0));
+    const p1 = Number(px(x1));
+    if (!Number.isFinite(p0) || !Number.isFinite(p1)) return null;
+
+    /** @type {[number, number][]} */
+    const samples = [];
+    for (let k = 0; k <= CURVE_SAMPLES; k++) {
+        const pixel = p0 + (p1 - p0) * (k / CURVE_SAMPLES);
+        const x = raw || !xs.invertible ? pixel : Number(xs.invertValue(pixel));
+        const y = Number(py(valueAt(params, x)));
+        samples.push([pixel, y]);
+    }
+
+    // The line is monotone in x, so what lies in the plot is one run; keep the longest.
+    /** @type {[number, number][][]} */
+    const runs = [];
+    /** @type {[number, number][] | null} */
+    let run = null;
+    for (let k = 1; k < samples.length; k++) {
+        const [ax, ay] = samples[k - 1];
+        const [bx, by] = samples[k];
+        const seg = Number.isFinite(ay) && Number.isFinite(by)
+            ? clipLineToPlot(ax, ay, bx, by, width, height, true) : null;
+        if (!seg) { run = null; continue; }
+        const from = /** @type {[number, number]} */ ([seg.x1, seg.y1]);
+        const last = run && run[run.length - 1];
+        if (!run || !last || last[0] !== from[0] || last[1] !== from[1]) {
+            run = [from];
+            runs.push(run);
+        }
+        run.push([seg.x2, seg.y2]);
+    }
+    if (!runs.length) return null;
+    return runs.reduce((best, r) => (r.length > best.length ? r : best));
+}
+
+/**
+ * Does the trend line bend on these scales, so it must be drawn as a curve?
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @returns {boolean}
+ */
+export function bends(scales, channels) {
+    return !isAffine(scales, channels, 'x') || !isAffine(scales, channels, 'y');
+}
+
+/**
+ * The two ends of a polyline, pulled in along it by `inset` px, as `segmentEnds`
+ * does for a segment. A polyline too short for it keeps its ends.
+ * @param {[number, number][] | null} points
+ * @param {number} [inset]
+ * @returns {{ x: number, y: number }[] | null}
+ */
+export function pathEnds(points, inset = 0) {
+    if (!points || points.length < 2) return null;
+    /** @param {[number, number][]} pts */
+    const walk = (pts) => {
+        let left = inset;
+        for (let k = 1; k < pts.length; k++) {
+            const len = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+            if (len >= left && len > 0) {
+                const t = left / len;
+                return { x: pts[k - 1][0] + t * (pts[k][0] - pts[k - 1][0]), y: pts[k - 1][1] + t * (pts[k][1] - pts[k - 1][1]) };
+            }
+            left -= len;
+        }
+        return { x: pts[0][0], y: pts[0][1] };
+    };
+    const total = points.reduce((sum, p, k) => (k ? sum + Math.hypot(p[0] - points[k - 1][0], p[1] - points[k - 1][1]) : 0), 0);
+    if (!(total > 4 * inset)) return [{ x: points[0][0], y: points[0][1] }, { x: points[points.length - 1][0], y: points[points.length - 1][1] }];
+    return [walk(points), walk([...points].reverse())];
 }
 
 /**
