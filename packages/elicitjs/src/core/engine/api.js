@@ -25,8 +25,7 @@ import { driverFor } from '../../edit/drivers/index.js';
  * @property {(name: string, i: number) => number} rowIndexOf
  * @property {(feature: any, node: any, index?: number | null) => import('../../types').ScaleMap | null} frameScalesFor
  * @property {(edit: import('../../types').Edit) => boolean} rowTargeted
- * @property {() => void} abortStroke  drop the gesture in flight, uncommitted
- * @property {() => void} endTxn  close this chart's undo transaction
+ * @property {() => void} abortGesture  abort the gesture in flight, uncommitted
  * @property {() => boolean} measure
  * @property {() => void} stopMotion  cancel a pending animation frame
  * @property {(event: any) => void} handleEvent
@@ -44,7 +43,7 @@ import { driverFor } from '../../edit/drivers/index.js';
  */
 export function createChartApi(chart, deps) {
     const {
-        dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortStroke, endTxn, measure, stopMotion, retire,
+        dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion, retire,
     } = deps;
     // `nodeOf` is the engine's; the rest is the public read surface.
     const { nodeOf, ...read } = view;
@@ -270,9 +269,7 @@ export function createChartApi(chart, deps) {
             // Abandon the open stroke: no release, so a drop commits nothing.
             cancel() {
                 if (!strokes.delete(name)) return;
-                abortStroke();
-                endTxn();
-                update();
+                abortGesture();
             },
             // Fires a value-less edit (cycle, remove, toggle) with its own gesture on
             // the datum's node, or with `gesture` if given.

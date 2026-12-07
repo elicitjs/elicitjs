@@ -367,8 +367,17 @@ function createChart(dataset, spec) {
         ownsLayout: () => port.ownsLayout(),
         handleKey, visibleAt, hoverLink, hoverWide, commitHover,
         followsPointer: () => followsPointer(),
+        abortGesture: () => abortGesture(),
         update: () => update(),
     });
+
+    // Abort the gesture in flight (a cancelled pointer, `control().cancel()`): its
+    // proposal is dropped and its release never runs, so nothing more is committed.
+    const abortGesture = () => {
+        abortStroke();
+        port.endTxn();
+        update();
+    };
 
     // Attach to the dataset. It redraws this chart after another chart's commit,
     // an undo, `set` or a selection change; an undo step also restores the chart's
@@ -425,7 +434,7 @@ function createChart(dataset, spec) {
         view, theme,
         dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, mode,
         container: /** @type {HTMLDivElement} */ (container),
-        stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortStroke, endTxn: () => port.endTxn(), measure, stopMotion,
+        stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion,
         handleEvent: (/** @type {any} */ event) => handleEvent(event),
         update: () => update(),
         retire: () => { alive = false; clearTimeout(first); },

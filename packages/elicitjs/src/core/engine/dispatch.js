@@ -45,6 +45,7 @@ import { elementEffectOf } from '../effects.js';
  *   handleKey: (node: any) => string,
  *   followsPointer: () => boolean,
  *   visibleAt: (nodes: any[], x: number, y: number) => any[],
+ *   abortGesture: () => void,
  *   update: () => void,
  * }} deps
  */
@@ -480,6 +481,14 @@ export function createDispatch(chart, deps) {
     const handleEvent = (event) => {
         let shouldRender = false;
 
+        // A cancelled pointer (pointercancel, touchcancel: the browser took the
+        // touch to scroll) aborts its stroke. No edit sees it as a release.
+        const raw = event.rawEvent && event.rawEvent.type;
+        if (event.type === 'dragend' && (raw === 'pointercancel' || raw === 'touchcancel')) {
+            if (!event.editName && !event.nudge) { inStroke = false; dead = false; }
+            deps.abortGesture();
+            return;
+        }
         // The pointer's own strokes; a control or keyboard step is a stroke of its own.
         if (!event.editName && !event.nudge) {
             if (event.type === 'dragstart') { inStroke = true; dead = false; }

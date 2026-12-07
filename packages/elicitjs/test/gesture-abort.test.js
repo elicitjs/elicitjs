@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// Aborting a gesture in flight. An undo, a redo or new data mid-stroke aborts it:
-// the rest of that stroke's events do nothing until the next press.
+// Aborting a gesture in flight. An undo, a redo or new data mid-stroke aborts it,
+// and a cancelled pointer (pointercancel) aborts it: the rest of that stroke's
+// events do nothing until the next press, and its release never commits.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 
@@ -102,5 +103,62 @@ describe('undo or redo mid-stroke', () => {
         el.emit({ type: 'drag', x: 140, y: 40 });
         el.emit({ type: 'dragend', x: 140, y: 40 });
         expect(el.getData()).toEqual([{ x: 50, y: 20 }]);
+    });
+});
+
+// Inner size 400 x 300, so a node's pixel is (x * 4, 300 - y * 3).
+const flowSpec = () => ({
+    width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false,
+    schema: {
+        structure: 'network',
+        tables: {
+            steps: {
+                role: 'nodes',
+                fields: {
+                    id: { type: 'categorical', key: true, open: true },
+                    x: { type: 'quantitative', domain: [0, 100] },
+                    y: { type: 'quantitative', domain: [0, 100] },
+                },
+            },
+            flows: { role: 'links', directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
+        },
+    },
+    data: {
+        steps: [{ id: 's1', x: 20, y: 80 }, { id: 's2', x: 75, y: 60 }],
+        flows: [{ source: 's1', target: 's2' }],
+    },
+    marks: [
+        plot.link({ edits: [edit.network.rewire()] }),
+        plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } }),
+    ],
+});
+
+describe('a cancelled pointer', () => {
+    it('a rewire released off every node removes the link; cancelled, it keeps it', async () => {
+        setWarnings(false);
+        for (const raw of ['pointerup', 'pointercancel', 'touchcancel']) {
+            const el = mount(Elicit(flowSpec()));
+            await tick();
+            const end = el.scene().find((v) => v.table === 'flows' && v.channel === 'target');
+            expect(end).toBeTruthy();
+            el.emit({ type: 'dragstart', node: end, x: 300, y: 120 });
+            el.emit({ type: 'drag', node: end, x: 390, y: 290 });
+            el.emit({ type: 'dragend', node: end, x: 390, y: 290, rawEvent: { type: raw } });
+            expect(el.getData().flows).toHaveLength(raw === 'pointerup' ? 0 : 1);
+            if (raw !== 'pointerup') expect(el.canUndo()).toBe(false);
+        }
+    });
+
+    it('drops the preview and leaves nothing latched for the next stroke', async () => {
+        setWarnings(false);
+        const el = mount(Elicit(flowSpec()));
+        await tick();
+        const end = el.scene().find((v) => v.table === 'flows' && v.channel === 'target');
+        el.emit({ type: 'dragstart', node: end, x: 300, y: 120 });
+        el.emit({ type: 'drag', node: end, x: 390, y: 290 });
+        el.emit({ type: 'dragend', node: end, x: 390, y: 290, rawEvent: { type: 'pointercancel' } });
+        // The drawn link ends where the committed row says, not at the pointer.
+        const drawn = el.scene().find((v) => v.table === 'flows' && v.channel === 'target');
+        expect(Math.hypot(drawn.center.x - 300, drawn.center.y - 120)).toBeLessThan(20);
     });
 });
