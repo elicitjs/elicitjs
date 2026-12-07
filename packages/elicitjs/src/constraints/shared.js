@@ -73,3 +73,25 @@ export function shifted(v, delta) {
     const n = Number(v);
     return Number.isFinite(n) ? n + delta : v;
 }
+
+/**
+ * The rows of a proposal that are not committed rows, for a rule judging a proposal
+ * with no active row (a draw, a series move, a plane rotate). `before` is the
+ * committed row this one replaced at its index; none for a new row.
+ * @param {any[]} data the proposed rows
+ * @param {any[] | undefined} oldData the committed rows
+ * @returns {{ i: number, row: any, before: any }[]}
+ */
+export function proposedRows(data, oldData) {
+    const old = new Set(oldData || []);
+    const kept = new Set(data);
+    const aligned = !!oldData && data.length >= oldData.length;
+    /** @type {{ i: number, row: any, before: any }[]} */
+    const out = [];
+    data.forEach((row, i) => {
+        if (!row || old.has(row)) return;
+        const prev = aligned && oldData && i < oldData.length ? oldData[i] : undefined;
+        out.push({ i, row, before: prev && !kept.has(prev) ? prev : undefined });
+    });
+    return out;
+}
