@@ -388,7 +388,9 @@ export function createChartApi(chart, deps) {
         // `stage`, `render` and `destroy` are this chart's; `change`, `select` and
         // `hover` are the dataset's, kept in `onDataset` so destroy() removes them.
         on(type, cb) {
-            if (gone('on')) return () => false;
+            // A destroyed chart fires nothing, so there is nothing to attach. No warning:
+            // a React effect may subscribe to a chart a sibling's cleanup just destroyed.
+            if (destroyed) return () => false;
             if (type !== 'stage' && type !== 'render' && type !== 'destroy') {
                 const off = dataset.on(type, cb);
                 onDataset.add(off);

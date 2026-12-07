@@ -3,7 +3,7 @@
 // the `change` / `select` / `hover` listeners added through chart.on(), and the
 // undo history's hold on it as the layout owner.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings, onWarning } from '../src/index.js';
 import { createHistory } from '../src/core/engine/history.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -41,6 +41,23 @@ describe('chart.destroy()', () => {
         ds.set('v', 4, { index: 0 });
         expect(n).toBe(0);
         c.destroy();
+    });
+
+    it('attaches nothing, without a warning, when chart.on() is called after destroy', async () => {
+        const ds = Elicit.dataset({ schema, data: [{ v: 1 }] });
+        const c = ds.chart({ marks: [mark()] });
+        await tick();
+        c.destroy();
+        const warned = [];
+        const offWarning = onWarning((w) => warned.push(w.code));
+        let n = 0;
+        const off = c.on('change', () => n++);
+        c.on('render', () => n++);
+        ds.set('v', 4, { index: 0 });
+        offWarning();
+        expect(n).toBe(0);
+        expect(off()).toBe(false);
+        expect(warned).toEqual([]);
     });
 });
 
