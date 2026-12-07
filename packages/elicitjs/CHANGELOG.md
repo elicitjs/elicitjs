@@ -2,6 +2,24 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Changed**
+- A chart whose mark names a field with no schema entry, on a table with no rows, warns `unknown-column` and draws empty. It used to throw when the chart was made, and when the last row was deleted.
+- An axis handle (`edit.axis.scale`) stops before its opposite end. It used to flip the axis when dragged past it.
+- `authoring.linearInvert(px, pxAt0, pxAt1, loVal, hiVal)` takes the channel's scale as a sixth argument, which decides the type of the value it returns.
+
+**Fixed**
+- `count({ max })` beside a `lock` dropped a locked row and duplicated another. A locked row is never dropped now; when locked rows fill the table, a new row is refused with a `write-refused` warning.
+- `ordering`, `follow`, `symmetric` and `maintainSum` hold for edits that rewrite the whole table: `line.draw`, `moveSeries`, a plane `rotate`, the trend and geo edits. A draw could push a value past the one it must stay under. Where the rule cannot tell which value to keep, the edit is refused.
+- An absolute `slide`, and `edit.legend.value`, wrote a broken string on a time or category scale. They write a date or one of the categories.
+- Rows made by `edit.line.newSeries`, `edit.line.draw` and `edit.stack.cut` get the table's key. They had `null`, so refs and selection by key missed them.
+- Deleting the last row of a field with no schema entry threw.
+- `edit.axis.scale` on a log axis moves in decades and never reaches zero. It used to write a domain that crossed zero, and every position became `NaN`.
+- `undo()`, `redo()`, `setData` or `set` during a drag ends the drag: the rest of it writes nothing, and redo is kept. The drag used to go on writing over the restored rows.
+- A gesture the browser cancels (a touch taken over by scrolling) no longer commits. A link being rewired was deleted.
+- `chart.destroy()` removes the `change`, `select` and `hover` listeners that `chart.on` put on a shared dataset. They kept firing and kept the chart in memory.
+
 ## 0.6.0-alpha.0
 
 **Added**
