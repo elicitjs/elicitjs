@@ -101,7 +101,7 @@ export function area(options = {}) {
 
             /** @type {Map<any, { d: any, i: number }[]>} */
             const groups = new Map();
-            // Each series' tag: its first raw value, as `line` tags its nodes.
+            // Each series' tag: its first raw value, or SINGLE with no series field, as `line` tags its nodes.
             /** @type {Map<any, any>} */
             const tags = new Map();
             // Skip rows with no domain value rather than break the band there.
@@ -113,7 +113,7 @@ export function area(options = {}) {
                 if (!bucket) {
                     bucket = [];
                     groups.set(key, bucket);
-                    tags.set(key, seriesField != null ? d[seriesField] : undefined);
+                    tags.set(key, seriesField != null ? d[seriesField] : SINGLE);
                 }
                 bucket.push({ d, i });
             });
