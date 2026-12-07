@@ -573,26 +573,36 @@ export function geoLine(options = {}) {
                         strokeWidth: 2,
                     }, group[0].i, currentData);
                     // A geographic line (great circles, antimeridian clipping) via
-                    // d3-geo; `points` stay for the pick layer and the canvas. Closed,
-                    // it is a ring wound so d3-geo fills the region and not the globe.
+                    // d3-geo. Closed, it is a ring wound so d3-geo fills the region
+                    // and not the globe.
                     const lonLat = pts.map((p) => /** @type {[number, number]} */ ([p.lon, p.lat]));
                     const geometry = closed ? ringPolygon(lonLat) : { type: 'LineString', coordinates: lonLat };
                     const pathD = projection.path(geometry);
-                    nodes.push({
-                        type: 'path',
-                        ...(pathD ? { d: pathD } : {}),
-                        points: pts.map((p) => /** @type {[number, number]} */ ([p.x, p.y])),
-                        ...style,
-                        // A closed trail fills: the author's fill, else a tint of its stroke.
-                        ...(closed
-                            ? { closed: true, polygon: true, ...(channels.fill ? {} : { fill: style.stroke, fillOpacity: 0.15 }) }
-                            : { fill: 'none' }),
-                        // Chrome: the handles take the presses, and a whole-line drag
-                        // finds the line from the pointer.
-                        pointerEvents: 'none',
-                        // Lets proximity tell which line this is.
-                        series: group[0].series,
-                    });
+                    if (!pathD) continue;
+                    // `points` is the drawn line, for the pick layer: a region's
+                    // outline, or one node per stretch where the line is cut.
+                    const { paths } = drawnPath(null, pathD);
+                    const pieces = closed
+                        ? [{ d: pathD, points: regionOutline(paths) }]
+                        : paths.length > 1
+                            ? paths.map((points) => ({ d: `M${points.map((p) => `${p[0]},${p[1]}`).join('L')}`, points }))
+                            : [{ d: pathD, points: paths[0] || [] }];
+                    for (const piece of pieces) {
+                        nodes.push({
+                            type: 'path',
+                            ...piece,
+                            ...style,
+                            // A closed trail fills: the author's fill, else a tint of its stroke.
+                            ...(closed
+                                ? { closed: true, polygon: true, ...(channels.fill ? {} : { fill: style.stroke, fillOpacity: 0.15 }) }
+                                : { fill: 'none' }),
+                            // Chrome: the handles take the presses, and a whole-line drag
+                            // finds the line from the pointer.
+                            pointerEvents: 'none',
+                            // Lets proximity tell which line this is.
+                            series: group[0].series,
+                        });
+                    }
                 }
 
                 if (handleStyle.grabbable) {
