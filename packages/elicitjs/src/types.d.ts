@@ -3962,7 +3962,7 @@ export interface LayoutSpec {
   arrange?: string;
   /** A `network` layout's algorithm (`core/graph/`): `'layered' | 'tree' | 'force'`. */
   algorithm?: string;
-  apply?: (ctx: LayoutContext) => Datum[] | void;
+  apply?: (ctx: LayoutContext) => void;
 }
 /** Which sibling groups of a hierarchy a layout works in: the roots, every
  *  container's contents, both, or the containers a predicate picks. On a flat table

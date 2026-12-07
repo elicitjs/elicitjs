@@ -5,6 +5,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Changed**
+- `layout.custom(fn)` returning an array of rows → `write(i, patch)` and `shift(i, dx, dy)`. A layout places rows and can no longer replace them: the array form could delete rows, drop columns and undo a lock. A function that returns an array gets a `write-refused` warning and the array is ignored.
 - A chart whose mark names a field with no schema entry, on a table with no rows, warns `unknown-column` and draws empty. It used to throw when the chart was made, and when the last row was deleted.
 - An axis handle (`edit.axis.scale`) stops before its opposite end. It used to flip the axis when dragged past it.
 - `authoring.linearInvert(px, pxAt0, pxAt1, loVal, hiVal)` takes the channel's scale as a sixth argument, which decides the type of the value it returns.

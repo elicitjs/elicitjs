@@ -123,9 +123,10 @@ export function makeLayout(spec) {
 /**
  * Author a spatial layout process (`layout.custom`). Runs after the built-in
  * passes against `{ rows, tables, tree, nodeBox, extentOf, scales, width, height,
- * locked, anchors, yields, preview, shift, shiftTree, write }`. With `where`, it
+ * locked, anchors, yields, preview, shift, shiftTree, write }`. It changes rows
+ * through `write` and `shift` only; what it returns is not read. With `where`, it
  * changes only the rows `where` picks.
- * @param {(ctx: import('../types').LayoutContext) => any} fn
+ * @param {(ctx: import('../types').LayoutContext) => void} fn
  * @param {{ table?: string, where?: (d: any, i: number, rows: any[]) => boolean }} [options]
  * @returns {import('../types').LayoutSpec}
  */

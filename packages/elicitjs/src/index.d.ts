@@ -452,7 +452,7 @@ export const layout: {
   /** Draw items together where they are, touching at `gap` px (`keep`: 'distance' | 'angle'). */
   pack(options?: PackLayoutOptions): LayoutSpec;
   /** Author your own spatial settling process against `LayoutContext`. */
-  custom(fn: (ctx: LayoutContext) => import('./types.js').Datum[] | void, options?: CustomLayoutOptions): LayoutSpec;
+  custom(fn: (ctx: LayoutContext) => void, options?: CustomLayoutOptions): LayoutSpec;
 };
 
 /**
