@@ -1,0 +1,443 @@
+# ElicitJS audit, 7 December 2026
+
+**Scope.** The library (`packages/elicitjs/src`, 208 files, 48,453 lines), its unit tests (83 files,
+1,656 tests), the two browser gates, `check-changed` and CI. The MCP package was looked at for
+test time only. `apps/docs` source was not reviewed.
+
+**Method.** Eleven reviewers read the code in parallel, each with one area: engine, data model,
+layout, edits and constraints, basic marks, network/geo/axis marks, the browser gates (Opus);
+renderers, ui/widgets/json, a cross-file sweep, the unit tests (Sonnet). Every file in `src` was
+read in full by one of them. I then re-ran or re-read the evidence behind the findings, and
+measured the gates myself.
+
+**How to read the "checked" column.**
+- **run**: I ran a reproduction and saw the wrong result.
+- **read**: I read the lines and agree.
+- **reported**: a reviewer found it by reading the code; I did not re-check it.
+
+Line numbers are for commit `ef0817a`.
+
+**Status, end of 7 December** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`, not pushed).
+
+| Done | What was built | Measured |
+|---|---|---|
+| T1 | `check:changed -- --full` builds the docs into `apps/docs/.next-gate` and serves them with `next start` (not the static export: no file server needed, same speed). Warnings stay on, and `check:warnings` provokes one to prove it. | full chain 21.5 min → 6.6 min |
+| T2 | `onDemandEntries` in `next.config.mjs`. Turbopack for the gates not tried further. | |
+| T3 | Cards carry `data-ready`, the shell `data-hydrated`; gesture helpers wait two frames. 315 of 346 pauses gone. Motion left on: outside the motion sections it costs about 1 s, so emulating reduced motion would only lose coverage. Routes are also visited on four pages at once (`--workers`). | `check:warnings` 75 s → 14 s; `verify:browser` 251 s → 100 s; **full chain 3 min**, 850 checks green |
+| C1, C2, U1 | `check:changed` on `main` compares with what is pushed, counts deleted files, and runs every unit test for a library change. | |
+| U10 | The stale comment in `verify-browser.mjs` (the one in `vitest.config.js` is still there). | |
+
+Open from section 2: T4 (now worth about 6 s), T5 to T8, U2 to U9, C3 to C6, and the docs-shell
+hydration error, which still shows on `next dev` runs only.
+
+**Bugs, section 3.1** (branch `fix/data-bugs`, on top of `chore/fast-gates`, not pushed). Each has
+its own commit and a new test file that failed before the fix.
+
+| Done | Commit | What it does now |
+|---|---|---|
+| B1 | `77fda12` | `count` never drops a locked row; when locked rows fill `max` the new row is refused with a `write-refused` warning. The lock no longer restores by index when an old row moved. |
+| B2 | `1db2311` | With no active row the four rules look at every changed row. Where a rule cannot tell which value to keep (several fields moved, a new row), `ordering` and `maintainSum` refuse; `follow` and `symmetric` leave the row alone. |
+| B3 | see `git log` | `layout.custom` changes rows through `write` and `shift` only. A returned array is ignored with a `write-refused` warning. Left for later: `write` takes any column, and the function gets the live row objects. |
+| B4 | `ed8e0b5` | `slide` and `edit.legend.value` write a Date or a category. Still linear on the domain, not through the pixel range. |
+| B5 | `35a56b4` | `undo`, `redo`, `setData` or `set` during a drag ends the drag; redo is kept. |
+| B6 | `47acaaa` | `newSeries`, `draw` and `stack.cut` fill the key (`withKey`, which `mintDatum` now uses too). |
+| B7 | `6e2f6bd` | An `open` categorical or ordinal domain is the declared list, then the other values in the rows, in order of first appearance. Read off the rows at each resolve, so a value leaves with its last row. |
+| B8 | `82278da` | No scale grows while marks encode. A value outside a closed colour domain is painted `theme.muted`. |
+| B9 | `2277ee0` | No throw; the `unknown-column` warning stands and the chart draws empty. This also applies to a spec that is wrong from the start. |
+| B10 | `d6a5a9a` | `pointercancel` and `touchcancel` abort the gesture. A move that already wrote on each step keeps what it wrote (no rollback). |
+| B11 | `1f6f17e` | The handle works through the scale and cannot cross its anchor, on any axis. |
+| B12 | `e7c089c`, `ffd918d` and the one after B8 | ISO strings in a temporal domain are read as Dates. `null` at an end of a continuous domain means no limit, in JS and JSON; the other end still clamps, and the axis reaches the furthest row on the open side. |
+| B13 | `51acc27`, `c30610a` | `destroy()` removes `chart.on` listeners from the dataset; snapshots forget the chart. `chart.on` after destroy attaches nothing. |
+
+All thirteen are done.
+
+Found on the way, not fixed: a slide on a temporal field cannot start from its value in relative
+mode or from the keyboard; `papercuts.test.js` reads `spy.mock.calls` after `mockRestore()`, so its
+"no warning" checks may pass on nothing; with an active row `ordering` still guesses bottom-up
+when it cannot tell which field moved; `stackOrder` (`plot/stack.js`) orders an open stack field by the schema list only, so two
+undeclared values can stack in a different order in different groups; `refDomain` (`schema.js`) and
+`withRowValues` (`resolve.js`) repeat one rule and could be merged; on an axis with an open end a
+drag cannot go past the furthest row, as on a field with no domain.
+
+---
+
+## 1. Summary
+
+**Tests.** The full chain takes 21.5 minutes on this machine, and 98% of that is the two browser
+gates. The unit tests are not the problem (16 s). The gates are slow because they drive a Next
+**dev** server:
+
+1. The dev server compiles each page on demand (about 3.5 s) and keeps only a few, so the 79
+   routes are compiled again on nearly every visit.
+2. About 4 minutes are fixed sleeps (400 ms after every navigation, a sleep after every drag).
+3. Everything runs in series on one browser page.
+
+I ran the same two scripts, unchanged, against the static export. The export builds in 27 s and
+both gates then finish in 5.5 minutes. **That is 21 minutes down to 6 with no test rewritten**
+(section 2.2). The same run was green; both dev-server runs ended red on the known docs-shell
+hydration error, which says nothing about the library.
+
+**Library.** The design rules in `AGENTS.md` are mostly held: no `console.*` outside `dev.js`, no
+`eval`, no TODO or commented-out code, one import cycle, one `@ts-ignore`. The problems are
+narrower than "the code is messy":
+
+- **13 bugs in how data, undo and listeners are kept** (section 3.1). Most can lose or corrupt
+  elicited data, and most are edge cases of constraints, locks and undo meeting each other.
+- **27 drawing or interaction bugs** (section 3.2).
+- **The render path does the same work two or three times per frame** (section 4). Scales are
+  resolved twice, layouts re-settle when nothing moved, and the SVG renderer re-binds about ten
+  listeners on every mark on every frame.
+- **About 1,800 lines can be removed by sharing code** (section 5), roughly 4% of `src`. The
+  code is not bloated; the bigger issue is a few very large closures.
+
+---
+
+## 2. Tests
+
+### 2.1 What I measured
+
+10-core Mac. The fast steps were timed on an idle machine; the browser gates while the
+reviewers were reading files, so they may be a little slower than on an idle machine.
+
+| Step | Time |
+|---|---|
+| `typecheck` | 3.0 s |
+| `check:exports` | 1.2 s |
+| `npm test` (83 files, 1,656 tests) | 16.2 s |
+| `build:lib` + `check:bundle` | 1.6 s |
+| `check:warnings` | **499 s** (8.3 min) |
+| `verify:browser` | **766 s** (12.8 min), ended red on a docs hydration error |
+| **Full chain** | **21.5 min** |
+| `test:mcp` (not in the chain) | 23.7 s |
+
+Inside the browser gates:
+
+| Fact | Number |
+|---|---|
+| Navigations in a full chain | about 363 (158 in `check:warnings`, 205 in `verify:browser`) |
+| Time the dev server spent answering page requests | 58% of wall time (1,067 s of 1,838 s over three passes) |
+| Compiles per route over those three passes | 5 to 6 (458 "Compiled" lines for 80 routes): about one per visit |
+| `check:warnings` a second time on the same server | 573 s. No faster than the first, so nothing stays warm |
+| The route sweep at the start of `verify:browser` | 267 s of its 766 s |
+| Fixed sleeps (estimate from the code) | about 3 min in `verify:browser`, 1 min in `check:warnings` |
+| Checks in `verify:browser` | 760 in 73 sections, plus the sweep |
+
+### 2.2 Three experiments
+
+Same scripts, same checks, different server. Run in a scratch worktree (Turbopack in the main
+tree, because it rejects a symlinked `node_modules`).
+
+| Server | `check:warnings` | `verify:browser` | Both |
+|---|---|---|---|
+| Today: `next dev` (webpack) | 499 s | 766 s, red (hydration) | **21.1 min** |
+| `next dev` keeping its compiled pages (one config line) | 425 s | 457 s, red (hydration) | 14.7 min |
+| Static export: 27 s build, then a plain file server | 75 s | 254 s, green, 850 of 850 | **5.9 min** with the build |
+| `next dev --turbopack`, the 40 `/marks` routes only | 94 s (webpack: about 250 s for the same visits) | not run | |
+
+Time per navigation: 3.4 s today, 1.2 to 1.5 s with pages kept, 0.9 to 1.4 s under Turbopack,
+0.47 s on the export. Of that 0.47 s, 0.40 s is the fixed sleep in the script.
+
+Three things the export run does not prove:
+
+- **Warnings were off.** `core/dev.js:54` disables them when `NODE_ENV === 'production'`, so
+  the 75 s `check:warnings` pass checked only that 411 examples build from their JSON form.
+  The one `verify:browser` check that listens for warnings (line 6574) had nothing to hear.
+  The docs must call `setWarnings(true)` behind a build flag before this replaces the dev run.
+  The time will be the same.
+- **One green run is not proof the hydration error is gone.** It appeared in both dev runs
+  and not in the one export run.
+- **A production build drops React StrictMode's double mount,** which is what exercises
+  `destroy()` on every example in dev.
+
+### 2.3 Plan for the browser gates
+
+In order of payoff per hour of work. T1 to T4 need no test rewritten. Times after T1 are estimates.
+
+| # | Change | Effort | Result |
+|---|---|---|---|
+| T1 | **Run the full gates against the static export.** A `gate` build of the docs with its own `distDir` (so it never touches your dev server's `.next`) and `setWarnings(true)` behind an env flag; a 20-line static file server; both scripts with `--base`. Open routes with a trailing slash. | half a day | **21 min → 6 min** (measured, less the warnings caveat) |
+| T2 | **Make the dev server usable for `--only` runs.** `onDemandEntries: { maxInactiveAge: 1 h, pagesBufferLength: 500 }` in `apps/docs/next.config.mjs` (measured: 21 → 15 min for a full run, and a revisit drops from 3.4 s to 1.3 s). Then try `next dev --turbopack` for the gates: the config already has a `turbopack` block, and the 40 `/marks` routes passed `check:warnings` under it at 2.6 times the speed. | 1 h | everyday `check:changed` runs about twice as fast |
+| T3 | **Wait for a signal, not a clock.** On the export, sleeps are most of what is left. `ExampleLive` sets a `data-ready` attribute when a card's chart is mounted; `open()` and `check:warnings` wait for that and lose the 400 ms. Emulate `prefers-reduced-motion` by default (motion duration is then 0, `core/motion.js:54`), so a helper can wait two animation frames after a gesture; the five motion sections opt out. Drop the 6 to 8 ms sleep per drag step: `pointermove` is handled synchronously. | 1 day | about 6 min → 3 min; also removes the silent pass described below |
+| T4 | **One route pass.** `check:warnings` and the sweep in `verify:browser` both visit all 79 routes. Collect everything in one visit (`.live-error`, page errors, failed requests, `[elicit]` warnings, the JSON card status) and drop the sweep from `verify:browser`. Attach a page error to the section that was running, not to one check at the end of the run. | 3 h | saves 79 navigations; a red check names its section |
+| T5 | **Run sections in parallel.** Each section takes its own `page`; no section reads another's variables (the reviewer checked all 73). Move to Playwright Test: cut the 7,123-line file by line range into about ten spec files by area, and keep `check()` as a wrapper over `expect.soft` so the 760 call sites stay as they are. You get workers, retries, traces, `--grep` and `--last-failed`. | 1 to 2 days, mechanical | about 3 min → under 1 min on 4 to 8 workers |
+| T6 | **Point `check:changed` at spec files.** With one spec file per area, a change under `src/edit` runs the edit specs, and the route guessing in `libRoutes()` goes away. Fix its holes at the same time (section 2.6). | 3 h | a sound everyday run |
+| T7 | **Put a browser job in CI.** CI runs no browser check today. Same export, same suite, 2 to 4 shards, one retry. | half a day | a browser gate that runs without you |
+| T8 | **Shrink the browser suite.** About two thirds of the 760 checks only assert "gesture → data" and need no real browser; 26 sections have a vitest file that already asserts the same thing. Delete those, move the rest into jsdom as each area is touched, and keep one browser check per gesture family. | ongoing | a browser suite of about 250 checks |
+
+The silent pass T3 removes: `visit()` and `check:warnings` read the page 400 ms after `load`
+without knowing the examples have run. On a slow route they can pass having checked nothing.
+In JSON mode each card first builds from JavaScript and then from JSON, so a selector wait can
+read the wrong chart.
+
+The hydration error (a Radix `useId` mismatch on the "Colour theme" button, a different route
+each run) should also be fixed in the docs shell: render that dropdown on the client only.
+
+Not recommended now: a separate fixture page that mounts specs without the docs shell, and
+Vitest browser mode. Both mean rewriting checks by hand, and the export already removes the cost
+of the docs shell.
+
+### 2.4 Target
+
+| Tier | When | What | Time |
+|---|---|---|---|
+| 1 | on save | `vitest` watch | seconds |
+| 2 | before a commit | `check:changed`: typecheck, exports, all unit tests, the browser specs for the changed area on your running dev server | under 1 min |
+| 3 | before a push, and in CI | everything, on the static export | 6 min after T1, about 1 min after T5 |
+
+### 2.5 Unit tests
+
+The suite is fast, but it is harder to work in than it should be.
+
+| # | Finding | Checked |
+|---|---|---|
+| U1 | **`vitest related` selects nothing.** 74 of 83 test files import `src/index.js`, which imports everything. `vitest related src/plot/bar.js` ran 77 of 83 files. `check:changed` should just run `npm test`. | reported (reviewer ran it); import count: run |
+| U2 | **Twelve grab-bag files hold 5,049 lines** (`audit-*`, `audit-pass-*`, `papercuts`, `draws-wrong`, `dead-edits`), split by review round, not by feature. There is no test file for bar, line, area, arc, trend, face, text, guides, legend, axes or constraints: that coverage is inside the grab-bags. The `handles` rule is tested in four files. | reported |
+| U3 | **No shared helpers.** `tick` is defined in 56 files, a byte-identical `mount` in 11, warning capture in about 22. 48 of the 66 files that append to `document.body` never clean up. A `test/helpers.js` plus a global `afterEach` removes about 450 lines. | tick count: run; rest reported |
+| U4 | **68 of 83 files start their own jsdom.** Environment setup is 38% of the run. With `isolate: false` the jsdom files ran in half the time (9.7 s → 4.9 s on half the suite). It is not safe yet: `fade.test.js` fails when another file ran before it in the same worker. U3's cleanup comes first. | reported |
+| U5 | **`spec-schema.test.js` "is current" takes 3.2 s** because it regenerates the whole schema through the TypeScript compiler. It is the longest file, so it sets the wall time. Make it a hash of its inputs, or a `check:generated` script that runs only when `src` or the generator changed. `warnings.test.js` has the same kind of test (0.7 s). | timing: run |
+| U6 | **Real sleeps, about 3.5 s in total.** `frame()` (40 ms) and `linger()` (420 ms) in `ui-fixtures.js`, `zoom.test.js:49` (400 ms), five waits in `audit-pass-render.test.js`. Other files already use fake timers. | reported |
+| U7 | **Tests that cannot fail.** `edit-types.test.js:16` and `json-compile.test.js:35,45` wrap the body in `try { … } catch { return; }`. Five tests assert that a warning text is absent, so they pass if the message is reworded. | reported |
+| U8 | **`spec-schema.test.js:33` reads `packages/mcp/assets/docs-index.json`**, a built file of another package (it is modified in your working tree right now). This breaks the "no cross-package path" rule and makes a library test depend on when the MCP was last built. | reported |
+| U9 | **`test:mcp` takes 24 s.** `card.test.js` (20 s) launches Chromium for 15 pages; `docs.test.js` (16 s) runs 420 examples one at a time in one jsdom. Split the card test into its own script and shard the examples. | reported |
+| U10 | Stale comments: `vitest.config.js` says one file mounts a chart (68 do); `verify-browser.mjs:7` says "there is no unit-test suite". | read |
+
+With U3, U4 and U5 the unit suite should run in about 8 s.
+
+### 2.6 `check:changed`
+
+The idea is right and the script is close. Its gaps:
+
+| # | Finding | Checked |
+|---|---|---|
+| C1 | **On `main` it only sees uncommitted files.** The merge-base of `main` with `main` is `HEAD`. You commit on `main` often, and after a commit the plan is empty. On `main`, compare with `@{upstream}`. | read |
+| C2 | **Deleted files are dropped** (`fs.existsSync` filter), so deleting a source file or a docs page runs nothing. | read |
+| C3 | **`package.json`, the lockfile, `vite`/`tsconfig` and `spec.schema.json` run nothing.** A Next or Playwright upgrade is unchecked. | reported |
+| C4 | **Mappings that run too little.** `edit/*` → `/editing` only (misses network, hierarchy, legend edits); `ui/*` → `/ui` only; `layout/*` → `/layout` only; `json/*` → `/json` only, though a compile change can break any example; `plot/bar.js` → `/marks/bar` only. A change to `ExampleLive.tsx` runs only the sweep, though every section depends on it. | reported |
+| C5 | **Mappings that run everything.** Any `plot/` file whose name is not a route (`dotStack.js`, `linkRouter.js`, `nodeBox.js`, `stack.js`, …), all of `renderers/`, `core/graph/*`. | reported |
+| C6 | `verify-touch.mjs` is run by nothing: not the chain, not `check:changed`, not CI. `verify:browser -- --json` likewise. | read |
+
+T6 replaces C4 and C5 with a table from `src` directory to spec file.
+
+---
+
+## 3. Bugs
+
+### 3.1 Data, undo and listeners
+
+Fix these first. Each needs a unit test with the fix.
+
+| # | Bug | Where | Checked |
+|---|---|---|---|
+| B1 | **`count({ max })` with a `lock` duplicates the locked row and loses two others.** `count` drops the oldest rows without asking whether they are locked; the lock then restores by index. Old `[free, locked]`, a create adds `new` → `[locked, locked]`. | `constraints/count.js:47` | run |
+| B2 | **`ordering`, `follow`, `symmetric` and `maintainSum` accept a whole-table proposal that breaks them.** They only look at the active row. `line.draw`, `moveSeries`, a plane `rotate` and the trend and geo edits send no active row, so a draw can push `mean` past `hi`. | `constraints/ordering.js:71`, `follow.js:29`, `symmetric.js:28`, `maintainSum.js:80,111` | run |
+| B3 | **`layout.custom` can delete rows and columns.** A returned array replaces the table unchecked: `rows.filter(...)` loses rows, `rows.map(r => ({ x: r.x + 1 }))` loses every other column. | `core/fit.js:966` | run |
+| B4 | **An absolute `slide` on a time or band scale writes a string.** `lo + t * (hi - lo)` on Dates gives `"Wed Jan 01 2020 …17128799999.99"`; on a band it gives `"aNaN"`. The same arithmetic is in `edit/legend.js:80`. | `edit/shared.js:500` | run |
+| B5 | **`undo()` during a drag is lost and wipes redo.** Undo clears the preview but not the stroke, so the next `drag` event writes onto the restored rows. | `core/engine/history.js:81`, `core/elicit.js:382` | run |
+| B6 | **`line.newSeries`, `line.draw` (domain mode) and `stack.cut` create rows with `id: null`** on a table with a key field. Only `mintDatum` fills the key. Refs and selection by key then break. | `edit/line.js:106,235`, `edit/stack.js:225` | run (`newSeries`) |
+| B7 | **A value outside an `open` domain has no position.** The scale domain is the declared list only, so a seed row or `ds.set` with a new category draws nothing on a band axis. The colour scale shows it, by accident (B8). | `core/resolve.js:339` | run |
+| B8 | **Encoding changes an ordinal scale.** d3's implicit domain appends an unseen value during the mark pass, so a legend built afterwards lists categories no schema declares, and colours depend on row order. | `core/scales.js:248` | run |
+| B9 | **The chart throws when the last row of an undeclared field is deleted.** With rows it warns and infers; with none, `resolveScales` throws mid-session. | `core/resolve.js:293` | run |
+| B10 | **A cancelled gesture commits.** `pointercancel` is sent to drivers as a normal `dragend`. For `network.rewire`, an end that lands on no node removes the link, so a touch scroll taking over a drag can delete a link. | `renderers/pointer.js:251`, `edit/network.js:334` | reported |
+| B11 | **`edit.axis.scale` on a log axis.** Dragging the max handle of `[1, 1000]` to the middle gives `[1, 1999]`; past the anchor gives `[-4994, 1]` and every position becomes NaN. | `edit/axis.js:72` | run |
+| B12 | **A temporal domain written as ISO strings is drawn but never enforced.** `Number('2020-01-01')` is NaN, so `ds.set` is not clamped and seed rows are not checked. A JSON spec always has this form: `compile` revives dates in `data` but not in `schema.domain`, and the recorder writes `Infinity` as `null`. | `core/schema.js:1020,1074`, `json/record.js:157`, `json/compile.js:341` | run |
+| B13 | **`chart.destroy()` leaves `chart.on('change' \| 'select' \| 'hover')` listeners on a shared dataset.** They keep firing and keep the chart in memory. Undo snapshots also hold a destroyed chart as layout owner. | `core/engine/api.js:390`, `core/engine/history.js:60` | run (listener) |
+
+### 3.2 Wrong drawing or interaction
+
+| # | Bug | Where | Checked |
+|---|---|---|---|
+| B14 | A wheel zoom splits into one undo step per tick when the pointer moves between ticks: a `hover` event closes the transaction. | `core/engine/dispatch.js:670` | run |
+| B15 | A plain area (no series) cannot be found by `edit.line.moveSeries`, `anchor` or `draw`: its nodes carry `series: undefined`, where `line` uses `'__single__'`. No warning. | `plot/area.js:111` | run |
+| B16 | Two links A→B and B→A on an undirected table draw on top of each other. | `plot/link.js:221` | run |
+| B17 | A composed `legend()` ignores `title`, `edit` and `field` given on the channel: the factory reads them from its closure. The edit is registered but the legend is inert. | `core/legends.js:102,170`, `plot/legend.js:133` | run |
+| B18 | A legend with an empty domain and `edit.scale.categories()` cannot add its first category: `build` returns before drawing "＋". | `plot/legend.js:304` | run |
+| B19 | A colour ramp over dates labels its ticks in milliseconds. | `plot/legend.js:206` | run |
+| B20 | `dodge` with more than 80 rows leaves overlaps without a warning, and moves the rows again on every settle (81 rows: 52 overlapping pairs, 24 px drift). | `core/fit.js:62,688` | run |
+| B21 | The force layout does not converge above about 100 nodes: re-running it on its own output moves nodes 91 px (N=100) to 429 px (N=300). It also takes 1 s at N=300. | `core/graph/stress.js:139`, `core/graph/index.js:62` | reported (reviewer ran it) |
+| B22 | A stacked bar whose value channel is `{ fn }` or `{ datum }` draws zero-height segments. | `plot/bar.js:155` | run |
+| B23 | `ruleY({ channels: { y: { fn } } })` draws nothing. | `plot/rule.js:32` | run |
+| B24 | Handles nobody can grab: area's `y1` dot when only `y2` has an edit; trend's intercept grip with only a slope edit. | `plot/area.js:207`, `plot/trend.js:122` | run |
+| B25 | Distance to a rect ignores y unless the mark sets `bandAxis`, so a `nearest` pick can take a square 300 px away. | `edit/pick.js:32` | run |
+| B26 | Two unnamed `node()`, `sticker()` or `composite` marks in one chart share feature ids, so picking and hover for one resolve to the other. | `plot/node.js:45`, `plot/composite.js:359` | run |
+| B27 | Box-mode composite parts get `i = 0` and `data = [d]` in a `{ fn }` channel, and lose `this` and `ctx`. | `plot/composite.js:330` | run |
+| B28 | A field-bound `width` or `height` channel gets a `[0, 1]` px range, so rects are 1 px wide unless the author adds `scale: null`. | `core/encoding.js:517` | reported |
+| B29 | A waffle value below the domain minimum fills cells as if it were above it. | `plot/waffle.js:216` | run |
+| B30 | `trend` draws a straight pixel line on log and pow scales. | `plot/trendGeometry.js:260` | reported |
+| B31 | Guides are not clipped by `spec.clip` or a zoomed view, in either renderer. | `renderers/shared.js:122` | reported |
+| B32 | `geoRect`: a box across the antimeridian becomes a box around the globe; the hit rect is the corners' bounding box, not the drawn shape (32 px off under Mercator). `geoLine` row mode picks a different shape than it draws. | `plot/geo.js:791,802,578` | run (hit rect) |
+| B33 | Text, needle, arc, trend, dotStack and waffle hard-code their default colours. On the `dark` theme, text (`#111`) and needles (`#1e293b`) are close to the background (`#0f172a`). Most geo marks do the same. | `plot/text.js:62`, `plot/needle.js:126`, `plot/geo.js` | read |
+| B34 | A chart smaller than its margins gets a negative inner size and reversed scales, with no warning. | `core/engine/render.js:180` | reported |
+| B35 | `tileCover` has no limit: `minZoom: 8` on a world view makes 87,552 image nodes, every frame. | `core/tiles.js:79` | reported |
+| B36 | Long tick labels with no axis title are not given room. | `plot/axis.js:362` | read |
+| B37 | Canvas and SVG differ: miter limit (10 vs 4, so text halos spike on canvas), `dominant-baseline: middle`, `pointer-events` default per node type. `strokeLinejoin` is emitted by a widget design and dropped by both. | `renderers/canvas/draw.js:124`, `d3-renderer/index.js:1465,1602` | read (miter); rest reported |
+| B38 | Canvas: a pending pointer frame throws after `destroy()`; a remount leaves the old canvas, its listeners and its `ResizeObserver`; a device-pixel-ratio change is not noticed; the image cache never evicts. | `renderers/pointer.js:197`, `canvas/index.js:98,145`, `canvas/draw.js:23` | reported |
+| B39 | `ui`: overlay positions are wrong inside a CSS-transformed ancestor; hover-only grips cannot be reached by keyboard or touch; a throwing part breaks the render. | `ui/place.js:69`, `ui/parts/handles.js:51`, `ui/attach.js:69` | reported |
+| B40 | An unknown name in a context `expr` returns `undefined` silently: `{ expr: "meen" }` draws nothing and says nothing. | `json/expr.js:323` | reported |
+
+### 3.3 Silent degradation (the rule says warn)
+
+Reported, not re-checked: an invalid `mode`, `axis` or `strategy` on `slide`, `move`, `axis.scale`,
+`count`, `unique`, `maintainSum` falls back without a warning (only `view.zoom` and `ordering`
+validate); `ds.set` on a locked row returns `false` silently (`core/dataset.js:361`); a second
+mark's conflicting `scale` on one axis is ignored (`core/resolve.js:199`); `layout` options with
+bad values (`layout/index.js:150`, `core/arrange.js:73`); widgets with a wrong `domain` shape
+or an unknown `extends` design; the orthogonal router skips its repair above about 125 nodes
+(`plot/linkRouter.js`); nested `ui` option keys are never validated.
+
+---
+
+## 4. Performance
+
+There is no benchmark in the repo, so nothing below is measured in a browser. Start with P0.
+
+| # | Finding | Where | Checked |
+|---|---|---|---|
+| P0 | **Add a benchmark first.** A node script that mounts five charts in jsdom (200-point line, 500-point scatter, 100-node network, a map, a shared dataset with three charts) and times `update()` over 100 drag events. Without it none of the items below can be shown to help. | new | n/a |
+| P1 | **The SVG renderer re-binds listeners on every mark on every frame.** Each redraw calls `.on()` five times and `.call(drag)` (five more) per element, with new closures, and d3 removes and re-adds each listener. Inert marks get the same. Bind once on enter, and only for marks that can be grabbed, hovered or focused. | `renderers/d3-renderer/index.js:1467` and four more blocks | read |
+| P2 | **Scales are resolved two or three times per render.** `hasAxisTitles` is true for every chart with an axis, because every axis defines `measureTitle`, so the layout pass resolves all scales and the resolve pass does it again; magnify adds a third. Each resolve copies every row value of every channel into an array. | `core/elicit.js:146`, `core/engine/render.js:227`, `core/resolve.js:227` | read |
+| P3 | **`settleLayout` runs on every render** for every layout table, including motion frames and hover. It is a fixed point, so it does nothing most of the time; a force layout makes that expensive. | `core/engine/render.js:280`, `core/engine/nodes.js:571` | reported |
+| P4 | **`guides.tip` and `crosshair` rebuild the whole chart on every pointermove** to move a tooltip. | `core/engine/dispatch.js:484` | reported |
+| P5 | **About 15 spec guards run per feature on every render.** They deduplicate their message, but still do the checking. | `core/engine/render.js:447,486` | reported |
+| P6 | **Orthogonal link routing allocates per link.** Each link that crosses a box allocates the search grid again (about 6 MB at 100 nodes) and re-classifies it: about 6 ms per link, on every update. | `plot/linkRouter.js:653` | reported (reviewer timed it) |
+| P7 | **Maps refit the projection up to five times per update** (13.6 ms each on a 50k-vertex domain) and re-project the whole basemap every frame. | `core/projection.js:232,380`, `plot/geo.js:187,404` | reported |
+| P8 | **Edits are copied on every lookup.** `collectEdits` makes a new object for each channel edit each time, about ten times per feature per render; four places then test "same edit" in four ways, one of which can never match. | `edit/route.js:31`, `core/engine/dispatch.js:148,626` | run |
+| P9 | **A sweep commits once per crossed row per pointermove**, each with a full constraint pass. | `edit/drivers/sweep.js:140` | reported |
+| P10 | **Shared datasets:** every commit re-renders every other chart synchronously and deep-clones the dataset when a `change` listener exists; selection is followed twice per commit. | `core/dataset.js:123`, `core/engine/compute.js:342,390` | reported |
+| P11 | **Quadratic lookups:** `refDomain` (`core/schema.js:703`), neighbour lighting (`core/neighbours.js:41`), `outlineFor` by `find` (`core/effects.js:400`), `chart.scene()` with `spec.context` (`core/engine/view.js:108`), tree depth by ancestors (`core/hierarchy.js:118`). | as listed | reported |
+| P12 | **Forced layout reads each frame:** `getBoundingClientRect` in the SVG render (`d3-renderer/index.js:166`), `getComputedStyle` in canvas (`canvas/index.js:73`), `clientWidth` in reflow mode (`core/engine/render.js:1020`). | as listed | reported |
+| P13 | **Per-row work that belongs outside the loop:** composite box mode rebuilds the frame scales per part per row (a face is 6 parts); `track` re-parses its path per row; `waffle` recomputes chart constants per row; line and area resolve the full style again per handle; `sticker` measures each label twice. | `plot/composite.js:325`, `track.js:55`, `waffle.js:161`, `line.js:145`, `sticker.js:132` | reported |
+| P14 | **`ui` parts query the scene once or twice per pointermove**, and a menu-only part still pays for move tracking. | `ui/parts/actions.js:57`, `ui/parts/handles.js:361` | reported |
+| P15 | **Layouts:** `dodge` packing is O(n⁴) in the worst case and runs on every drag tick in preview; `layout.pack` is O(n³); the force layout holds three dense N×N arrays. | `core/fit.js:737`, `core/arrange.js:301`, `core/graph/stress.js:21` | reported |
+| P16 | Canvas paints invisible hit nodes (fat transparent strokes). Each image load triggers a full repaint. | `renderers/canvas/draw.js:124,23` | reported |
+| P17 | `inferDomainFromValues` uses `Math.min(...values)` and overflows the stack at 300k values. | `core/encoding.js:410` | run |
+
+P1, P2, P3 and P5 apply to every chart on every frame and are the ones to do first.
+
+---
+
+## 5. Duplication and simplification
+
+Line counts are the reviewers' estimates.
+
+| # | What | Saves | Checked |
+|---|---|---|---|
+| S1 | **Eight unknown-option warners** (`plot/mark.js:935,1010`, `guides/shared.js:69`, `core/looks.js:39`, `layout/define.js:37`, `constraints/define.js:57`, `widgets/shared.js:20`, `ui/guard.js:10`). They have drifted: two skip the `warningsEnabled()` check, three ignore the "did you mean" table, the wording differs. One helper. | 100 | read (six of the eight) |
+| S2 | **The SVG renderer's draw blocks.** Background, guides and effects are the same join per shape type (260 lines); the five mark blocks share a scaffold (250 lines). A table of `[type, class, geometry]` and one helper. Also split the 1,956-line file: text editor, gestures and `<defs>` code move out. | 270 | reported |
+| S3 | **Per-layer default paint** is written out in the SVG renderer, the canvas renderer and `looks/rough.js`. One table. Canvas's four paint functions become one `drawNode`. | 160 | reported |
+| S4 | **Widgets.** All 13 repeat the same destructure, option warning and spec skeleton; `allocation`, `histogram` and `thermometer` are one widget three times. `defineWidget()` and one bar widget. | 190 | reported |
+| S5 | **Driver lifecycle.** Two shapes repeat across 11 drivers ("ring on hover" and "lock at dragstart, run, clear"). One helper fixes B10 in one place. `move` and `slide` drivers are the same code. | 200 | reported |
+| S6 | **`brushSpan` is `brushRect` with one axis.** Removes `classifyZone` and one driver. | 120 | reported |
+| S7 | **Five proximity searches** (`nearestMark`, `nearestNode`, `nearestMarkOnAxis`, `rectAt`, axisDrag's own) with different rules about locked, ghost and guide nodes: `rectAt` grabs locked rects. One `nearestTarget` with options. | 80 | reported |
+| S8 | **X/Y variant factories.** Ten `fooX` / `fooY` pairs of about 14 lines each. One `oriented(factory)`. The keywords stay. | 120 | reported |
+| S9 | **Two overlap-removal routines** (`fit.js` `space()` and `graph/shared.js` `removeOverlaps`) and two `pack` fallbacks. One, with a spatial grid, also fixes B20 and P15. | 130 | reported |
+| S10 | **Constraint helpers:** `clamp` and `snap` walk cells the same way; `monotonic` and `spacing` share a sweep; five "warn and accept" branches. | 80 | reported |
+| S11 | **`json/compile.js` and `json/record.js` walk the grammar twice**, one per direction. One walker table. | 80 | reported |
+| S12 | **Point-like marks** (point, ellipse, shape, image, track, composite) each encode `cx, cy, size, angle` twice, in `build` and in `nodeBox`, with different defaults; the two disagree on rows with missing values. One `placeRow()`. Line and area share one series-grouping helper (fixes B15). Handle setup is copied seven times. | 110 | reported |
+| S13 | **Small helpers with several copies:** Date-to-number (`numOf` ×4, one drifted, plus 6 inline); `seriesKeyOf` ×2; `drawsRows` ×3 plus 4 inline; `isBand` / `isBandScale`; `clamp` (53 inline sites, 3 local helpers that differ when `lo > hi`); degrees to radians (23 sites, though `degToRad` exists); `[Math.min(...d), Math.max(...d)]` (about 25 sites, where `d3.extent` is used elsewhere); the row key `table\0index` built 9 ways; `raf` fallback ×3; `keyFieldOf` ×2, one throws and one does not. | 100 | seriesKeyOf, drawsRows: run; rest reported |
+| S14 | **One reset for an interrupted gesture.** `applyStage`, `abortStroke`, `dropStroke` and undo each clear a different subset of the latches. One `resetInteraction()` fixes B5 and removes a class of stale-state bugs. | 25 | reported |
+| S15 | **One table of channel facts.** Colour, opacity, symbol, dash, legendable, length and frame families are seven separate lists across `encoding.js`, `legends.js` and `magnify.js`. | 50 | reported |
+| S16 | **Scripts:** `check-exports.mjs` and `gen-spec-schema.mjs` each parse `index.d.ts` their own way. | 50 | reported |
+
+Structure, without a line count:
+
+- **Very large closures.** `createRender` is 908 lines and takes about 60 named dependencies;
+  `settleLayout` is one 618-line function; `createDispatch` 648; `createNodes` 610; `link()` 480.
+  These are where the per-frame duplication in section 4 hides. Splitting `render.js` into its
+  passes (layout, resolve, build, state, guides) as separate functions over one context object is
+  the single most useful refactor, and P2, P3 and P5 are easier after it.
+- **`core` is not a base layer.** 49 imports go from `core/` up into `plot`, `edit`, `guides`,
+  `constraints` and `renderers` (`core/lock.js` imports `plot/mark.js` for `seriesKeyOf`,
+  `core/fit.js` imports `plot/linkRouter.js`, `core/engine/view.js` imports `renderers/shared.js`).
+  `ARCHITECTURE.md` states no rule about this. Either state one and move the shared helpers
+  down, or accept it; today it is accidental.
+- **One import cycle:** `guides/index.js` ↔ `widgets/theme.js`. Import `custom` from
+  `guides/custom.js` directly.
+- **611 `@type {any}` casts**, 141 of them in the SVG renderer. The typecheck passes, but it
+  checks little there.
+
+---
+
+## 6. Inconsistencies that need your decision
+
+These change the public surface, so each needs a `CHANGELOG.md` line.
+
+| # | Question |
+|---|---|
+| D1 | `ticks: [array]` is a second spelling of `tickValues` on axis, grid and axisRadial; legend takes only the array form. One name? |
+| D2 | Widgets name their list of choices `options`, `categories`, `bins` and `items`. `lineCone.x` is a label; `region.domain.x` is a range. Eight widgets default `question` to a sentence, five to `''`. |
+| D3 | `cornerRadius` is an option on bar, a channel on rect, absent on area. Default `size` is 5 (point), 5 unclamped (ellipse), 6 (shape, track), 16 (image), 7 (dotStack). `node` takes `dx` as a channel and `dy` as an option. |
+| D4 | A reversed declared domain (`[10, 0]`) inverts the axis for one field and is silently flipped back when two fields share the axis (`core/encoding.js:426`). Which is the rule? |
+| D5 | Zooming writes the zoomed window as the schema domain, and `ds.set` then clamps to the window, not to the declared domain (`edit/view.js:221`). Intended? |
+| D6 | `maintainSum` counts context rows; `count` excludes them. |
+| D7 | Element nodes use `index: 0`, and a constant rule uses `index: -1`, where the rule is "a node's `index` is a row index". Allow a node with no index? |
+| D8 | 53 of 125 `authoring.*` exports are used nowhere outside `src`, and seven are used nowhere at all. `authoring/index.d.ts` is 1,591 lines. Document them or drop them? |
+| D9 | `theme.muted` and `theme.font.titleSize` are set by presets and read by nothing. |
+| D10 | Guides: `rule`, `region`, `image` and `remaining` resolve options per frame; `crosshair`, `tip` and `proximity` read them once, though the header says every option may be a function. Label size falls back to 10, 11 or `font.size + 1` depending on the guide. |
+| D11 | `fold.js:131` selects link marks by `type === 'link'`, against "capabilities are declared". `monotonic`'s `along` defaults to the literal column `'x'`, against "never default to a column name". `core/encoding.js:281,406,467` branch on a requested scale type string. |
+
+---
+
+## 7. Dead code
+
+All confirmed by search across `src`, `test`, `scripts`, `apps/docs` and `packages/mcp`.
+
+- **Used nowhere:** `ARRANGEMENTS` (`core/arrange.js:13`), `clearMeasureCache`
+  (`core/measure.js:211`), `MAX_MERCATOR_LAT` (`core/tiles.js:15`), `invertPoint`
+  (`core/projection.js:288`), `AXIS_CHROME` (`plot/mark.js:999`), the `warn` import in
+  `core/scales.js:16`.
+- **Public but used nowhere:** `isWebMercator`, `DEFAULT_PICK_THRESHOLD`,
+  `STANDARD_STYLE_CHANNELS`, `degToRad`, `paramChannels`.
+- **About 40 names exported but used only in their own file** (the sweep lists them:
+  `magnifyOf`, `invertOnScale`, `deepMerge`, `LEGEND_OPTIONS`, `IMAGE_FITS`, …).
+- **State and fields nothing reads:** `ui.selection` (`core/elicit.js:167`), `chart.contextRows`,
+  the dataset's `tables` setter; node fields `sweepAxis`, bar's `orientation`, arc's `midAngle`;
+  `STYLE_FIELDS.base` (null in all eight rows); `LinkShapeOptions.sourceSide` / `targetSide`;
+  the axis `grid` property.
+- **Unreachable:** the `move` driver's `hoverout` branch; `autoEditGuides`' `seen` set (its key
+  includes a unique index); the `case 'image'` in canvas `paintMark`.
+- **Wrappers that do nothing:** `normalizeChannels` (`core/encoding.js:558`), `flattenFeatures`
+  (`core/axes.js:28`, its callers pass flat lists), `scopedOptions` (`layout/index.js:59`),
+  `makeConstraint` (one caller).
+
+The sweep's scripts can be re-run; they are in the scratch directory named at the end.
+
+---
+
+## 8. Order of work
+
+The day counts are my estimates.
+
+1. **Tests, quick wins (2 days): T1, T2, T3, T4, C1, C2, U1.** Everything after this is
+   cheaper to verify. Target: a full local run in about 3 minutes, green on an untouched tree.
+2. **Data-loss bugs (2 to 3 days): B1 to B13,** each with a unit test. S14 comes with B5, and
+   S5's cancel handling with B10.
+3. **A benchmark, then the per-frame costs (3 to 4 days): P0, then P1, P2, P3, P5, P8.**
+   Split `render.js` into its passes as part of P2.
+4. **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,
+   a CI job, an 8 s unit suite. Target: everything in about a minute.
+5. **Drawing bugs (about a week, can be spread out): B14 to B40,** by area. Take the matching
+   simplification with each area: S12 with the mark bugs, S9 with B20, S7 with B25.
+6. **Consolidation (about a week): S1 to S16** not already done, and the dead code in section 7.
+   Do S1, S13 and section 7 first: they are mechanical and low risk.
+7. **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
+   renames.
+8. **Ongoing: U2 and T8.** Move tests to per-feature files and browser checks into unit tests
+   as each area is touched.
+
+Items 2 and 3 change behaviour inside the engine, so by your own rule each should be its own branch.
+
+---
+
+## 9. Not covered
+
+- `apps/docs` and `packages/mcp` source (tests were timed only).
+- Line coverage: `@vitest/coverage-v8` is not installed, so "untested" claims are by name
+  search only. Install it and run one coverage pass before T8.
+- No library code was timed in a real browser; only the gates were. Section 4 is from
+  reading the code, with node timings where noted.
+- Accessibility and the `.d.ts` types were not reviewed on their own.
+- Findings marked "reported" are one reviewer's reading. Everything I re-ran reproduced, so I
+  expect most to hold, but confirm each before fixing it.
+
+Reviewer scratch files, including every reproduction script and the sweep's analysis scripts:
+`/private/tmp/claude-501/-Users-akarduni-Desktop-work-elicitJS-elicitjs/63444003-f149-47b4-90d3-5faaf62b0e9d/scratchpad/agents/`. That directory is temporary; copy what you want to keep.
