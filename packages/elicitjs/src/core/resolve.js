@@ -6,9 +6,10 @@
 //   measure (data type):  channel `type` > schema `type` > inference from values
 //   scale (how to draw):  spec.scales[ch] > channel `scale` > scaleTypeFor(...)
 //   domain:               the union of the schema domains of every field on the
-//                         axis (an error bar's mean/lo/hi), else inferred from values
+//                         axis (an error bar's mean/lo/hi), else inferred from values;
+//                         an open discrete domain adds the values its rows hold
 
-import { createScale, createPairedScale, adoptScale, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf, SCALE_TYPES } from "./scales.js";
+import { createScale, createPairedScale, adoptScale, holdDomain, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf, SCALE_TYPES } from "./scales.js";
 import {
   normalizeChannels,
   inferMeasureType,
@@ -21,12 +22,64 @@ import {
   pairOf,
   offsetParentOf,
   frameSpecOf,
+  isDiscreteMeasure,
+  outsideDomainOutput,
 } from "./encoding.js";
 import { createViewProjection } from "./projection.js";
 
 // Scales re-resolve every render; `warn` dedups once per key.
 import { warn as warnOnce } from "./dev.js";
 import { refDomain, fieldsOf, isRefType } from "./schema.js";
+
+/**
+ * An open discrete domain is a starting set: the declared list, then every other
+ * value the field's table holds, in order of first appearance. Read off the rows at
+ * each resolve, so every write path and every chart on the dataset agree, and a
+ * value leaves the domain with its last row. Any other field comes back as is.
+ * @param {import('../types').FieldSchema} declared
+ * @param {string} field
+ * @param {any[]} rows the field's whole table
+ * @returns {import('../types').FieldSchema}
+ */
+function withRowValues(declared, field, rows) {
+  if (!declared.open || !Array.isArray(declared.domain) || !isDiscreteMeasure(declared.type)) return declared;
+  const domain = [...declared.domain];
+  const seen = new Set(domain);
+  for (const row of rows) {
+    const v = row ? row[field] : undefined;
+    if (v == null || seen.has(v)) continue;
+    seen.add(v);
+    domain.push(v);
+  }
+  return domain.length === declared.domain.length ? declared : { ...declared, domain };
+}
+
+/**
+ * A continuous domain with an open end (`null` in the schema, stored as an
+ * infinity) has no pixel for that end, so the scale spans the rows on that side,
+ * as a field with no domain does. With no row beyond the closed end it spans one
+ * unit (a day on a time scale). A closed domain comes back as is.
+ * @param {any[]} domain
+ * @param {import('../types').ScaleType} type
+ * @param {boolean} temporal the field holds dates
+ * @param {any[]} values the values on the axis
+ * @returns {any[]}
+ */
+function closeOpenEnds(domain, type, temporal, values) {
+  if (domain.length !== 2) return domain;
+  const [a, b] = domain.map((d) => (d instanceof Date ? d.getTime() : Number(d)));
+  if (Number.isNaN(a) || Number.isNaN(b) || (Number.isFinite(a) && Number.isFinite(b))) return domain;
+  const [vlo, vhi] = inferDomainFromValues(type, values).map(Number);
+  let lo = Number.isFinite(Math.min(a, b)) ? Math.min(a, b) : vlo;
+  let hi = Number.isFinite(Math.max(a, b)) ? Math.max(a, b) : vhi;
+  const unit = temporal ? 864e5 : 1;
+  if (!(hi > lo)) {
+    if (Number.isFinite(Math.min(a, b))) hi = lo + unit;
+    else lo = hi - unit;
+  }
+  const out = a <= b ? [lo, hi] : [hi, lo];
+  return temporal ? out.map((n) => new Date(n)) : out;
+}
 
 /**
  * Bring the three forms a `scale` option can take to one shape.
@@ -222,7 +275,7 @@ export function resolveScales(features, tables, spec, dims) {
             domain: refDomain(schemaSpec, declared, tables),
             open: true,
           });
-        } else if (declared) a.schemas.push(declared);
+        } else if (declared) a.schemas.push(withRowValues(declared, chSpec.field, rowsOf(feature)));
         else if (!a.undeclared.includes(chSpec.field)) a.undeclared.push(chSpec.field);
         for (const d of rowsOf(feature)) a.values.push(d[chSpec.field]);
       } else if (chSpec.datum !== undefined) {
@@ -290,13 +343,8 @@ export function resolveScales(features, tables, spec, dims) {
       }
       continue;
     }
-    if (!entries.length && !hasData) {
-      throw new Error(
-        `[elicit] cannot resolve a scale for channel "${channel}": field(s) ` +
-          `${a.fields.map((f) => `"${f}"`).join(", ")} have no schema entry and there is no data ` +
-          `to infer from. Declare them in the Elicit spec's schema.`,
-      );
-    }
+    // No schema entry and no rows (the last one was deleted): the unknown-column
+    // warning above stands, and the scale is built empty, as it is with rows.
 
     const opt = {
       ...normalizeScaleOption(a.scaleOpt),
@@ -336,9 +384,10 @@ export function resolveScales(features, tables, spec, dims) {
     /** @type {any[][]} */
     const declaredDomains = [];
     for (const e of entries) if (e.domain) declaredDomains.push(e.domain);
-    const domain =
-      unionDomains(measure, declaredDomains) ||
-      inferDomainFromValues(type, a.values);
+    const unioned = unionDomains(measure, declaredDomains);
+    const domain = unioned && !isDiscreteMeasure(measure)
+      ? closeOpenEnds(unioned, type, measure === "temporal", a.values)
+      : unioned || inferDomainFromValues(type, a.values);
 
     // A log scale has no place for zero, and none for a domain that crosses it.
     if (type === "log" && !opt.instance) {
@@ -400,6 +449,8 @@ export function resolveScales(features, tables, spec, dims) {
         }, range);
 
     if (scale) {
+      // Encoding must not change the domain (a legend reads it after the marks).
+      holdDomain(scale, outsideDomainOutput(channel, spec.theme));
       // The schema fields that fed this scale, first-seen; an editable axis writes
       // a domain edit back to them. `fieldRefs` is the same list qualified by table.
       scale.fields = a.fields;

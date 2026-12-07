@@ -1,5 +1,5 @@
 // @ts-check
-import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, domainProblem } from './schema.js';
+import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, domainProblem, readDomain } from './schema.js';
 import { nestingOf, enforceTree } from './hierarchy.js';
 import { warn } from './dev.js';
 import { createTables } from './engine/tables.js';
@@ -187,6 +187,7 @@ export function createDataset(spec, makeChart) {
                 if (i >= 0 && charts.length === 1) relink(null);
                 // The rows keep its layout; no chart re-settles them until a commit.
                 if (layout.owner === hook) layout.owner = null;
+                history.forget(hook);
             },
             notifyChange: () => {
                 // A commit settles in the committing chart's pixels (compute.js).
@@ -275,7 +276,7 @@ export function createDataset(spec, makeChart) {
             return false;
         }
         const seed = seedSchemaSpec.tables[table] && seedSchemaSpec.tables[table].fields[field];
-        const next = domain == null ? (seed && seed.domain) : domain;
+        const next = domain == null ? (seed && seed.domain) : readDomain(domain, t.fields[field].type);
         // Declared with no domain: null takes a written one away again (a map's window).
         if (domain == null && !Array.isArray(next) && t.fields[field].domain !== undefined) {
             history.endTxn();

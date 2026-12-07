@@ -367,8 +367,17 @@ function createChart(dataset, spec) {
         ownsLayout: () => port.ownsLayout(),
         handleKey, visibleAt, hoverLink, hoverWide, commitHover,
         followsPointer: () => followsPointer(),
+        abortGesture: () => abortGesture(),
         update: () => update(),
     });
+
+    // Abort the gesture in flight (a cancelled pointer, `control().cancel()`): its
+    // proposal is dropped and its release never runs, so nothing more is committed.
+    const abortGesture = () => {
+        abortStroke();
+        port.endTxn();
+        update();
+    };
 
     // Attach to the dataset. It redraws this chart after another chart's commit,
     // an undo, `set` or a selection change; an undo step also restores the chart's
@@ -381,22 +390,25 @@ function createChart(dataset, spec) {
         snapshot: () => ({ width: chart.curW, height: chart.curH }),
         restore: (size) => {
             if (size && (size.width !== chart.curW || size.height !== chart.curH)) applyResize(size);
-            ui.preview = null;
+            // An undo or redo replaces the rows: a stroke in flight is aborted.
+            abortStroke(true);
         },
         drop: (what) => {
             ui.preview = null;
             if (what === 'preview') return;
             // Another chart's commit or new data: the row indices these hold may be stale.
             ui.hover = null;
-            abortStroke();
+            // New data replaces the rows: a stroke in flight is aborted.
+            abortStroke(what === 'reseed');
             if (what === 'reseed') chart.snapNext = true;
         },
     });
     // Drop the gesture in flight: its proposal, its grab and every driver's latches.
-    const abortStroke = () => {
+    // `kill`: the rest of its pointer events also do nothing (engine/dispatch.js).
+    const abortStroke = (kill = false) => {
         ui.preview = null;
         ui.grab = null;
-        dropStroke();
+        dropStroke(kill);
         chart.stroking = false;
         chart.strokeTable = null;
         chart.strokeNodes = null;
@@ -422,7 +434,7 @@ function createChart(dataset, spec) {
         view, theme,
         dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, mode,
         container: /** @type {HTMLDivElement} */ (container),
-        stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortStroke, endTxn: () => port.endTxn(), measure, stopMotion,
+        stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion,
         handleEvent: (/** @type {any} */ event) => handleEvent(event),
         update: () => update(),
         retire: () => { alive = false; clearTimeout(first); },

@@ -82,12 +82,11 @@ export function lockConstraint(isLocked) {
     return defineConstraint(({ data, oldData }) => {
         if (!oldData || !oldData.length) return undefined;
 
-        // Indices no longer line up when rows were removed, or when a longer
-        // proposal spliced a row in (an old row sits at a new index). Restoring by
-        // index would overwrite a free row, so judge by survival instead.
-        const aligned = data.length === oldData.length
-            || (data.length > oldData.length
-                && oldData.every((row, i) => data[i] === row || data.indexOf(row) < 0));
+        // Indices no longer line up when rows were removed, or when an old row sits
+        // at a new index (a splice, or a count that dropped a row and appended one).
+        // Restoring by index would overwrite a free row, so judge by survival instead.
+        const aligned = data.length >= oldData.length
+            && oldData.every((row, i) => data[i] === row || data.indexOf(row) < 0);
         if (!aligned) return survives(data, oldData, isLocked);
 
         // Indices line up (in-place edit, append, upsert): restore each locked row

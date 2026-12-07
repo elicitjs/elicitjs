@@ -45,6 +45,7 @@ import { elementEffectOf } from '../effects.js';
  *   handleKey: (node: any) => string,
  *   followsPointer: () => boolean,
  *   visibleAt: (nodes: any[], x: number, y: number) => any[],
+ *   abortGesture: () => void,
  *   update: () => void,
  * }} deps
  */
@@ -466,12 +467,39 @@ export function createDispatch(chart, deps) {
         };
     };
 
+    // A pointer stroke is open from its dragstart to its dragend. One aborted
+    // mid-stroke (undo, redo, new data) is `dead`: its remaining events do nothing
+    // until the next press. 'tail' also swallows the click that follows its release.
+    let inStroke = false;
+    /** @type {false | true | 'tail'} */
+    let dead = false;
+
     // Route one renderer event.
     /**
      * @param {any} event
      */
     const handleEvent = (event) => {
         let shouldRender = false;
+
+        // A cancelled pointer (pointercancel, touchcancel: the browser took the
+        // touch to scroll) aborts its stroke. No edit sees it as a release.
+        const raw = event.rawEvent && event.rawEvent.type;
+        if (event.type === 'dragend' && (raw === 'pointercancel' || raw === 'touchcancel')) {
+            if (!event.editName && !event.nudge) { inStroke = false; dead = false; }
+            deps.abortGesture();
+            return;
+        }
+        // The pointer's own strokes; a control or keyboard step is a stroke of its own.
+        if (!event.editName && !event.nudge) {
+            if (event.type === 'dragstart') { inStroke = true; dead = false; }
+            else if (dead && ['drag', 'dragend', 'click', 'dblclick'].includes(event.type)) {
+                if (event.type === 'dragend') {
+                    dead = 'tail';
+                    setTimeout(() => { if (dead === 'tail') dead = false; }, 0);
+                }
+                return;
+            } else if (event.type === 'dragend') inStroke = false;
+        }
 
         // Pointer position, for guides that follow it. State only, never dispatched.
         if (event.type === 'pointermove' || event.type === 'pointerleave') {
@@ -681,7 +709,9 @@ export function createDispatch(chart, deps) {
 
     // Another chart committed, so the rows this chart's gesture holds may have
     // moved: drop the stroke's latches and null every driver's session keys.
-    const dropStroke = () => {
+    // `kill` (the rows were replaced wholesale) also makes the open stroke dead.
+    const dropStroke = (kill = false) => {
+        if (kill && inStroke) { inStroke = false; dead = true; strokeDirect = {}; }
         planeGrab = null;
         directStroke = false;
         strokeLive = {};

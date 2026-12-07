@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         name: "muted",
         type: "string",
         default: "#9ca3af",
-        desc: <>Secondary ink — a de-emphasised mark, a supporting label.</>,
+        desc: <>Secondary ink — a de-emphasised mark, a supporting label. It also paints a value outside a closed colour domain.</>,
       },
       {
         name: "handle / handleStroke",

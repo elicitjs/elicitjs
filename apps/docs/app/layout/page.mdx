@@ -176,6 +176,6 @@ layout: [
 - `tree` is the hierarchy's containment: `parentOf(i)`, `childrenOf(i)`.
 - `locked(row, i)` tells a locked row. `anchors` is the set of rows that hold their place, and `yields` the set the gesture moved. `preview` is `true` while a drag is still going.
 
-`shift` and `write` leave a locked row as it is, and a row outside `where`. `fn` can also return a new array of rows.
+`shift` and `write` leave a locked row as it is, and a row outside `where`. They are the only way `fn` changes a row. A layout places rows, so it cannot add or remove one, and what `fn` returns is not read. If it returns an array, the array is ignored with a `write-refused` warning.
 
 </Section>

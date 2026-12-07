@@ -155,14 +155,14 @@ export const api: ApiEntry[] = [
     options: [
       {
         name: "fn",
-        type: "(ctx) => rows | void",
+        type: "(ctx) => void",
         default: "required",
         desc: (
           <>
             Reads a row&rsquo;s drawn box with <code className="inline">ctx.nodeBox(i)</code> and
             moves it with <code className="inline">ctx.shift(i, dx, dy)</code>, in plot pixels, or
-            sets its fields with <code className="inline">ctx.write(i, patch)</code>. It can also
-            return a new array of rows.
+            sets its fields with <code className="inline">ctx.write(i, patch)</code>. What it
+            returns is not read.
           </>
         ),
       },

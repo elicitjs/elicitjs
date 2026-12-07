@@ -202,7 +202,7 @@ const FIXTURES = {
         layout: [
             layout.hierarchy.contain({ fit: true }),
             layout.pack({ keep: 'angle', gap: 4 }),
-            layout.custom(({ rows }) => rows),
+            layout.custom(({ rows }) => { rows.forEach(() => {}); }),
         ],
     }),
     'a widget with chart keys beside it': ({ widgets }) => ({

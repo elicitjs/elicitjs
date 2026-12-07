@@ -138,6 +138,12 @@ export function createHistory(state, deps) {
         endTxn();
     };
 
+    // A chart detached: no snapshot may restore it as the layout owner (or keep it alive).
+    /** @param {any} hook */
+    const forget = (hook) => {
+        for (const snap of [...past, ...future]) if (snap.owner === hook) snap.owner = null;
+    };
+
     // Undo / redo one gesture. Both return whether they moved and fire `change`.
     const canUndo = () => past.length > 0;
     const canRedo = () => future.length > 0;
@@ -162,5 +168,5 @@ export function createHistory(state, deps) {
         return true;
     };
 
-    return { endTxn, recordHistory, gestureTxn, transaction, reset, canUndo, canRedo, undo, redo };
+    return { endTxn, recordHistory, gestureTxn, transaction, reset, forget, canUndo, canRedo, undo, redo };
 }

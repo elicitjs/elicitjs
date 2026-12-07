@@ -963,12 +963,15 @@ export function settleLayout({
                 res = undefined;
             }
             running = null;
-            if (Array.isArray(res) && res !== work) {
-                const before = work;
-                work = res.map((row, i) => {
-                    if (locked && locked(rows[i], i)) return rows[i];
-                    return gate && !gate(i) ? before[i] : row;
-                });
+            // A layout places rows; it never replaces them. What `write` and
+            // `shift` did stands, and a returned array is refused.
+            if (Array.isArray(res)) {
+                warn(
+                    'write-refused', `layout:custom:array:${table}`,
+                    `layout.custom(): the layout function returned an array of rows for "${table}", which is ignored. ` +
+                    'A layout cannot add, remove or replace rows.',
+                    { hint: 'Change a row with write(i, patch) or shift(i, dx, dy), and return nothing.' }
+                );
             }
             gate = null;
         }

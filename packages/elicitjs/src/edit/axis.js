@@ -6,6 +6,7 @@
 
 import { makeEdit, numOf, acceptPick } from './shared.js';
 import { DEFAULT_MARGINS } from '../core/scene.js';
+import { rescaled } from '../core/scales.js';
 
 /**
  * The fields whose domain the edit writes: `field` if given, else every field on
@@ -56,26 +57,32 @@ export function scale(options = {}) {
             if (!fields.length) return undefined;
 
             const aP = /** @type {number} */ (lock.anchorPixel);
-            const aV = numOf(lock.anchorValue);
-            const gV = numOf(lock.grabValue);
+            const gP = /** @type {number} */ (lock.grabPixel);
             const temporal = lock.anchorValue instanceof Date || lock.grabValue instanceof Date;
             const p = lock.axis === 'x' ? ctx.pointer.x : ctx.pointer.y;
 
-            // Signed pixel distances from the anchored extreme.
-            let Lp = p - aP;
-            const Lg = /** @type {number} */ (lock.grabPixel) - aP;
-            if (Math.abs(Lp) < MIN_PX) Lp = Lp < 0 ? -MIN_PX : MIN_PX;
+            // Signed pixel distance from the anchored extreme. The handle stays on its
+            // own side of the anchor, and off it by MIN_PX: no flip, no division by ~0.
+            const side = gP < aP ? -1 : 1;
+            const Lp = side * Math.max(MIN_PX, side * (p - aP));
 
-            let newExtreme;
-            if (mode === 'grow') {
-                // Hold pixels per data unit; the chart grows to fit (below).
-                const k = /** @type {number} */ (lock.pxPerUnit) || (Lg / (gV - aV || 1));
-                newExtreme = aV + Lp / (k || 1);
-            } else {
+            // Work through the scale, so a log axis moves in decades: a copy (unclamped)
+            // with the anchor value at the anchor pixel and the grabbed value at
+            // `grabbedAt`, read at pixel `read`.
+            const at = (/** @type {number} */ grabbedAt, /** @type {number} */ read) => {
+                const through = /** @type {any} */ (rescaled(ch.scale, {
+                    domain: [lock.anchorValue, lock.grabValue], range: [aP, grabbedAt],
+                }));
+                if (typeof through.clamp === 'function') through.clamp(false);
+                return through.invert(read);
+            };
+            const newExtreme = numOf(mode === 'grow'
+                // Hold the slope; the grabbed end goes to the pointer.
+                ? at(gP, aP + Lp)
                 // Fixed pixel range: put the grabbed value under the pointer.
-                newExtreme = aV + (gV - aV) * (Lg / Lp);
-            }
+                : at(aP + Lp, gP));
 
+            const aV = numOf(lock.anchorValue);
             const loNum = Math.min(aV, newExtreme);
             const hiNum = Math.max(aV, newExtreme);
             if (!Number.isFinite(loNum) || !Number.isFinite(hiNum) || hiNum <= loNum) return undefined;
@@ -86,8 +93,7 @@ export function scale(options = {}) {
 
             if (mode === 'grow') {
                 // Outer chart size that fits the new domain at the locked slope.
-                const k = Math.abs(/** @type {number} */ (lock.pxPerUnit) || 1);
-                const inner = (hiNum - loNum) * k;
+                const inner = Math.abs(Lp);
                 const m = ctx.margins || DEFAULT_MARGINS;
                 result.resize = lock.axis === 'x'
                     ? { width: inner + m.left + m.right }

@@ -25,8 +25,7 @@ import { driverFor } from '../../edit/drivers/index.js';
  * @property {(name: string, i: number) => number} rowIndexOf
  * @property {(feature: any, node: any, index?: number | null) => import('../../types').ScaleMap | null} frameScalesFor
  * @property {(edit: import('../../types').Edit) => boolean} rowTargeted
- * @property {() => void} abortStroke  drop the gesture in flight, uncommitted
- * @property {() => void} endTxn  close this chart's undo transaction
+ * @property {() => void} abortGesture  abort the gesture in flight, uncommitted
  * @property {() => boolean} measure
  * @property {() => void} stopMotion  cancel a pending animation frame
  * @property {(event: any) => void} handleEvent
@@ -44,7 +43,7 @@ import { driverFor } from '../../edit/drivers/index.js';
  */
 export function createChartApi(chart, deps) {
     const {
-        dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortStroke, endTxn, measure, stopMotion, retire,
+        dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion, retire,
     } = deps;
     // `nodeOf` is the engine's; the rest is the public read surface.
     const { nodeOf, ...read } = view;
@@ -53,6 +52,9 @@ export function createChartApi(chart, deps) {
 
     // After destroy() the chart is inert: a call that would drive it warns.
     let destroyed = false;
+    // Unsubscribers of the dataset listeners added through chart.on().
+    /** @type {Set<() => any>} */
+    const onDataset = new Set();
     /** @param {string} call */
     const gone = (call) => {
         if (!destroyed) return false;
@@ -270,9 +272,7 @@ export function createChartApi(chart, deps) {
             // Abandon the open stroke: no release, so a drop commits nothing.
             cancel() {
                 if (!strokes.delete(name)) return;
-                abortStroke();
-                endTxn();
-                update();
+                abortGesture();
             },
             // Fires a value-less edit (cycle, remove, toggle) with its own gesture on
             // the datum's node, or with `gesture` if given.
@@ -386,9 +386,16 @@ export function createChartApi(chart, deps) {
         dataset,
         dom: () => container,
         // `stage`, `render` and `destroy` are this chart's; `change`, `select` and
-        // `hover` are the dataset's.
+        // `hover` are the dataset's, kept in `onDataset` so destroy() removes them.
         on(type, cb) {
-            if (type !== 'stage' && type !== 'render' && type !== 'destroy') return dataset.on(type, cb);
+            // A destroyed chart fires nothing, so there is nothing to attach. No warning:
+            // a React effect may subscribe to a chart a sibling's cleanup just destroyed.
+            if (destroyed) return () => false;
+            if (type !== 'stage' && type !== 'render' && type !== 'destroy') {
+                const off = dataset.on(type, cb);
+                onDataset.add(off);
+                return () => { onDataset.delete(off); return off(); };
+            }
             const set = listeners[type];
             set.add(cb);
             return () => set.delete(cb);
@@ -417,6 +424,8 @@ export function createChartApi(chart, deps) {
             listeners.render.clear();
             listeners.destroy.clear();
             listeners.stage.clear();
+            for (const off of onDataset) off();
+            onDataset.clear();
             retire();
             detach();
             if (ro) { ro.disconnect(); ro = null; }

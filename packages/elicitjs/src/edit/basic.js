@@ -378,7 +378,7 @@ export function slide(options = {}) {
             const c = markCenter(resolveMarkNode(ctx));
             if (!c) return undefined;
             const { pxLo, pxHi } = trackOf(c, ch);
-            const v = linearInvert(px, pxLo, pxHi, loVal, hiVal);
+            const v = linearInvert(px, pxLo, pxHi, loVal, hiVal, ch.scale);
             if (v === undefined) return undefined;
             return { ...ctx.datum, [ch.field]: v };
         }

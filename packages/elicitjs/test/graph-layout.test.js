@@ -410,7 +410,7 @@ describe('where, on any layout', () => {
             rows.forEach((d, i) => write(i, { y: 10 }));
         }, { where: (d) => d.kind === 'b' })]));
         expect(el.getData().map((d) => d.y)).toEqual([60, 10, 140, 10]);
-        const el2 = mount(flat([layout.custom(({ rows }) => rows.map((d) => ({ ...d, x: 0 })), { where: (d) => d.kind === 'a' })]));
+        const el2 = mount(flat([layout.custom(({ rows, write }) => rows.forEach((d, i) => write(i, { x: 0 })), { where: (d) => d.kind === 'a' })]));
         expect(el2.getData().map((d) => d.x)).toEqual([0, 200, 0, 120]);
     });
 

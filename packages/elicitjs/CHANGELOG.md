@@ -2,6 +2,31 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Changed**
+- `layout.custom(fn)` returning an array of rows → `write(i, patch)` and `shift(i, dx, dy)`. A layout places rows and can no longer replace them: the array form could delete rows, drop columns and undo a lock. A function that returns an array gets a `write-refused` warning and the array is ignored.
+- A chart whose mark names a field with no schema entry, on a table with no rows, warns `unknown-column` and draws empty. It used to throw when the chart was made, and when the last row was deleted.
+- An axis handle (`edit.axis.scale`) stops before its opposite end. It used to flip the axis when dragged past it.
+- `authoring.linearInvert(px, pxAt0, pxAt1, loVal, hiVal)` takes the channel's scale as a sixth argument, which decides the type of the value it returns.
+- `null` at an end of a quantitative or temporal `domain` means no limit on that side, in JavaScript and JSON: `[0, null]` is `[0, Infinity]`. The recorder writes an infinite end as `null` and `compile` reads it back as open. Before, `[0, null]` was read as `[0, 0]` and every write was clamped to 0.
+- An open end no longer turns the other end off, and the axis reaches the furthest row on the open side. `[0, Infinity]` used to stop clamping below 0 as well, and drew an axis with no ticks.
+- An `open` categorical or ordinal domain takes the values found in the rows: the declared list, then the others in the order they first appear. A seeded or written category outside the list gets its own band and tick, and leaves with its last row. It used to be drawn at the left edge with no tick.
+- A value outside a closed colour domain is painted `theme.muted`. It used to take the next palette colour, and the legend listed it.
+
+**Fixed**
+- `count({ max })` beside a `lock` dropped a locked row and duplicated another. A locked row is never dropped now; when locked rows fill the table, a new row is refused with a `write-refused` warning.
+- `ordering`, `follow`, `symmetric` and `maintainSum` hold for edits that rewrite the whole table: `line.draw`, `moveSeries`, a plane `rotate`, the trend and geo edits. A draw could push a value past the one it must stay under. Where the rule cannot tell which value to keep, the edit is refused.
+- An absolute `slide`, and `edit.legend.value`, wrote a broken string on a time or category scale. They write a date or one of the categories.
+- Rows made by `edit.line.newSeries`, `edit.line.draw` and `edit.stack.cut` get the table's key. They had `null`, so refs and selection by key missed them.
+- Deleting the last row of a field with no schema entry threw.
+- `edit.axis.scale` on a log axis moves in decades and never reaches zero. It used to write a domain that crossed zero, and every position became `NaN`.
+- `undo()`, `redo()`, `setData` or `set` during a drag ends the drag: the rest of it writes nothing, and redo is kept. The drag used to go on writing over the restored rows.
+- A gesture the browser cancels (a touch taken over by scrolling) no longer commits. A link being rewired was deleted.
+- `chart.destroy()` removes the `change`, `select` and `hover` listeners that `chart.on` put on a shared dataset. They kept firing and kept the chart in memory.
+- A temporal `domain` written as ISO strings, the only form JSON has, is read as Dates. `ds.set` clamps to it and seed rows outside it are reported; before, it was drawn but never enforced. `setDomain` takes ISO strings too. A string that is not a date warns `invalid-value` and the domain is ignored.
+- Encoding no longer adds values to an ordinal scale's domain, so a legend lists exactly the domain and colours do not depend on row order.
+
 ## 0.6.0-alpha.0
 
 **Added**

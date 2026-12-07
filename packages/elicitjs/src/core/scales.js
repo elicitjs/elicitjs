@@ -124,6 +124,19 @@ function stamp(scale, type) {
 }
 
 /**
+ * Keep a scale's domain fixed while marks encode. d3's ordinal scale appends a
+ * value it has not seen to its domain; this makes it return `unknown` instead.
+ * Band and point scales already do.
+ * @param {any} scale
+ * @param {any} unknown what a value outside the domain encodes to
+ * @returns {any}
+ */
+export function holdDomain(scale, unknown) {
+    if (scale && typeof scale.unknown === 'function' && scale.unknown() === d3.scaleImplicit) scale.unknown(unknown);
+    return scale;
+}
+
+/**
  * A copy of a scale with another domain or range, keeping what was stamped on it
  * (its fields, its flags).
  * @param {any} scale
@@ -406,8 +419,9 @@ export function positionOnScale(scale, value, fallback) {
         return typeof p === 'number' && !Number.isFinite(p) ? fallback : p;
     }
     const p = scale(value);
-    // Only a numeric result can be a broken coordinate; colours pass through.
-    return typeof p === 'number' && !Number.isFinite(p) ? fallback : p;
+    // No output (a value outside a discrete domain) reads as missing. Only a
+    // numeric result can be a broken coordinate; colours pass through.
+    return p === undefined || (typeof p === 'number' && !Number.isFinite(p)) ? fallback : p;
 }
 
 /**

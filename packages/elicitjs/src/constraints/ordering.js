@@ -1,14 +1,16 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
 import { warn } from '../core/dev.js';
-import { rewrap } from './shared.js';
+import { rewrap, proposedRows, movedFields } from './shared.js';
 
 // ordering: keeps several fields of one row in order.
 //
 //   ordering({ field: ['lo', 'mean', 'hi'] })   // lo <= mean <= hi
 //
 // 'push' (default) keeps the moved field and pushes its neighbours aside;
-// 'reject' refuses the edit.
+// 'reject' refuses the edit. A proposal with no active row (a draw, a series move)
+// is judged row by row; a broken row where more than one field moved, or a new
+// one, is refused, since nothing says which field to hold.
 
 /**
  * Is this list non-decreasing?
@@ -67,30 +69,60 @@ export function ordering(options = {}) {
         return defineConstraint(() => undefined, { type: 'ordering', options: { strategy }, field: order, table });
     }
 
+    /**
+     * The row's ordered values with `pinned` held and its neighbours pushed aside;
+     * with no pinned field, settled from the bottom up.
+     * @param {number[]} values @param {number} pinned @returns {number[]}
+     */
+    const pushed = (values, pinned) => {
+        const next = values.slice();
+        if (pinned >= 0) {
+            for (let i = pinned - 1; i >= 0; i--) next[i] = Math.min(next[i], next[i + 1]);
+            for (let i = pinned + 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
+        } else {
+            for (let i = 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
+        }
+        return next;
+    };
+    /** @param {any} row @param {number[]} next */
+    const written = (row, next) => {
+        const out = { ...row };
+        order.forEach((f, i) => { out[f] = rewrap(row[f], next[i]); });
+        return out;
+    };
+    /** @param {any} row @returns {number[] | null} the values when they break the order */
+    const broken = (row) => {
+        const values = order.map((f) => Number(row[f]));
+        if (values.some((v) => !Number.isFinite(v)) || ordered(values)) return null;
+        return values;
+    };
+
     return defineConstraint(
-        ({ active, oldData, activeIndex }) => {
-            if (!active) return undefined;
-            const values = order.map((f) => Number(active[f]));
-            if (values.some((v) => !Number.isFinite(v))) return undefined;
-            if (ordered(values)) return undefined;          // the common case
+        ({ data, active, oldData, activeIndex }) => {
+            if (!active) {
+                // No active row: judge every row the proposal changed.
+                /** @type {any[] | null} */
+                let out = null;
+                for (const { i, row, before } of proposedRows(data, oldData)) {
+                    const values = broken(row);
+                    if (!values) continue;
+                    // Broken before, and none of its ordered fields moved: not this edit's doing.
+                    if (before && !movedFields(order, row, before).length) continue;
+                    if (strategy === 'reject') return false;
+                    const pinned = movedIndex(order, row, before);
+                    if (pinned < 0) return false;   // cannot tell which field to hold
+                    out = out || data.slice();
+                    out[i] = written(row, pushed(values, pinned));
+                }
+                return out || undefined;
+            }
+            const values = broken(active);
+            if (!values) return undefined;          // the common case
             if (strategy === 'reject') return false;
 
             const before = (oldData && activeIndex != null) ? oldData[activeIndex] : null;
-            const pinned = movedIndex(order, active, before);
-
-            const next = values.slice();
-            if (pinned >= 0) {
-                // Hold the field the gesture moved; shove its neighbours to make room.
-                for (let i = pinned - 1; i >= 0; i--) next[i] = Math.min(next[i], next[i + 1]);
-                for (let i = pinned + 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
-            } else {
-                // Can't tell what moved: settle the row into order from the bottom up.
-                for (let i = 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
-            }
-
-            const out = { ...active };
-            order.forEach((f, i) => { out[f] = rewrap(active[f], next[i]); });
-            return out;
+            // Hold the field the gesture moved; when that is unclear, settle bottom-up.
+            return written(active, pushed(values, movedIndex(order, active, before)));
         },
         { type: 'ordering', options: { strategy }, field: order, table }
     );
