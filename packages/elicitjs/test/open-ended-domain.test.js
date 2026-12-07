@@ -97,6 +97,39 @@ describe('the axis', () => {
     it('draws [0, null] as it draws [0, Infinity]', () => {
         expect(draw([0, null])).toBe(draw([0, Infinity]));
     });
+
+    // An open end has no pixel, so the scale spans the rows on that side.
+    const span = (schemaX, xs) => {
+        const chart = Elicit({
+            width: 300, height: 200,
+            schema: { x: schemaX, y: { type: 'quantitative', domain: [0, 10] } },
+            data: xs.map((x) => ({ x, y: 2 })),
+            marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
+        });
+        document.body.appendChild(chart.dom());
+        const scale = chart.scale('x');
+        const out = { domain: scale.domain.map(Number), at: xs.map((x) => scale.encode(x)) };
+        chart.destroy();
+        return out;
+    };
+    it('spans the closed end to the furthest row', () => {
+        const { domain, at } = span({ type: 'quantitative', domain: [0, null] }, [5, 20]);
+        expect(domain).toEqual([0, 20]);
+        expect(at.every(Number.isFinite)).toBe(true);
+        expect(at[1]).toBeGreaterThan(at[0]);
+    });
+    it('spans from the nearest row to a closed upper end', () => {
+        expect(span({ type: 'quantitative', domain: [null, 0] }, [-8, -2]).domain).toEqual([-8, 0]);
+    });
+    it('spans one unit when no row is past the closed end', () => {
+        expect(span({ type: 'quantitative', domain: [3, null] }, []).domain).toEqual([3, 4]);
+    });
+    it('spans a temporal open end to the latest row', () => {
+        const t = (iso) => +new Date(iso);
+        const { domain, at } = span({ type: 'temporal', domain: ['2020-01-01', null] }, [new Date('2020-03-01'), new Date('2021-06-01')]);
+        expect(domain).toEqual([t('2020-01-01'), t('2021-06-01')]);
+        expect(at.every(Number.isFinite)).toBe(true);
+    });
 });
 
 describe('a discrete domain', () => {

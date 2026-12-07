@@ -44,11 +44,41 @@ import { refDomain, fieldsOf, isRefType } from "./schema.js";
 function withRowValues(declared, field, rows) {
   if (!declared.open || !Array.isArray(declared.domain) || !isDiscreteMeasure(declared.type)) return declared;
   const domain = [...declared.domain];
+  const seen = new Set(domain);
   for (const row of rows) {
     const v = row ? row[field] : undefined;
-    if (v != null && !domain.includes(v)) domain.push(v);
+    if (v == null || seen.has(v)) continue;
+    seen.add(v);
+    domain.push(v);
   }
   return domain.length === declared.domain.length ? declared : { ...declared, domain };
+}
+
+/**
+ * A continuous domain with an open end (`null` in the schema, stored as an
+ * infinity) has no pixel for that end, so the scale spans the rows on that side,
+ * as a field with no domain does. With no row beyond the closed end it spans one
+ * unit (a day on a time scale). A closed domain comes back as is.
+ * @param {any[]} domain
+ * @param {import('../types').ScaleType} type
+ * @param {boolean} temporal the field holds dates
+ * @param {any[]} values the values on the axis
+ * @returns {any[]}
+ */
+function closeOpenEnds(domain, type, temporal, values) {
+  if (domain.length !== 2) return domain;
+  const [a, b] = domain.map((d) => (d instanceof Date ? d.getTime() : Number(d)));
+  if (Number.isNaN(a) || Number.isNaN(b) || (Number.isFinite(a) && Number.isFinite(b))) return domain;
+  const [vlo, vhi] = inferDomainFromValues(type, values).map(Number);
+  let lo = Number.isFinite(Math.min(a, b)) ? Math.min(a, b) : vlo;
+  let hi = Number.isFinite(Math.max(a, b)) ? Math.max(a, b) : vhi;
+  const unit = temporal ? 864e5 : 1;
+  if (!(hi > lo)) {
+    if (Number.isFinite(Math.min(a, b))) hi = lo + unit;
+    else lo = hi - unit;
+  }
+  const out = a <= b ? [lo, hi] : [hi, lo];
+  return temporal ? out.map((n) => new Date(n)) : out;
 }
 
 /**
@@ -354,9 +384,10 @@ export function resolveScales(features, tables, spec, dims) {
     /** @type {any[][]} */
     const declaredDomains = [];
     for (const e of entries) if (e.domain) declaredDomains.push(e.domain);
-    const domain =
-      unionDomains(measure, declaredDomains) ||
-      inferDomainFromValues(type, a.values);
+    const unioned = unionDomains(measure, declaredDomains);
+    const domain = unioned && !isDiscreteMeasure(measure)
+      ? closeOpenEnds(unioned, type, measure === "temporal", a.values)
+      : unioned || inferDomainFromValues(type, a.values);
 
     // A log scale has no place for zero, and none for a domain that crosses it.
     if (type === "log" && !opt.instance) {
