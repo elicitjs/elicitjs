@@ -349,8 +349,8 @@ export function axis(options = {}) {
         // The side this axis draws on; with `measureTitle`, lets the engine reserve margin.
         anchor,
         /**
-         * How far past the plot edge this axis reaches when it has a title, rotated
-         * or multi-line labels, an offset or `labelAlign`; 0 otherwise.
+         * How far past the plot edge this axis reaches: its tick labels, and its title
+         * when it has one. The engine adds what the author's margin leaves short.
          * @param {import('../types').ScaleMap} scales
          * @returns {number} px from the plot edge to the axis's far edge
          */
@@ -359,7 +359,6 @@ export function axis(options = {}) {
             const scale = scales[channel];
             if (!scale) return 0;
             const { c, reach } = layout(scales, scale);
-            if (!title && !c.labelAngle && !c.offset && reach.lines <= 1 && !c.labelAlign) return 0;
             if (!title) return c.offset + reach.far + 2;
             if (isX) return c.offset + reach.far + c.titlePadding + c.fontSize * 0.5 + c.titleFontSize * 1.15 + 2;
             const angle = titleAngle != null ? titleAngle : (anchor === 'left' ? 90 : -90);

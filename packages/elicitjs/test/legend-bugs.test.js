@@ -110,3 +110,26 @@ describe('a composed legend takes what the channel gives it', () => {
         expect(texts(c)).toContain('p');
     });
 });
+
+describe('an axis with no title', () => {
+    const origin = (c) => {
+        const m = c.dom().querySelector('g.scene-container').getAttribute('transform').match(/translate\(([-\d.]+),([-\d.]+)\)/);
+        return { left: +m[1], top: +m[2] };
+    };
+    const yAxisChart = (top) => mount({
+        axes: true, margins: { top: 10, right: 10, bottom: 10, left: 10 },
+        schema: { k: { type: 'categorical', domain: ['a', 'b'] }, v: { type: 'quantitative', domain: [0, top] } },
+        data: [{ k: 'a', v: 1 }],
+        marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' } } })],
+    });
+
+    it('is given room for its longest tick label', async () => {
+        const short = yAxisChart(10);
+        const long = yAxisChart(1e9);
+        await tick();
+        const widest = (c) => Math.max(...[...c.dom().querySelectorAll('.axis text, text')].map((t) => (t.textContent || '').length));
+        expect(widest(long)).toBeGreaterThan(widest(short));
+        // The plot starts further in, past the wider labels.
+        expect(origin(long).left).toBeGreaterThan(origin(short).left);
+    });
+});
