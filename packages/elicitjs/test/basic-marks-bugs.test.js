@@ -93,3 +93,24 @@ describe('stacked bar with a value channel that is not a field', () => {
         });
     }
 });
+
+describe('waffle outside its domain', () => {
+    const filledCells = async (n) => {
+        const c = mount({
+            schema: { g: { type: 'categorical', domain: ['a'] }, n: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ g: 'a', n }],
+            marks: [plot.waffle({ channels: { x: { field: 'g' }, count: { field: 'n' }, fill: { value: 'rgb(255, 0, 0)' } } })],
+        });
+        await tick();
+        return all(c, 'rect.mark').filter((r) => r.getAttribute('fill') === 'rgb(255, 0, 0)').length;
+    };
+
+    it('fills no cell for a value below the domain minimum', async () => {
+        expect(await filledCells(-5)).toBe(0);
+    });
+
+    it('fills every cell for a value above the maximum, and the right number inside', async () => {
+        expect(await filledCells(15)).toBe(10);
+        expect(await filledCells(5)).toBe(5);
+    });
+});

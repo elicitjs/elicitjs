@@ -214,7 +214,9 @@ export function waffle(options = {}) {
 
                 // Fill level through encodeChannel, rounded to whole cells.
                 const level = encodeChannel(scales, channels, valueChannel, d, baseline, i, currentData);
-                const fillFraction = Math.abs(baseline - level) / blockLen;
+                // Signed along the fill direction: a level on the far side of the baseline
+                // (below the domain minimum) fills nothing.
+                const fillFraction = ((level - baseline) * valueDir) / blockLen;
                 const filled = Math.max(0, Math.min(totalCells, Math.round(fillFraction * totalCells)));
 
                 for (let idx = 0; idx < totalCells; idx++) {
