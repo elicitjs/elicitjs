@@ -223,7 +223,7 @@ function normalizeTable(name, entry) {
                 `long form.`
             );
         }
-        const fields = booleanDomains(name, temporalDomains(name, entry.fields || {}));
+        const fields = booleanDomains(name, continuousDomains(name, entry.fields || {}));
         const stated = linkFactsOf(entry);
         return {
             name,
@@ -257,7 +257,7 @@ function normalizeTable(name, entry) {
             `${name}: { fields: { ${RESERVED_FIELD}: … } }.`
         );
     }
-    const fields = booleanDomains(name, temporalDomains(name, entry));
+    const fields = booleanDomains(name, continuousDomains(name, entry));
     return { name, role: null, fields, key: keyFieldOf(fields, name), stated: facts, ...resolveFacts(name, facts) };
 }
 
@@ -1021,7 +1021,8 @@ export function fitToDomain(value, field) {
         const bounds = domain.map((d) => (d instanceof Date ? d.getTime() : Number(d)));
         const lo = Math.min(...bounds);
         const hi = Math.max(...bounds);
-        if (!Number.isFinite(n) || !Number.isFinite(lo) || !Number.isFinite(hi)) return { ok: true, value };
+        // An infinite end is open: only the other end clamps.
+        if (!Number.isFinite(n) || Number.isNaN(lo) || Number.isNaN(hi)) return { ok: true, value };
         const c = Math.min(hi, Math.max(lo, n));
         if (c === n) return { ok: true, value };
         return { ok: true, value: value instanceof Date ? new Date(c) : c };
@@ -1033,37 +1034,43 @@ export function fitToDomain(value, field) {
 }
 
 /**
- * A domain in its stored form. JSON has no dates, so a temporal domain's ISO
- * strings are read as Dates here. A string that is not a date is left as it is,
- * for the caller to report. Returns `domain` itself when nothing changes.
+ * A domain in its stored form. On a quantitative or temporal [min, max], `null`
+ * means no limit on that side and is stored as -Infinity / Infinity (JSON has
+ * no Infinity). JSON has no dates either, so a temporal domain's ISO strings are
+ * read as Dates. A string that is not a date is left as it is, for the caller to
+ * report. Returns `domain` itself when nothing changes.
  * @param {any} domain
  * @param {import('../types').MeasureType | undefined} type
  * @returns {any}
  */
 export function readDomain(domain, type) {
-    if (!Array.isArray(domain) || type !== 'temporal' || !domain.some((d) => typeof d === 'string')) return domain;
-    return domain.map((d) => {
-        if (typeof d !== 'string') return d;
+    if (!Array.isArray(domain) || (type !== 'quantitative' && type !== 'temporal')) return domain;
+    const open = domain.length === 2 && domain.includes(null);
+    if (!open && !(type === 'temporal' && domain.some((d) => typeof d === 'string'))) return domain;
+    return domain.map((d, i) => {
+        if (d === null && open) return i === 0 ? -Infinity : Infinity;
+        if (typeof d !== 'string' || type !== 'temporal') return d;
         const date = new Date(d);
         return Number.isNaN(date.getTime()) ? d : date;
     });
 }
 
 /**
- * Read every temporal field's domain (`readDomain`). A domain with a string that
- * is not a date warns and is dropped. Returns `fields` itself when nothing changes.
+ * Read every quantitative and temporal field's domain (`readDomain`). A temporal
+ * domain with a string that is not a date warns and is dropped. Returns `fields`
+ * itself when nothing changes.
  * @param {string} name the table's name
  * @param {Record<string, any>} fields
  * @returns {Record<string, any>}
  */
-function temporalDomains(name, fields) {
+function continuousDomains(name, fields) {
     let out = fields;
     for (const [f, spec] of Object.entries(fields)) {
-        if (!spec || typeof spec !== 'object' || spec.type !== 'temporal') continue;
-        const d = readDomain(spec.domain, 'temporal');
+        if (!spec || typeof spec !== 'object') continue;
+        const d = readDomain(spec.domain, spec.type);
         if (d === spec.domain) continue;
         if (out === fields) out = { ...fields };
-        if (d.some((/** @type {any} */ v) => typeof v === 'string')) {
+        if (spec.type === 'temporal' && d.some((/** @type {any} */ v) => typeof v === 'string')) {
             warn('invalid-value', `schema:${name}:${f}:temporal-domain`,
                 `schema field "${f}" is temporal, but its domain ${JSON.stringify(spec.domain)} ` +
                 `holds a string that is not a date, so the domain is ignored.`,
@@ -1089,13 +1096,13 @@ export function domainProblem(domain, field) {
     if (!Array.isArray(domain)) return 'a domain is an array';
     const type = field && field.type;
     if (type === 'quantitative') {
-        if (domain.length !== 2 || !domain.every((d) => typeof d === 'number' && Number.isFinite(d))) {
-            return 'a quantitative field takes [min, max], two finite numbers';
+        if (domain.length !== 2 || !domain.every((d) => typeof d === 'number' && !Number.isNaN(d))) {
+            return 'a quantitative field takes [min, max], two numbers (null for no limit)';
         }
     } else if (type === 'temporal') {
         const ok = (/** @type {any} */ d) => (d instanceof Date && !Number.isNaN(d.getTime()))
-            || (typeof d === 'number' && Number.isFinite(d));
-        if (domain.length !== 2 || !domain.every(ok)) return 'a temporal field takes [start, end], two Dates';
+            || (typeof d === 'number' && !Number.isNaN(d));
+        if (domain.length !== 2 || !domain.every(ok)) return 'a temporal field takes [start, end], two Dates (null for no limit)';
     } else if (type === 'boolean') {
         if (domain.length !== 2 || !domain.includes(false) || !domain.includes(true)) return 'a boolean field\'s domain is [false, true]';
     } else if (type === 'categorical' || type === 'ordinal') {
@@ -1121,7 +1128,7 @@ function outsideDomain(value, type, domain) {
         const bounds = domain.map((d) => (d instanceof Date ? d.getTime() : Number(d)));
         const lo = Math.min(...bounds);
         const hi = Math.max(...bounds);
-        if (!Number.isFinite(lo) || !Number.isFinite(hi)) return false;
+        if (Number.isNaN(lo) || Number.isNaN(hi)) return false;
         return n < lo || n > hi;
     }
     return !domain.includes(value);

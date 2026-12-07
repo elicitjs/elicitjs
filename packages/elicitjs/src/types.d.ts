@@ -66,6 +66,9 @@ export interface ScaleSpec {
 // stating [true, false] only changes the order a legend or colour reads them in.
 export interface FieldSchema {
   type: MeasureType;
+  // On a quantitative or temporal [min, max], `null` at an end means no limit on
+  // that side ([0, null] is [0, Infinity]); a temporal end may be an ISO string.
+  // Both are read once, when the schema is normalised.
   domain?: any[];
   default?: any;
   // Is the domain a CEILING or a STARTING SET? Closed (the default) means the
