@@ -2,6 +2,7 @@
 import { button as makeButton, menu as openMenu } from './dom.js';
 import { iconElement } from './icons.js';
 import { position } from './place.js';
+import { guarded } from './guard.js';
 import { watchPointer, dragOn, capturePress } from './pointer.js';
 
 /**
@@ -51,7 +52,11 @@ export function createContext(chart, layer) {
                 }
                 return anchor;
             };
-            const update = () => { position(chart, el, read(), typeof placement === 'function' ? placement() : placement); };
+            // A throwing anchor or placement hides the element, like an anchor that is gone.
+            const update = () => {
+                const done = guarded('a ctx.place anchor or placement', () => position(chart, el, read(), typeof placement === 'function' ? placement() : placement));
+                if (done === undefined) el.hidden = true;
+            };
             update();
             placements.add(update);
             const off = chart.on('render', update);
@@ -73,7 +78,7 @@ export function createContext(chart, layer) {
             menuOpen = handle;
             return handle;
         },
-        onRender: (cb) => track(chart.on('render', cb)),
+        onRender: (cb) => track(chart.on('render', () => { guarded('a ctx.onRender callback', cb); })),
         onPointer: (cb) => track(watchPointer(chart, cb)),
         drag: (el, handlers) => track(dragOn(chart, el, handlers)),
         capture: (handlers) => track(capturePress(chart, handlers)),

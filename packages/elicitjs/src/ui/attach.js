@@ -2,7 +2,7 @@
 import { warn } from '../core/dev.js';
 import { ensureStyles, applyTokens } from './styles.js';
 import { createContext } from './context.js';
-import { warnUnknownUiOptions } from './guard.js';
+import { warnUnknownUiOptions, guarded } from './guard.js';
 import { UI_OPTIONS } from '../vocabulary.js';
 
 /** @param {any} parts @returns {any[]} */
@@ -66,11 +66,11 @@ export function attach(chart, parts, options = {}) {
         host.appendChild(layer);
         const { ctx, dispose } = createContext(chart, layer);
         disposeCtx = dispose;
-        for (const part of list) {
-            if (!part || typeof part.mount !== 'function') continue;
-            const off = part.mount(ctx);
+        list.forEach((part, i) => {
+            if (!part || typeof part.mount !== 'function') return;
+            const off = guarded(`part ${i + 1} ("${part.type}")`, () => part.mount(ctx));
             if (typeof off === 'function') disposers.push(off);
-        }
+        });
     };
 
     const detach = () => {
