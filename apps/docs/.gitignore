@@ -3,6 +3,8 @@ node_modules/
 
 # Next.js
 .next/
+# The browser gates' production build (DOCS_GATE=1).
+.next-gate/
 # `next export` output at the repo root only — figures/out/ is a committed artefact.
 /out/
 

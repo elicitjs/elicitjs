@@ -21,12 +21,12 @@
 //      gated on `import.meta.env.DEV`, which only Vite injects, so all of them were
 //      dead in every other bundler AND stripped from the built library.
 //
-// ONE LIMITATION, stated plainly: a pass here means "nothing complained". It does
-// NOT by itself prove the guards are live — a library that had been silenced again
-// would also report zero. The liveness proof is the grep in `npm run build:lib`'s
-// output (the warning strings must survive the production Rollup build, see
-// core/dev.js), plus the fact that this gate's first run reported four warnings.
-// Run both; neither alone is sufficient.
+// A pass means "nothing complained", which a silenced library would also report.
+// So the gate provokes one warning on purpose: on one route with a chart it
+// calls `chart.emit({})` (an event with no type: it warns and sends nothing) and
+// fails if that `[elicit]` line does not arrive. That line is not counted as a
+// failure. A production build of the docs needs NEXT_PUBLIC_ELICIT_WARNINGS=1 for
+// this to pass (see apps/docs/components/site/gate-warnings.ts).
 //
 // It visits every route twice: as written, and with `?spec=json`, where every
 // example is recorded as a JSON spec and compiled back (src/json). The second
@@ -39,21 +39,26 @@
 //
 //   --only=/marks/face,/editing   visit only these routes (and the routes under them)
 //   --base=http://localhost:3000  use a docs server that is already running
+//   --workers=4                   how many pages visit routes at once (default 4)
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { routes, asJson } from './docs-routes.mjs';
+import { routes, asJson, pageReady } from './docs-routes.mjs';
 
 const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/docs');
 
 const argValue = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const ONLY = (argValue('only') || '').split(',').map((t) => t.trim()).filter(Boolean);
 const BASE_ARG = argValue('base');
+// Pages that visit routes at the same time.
+const WORKERS = Math.max(1, Number(argValue('workers')) || 4);
 
 const PORT = 3123;
+// The start of the warning `chart.emit({})` prints (src/core/engine/api.js).
+const CONTROL = '[elicit] bad-call: chart.emit(event): an event is an object';
 const BASE = BASE_ARG ? BASE_ARG.replace(/\/$/, '') : `http://localhost:${PORT}`;
 
 /** @param {string} r */
@@ -87,28 +92,55 @@ async function main() {
     /** @type {Record<string, Record<string, string>>} route -> example title -> why it has no JSON form */
     const exceptions = JSON.parse(readFileSync(path.join(docsRoot, 'lib/json-exceptions.json'), 'utf8'));
     let compiled = 0;
+    /** The provoked warning: where, and whether it printed. @type {{ route: string, heard: boolean } | null} */
+    let control = null;
     try {
         await waitForServer(`${BASE}/start`);
-        const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-        let route = '';
-        page.on('console', (m) => {
-            const t = m.text();
-            if (!t.includes('[elicit]')) return;
-            if (!seen.has(t)) seen.set(t, new Set());
-            seen.get(t).add(route);
+        // Several pages visit routes side by side; each tracks its own route.
+        const pages = await Promise.all(Array.from({ length: Math.min(WORKERS, visiting.length) }, async () => {
+            const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+            const page = await ctx.newPage();
+            const state = { page, route: '', probing: false };
+            page.on('console', (m) => {
+                const t = m.text();
+                if (!t.includes('[elicit]')) return;
+                if (state.probing && t.includes(CONTROL)) return;
+                if (!seen.has(t)) seen.set(t, new Set());
+                seen.get(t).add(state.route);
+            });
+            return state;
+        }));
+        /** Run `fn` on each item, one free page at a time. @param {string[]} items @param {(s: any, item: string) => Promise<void>} fn */
+        const each = async (items, fn) => {
+            let next = 0;
+            await Promise.all(pages.map(async (s) => { while (next < items.length) await fn(s, items[next++]); }));
+        };
+        let probeTaken = false;
+
+        await each(visiting, async (s, route) => {
+            const { page } = s;
+            s.route = route;
+            await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
+            await pageReady(page, route);
+            // Asked again after the await: another page may have probed meanwhile.
+            if (!probeTaken && await page.evaluate(() => !!document.querySelector('.chart > div')?.__chart) && !probeTaken) {
+                probeTaken = true;
+                s.probing = true;
+                const heard = page.waitForEvent('console', { predicate: (m) => m.text().includes(CONTROL), timeout: 3000 })
+                    .then(() => true, () => false);
+                await page.evaluate(() => document.querySelector('.chart > div').__chart.emit({}));
+                control = { route, heard: await heard };
+                s.probing = false;
+            }
+            console.log(`  visited ${route}`);
         });
 
-        for (route of visiting) {
-            await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
-            await page.waitForTimeout(400);
-            console.log(`  visited ${route}`);
-        }
-
         // The same routes, each example built from its JSON spec.
-        for (const plain of visiting) {
-            route = asJson(plain);
+        await each(visiting, async (s, plain) => {
+            const { page } = s;
+            const route = s.route = asJson(plain);
             await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
-            await page.waitForTimeout(400);
+            await pageReady(page, route, { json: true });
             const cards = await page.evaluate(() => [...document.querySelectorAll('.card[data-spec="json"]')].map((card) => ({
                 title: card.querySelector('h3')?.textContent || '',
                 json: card.getAttribute('data-json'),
@@ -126,7 +158,7 @@ async function main() {
                 jsonProblems.push(`${route} "${title}" is listed in json-exceptions.json but now has a JSON form (or is gone). Remove it.`);
             }
             console.log(`  visited ${route}`);
-        }
+        });
         if (compiled === 0 && !ONLY.length) jsonProblems.push('no example was built from JSON: `?spec=json` did nothing.');
     } finally {
         await browser.close();
@@ -134,10 +166,17 @@ async function main() {
     }
 
     console.log('');
-    if (seen.size === 0 && jsonProblems.length === 0) {
+    const silent = control !== null && !control.heard;
+    if (seen.size === 0 && jsonProblems.length === 0 && !silent) {
         console.log(`✓ PASS — no [elicit] warnings across ${visiting.length} documented routes, ` +
-            `and ${compiled} examples build from their JSON spec`);
+            `and ${compiled} examples build from their JSON spec` +
+            (control ? ` (warnings are live: the provoked one printed on ${control.route})` : ' (no chart to provoke a warning on)'));
         process.exit(0);
+    }
+
+    if (silent) {
+        console.log(`✗ FAIL — warnings are off. chart.emit({}) on ${control.route} printed no [elicit] line, so this run ` +
+            'checked nothing. A production build of the docs needs NEXT_PUBLIC_ELICIT_WARNINGS=1.\n');
     }
 
     if (seen.size) {
@@ -150,7 +189,7 @@ async function main() {
     }
     if (jsonProblems.length) {
         console.log(`✗ FAIL — ${jsonProblems.length} example(s) the JSON spec does not cover.\n`);
-        for (const problem of jsonProblems) console.log(`  • ${problem}\n`);
+        for (const problem of jsonProblems.sort()) console.log(`  • ${problem}\n`);
     }
     process.exit(1);
 }

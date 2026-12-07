@@ -79,19 +79,23 @@ npm run build:lib && npm run check:bundle && \
 npm run check:warnings && npm run verify:browser
 ```
 
-The full browser gate takes about ten minutes. For everyday changes, run only what
+`npm run check:changed -- --full` runs that same chain, with the browser gates on a
+production build of the docs: about six minutes, against over twenty on `next dev`,
+which compiles each route on its first visit. For everyday changes, run only what
 covers the change:
 
 ```bash
 npm run check:changed              # plan from the diff against main, then run it
 npm run check:changed -- --dry     # print the plan only
+npm run check:changed -- --full    # the full chain
 ```
 
-It reads every file changed since the branch left `main` (commits, edits, new files):
+It reads every file changed since the branch left `main` (commits, edits, new and
+deleted files). On `main` itself it compares with what is pushed.
 
 | What changed | What runs |
 |---|---|
-| a mark, e.g. `src/plot/bar.js` | typecheck, `check:exports`, the unit tests that import it, both browser gates on `/marks/bar` |
+| a mark, e.g. `src/plot/bar.js` | typecheck, `check:exports`, every unit test, both browser gates on `/marks/bar` |
 | `src/edit/`, `src/elements/`, `src/ui/`, … | the same, on the docs routes for that area (`/editing`, `/ui`, …) |
 | the engine core (`src/core/`, `src/index.js`, `vocabulary.js`, `mark.js`) | the full chain |
 | a docs page (`apps/docs/app/marks/bar/…`) | both browser gates on that route |
@@ -99,8 +103,15 @@ It reads every file changed since the branch left `main` (commits, edits, new fi
 | the MCP (`packages/mcp/`, not its `*.md`) | the MCP's unit tests |
 | prose (`*.md`), workflows, anything else | nothing |
 
-The browser gates share one docs server: your `npm run dev` if it is running in
-`apps/docs`, otherwise one started for the run.
+The browser gates share one docs server. When they visit every route (`--full`, the
+engine core, the docs shell) it is a production build in `apps/docs/.next-gate`,
+served with `next start`; it never touches `.next`, so your `npm run dev` can keep
+running. The build keeps `[elicit]` warnings on (`NEXT_PUBLIC_ELICIT_WARNINGS=1`), and
+`check:warnings` provokes one warning to prove it. A production build has no React
+StrictMode double mount, so a bug that shows only on a remount needs a dev server.
+For a few routes the gates use your `npm run dev` if it is running in `apps/docs`,
+otherwise a `next dev` started for the run. `npm run check:warnings` and
+`npm run verify:browser` run directly also start `next dev`.
 
 Both gates also run by hand on a part of the docs:
 
@@ -110,6 +121,11 @@ npm run verify:browser -- --only=/marks/face,legend   # by route (and routes und
 npm run check:warnings -- --only=/editing
 npm run verify:browser -- --base=http://localhost:3000   # use your running dev server
 ```
+
+The gates open a route and wait until every example card on it carries `data-ready`
+(`apps/docs/components/ExampleLive.tsx` sets it once the card's charts have drawn their
+first frame, and drops it while a rebuild is pending). `check:warnings` and the route
+sweep visit routes on four pages at once; `--workers=N` changes that.
 
 `verify:browser` drives real pointer events,
 so it is the only thing that proves out the driver and session state machines.

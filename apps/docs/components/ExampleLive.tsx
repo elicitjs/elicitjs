@@ -461,6 +461,12 @@ export function ExampleLive({
   // In JSON mode the chart is built from the example's JSON spec, not its JavaScript.
   const specMode = useSpecMode();
   const [jsonView, setJsonView] = useState<JsonView | null>(null);
+  // The inputs of the last build that finished. The card is ready (`data-ready`,
+  // which the browser gates wait for) while they match the current inputs, so a
+  // pending rebuild, such as the switch to JSON after hydration, is never ready.
+  const [built, setBuilt] = useState<readonly unknown[] | null>(null);
+  const inputs = [evalCode, scope, chartMode, specMode, rerun] as const;
+  const ready = built !== null && built.every((v, i) => v === inputs[i]);
 
   const isEditable = codeMode === 'editable';
   const isVisual = codeMode === 'collapsed' || codeMode === 'readonly';
@@ -574,6 +580,8 @@ export function ExampleLive({
     if (!chart) return;
 
     let cancelled = false;
+    const builtNow = [evalCode, scope, chartMode, specMode, rerun] as const;
+    const unlisten: (() => void)[] = [];
 
     destroyAll(activeRef.current);
     activeRef.current = [];
@@ -723,6 +731,27 @@ export function ExampleLive({
           setFluid(true);
         }
       }
+      // A chart draws its first frame after a timeout, so the build is done once
+      // every chart has drawn (or been destroyed).
+      let waiting = created.length;
+      const drawn = () => {
+        waiting -= 1;
+        if (waiting === 0 && !cancelled) setBuilt(builtNow);
+      };
+      if (!waiting) setBuilt(builtNow);
+      for (const c of created) {
+        let seen = false;
+        const once = () => {
+          if (seen) return;
+          seen = true;
+          offRender();
+          offDestroy();
+          drawn();
+        };
+        const offRender = c.on('render', once);
+        const offDestroy = c.on('destroy', once);
+        unlisten.push(offRender, offDestroy);
+      }
     } catch (err) {
       if (cancelled) return;
       chart.replaceChildren();
@@ -730,10 +759,12 @@ export function ExampleLive({
       setElicited(null);
       setJsonView(null);
       setError(formatEvalError(err));
+      setBuilt(builtNow);
     }
 
     return () => {
       cancelled = true;
+      unlisten.forEach((off) => off());
       destroyAll(activeRef.current);
       activeRef.current = [];
     };
@@ -842,7 +873,12 @@ export function ExampleLive({
   );
 
   return (
-    <div className={cardClass} data-spec={specMode} data-json={json ? 'compiled' : noJson ? 'none' : undefined}>
+    <div
+      className={cardClass}
+      data-spec={specMode}
+      data-json={json ? 'compiled' : noJson ? 'none' : undefined}
+      data-ready={ready ? '' : undefined}
+    >
       <div className="card-head">
         <h3>{meta.title}</h3>
         {meta.blurb ? <p>{meta.blurb}</p> : null}

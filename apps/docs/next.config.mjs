@@ -12,17 +12,22 @@ const elicitSchema = path.join(libRoot, 'spec.schema.json');
 const rawLoader = path.join(__dirname, 'loaders/raw-string-loader.cjs');
 
 // Static export is OPT-IN, via DOCS_EXPORT=1 (see scripts/build-site.mjs).
-// It must never be the default: `next dev` backs both regression gates in the
-// library repo (verify:browser drives real gestures, check:warnings reads console
-// output), and an exported build has no dev server to drive. Gating it here keeps
-// one config honest for both jobs.
+// It must never be the default: the browser gates need a running server, either
+// `next dev` or `next start` on a normal build.
 const isExport = process.env.DOCS_EXPORT === '1';
+// DOCS_GATE=1: the production build the browser gates run on (scripts/check-changed.mjs).
+// It gets its own folder so it never touches .next, which a running `next dev` uses.
+const isGate = process.env.DOCS_GATE === '1';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Dev only. Keep every compiled page: the default drops a page after 60 s out of
+  // the last few, so a gate that tours the routes recompiled each one on every visit.
+  onDemandEntries: { maxInactiveAge: 60 * 60 * 1000, pagesBufferLength: 500 },
   // GitHub Pages serves no directory-index rewrites, so every route is emitted as
   // its own `index.html` under a trailing-slash path.
   ...(isExport ? { output: 'export', trailingSlash: true, images: { unoptimized: true } } : {}),
+  ...(isGate ? { distDir: '.next-gate' } : {}),
   // Allow importing the library from packages/elicitjs/src
   outputFileTracingRoot: workspaceRoot,
   pageExtensions: ['ts', 'tsx', 'mdx'],

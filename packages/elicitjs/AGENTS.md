@@ -40,14 +40,19 @@ npm run build:lib && npm run check:bundle && \
 npm run check:warnings && npm run verify:browser
 ```
 
+`npm run check:changed -- --full` from the root runs the same chain, with the browser gates on a
+production build of the docs (about 4x faster than `next dev`; no React StrictMode double mount).
+Running `check:warnings` or `verify:browser` directly still starts `next dev`.
+
 - `npm test` — vitest unit tests in `test/`.
 - `npm run check:exports` — runtime exports ↔ `src/index.d.ts`, both directions; option interfaces ↔ `vocabulary.js`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
 - `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc. Never hand-edit that file.
 - `npm run gen:schema` — regenerates `spec.schema.json` (the JSON spec's JSON Schema) from the vocabulary, the `SPEC_*` tables, the drivers and the `.d.ts` files. `npm run gen:warnings` regenerates `skills/elicit/references/warnings.md` from `WARNINGS` in `src/core/dev.js`. `npm test` fails when either is stale; never hand-edit them.
-- `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
+- `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It provokes one warning itself (`chart.emit({})`) and fails if that does not print, so a silenced build cannot pass. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
 - `npm run verify:browser` — boots `apps/docs`, drives real Chromium pointer events. If you touched dispatch, marks or edits, add a check here: interaction bugs are invisible to typecheck. A single red route that passed earlier in the same run is dev-server noise; re-run first.
   - The script is a list of `await section('Title', async () => { … })` blocks. A section opens its own route first, so it can run alone; one that continues on the previous section's page is merged into it as a `// -- Title` comment. Helpers more than one section uses sit in the shared block above the first section.
   - `--only=/route,word` runs the sections that open that route (or one under it) or have the word in their title; `--list` prints them. For everyday changes use `npm run check:changed` from the root.
+  - `open()` waits for every example card's `data-ready` (ExampleLive), and a gesture helper ends with `settled()` (two frames), not a fixed pause. Keep a `waitForTimeout` only where the wait is real timing: the wheel's 350 ms transaction, the UI's linger, a debounce, motion.
 - `npm run dev` — docs dev server, for driving a gesture by hand.
 - After touching `src/core/dev.js`, confirm warnings survive the build with node (grep on the one-line bundle reports nothing):
   `node -e "const s=require('fs').readFileSync('dist/elicit.js','utf8'); console.log(s.split('[elicit]').length-1)"` — expect ~18, never 0.
