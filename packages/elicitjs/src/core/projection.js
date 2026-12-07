@@ -293,9 +293,9 @@ export function invertPoint(projection, pointer) {
 }
 
 /**
- * Geographic AABB → screen rectangle (axis-aligned in pixel space from the four
- * projected corners). Lon/lat boxes appear curved under Mercator; the node is
- * the AABB of the projected corners — good enough for handles and brush hit-tests.
+ * Geographic AABB → screen rectangle: the pixel bounding box of the four projected
+ * corners. Exact on a cylindrical projection, where a lon/lat box is a rectangle;
+ * elsewhere the box's edges can bow past it.
  * @param {ProjectionContext | null | undefined} projection
  * @param {number} west
  * @param {number} south
