@@ -290,13 +290,8 @@ export function resolveScales(features, tables, spec, dims) {
       }
       continue;
     }
-    if (!entries.length && !hasData) {
-      throw new Error(
-        `[elicit] cannot resolve a scale for channel "${channel}": field(s) ` +
-          `${a.fields.map((f) => `"${f}"`).join(", ")} have no schema entry and there is no data ` +
-          `to infer from. Declare them in the Elicit spec's schema.`,
-      );
-    }
+    // No schema entry and no rows (the last one was deleted): the unknown-column
+    // warning above stands, and the scale is built empty, as it is with rows.
 
     const opt = {
       ...normalizeScaleOption(a.scaleOpt),
