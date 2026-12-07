@@ -27,7 +27,8 @@ const FRAME_KEYS = ['x', 'y', 'size'];
 // mode, else the first shaped part), never on every part.
 const GLYPH_KEYS = ['ports', 'fold'];
 
-// Counts composite calls so every glyph gets its own paint group.
+// Counts composite calls so every glyph gets its own paint group, and an unnamed
+// glyph its own part ids.
 let glyphSeq = 0;
 
 /**
@@ -222,7 +223,8 @@ function frameTracks(channels, names, frame) {
  */
 export function composite(options = {}) {
     // This glyph's paint group, per call (not per id) so two id-less composites stay apart.
-    const glyph = `glyph#${++glyphSeq}`;
+    const seq = ++glyphSeq;
+    const glyph = `glyph#${seq}`;
     // Desugar top-level shorthands (fill, angle, size, …) into composite channels.
     const opts = normalizeMarkOptions(options, { mark: 'composite', allow: MARK_OPTIONS.composite });
     const {
@@ -244,7 +246,9 @@ export function composite(options = {}) {
         discreteScale = 'band'
     } = opts;
 
-    const name = id || 'composite';
+    // Part ids are `name/part`, and the engine keys nodes, hover and picks by id,
+    // so an unnamed composite takes a name no other composite in the chart has.
+    const name = id || `composite#${seq}`;
     const last = parts.length - 1;
 
     // Fold `frame:` sugar away first so `frameSpecOf` is the one reader of "is this local".

@@ -39,6 +39,9 @@ const SHARED_CHANNELS = ['x', 'y', 'angle'];
 /** Channels that size the box and turn its auto-sizing off. */
 const SIZE_CHANNELS = ['width', 'height'];
 
+// Counts unnamed stickers, so each one's parts get ids of their own.
+let stickerSeq = 0;
+
 /**
  * sticker — a rounded box with text in it, sized by the text.
  * @param {any} [options]
@@ -62,7 +65,8 @@ export function sticker(options = {}) {
         format,
     } = opts;
     const common = markCommon(opts);
-    const name = common.id || 'sticker';
+    // Part ids are `name/part`; two unnamed stickers must not share them.
+    const name = common.id || `sticker#${++stickerSeq}`;
 
     /** @type {Record<string, any>} */
     const shared = {};
@@ -161,5 +165,5 @@ export function sticker(options = {}) {
     ];
 
     // The composite gets nothing editable, so it can't route edits to the label.
-    return composite({ id: common.id, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
+    return composite({ id: name, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
 }

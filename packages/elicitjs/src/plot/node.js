@@ -28,6 +28,9 @@ const LABEL_CHANNELS = ['text', 'fontSize', 'fontWeight', 'fontStyle', 'fontFami
  */
 const SHARED_CHANNELS = ['x', 'y'];
 
+// Counts unnamed nodes, so each one's parts get ids of their own.
+let nodeSeq = 0;
+
 /**
  * node — a dot with a label, over one row each.
  * @param {any} [options]
@@ -42,7 +45,8 @@ export function node(options = {}) {
     });
     const { channels = {}, dy = -16, shape, format } = opts;
     const common = markCommon(opts);
-    const name = common.id || 'node';
+    // Part ids are `name/part`; two unnamed nodes must not share them.
+    const name = common.id || `node#${++nodeSeq}`;
 
     /** @type {Record<string, any>} */
     const shared = {};
@@ -74,5 +78,5 @@ export function node(options = {}) {
         channels: dot,
     }));
 
-    return composite({ ...common, channels: shared, parts });
+    return composite({ ...common, id: name, channels: shared, parts });
 }
