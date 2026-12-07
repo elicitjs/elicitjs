@@ -6,7 +6,8 @@
 //   measure (data type):  channel `type` > schema `type` > inference from values
 //   scale (how to draw):  spec.scales[ch] > channel `scale` > scaleTypeFor(...)
 //   domain:               the union of the schema domains of every field on the
-//                         axis (an error bar's mean/lo/hi), else inferred from values
+//                         axis (an error bar's mean/lo/hi), else inferred from values;
+//                         an open discrete domain adds the values its rows hold
 
 import { createScale, createPairedScale, adoptScale, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf, SCALE_TYPES } from "./scales.js";
 import {
@@ -21,12 +22,33 @@ import {
   pairOf,
   offsetParentOf,
   frameSpecOf,
+  isDiscreteMeasure,
 } from "./encoding.js";
 import { createViewProjection } from "./projection.js";
 
 // Scales re-resolve every render; `warn` dedups once per key.
 import { warn as warnOnce } from "./dev.js";
 import { refDomain, fieldsOf, isRefType } from "./schema.js";
+
+/**
+ * An open discrete domain is a starting set: the declared list, then every other
+ * value the field's table holds, in order of first appearance. Read off the rows at
+ * each resolve, so every write path and every chart on the dataset agree, and a
+ * value leaves the domain with its last row. Any other field comes back as is.
+ * @param {import('../types').FieldSchema} declared
+ * @param {string} field
+ * @param {any[]} rows the field's whole table
+ * @returns {import('../types').FieldSchema}
+ */
+function withRowValues(declared, field, rows) {
+  if (!declared.open || !Array.isArray(declared.domain) || !isDiscreteMeasure(declared.type)) return declared;
+  const domain = [...declared.domain];
+  for (const row of rows) {
+    const v = row ? row[field] : undefined;
+    if (v != null && !domain.includes(v)) domain.push(v);
+  }
+  return domain.length === declared.domain.length ? declared : { ...declared, domain };
+}
 
 /**
  * Bring the three forms a `scale` option can take to one shape.
@@ -222,7 +244,7 @@ export function resolveScales(features, tables, spec, dims) {
             domain: refDomain(schemaSpec, declared, tables),
             open: true,
           });
-        } else if (declared) a.schemas.push(declared);
+        } else if (declared) a.schemas.push(withRowValues(declared, chSpec.field, rowsOf(feature)));
         else if (!a.undeclared.includes(chSpec.field)) a.undeclared.push(chSpec.field);
         for (const d of rowsOf(feature)) a.values.push(d[chSpec.field]);
       } else if (chSpec.datum !== undefined) {
