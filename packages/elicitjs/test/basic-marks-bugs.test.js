@@ -114,3 +114,69 @@ describe('waffle outside its domain', () => {
         expect(await filledCells(5)).toBe(5);
     });
 });
+
+describe('default colours follow the theme', () => {
+    const schema = {
+        g: { type: 'categorical', domain: ['a', 'b'] },
+        v: { type: 'quantitative', domain: [0, 10] },
+    };
+    const data = [{ g: 'a', v: 4 }, { g: 'b', v: 7 }];
+    const paint = async (spec, sel, attr) => {
+        const c = mount({ schema, data, theme: 'dark', ...spec });
+        await tick();
+        return all(c, sel).map((n) => n.getAttribute(attr));
+    };
+    // `none(list, ...old)`: no painted colour is one of the light-theme colours the mark used to hard-code.
+    const none = (list, ...old) => list.forEach((v) => expect(old).not.toContain(v));
+
+    it('text', async () => {
+        const fills = await paint({ marks: [plot.text({ channels: { x: { field: 'g' }, y: { field: 'v' }, text: { field: 'g' } } })] }, 'text', 'fill');
+        expect(fills.length).toBeGreaterThan(0);
+        none(fills, '#111');
+    });
+
+    it('needle', async () => {
+        const fills = await paint({ marks: [plot.needle({ channels: { theta: { field: 'v' } } })] }, 'path.mark-line', 'fill');
+        expect(fills.length).toBeGreaterThan(0);
+        none(fills, '#1e293b');
+    });
+
+    it('arc: fill', async () => {
+        const spec = { marks: [plot.arc({ channels: { theta: { field: 'v' } } })] };
+        const fills = await paint(spec, 'path.mark-line', 'fill');
+        expect(fills.length).toBeGreaterThan(0);
+        none(fills, '#4f46e5');
+    });
+
+    it('dotStack: ghost ring and count label', async () => {
+        const spec = { marks: [plot.dotStack({ label: true, channels: { x: { field: 'g' } } })] };
+        const c = mount({ schema, data, theme: 'dark', ...spec });
+        await tick();
+        const ring = all(c, 'circle.mark').filter((n) => n.getAttribute('fill') === 'none').map((n) => n.getAttribute('stroke'));
+        expect(ring.length).toBeGreaterThan(0);
+        none(ring, '#bbb');
+        const labels = all(c, 'text.mark').map((n) => n.getAttribute('fill'));
+        expect(labels.length).toBeGreaterThan(0);
+        none(labels, '#555');
+    });
+
+    it('waffle: empty cells', async () => {
+        const c = mount({
+            schema, data: [{ g: 'a', v: 2 }], theme: 'dark',
+            marks: [plot.waffle({ channels: { x: { field: 'g' }, count: { field: 'v' } } })],
+        });
+        await tick();
+        const fills = all(c, 'rect.mark').map((n) => n.getAttribute('fill'));
+        expect(fills.length).toBeGreaterThan(0);
+        none(fills, '#eee');
+    });
+
+    it('the default theme keeps its look', async () => {
+        const c = mount({
+            schema, data, marks: [plot.text({ channels: { x: { field: 'g' }, y: { field: 'v' }, text: { field: 'g' } } })],
+        });
+        await tick();
+        // ui.ink on the default theme, close to the old #111.
+        expect(all(c, 'text').map((n) => n.getAttribute('fill'))).toContain('#1f2937');
+    });
+});

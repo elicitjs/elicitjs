@@ -59,7 +59,7 @@ function dominantBaselineOf(anchor) {
 export function textNodeAt(scales, channels, d, i, px, py, opts = {}) {
     const { format = (/** @type {any} */ v) => v, data, wrap: wrapOpt, lineHeight } = opts;
     const wrap = typeof wrapOpt === 'function' ? wrapOpt(d, i, data || [d]) : wrapOpt;
-    const style = resolveStyle(scales, channels, d, markDefaults(scales, 'text', { fill: '#111' }), i, data);
+    const style = resolveStyle(scales, channels, d, markDefaults(scales, 'text', { fill: themeOf(scales).ui.ink }), i, data);
 
     const dx = +rawChannel(channels, 'dx', d, 0, i, data) || 0;
     const dy = +rawChannel(channels, 'dy', d, 0, i, data) || 0;

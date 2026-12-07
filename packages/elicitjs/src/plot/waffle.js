@@ -78,7 +78,7 @@ export function waffle(options = {}) {
         gap = 1,
         shape = 'square',
         showEmpty = true,
-        emptyFill = '#eee'
+        emptyFill: emptyFillOption
     } = opts;
 
     if (!SHAPES.includes(shape)) {
@@ -140,6 +140,8 @@ export function waffle(options = {}) {
             const nodes = [];
 
             const waffleDefaults = markDefaults(scales, 'waffle', { fill: themeOf(scales).ink });
+            // Unfilled cells are the track the fill runs along.
+            const emptyFill = emptyFillOption ?? themeOf(scales).widget.track;
             currentData.forEach((/** @type {any} */ d, i) => {
                 // No category (or nested category): draw nothing. A missing count
                 // keeps its empty grid for the reader to fill.
