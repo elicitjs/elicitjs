@@ -49,6 +49,8 @@ schema: {
 }
 ```
 
+Leave one end of a numeric or temporal domain open with `null`: `domain: [0, null]` keeps a value at or above 0, with no ceiling. JSON has no `Infinity`, so `null` is the spelling in both JavaScript and JSON. The axis reaches the furthest row on the open side.
+
 `structure: "network"` gives a `nodes` table and a `links` table under `tables`. Each has its own columns, so a node and a link both carry their own attributes. The column types `source` and `target` name the two ends of a link. Each is a reference to a node.
 
 ```js
@@ -132,7 +134,7 @@ Positional scales are shared across the interface. Two tables that encode differ
 
 <Section id="temporal" title="A temporal axis">
 
-`type: "temporal"` on a field. Dates place, drag, and invert like any continuous axis. A temporal column holds `Date`s: an ISO string or epoch number in `data` or `setData()` is stored as a `Date`, so `getData()` returns `Date`s.
+`type: "temporal"` on a field. Dates place, drag, and invert like any continuous axis. A temporal column holds `Date`s: an ISO string or epoch number in `data` or `setData()` is stored as a `Date`, so `getData()` returns `Date`s. The field's `domain` takes `Date`s or ISO strings. JSON has no dates, so a JSON spec writes `["2020-01-01", "2021-01-01"]`. A string that is not a date is reported, and the domain is ignored.
 
 <Example
   code={beliefsOverTime}

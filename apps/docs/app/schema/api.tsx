@@ -27,7 +27,11 @@ export const api: ApiEntry[] = [
         name: "domain",
         type: "any[]",
         default: "—",
-        desc: "The field’s data range or category list; feeds the resolved scale and the axis.",
+        desc: (
+          <>
+            The field’s data range or category list; feeds the resolved scale and the axis. A quantitative or temporal domain is <code className="inline">[min, max]</code>. Write <code className="inline">null</code> at an end for no limit on that side: <code className="inline">[0, null]</code>. The axis then reaches the furthest row on that side. A temporal end is a Date or an ISO string, such as <code className="inline">"2020-01-01"</code>.
+          </>
+        ),
       },
       {
         name: "open",
@@ -35,7 +39,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Is the domain a ceiling or a starting set? Closed (the default) means the declared categories are the whole vocabulary: <code className="inline">edit.stack.cut()</code> hands out the unused ones and refuses once they run out, and a seed value outside the domain is reported. <code className="inline">open: true</code> lets a cut append a new category and skips that check. A field with no <code className="inline">domain</code> is open either way — its domain is inferred from the data.
+            Is the domain a ceiling or a starting set? Closed (the default) means the declared categories are the whole vocabulary: <code className="inline">edit.stack.cut()</code> hands out the unused ones and refuses once they run out, and a seed value outside the domain is reported. <code className="inline">open: true</code> lets a cut append a new category and skips that check. The scale then shows every value in the rows: the declared categories first, then the others in the order they first appear. A value that is only in the rows leaves the scale with its last row. A field with no <code className="inline">domain</code> is open either way — its domain is inferred from the data.
           </>
         ),
       },

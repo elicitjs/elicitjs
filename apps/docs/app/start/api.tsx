@@ -377,7 +377,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Set a field&rsquo;s domain, for a zoom button or a reset. One undo step; <code className="inline">null</code> restores the declared domain. Every chart shares the domain. See <a href="/editing/axis#set-domain">Zoom &amp; pan</a>.
+            Set a field&rsquo;s domain, for a zoom button or a reset. One undo step; <code className="inline">null</code> restores the declared domain. A temporal end may be an ISO string, and <code className="inline">null</code> at an end means no limit on that side. Every chart shares the domain. See <a href="/editing/axis#set-domain">Zoom &amp; pan</a>.
           </>
         ),
       },
