@@ -193,9 +193,11 @@ export function bindPointerEvents(surface, getCtx) {
         try { surface.setPointerCapture(e.pointerId); } catch { /* not fatal */ }
     });
 
-    // Pointer position for `tracksPointer` guides, once per frame.
+    // Pointer position for `tracksPointer` guides, once per frame. A frame that
+    // lands after the renderer let go of its context does nothing.
     const track = frameThrottle((/** @type {any} */ e, /** @type {number} */ x, /** @type {number} */ y) => {
-        getCtx().onEvent({ type: 'pointermove', x, y, rawEvent: e });
+        const ctx = getCtx();
+        if (ctx) ctx.onEvent({ type: 'pointermove', x, y, rawEvent: e });
     });
 
     on('pointermove', (e) => {
@@ -293,6 +295,7 @@ export function bindPointerEvents(surface, getCtx) {
     const unbind = () => {
         for (const [type, fn, opts] of bound) surface.removeEventListener(type, fn, opts);
         bound.length = 0;
+        track.cancel();
         unwatchModifiers();
         gesture = null;
         at = null;

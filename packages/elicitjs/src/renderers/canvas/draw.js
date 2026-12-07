@@ -14,9 +14,14 @@ let activeFont = null;
 /** @type {{ cache: Map<string, any>, requestRepaint: () => void } | null} */
 let activeImages = null;
 
+// The most pictures one renderer keeps. A map panned far loads tile after tile;
+// past this many, the least recently drawn is dropped. Well above what one frame draws.
+export const IMAGE_CACHE_SIZE = 512;
+
 /**
  * A loaded picture, or null while it loads. A miss starts the load and repaints
- * when it arrives; a failed load warns once.
+ * when it arrives; a failed load warns once. Each use moves the picture to the
+ * back of the cache, and the front is dropped past IMAGE_CACHE_SIZE.
  * @param {string} href
  * @returns {HTMLImageElement | null}
  */
@@ -24,14 +29,21 @@ function loadImage(href) {
     if (!activeImages || typeof Image === 'undefined') return null;
     const { cache, requestRepaint } = activeImages;
     let entry = cache.get(href);
-    if (!entry) {
+    if (entry) {
+        cache.delete(href);
+    } else {
         const img = new Image();
         entry = { img, ready: false };
         const e = entry;
-        img.onload = () => { e.ready = true; requestRepaint(); };
+        // A picture dropped while it loaded asks for no repaint.
+        img.onload = () => { e.ready = true; if (cache.get(href) === e) requestRepaint(); };
         img.onerror = () => warn('load-failed', 'image:load', `could not load the image "${href}" (later failures are not reported).`);
         img.src = href;
-        cache.set(href, entry);
+    }
+    cache.set(href, entry);
+    for (const old of cache.keys()) {
+        if (cache.size <= IMAGE_CACHE_SIZE) break;
+        cache.delete(old);
     }
     return entry.ready ? entry.img : null;
 }
