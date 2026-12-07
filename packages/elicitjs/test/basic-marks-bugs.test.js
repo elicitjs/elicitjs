@@ -3,7 +3,7 @@
 // a waffle below its domain, and the default colours of text, needle, arc,
 // dotStack and waffle under a dark theme.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, onWarning, setWarnings } from '../src/index.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const mounted = [];
@@ -45,4 +45,51 @@ describe('rule with a derived position', () => {
         expect(lines).toHaveLength(1);
         expect(Number(lines[0].getAttribute('x1'))).toBe(80);
     });
+});
+
+describe('stacked bar with a value channel that is not a field', () => {
+    const schema = {
+        g: { type: 'categorical', domain: ['a', 'b'] },
+        s: { type: 'categorical', domain: ['p', 'q'] },
+        v: { type: 'quantitative', domain: [0, 100] },
+    };
+    const data = [{ g: 'a', s: 'p', v: 20 }, { g: 'a', s: 'q', v: 30 }];
+    const stacked = (y) => mount({
+        schema, data,
+        marks: [plot.barY({ channels: { x: { field: 'g' }, y, stack: { field: 's' }, fill: { field: 's' } } })],
+    });
+    const rects = (c) => all(c, 'rect.mark')
+        .map((r) => ({ y: Number(r.getAttribute('y')), h: Number(r.getAttribute('height')) }));
+
+    it('stacks a { datum } value: each part is that tall, one on top of the other', async () => {
+        const c = stackedDatum();
+        await tick();
+        // The plot is 250 tall over the domain [0, 100]: a datum of 25 is 62.5px.
+        const r = rects(c).sort((p, q) => q.y - p.y);
+        expect(r).toHaveLength(2);
+        expect(r[0].h).toBeCloseTo(62.5);
+        expect(r[1].h).toBeCloseTo(62.5);
+        expect(r[0].y).toBeCloseTo(250 - 62.5);
+        expect(r[1].y).toBeCloseTo(250 - 125);
+    });
+
+    it('does not draw zero-height parts for { fn }, and says why', async () => {
+        const codes = [];
+        const off = onWarning((w) => codes.push(w.code));
+        const c = stacked({ fn: (d) => 300 - d.v * 3 });
+        await tick();
+        off();
+        expect(rects(c).filter((x) => x.h > 0).length).toBeGreaterThan(0);
+        expect(codes).toContain('channel-form');
+    });
+
+    function stackedDatum() {
+        return mount({
+            schema, data,
+            marks: [
+                plot.barY({ channels: { x: { field: 'g' }, y: { datum: 25 }, stack: { field: 's' }, fill: { field: 's' } } }),
+                plot.point({ channels: { x: { field: 'g' }, y: { field: 'v' } } }),
+            ],
+        });
+    }
 });
