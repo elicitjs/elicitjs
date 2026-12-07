@@ -12,13 +12,27 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      # The gates a fresh clone can run. The browser gates (verify:browser,
-      # check:warnings) drive a docs dev server and stay local.
+      # The gates that need no browser. The `browser` job runs the other two.
       - run: npm run typecheck
       - run: npm run check:exports
       - run: npm test
       - run: npm run build:lib
       - run: npm run check:bundle
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      # check:warnings and verify:browser on every docs route, against a production
+      # build of the docs with [elicit] warnings kept on.
+      - run: npm run check:changed -- --browser
 
   docs:
     runs-on: ubuntu-latest

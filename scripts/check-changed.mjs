@@ -4,6 +4,7 @@
 //   npm run check:changed              plan and run
 //   npm run check:changed -- --dry     print the plan only
 //   npm run check:changed -- --full    the full chain (before committing a structural change)
+//   npm run check:changed -- --browser the two browser gates on every route, nothing else (CI)
 //   npm run check:changed -- --since=origin/main   compare with another ref (default: main)
 //   npm run check:changed -- --dry --files=packages/elicitjs/src/plot/bar.js   what would these files run?
 //
@@ -18,11 +19,14 @@
 //   docs shell       (components, lib, styles, config) check:warnings everywhere and the
 //                    route sweep of verify:browser.
 //   MCP code         (packages/mcp, but not its *.md) its unit tests.
+//   dependencies     (the root package.json, the lockfile) the full chain and the MCP's tests.
+//   library config   (its package.json, tsconfig, vite and vitest configs, spec.schema.json)
+//                    typecheck, check:exports, every unit test, the build and check:bundle.
 //   anything else    nothing.
 //
 // The browser gates share one docs server, stopped at the end if started here:
 //
-//   every route      (--full, an engine core or docs shell change) a production build
+//   every route      (--full, --browser, an engine core or docs shell change) a production build
 //                    of the docs, in apps/docs/.next-gate, served with `next start`.
 //                    About 4x faster than `next dev`, which compiles each route on its
 //                    first visit. The build keeps [elicit] warnings on
@@ -46,7 +50,7 @@ const { routes } = await import(path.join(libDir, 'scripts/docs-routes.mjs'));
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const DRY = process.argv.includes('--dry');
-const FULL = process.argv.includes('--full');
+const BROWSER = process.argv.includes('--browser');
 const SINCE = arg('since') || 'main';
 const FILES = arg('files');
 
@@ -61,9 +65,10 @@ const exists = (f) => fs.existsSync(path.join(root, f));
 // On the compared branch itself the merge-base is HEAD, so compare with what is pushed.
 const onSince = !arg('since') && tryGit('rev-parse', '--abbrev-ref', 'HEAD') === SINCE;
 const since = (onSince && tryGit('rev-parse', '--abbrev-ref', `${SINCE}@{upstream}`)) || SINCE;
-const base = FILES ? null : git('merge-base', 'HEAD', since);
+// --browser reads no diff: a CI checkout has no `main` to compare with.
+const base = FILES || BROWSER ? null : git('merge-base', 'HEAD', since);
 // A deleted file counts: what it covered still has to pass without it.
-const changed = FILES ? FILES.split(',').map((f) => f.trim()).filter(Boolean) : [...new Set([
+const changed = BROWSER ? [] : FILES ? FILES.split(',').map((f) => f.trim()).filter(Boolean) : [...new Set([
     ...lines(git('diff', '--name-only', base)),
     ...lines(git('ls-files', '--others', '--exclude-standard')),
 ])];
@@ -73,6 +78,10 @@ const libSrc = changed.filter((f) => f.startsWith(LIB + 'src/')).map((f) => f.sl
 const libTests = changed.filter((f) => f.startsWith(LIB + 'test/')).map((f) => f.slice(LIB.length));
 const docsFiles = changed.filter((f) => f.startsWith('apps/docs/'));
 const mcpFiles = changed.filter((f) => f.startsWith('packages/mcp/') && !f.endsWith('.md'));
+// Every package's dependencies come from these two.
+const deps = changed.some((f) => f === 'package.json' || f === 'package-lock.json');
+const libConfig = changed.filter((f) => /^packages\/elicitjs\/(package\.json|tsconfig\.json|vite\.lib\.config\.js|vitest\.config\.js|spec\.schema\.json)$/.test(f));
+const FULL = process.argv.includes('--full') || deps;
 const gateScripts = changed.filter((f) => /^packages\/elicitjs\/scripts\/(verify-browser|check-warnings|docs-routes)\.mjs$/.test(f));
 
 // ---- Which docs routes show the change -----------------------------------------
@@ -110,13 +119,15 @@ function docsRoute(f) {
 // Prose files the build does not read change nothing a gate can see.
 const docsCode = docsFiles.filter((f) => !/\.(md)$/.test(f) && !f.startsWith('apps/docs/explorations/'));
 
-let everyRoute = FULL;
+let everyRoute = FULL || BROWSER;
 let shellOnly = false;
 const pickRoutes = new Set();
 for (const f of libSrc) {
     const r = libRoutes(f);
     if (r === null) everyRoute = true; else r.forEach((x) => pickRoutes.add(x));
 }
+// The playground's editor reads the schema for its hints and checks.
+if (libConfig.includes(LIB + 'spec.schema.json')) pickRoutes.add('/playground');
 for (const f of docsCode) {
     const r = docsRoute(f);
     if (r === null) shellOnly = true; else r.forEach((x) => pickRoutes.add(x));
@@ -126,12 +137,20 @@ for (const f of docsCode) {
 /** @type {{ why: string, cmd: string[], cwd: string, browser?: boolean }[]} */
 const steps = [];
 const lib = (why, ...cmd) => steps.push({ why, cmd, cwd: libDir });
-if (FULL) {
-    lib('full chain', 'npm', 'run', 'typecheck');
-    lib('full chain', 'npm', 'run', 'check:exports');
-    lib('full chain', 'npm', 'test');
-    lib('full chain', 'npm', 'run', 'build:lib');
-    lib('full chain', 'npm', 'run', 'check:bundle');
+const chain = (why) => {
+    lib(why, 'npm', 'run', 'typecheck');
+    lib(why, 'npm', 'run', 'check:exports');
+    lib(why, 'npm', 'test');
+    lib(why, 'npm', 'run', 'build:lib');
+    lib(why, 'npm', 'run', 'check:bundle');
+};
+const fullWhy = deps ? 'dependencies changed: full chain' : 'full chain';
+if (BROWSER) {
+    // The gates only: the other checks have their own CI job.
+} else if (FULL) {
+    chain(fullWhy);
+} else if (libConfig.length) {
+    chain(`${libConfig.map((f) => path.basename(f)).join(', ')} changed`);
 } else if (libSrc.length || libTests.length) {
     const code = libSrc.some((f) => !f.endsWith('.d.ts'));
     if (libSrc.length) {
@@ -150,10 +169,10 @@ if (FULL) {
         lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'check:bundle');
     }
 }
-if (mcpFiles.length) steps.push({ why: 'MCP changed: its unit tests', cmd: ['npm', 'test'], cwd: mcpDir });
+if (!BROWSER && (mcpFiles.length || deps)) steps.push({ why: `${deps ? 'dependencies' : 'MCP'} changed: its unit tests`, cmd: ['npm', 'test'], cwd: mcpDir });
 const only = [...pickRoutes].sort();
 if (everyRoute) {
-    const why = FULL ? 'full chain' : 'engine core changed: every route';
+    const why = BROWSER ? 'every route' : FULL ? fullWhy : 'engine core changed: every route';
     steps.push({ why, cmd: ['node', 'scripts/check-warnings.mjs'], cwd: libDir, browser: true });
     steps.push({ why, cmd: ['node', 'scripts/verify-browser.mjs'], cwd: libDir, browser: true });
 } else {
@@ -168,8 +187,10 @@ if (everyRoute) {
     }
 }
 
-console.log(`${FILES ? 'Given' : `Changed since ${since} (${base.slice(0, 8)}):`} ${changed.length} file(s)` +
-    ` — library source ${libSrc.length}, library tests ${libTests.length}, docs ${docsFiles.length}, MCP ${mcpFiles.length}`);
+if (!BROWSER) {
+    console.log(`${FILES ? 'Given' : `Changed since ${since} (${base.slice(0, 8)}):`} ${changed.length} file(s)` +
+        ` — library source ${libSrc.length}, library tests ${libTests.length}, docs ${docsFiles.length}, MCP ${mcpFiles.length}`);
+}
 if (gateScripts.length) {
     console.log(`\nNote: ${gateScripts.map((f) => path.basename(f)).join(', ')} changed. Run the part you changed,` +
         ` e.g. node scripts/verify-browser.mjs --only=<title or route> (see --list).`);

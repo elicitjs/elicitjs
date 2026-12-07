@@ -228,7 +228,7 @@ Nothing here lists the grammar by hand. The catalogue walks the library's `autho
 
 Commands below run from the monorepo root. `npm run build:mcp` rebuilds both built assets.
 
-After the docs change, run `npm run build:docs-index -w elicitjs-mcp`. It reads `apps/docs` (or the path you pass) and records each example's JSON form by running it. `test/docs.test.js` fails when the index is older than the docs, when a docs example no longer runs, or when an example loses its JSON form.
+After the docs change, run `npm run build:docs-index -w elicitjs-mcp`. It reads `apps/docs` (or the path you pass) and records each example's JSON form by running it. `test/docs.test.js` fails when the index does not match the docs pages and examples (by a hash of their text), when a docs example no longer runs, or when an example loses its JSON form.
 
 `test/server.test.js` holds a token budget: it fails when the tool definitions, the instructions or a skill file pass a set size. Raise a limit only on purpose; the first two are paid on every turn. `test/protocol.test.js` starts `src/cli.js` and connects as a 2026-07-28 client and as a 2025-era one.
 

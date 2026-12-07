@@ -3,21 +3,11 @@ import path from 'node:path';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { getCorpus, INDEX_FILE } from '../src/docs.js';
 import { runSpec } from '../src/runtime.js';
+import { docsHash } from '../scripts/docs-hash.js';
 import { connect, call } from './helpers.js';
 
 const DOCS = path.resolve(path.dirname(INDEX_FILE), '..', '..', '..', 'apps', 'docs');
 const hasDocs = fs.existsSync(path.join(DOCS, 'app'));
-
-function newestMtime(dir) {
-    let max = 0;
-    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (ent.name === 'node_modules' || ent.name.startsWith('.')) continue;
-        const p = path.join(dir, ent.name);
-        if (ent.isDirectory()) max = Math.max(max, newestMtime(p));
-        else if (/\.(mdx|txt)$/.test(ent.name)) max = Math.max(max, fs.statSync(p).mtimeMs);
-    }
-    return max;
-}
 
 describe('the docs index', () => {
     it('is bundled', () => {
@@ -27,10 +17,9 @@ describe('the docs index', () => {
         expect(c.examples.size).toBeGreaterThan(100);
     });
 
-    // By modification time, so local only: a fresh CI checkout stamps every file at once.
-    it.skipIf(!hasDocs || !!process.env.CI)('is not older than the docs (run npm run build:docs-index -w elicitjs-mcp)', () => {
-        const built = Date.parse(getCorpus().index.builtAt);
-        expect(newestMtime(path.join(DOCS, 'app'))).toBeLessThanOrEqual(built);
+    // By content, so a branch switch or a fresh checkout changes nothing.
+    it.skipIf(!hasDocs)('matches the docs (run npm run build:docs-index -w elicitjs-mcp)', () => {
+        expect(getCorpus().index.sourceHash).toBe(docsHash(path.join(DOCS, 'app')));
     });
 
     it('runs every docs example without an error', async () => {

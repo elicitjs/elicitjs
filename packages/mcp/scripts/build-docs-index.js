@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LIB_DIR, libVersion } from '../src/config.js';
 import { INDEX_FILE } from '../src/docs.js';
+import { docsHash } from './docs-hash.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DOCS = path.resolve(process.argv[2] || process.env.ELICITJS_DOCS_PATH || path.join(here, '..', '..', '..', 'apps', 'docs'));
@@ -148,6 +149,8 @@ const library = LIB_FILES
 
 const index = {
     builtAt: new Date().toISOString(),
+    // What test/docs.test.js compares with the docs as they are now.
+    sourceHash: docsHash(appDir),
     libraryVersion: libVersion(),
     pages,
     examples: [...examples.values()],
