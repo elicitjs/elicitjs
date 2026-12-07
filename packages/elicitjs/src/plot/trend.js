@@ -25,7 +25,7 @@
 
 import { resolveStyle, normalizeMarkOptions, markDefaults, encodeValue, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
-import { trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, lineSegment, segmentEnds, valueAt } from './trendGeometry.js';
+import { trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, editReaches, lineSegment, segmentEnds, valueAt } from './trendGeometry.js';
 
 /**
  * @param {import('../types').TrendOptions} [options]
@@ -73,7 +73,8 @@ export function trend(options = {}) {
             if (!scales.x || !scales.y) return [];
             // Unset: grips draw where an edit reaches the row. Read at build time,
             // since a composite merges edits into a part after the factory runs.
-            const { handles, rowHandle } = handleRule(handlesOpt, { edits: (this && this.edits) || edits, channels });
+            const editsNow = (this && this.edits) || edits;
+            const { handles, rowHandle } = handleRule(handlesOpt, { edits: editsNow, channels });
             const { anchor, probe } = anchorsOf(scales, anchors);
 
             /** @type {import('../types').FeatureNode[]} */
@@ -108,6 +109,8 @@ export function trend(options = {}) {
                 // Each handle carries anchor/probe/grip, so the edit pivots where the
                 // handle sits without repeating `anchor` on the edit.
                 const handle = (/** @type {string} */ channel, /** @type {number} */ cx, /** @type {number} */ cy) => {
+                    // Unset: a grip draws only where an edit grabs it. An explicit `handles` draws all.
+                    if (handlesOpt === undefined && !editReaches(channels, editsNow, channel)) return;
                     nodes.push({
                         type: 'circle',
                         cx, cy,

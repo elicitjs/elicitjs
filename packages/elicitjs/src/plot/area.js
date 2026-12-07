@@ -4,6 +4,7 @@ import { claimEdge } from '../edit/shared.js';
 import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue, hasSpan, spanEnds } from './mark.js';
 import { areaGenerator } from '../core/curves.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
+import { editReaches } from './trendGeometry.js';
 
 // area: one filled path per series, down to the baseline, plus optional handle
 // circles. Same series/ordering options as line.
@@ -204,9 +205,11 @@ export function area(options = {}) {
 
                 // In span mode both edges get a handle, tagged with its `channel`
                 // for claimSpanEdges.
-                const handleChannels = spanMode
+                // Unset: only the edges an edit grabs. An explicit `handles` draws all.
+                const handleChannels = (spanMode
                     ? (valueAxis === 'y' ? ['y1', 'y2'] : ['x1', 'x2'])
-                    : [valueAxis];
+                    : [valueAxis]
+                ).filter((ch) => handlesOpt !== undefined || editReaches(editsNow.channels, editsNow.edits, ch));
                 if (handleStyle.grabbable) {
                     sorted.forEach(({ d, i }) => {
                         // Filled with the band's colour, ringed with the theme's handle stroke.

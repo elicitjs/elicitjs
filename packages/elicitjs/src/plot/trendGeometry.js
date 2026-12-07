@@ -16,6 +16,7 @@
 
 import { encodeChannel, encodeValue } from './mark.js';
 import { warn } from '../core/dev.js';
+import { grabsNode } from '../edit/shared.js';
 
 /** The parameter channels a trend mark reads, in declaration order. */
 const PARAM_CHANNELS = [
@@ -39,6 +40,22 @@ export function paramChannels(rawChannels, defaults = {}) {
         if (spec) merged[name] = { ...spec, scale: null };
     }
     return merged;
+}
+
+/**
+ * Can a live edit grab a handle tagged `channel`? Reads the channels' own edits and the
+ * mark's `edits`; an edit that claims one tag (`claimEdge`) reaches only that handle.
+ * @param {Record<string, any>} channels
+ * @param {any} edits the mark's `edits` option
+ * @param {string} channel the handle's `channel` tag
+ * @returns {boolean}
+ */
+export function editReaches(channels, edits, channel) {
+    const all = [
+        ...Object.values(channels || {}).map((c) => c && typeof c === 'object' ? c.edit : undefined),
+        edits,
+    ].flat(Infinity).filter((e) => e && typeof e === 'object');
+    return all.some((e) => grabsNode(e, { channel }));
 }
 
 /**

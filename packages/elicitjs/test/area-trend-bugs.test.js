@@ -48,3 +48,47 @@ describe('a plain area', () => {
         expect(c.getData().map((d) => d.y)).toEqual([50, 50, 50, 50]);
     });
 });
+
+const trendSchema = {
+    x: { type: 'quantitative', domain: [-10, 10] }, y: { type: 'quantitative', domain: [-10, 10] },
+    intercept: { type: 'quantitative' }, slope: { type: 'quantitative' },
+};
+
+describe('handles for a channel with an edit', () => {
+    it('an area band draws the edge handle of the edited channel only', async () => {
+        const c = await mount({
+            schema: { ...xy, lo: xy.y, hi: xy.y },
+            data: [0, 1, 2, 3].map((x) => ({ x, lo: 30, hi: 70 })),
+            marks: [plot.areaY({ channels: {
+                x: { field: 'x' },
+                y1: { field: 'lo' },
+                y2: { field: 'hi', edit: edit.line.sweep() },
+            } })],
+        });
+        expect([...new Set(circles(c).map((n) => n.channel))]).toEqual(['y2']);
+    });
+
+    it('a trend draws the intercept grip only when the intercept has an edit', async () => {
+        const c = await mount({
+            schema: trendSchema,
+            data: [{ intercept: 0, slope: 1 }],
+            marks: [plot.trend({ channels: {
+                intercept: { field: 'intercept' },
+                slope: { field: 'slope', edit: edit.trend.slope() },
+            } })],
+        });
+        expect([...new Set(circles(c).map((n) => n.channel))]).toEqual(['slope']);
+    });
+
+    it('a trend draws the slope grips only when the slope has an edit', async () => {
+        const c = await mount({
+            schema: trendSchema,
+            data: [{ intercept: 0, slope: 1 }],
+            marks: [plot.trend({ channels: {
+                intercept: { field: 'intercept', edit: edit.trend.intercept() },
+                slope: { field: 'slope' },
+            } })],
+        });
+        expect([...new Set(circles(c).map((n) => n.channel))]).toEqual(['intercept']);
+    });
+});
