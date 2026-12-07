@@ -541,8 +541,8 @@ export function paintScene(ctx, children, io) {
     activeImages = io && io.images ? { cache: io.images, requestRepaint: io.requestRepaint } : null;
     const parts = partitionScene(children, { clip: !!(io && io.clip) });
     warnUndrawn(parts);
-    const { background, guideRegions, marks, chrome, guideFront, effects, effectsChrome } = parts;
-    // The clip rect confines marks and effects.
+    const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome } = parts;
+    // The clip rect confines marks, guides and effects; `unclipped` nodes paint after, free of it.
     const clip = io && io.clip;
     const clipped = (/** @type {() => void} */ paint) => {
         if (!clip) { paint(); return; }
@@ -569,7 +569,10 @@ export function paintScene(ctx, children, io) {
             else if (n.type === 'path') path(ctx, n, { fill: 'none', stroke: 'black', strokeWidth: 1, opacity: 1 });
         }
 
-        guideRegions.forEach((n) => rect(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 }));
+        /** @param {any} n */
+        const region = (n) => rect(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 });
+        clipped(() => guideRegions.forEach(region));
+        guideRegionsChrome.forEach(region);
     }
 
     if (!only || only === 'marks') {
@@ -580,7 +583,8 @@ export function paintScene(ctx, children, io) {
 
     if (!only || only === 'above') {
         // Rules, constraint ticks, guide labels — in scene order.
-        guideFront.forEach((n) => paintGuideFront(ctx, n));
+        clipped(() => guideFront.forEach((n) => paintGuideFront(ctx, n)));
+        guideFrontChrome.forEach((n) => paintGuideFront(ctx, n));
 
         // Interaction overlays on top, clipped with their marks.
         clipped(() => effects.forEach((n) => paintEffect(ctx, n)));
