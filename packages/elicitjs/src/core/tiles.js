@@ -15,6 +15,12 @@ import { warn } from './dev.js';
 export const MAX_MERCATOR_LAT = 85.0511287798066;
 
 /**
+ * The most tiles one view may ask for. A 4K screen at its natural zoom needs
+ * about 300 (tiles of 181 px or more); past this the zoom is stepped out.
+ */
+const MAX_TILES = 512;
+
+/**
  * Does this projection place lon/lat the way the tile pyramid does? Checked by
  * behaviour: probe points must land where the Web Mercator formula puts them:
  *
@@ -75,25 +81,44 @@ export function tileCover(projection, width, height, opts = {}) {
     const worldPx = 2 * Math.PI * proj.raw.scale();
     if (!Number.isFinite(worldPx) || worldPx <= 0) return null;
 
-    // Nearest integer zoom, then let the tiles scale to the fitted size.
-    const zRaw = Math.round(Math.log2(worldPx / tileSize)) + zoomOffset;
-    const z = Math.max(minZoom, Math.min(maxZoom, zRaw));
-    const n = 2 ** z;                 // tiles per axis at this zoom
-    const size = worldPx / n;         // a tile's on-screen size
-
     const centre = proj.apply([0, 0]);
     if (!centre) return null;
     const ox = centre[0] - worldPx / 2;   // world top-left, in plot pixels
     const oy = centre[1] - worldPx / 2;
 
-    const x0 = Math.floor((0 - ox) / size);
-    const x1 = Math.ceil((width - ox) / size);
-    const y0 = Math.floor((0 - oy) / size);
-    const y1 = Math.ceil((height - oy) / size);
+    /** The tile range that covers the frame at zoom `zoom`. @param {number} zoom */
+    const rangeAt = (zoom) => {
+        const n = 2 ** zoom;              // tiles per axis at this zoom
+        const size = worldPx / n;         // a tile's on-screen size
+        const x0 = Math.floor((0 - ox) / size);
+        const x1 = Math.ceil((width - ox) / size);
+        const y0 = Math.max(0, Math.floor((0 - oy) / size));
+        const y1 = Math.min(n, Math.ceil((height - oy) / size));
+        return { n, size, x0, x1, y0, y1, count: Math.max(0, x1 - x0) * Math.max(0, y1 - y0) };
+    };
+
+    // Nearest integer zoom, then let the tiles scale to the fitted size.
+    const zRaw = Math.round(Math.log2(worldPx / tileSize)) + zoomOffset;
+    const asked = Math.max(minZoom, Math.min(maxZoom, zRaw));
+    let z = asked;
+    let range = rangeAt(z);
+    // A zoom far past the view's own asks for more tiles than any screen shows:
+    // step out to the deepest zoom that fits under the cap.
+    while (range.count > MAX_TILES && z > 0) range = rangeAt(--z);
+    if (z !== asked) {
+        warn(
+            'degraded-drawing', 'geoTile:max-tiles',
+            `geoTile: zoom ${asked} needs ${rangeAt(asked).count} tiles to cover this view, more than the ` +
+            `${MAX_TILES} a view may ask for, so the tiles are drawn at zoom ${z}. \`minZoom\` (or \`zoomOffset\`) ` +
+            'asks for a much finer zoom than the view shows.',
+            { at: 'minZoom', hint: `Lower minZoom (or zoomOffset) so the zoom is ${z} or less, or frame a smaller area.` }
+        );
+    }
+    const { n, size, x0, x1, y0, y1 } = range;
 
     /** @type {Tile[]} */
     const tiles = [];
-    for (let y = Math.max(0, y0); y < Math.min(n, y1); y++) {
+    for (let y = y0; y < y1; y++) {
         for (let x = x0; x < x1; x++) {
             // Longitude wraps; latitude does not (poles are the edge of the world).
             const wrapped = ((x % n) + n) % n;
