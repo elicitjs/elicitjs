@@ -327,18 +327,30 @@ export function mintDatum(ctx, { defaults = {}, seed = {}, label } = {}) {
     }
     if (!placed) return undefined;
 
-    const key = keyFieldOf(ctx.schema);
-    if (key && datum[key] == null) {
-        const spec = /** @type {import('../types').FieldSchema} */ ((ctx.schema && ctx.schema[key]) || {});
-        const id = nextCategory(ctx.data, key, spec.domain || [], {
-            // A key is open unless it says `open: false`.
-            open: spec.open !== false,
-            label: label || 'Item',
-        });
-        if (id === undefined) return undefined;   // closed vocabulary, exhausted
-        datum[key] = id;
-    }
-    return datum;
+    return withKey(datum, ctx.schema, ctx.data, label);
+}
+
+/**
+ * A new row with its table's identity key filled (`nextCategory` placeholder), when
+ * the table declares one and the row has none. Every edit that creates a row ends
+ * here. Undefined when a closed key vocabulary is exhausted.
+ * @param {Record<string, any>} datum
+ * @param {Record<string, import('../types').FieldSchema> | undefined} schema
+ * @param {any[]} data the rows the key must not collide with
+ * @param {string} [label] the placeholder stem
+ * @returns {Record<string, any> | undefined}
+ */
+export function withKey(datum, schema, data, label) {
+    const key = keyFieldOf(schema);
+    if (!key || datum[key] != null) return datum;
+    const spec = /** @type {import('../types').FieldSchema} */ ((schema && schema[key]) || {});
+    const id = nextCategory(data, key, spec.domain || [], {
+        // A key is open unless it says `open: false`.
+        open: spec.open !== false,
+        label: label || 'Item',
+    });
+    if (id === undefined) return undefined;   // closed vocabulary, exhausted
+    return { ...datum, [key]: id };
 }
 
 /**

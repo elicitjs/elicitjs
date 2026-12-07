@@ -8,7 +8,7 @@
 //   moveSeries   — drag a whole line or closed region (drag)
 
 import { warn } from '../core/dev.js';
-import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, rowPixel, andWhen, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
+import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, withKey, rowPixel, andWhen, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
 import { nearestSeries, nearestMark, nearestMarkOnAxis, resolveThreshold } from './pick.js';
 import { SERIES_GRAB } from './drivers/moveSeries.js';
 import { resolveSamples } from '../core/samples.js';
@@ -102,14 +102,17 @@ export function newSeries(options = {}) {
             const seriesVal = nextSeriesKey(ctx.data, sField, ctx.schema);
             if (seriesVal === undefined) return undefined; // closed domain exhausted
 
-            const seeded = positions.map((pos) => {
+            const rows = [...ctx.data];
+            for (const pos of positions) {
                 const datum = { ...schemaDefaults(ctx.schema) };
                 if (sField) datum[sField] = seriesVal;
                 datum[domainField] = pos;
                 if (valueField) datum[valueField] = seedValue;
-                return datum;
-            });
-            return [...ctx.data, ...seeded];
+                const keyed = withKey(datum, ctx.schema, rows);
+                if (!keyed) return undefined; // closed key vocabulary exhausted
+                rows.push(keyed);
+            }
+            return rows;
         }
     });
 }
@@ -236,7 +239,10 @@ export function draw(options = {}) {
                 if (sField) datum[sField] = seriesVal;
                 datum[dCh.field] = pos;
                 datum[vCh.field] = v;
-                if (idx >= 0) data[idx] = datum; else data.push(datum);
+                if (idx >= 0) { data[idx] = datum; continue; }
+                const keyed = withKey(datum, ctx.schema, data);
+                if (!keyed) return undefined; // closed key vocabulary exhausted
+                data.push(keyed);
             }
             return data;
         }

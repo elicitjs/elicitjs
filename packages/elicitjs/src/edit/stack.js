@@ -8,7 +8,7 @@
 // preserved by arithmetic, not `maintainSum`. Magnitudes are re-derived from the
 // live `ctx.data` each tick, since the node is a frame behind.
 
-import { makeEdit, schemaDefaults, nextCategory, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
+import { makeEdit, schemaDefaults, nextCategory, withKey, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
 import { stackLayout, stackFieldOf, stackOrder } from '../plot/stack.js';
 import { pointerDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
@@ -222,13 +222,14 @@ export function cut(options = {}) {
             // The new segment takes the part on its side of the cut.
             const [mine, theirs] = minted.upper ? [at - lo, hi - at] : [hi - at, at - lo];
             // Other fields start at schema defaults. Not mintDatum: no pointer to invert.
-            const newRow = {
+            const newRow = withKey({
                 ...schemaDefaults(ctx.schema),
                 ...groupKeys,
                 [cat.field]: minted.value,
                 [field]: theirs,
                 ...defaults,
-            };
+            }, ctx.schema, ctx.data);
+            if (!newRow) return undefined; // closed key vocabulary exhausted
 
             let insertAt = minted.upper ? gi + 1 : gi;
             // Undeclared order is first appearance, so a fresh category must appear
