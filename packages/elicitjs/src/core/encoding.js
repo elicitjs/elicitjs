@@ -503,6 +503,17 @@ export function radiusExtent(hint, dims) {
 }
 
 /**
+ * What a discrete scale gives a value outside its domain: a colour channel paints
+ * it `theme.muted`; any other channel gives nothing, so the mark's default applies.
+ * @param {string} channelName
+ * @param {any} [theme] the resolved theme
+ * @returns {any}
+ */
+export function outsideDomainOutput(channelName, theme) {
+    return COLOR_CHANNELS.has(channelName) && theme ? theme.muted : undefined;
+}
+
+/**
  * The default visual output range for a channel: pixels for x/y, a radius
  * interval for size, a palette/ramp for colour, [0,1] for opacity.
  * @param {string} channelName

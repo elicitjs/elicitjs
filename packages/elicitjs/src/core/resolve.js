@@ -9,7 +9,7 @@
 //                         axis (an error bar's mean/lo/hi), else inferred from values;
 //                         an open discrete domain adds the values its rows hold
 
-import { createScale, createPairedScale, adoptScale, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf, SCALE_TYPES } from "./scales.js";
+import { createScale, createPairedScale, adoptScale, holdDomain, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf, SCALE_TYPES } from "./scales.js";
 import {
   normalizeChannels,
   inferMeasureType,
@@ -23,6 +23,7 @@ import {
   offsetParentOf,
   frameSpecOf,
   isDiscreteMeasure,
+  outsideDomainOutput,
 } from "./encoding.js";
 import { createViewProjection } from "./projection.js";
 
@@ -417,6 +418,8 @@ export function resolveScales(features, tables, spec, dims) {
         }, range);
 
     if (scale) {
+      // Encoding must not change the domain (a legend reads it after the marks).
+      holdDomain(scale, outsideDomainOutput(channel, spec.theme));
       // The schema fields that fed this scale, first-seen; an editable axis writes
       // a domain edit back to them. `fieldRefs` is the same list qualified by table.
       scale.fields = a.fields;
