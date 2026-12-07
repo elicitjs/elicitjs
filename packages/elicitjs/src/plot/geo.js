@@ -144,7 +144,8 @@ export function geoBasemap(options = {}) {
     const {
         channels = {},
         geojson,
-        stroke = '#94a3b8',
+        // Unset: the theme's `muted` chrome colour.
+        stroke: strokeOpt,
         strokeWidth = 0.75,
         fill = '#e2e8f0',
     } = opts;
@@ -167,6 +168,7 @@ export function geoBasemap(options = {}) {
         build: (_currentData, scales, _width, _height) => {
             const projection = projectionOf(scales);
             if (!projection || !object) return [];
+            const stroke = strokeOpt !== undefined ? strokeOpt : themeOf(scales).muted;
             const style = resolveStyle(scales, channels, /** @type {any} */ ({}), {
                 fill, stroke, strokeWidth,
             });
@@ -569,7 +571,7 @@ export function geoLine(options = {}) {
                     if (group.length < 2) continue; // nothing to connect
                     const pts = orderRows(group, channels);
                     const style = resolveStyle(scales, channels, group[0].d, {
-                        stroke: '#1d4ed8',
+                        stroke: themeOf(scales).accent,
                         strokeWidth: 2,
                     }, group[0].i, currentData);
                     // A geographic line (great circles, antimeridian clipping) via
@@ -607,7 +609,7 @@ export function geoLine(options = {}) {
 
                 if (handleStyle.grabbable) {
                     placed.forEach((p) => {
-                        const paint = resolveStyle(scales, channels, p.d, { stroke: '#1d4ed8' }, p.i, currentData);
+                        const paint = resolveStyle(scales, channels, p.d, { stroke: themeOf(scales).accent }, p.i, currentData);
                         nodes.push({
                             type: 'circle',
                             cx: p.x,
@@ -668,7 +670,7 @@ export function geoLine(options = {}) {
                 const pathD = projection.path(geometry);
                 const style = resolveStyle(scales, channels, d, {
                     fill: 'none',
-                    stroke: '#1d4ed8',
+                    stroke: themeOf(scales).accent,
                     strokeWidth: 2,
                 }, i, currentData);
                 if (pathD) {
@@ -811,6 +813,7 @@ export function geoRect(options = {}) {
          */
         build: (currentData, scales) => {
             const projection = projectionOf(scales);
+            const { accent } = themeOf(scales);
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
             currentData.forEach((d, i) => {
@@ -834,8 +837,9 @@ export function geoRect(options = {}) {
                 const west = Math.min(w0, e0), east = Math.max(w0, e0);
                 const south = Math.min(s0, n0), north = Math.max(s0, n0);
                 const style = resolveStyle(scales, channels, d, {
-                    fill: 'rgba(37, 99, 235, 0.2)',
-                    stroke: '#1d4ed8',
+                    // A tint of the accent, unless the author gives a fill.
+                    ...(channels.fill ? {} : { fill: accent, fillOpacity: 0.2 }),
+                    stroke: accent,
                     strokeWidth: 1.5,
                 }, i, currentData);
                 const pathD = projection.path(lonLatBox(west, south, east, north));
