@@ -301,7 +301,8 @@ export function legend(options = {}) {
             const scale = scaleOf(scales);
             if (!scale || typeof scale.domain !== 'function') return [];
             const domain = scale.domain();
-            if (!domain.length) return [];
+            // With no categories yet, a domain edit still draws the "＋" that adds the first.
+            if (!domain.length && !(domainEditable && legendForm(channel, scale) === 'swatches')) return [];
 
             // An armed legend with no column to write would silently do nothing.
             if (editable && field == null && !((/** @type {any} */ (scale)).fields || []).length) {
