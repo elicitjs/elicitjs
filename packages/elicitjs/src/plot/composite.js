@@ -308,15 +308,33 @@ export function composite(options = {}) {
             );
         }
 
+        // A local part is built one row at a time. `row` holds that row's place in
+        // the table, so a `{ fn }` channel is still called as fn(d, i, data).
+        /** @type {{ index: number, data: any[] | null }} */
+        const row = { index: -1, data: null };
+        if (framed.length) {
+            for (const [key, spec] of Object.entries(closed)) {
+                if (!spec || typeof spec.fn !== 'function') continue;
+                const fn = spec.fn;
+                closed[key] = {
+                    ...spec,
+                    fn: (/** @type {any} */ d, /** @type {number} */ i, /** @type {any[]} */ data) =>
+                        (row.data ? fn(d, row.index, row.data) : fn(d, i, data)),
+                };
+            }
+        }
+
         const inner = part.build;
         const build = !framed.length ? inner : (
             /**
+             * @this {any} the part's feature, as for any other mark's build
              * @param {any[]} currentData
              * @param {import('../types').ScaleMap} scales
              * @param {number} width @param {number} height
+             * @param {any} [ctx]
              * @returns {import('../types').FeatureNode[]}
              */
-            (currentData, scales, width, height) => {
+            function (currentData, scales, width, height, ctx) {
                 const schema = /** @type {any} */ (scales).schema || {};
                 const theme = themeOf(scales);
                 const dims = { width, height };
@@ -327,7 +345,15 @@ export function composite(options = {}) {
                     const box = frameBox(scales, groupChannels, d, index, currentData, width, height);
                     const frame = frameScales(closed, framed, box, schema, dims, theme);
                     const tracks = frameTracks(closed, framed, frame);
-                    const nodes = inner([d], { ...scales, ...frame }, width, height) || [];
+                    row.index = index;
+                    row.data = currentData;
+                    /** @type {any[]} */
+                    let nodes;
+                    try {
+                        nodes = inner.call(this, [d], { ...scales, ...frame }, width, height, ctx) || [];
+                    } finally {
+                        row.data = null;
+                    }
                     for (const node of nodes) {
                         // The inner build saw a one-row dataset, so its index is 0.
                         node.index = index;

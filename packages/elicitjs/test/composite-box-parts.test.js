@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+// A box-mode composite builds each part one row at a time, inside that row's box.
+// The part must still be called as every mark is: a `{ fn }` channel gets
+// fn(d, i, data) with the row's real index and the whole table, and build() gets
+// the feature as `this` and the engine's context.
+import { describe, it, expect, afterEach } from 'vitest';
+import { Elicit, plot, setWarnings } from '../src/index.js';
+
+const mounted = [];
+// setWarnings also forgets which warnings were already printed.
+afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const data = () => [{ id: 'a', v: 1 }, { id: 'b', v: 2 }, { id: 'c', v: 3 }];
+
+/** A chart with one composite of the given parts. */
+function chart(parts) {
+    const el = Elicit({
+        width: 300, height: 100, axes: false, motion: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+        schema: { id: { type: 'key' }, v: { type: 'quantitative', domain: [0, 3] } },
+        data: data(),
+        marks: [plot.composite({ id: 'g', channels: { size: { value: 20 } }, parts })],
+    });
+    document.body.appendChild(el.dom());
+    mounted.push(el);
+    return el;
+}
+
+describe('box-mode composite parts', () => {
+    it('call a { fn } channel with the row index and the whole table', async () => {
+        const calls = [];
+        chart([plot.point({ channels: {
+            x: { frame: 0 }, y: { frame: 0 }, size: { value: 4 },
+            fill: { fn: (d, i, rows) => { calls.push({ id: d.id, i, n: rows.length, row: rows[i] === d }); return 'red'; } },
+        } })]);
+        await tick();
+        const byId = Object.fromEntries(calls.map((c) => [c.id, c]));
+        expect(byId.a).toEqual({ id: 'a', i: 0, n: 3, row: true });
+        expect(byId.b).toEqual({ id: 'b', i: 1, n: 3, row: true });
+        expect(byId.c).toEqual({ id: 'c', i: 2, n: 3, row: true });
+    });
+
+    it('build a part with the feature as `this` and the engine context', async () => {
+        const seen = [];
+        chart([{
+            type: 'probe',
+            channels: { x: { frame: 0 } },
+            build(rows, scales, w, h, ctx) {
+                seen.push({ id: this && this.id, rows: rows.length, tables: !!(ctx && ctx.tables) });
+                return [];
+            },
+        }]);
+        await tick();
+        expect(seen.length).toBeGreaterThan(0);
+        for (const s of seen) expect(s).toEqual({ id: 'g/0', rows: 1, tables: true });
+    });
+});
