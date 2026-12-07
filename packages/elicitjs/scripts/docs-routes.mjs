@@ -1,5 +1,5 @@
-// docs-routes.mjs — the documented routes the browser gates visit.
-// One list for `check:warnings` and `verify:browser`, so a new page is added once.
+// docs-routes.mjs — the documented routes the browser gates visit, and how to tell
+// when one has finished building. Shared by `check:warnings` and `verify:browser`.
 
 export const routes = [
     '/', '/start', '/start/agents', '/api', '/concepts', '/concepts/contracts', '/sizing', '/mobile', '/renderers', '/authoring',
@@ -32,3 +32,37 @@ export const routes = [
  * @param {string} route
  */
 export const asJson = (route) => `${route}?spec=json`;
+
+// Charts on a page that are not example cards, which `pageReady` waits for by selector.
+const OWN_CHARTS = { '/': '.walk-chart svg', '/playground': '.sp-chart svg' };
+
+/**
+ * Wait until a docs page has hydrated and every example on it has finished its
+ * build: each card carries `data-ready` (ExampleLive), and with `json` it was
+ * built from JSON. Then two frames, for what the first render scheduled. A page
+ * with no cards waits for hydration only. Throws, naming the route, on timeout.
+ * @param {import('playwright').Page} page
+ * @param {string} route
+ * @param {{ json?: boolean, timeout?: number }} [options]
+ */
+export async function pageReady(page, route, { json = false, timeout = 30000 } = {}) {
+    const own = OWN_CHARTS[route.split(/[?#]/)[0]];
+    try {
+        await page.waitForFunction(({ json, own }) => {
+            // Set by the docs' ThemeProvider once it has hydrated.
+            if (!document.documentElement.hasAttribute('data-hydrated')) return false;
+            if (own && !document.querySelector(own)) return false;
+            return [...document.querySelectorAll('.card[data-spec]')]
+                .every((c) => c.hasAttribute('data-ready') && (!json || c.getAttribute('data-spec') === 'json'));
+        }, { json, own }, { timeout, polling: 'raf' });
+    } catch (e) {
+        const left = await page.evaluate(() => [...document.querySelectorAll('.card[data-spec]:not([data-ready])')]
+            .map((c) => c.querySelector('h3')?.textContent || '?')).catch(() => []);
+        throw new Error(`${route}: the page never finished building` +
+            (left.length ? ` (not ready: ${left.join(', ')})` : '') + ` — ${String(e?.message || e).split('\n')[0]}`);
+    }
+    await settled(page);
+}
+
+/** Two animation frames in the page: what a gesture or a build scheduled has drawn. */
+export const settled = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));

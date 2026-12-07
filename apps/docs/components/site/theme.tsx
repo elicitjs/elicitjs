@@ -2,7 +2,7 @@
 
 import { ThemeProvider as NextThemesProvider, useTheme } from 'next-themes';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import { useEffect, type ComponentProps } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -15,6 +15,10 @@ import './gate-warnings';
 
 /** Light by default; the reader can pick dark or follow the OS. */
 export function ThemeProvider(props: ComponentProps<typeof NextThemesProvider>) {
+  // The browser gates wait for this before they read a page.
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = '';
+  }, []);
   return (
     <NextThemesProvider
       attribute="class"

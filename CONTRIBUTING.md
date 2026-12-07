@@ -122,6 +122,11 @@ npm run check:warnings -- --only=/editing
 npm run verify:browser -- --base=http://localhost:3000   # use your running dev server
 ```
 
+The gates open a route and wait until every example card on it carries `data-ready`
+(`apps/docs/components/ExampleLive.tsx` sets it once the card's charts have drawn their
+first frame, and drops it while a rebuild is pending). `check:warnings` and the route
+sweep visit routes on four pages at once; `--workers=N` changes that.
+
 `verify:browser` drives real pointer events,
 so it is the only thing that proves out the driver and session state machines.
 It is also mildly flaky through no fault of the library — Next compiles routes on

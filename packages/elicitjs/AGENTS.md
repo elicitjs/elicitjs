@@ -52,6 +52,7 @@ Running `check:warnings` or `verify:browser` directly still starts `next dev`.
 - `npm run verify:browser` — boots `apps/docs`, drives real Chromium pointer events. If you touched dispatch, marks or edits, add a check here: interaction bugs are invisible to typecheck. A single red route that passed earlier in the same run is dev-server noise; re-run first.
   - The script is a list of `await section('Title', async () => { … })` blocks. A section opens its own route first, so it can run alone; one that continues on the previous section's page is merged into it as a `// -- Title` comment. Helpers more than one section uses sit in the shared block above the first section.
   - `--only=/route,word` runs the sections that open that route (or one under it) or have the word in their title; `--list` prints them. For everyday changes use `npm run check:changed` from the root.
+  - `open()` waits for every example card's `data-ready` (ExampleLive), and a gesture helper ends with `settled()` (two frames), not a fixed pause. Keep a `waitForTimeout` only where the wait is real timing: the wheel's 350 ms transaction, the UI's linger, a debounce, motion.
 - `npm run dev` — docs dev server, for driving a gesture by hand.
 - After touching `src/core/dev.js`, confirm warnings survive the build with node (grep on the one-line bundle reports nothing):
   `node -e "const s=require('fs').readFileSync('dist/elicit.js','utf8'); console.log(s.split('[elicit]').length-1)"` — expect ~18, never 0.

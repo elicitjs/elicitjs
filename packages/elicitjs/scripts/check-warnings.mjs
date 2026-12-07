@@ -22,7 +22,7 @@
 //      dead in every other bundler AND stripped from the built library.
 //
 // A pass means "nothing complained", which a silenced library would also report.
-// So the gate provokes one warning on purpose: on the first route with a chart it
+// So the gate provokes one warning on purpose: on one route with a chart it
 // calls `chart.emit({})` (an event with no type: it warns and sends nothing) and
 // fails if that `[elicit]` line does not arrive. That line is not counted as a
 // failure. A production build of the docs needs NEXT_PUBLIC_ELICIT_WARNINGS=1 for
@@ -39,19 +39,22 @@
 //
 //   --only=/marks/face,/editing   visit only these routes (and the routes under them)
 //   --base=http://localhost:3000  use a docs server that is already running
+//   --workers=4                   how many pages visit routes at once (default 4)
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { routes, asJson } from './docs-routes.mjs';
+import { routes, asJson, pageReady } from './docs-routes.mjs';
 
 const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/docs');
 
 const argValue = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const ONLY = (argValue('only') || '').split(',').map((t) => t.trim()).filter(Boolean);
 const BASE_ARG = argValue('base');
+// Pages that visit routes at the same time.
+const WORKERS = Math.max(1, Number(argValue('workers')) || 4);
 
 const PORT = 3123;
 // The start of the warning `chart.emit({})` prints (src/core/engine/api.js).
@@ -93,36 +96,51 @@ async function main() {
     let control = null;
     try {
         await waitForServer(`${BASE}/start`);
-        const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-        let route = '';
-        let probing = false;
-        page.on('console', (m) => {
-            const t = m.text();
-            if (!t.includes('[elicit]')) return;
-            if (probing && t.includes(CONTROL)) return;
-            if (!seen.has(t)) seen.set(t, new Set());
-            seen.get(t).add(route);
-        });
+        // Several pages visit routes side by side; each tracks its own route.
+        const pages = await Promise.all(Array.from({ length: Math.min(WORKERS, visiting.length) }, async () => {
+            const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+            const page = await ctx.newPage();
+            const state = { page, route: '', probing: false };
+            page.on('console', (m) => {
+                const t = m.text();
+                if (!t.includes('[elicit]')) return;
+                if (state.probing && t.includes(CONTROL)) return;
+                if (!seen.has(t)) seen.set(t, new Set());
+                seen.get(t).add(state.route);
+            });
+            return state;
+        }));
+        /** Run `fn` on each item, one free page at a time. @param {string[]} items @param {(s: any, item: string) => Promise<void>} fn */
+        const each = async (items, fn) => {
+            let next = 0;
+            await Promise.all(pages.map(async (s) => { while (next < items.length) await fn(s, items[next++]); }));
+        };
+        let probeTaken = false;
 
-        for (route of visiting) {
+        await each(visiting, async (s, route) => {
+            const { page } = s;
+            s.route = route;
             await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
-            await page.waitForTimeout(400);
-            if (control === null && await page.evaluate(() => !!document.querySelector('.chart > div')?.__chart)) {
-                probing = true;
+            await pageReady(page, route);
+            // Asked again after the await: another page may have probed meanwhile.
+            if (!probeTaken && await page.evaluate(() => !!document.querySelector('.chart > div')?.__chart) && !probeTaken) {
+                probeTaken = true;
+                s.probing = true;
                 const heard = page.waitForEvent('console', { predicate: (m) => m.text().includes(CONTROL), timeout: 3000 })
                     .then(() => true, () => false);
                 await page.evaluate(() => document.querySelector('.chart > div').__chart.emit({}));
                 control = { route, heard: await heard };
-                probing = false;
+                s.probing = false;
             }
             console.log(`  visited ${route}`);
-        }
+        });
 
         // The same routes, each example built from its JSON spec.
-        for (const plain of visiting) {
-            route = asJson(plain);
+        await each(visiting, async (s, plain) => {
+            const { page } = s;
+            const route = s.route = asJson(plain);
             await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
-            await page.waitForTimeout(400);
+            await pageReady(page, route, { json: true });
             const cards = await page.evaluate(() => [...document.querySelectorAll('.card[data-spec="json"]')].map((card) => ({
                 title: card.querySelector('h3')?.textContent || '',
                 json: card.getAttribute('data-json'),
@@ -140,7 +158,7 @@ async function main() {
                 jsonProblems.push(`${route} "${title}" is listed in json-exceptions.json but now has a JSON form (or is gone). Remove it.`);
             }
             console.log(`  visited ${route}`);
-        }
+        });
         if (compiled === 0 && !ONLY.length) jsonProblems.push('no example was built from JSON: `?spec=json` did nothing.');
     } finally {
         await browser.close();
@@ -171,7 +189,7 @@ async function main() {
     }
     if (jsonProblems.length) {
         console.log(`✗ FAIL — ${jsonProblems.length} example(s) the JSON spec does not cover.\n`);
-        for (const problem of jsonProblems) console.log(`  • ${problem}\n`);
+        for (const problem of jsonProblems.sort()) console.log(`  • ${problem}\n`);
     }
     process.exit(1);
 }

@@ -33,7 +33,9 @@ npm run check:warnings && npm run verify:browser
   `npm run check:warnings` or `verify:browser` directly still starts `next dev`.
 - `npm run verify:browser -- --only=/marks/face,legend` — part of the browser gate, by route or title
   word (`--list` shows the sections). `check:warnings` takes `--only` too. Both take
-  `--base=http://localhost:3000` to use a running dev server.
+  `--base=http://localhost:3000` to use a running dev server, and `--workers=N` for how many pages
+  visit routes at once (default 4). They wait for each example card's `data-ready` (set by
+  `apps/docs/components/ExampleLive.tsx`), not a fixed pause.
 - `npm run dev` — docs dev server on port 3000.
 - `npm run build:site` — the static export, `apps/docs/out/`. It ends with `apps/docs/scripts/gen-llms.mjs`,
   which writes `llms.txt`, `llms-full.txt` and a `<route>.md` per page from `lib/nav.ts` and each `page.mdx`.

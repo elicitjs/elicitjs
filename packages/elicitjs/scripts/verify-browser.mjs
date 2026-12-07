@@ -4,9 +4,9 @@
 //
 //   node scripts/verify-browser.mjs        (or: npm run verify:browser)
 //
-// This is the repo's only regression gate: there is no unit-test suite, and the
-// docs are the regression surface. It drives apps/docs, which is the documentation
-// — an example that mounts but no longer does what its prose claims is exactly the
+// The unit tests (vitest, test/) cover what runs without a browser; this gate
+// covers pointer and keyboard behaviour on the docs, which are the regression
+// surface. It drives apps/docs, which is the documentation — an example that mounts but no longer does what its prose claims is exactly the
 // drift worth catching, so these assert BEHAVIOUR (drag this, and the data must say
 // that), not that a page rendered.
 //
@@ -26,13 +26,14 @@
 //   --list                      print every section and the routes it opens
 //   --base=http://localhost:3000  use a docs server that is already running
 //                               (e.g. your `npm run dev`) instead of booting one
+//   --workers=4                 how many pages the route sweep runs at once
 // From the repo root: npm run verify:browser -- --only=/editing
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
-import { routes } from './docs-routes.mjs';
+import { routes, pageReady, settled as settledIn } from './docs-routes.mjs';
 
 const docsRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/docs');
 
@@ -43,6 +44,8 @@ const BASE_ARG = argValue('base');
 
 const PORT = 3111;
 const BASE = BASE_ARG ? BASE_ARG.replace(/\/$/, '') : `http://localhost:${PORT}`;
+// Pages the route sweep runs at once.
+const WORKERS = Math.max(1, Number(argValue('workers')) || 4);
 
 // The docs routes a section opens: the path of every `open('/route…')` in its code.
 /** @param {Function} fn */
@@ -106,44 +109,50 @@ async function main() {
         if (!LIST) await waitForServer(`${BASE}/start`);
         const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
         const errors = [];
-        page.on('pageerror', (e) => errors.push(String(e)));
-        page.on('console', (m) => {
-            if (m.type() !== 'error') return;
-            // "Failed to load resource" carries no URL on the console message, so it
-            // cannot be told apart from a real missing asset here. The `response`
-            // listener below judges those precisely instead.
-            if (m.text().startsWith('Failed to load resource')) return;
-            errors.push(`[${page.url().replace(BASE, '')}] ${m.text()}`);
-        });
-        // A failed REQUEST, with its URL. Next's own dev chunks race during on-demand
-        // route compilation — a 404 for a chunk that is about to be rebuilt says
-        // nothing about the docs — so they are excluded and everything else (an
-        // example's missing image or data file) still fails the gate.
-        page.on('response', (r) => {
-            if (r.status() < 400) return;
-            const url = r.url();
-            if (url.includes('/_next/')) return;
-            errors.push(`[${page.url().replace(BASE, '')}] ${r.status()} ${url}`);
-        });
+        /** Collect a page's errors into `errors`. @param {import('playwright').Page} p */
+        const watch = (p) => {
+            p.on('pageerror', (e) => errors.push(String(e)));
+            p.on('console', (m) => {
+                if (m.type() !== 'error') return;
+                // "Failed to load resource" carries no URL on the console message, so it
+                // cannot be told apart from a real missing asset here. The `response`
+                // listener below judges those precisely instead.
+                if (m.text().startsWith('Failed to load resource')) return;
+                errors.push(`[${p.url().replace(BASE, '')}] ${m.text()}`);
+            });
+            // A failed REQUEST, with its URL. Next's own dev chunks race during on-demand
+            // route compilation — a 404 for a chunk that is about to be rebuilt says
+            // nothing about the docs — so they are excluded and everything else (an
+            // example's missing image or data file) still fails the gate.
+            p.on('response', (r) => {
+                if (r.status() < 400) return;
+                const url = r.url();
+                if (url.includes('/_next/')) return;
+                errors.push(`[${p.url().replace(BASE, '')}] ${r.status()} ${url}`);
+            });
+        };
+        watch(page);
 
         // Open a route and wait for its charts. Next dev compiles on demand and the
         // examples mount after hydration, so a cold route can be slow — and a gate
         // that fails intermittently is worse than no gate, because it teaches you to
         // ignore it. Hence the generous budget and one retry: the only thing a
         // timeout here should ever mean is "the page is genuinely broken".
-        const open = async (route, waitFor) => {
+        const open = (route, waitFor) => openOn(page, route, waitFor);
+        /** @param {import('playwright').Page} p @param {string} route @param {string} [waitFor] */
+        const openOn = async (p, route, waitFor) => {
             for (let attempt = 1; attempt <= 2; attempt++) {
                 try {
                     // 'load' rather than 'networkidle': Next's HMR websocket keeps
                     // the connection open, so networkidle can hang after a long
                     // route tour even when the page is ready.
-                    await page.goto(BASE + specRoute(route), { waitUntil: 'load', timeout: 60000 });
-                    if (waitFor) await page.waitForSelector(waitFor, { timeout: 60000, state: 'attached' });
-                    await page.waitForTimeout(400);
+                    await p.goto(BASE + specRoute(route), { waitUntil: 'load', timeout: 60000 });
+                    if (waitFor) await p.waitForSelector(waitFor, { timeout: 60000, state: 'attached' });
+                    await pageReady(p, route, { json: JSON_SPECS });
                     return;
                 } catch (e) {
                     if (attempt === 2) throw e;
-                    await page.waitForTimeout(1500);
+                    await p.waitForTimeout(1500);
                 }
             }
         };
@@ -151,10 +160,34 @@ async function main() {
         // A route's examples are eval'd client-side; `.live-error` is how ExampleLive
         // reports a throw. Visiting every documented route is the cheapest broad net
         // we have over the examples.
-        const visit = async (route) => {
-            await open(route);
-            const errs = await page.locator('.live-error').allTextContents();
-            check(`${route}: every example evaluates`, errs.length === 0, errs.join(' | '));
+        // The sweep visits routes on several pages at once, and checks in route order.
+        const visitAll = async (list) => {
+            const pages = await Promise.all(Array.from({ length: Math.min(WORKERS, list.length) }, async () => {
+                const p = await (await browser.newContext({ viewport: { width: 1280, height: 1000 } })).newPage();
+                watch(p);
+                return p;
+            }));
+            /** @type {(string[] | Error)[]} */
+            const found = [];
+            let next = 0;
+            try {
+                await Promise.all(pages.map(async (p) => {
+                    while (next < list.length) {
+                        const i = next++;
+                        try {
+                            await openOn(p, list[i]);
+                            found[i] = await p.locator('.live-error').allTextContents();
+                        } catch (e) { found[i] = e instanceof Error ? e : new Error(String(e)); }
+                    }
+                }));
+            } finally {
+                await Promise.all(pages.map((p) => p.context().close()));
+            }
+            list.forEach((route, i) => {
+                const errs = found[i];
+                if (errs instanceof Error) check(`${route}: every example evaluates`, false, errs.message.split('\n')[0]);
+                else check(`${route}: every example evaluates`, errs.length === 0, errs.join(' | '));
+            });
         };
 
         // One block of checks. Skipped unless `--only` picks it; a throw fails the
@@ -172,7 +205,8 @@ async function main() {
             try { await fn(); } catch (e) {
                 check(`${title}: runs to the end`, false, String(e instanceof Error ? e.message : e).split('\n')[0]);
                 // put back what a section may have changed before it threw
-                await page.mouse.up().catch(() => {});
+                for (const button of ['left', 'right', 'middle']) await page.mouse.up({ button }).catch(() => {});
+                for (const key of ['Shift', 'Alt', 'Control', 'Meta']) await page.keyboard.up(key).catch(() => {});
                 await page.setViewportSize({ width: 1280, height: 1000 }).catch(() => {});
                 await page.emulateMedia({ reducedMotion: 'no-preference' }).catch(() => {});
             }
@@ -180,6 +214,8 @@ async function main() {
         };
 
         // Shared helpers. Every section can use them, so a section run alone still has them.
+        // Two frames: what the last gesture or write scheduled has drawn.
+        const settled = () => settledIn(page);
         // Read the y-values out of the getData panel (bars: [20,45,30,60]).
         const ysOf = (sel) => page.$eval(`${sel} .data-body`, (el) => {
             const out = [];
@@ -194,10 +230,9 @@ async function main() {
             await page.mouse.down();
             for (let i = 1; i <= steps; i++) {
                 await page.mouse.move(fromX + (toX - fromX) * i / steps, fromY + (toY - fromY) * i / steps);
-                await page.waitForTimeout(6);
             }
             await page.mouse.up();
-            await page.waitForTimeout(100);
+            await settled();
         };
 
         const centreOf = async (loc) => {
@@ -213,7 +248,7 @@ async function main() {
         // Aim in DATA space: scroll the plot in, then map a value pair to page px.
         const frameOf = async (id, { m, w, h, xd, yd }) => {
             await page.locator(`#${id} .chart svg`).scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const box = await page.$eval(`#${id} .chart svg`, (svg) => {
                 const r = svg.getBoundingClientRect();
                 return { left: r.left, top: r.top };
@@ -230,10 +265,9 @@ async function main() {
             await page.mouse.down();
             for (let i = 1; i <= steps; i++) {
                 await page.mouse.move(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps);
-                await page.waitForTimeout(8);
             }
             await page.mouse.up();
-            await page.waitForTimeout(80);
+            await settled();
         };
 
         const nwData = (id) => page.$eval(`#${id} .chart > div`, (el) => el.__chart.getData());
@@ -257,7 +291,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(x1, y1, { steps });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
         };
 
         const boxCentre = async (loc) => {
@@ -297,7 +331,7 @@ async function main() {
         const near = async (p, from = { dx: -24, dy: -18 }) => {
             await page.mouse.move(p.x + from.dx, p.y + from.dy);
             await page.mouse.move(p.x, p.y, { steps: 4 });
-            await page.waitForTimeout(150);
+            await settled();
         };
 
         const drag = async (from, to) => {
@@ -306,12 +340,12 @@ async function main() {
             await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
             await page.mouse.move(to.x, to.y, { steps: 4 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
         };
 
         await section(SWEEP, async () => {
             console.log('\nAll routes (apps/docs)');
-            for (const r of sweepRoutes) await visit(r);
+            await visitAll(sweepRoutes);
         });
 
         await section('Intro walkthrough and mark gallery (/)', async () => {
@@ -327,7 +361,7 @@ async function main() {
                 await page.mouse.down();
                 await page.mouse.move(to.x, to.y, { steps: 12 });
                 await page.mouse.up();
-                await page.waitForTimeout(150);
+                await settled();
             };
             const shares = async () => (await page.locator('.walk-readout .data-body').innerText())
                 .match(/share: [\d.]+/g)?.map((s) => Number(s.slice(7))) || [];
@@ -520,7 +554,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 10; k++) await page.mouse.move(colX, dcBox.y + 150 - k * 9);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const barsAfter = await ysOf('#direct');
             check('canvas: direct-pick drag rewrites the value (hit-tested, no DOM node)',
                 barsBefore.length === 4 && barsAfter.length === 4 && barsAfter[3] > barsBefore[3] + 5,
@@ -536,7 +570,7 @@ async function main() {
             for (let k = 1; k <= 6; k++) await page.mouse.move(colX, dcBox.y + 150 + k * 9);
             await page.mouse.up({ button: 'right' });
             await page.keyboard.press('Escape');
-            await page.waitForTimeout(150);
+            await settled();
             check('canvas: a right-press drag moves nothing', JSON.stringify(await ysOf('#direct')) === JSON.stringify(barsAfter),
                 `${barsAfter} -> ${await ysOf('#direct')}`);
 
@@ -550,23 +584,23 @@ async function main() {
             }, [x, y]);
             const restPx = await pixelAt(324, 220);
             await page.mouse.move(colX, dcBox.y + 150);
-            await page.waitForTimeout(100);
+            await settled();
             const barCursor = await page.$eval(directCanvas, (c) => c.style.cursor);
             check('canvas: an editable bar shows its drag cursor', barCursor === 'ns-resize', `cursor "${barCursor}"`);
             await page.mouse.down();
             await page.mouse.move(colX, dcBox.y + 145);
             await page.mouse.move(colX, dcBox.y + 140);
-            await page.waitForTimeout(100);
+            await settled();
             const grabPx = await pixelAt(324, 220);
             await page.mouse.up();
-            await page.waitForTimeout(100);
+            await settled();
             const releasedPx = await pixelAt(324, 220);
             check('canvas: the grabbed bar darkens (the default `grabbed` filter)',
                 restPx[3] === 255 && grabPx[3] === 255 && grabPx[0] < restPx[0] - 5, `${restPx} -> ${grabPx}`);
             check('canvas: the bar returns to its own colour on release', releasedPx.join() === restPx.join(),
                 `${restPx} -> ${releasedPx}`);
             await page.mouse.move(dcBox.x + 4, dcBox.y + 4);
-            await page.waitForTimeout(100);
+            await settled();
             const offCursor = await page.$eval(directCanvas, (c) => c.style.cursor);
             check('canvas: the cursor resets off the bar', offCursor === 'default', `cursor "${offCursor}"`);
             const backing = await page.$eval(directCanvas, (c) => [c.width, c.clientWidth, window.devicePixelRatio]);
@@ -589,7 +623,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 18; k++) await page.mouse.move(swBox.x + 44 + k * 20, swBox.y + 40);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const demandAfter = await demandOf();
             check('canvas: plane sweep raises the swept values (coordinate-routed)',
                 Math.max(...demandAfter) > 70 && Math.max(...demandBefore) <= 51,
@@ -598,7 +632,7 @@ async function main() {
             // A plane click on empty space must not throw (no node under the pointer).
             const errsBeforeClick = errors.length;
             await page.mouse.click(swBox.x + 10, swBox.y + 10);
-            await page.waitForTimeout(100);
+            await settled();
             check('canvas: click on empty space does not error', errors.length === errsBeforeClick,
                 errors.slice(errsBeforeClick).join(' | '));
         });
@@ -623,7 +657,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 10; k++) await page.mouse.move(lastBar.x + lastBar.width / 2, lastBar.y + lastBar.height / 2 - k * 9);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const roughAfter = await ysOf('#rough');
             check('looks: a drag under rough rewrites the value', roughAfter[3] > roughBefore[3] + 5, `D: ${roughBefore[3]} -> ${roughAfter[3]}`);
 
@@ -653,7 +687,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 10; k++) await page.mouse.move(skBox.x + 324, skBox.y + 150 - k * 9);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const sketchAfter = await ysOf('#shaders');
             check('looks: a drag under a shader rewrites the value', sketchAfter[3] > sketchBefore[3] + 5, `D: ${sketchBefore[3]} -> ${sketchAfter[3]}`);
 
@@ -674,7 +708,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 8; k++) await page.mouse.move(fx, fy - k * 5);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const energyAfter = await energyOf();
             check('looks: a glyph part under rough still takes its drag', energyAfter > energyBefore + 0.05, `energy ${energyBefore} -> ${energyAfter}`);
         });
@@ -698,7 +732,7 @@ async function main() {
             const cells = page.locator(`${sec} svg circle`);
             for (const k of [3, 11, 6]) {
                 await cells.nth(k).click();
-                await page.waitForTimeout(100);
+                await settled();
                 const value = await readValue();
                 const filled = await filledCount();
                 check(`click cell #${k}: value === (k+1)*unit`, value === (k + 1) * 5, `value ${value}, expected ${(k + 1) * 5}`);
@@ -709,7 +743,7 @@ async function main() {
             // BLOCK — the effects layer outlines the first node it finds for the datum,
             // which is cell 0, unless the mark states the block (`node.effectShape`).
             await cells.nth(6).hover();
-            await page.waitForTimeout(120);
+            await settled();
             const hoverOutline = await page.$$eval(`${sec} svg rect.effect`, (rs) => rs.map((r) => ({
                 w: +r.getAttribute('width'), h: +r.getAttribute('height'),
             })));
@@ -882,7 +916,7 @@ async function main() {
             const cellSel = () => page.$eval('#heatmap .chart > div', (el) => el.__chart.getSelection());
             const cell5 = await centreOf(page.locator('#heatmap .chart svg rect.mark').nth(5));
             await page.mouse.click(cell5.x, cell5.y);
-            await page.waitForTimeout(100);
+            await settled();
             check('rect heatmap: clicking a cell selects it (select())',
                 (await cellSel()) === 5, `sel ${await cellSel()}`);
             // The ramp handle is the only circle.mark in this chart; it appears once a
@@ -953,12 +987,12 @@ async function main() {
             const paintBeforeHover = await paintOf();
             const hoverTarget = await centreOf(page.locator('#slide .chart svg circle.mark').first());
             await page.mouse.move(hoverTarget.x, hoverTarget.y);
-            await page.waitForTimeout(120);
+            await settled();
             const fxOver = await fxCount();
             check('hover: pointing at a draggable mark outlines it', fxOver > 0, `${fxOver} nodes`);
             // And it must go away again — a hover effect that leaks is worse than none.
             await page.mouse.move(hoverTarget.x + 260, hoverTarget.y + 160);
-            await page.waitForTimeout(120);
+            await settled();
             const fxOut = await fxCount();
             check('hover: leaving the mark clears the outline', fxOut === 0, `${fxOut} nodes`);
             // The mark's own paint is untouched throughout — the whole reason an effect
@@ -1054,7 +1088,7 @@ async function main() {
             await open('/marks/point', '#angle .chart svg rect.mark');
             const sqMark = sqChart.locator('svg rect.mark').first();
             await sqMark.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             // Spin it well away from its seeded -20°, so an unrotated outline can't pass
             // by accident.
             const sqC = await centreOf(sqMark);
@@ -1063,7 +1097,7 @@ async function main() {
             check('rotate: dragging a square spins it (mark carries a rotate transform)',
                 !!sqTransform && /rotate\(/.test(sqTransform), `transform=${sqTransform}`);
             await page.mouse.move(sqC.x, sqC.y);
-            await page.waitForTimeout(150);
+            await settled();
             const sqFx = sqChart.locator('svg .effects-layer rect.effect').first();
             const sqFxCount = await sqChart.locator('svg .effects-layer rect.effect').count();
             check('rotate: hovering the rotated square draws an outline', sqFxCount > 0, `${sqFxCount} nodes`);
@@ -1084,7 +1118,7 @@ async function main() {
             // one — the two answers can't be confused for each other.
             const nearChart = page.locator('#angle .chart').nth(2);
             await nearChart.locator('svg line.mark').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const nearData = () => nearChart.locator(':scope > div').first().evaluate((e) => e.__chart.getData());
             // Row 0 is seeded at 90° — drawn horizontal. Its own bbox gives the drawn arm.
             const nearBox = await nearChart.locator('svg line.mark').first().boundingBox();
@@ -1114,11 +1148,11 @@ async function main() {
             await page.mouse.move(gC.x, gC.y);
             await page.mouse.down();
             await page.mouse.move(gC.x + 12, gC.y + 8);
-            await page.waitForTimeout(120);
+            await settled();
             const filterDuring = await filterOf();
             check('grab: the dragged mark carries the grabbed effect', filterDuring !== '', `filter=${filterDuring}`);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const filterAfter = await filterOf();
             check('grab: the effect clears on release', filterAfter === '', `filter=${filterAfter}`);
         });
@@ -1133,7 +1167,7 @@ async function main() {
             await open('/marks/face', '#emotion .chart svg path.mark-line');
             const mouthChart = page.locator('#emotion .chart').first();
             await mouthChart.locator('svg path.mark-line').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const mouthData = () => mouthChart.locator(':scope > div').first().evaluate((e) => e.__chart.getData());
             const mouthPaths = await mouthChart.locator('svg path.mark-line').count();
             check('face mouth: the curve draws a visual path plus a hit path',
@@ -1174,7 +1208,7 @@ async function main() {
             // Scroll the chart into view first — mouseDrag uses viewport coords, and this
             // section sits far down the page (a bbox read while off-screen would miss).
             await headChart.locator('svg circle.mark').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             // The head is the only circle.mark; its bbox gives the centre and radius.
             const head = await headChart.locator('svg circle.mark').first().evaluate((c) => {
                 const r = c.getBoundingClientRect();
@@ -1225,7 +1259,7 @@ async function main() {
             await open('/marks/face', '#expressive .chart svg line.mark');
             const exChart = page.locator('#expressive .chart').first();
             await exChart.locator('svg line.mark').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const exData = () => exChart.locator(':scope > div').first().evaluate((e) => e.__chart.getData());
             // A brow: `browH` on the y component (move), `browT` on the x (slide).
             const browAt = () => exChart.locator('svg line.mark').first().evaluate((l) => {
@@ -1268,7 +1302,7 @@ async function main() {
             const gGlyphData = async (id) => (await gGlyphChart(id).locator(':scope > div').first().evaluate((e) => e.__chart.getData()))[0];
             const gToView = async (id) => {
                 await gGlyphChart(id).locator('svg').first().scrollIntoViewIfNeeded();
-                await page.waitForTimeout(150);
+                await settled();
             };
 
             await gToView('face');
@@ -1351,7 +1385,7 @@ async function main() {
             const gPos = (n) => page.locator('#positions .chart').nth(n);
             const gPosData = (n) => gPos(n).locator(':scope > div').first().evaluate((e) => e.__chart.getData());
             await gPos(0).locator('svg').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const gHeads = await gPos(0).locator('svg circle.mark').evaluateAll((cs) => cs
                 .filter((c) => !c.hasAttribute('data-hit') && c.getAttribute('fill') !== 'none')
                 .map((c) => c.getBoundingClientRect())
@@ -1383,7 +1417,7 @@ async function main() {
             // hover, and the engine tells the move's driver (which no longer accepts it)
             // that the pointer left. Over a pot — a part with no edit — nothing is lit.
             await gPos(1).locator('svg').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const gPot = await gPos(1).locator('svg rect.mark').evaluateAll((rs) => {
                 const r = rs.filter((n) => n.getAttribute('fill') === '#b45309')[0].getBoundingClientRect();
                 return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -1391,20 +1425,20 @@ async function main() {
             const gRings = () => gPos(1).locator('svg .effect').count();
             await page.mouse.move(gPot.x + 2, gPot.y);
             await page.mouse.move(gPot.x, gPot.y);
-            await page.waitForTimeout(150);
+            await settled();
             await page.keyboard.down('Shift');
             await page.mouse.move(gPot.x + 1, gPot.y);
-            await page.waitForTimeout(150);
+            await settled();
             const gRingsHeld = await gRings();
             await page.keyboard.up('Shift');
-            await page.waitForTimeout(200);
+            await settled();
             const gRingsReleased = await gRings();
             check('glyphs positions: holding Shift lights the move\'s hover ring', gRingsHeld > 0, `${gRingsHeld} rings`);
             check('glyphs positions: releasing Shift without moving clears it', gRingsReleased === 0, `${gRingsReleased} rings`);
             await page.mouse.move(5, 5);
 
             await gPos(2).locator('svg').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const gGlass0 = await gPosData(2);
             const gTopPile = await gPos(2).locator('svg rect').evaluateAll((rs) => {
                 const piles = rs.filter((n) => n.getAttribute('fill') === '#eab308')
@@ -1423,13 +1457,14 @@ async function main() {
             // A track draws each bar along its route, and move() on length walks the
             // point grabbed along it; the end moves as far. Chart pixels are svg pixels (margins are 0).
             console.log('\nWrapped bars (/case-studies/du-bois)');
-            await open('/case-studies/du-bois', '#courses .chart svg path');
+            // The page itself, not /case-studies/du-bois: that redirect drops ?spec=json.
+            await open('/case-studies/du-bois-wrapped', '#courses .chart svg path');
             const wChart = (id) => page.locator(`#${id} .chart`).first();
             const wData = async (id) => wChart(id).locator(':scope > div').first().evaluate((e) => e.__chart.getData());
             const wPath = async (id, points) => {
                 const svg = wChart(id).locator('svg').first();
                 await svg.scrollIntoViewIfNeeded();
-                await page.waitForTimeout(150);
+                await settled();
                 const box = await svg.boundingBox();
                 const k = box.width / Number(await svg.getAttribute('width'));
                 const at = ([x, y]) => [box.x + x * k, box.y + y * k];
@@ -1437,7 +1472,7 @@ async function main() {
                 await page.mouse.down();
                 for (const p of points.slice(1)) await page.mouse.move(...at(p), { steps: 8 });
                 await page.mouse.up();
-                await page.waitForTimeout(150);
+                await settled();
             };
             // Normal (383) ends at x 360 on its first lane (y 324). Drag it to the
             // lane's end at x 590, round the turn and back to x 500 on the second
@@ -1491,7 +1526,7 @@ async function main() {
             await open('/marks/face', '#head .chart svg');
             const rzChart = page.locator('#head .chart').nth(1);
             await rzChart.locator('svg circle.mark').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const rzData = () => rzChart.locator(':scope > div').first().evaluate((e) => e.__chart.getData());
             const eyeWidth = () => rzChart.locator('svg ellipse.mark').first()
                 .evaluate((e) => +e.getAttribute('rx'));
@@ -1530,7 +1565,7 @@ async function main() {
             check('lock: seeded marks are pointer-transparent', lockedPE);
 
             await page.mouse.click(at(8, 8).x, at(8, 8).y);       // plane click -> create
-            await page.waitForTimeout(100);
+            await settled();
             let rows = await rowsOf('seed');
             check('lock: a click still creates a free row', rows.length === 6, `${rows.length} rows`);
             check('lock: the created row takes the schema default', rows[5].source === 'yours');
@@ -1587,11 +1622,11 @@ async function main() {
             await page.mouse.move(ny(2010, 30000).x, ny(2010, 30000).y);
             await page.mouse.move(ydiBox.x + ydiBox.width / 2, ydiBox.y + ydiBox.height + 120);
             await page.mouse.up();
-            await page.waitForTimeout(80);
+            await settled();
             const offChartRelease = await rowsOf('you-draw-it');
             await page.mouse.move(ny(1995, 10000).x, ny(1995, 10000).y);
             await page.mouse.move(ny(2015, 50000).x, ny(2015, 50000).y);
-            await page.waitForTimeout(80);
+            await settled();
             check('gesture: released off-chart, a re-entering pointer paints nothing',
                 JSON.stringify(await rowsOf('you-draw-it')) === JSON.stringify(offChartRelease));
 
@@ -1617,7 +1652,7 @@ async function main() {
             const strandedRows = await rowsOf('seed');
             await phantomMove(at2(9, 2));
             await phantomMove(at2(2, 9));
-            await page.waitForTimeout(80);
+            await settled();
             check('gesture: a move with no button held retires the stranded drag',
                 JSON.stringify(await rowsOf('seed')) === JSON.stringify(strandedRows));
             await page.mouse.up();
@@ -1641,7 +1676,7 @@ async function main() {
             const csBefore = await rowsOf('connected-scatter');
             check('line.anchor: the path seeds 4 points', csBefore.length === 4, `${csBefore.length} rows`);
             await page.mouse.click(csAt(60, 55).x, csAt(60, 55).y);   // click near the line -> anchor
-            await page.waitForTimeout(120);
+            await settled();
             const csAfter = await rowsOf('connected-scatter');
             check('line.anchor: a click appends one anchor', csAfter.length === 5, `${csAfter.length} rows`);
             check('line.anchor: the anchor joins the nearest series (s=0)', csAfter[4].s === 0,
@@ -1656,7 +1691,7 @@ async function main() {
             const nsBefore = await rowsOf('samples');
             check('line.newSeries: starts empty', nsBefore.length === 0, `${nsBefore.length} rows`);
             await page.mouse.dblclick(nsAt(5, 50).x, nsAt(5, 50).y);  // dblclick -> seed a whole line
-            await page.waitForTimeout(140);
+            await settled();
             const nsAfter = await rowsOf('samples');
             check('line.newSeries: a dblclick seeds 6 samples', nsAfter.length === 6, `${nsAfter.length} rows`);
             check('line.newSeries: the seeded line is flat at the clicked value',
@@ -1677,7 +1712,7 @@ async function main() {
             const glyphBefore = await rowsOf('creating');
             check('composite.create: three glyphs to start', glyphBefore.length === 3, `${glyphBefore.length} rows`);
             await page.mouse.dblclick(glyphAt(40, 50).x, glyphAt(40, 50).y);   // dblclick -> one lollipop
-            await page.waitForTimeout(140);
+            await settled();
             const glyphAfter = await rowsOf('creating');
             check('composite.create: a dblclick appends ONE row (not one per part)',
                 glyphAfter.length === 4, `${glyphAfter.length} rows`);
@@ -1702,7 +1737,7 @@ async function main() {
             await open('/marks/composite', '#scaling .chart svg circle.mark:not([data-hit])');
             const pipChart = page.locator('#scaling .chart').first();
             await pipChart.locator('svg circle.mark:not([data-hit])').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const pipData = () => pipChart.locator(':scope > div').first().evaluate((e) => e.__chart.getData());
             // The renderer joins by SHAPE, so all three outer discs precede all three
             // inner ones — index tells you nothing about which pip a circle belongs to.
@@ -1851,7 +1886,7 @@ async function main() {
             console.log('\nFace create + unique per day (/marks/face)');
             await open('/marks/face', '#creating .chart svg');
             await page.locator('#creating .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const faceBox = await page.$eval('#creating .chart svg', (svg) => {
                 const r = svg.getBoundingClientRect();
                 return { left: r.left, top: r.top };
@@ -1870,7 +1905,7 @@ async function main() {
 
             const sun = dayAt(6, 0.6);   // Sun (index 6) is empty
             await page.mouse.click(sun.x, sun.y);
-            await page.waitForTimeout(140);
+            await settled();
             let fAfter = await faceRows();
             check('face.create: clicking an empty day adds one face', fAfter.length === 4, `${fAfter.length} rows`);
             check('face.create: the new face lands on the clicked day (band invert)',
@@ -1878,7 +1913,7 @@ async function main() {
 
             const mon = dayAt(0, 0.3);   // Mon (index 0) is already filled (mood 0.7); click its empty lower area
             await page.mouse.click(mon.x, mon.y);
-            await page.waitForTimeout(140);
+            await settled();
             fAfter = await faceRows();
             check('face.unique: a create in an occupied day is rejected', fAfter.length === 4, `${fAfter.length} rows`);
             const monRows = fAfter.filter((d) => d.day === 'Mon');
@@ -1954,7 +1989,7 @@ async function main() {
                 await page.mouse.move(p.x, p.y);
             }
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const after = await sharesOf('#edit');
             const sumAfter = after.reduce((a, b) => a + b, 0);
             check('arc: dragging a boundary changes the shares',
@@ -2002,7 +2037,7 @@ async function main() {
             await page.mouse.down();
             for (let i = 1; i <= 12; i++) { const p = gSpin((28 * i) / 12); await page.mouse.move(p.x, p.y); }
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const gAfter = await gridRows();
 
             const ilBefore = sharesFor(gBefore, 'IL'), ilAfter = sharesFor(gAfter, 'IL');
@@ -2031,7 +2066,7 @@ async function main() {
             const sliceSvg = page.locator('#slice svg').first();
 
             await page.locator('#slice svg rect.mark').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const stackSeed = await barStack();
             check('stack: seeds one full-height segment per band', stackSeed.length === 2, JSON.stringify(stackSeed.map((r) => r.pct)));
             check('stack: no boundary handles until there is a boundary',
@@ -2041,7 +2076,7 @@ async function main() {
             const cutIn = async (nth, frac) => {
                 const b = await page.locator('#slice svg rect.mark').nth(nth).boundingBox();
                 await page.mouse.click(b.x + b.width / 2, b.y + b.height * frac);
-                await page.waitForTimeout(200);
+                await settled();
             };
             await cutIn(0, 0.5);
             const cut1 = await barStack();
@@ -2092,7 +2127,7 @@ async function main() {
             await page.mouse.down();
             for (let i = 1; i <= 8; i++) await page.mouse.move(bBox.x + bBox.width / 2, bBox.y + bBox.height / 2 - i * 4);
             await page.mouse.up();
-            await page.waitForTimeout(200);
+            await settled();
             const postDrag = await barStack();
             const moved = postDrag.filter((r, i) => Number(r.pct) !== Number(preDrag[i].pct));
             check('stack edge: dragging a boundary moves value', moved.length > 0, `${moved.length} rows changed`);
@@ -2108,7 +2143,7 @@ async function main() {
             const preMerge = await barStack();
             const stk_mBox = await sliceSvg.locator('circle').first().boundingBox();
             await page.mouse.dblclick(stk_mBox.x + stk_mBox.width / 2, stk_mBox.y + stk_mBox.height / 2);
-            await page.waitForTimeout(250);
+            await settled();
             const postMerge = await barStack();
             check('stack merge: a dblclick on a boundary drops exactly one row',
                 postMerge.length === preMerge.length - 1, `${preMerge.length} -> ${postMerge.length}`);
@@ -2118,7 +2153,7 @@ async function main() {
 
             // Undo has to round-trip a cut, which writes the schema AND the rows.
             await page.$eval(sliceEl, (e) => e.__chart.undo());
-            await page.waitForTimeout(150);
+            await settled();
             const stk_undone = await barStack();
             check('stack: undo round-trips a merge',
                 stk_undone.length === preMerge.length, `${postMerge.length} -> ${stk_undone.length}`);
@@ -2130,12 +2165,12 @@ async function main() {
             const openRows = () => page.$$eval('#slice .chart > div', (els) => els[1].__chart.getData());
             const openSvg = page.locator('#slice svg:not(.lucide)').nth(1);
             await openSvg.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const oSeed = await openRows();
             for (let k = 0; k < 3; k++) {
                 const b = await openSvg.locator('rect.mark').first().boundingBox();
                 await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.5);
-                await page.waitForTimeout(200);
+                await settled();
             }
             const oAfter = await openRows();
             check('stack cut (open): every cut mints a row — the domain never runs out',
@@ -2162,7 +2197,7 @@ async function main() {
             const pieTotal = (rows) => rows.reduce((a, r) => a + Number(r.share), 0);
             const pieSvg = page.locator('#slice svg').first();
             await pieSvg.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const pBox = await pieSvg.boundingBox();
             const pc = { x: pBox.x + pBox.width / 2, y: pBox.y + pBox.height / 2 };
 
@@ -2188,7 +2223,7 @@ async function main() {
             const preP = await pieRows();
             const pHandle = await pieSvg.locator('circle').first().boundingBox();
             await page.mouse.dblclick(pHandle.x + pHandle.width / 2, pHandle.y + pHandle.height / 2);
-            await page.waitForTimeout(250);
+            await settled();
             const postP = await pieRows();
             check('pie stack merge: a dblclick on a rim handle drops one slice',
                 postP.length === preP.length - 1, `${preP.length} -> ${postP.length}`);
@@ -2208,12 +2243,12 @@ async function main() {
             const sum = (rs) => band(rs).reduce((a, r) => a + Number(r.pct), 0);
             const svg = page.locator('#slice svg').first();
             await svg.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             // Two cuts give three segments in the first band, so two boundaries.
             for (let k = 0; k < 2; k++) {
                 const b = await svg.locator('rect.mark').first().boundingBox();
                 await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.5);
-                await page.waitForTimeout(200);
+                await settled();
             }
             const handles = svg.locator('circle');
             check('keys: two boundaries to step', (await handles.count()) === 2, `${await handles.count()} handles`);
@@ -2222,7 +2257,7 @@ async function main() {
                 const before = await rows();
                 await handles.nth(which).focus();
                 await page.keyboard.press('ArrowUp');
-                await page.waitForTimeout(120);
+                await settled();
                 const after = await rows();
                 const changed = after.filter((r, i) => Number(r.pct) !== Number(before[i].pct));
                 check(`keys: a step on boundary ${which + 1} moves exactly its two rows`,
@@ -2250,7 +2285,7 @@ async function main() {
             const n0 = await nearRows();
             await bar.focus();
             await page.keyboard.press('ArrowUp');
-            await page.waitForTimeout(120);
+            await settled();
             const n1 = await nearRows();
             check('keys: ArrowUp moves the focused bar one step',
                 Math.abs(n1[1].y - (n0[1].y + 1)) < 0.01, `${n0[1].y} -> ${n1[1].y}`);
@@ -2289,7 +2324,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 8; k++) await page.mouse.move(north24.x + north24.w / 2, north24.y + 4 + k * 5);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const afterGrouped = await groupedRows();
             const changed = afterGrouped.filter((d, i) => d.sales !== beforeGrouped[i].sales);
             check('grouped bars: a drag on one sub-band writes that row only',
@@ -2329,7 +2364,7 @@ async function main() {
             const y0 = await barY(0);
             await bar0.focus();
             for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
-            await page.waitForTimeout(100);
+            await settled();
             const y1 = await barY(0);
             // Domain [0,100], so a 1% step is one unit per press — and it goes UP.
             check('keyboard: ArrowUp steps the value up from its current value',
@@ -2338,7 +2373,7 @@ async function main() {
             await page.keyboard.down('Shift');
             await page.keyboard.press('ArrowDown');
             await page.keyboard.up('Shift');
-            await page.waitForTimeout(100);
+            await settled();
             check('keyboard: Shift takes a coarse step',
                 Math.abs((await barY(0)) - (y1 - 10)) < 0.01, `${y1} -> ${await barY(0)}`);
 
@@ -2360,7 +2395,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 12; k++) await page.mouse.move(dragBox.x + dragBox.width / 2, dragBox.y + 6 + k * 5);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const afterDrag = await barRows();
             check('drag: moved the value', afterDrag[0].y !== beforeDrag[0].y,
                 `${beforeDrag[0].y} -> ${afterDrag[0].y}`);
@@ -2383,7 +2418,7 @@ async function main() {
             for (let k = 1; k <= 12; k++) await page.mouse.move(eColX, eBox.y + 6 + k * ((eBaseY - eBox.y) / 12));
             await page.mouse.move(eColX, eBaseY + 20); // overshoot to pin it at 0
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const emptied = (await barRows())[0].y;
             check('empty: bar drags down to (near) zero', emptied <= 1, `y=${emptied}`);
             // The visible rect is now zero-height; only the hit overlay can catch this.
@@ -2393,7 +2428,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 12; k++) await page.mouse.move(eColX, eBaseY - 2 - k * 12);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const regrabbed = (await barRows())[0].y;
             check('empty: the collapsed bar is still grabbable (drags back up)',
                 regrabbed > emptied + 5, `${emptied} -> ${regrabbed}`);
@@ -2416,7 +2451,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 6; k++) await page.mouse.move(gx + k * 5, gy);
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const sAfter = await spanRows();
             check('brushSpan: custom edgeInset makes it an edge grab (start untouched)',
                 Math.abs(sAfter[0].start - sBefore[0].start) < 0.01,
@@ -2444,20 +2479,20 @@ async function main() {
             await page.mouse.down();
             for (const dy of [20, 40, 60, 80]) await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + 5 + dy);
             await page.mouse.up();
-            await page.waitForTimeout(200);
+            await settled();
             const hAfter = await page.$eval('#undo .chart > div', (e) => e.__chart.getData());
             check('undo button: enabled once there is a gesture to undo', await undoBtn.isEnabled());
             check('undo button: the drag changed the data', hAfter[0].n !== hBefore[0].n,
                 `${hBefore[0].n} -> ${hAfter[0].n}`);
 
             await undoBtn.click();
-            await page.waitForTimeout(200);
+            await settled();
             const hUndone = await page.$eval('#undo .chart > div', (e) => e.__chart.getData());
             check('undo button: one click restores the whole gesture',
                 Math.abs(hUndone[0].n - hBefore[0].n) < 0.01, `${hUndone[0].n} vs ${hBefore[0].n}`);
             check('undo button: Redo lights up', await redoBtn.isEnabled());
             await redoBtn.click();
-            await page.waitForTimeout(200);
+            await settled();
             const hRedone = await page.$eval('#undo .chart > div', (e) => e.__chart.getData());
             check('redo button: replays the gesture',
                 Math.abs(hRedone[0].n - hAfter[0].n) < 0.01, `${hRedone[0].n} vs ${hAfter[0].n}`);
@@ -2475,13 +2510,13 @@ async function main() {
             const kbRows = () => page.$eval('#keyboard .chart > div', (e) => e.__chart.getData());
             const kb0 = (await kbRows())[0].value;
             await page.keyboard.press('ArrowUp');
-            await page.waitForTimeout(150);
+            await settled();
             const kb1 = (await kbRows())[0].value;
             check('keyboard: ArrowUp steps y by 1% of the domain',
                 Math.abs(kb1 - (kb0 + 1)) < 0.01, `${kb0} -> ${kb1}`);
             const kbx0 = (await kbRows())[0].effort;
             await page.keyboard.press('ArrowRight');
-            await page.waitForTimeout(150);
+            await settled();
             const kbx1 = (await kbRows())[0].effort;
             check('keyboard: ArrowRight steps x too (both axes carry a drag)',
                 Math.abs(kbx1 - (kbx0 + 1)) < 0.01, `${kbx0} -> ${kbx1}`);
@@ -2510,7 +2545,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2 - 150, { steps: 10 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const bandAfter = await bandRows();
             check('band: the dragged edge moved', bandAfter[0].lo !== bandBefore[0].lo,
                 `${bandBefore[0].lo} -> ${bandAfter[0].lo}`);
@@ -2530,7 +2565,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(eb.x + eb.width / 2, eb.y + eb.height / 2 - 20, { steps: 5 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const bandSolo = await bandRows();
             check('band: dragging the low edge moved it', bandSolo[1].lo > bandAfter[1].lo,
                 `${bandAfter[1].lo} -> ${bandSolo[1].lo}`);
@@ -2561,7 +2596,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 - 60, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const hitAfter = await hitRows();
             check('hit: invisible handle still writes on drag',
                 hitAfter.some((d, i) => d.n !== hitBefore[i].n),
@@ -2584,7 +2619,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(ebb.x + ebb.width / 2, ebb.y + ebb.height / 2 - 80, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const elAfter = await elNsRows();
             check('elements: dragging a bar still writes data',
                 elAfter[1].n !== elBefore[1].n, `${elBefore[1].n} -> ${elAfter[1].n}`);
@@ -2620,7 +2655,7 @@ async function main() {
                 await page.mouse.move(cx, cy - 45, { steps: 6 });
                 await page.mouse.up();
             }
-            await page.waitForTimeout(150);
+            await settled();
             const inertAfter = await inertRows();
             check('trend (no edit): dragging the line writes NOTHING',
                 JSON.stringify(inertAfter) === JSON.stringify(inertBefore),
@@ -2643,7 +2678,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(ib.x + ib.width / 2, ib.y + ib.height / 2 - 40, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const afterIntercept = await stagedRows();
             check('trend: dragging the intercept handle moved the intercept',
                 afterIntercept[0].intercept !== trendBefore[0].intercept,
@@ -2667,7 +2702,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2 + 50, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const afterSlope = await freeRows();
             check('trend: dragging the slope handle moved the slope',
                 afterSlope[0].slope !== freeBefore[0].slope,
@@ -2704,13 +2739,13 @@ async function main() {
             await page.mouse.down();
             // Up and just to the RIGHT of the pivot: steeply positive.
             await page.mouse.move(pivotX + 12, highY, { steps: 10 });
-            await page.waitForTimeout(80);
+            await settled();
             const steep = (await gripRows())[0].slope;
             // Straight across the pivot's column: the line passes vertical and comes
             // down the far side, which is the whole point — the slope flips sign.
             await page.mouse.move(pivotX - 12, highY, { steps: 10 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const flipped = (await gripRows())[0].slope;
             check('trend: dragging an end grip reaches a slope the pinned handle could not',
                 steep > 2, `slope ${steep}`);
@@ -2749,7 +2784,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2 - 30, { steps: 6 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const spreadAfter = await editBandRows();
             check('band: dragging a spread handle widened that spread',
                 spreadAfter[0].aSd !== spreadBefore[0].aSd,
@@ -2776,9 +2811,9 @@ async function main() {
             const aimX = coneSvg.x + coneSvg.width * 0.72;
             const aimY = coneSvg.y + coneSvg.height * 0.32;
             await page.mouse.move(aimX, aimY);
-            await page.waitForTimeout(80);
+            await settled();
             await page.mouse.click(aimX, aimY);
-            await page.waitForTimeout(150);
+            await settled();
             const afterAim = await coneRows();
             check('lineCone: the first click committed r', afterAim[0].r !== 0, `r = ${afterAim[0].r}`);
             check('lineCone: and advanced the stage', (await coneStage()) === 1);
@@ -2789,7 +2824,7 @@ async function main() {
             // aiming blind. The committed spread is still 0 here, so every band node on
             // screen is a ghost.
             await page.mouse.move(aimX, aimY + 40, { steps: 4 });
-            await page.waitForTimeout(120);
+            await settled();
             const ghostFan = await coneChart.locator('svg line[data-ghost]').count();
             const stillZero = (await coneRows())[0].spread;
             check('lineCone: hovering ghosts the BAND, not just the line',
@@ -2797,7 +2832,7 @@ async function main() {
             check('lineCone: the ghost committed nothing', stillZero === 0, `spread = ${stillZero}`);
 
             await page.mouse.click(aimX, aimY + 40);
-            await page.waitForTimeout(150);
+            await settled();
             const afterOpen = await coneRows();
             check('lineCone: the second click committed spread', afterOpen[0].spread > 0,
                 `spread = ${afterOpen[0].spread}`);
@@ -2822,7 +2857,7 @@ async function main() {
             // sit lower — they're pointer-events:none, so grabbing one is a silent no-op.
             const caps = await page.locator('#ordering svg line[stroke="#6F8294" i]').all();
             await page.locator('#ordering .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             let lowCap = null, maxY = -1;
             for (const c of caps) {
                 const b = await c.boundingBox();
@@ -2832,7 +2867,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(lowCap.x + lowCap.width / 2, lowCap.y - 120, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const ordAfter = await page.$eval(ordEl, (e) => e.__chart.getData());
             check('ordering: the grabbed cap moved', ordAfter[0].lo !== ordBefore[0].lo,
                 `lo ${ordBefore[0].lo} -> ${ordAfter[0].lo}`);
@@ -2847,13 +2882,13 @@ async function main() {
             const monoBefore = await page.$eval(monoEl, (e) => e.__chart.getData());
             const monoDots = await page.locator('#monotonic svg circle').all();
             await monoDots[0].scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const mBox = await monoDots[2].boundingBox();
             await page.mouse.move(mBox.x + mBox.width / 2, mBox.y + mBox.height / 2);
             await page.mouse.down();
             await page.mouse.move(mBox.x + mBox.width / 2, mBox.y - 90, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const monoAfter = await page.$eval(monoEl, (e) => e.__chart.getData());
             check('monotonic: the dragged point rose', monoAfter[2].p > monoBefore[2].p,
                 `${monoBefore[2].p} -> ${monoAfter[2].p}`);
@@ -2867,13 +2902,13 @@ async function main() {
             const spEl = '#spacing .chart > div';
             const spTicks = await page.locator('#spacing svg line[stroke="#50AEB7" i]').all();
             await spTicks[0].scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const sBox = await spTicks[0].boundingBox();
             await page.mouse.move(sBox.x + sBox.width / 2, sBox.y + sBox.height / 2);
             await page.mouse.down();
             await page.mouse.move(sBox.x + sBox.width / 2 + 160, sBox.y + sBox.height / 2, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const spAfter = await page.$eval(spEl, (e) => e.__chart.getData());
             const sorted = spAfter.map((d) => d.at).sort((a, b) => a - b);
             const gaps = sorted.slice(1).map((v, i) => v - sorted[i]);
@@ -2890,7 +2925,7 @@ async function main() {
             const zcEl = '#zero-crossing .chart > div';
             const zcDot = page.locator('#zero-crossing svg circle').first();
             await zcDot.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const zcBefore = await page.$eval(zcEl, (e) => e.__chart.getData());
             const zcFill0 = await zcDot.getAttribute('fill');
             const zBox = await zcDot.boundingBox();
@@ -2898,7 +2933,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(zBox.x + zBox.width / 2 - 150, zBox.y + zBox.height / 2, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const zcAfter = await page.$eval(zcEl, (e) => e.__chart.getData());
             const zcFill1 = await zcDot.getAttribute('fill');
             check('symlog: an invertible scale drags', zcAfter[0].delta !== zcBefore[0].delta,
@@ -3026,7 +3061,7 @@ async function main() {
             const pvV = () => page.$eval(pvEl, (e) => e.__chart.getData()[0].v);
             const pvGhosts = () => pvChart.locator('svg [data-ghost]').count();
             await pvChart.locator('svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const pvSvg = await pvChart.locator('svg').boundingBox();
             const pvKnob0 = await pvChart.locator('svg circle').first().boundingBox();
             const pvCy = pvKnob0.y + pvKnob0.height / 2;
@@ -3035,7 +3070,7 @@ async function main() {
             const vBefore = await pvV();
             // HOVER — preview only, no button.
             await page.mouse.move(pvHoverX, pvCy);
-            await page.waitForTimeout(120);
+            await settled();
             const vHover = await pvV();
             const ghostsHover = await pvGhosts();
             check('probe: hover does NOT commit (getData unchanged)', vHover === vBefore, `v ${vBefore} -> ${vHover}`);
@@ -3043,7 +3078,7 @@ async function main() {
 
             // CLICK — settle at the hovered spot.
             await page.mouse.click(pvHoverX, pvCy);
-            await page.waitForTimeout(120);
+            await settled();
             const vClicked = await pvV();
             const ghostsClicked = await pvGhosts();
             check('probe: click commits the previewed value', vClicked > vBefore + 10, `v ${vBefore} -> ${vClicked}`);
@@ -3057,7 +3092,7 @@ async function main() {
             await page.mouse.down();
             for (let k = 1; k <= 8; k++) await page.mouse.move(pvFromX + (pvToX - pvFromX) * k / 8, pvCy);
             await page.mouse.up();
-            await page.waitForTimeout(120);
+            await settled();
             const vDragged = await pvV();
             const ghostsDragged = await pvGhosts();
             check('probe: a drag-release commits (was a total no-op before)', vDragged < vClicked - 5,
@@ -3066,7 +3101,7 @@ async function main() {
 
             // The whole drag collapses to ONE undo entry (a lazy per-gesture transaction).
             await page.$eval(pvEl, (e) => e.__chart.undo());
-            await page.waitForTimeout(100);
+            await settled();
             const vUndone = await pvV();
             check('probe: one undo restores the pre-drag value', Math.abs(vUndone - vClicked) < 1.5,
                 `after undo v=${vUndone} vs ${vClicked}`);
@@ -3083,17 +3118,17 @@ async function main() {
             const mxEl = '#matrix .chart > div';
             const mxLen = () => page.$eval(mxEl, (e) => e.__chart.getData().length);
             await mxChart.locator('svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const mxBox = await mxChart.locator('svg').boundingBox();
             const lenBefore = await mxLen();
             await page.mouse.move(mxBox.x + mxBox.width * 0.5, mxBox.y + mxBox.height * 0.5);
-            await page.waitForTimeout(150);
+            await settled();
             const lenHover = await mxLen();
             const mxGhosts = await mxChart.locator('svg [data-ghost]').count();
             check('matrix: hovering a cell does NOT commit', lenHover === lenBefore, `len ${lenBefore} -> ${lenHover}`);
             check('matrix: hovering a cell shows a ghost preview', mxGhosts > 0, `ghosts=${mxGhosts}`);
             await page.mouse.move(mxBox.x - 30, mxBox.y - 30);   // leave the plane
-            await page.waitForTimeout(150);
+            await settled();
             const mxGone = await mxChart.locator('svg [data-ghost]').count();
             check('matrix: leaving clears the ghost (no stale preview)', mxGone === 0, `ghosts=${mxGone}`);
         });
@@ -3147,7 +3182,7 @@ async function main() {
             console.log('\nColour by measure (/scales)');
             await open('/scales', '#ordered-colour .chart svg');
             await page.locator('#ordered-colour .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const swatchSets = await page.$eval('#ordered-colour .chart svg', (svg) => {
                 const lum = (c) => {
                     const m = c.match(/\d+/g);
@@ -3200,7 +3235,7 @@ async function main() {
             // resolved rather than assuming one.
             await open('/marks/legend', '#size .chart svg');
             await page.locator('#size .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const sizeLegend = await page.$eval('#size .chart svg', (svg) => {
                 const circles = [...svg.querySelectorAll('circle')].map((c) => Number(c.getAttribute('r')));
                 const slices = [...svg.querySelectorAll('rect')].filter(
@@ -3226,7 +3261,7 @@ async function main() {
             // segments at their encoded thicknesses, both read off `scale.encode`.
             await open('/marks/legend', '#angle-width .chart svg');
             await page.locator('#angle-width .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const forms = await page.$eval('#angle-width .chart svg', (svg) => {
                 const lines = [...svg.querySelectorAll('line')].map((l) => ({
                     dx: Number(l.getAttribute('x2')) - Number(l.getAttribute('x1')),
@@ -3271,7 +3306,7 @@ async function main() {
             const swatchCount = await swatches.count();
             check('legend: draws one interactive swatch per category', swatchCount === 4, `swatches=${swatchCount}`);
             await swatches.nth(2).click();
-            await page.waitForTimeout(120);
+            await settled();
             const groupAfter = await groupOf();
             check('legend: clicking a swatch sets the category',
                 groupBefore === 'A' && groupAfter === 'C', `${groupBefore} -> ${groupAfter}`);
@@ -3289,7 +3324,7 @@ async function main() {
                 return { now: now ? now[1] : null, goal: goal ? goal[1] : null };
             });
             await page.locator('#two-encodings .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const pinBefore = await pinned();
             check('legend: two pinned legends start at their seeded values',
                 pinBefore.now === 'low' && pinBefore.goal === 'mid', JSON.stringify(pinBefore));
@@ -3302,7 +3337,7 @@ async function main() {
 
             // Click "high" in the FIRST legend -> only `now` moves.
             await pinSwatches.nth(2).click();
-            await page.waitForTimeout(120);
+            await settled();
             const afterNow = await pinned();
             check('legend: a pinned swatch writes its own column',
                 afterNow.now === 'high' && afterNow.goal === 'mid', JSON.stringify(afterNow));
@@ -3311,7 +3346,7 @@ async function main() {
             // discriminating half: `fields[0]` is `now`, so before the pin was read this
             // wrote `now` and left `goal` untouched — both halves of the assertion flip.
             await pinSwatches.nth(3).click();
-            await page.waitForTimeout(120);
+            await settled();
             const afterGoal = await pinned();
             check('legend: the second legend writes the OTHER column, not fields[0]',
                 afterGoal.goal === 'low' && afterGoal.now === 'high', JSON.stringify(afterGoal));
@@ -3326,7 +3361,7 @@ async function main() {
             // silently eat the selection gesture.
             await open('/marks/legend', '#declare-on-the-mark .chart svg');
             await page.locator('#declare-on-the-mark .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const dmData = () => page.$eval('#declare-on-the-mark .chart > div', (el) => el.__chart.getData());
             const dmSel = () => page.$eval('#declare-on-the-mark .chart > div', (el) => el.__chart.getSelection());
 
@@ -3343,7 +3378,7 @@ async function main() {
 
             // Clicking a BAR must still only select — the legend edit is no longer on it.
             await dmRects.nth(1).click();
-            await page.waitForTimeout(120);
+            await settled();
             check('legend: the minted swatches arm once a row is selected',
                 (await dmRects.count()) === 8, `rects=${await dmRects.count()}`);
             const dmAfterBar = await dmData();
@@ -3354,7 +3389,7 @@ async function main() {
             // Clicking a minted swatch edits the selected row. Swatches are rects 4..7 in
             // domain order [North, South, East, West]; nth(6) is "East".
             await dmRects.nth(6).click();
-            await page.waitForTimeout(120);
+            await settled();
             const dmAfterSwatch = await dmData();
             check('legend: a minted swatch writes the mark\'s column on the selected row',
                 dmAfterSwatch[1].group === 'East' && dmAfterSwatch[0].group === 'North',
@@ -3371,7 +3406,7 @@ async function main() {
             // scale-viewing features), so only a render proves any of it.
             await open('/marks/legend', '#multi-select .chart svg');
             await page.locator('#multi-select .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const msEl = '#multi-select .chart > div';
             const msData = () => page.$eval(msEl, (el) => el.__chart.getData());
             const msSelAll = () => page.$eval(msEl, (el) => el.__chart.getSelectionAll());
@@ -3399,9 +3434,9 @@ async function main() {
             // Select bar A, then shift-click bar C -> both selected.
             const msBars = page.locator('#multi-select .chart svg rect.mark');
             await msBars.nth(0).click();
-            await page.waitForTimeout(100);
+            await settled();
             await msBars.nth(2).click({ modifiers: ['Shift'] });
-            await page.waitForTimeout(150);
+            await settled();
             check('legend: shift-click builds a multi-row selection',
                 JSON.stringify(await msSelAll()) === '[0,2]', JSON.stringify(await msSelAll()));
 
@@ -3412,7 +3447,7 @@ async function main() {
             // One swatch click writes EVERY selected row. Swatches are the 4 mark rects
             // after the bars; nth(7) is "West" (domain [North, South, East, West]).
             await page.locator('#multi-select .chart svg rect.mark').nth(7).click();
-            await page.waitForTimeout(150);
+            await settled();
             const msAfter = await msData();
             check('legend: one swatch click writes every selected row',
                 msAfter[0].group === 'West' && msAfter[2].group === 'West'
@@ -3426,7 +3461,7 @@ async function main() {
             // Shift-clicking a selected row REMOVES it. `has && size === 1` is false for
             // a member of a multi-row selection, so this used to re-add it instead.
             await page.locator('#multi-select .chart svg rect.mark').nth(2).click({ modifiers: ['Shift'] });
-            await page.waitForTimeout(150);
+            await settled();
             check('legend: shift-click removes a row from the selection',
                 JSON.stringify(await msSelAll()) === '[0]', JSON.stringify(await msSelAll()));
         });
@@ -3441,7 +3476,7 @@ async function main() {
             const catSvg = page.locator('#categories .chart svg').first();
             const catRoot = page.locator('#categories .chart > div').first();
             await catSvg.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const catGroups = async () =>
                 (await catRoot.evaluate((el) => el.__chart.getData())).map((d) => d.group);
             const catTexts = () => catSvg.evaluate((svg) =>
@@ -3461,7 +3496,7 @@ async function main() {
             // category (the chip paints no text, so this only works via editValue), type,
             // Enter. Domain and rows must move together.
             await catSwatches.nth(4).dblclick();
-            await page.waitForTimeout(200);
+            await settled();
             const seeded = await page.$eval('#categories .chart input, #categories .chart textarea',
                 (i) => i.value).catch(() => null);
             check('legend: the rename editor opens seeded with the category',
@@ -3470,7 +3505,7 @@ async function main() {
             // replaces rather than appends — no select-all needed.
             await page.keyboard.type('Up');
             await page.keyboard.press('Enter');
-            await page.waitForTimeout(200);
+            await settled();
             check('legend: renaming a category relabels every row carrying it',
                 JSON.stringify(await catGroups()) === '["Up","South","Up","South"]',
                 JSON.stringify(await catGroups()));
@@ -3480,7 +3515,7 @@ async function main() {
             // Remove: click the × beside "South" -> its rows go too.
             const xs = catSvg.locator('text', { hasText: '×' });
             await xs.nth(1).click();
-            await page.waitForTimeout(200);
+            await settled();
             check('legend: removing a category deletes its rows',
                 JSON.stringify(await catGroups()) === '["Up","Up"]', JSON.stringify(await catGroups()));
 
@@ -3494,7 +3529,7 @@ async function main() {
             const xtRoot = page.locator('#categories .chart > div').nth(1);
             const xtSvg = page.locator('#categories .chart svg').nth(1);
             await xtRoot.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const xtBefore = await xtRoot.evaluate((el) => el.__chart.getData());
             check('legend: the cross-table chart seeds both tables with `team`',
                 xtBefore.people.map((d) => d.team).join(',') === '#EE7B5E,#50AEB7,#EE7B5E'
@@ -3504,10 +3539,10 @@ async function main() {
             // Rename "#EE7B5E" -> "crimson" from the legend.
             const xtSwatches = xtSvg.locator('rect.mark');
             await xtSwatches.first().dblclick();
-            await page.waitForTimeout(200);
+            await settled();
             await page.keyboard.type('crimson');
             await page.keyboard.press('Enter');
-            await page.waitForTimeout(250);
+            await settled();
             const xtAfter = await xtRoot.evaluate((el) => el.__chart.getData());
             check('legend: a cross-table rename writes the NODE table\'s rows',
                 xtAfter.people.map((d) => d.team).join(',') === 'crimson,#50AEB7,crimson',
@@ -3525,7 +3560,7 @@ async function main() {
                 return m ? Number(m[1]) : null;
             });
             await page.locator('#value .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const handleBox = await page.$$eval('#value .chart svg circle.mark', (cs) => {
                 const svg = cs[0].ownerSVGElement.getBoundingClientRect();
                 let best = null;
@@ -3543,7 +3578,7 @@ async function main() {
                 await page.mouse.down();
                 for (let k = 1; k <= 12; k++) await page.mouse.move(handleBox.cx, handleBox.cy + k * 5);
                 await page.mouse.up();
-                await page.waitForTimeout(120);
+                await settled();
                 const tempAfter = await tempOf();
                 check('legend: dragging the ramp handle lowers the value (by-hand invert)',
                     tempBefore != null && tempAfter != null && tempAfter < tempBefore - 3 && tempAfter >= 0,
@@ -3560,7 +3595,7 @@ async function main() {
             const selData = () => page.$eval(selEl, (el) => el.__chart.getData());
             const selIndex = () => page.$eval(selEl, (el) => el.__chart.getSelection());
             await page.locator('#dynamic-target .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
 
             // Bars are always rect.mark (the tall rects in the plot). Legend swatches
             // become interactive rect.mark ONLY once a row is selected (before that the
@@ -3579,17 +3614,17 @@ async function main() {
 
             // Click bar A → selected index 0.
             await page.mouse.click(bars[0].x, bars[0].y);
-            await page.waitForTimeout(100);
+            await settled();
             check('select: clicking a bar selects it', (await selIndex()) === 0, `sel=${await selIndex()}`);
 
             // Click bar B → the exclusive selection MOVES.
             await page.mouse.click(bars[1].x, bars[1].y);
-            await page.waitForTimeout(100);
+            await settled();
             check('select: exclusive — selecting another moves the selection', (await selIndex()) === 1, `sel=${await selIndex()}`);
 
             // Click bar B again → toggles OFF.
             await page.mouse.click(bars[1].x, bars[1].y);
-            await page.waitForTimeout(100);
+            await settled();
             check('select: clicking the selected bar deselects it', (await selIndex()) === null, `sel=${await selIndex()}`);
 
             // Select bar C (index 2, group "East"), then click the "South" swatch
@@ -3597,14 +3632,14 @@ async function main() {
             // (the selection), leaving row 0 untouched — proving it targets the selection
             // rather than the old default row 0.
             await page.mouse.click(bars[2].x, bars[2].y);
-            await page.waitForTimeout(100);
+            await settled();
             check('select: bar C is now selected', (await selIndex()) === 2, `sel=${await selIndex()}`);
             // With a row selected, the legend's swatches turn interactive.
             const swatchBoxes = await markCentres('swatch');
             check('select: a selection makes the legend swatches interactive', swatchBoxes.length === 4, `swatches=${swatchBoxes.length}`);
             const g0Before = (await selData())[0].group, g2Before = (await selData())[2].group;
             await page.mouse.click(swatchBoxes[1].x, swatchBoxes[1].y);
-            await page.waitForTimeout(120);
+            await settled();
             const selAfter = await selData();
             check('select: the legend edits the SELECTED row (row 2), not row 0',
                 g2Before === 'East' && selAfter[2].group === 'South' && selAfter[0].group === g0Before,
@@ -3620,7 +3655,7 @@ async function main() {
             await open('/editing/external-controls', '#selection .chart svg');
             const xsel = '#selection .chart > div';
             await page.locator('#selection .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(150);
+            await settled();
             const xIndex = () => page.$eval(xsel, (el) => el.__chart.getSelection());
             const xData = () => page.$eval(xsel, (el) => el.__chart.getData());
 
@@ -3666,7 +3701,7 @@ async function main() {
             // Off-screen elements still report a bounding box, but page.mouse works in
             // VIEWPORT coordinates — so a gesture computed from one lands nowhere.
             await page.locator('#draw .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const netEl = '#draw .chart > div';
             const netData = () => page.$eval(netEl, (el) => el.__chart.getData());
             // The connection buffer: a link stops `inset` (3px) off the dot's own edge —
@@ -3710,7 +3745,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(n0.x + 40, n0.y - 30, { steps: 8 });
             await page.mouse.up();
-            await page.waitForTimeout(250);
+            await settled();
             const movedData = await netData();
             check('network: dragging a node writes only the node table',
                 movedData.claims[0].x !== net0.claims[0].x
@@ -3728,7 +3763,7 @@ async function main() {
             await page.mouse.move(b2.x, b2.y, { steps: 10 });
             await page.mouse.up();
             await page.keyboard.up('Shift');
-            await page.waitForTimeout(250);
+            await settled();
             const linked = await netData();
             check('network: connect appends exactly one link',
                 linked.supports.length === movedData.supports.length + 1, JSON.stringify(linked.supports));
@@ -3747,14 +3782,14 @@ async function main() {
             await page.mouse.move(plotBox.x + plotBox.w - 8, plotBox.y + plotBox.h - 8, { steps: 8 });
             await page.mouse.up();
             await page.keyboard.up('Shift');
-            await page.waitForTimeout(250);
+            await settled();
             check('network: a drag released on empty space appends no link',
                 (await netData()).supports.length === linked.supports.length);
 
             // Plain `create()` mints the identity, because the node table declares a
             // `key` — there is no addNode, and this is the check that says so.
             await page.mouse.click(plotBox.x + plotBox.w * 0.12, plotBox.y + plotBox.h * 0.88);
-            await page.waitForTimeout(250);
+            await settled();
             const added = await netData();
             const fresh = added.claims[added.claims.length - 1];
             check('network: create() appends a node', added.claims.length === linked.claims.length + 1,
@@ -3783,7 +3818,7 @@ async function main() {
             await page.keyboard.down('Alt');
             await page.mouse.click(victim.x, victim.y);
             await page.keyboard.up('Alt');
-            await page.waitForTimeout(250);
+            await settled();
             const afterDelete = await netData();
             check('network: remove deletes the node',
                 afterDelete.claims.length === preDelete.claims.length - 1, `claims=${afterDelete.claims.length}`);
@@ -3799,7 +3834,7 @@ async function main() {
             // rewire: drag a link endpoint handle onto another node (second example).
             await open('/marks/network/editing', '#gestures .chart svg circle');
             await page.locator('#gestures .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const wireEl = '#gestures .chart > div';
             const wireData = () => page.$eval(wireEl, (el) => el.__chart.getData());
             const handleAt = (i) => page.$$eval('#gestures .chart svg circle', (cs, k) => {
@@ -3820,11 +3855,11 @@ async function main() {
             if (h0 && p3) {
                 // The handle shows while its link is hovered; the handle sits on the link.
                 await page.mouse.move(h0.x, h0.y);
-                await page.waitForTimeout(200);
+                await settled();
                 await page.mouse.down();
                 await page.mouse.move(p3.x, p3.y, { steps: 10 });
                 await page.mouse.up();
-                await page.waitForTimeout(250);
+                await settled();
                 const wireAfter = await wireData();
                 check('network: rewire re-points the endpoint',
                     wireAfter.links[0].source !== wireBefore.links[0].source,
@@ -3841,7 +3876,7 @@ async function main() {
             console.log('\n`table` on an ordinary mark (/schema #table)');
             await open('/schema', '#table .chart svg');
             await page.locator('#table .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const tblEl = '#table .chart > div';
             const tblData = () => page.$eval(tblEl, (el) => el.__chart.getData());
             const tbl0 = await tblData();
@@ -3856,7 +3891,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(linkBar.x, linkBar.y + 40, { steps: 6 });
             await page.mouse.up();
-            await page.waitForTimeout(250);
+            await settled();
             const tbl1 = await tblData();
             check('table: dragging it writes the LINK table',
                 tbl1.links[0].strength !== tbl0.links[0].strength, JSON.stringify(tbl1.links[0]));
@@ -3867,7 +3902,7 @@ async function main() {
             // gets minted identities from plain create() too.
             console.log('\nA keyed flat table (/schema #ref)');
             await page.locator('#ref .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const keyEl = '#ref .chart > div';
             const keyRows = () => page.$eval(keyEl, (el) => el.__chart.getData());
             const keyBefore = await keyRows();
@@ -3876,7 +3911,7 @@ async function main() {
                 return { x: r.x, y: r.y, w: r.width, h: r.height };
             });
             await page.mouse.click(keyBox.x + keyBox.w * 0.5, keyBox.y + keyBox.h * 0.5);
-            await page.waitForTimeout(250);
+            await settled();
             const keyAfter = await keyRows();
             check('key: create() appends to a flat table', keyAfter.length === keyBefore.length + 1,
                 `rows=${keyAfter.length}`);
@@ -3896,13 +3931,13 @@ async function main() {
             await open('/marks/text', '#editing .chart svg text.mark');
             const chart = page.locator('#editing .chart').nth(2); // "Type to edit content"
             await chart.scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const labels = () => chart.evaluate((el) =>
                 el.querySelector('div').__chart.getData().map((d) => d.label));
             const before = await labels();
             const label = chart.locator('svg text.mark').first();
             await label.dblclick();
-            await page.waitForTimeout(200);
+            await settled();
             const place = async () => chart.evaluate((el) => {
                 const text = el.querySelector('svg text.mark');
                 const field = el.querySelector('foreignObject.text-editor input');
@@ -3930,16 +3965,16 @@ async function main() {
                 !!grown && !!opened && grown.width > opened.width + 40,
                 `${opened && opened.width} -> ${grown && grown.width}`);
             await page.keyboard.press('Escape');
-            await page.waitForTimeout(150);
+            await settled();
             check('text: Esc closes the editor and shows the label again',
                 !(await chart.locator('foreignObject.text-editor').count()) &&
                 (await label.evaluate((t) => getComputedStyle(t).visibility)) !== 'hidden');
             check('text: Esc writes nothing', JSON.stringify(await labels()) === JSON.stringify(before));
             await label.dblclick();
-            await page.waitForTimeout(200);
+            await settled();
             await page.keyboard.type('renamed');
             await page.keyboard.press('Enter');
-            await page.waitForTimeout(200);
+            await settled();
             check('text: Enter commits the typed text', (await labels())[0] === 'renamed',
                 JSON.stringify(await labels()));
         });
@@ -3953,7 +3988,7 @@ async function main() {
             console.log('\nSticker (/marks/sticker)');
             await open('/marks/sticker', '#editing .chart svg rect.mark');
             await page.locator('#editing .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const stEl = '#editing .chart > div';
             const stData = () => page.$eval(stEl, (el) => el.__chart.getData());
             const stickerBoxes = () => page.$$eval('#editing .chart svg rect.mark',
@@ -4007,7 +4042,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(stGrab.x + 45, stGrab.y - 35, { steps: 10 });
             await page.mouse.up();
-            await page.waitForTimeout(250);
+            await settled();
             const stMoved = await stData();
             const stTo = await stBox();
             check('sticker: dragging by the box centre moves the note',
@@ -4024,7 +4059,7 @@ async function main() {
                 return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
             });
             await page.mouse.dblclick(stCentre2.x, stCentre2.y);
-            await page.waitForTimeout(250);
+            await settled();
             check('sticker: double-clicking the body opens the editor',
                 !!(await page.$('#editing .chart svg foreignObject.text-editor')));
             const editorTag = await page.$eval(
@@ -4079,7 +4114,7 @@ async function main() {
                 !!(await page.$('#editing .chart svg foreignObject.text-editor')));
             await page.keyboard.type('two');
             await page.keyboard.press('ControlOrMeta+Enter');
-            await page.waitForTimeout(300);
+            await settled();
             const stTyped = await stData();
             check('sticker: Cmd/Ctrl+Enter commits the typed text',
                 stTyped[0].note === 'one\ntwo', JSON.stringify(stTyped[0].note));
@@ -4101,7 +4136,7 @@ async function main() {
             const stFill0 = await stFillOf();
             const stTone0 = (await stData())[0].tone;
             await page.mouse.click(stCentre3.x, stCentre3.y);
-            await page.waitForTimeout(250);
+            await settled();
             const stCycled = await stData();
             check('sticker: clicking a note cycles its colour through the schema domain',
                 stCycled[0].tone !== stTone0, `${stTone0} -> ${stCycled[0].tone}`);
@@ -4114,7 +4149,7 @@ async function main() {
             // spills out of a narrowed note, and leaves dead paper in a widened one —
             // so the assertion is on the LINE COUNT, not just the box.
             await page.locator('#resizing .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const stRzEl = '#resizing .chart > div';
             const stRzBox = () => page.$eval('#resizing .chart svg rect.mark', (r) => {
                 const b = r.getBoundingClientRect();
@@ -4132,7 +4167,7 @@ async function main() {
             await page.mouse.move(stRzEdge.x - 40, stRzEdge.y, { steps: 10 });
             await page.mouse.up();
             await page.keyboard.up('Shift');
-            await page.waitForTimeout(250);
+            await settled();
             const stRz1 = await stRzBox();
             const stRzData = await page.$eval(stRzEl, (el) => el.__chart.getData());
             // The box grows about its centre, so the WIDTH moves twice as fast as the
@@ -4152,7 +4187,7 @@ async function main() {
 
             // -- Sticker: a band scale re-files a card (continues on the page above)
             await page.locator('#lanes .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const lnEl = '#lanes .chart > div';
             const ln0 = await page.$eval(lnEl, (el) => el.__chart.getData());
             const lnBox = await page.$eval('#lanes .chart svg rect.mark', (r) => {
@@ -4163,7 +4198,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(lnBox.cx + 150, lnBox.cy, { steps: 12 });
             await page.mouse.up();
-            await page.waitForTimeout(250);
+            await settled();
             const ln1 = await page.$eval(lnEl, (el) => el.__chart.getData());
             check('sticker: dragging a card across writes the new category',
                 ln1[0].lane !== ln0[0].lane && ln1[0].lane === 'Next',
@@ -4177,7 +4212,7 @@ async function main() {
             console.log('\nDiagram board (/marks/sticker#diagram)');
             await open('/marks/sticker', '#diagram .chart svg rect.mark');
             await page.locator('#diagram .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const dgEl = '#diagram .chart > div';
             const dgData = () => page.$eval(dgEl, (el) => el.__chart.getData());
             // A link emits a transparent HIT path plus its visible body; the arrowheads
@@ -4211,7 +4246,7 @@ async function main() {
             await page.keyboard.down('Alt');
             await page.mouse.click(linkPt.x, linkPt.y);
             await page.keyboard.up('Alt');
-            await page.waitForTimeout(300);
+            await settled();
             const dgRev = await dgData();
             check('diagram: alt-clicking a link body reverses it',
                 dgRev.flows[2].source === dg0.flows[2].target
@@ -4229,7 +4264,7 @@ async function main() {
                     return { x: s.x, y: s.y };
                 });
                 await page.mouse.click(pt.x, pt.y);
-                await page.waitForTimeout(300);
+                await settled();
                 return dgData();
             })();
             check('diagram: clicking a link body cycles its curve column',
@@ -4272,7 +4307,7 @@ async function main() {
                 ports0.every((p) => p.opacity === 0), JSON.stringify(ports0.map((p) => p.opacity)));
             const bx = await dgBoxes();
             await page.mouse.move(bx[0].cx, bx[0].cy);
-            await page.waitForTimeout(150);
+            await settled();
             const ports1 = await dgPorts();
             check('diagram: hovering a box shows its four dots and no others',
                 ports1.filter((p) => p.box === 0).every((p) => p.opacity === 1)
@@ -4284,7 +4319,7 @@ async function main() {
             // which read as "only the top port is live".
             const rightDot = ports1.find((p) => p.box === 0 && p.side === 'right');
             await page.mouse.move(rightDot.cx, rightDot.cy);
-            await page.waitForTimeout(150);
+            await settled();
             const ring = await page.evaluate(([rx, ry]) => {
                 const rings = [...document.querySelectorAll('#diagram .chart svg circle')]
                     .filter((c) => c.getAttribute('fill') === 'none' || getComputedStyle(c).fill === 'none')
@@ -4300,12 +4335,12 @@ async function main() {
             const from = portOf(ports1, 0, 'right');
             const dgBefore = await dgData();
             await page.mouse.move(from.cx, from.cy);
-            await page.waitForTimeout(100);
+            await settled();
             await page.mouse.down();
             const midX = (bx[0].cx + bx[2].cx) / 2;
             const midY = Math.min(bx[0].y, bx[2].y) - 40; // above both boxes: nothing to land on
             await page.mouse.move(midX, midY, { steps: 8 });
-            await page.waitForTimeout(100);
+            await settled();
             const band = await page.$$eval('#diagram .chart svg path', (ps) => ps
                 .filter((p) => getComputedStyle(p).pointerEvents === 'none' && p.getAttribute('stroke-dasharray'))
                 .map((p) => ({ len: +p.getTotalLength().toFixed(0) })));
@@ -4314,9 +4349,9 @@ async function main() {
             const ports2 = await dgPorts();
             const to = portOf(ports2, 2, 'left');
             await page.mouse.move(to.cx, to.cy, { steps: 8 });
-            await page.waitForTimeout(100);
+            await settled();
             await page.mouse.up();
-            await page.waitForTimeout(350);
+            await settled();
             const dgLinked = await dgData();
             const made = dgLinked.flows[dgLinked.flows.length - 1] || {};
             check('diagram: dragging dot to dot appends exactly one connector',
@@ -4359,16 +4394,16 @@ async function main() {
             // 0's centre. (Not box 1: the reverse check above turned s2→s3 into s3→s2,
             // and connect refuses a link that already exists.)
             await page.mouse.move(bx[2].cx, bx[2].cy);
-            await page.waitForTimeout(150);
+            await settled();
             const ports3 = await dgPorts();
             const from2 = portOf(ports3, 2, 'bottom');
             await page.mouse.move(from2.cx, from2.cy);
-            await page.waitForTimeout(100);
+            await settled();
             await page.mouse.down();
             await page.mouse.move(bx[0].cx, bx[0].cy, { steps: 12 });
-            await page.waitForTimeout(100);
+            await settled();
             await page.mouse.up();
-            await page.waitForTimeout(350);
+            await settled();
             const dgLinked2 = await dgData();
             const made2 = dgLinked2.flows[dgLinked2.flows.length - 1] || {};
             check('diagram: a drop on a box body records a null side for that end',
@@ -4392,7 +4427,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(bx[0].cx + 3, bx[0].cy, { steps: 3 });
             await page.mouse.up();
-            await page.waitForTimeout(300);
+            await settled();
             const end1 = await slidingEnd();
             check('diagram: a sliding end follows a small nudge without jumping',
                 Math.hypot(end1.x - end0.x, end1.y - end0.y) < 8,
@@ -4454,7 +4489,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(dgBoxes2[1].cx, dgBoxes2[1].cy - 150, { steps: 12 });
             await page.mouse.up();
-            await page.waitForTimeout(300);
+            await settled();
             const routeAfter = await orthoEnds();
             check('orthogonal: moving a node re-routes onto the edges now facing',
                 JSON.stringify(routeBefore.map((e) => e.start))
@@ -4471,7 +4506,7 @@ async function main() {
 
             // A links table seeded `[]` — the "build it entirely by gesture" claim.
             await page.locator('#schema .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const emptyDots = await page.$$eval('#schema .chart svg circle.mark', (cs) => cs.map((c) => {
                 const b = c.getBoundingClientRect();
                 return { cx: b.x + b.width / 2, cy: b.y + b.height / 2 };
@@ -4485,7 +4520,7 @@ async function main() {
             await page.mouse.move(emptyDots[1].cx, emptyDots[1].cy, { steps: 8 });
             await page.mouse.up();
             await page.keyboard.up('Shift');
-            await page.waitForTimeout(350);
+            await settled();
             const emptyAfter = await nwData('schema');
             check('network: shift-drag builds the first link on a chart seeded with none',
                 emptyAfter.links.length === 1, JSON.stringify(emptyAfter.links));
@@ -4496,7 +4531,7 @@ async function main() {
             // directed: true — arrowheads, and reverse on the links table.
             await open('/marks/network/types', '#directed .chart svg');
             await page.locator('#directed .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const dirHeads = await page.$$eval('#directed .chart svg path',
                 (ps) => ps.filter((p) => (p.getAttribute('d') || '').endsWith('Z')
                     && p.getAttribute('stroke') === 'none').length);
@@ -4509,14 +4544,14 @@ async function main() {
             await page.keyboard.down('Alt');
             await page.mouse.click(dirPts[0].x, dirPts[0].y);
             await page.keyboard.up('Alt');
-            await page.waitForTimeout(300);
+            await settled();
             const dirPair = await nwData('directed');
             check('network: alt-click refuses a reversal that would double a link',
                 JSON.stringify(dirPair.links) === JSON.stringify(dirBefore.links), JSON.stringify(dirPair.links));
             await page.keyboard.down('Alt');
             await page.mouse.click(dirPts[2].x, dirPts[2].y);
             await page.keyboard.up('Alt');
-            await page.waitForTimeout(300);
+            await settled();
             const dirAfter = await nwData('directed');
             check('network: alt-click reverses a directed link',
                 dirAfter.links[2].source === dirBefore.links[2].target && dirAfter.links[2].target === dirBefore.links[2].source,
@@ -4525,7 +4560,7 @@ async function main() {
             // A `kind` column driving `curve`, cycled by a click.
             await open('/marks/network/drawing', '#curves .chart svg');
             await page.locator('#curves .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const curveLabels = await page.$$eval('#curves .chart svg text.mark', (ts) => ts.map((t) => t.textContent));
             check('network: each connector is labelled with its own curve kind',
                 curveLabels.join(',') === 'step,stepBefore,stepAfter,arc,bezier', curveLabels.join(','));
@@ -4565,7 +4600,7 @@ async function main() {
             const curvePts = await nwBodies('curves');
             const curves0 = await nwData('curves');
             await page.mouse.click(curvePts[0].x, curvePts[0].y);
-            await page.waitForTimeout(300);
+            await settled();
             const curves1 = await nwData('curves');
             check('network: clicking a connector steps it to the next curve kind',
                 curves1.links[0].kind !== curves0.links[0].kind,
@@ -4578,7 +4613,7 @@ async function main() {
             // each moment, where they sit, and the rows a drag writes.
             await open('/marks/network/ports', '#ports .chart svg');
             await page.locator('#ports .chart svg').first().scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const portsData = (k = 0) => page.evaluate((i) => document.querySelectorAll('#ports .chart > div')[i].__chart.getData(), k);
             // Every port (`data-channel="port"`), and which note edge it sits on. A link's
             // end handle sits on the same spot, so geometry alone cannot tell them apart.
@@ -4615,7 +4650,7 @@ async function main() {
             check('ports: every dot is hidden at rest', pd0.every((p) => !p.shown), JSON.stringify(shownOf(pd0)));
             const nc = await noteCentres();
             await page.mouse.move(nc[0].x, nc[0].y);
-            await page.waitForTimeout(200);
+            await settled();
             const pd1 = await portDots();
             check('ports: hovering a note shows only the dot a link can LEAVE by',
                 JSON.stringify(shownOf(pd1)) === JSON.stringify(['0:right']), JSON.stringify(shownOf(pd1)));
@@ -4640,19 +4675,19 @@ async function main() {
             const pRows0 = await portsData();
             const pFrom = pd1.find((p) => p.box === 0 && p.side === 'right');
             await page.mouse.move(pFrom.cx, pFrom.cy);
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.down();
             await page.mouse.move(pFrom.cx + 30, pFrom.cy - 40, { steps: 6 });
-            await page.waitForTimeout(150);
+            await settled();
             const pdDrag = await portDots();
             check('ports: during a drag only the dots a release would accept show',
                 JSON.stringify(shownOf(pdDrag).filter((k) => k !== '0:right')) === JSON.stringify(['2:left', '3:left']),
                 JSON.stringify(shownOf(pdDrag)));
             const pTo = pdDrag.find((p) => p.box === 3 && p.side === 'left');
             await page.mouse.move(pTo.cx, pTo.cy, { steps: 8 });
-            await page.waitForTimeout(100);
+            await settled();
             await page.mouse.up();
-            await page.waitForTimeout(350);
+            await settled();
             const pRows1 = await portsData();
             const pMade = pRows1.flows[pRows1.flows.length - 1] || {};
             check('ports: a dot-to-dot drag appends one link, writing the columns the link names',
@@ -4685,7 +4720,7 @@ async function main() {
                 return { x: s.x, y: s.y };
             });
             await page.mouse.move(newBody.x, newBody.y);
-            await page.waitForTimeout(200);
+            await settled();
             const shownHandles = (await handles()).filter((h) => h.shown);
             check('ports: hovering a connector shows a handle at each end',
                 shownHandles.length === 2, JSON.stringify(shownHandles));
@@ -4694,19 +4729,19 @@ async function main() {
             const newEnd = shownHandles.sort((a, b) => Math.hypot(a.cx - shipLeft.cx, a.cy - shipLeft.cy)
                 - Math.hypot(b.cx - shipLeft.cx, b.cy - shipLeft.cy))[0];
             await page.mouse.move(newEnd.cx, newEnd.cy, { steps: 4 });
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.down();
             await page.mouse.move(newEnd.cx - 20, newEnd.cy - 60, { steps: 6 });
-            await page.waitForTimeout(150);
+            await settled();
             const pdRewire = await portDots();
             const reviewLeft = pdRewire.find((p) => p.box === 2 && p.side === 'left');
             check('ports: dragging a link\'s end lights the dots it could land on',
                 shownOf(pdRewire).includes('2:left') && !shownOf(pdRewire).some((k) => k.endsWith('right')),
                 JSON.stringify(shownOf(pdRewire)));
             await page.mouse.move(reviewLeft.cx, reviewLeft.cy, { steps: 8 });
-            await page.waitForTimeout(100);
+            await settled();
             await page.mouse.up();
-            await page.waitForTimeout(350);
+            await settled();
             const pRows2 = await portsData();
             const pRe = pRows2.flows[pRows2.flows.length - 1] || {};
             check('ports: dropping a link\'s end on another note\'s dot re-points it',
@@ -4723,19 +4758,19 @@ async function main() {
                 return { x: s.x, y: s.y };
             });
             await page.mouse.move(reBody.x, reBody.y);
-            await page.waitForTimeout(200);
+            await settled();
             const reHandles = (await handles()).filter((h) => h.shown)
                 .sort((a, b) => Math.hypot(a.cx - reviewLeft.cx, a.cy - reviewLeft.cy)
                     - Math.hypot(b.cx - reviewLeft.cx, b.cy - reviewLeft.cy));
             if (reHandles[0]) {
                 await page.mouse.move(reHandles[0].cx, reHandles[0].cy, { steps: 4 });
-                await page.waitForTimeout(150);
+                await settled();
                 await page.mouse.down();
                 const svgBox = await page.locator('#ports .chart svg').first().boundingBox();
                 await page.mouse.move(svgBox.x + svgBox.width / 2, svgBox.y + svgBox.height - 6, { steps: 10 });
-                await page.waitForTimeout(100);
+                await settled();
                 await page.mouse.up();
-                await page.waitForTimeout(350);
+                await settled();
             }
             const pRows3 = await portsData();
             check('ports: dropping a link\'s end on empty space removes the link',
@@ -4746,7 +4781,7 @@ async function main() {
             // Any side to any side: the unpinned ties meet their notes AT a port — an
             // edge midpoint — with no buffer, not wherever the chord leaves the box.
             await page.locator('#ports .chart svg').nth(1).scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const anyEnds = await page.evaluate(() => {
                 const svg = document.querySelectorAll('#ports .chart svg')[1];
                 const mids = [...svg.querySelectorAll('rect.mark')].flatMap((r) => {
@@ -4768,7 +4803,7 @@ async function main() {
             // box the spec restated.
             await open('/marks/network/ports', '#recording .chart svg');
             await page.locator('#recording .chart svg').nth(0).scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const dotGeo = await page.evaluate(() => {
                 const svg = document.querySelectorAll('#recording .chart svg')[0];
                 const cs = [...svg.querySelectorAll('circle')].map((c) => ({
@@ -4786,18 +4821,18 @@ async function main() {
             // Limits: a node already at its constraint's limit, and an end step whose
             // value has no `out`, show no dot at all.
             await page.locator('#recording .chart svg').nth(1).scrollIntoViewIfNeeded();
-            await page.waitForTimeout(200);
+            await settled();
             const lc = await noteCentres(1, '#recording');
             await page.mouse.move(lc[0].x, lc[0].y);
-            await page.waitForTimeout(200);
+            await settled();
             const askDots = shownOf(await portDots(1, '#recording'));
             check('ports: a node at its constraint\'s limit shows no dot', askDots.length === 0, JSON.stringify(askDots));
             await page.mouse.move(lc[3].x, lc[3].y);
-            await page.waitForTimeout(200);
+            await settled();
             const doneDots = shownOf(await portDots(1, '#recording'));
             check('ports: an end step with no `out` side shows no dot', doneDots.length === 0, JSON.stringify(doneDots));
             await page.mouse.move(lc[1].x, lc[1].y);
-            await page.waitForTimeout(200);
+            await settled();
             const checkDots = shownOf(await portDots(1, '#recording'));
             check('ports: a step with a link still to make shows its out dot',
                 JSON.stringify(checkDots) === JSON.stringify(['1:right']), JSON.stringify(checkDots));
@@ -4807,7 +4842,7 @@ async function main() {
             // to itself; a loop is drawn docked on its node, not from its centre.
             await open('/marks/network/types', '#multi .chart svg');
             await page.locator('#multi .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const smData = () => page.$eval('#multi .chart > div', (el) => el.__chart.getData());
             // The state stickers (label plates are rects too, but short).
             const smBoxes = () => page.$$eval('#multi .chart svg rect.mark', (rs) => rs
@@ -4839,15 +4874,15 @@ async function main() {
             const smDrag = async (from, to, via) => {
                 await page.mouse.move(from.x - 30, from.y - 30);
                 await page.mouse.move(from.hoverX, from.hoverY);
-                await page.waitForTimeout(150);
+                await settled();
                 await page.mouse.move(from.x, from.y);
-                await page.waitForTimeout(150);
+                await settled();
                 await page.mouse.down();
                 if (via) await page.mouse.move(via.x, via.y, { steps: 6 });
                 await page.mouse.move(to.x, to.y, { steps: 10 });
-                await page.waitForTimeout(150);
+                await settled();
                 await page.mouse.up();
-                await page.waitForTimeout(300);
+                await settled();
             };
             const [, smClosed, smOpen] = smB;
             // Closed's right port to Open: a second Closed → Open.
@@ -4873,13 +4908,13 @@ async function main() {
                 JSON.stringify(smAfter2.transitions.at(-1)));
             // A click on a port is not a loop.
             await page.mouse.move(smClosed.cx, smClosed.cy);
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.move(smClosed.cx, smClosed.y + smClosed.h);
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.down();
             await page.mouse.move(smClosed.cx + 1, smClosed.y + smClosed.h + 1);
             await page.mouse.up();
-            await page.waitForTimeout(300);
+            await settled();
             check('multi: a click on a port makes no loop', (await smData()).transitions.length === 9);
         });
 
@@ -4903,7 +4938,7 @@ async function main() {
                 await page.mouse.move(q.x, q.y, { steps: 5 });
                 await page.mouse.up();
                 await page.keyboard.up('Shift');
-                await page.waitForTimeout(200);
+                await settled();
             };
             await tConnect('graph', 'ana', 'eli');
             await tConnect('graph', 'ben', 'ana');
@@ -4928,7 +4963,7 @@ async function main() {
             console.log('\nEmoji as nodes (/marks/network#node-marks)');
             await open('/marks/network/drawing', '#node-marks .chart svg');
             await page.locator('#node-marks .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const emData = () => page.$eval('#node-marks .chart > div', (el) => el.__chart.getData());
             const emGlyphs = await page.$$eval('#node-marks .chart svg text.mark', (ts) => ts.map((t) => {
                 const b = t.getBoundingClientRect();
@@ -4945,15 +4980,15 @@ async function main() {
             const emHappyLeft = emPorts.filter((p) => Math.abs(p.y - emHappy.cy) < 6 && p.x < emHappy.cx)
                 .sort((p, q) => q.x - p.x)[0];
             await page.mouse.move(emHappy.cx, emHappy.cy);
-            await page.waitForTimeout(200);
+            await settled();
             await page.mouse.move(emHappyLeft.x, emHappyLeft.y);
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.down();
             await page.mouse.move(emAngry.cx + 20, emAngry.cy - 20, { steps: 8 });
             await page.mouse.move(emAngry.cx, emAngry.cy, { steps: 6 });
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.up();
-            await page.waitForTimeout(300);
+            await settled();
             const emLinks = (await emData()).leadsTo;
             check('emoji nodes: dragging from one emoji\'s port to another adds a link',
                 emLinks.length === 5 && emLinks[4].source === 'happy' && emLinks[4].target === 'angry',
@@ -4967,7 +5002,7 @@ async function main() {
             console.log('\nFaces as network nodes (/marks/network#faces)');
             await open('/marks/network/drawing', '#faces .chart svg');
             await page.locator('#faces .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const fnData = () => page.$eval('#faces .chart > div', (el) => el.__chart.getData());
             const fnHeads = await page.$$eval('#faces .chart svg circle[data-hit]', (cs) => cs.map((c) => {
                 const b = c.getBoundingClientRect();
@@ -4984,15 +5019,15 @@ async function main() {
             // Cy's bottom (out) port to Ana: a new cy → ana.
             const [fnAna, , fnCy] = fnHeads;
             await page.mouse.move(fnCy.cx - 8, fnCy.cy - 8);
-            await page.waitForTimeout(200);
+            await settled();
             await page.mouse.move(fnCy.cx, fnCy.cy + fnCy.r);
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.down();
             await page.mouse.move(fnAna.cx + 30, fnAna.cy + 10, { steps: 8 });
             await page.mouse.move(fnAna.cx, fnAna.cy, { steps: 6 });
-            await page.waitForTimeout(150);
+            await settled();
             await page.mouse.up();
-            await page.waitForTimeout(300);
+            await settled();
             const fnLinks = (await fnData()).sways;
             check('face network: dragging from a face\'s port to another face adds a link',
                 fnLinks.length === 3 && fnLinks[2].source === 'cy' && fnLinks[2].target === 'ana',
@@ -5009,7 +5044,7 @@ async function main() {
             // an elicited dataset, and the picture would look identical either way.
             await open('/marks/network/ports', '#sides .chart svg');
             await page.locator('#sides .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const sideEnds = () => page.evaluate(() => {
                 const svg = document.querySelector('#sides .chart svg');
                 const boxes = [...svg.querySelectorAll('rect.mark')].map((r) => {
@@ -5063,7 +5098,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(sideBoxes[1].cx + 120, sideBoxes[1].cy, { steps: 12 });
             await page.mouse.up();
-            await page.waitForTimeout(300);
+            await settled();
             const sides1 = await sideEnds();
             const sidesRows1 = await sidesData();
             check('network: a pinned side holds when the nodes swap places',
@@ -5077,7 +5112,7 @@ async function main() {
             // facts the page renders either way, so each is measured off the real paths.
             await open('/marks/network/ports', '#routing .chart svg');
             await page.locator('#routing .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const routingShapes = () => page.evaluate(() => {
                 const svg = document.querySelector('#routing .chart svg');
                 const boxes = [...svg.querySelectorAll('rect.mark')].map((r) => {
@@ -5132,7 +5167,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(reviewBox.cx + 230, reviewBox.cy - 50, { steps: 12 });
             await page.mouse.up();
-            await page.waitForTimeout(300);
+            await settled();
             const routing1 = await routingShapes();
             const longest = (rs) => Math.max(...rs.map((r) => r.len));
             check('routing: moving the obstacle away shortens the detour',
@@ -5144,7 +5179,7 @@ async function main() {
             // A link's own columns: width, colour, and a label you can retype.
             await open('/marks/network/drawing', '#attributes .chart svg');
             await page.locator('#attributes .chart svg').scrollIntoViewIfNeeded();
-            await page.waitForTimeout(250);
+            await settled();
             const tieWidths = await page.$$eval('#attributes .chart svg path',
                 (ps) => ps.filter((p) => {
                     const s = p.getAttribute('stroke');
@@ -5190,7 +5225,7 @@ async function main() {
 
             const tiePts = await nwBodies('attributes');
             await page.mouse.dblclick(tiePts[0].x, tiePts[0].y);
-            await page.waitForTimeout(300);
+            await settled();
             check('network: double-clicking a connector opens its label editor',
                 !!(await page.$('#attributes .chart svg foreignObject.text-editor')));
             // WHERE it opened. A path node carries no x/y, so the renderer's label-shaped
@@ -5206,7 +5241,7 @@ async function main() {
             await page.keyboard.press('ControlOrMeta+a');
             await page.keyboard.type('knew at school');
             await page.keyboard.press('Enter');
-            await page.waitForTimeout(300);
+            await settled();
             const tiesTyped = await nwData('attributes');
             check('network: the typed label lands in the link row',
                 tiesTyped.ties[0].note === 'knew at school', JSON.stringify(tiesTyped.ties[0]));
@@ -5227,7 +5262,7 @@ async function main() {
             // Hovering just above the top edge outlines a TOP handle — the edge a press
             // there would paint — not the row's first node (its lower edge).
             await page.mouse.move(t0.x, t0.y - 6);
-            await page.waitForTimeout(150);
+            await settled();
             const outlineY = await page.locator('#band svg circle.effect:not([stroke-dasharray])').first()
                 .evaluate((c) => c.getBoundingClientRect().y + c.getBoundingClientRect().height / 2).catch(() => null);
             check('band sweep: hover over the top edge outlines a top handle',
@@ -5287,7 +5322,7 @@ async function main() {
             await open('/guides', '#tips svg rect.mark');
             const tipBar = await boxCentre(page.locator('#tips svg rect.mark').nth(1));
             await page.mouse.move(tipBar.x, tipBar.y + tipBar.b.height / 4);
-            await page.waitForTimeout(200);
+            await settled();
             const tipText = await page.locator('#tips svg .guide-front-layer text').allTextContents();
             check('tip: hovering a bar shows its row', tipText.some((t) => /rain/.test(t)), tipText.join(' | '));
             check('tip: its box paints above the marks',
@@ -5334,7 +5369,7 @@ async function main() {
             check('pan: the marks clip to the plot by default',
                 /^url\(#/.test((await page.locator('#pan svg g.mark-layer').getAttribute('clip-path')) || ''));
             await page.locator('#pan button', { hasText: 'Zoom in' }).click();
-            await page.waitForTimeout(150);
+            await settled();
             const pz = await pDom();
             check('pan: the Zoom in button narrows the domain', pz[1] - pz[0] < 52, pz.join(' – '));
             const plane = await boxCentre(page.locator('#pan svg rect.plane').first());
@@ -5404,7 +5439,7 @@ async function main() {
             const w1 = await dsWidth();
             check('data sizes: a wheel zoom grows a span rect', w1 > w0 * 1.2, `${w0} -> ${w1}`);
             await page.$eval(dsEl, (e) => { e.__chart.setDomain('x0', null); e.__chart.setDomain('y0', null); });
-            await page.waitForTimeout(150);
+            await settled();
             const ds0 = (await page.$eval(dsEl, (e) => e.__chart.getData()))[1];
             const box = await boxCentre(page.locator('#data-sizes svg g.mark-layer rect.mark').nth(1));
             await dragPage(box.x, box.y, box.x + 30, box.y + 24);
@@ -5444,7 +5479,7 @@ async function main() {
                 const c = await at('magnify', { mark: 'step/body', index: 0 });
                 await page.mouse.move(c.x - 20, c.y - 6);
                 await page.mouse.move(c.x, c.y);
-                await page.waitForTimeout(150);
+                await settled();
                 const grips = await page.$$eval('#magnify .elicit-ui-handle:not([hidden])', (gs) => gs.map((g) => {
                     const r = g.getBoundingClientRect();
                     return { label: g.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2 };
@@ -5637,11 +5672,11 @@ async function main() {
                 await page.mouse.down();
                 for (let i = 1; i <= 15; i++) {
                     await page.mouse.move(fromX + (toX - fromX) * i / 15, fromY + (toY - fromY) * i / 15);
-                    await page.waitForTimeout(6);
+                    await settled();
                 }
                 hGhosts = Math.max(hGhosts, await page.$$eval(`${hSvg} [data-ghost]`, (g) => g.length));
                 await page.mouse.up();
-                await page.waitForTimeout(100);
+                await settled();
                 const cards = (await page.$eval('#fixed .chart > div', (el) => el.__chart.getData().nodes)).filter((d) => d.kind === 'card');
                 const cardRects = await page.$$eval(`${hSvg} rect.mark`, (rs) => rs.map((r) => r.getBoundingClientRect())
                     .filter((b) => b.height < 100).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })));
@@ -5672,12 +5707,12 @@ async function main() {
             await page.mouse.down();
             for (let i = 1; i <= 10; i++) {
                 await page.mouse.move(hFrom.x + hFrom.width / 2 + (hOnto.x - hFrom.x) * i / 10, hFrom.y + hFrom.height / 2 + (hOnto.y - hFrom.y) * i / 10);
-                await page.waitForTimeout(6);
+                await settled();
             }
             const hRectsMid = await cardRectsNow();
             const hDataMid = (await page.$eval('#fixed .chart > div', (el) => el.__chart.getData())).nodes;
             await page.mouse.up();
-            await page.waitForTimeout(100);
+            await settled();
             // Other cards moved on screen, and no data but the dragged card's did.
             const hOthersMoved = ['Offline mode', 'Dark theme', 'Export PDF', 'Comments']
                 .filter((k) => hRectsMid[k].x !== hRectsBefore[k].x || hRectsMid[k].y !== hRectsBefore[k].y).length;
@@ -5706,7 +5741,7 @@ async function main() {
             for (let i = 1; i <= 12; i++) { await page.mouse.move(surveyX + 200 * i / 12, surveyY - 70 * i / 12); await page.waitForTimeout(6); }
             const gWMid = await groupWidth(), gDMid = await gData();
             await page.mouse.up();
-            await page.waitForTimeout(100);
+            await settled();
             const gDEnd = await gData();
             check('hierarchy: dragging out of a group shows it shrinking before the release',
                 gWMid < gW0 - 2 && gDMid === gD0 && gDEnd < gD0, `drawn ${gW0} -> ${gWMid}; data ${gD0} -> ${gDMid} -> ${gDEnd}`);
@@ -5731,7 +5766,7 @@ async function main() {
                 for (let i = 1; i <= 12; i++) { await page.mouse.move(from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12); await page.waitForTimeout(6); }
                 const seen = mid ? await mid() : null;
                 await page.mouse.up();
-                await page.waitForTimeout(100);
+                await settled();
                 return seen;
             };
             const kRows = () => page.$eval(kChart, (el) => el.__chart.getData());
@@ -5882,7 +5917,7 @@ async function main() {
                 const at = await fButton(n, id);
                 if (!at) throw new Error(`no fold button on ${id}`);
                 await page.mouse.click(at.x, at.y);
-                await page.waitForTimeout(120);
+                await settled();
             };
             const fDrag = async (n, id, ontoId) => {
                 await fChart(n).scrollIntoViewIfNeeded();
@@ -5899,10 +5934,10 @@ async function main() {
                 await page.mouse.down();
                 for (let i = 1; i <= 12; i++) {
                     await page.mouse.move(from.x + (to.x - from.x) * i / 12, from.y + (to.y - from.y) * i / 12);
-                    await page.waitForTimeout(8);
+                    await settled();
                 }
                 await page.mouse.up();
-                await page.waitForTimeout(150);
+                await settled();
             };
 
             // -- room: 'push', drop: 'open'
@@ -5955,7 +5990,7 @@ async function main() {
             check('fold: ui.actions shows a Fold icon on a theme', await foldIcon.count() > 0, 'no icon');
             if (await foldIcon.count()) {
                 await foldIcon.click();
-                await page.waitForTimeout(150);
+                await settled();
                 const u = await fData(0);
                 check('fold: the icon folds the theme', u.nodes[0].folded === true && await fDrawn(0, 'q1') === 0, JSON.stringify(u.nodes[0]));
             }
@@ -5972,7 +6007,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(nb.x + 2, nb.y + 2, { steps: 3 });
             await page.mouse.up();
-            await page.waitForTimeout(150);
+            await settled();
             const linked = await fData(0);
             check('fold: a press that drifts a little still folds',
                 linked.nodes.find((d) => d.id === 'back').folded === true, JSON.stringify(linked.nodes.find((d) => d.id === 'back')));
@@ -6007,10 +6042,10 @@ async function main() {
                 await page.mouse.down();
                 for (let i = 1; i <= 12; i++) {
                     await page.mouse.move(dClarity.x + (dSpeed.x - dClarity.x) * i / 12, dClarity.y + (dSpeed.y - dClarity.y) * i / 12);
-                    await page.waitForTimeout(6);
+                    await settled();
                 }
                 await page.mouse.up();
-                await page.waitForTimeout(100);
+                await settled();
                 const dAfter = await page.$eval('#dodge .chart > div', (el) => el.__chart.getData());
                 const dRects = await page.$$eval(`${dSvg} rect.mark`, (rs) => rs.map((r) => {
                     const b = r.getBoundingClientRect();
@@ -6037,10 +6072,10 @@ async function main() {
                 await page.mouse.down();
                 for (let i = 1; i <= 12; i++) {
                     await page.mouse.move(cPilot.x + (cRecruit.x - cPilot.x) * i / 12, cPilot.y + (cRecruit.y + 16 - cPilot.y) * i / 12);
-                    await page.waitForTimeout(6);
+                    await settled();
                 }
                 await page.mouse.up();
-                await page.waitForTimeout(100);
+                await settled();
                 const cAfter = await page.$eval('#composing .chart > div', (el) => el.__chart.getData());
                 const todoAfter = cAfter.nodes.find((d) => d.id === 'todo');
                 const pilotNested = cAfter.nesting.some((r) => r.child === 'c3' && r.parent === 'todo');
@@ -6062,10 +6097,10 @@ async function main() {
                     await page.mouse.down();
                     for (let i = 1; i <= 12; i++) {
                         await page.mouse.move(a.x + (b.x - a.x) * i / 12, a.y + (b.y + dy - a.y) * i / 12);
-                        await page.waitForTimeout(6);
+                        await settled();
                     }
                     await page.mouse.up();
-                    await page.waitForTimeout(100);
+                    await settled();
                 };
                 await open('/marks/network/layouts', '#network .chart svg');
                 const tChart = '#network .chart > div:has(text:text-is("Hiking"))';
@@ -6077,7 +6112,7 @@ async function main() {
                     tBefore.hike.y > tBefore.museum.y && tAfter.hike.y < tAfter.museum.y && Math.abs(tAfter.hike.x - tAfter.museum.x) < 0.01,
                     `hike ${JSON.stringify(tBefore.hike)} -> ${JSON.stringify(tAfter.hike)}, museum ${JSON.stringify(tAfter.museum)}`);
                 await page.$eval(tChart, (el) => el.__chart.undo());
-                await page.waitForTimeout(100);
+                await settled();
                 const tUndone = await tRows();
                 check('layout.network.tree: one undo takes back the drop and the re-layout',
                     tUndone.hike.y === tBefore.hike.y && tUndone.museum.y === tBefore.museum.y,
@@ -6115,7 +6150,7 @@ async function main() {
                 const rkDrag = async () => {
                     await open('/widgets', '#ranking .chart svg rect.mark');
                     await page.locator(`${rkEl} svg`).first().scrollIntoViewIfNeeded();
-                    await page.waitForTimeout(200);
+                    await settled();
                     const start = await rkLabels();
                     const step = start.Speed - start.Cost;
                     const label = page.locator(`${rkEl} svg text`, { hasText: 'Cost' }).first();
@@ -6127,7 +6162,7 @@ async function main() {
                     for (let i = 1; i <= 14; i++) {
                         const at = y + step * 1.6 * i / 14;
                         await page.mouse.move(x, at);
-                        await page.waitForTimeout(16);
+                        await settled();
                         samples.push({ pointer: at, ...(await rkLabels()) });
                     }
                     return { start, step, samples };
@@ -6184,7 +6219,7 @@ async function main() {
                     await t.scrollIntoViewIfNeeded();
                     const b = await t.boundingBox();
                     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-                    await page.waitForTimeout(120);
+                    await settled();
                 };
                 await dsClick(0, 'Cheap');
                 const dsTwo = await dsAnswers(0);
@@ -6217,11 +6252,11 @@ async function main() {
                     const box = await tk.locator('svg').boundingBox();
                     const midX = box.x + box.width / 2;
                     await page.mouse.move(midX, box.y + box.height * 0.6);
-                    await page.waitForTimeout(80);
+                    await settled();
                     await page.mouse.click(midX, box.y + box.height * 0.6);
-                    await page.waitForTimeout(120);
+                    await settled();
                     await page.mouse.click(midX, box.y + box.height * 0.6);
-                    await page.waitForTimeout(120);
+                    await settled();
                     const placed = await tkCount();
                     check('tokens: two clicks in a bin drop two tokens', placed === 2, `${placed} tokens`);
                     // A placed token, not the empty ring that marks the next slot.
@@ -6232,14 +6267,14 @@ async function main() {
                     });
                     const dot = await tokenAt();
                     await page.mouse.click(dot.x, dot.y);
-                    await page.waitForTimeout(120);
+                    await settled();
                     const afterPlain = await tkCount();
                     check('tokens: a plain click on a token does not remove it', afterPlain >= placed, `${placed} -> ${afterPlain}`);
                     const dot2 = await tokenAt();
                     await page.keyboard.down('Alt');
                     await page.mouse.click(dot2.x, dot2.y);
                     await page.keyboard.up('Alt');
-                    await page.waitForTimeout(120);
+                    await settled();
                     check('tokens: Alt-click on a token removes it', (await tkCount()) === afterPlain - 1, `${afterPlain} -> ${await tkCount()}`);
                 }
             }
@@ -6265,7 +6300,7 @@ async function main() {
                     await page.mouse.down();
                     for (let i = 1; i <= steps; i++) { await page.mouse.move(x + dx * i / steps, y + dy * i / steps); await page.waitForTimeout(8); }
                     await page.mouse.up();
-                    await page.waitForTimeout(150);
+                    await settled();
                 };
                 const centre = (b) => [b.x + b.width / 2, b.y + b.height / 2];
                 // A horizontal bar's far end: the end away from zero.
@@ -6370,7 +6405,7 @@ async function main() {
                 {
                     const gb = await page.locator(`${dsChart('tables', 1)} svg`).boundingBox();
                     await page.mouse.click(gb.x + 44 + 352 * 0.5, gb.y + 24 + 212 * 0.5);
-                    await page.waitForTimeout(150);
+                    await settled();
                 }
                 const tb2 = await dsData('tables', 'nodes');
                 const bars2 = await page.$$eval(`${dsChart('tables', 2)} svg rect.mark`, (rs) => rs.length);
@@ -6404,7 +6439,7 @@ async function main() {
                 const sbar0 = await attrs(`${dsChart('set', 2)} svg rect.mark`, 'height');
                 await slider.focus();
                 for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight');
-                await page.waitForTimeout(150);
+                await settled();
                 const st1 = await dsData('set');
                 const pie1 = await attrs(`${dsChart('set', 1)} svg path`, 'd');
                 const sbar1 = await attrs(`${dsChart('set', 2)} svg rect.mark`, 'height');
@@ -6436,7 +6471,7 @@ async function main() {
                 {
                     const mb = await page.locator(`${dsChart('history', 1)} svg`).boundingBox();
                     await page.mouse.click(mb.x + mb.width * 0.75, mb.y + mb.height * 0.5);
-                    await page.waitForTimeout(150);
+                    await settled();
                 }
                 const hy1 = await dsData('history');
                 const nb1 = await page.$$eval(`${dsChart('history', 2)} svg rect.mark`, (rs) => rs.length);
@@ -6452,10 +6487,10 @@ async function main() {
                 check('dataset: the depth drag grows that pin\'s circle on the map', Number(pr2[2]) > Number(pr1[2]), `${pr1[2]} -> ${pr2[2]}`);
                 const hUndo = page.locator('#history button', { hasText: 'Undo' });
                 await hUndo.click();
-                await page.waitForTimeout(100);
+                await settled();
                 check('dataset: Undo first steps back the depth', JSON.stringify(await dsData('history')) === JSON.stringify(hy1));
                 await hUndo.click();
-                await page.waitForTimeout(100);
+                await settled();
                 const hy3 = await dsData('history');
                 const nb3 = await page.$$eval(`${dsChart('history', 2)} svg rect.mark`, (rs) => rs.length);
                 check('dataset: Undo then removes the place from both charts',
@@ -6476,7 +6511,7 @@ async function main() {
                     return { x: b.x, y: b.y, width: b.width, height: b.height };
                 });
                 await page.mouse.move(...centre(dot));
-                await page.waitForTimeout(150);
+                await settled();
                 check('hover link: a view-only dot sets the dataset hover', (await hovered()) === 3, String(await hovered()));
                 check('hover link: the same row is outlined in the bar chart', (await outlinesIn(1)) >= 1 && (await outlinesIn(2)) >= 1);
                 check('hover link: the other bars fade', JSON.stringify(await fadedBars()) === '[0,1,2,4,5]', JSON.stringify(await fadedBars()));
@@ -6515,10 +6550,10 @@ async function main() {
             const m0 = await data('menu');
             const plot = await page.locator('#menu .chart > div > svg').boundingBox();
             await page.mouse.click(plot.x + plot.width * 0.45, plot.y + plot.height * 0.3, { button: 'right' });
-            await page.waitForTimeout(150);
+            await settled();
             check('ui menu: right-click on empty space lists the teams to add', JSON.stringify(await menuRows('menu')) === '["Design","Research","Build"]', JSON.stringify(await menuRows('menu')));
             await page.locator('#menu .elicit-ui-menu [role^=menuitem]', { hasText: 'Research' }).click();
-            await page.waitForTimeout(150);
+            await settled();
             const m1 = await data('menu');
             check('ui menu: choosing a team adds a point of that team', m1.length === m0.length + 1 && m1[m1.length - 1].team === 'Research', JSON.stringify(m1[m1.length - 1]));
             await page.$eval(chartOf('menu'), (e) => e.__chart.undo());
@@ -6526,10 +6561,10 @@ async function main() {
 
             const p0 = await at('menu', { mark: 'idea', index: 0 });
             await page.mouse.click(p0.x, p0.y, { button: 'right' });
-            await page.waitForTimeout(150);
+            await settled();
             check('ui menu: right-click on a point offers its team and Remove', JSON.stringify(await menuRows('menu')) === '["Design","Research","Build","Remove"]', JSON.stringify(await menuRows('menu')));
             await page.locator('#menu .elicit-ui-menu [role^=menuitem]', { hasText: 'Build' }).click();
-            await page.waitForTimeout(150);
+            await settled();
             check('ui menu: a team choice writes the category', (await data('menu'))[0].team === 'Build', (await data('menu'))[0].team);
             await page.mouse.click(p0.x, p0.y, { button: 'right' });
             await page.keyboard.press('Escape');
@@ -6543,37 +6578,37 @@ async function main() {
             await page.locator('#menu-fields .chart').scrollIntoViewIfNeeded();
             await page.waitForSelector('#menu-fields .elicit-ui', { state: 'attached' });
             // Let the scroll settle before aiming at a node.
-            await page.waitForTimeout(150);
+            await settled();
             const step = await at('menu-fields', { mark: 'step', index: 2 });
             await page.mouse.click(step.x, step.y, { button: 'right' });
-            await page.waitForTimeout(150);
+            await settled();
             check('ui menu: a step offers its kind and its status', JSON.stringify(await menuRows('menu-fields'))
                 === '["start","process","decision","data","done","in progress","blocked","not started","Remove"]', JSON.stringify(await menuRows('menu-fields')));
             await page.locator('#menu-fields .elicit-ui-menu [role^=menuitem]', { hasText: 'decision' }).click();
             await page.mouse.click(step.x, step.y, { button: 'right' });
             await page.locator('#menu-fields .elicit-ui-menu [role^=menuitem]', { hasText: 'blocked' }).click();
-            await page.waitForTimeout(150);
+            await settled();
             const f1 = (await data('menu-fields')).steps[2];
             check('ui menu: kind and status each write their own field', f1.kind === 'decision' && f1.status === 'blocked', JSON.stringify(f1));
             // Near the bottom the menu spills past the chart: drawn on top, nothing scrolls.
             const low = await at('menu-fields', { mark: 'step', index: 4 });
             await page.mouse.click(low.x, low.y, { button: 'right' });
-            await page.waitForTimeout(150);
+            await settled();
             const spill = await page.$eval('#menu-fields .elicit-ui-menu', (m) => {
                 const box = m.closest('.chart');
                 return { top: m.matches(':popover-open'), past: m.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom, scrolls: box.scrollHeight > box.clientHeight };
             });
             check('ui menu: a menu past the chart\'s edge is drawn on top and scrolls nothing', spill.top && spill.past && !spill.scrolls, JSON.stringify(spill));
             await page.mouse.wheel(0, 120);
-            await page.waitForTimeout(200);
+            await settled();
             check('ui menu: scrolling the page closes it', (await page.locator('#menu-fields .elicit-ui-menu').count()) === 0);
             await page.mouse.wheel(0, -120);
-            await page.waitForTimeout(200);
+            await settled();
 
             const flowMid = await at('menu-fields', { table: 'flows', index: 1 }, 'line');
             const fw = await warningsDuring(async () => {
                 await page.mouse.click(flowMid.x, flowMid.y, { button: 'right' });
-                await page.waitForTimeout(150);
+                await settled();
             });
             check('ui menu: a link offers only its own entries, with no warning', JSON.stringify(await menuRows('menu-fields')) === '["Reverse","Remove link"]' && fw.length === 0,
                 `${JSON.stringify(await menuRows('menu-fields'))} ${JSON.stringify(fw)}`);
@@ -6583,21 +6618,21 @@ async function main() {
             await page.locator('#menu-rows .chart').scrollIntoViewIfNeeded();
             await page.waitForSelector('#menu-rows .elicit-ui', { state: 'attached' });
             // Let the scroll settle before aiming at a bar.
-            await page.waitForTimeout(150);
+            await settled();
             const r0 = (await data('menu-rows')).map((d) => d.hours);
             const bar0 = await at('menu-rows', { mark: 'bar', index: 0 });
             await page.mouse.click(bar0.x, bar0.y, { button: 'right' });
-            await page.waitForTimeout(150);
+            await settled();
             check('ui menu: a bar offers the preset values and its own row', JSON.stringify(await menuRows('menu-rows')) === '["0","5","10","15","20","Match the average"]', JSON.stringify(await menuRows('menu-rows')));
             await page.locator('#menu-rows .elicit-ui-menu [role^=menuitem]', { hasText: /^15$/ }).click();
-            await page.waitForTimeout(150);
+            await settled();
             check('ui menu: a preset value writes the bar', (await data('menu-rows'))[0].hours === 15, String((await data('menu-rows'))[0].hours));
             const rowsPlot = await page.locator('#menu-rows .chart > div > svg').boundingBox();
             await page.mouse.click(rowsPlot.x + rowsPlot.width - 30, rowsPlot.y + 25, { button: 'right' });
-            await page.waitForTimeout(150);
+            await settled();
             check('ui menu: empty space offers only the plane row', JSON.stringify(await menuRows('menu-rows')) === '["Even them all out"]', JSON.stringify(await menuRows('menu-rows')));
             await page.locator('#menu-rows .elicit-ui-menu [role^=menuitem]', { hasText: 'Even' }).click();
-            await page.waitForTimeout(150);
+            await settled();
             const even = (await data('menu-rows')).map((d) => d.hours);
             check('ui menu: a row of your own writes every bar', new Set(even).size === 1, JSON.stringify(even));
             await page.$eval(chartOf('menu-rows'), (e) => e.__chart.undo());
@@ -6617,7 +6652,7 @@ async function main() {
             bs = await buttons('actions');
             const bin = bs.find((b) => b.label === 'Remove');
             await page.mouse.click(bin.x, bin.y);
-            await page.waitForTimeout(150);
+            await settled();
             check('ui actions: the bin removes the note', (await data('actions')).length === a0.length - 1);
 
             await page.locator('#handles .chart').first().scrollIntoViewIfNeeded();
@@ -6686,7 +6721,7 @@ async function main() {
             const more = page.locator('#custom .elicit-ui-button[aria-label="Five more"]');
             check('ui custom: the stepper shows over the hovered bar', await more.isVisible());
             await more.click();
-            await page.waitForTimeout(150);
+            await settled();
             check('ui custom: a custom part writes with set', (await data('custom'))[1].n === c0[1].n + 5, String((await data('custom'))[1].n));
 
             // -- The network preset ---------------------------------------------------
@@ -6711,13 +6746,13 @@ async function main() {
                 let lost = 0;
                 for (let i = 1; i <= 12; i++) {
                     await page.mouse.move(from.x + (plus.x - from.x) * i / 12, from.y + (plus.y - from.y) * i / 12);
-                    await page.waitForTimeout(40);
+                    await settled();
                     if ((await buttons('board')).length !== 2) lost++;
                 }
                 check('network ui: the icons stay while the pointer travels to them', lost === 0, 'lost on ' + lost + ' of 12 steps');
                 const before = await data('board');
                 await page.mouse.click(plus.x, plus.y);
-                await page.waitForTimeout(200);
+                await settled();
                 const after = await data('board');
                 const fresh = after.steps[after.steps.length - 1];
                 check('network ui: + adds a node, linked from that port', after.steps.length === before.steps.length + 1 && after.flows.length === before.flows.length + 1
@@ -6763,7 +6798,7 @@ async function main() {
             const s3 = await at('board', { mark: 'note/body', index: 2 });
             await page.mouse.move(s3.x, s3.y - 40, { steps: 4 });
             await page.mouse.click(s3.x, s3.y);
-            await page.waitForTimeout(150);
+            await settled();
             check('network ui: click the link icon, then a note, links them', (await flows()).includes('s1>s3'), JSON.stringify(await flows()));
             check('network ui: that second click moved nothing', JSON.stringify((await data('board')).steps) === JSON.stringify(steps0));
 
@@ -6771,11 +6806,11 @@ async function main() {
             await near(s1right);
             const detach = await btn('Detach a link');
             await page.mouse.click(detach.x, detach.y);
-            await page.waitForTimeout(150);
+            await settled();
             const which = await menuRows('board');
             check('network ui: with two links at a port, detach lists them', which.length === 2, JSON.stringify(which));
             await page.locator('#board .elicit-ui-menu [role^=menuitem]', { hasText: 's3' }).click();
-            await page.waitForTimeout(150);
+            await settled();
             check('network ui: the chosen link is removed', JSON.stringify(await flows()) === '["s1>s2","s3>s2"]', JSON.stringify(await flows()));
 
             // A link's icons come to the pointer, wherever along the link it is.
@@ -6789,13 +6824,13 @@ async function main() {
                 let lost = 0;
                 for (let i = 1; i <= 12; i++) {
                     await page.mouse.move(third.x + (bs[1].x - third.x) * i / 12, third.y + (bs[1].y - third.y) * i / 12);
-                    await page.waitForTimeout(40);
+                    await settled();
                     if ((await buttons('board')).length !== 3) lost++;
                 }
                 check('network ui: a link\'s icons stay while the pointer travels to them', lost === 0, 'lost on ' + lost + ' of 12 steps');
                 const f0 = (await data('board')).flows[0];
                 await page.mouse.click(bs[0].x, bs[0].y);
-                await page.waitForTimeout(150);
+                await settled();
                 const f1 = (await data('board')).flows[0];
                 check('network ui: reverse swaps the link\'s ends', f1.source === f0.target && f1.target === f0.source, JSON.stringify(f1));
                 check('network ui: reverse keeps each node at its port', f1.fromSide === f0.toSide && f1.toSide === f0.fromSide, JSON.stringify([f0, f1]));
@@ -6809,7 +6844,7 @@ async function main() {
                 check('network ui: the + icon shows on the link', !!plus);
                 if (plus) {
                     await page.mouse.click(plus.x, plus.y);
-                    await page.waitForTimeout(150);
+                    await settled();
                     const d1 = await data('board');
                     const added = d1.steps[d1.steps.length - 1];
                     const old = d0.flows[0];
@@ -6825,10 +6860,10 @@ async function main() {
             const board = await page.locator('#board .chart > div > svg').boundingBox();
             const n0 = (await data('board')).steps.length;
             await page.mouse.click(board.x + board.width * 0.8, board.y + board.height * 0.85, { button: 'right' });
-            await page.waitForTimeout(150);
+            await settled();
             check('network ui: the board menu lists the categories to add', JSON.stringify(await menuRows('board')) === '["idea","task","risk"]', JSON.stringify(await menuRows('board')));
             await page.locator('#board .elicit-ui-menu [role^=menuitem]', { hasText: 'risk' }).click();
-            await page.waitForTimeout(150);
+            await settled();
             const added = (await data('board')).steps;
             check('network ui: Add makes a note of that category', added.length === n0 + 1 && added[n0].kind === 'risk', JSON.stringify(added[n0]));
             await page.$eval(chartOf('board'), (e) => e.__chart.undo());
@@ -6869,16 +6904,16 @@ async function main() {
                 await page.mouse.move(note.x + 50, note.y + 30, { steps: 4 });
                 await page.mouse.up({ button: 'right' });
                 await page.keyboard.press('Escape');
-                await page.waitForTimeout(150);
+                await settled();
                 check('network ui: a right-press drag moves no note', JSON.stringify((await data('board')).steps) === stepsBefore);
                 // Typing into a note writes its label and leaves its category alone.
                 const kindBefore = (await data('board')).steps[1].kind;
                 await page.mouse.dblclick(note.x, note.y);
-                await page.waitForTimeout(200);
+                await settled();
                 await page.keyboard.type(' again');
                 await page.keyboard.press('Meta+Enter');
                 await page.keyboard.press('Control+Enter');
-                await page.waitForTimeout(200);
+                await settled();
                 const typed = (await data('board')).steps[1];
                 check('network ui: typing in a note writes its label only', /again/.test(typed.label) && typed.kind === kindBefore, JSON.stringify(typed));
             }
@@ -6907,7 +6942,7 @@ async function main() {
                 await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
                 await page.mouse.move(to.x, to.y, { steps: 4 });
                 await page.mouse.up();
-                await page.waitForTimeout(180);
+                await settled();
             };
             const close = (a, b, tol) => Math.abs(a - b) <= tol;
 
@@ -6925,7 +6960,7 @@ async function main() {
                 && pins1[1].lon === pins0[1].lon && pins1[1].lat === pins0[1].lat, JSON.stringify(pins1));
             const empty = { x: dots0[1].x - 60, y: dots0[1].y + 70 };
             await page.mouse.click(empty.x, empty.y);
-            await page.waitForTimeout(180);
+            await settled();
             const pins2 = await rows('points');
             check('geo: a click on the map adds a pin there', pins2.length === 3
                 && close(pins2[2].lon, pins0[1].lon - 60 / k, 2 / k) && pins2[2].lat < pins0[1].lat, JSON.stringify(pins2[2]));
@@ -6968,7 +7003,7 @@ async function main() {
                     `${(z2[0].x - z1[0].x).toFixed(1)}, ${(z2[0].y - z1[0].y).toFixed(1)}`);
                 const before = await zoomChart(n).evaluate((e) => e.__chart.getData());
                 await zoomChart(n).evaluate((e) => { e.__chart.undo(); e.__chart.undo(); });
-                await page.waitForTimeout(200);
+                await settled();
                 const z3 = await zoomPins(n);
                 check(`geo ${name}: undo takes the view back and leaves the pins`, close(z3[0].x, z0[0].x, 1.5) && close(z3[1].x, z0[1].x, 1.5)
                     && JSON.stringify(await zoomChart(n).evaluate((e) => e.__chart.getData())) === JSON.stringify(before), `${z0[1].x} -> ${z3[1].x}`);
@@ -6983,7 +7018,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(b.x, b.y, { steps: 12 });
             await page.mouse.up();
-            await page.waitForTimeout(180);
+            await settled();
             const drawn = await rows('lines', 0);
             check('geo: a drag across the map draws one line, a row per vertex',
                 drawn.length >= 4 && new Set(drawn.map((d) => d.route)).size === 1, JSON.stringify(drawn).slice(0, 200));
@@ -6994,7 +7029,7 @@ async function main() {
             await page.mouse.down();
             await page.mouse.move(b.x, b.y + 60, { steps: 12 });
             await page.mouse.up();
-            await page.waitForTimeout(180);
+            await settled();
             const strokes = await rows('lines', 0);
             check('geo: a second stroke starts a second line', new Set(strokes.map((d) => d.route)).size === 2);
             // The same mark carries geo.move: a press on a vertex moves it and draws nothing.
@@ -7049,7 +7084,7 @@ async function main() {
                 `${JSON.stringify(boxes0[1])} -> ${JSON.stringify(boxes2[1])}`);
             const rectFrame = await chartIn('rects').boundingBox();
             await page.mouse.click(rectFrame.x + 60, rectFrame.y + rectFrame.height - 60);
-            await page.waitForTimeout(180);
+            await settled();
             const boxes3 = await rows('rects');
             check('geo: a click on open map adds a box of the stated size', boxes3.length === 3 && boxes3[2].name === 'new area'
                 && close(boxes3[2].east - boxes3[2].west, 0.024, 1e-6) && close(boxes3[2].north - boxes3[2].south, 0.014, 1e-6),
@@ -7060,7 +7095,7 @@ async function main() {
             const centre = (hs) => ({ x: hs.reduce((t, h) => t + h.x, 0) / hs.length, y: hs.reduce((t, h) => t + h.y, 0) / hs.length });
             const regionChecks = async (label, id, [u, v], drawsOutside) => {
                 await chartIn(id).scrollIntoViewIfNeeded();
-                await page.waitForTimeout(200);
+                await settled();
                 const filled = await chartIn(id).evaluate((e) => {
                     const p = [...e.querySelectorAll('path.mark-line')].find((n) => /Z$/.test(n.getAttribute('d') || ''));
                     return p ? Number(getComputedStyle(p).fillOpacity) : null;
