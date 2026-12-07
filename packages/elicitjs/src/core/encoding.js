@@ -7,6 +7,7 @@
 import * as d3 from 'd3';
 import { DD } from './themes.js';
 import { isContinuousType, isRampType, toDate } from './scales.js';
+import { warn } from './dev.js';
 
 // Default categorical palette: 10 distinct hues. Override with `scale: { range }`
 // or `scale: { scheme }`.
@@ -548,6 +549,14 @@ export function channelRange(channelName, type, dims, theme, opts = {}) {
         case 'count': return opts.countAxis === 'x' ? [0, dims.width] : [dims.height, 0];
         // Radial position: px between the mark's inner and outer radius (`radiusExtent`).
         case 'radius': { const r = radiusExtent(opts.radiusRange, dims); return [r.inner, r.outer]; }
+        // A rect's px size has no default range that fits every field, so the
+        // [0, 1] fallback stays and the author is told how to give it one.
+        case 'width':
+        case 'height':
+            warn('degraded-drawing', `range:${channelName}`,
+                `A "${channelName}" channel read through a scale has no pixel range of its own: the default maps it onto [0, 1] px, so each box is at most 1 px ${channelName === 'width' ? 'wide' : 'tall'}.`,
+                { hint: `Add scale: null to read the field as pixels, or scale: { range: [min, max] } in pixels.` });
+            return [0, 1];
     }
     // Opacity and colour families share their base channel's range.
     if (OPACITY_CHANNELS.has(channelName)) return [0.15, 1];
