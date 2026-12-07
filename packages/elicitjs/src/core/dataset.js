@@ -187,6 +187,7 @@ export function createDataset(spec, makeChart) {
                 if (i >= 0 && charts.length === 1) relink(null);
                 // The rows keep its layout; no chart re-settles them until a commit.
                 if (layout.owner === hook) layout.owner = null;
+                history.forget(hook);
             },
             notifyChange: () => {
                 // A commit settles in the committing chart's pixels (compute.js).

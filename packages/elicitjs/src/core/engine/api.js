@@ -52,6 +52,9 @@ export function createChartApi(chart, deps) {
 
     // After destroy() the chart is inert: a call that would drive it warns.
     let destroyed = false;
+    // Unsubscribers of the dataset listeners added through chart.on().
+    /** @type {Set<() => any>} */
+    const onDataset = new Set();
     /** @param {string} call */
     const gone = (call) => {
         if (!destroyed) return false;
@@ -383,9 +386,14 @@ export function createChartApi(chart, deps) {
         dataset,
         dom: () => container,
         // `stage`, `render` and `destroy` are this chart's; `change`, `select` and
-        // `hover` are the dataset's.
+        // `hover` are the dataset's, kept in `onDataset` so destroy() removes them.
         on(type, cb) {
-            if (type !== 'stage' && type !== 'render' && type !== 'destroy') return dataset.on(type, cb);
+            if (gone('on')) return () => false;
+            if (type !== 'stage' && type !== 'render' && type !== 'destroy') {
+                const off = dataset.on(type, cb);
+                onDataset.add(off);
+                return () => { onDataset.delete(off); return off(); };
+            }
             const set = listeners[type];
             set.add(cb);
             return () => set.delete(cb);
@@ -414,6 +422,8 @@ export function createChartApi(chart, deps) {
             listeners.render.clear();
             listeners.destroy.clear();
             listeners.stage.clear();
+            for (const off of onDataset) off();
+            onDataset.clear();
             retire();
             detach();
             if (ro) { ro.disconnect(); ro = null; }
