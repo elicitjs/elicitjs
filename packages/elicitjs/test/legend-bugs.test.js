@@ -30,3 +30,33 @@ describe('a legend with no categories yet', () => {
         expect(texts(c)).toContain('＋');
     });
 });
+
+describe('a colour ramp over dates', () => {
+    it('labels its ticks as dates, as a time axis does', async () => {
+        const c = mount({
+            schema: { d: { type: 'temporal', domain: [new Date('2020-01-01'), new Date('2024-01-01')] }, v: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ d: new Date('2021-06-01'), v: 3 }],
+            marks: [
+                plot.point({ channels: { x: { field: 'v' }, y: { field: 'v' }, fill: { field: 'd' } } }),
+                elements.legendColor(),
+            ],
+        });
+        await tick();
+        const labels = texts(c).filter((t) => t !== 'd');
+        expect(labels.length).toBeGreaterThan(1);
+        for (const t of labels) expect(t).toMatch(/^(\d{4}|[A-Z][a-z]{2}( \d{2})?)$/);
+    });
+
+    it('takes a time format and listed ticks, as numbers or Dates', async () => {
+        const c = mount({
+            schema: { d: { type: 'temporal', domain: [new Date('2020-01-01'), new Date('2024-01-01')] }, v: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ d: new Date('2021-06-01'), v: 3 }],
+            marks: [
+                plot.point({ channels: { x: { field: 'v' }, y: { field: 'v' }, fill: { field: 'd' } } }),
+                elements.legendColor({ tickFormat: '%Y', ticks: [new Date(2021, 0, 1).getTime(), new Date(2023, 0, 1)] }),
+            ],
+        });
+        await tick();
+        expect(texts(c).filter((t) => t !== 'd')).toEqual(['2021', '2023']);
+    });
+});

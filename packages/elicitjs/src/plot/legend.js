@@ -14,7 +14,7 @@ import { themeOf } from '../core/theme.js';
 import { tickData, tickFormatter } from './axis.js';
 import { warnUnknownElementOptions, resolveHandles, elementEdits } from './mark.js';
 import { warn } from '../core/dev.js';
-import { scaleFor } from '../core/scales.js';
+import { scaleFor, toDate } from '../core/scales.js';
 import { measureText } from '../core/measure.js';
 import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.js';
 
@@ -204,12 +204,15 @@ export function legend(options = {}) {
         const ramp = form !== 'swatches';
         let values, format;
         if (ramp) {
-            // Ticks from a linear proxy over [lo, hi]; a colour ramp has no ticks of its own.
+            // Ticks from a proxy over [lo, hi]; a colour ramp has no ticks of its own. Over
+            // dates the proxy is a time scale, so the labels read as a time axis's do.
             const dom = scale.domain();
-            const lin = d3.scaleLinear().domain([Math.min(...dom.map(numOf)), Math.max(...dom.map(numOf))]);
+            const lo = Math.min(...dom.map(numOf)), hi = Math.max(...dom.map(numOf));
+            const count = Array.isArray(ticks) ? ticks.length : ticks;
+            const proxy = scale.temporal ? d3.scaleTime().domain([toDate(lo), toDate(hi)]) : d3.scaleLinear().domain([lo, hi]);
             // An array for `ticks` lists the values, as on an axis.
-            values = Array.isArray(ticks) ? ticks.map(numOf) : lin.ticks(ticks);
-            format = tickFormatter(scale, tickFormat) || lin.tickFormat(Array.isArray(ticks) ? ticks.length : ticks);
+            values = Array.isArray(ticks) ? ticks.map(scale.temporal ? toDate : numOf) : proxy.ticks(ticks);
+            format = tickFormatter(scale, tickFormat) || proxy.tickFormat(count);
         } else {
             values = scale.domain();
             format = tickFormat ? tickData(scale, { tickFormat }).format : (/** @type {any} */ v) => `${v}`;
