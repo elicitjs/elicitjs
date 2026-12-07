@@ -11,6 +11,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import './gate-warnings';
 
 /** Light by default; the reader can pick dark or follow the OS. */
 export function ThemeProvider(props: ComponentProps<typeof NextThemesProvider>) {

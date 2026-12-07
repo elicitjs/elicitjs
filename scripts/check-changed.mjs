@@ -7,10 +7,11 @@
 //   npm run check:changed -- --since=origin/main   compare with another ref (default: main)
 //   npm run check:changed -- --dry --files=packages/elicitjs/src/plot/bar.js   what would these files run?
 //
-// "Changed" is everything since the branch left main: commits, uncommitted edits and
-// new files. The plan:
+// "Changed" is everything since the branch left main: commits, uncommitted edits, new
+// files and deleted ones. On main itself it is everything not pushed yet. The plan:
 //
-//   library source   typecheck, check:exports, the unit tests that import the changed files.
+//   library source   typecheck, check:exports and every unit test (nearly all of them
+//                    import the whole library, so there is no smaller sound set).
 //                    The browser gates only on the docs routes that show that part of the
 //                    library; a change to the engine core runs them in full.
 //   docs page        check:warnings and verify:browser on that page's route.
@@ -19,8 +20,18 @@
 //   MCP code         (packages/mcp, but not its *.md) its unit tests.
 //   anything else    nothing.
 //
-// The browser gates share one docs server: yours, if `npm run dev` is running in
-// apps/docs, otherwise one started here and stopped at the end.
+// The browser gates share one docs server, stopped at the end if started here:
+//
+//   every route      (--full, an engine core or docs shell change) a production build
+//                    of the docs, in apps/docs/.next-gate, served with `next start`.
+//                    About 4x faster than `next dev`, which compiles each route on its
+//                    first visit. The build keeps [elicit] warnings on
+//                    (NEXT_PUBLIC_ELICIT_WARNINGS=1). It has no React StrictMode double
+//                    mount, which only dev has.
+//   a few routes     yours, if `npm run dev` is running in apps/docs, otherwise a
+//                    `next dev` started here.
+//
+// `npm run check:warnings` and `npm run verify:browser` run directly still start `next dev`.
 
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,14 +51,22 @@ const SINCE = arg('since') || 'main';
 const FILES = arg('files');
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
+const tryGit = (...a) => {
+    try { return execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
+};
 const lines = (s) => s.split('\n').filter(Boolean);
+const exists = (f) => fs.existsSync(path.join(root, f));
 
 // ---- What changed -----------------------------------------------------------
-const base = FILES ? null : git('merge-base', 'HEAD', SINCE);
+// On the compared branch itself the merge-base is HEAD, so compare with what is pushed.
+const onSince = !arg('since') && tryGit('rev-parse', '--abbrev-ref', 'HEAD') === SINCE;
+const since = (onSince && tryGit('rev-parse', '--abbrev-ref', `${SINCE}@{upstream}`)) || SINCE;
+const base = FILES ? null : git('merge-base', 'HEAD', since);
+// A deleted file counts: what it covered still has to pass without it.
 const changed = FILES ? FILES.split(',').map((f) => f.trim()).filter(Boolean) : [...new Set([
     ...lines(git('diff', '--name-only', base)),
     ...lines(git('ls-files', '--others', '--exclude-standard')),
-])].filter((f) => fs.existsSync(path.join(root, f)));
+])];
 
 const LIB = 'packages/elicitjs/';
 const libSrc = changed.filter((f) => f.startsWith(LIB + 'src/')).map((f) => f.slice(LIB.length));
@@ -114,15 +133,18 @@ if (FULL) {
     lib('full chain', 'npm', 'run', 'build:lib');
     lib('full chain', 'npm', 'run', 'check:bundle');
 } else if (libSrc.length || libTests.length) {
+    const code = libSrc.some((f) => !f.endsWith('.d.ts'));
     if (libSrc.length) {
         lib('library source changed', 'npm', 'run', 'typecheck');
         lib('library source changed', 'npm', 'run', 'check:exports');
-        if (everyRoute) lib('engine core changed: every unit test', 'npm', 'test');
-        else if (libSrc.some((f) => !f.endsWith('.d.ts'))) {
-            lib('unit tests that import the changed files', 'npx', 'vitest', 'related', '--run', '--passWithNoTests', ...libSrc.filter((f) => !f.endsWith('.d.ts')));
-        }
+        if (code) lib('library source changed: every unit test', 'npm', 'test');
     }
-    if (libTests.length && !(libSrc.length && everyRoute)) lib('changed unit tests', 'npx', 'vitest', 'run', ...libTests);
+    if (libTests.length && !code) {
+        // A changed test file runs alone; a changed helper or a deleted file runs them all.
+        const alone = libTests.every((f) => f.endsWith('.test.js') && exists(LIB + f));
+        if (alone) lib('changed unit tests', 'npx', 'vitest', 'run', ...libTests);
+        else lib('a test helper changed or a test file was deleted: every unit test', 'npm', 'test');
+    }
     if (libSrc.some((f) => f === 'src/core/dev.js')) {
         lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'build:lib');
         lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'check:bundle');
@@ -146,7 +168,7 @@ if (everyRoute) {
     }
 }
 
-console.log(`${FILES ? 'Given' : `Changed since ${SINCE} (${base.slice(0, 8)}):`} ${changed.length} file(s)` +
+console.log(`${FILES ? 'Given' : `Changed since ${since} (${base.slice(0, 8)}):`} ${changed.length} file(s)` +
     ` — library source ${libSrc.length}, library tests ${libTests.length}, docs ${docsFiles.length}, MCP ${mcpFiles.length}`);
 if (gateScripts.length) {
     console.log(`\nNote: ${gateScripts.map((f) => path.basename(f)).join(', ')} changed. Run the part you changed,` +
@@ -159,6 +181,11 @@ if (!steps.length) {
 console.log('\nPlan:');
 const shown = (cmd) => (cmd.length > 8 ? [...cmd.slice(0, 7), `… ${cmd.length - 7} more`] : cmd).join(' ');
 for (const s of steps) console.log(`  ${shown(s.cmd)}\n      ↳ ${s.why}`);
+if (steps.some((s) => s.browser)) {
+    console.log(everyRoute || shellOnly
+        ? '  The browser gates run on a production build of the docs (next build, then next start).'
+        : '  The browser gates run on your docs dev server, or a next dev started here.');
+}
 if (DRY) process.exit(0);
 
 // ---- One docs server for the browser gates ------------------------------------------
@@ -189,14 +216,38 @@ async function waitFor(url, ms = 180000) {
     throw new Error(`docs server never answered at ${url}`);
 }
 
+// The gates that visit every route run on a production build: no compile per route.
+const wide = everyRoute || shellOnly;
+// `next build` rewrites the tracked next-env.d.ts to point at .next-gate; put it back.
+const envDts = path.join(docsDir, 'next-env.d.ts');
+const envDtsText = fs.readFileSync(envDts, 'utf8');
+const restoreEnvDts = () => { if (fs.readFileSync(envDts, 'utf8') !== envDtsText) fs.writeFileSync(envDts, envDtsText); };
+const gateEnv = { ...process.env, DOCS_GATE: '1', NEXT_PUBLIC_ELICIT_WARNINGS: '1' };
+
 let server = null;
 let baseUrl = null;
 const stop = () => { if (server) try { process.kill(-server.pid); } catch { /* gone */ } };
-process.on('SIGINT', () => { stop(); process.exit(130); });
+process.on('SIGINT', () => { stop(); restoreEnvDts(); process.exit(130); });
 
 let failed = null;
 for (const s of steps) {
-    if (s.browser && !baseUrl) {
+    if (s.browser && !baseUrl && wide) {
+        console.log('\nBuilding the docs for production (apps/docs/.next-gate, warnings on)');
+        const t0 = Date.now();
+        const b = spawnSync('npx', ['next', 'build'], { cwd: docsDir, env: gateEnv, encoding: 'utf8', maxBuffer: 64 << 20 });
+        restoreEnvDts();
+        console.log(`  (build ${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+        if (b.status !== 0) {
+            console.log(b.stdout, b.stderr);
+            failed = 'next build (DOCS_GATE=1) in apps/docs';
+            break;
+        }
+        const port = 3141;
+        baseUrl = `http://localhost:${port}`;
+        console.log(`Serving the build at ${baseUrl}`);
+        server = spawn('npx', ['next', 'start', '-p', String(port)], { cwd: docsDir, env: gateEnv, stdio: 'ignore', detached: true });
+        await waitFor(`${baseUrl}/start`);
+    } else if (s.browser && !baseUrl) {
         baseUrl = runningDocsServer();
         if (baseUrl) console.log(`\nUsing the docs server already running at ${baseUrl}`);
         else {
@@ -215,5 +266,6 @@ for (const s of steps) {
     if (r.status !== 0) { failed = cmd.join(' '); break; }
 }
 stop();
+restoreEnvDts();
 if (failed) { console.log(`\n✗ Failed: ${failed}`); process.exit(1); }
 console.log('\n✓ All planned checks passed.');

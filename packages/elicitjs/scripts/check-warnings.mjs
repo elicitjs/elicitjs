@@ -21,12 +21,12 @@
 //      gated on `import.meta.env.DEV`, which only Vite injects, so all of them were
 //      dead in every other bundler AND stripped from the built library.
 //
-// ONE LIMITATION, stated plainly: a pass here means "nothing complained". It does
-// NOT by itself prove the guards are live — a library that had been silenced again
-// would also report zero. The liveness proof is the grep in `npm run build:lib`'s
-// output (the warning strings must survive the production Rollup build, see
-// core/dev.js), plus the fact that this gate's first run reported four warnings.
-// Run both; neither alone is sufficient.
+// A pass means "nothing complained", which a silenced library would also report.
+// So the gate provokes one warning on purpose: on the first route with a chart it
+// calls `chart.emit({})` (an event with no type: it warns and sends nothing) and
+// fails if that `[elicit]` line does not arrive. That line is not counted as a
+// failure. A production build of the docs needs NEXT_PUBLIC_ELICIT_WARNINGS=1 for
+// this to pass (see apps/docs/components/site/gate-warnings.ts).
 //
 // It visits every route twice: as written, and with `?spec=json`, where every
 // example is recorded as a JSON spec and compiled back (src/json). The second
@@ -54,6 +54,8 @@ const ONLY = (argValue('only') || '').split(',').map((t) => t.trim()).filter(Boo
 const BASE_ARG = argValue('base');
 
 const PORT = 3123;
+// The start of the warning `chart.emit({})` prints (src/core/engine/api.js).
+const CONTROL = '[elicit] bad-call: chart.emit(event): an event is an object';
 const BASE = BASE_ARG ? BASE_ARG.replace(/\/$/, '') : `http://localhost:${PORT}`;
 
 /** @param {string} r */
@@ -87,13 +89,17 @@ async function main() {
     /** @type {Record<string, Record<string, string>>} route -> example title -> why it has no JSON form */
     const exceptions = JSON.parse(readFileSync(path.join(docsRoot, 'lib/json-exceptions.json'), 'utf8'));
     let compiled = 0;
+    /** The provoked warning: where, and whether it printed. @type {{ route: string, heard: boolean } | null} */
+    let control = null;
     try {
         await waitForServer(`${BASE}/start`);
         const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
         let route = '';
+        let probing = false;
         page.on('console', (m) => {
             const t = m.text();
             if (!t.includes('[elicit]')) return;
+            if (probing && t.includes(CONTROL)) return;
             if (!seen.has(t)) seen.set(t, new Set());
             seen.get(t).add(route);
         });
@@ -101,6 +107,14 @@ async function main() {
         for (route of visiting) {
             await page.goto(BASE + route, { waitUntil: 'load', timeout: 60000 });
             await page.waitForTimeout(400);
+            if (control === null && await page.evaluate(() => !!document.querySelector('.chart > div')?.__chart)) {
+                probing = true;
+                const heard = page.waitForEvent('console', { predicate: (m) => m.text().includes(CONTROL), timeout: 3000 })
+                    .then(() => true, () => false);
+                await page.evaluate(() => document.querySelector('.chart > div').__chart.emit({}));
+                control = { route, heard: await heard };
+                probing = false;
+            }
             console.log(`  visited ${route}`);
         }
 
@@ -134,10 +148,17 @@ async function main() {
     }
 
     console.log('');
-    if (seen.size === 0 && jsonProblems.length === 0) {
+    const silent = control !== null && !control.heard;
+    if (seen.size === 0 && jsonProblems.length === 0 && !silent) {
         console.log(`✓ PASS — no [elicit] warnings across ${visiting.length} documented routes, ` +
-            `and ${compiled} examples build from their JSON spec`);
+            `and ${compiled} examples build from their JSON spec` +
+            (control ? ` (warnings are live: the provoked one printed on ${control.route})` : ' (no chart to provoke a warning on)'));
         process.exit(0);
+    }
+
+    if (silent) {
+        console.log(`✗ FAIL — warnings are off. chart.emit({}) on ${control.route} printed no [elicit] line, so this run ` +
+            'checked nothing. A production build of the docs needs NEXT_PUBLIC_ELICIT_WARNINGS=1.\n');
     }
 
     if (seen.size) {
