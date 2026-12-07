@@ -223,7 +223,7 @@ function normalizeTable(name, entry) {
                 `long form.`
             );
         }
-        const fields = booleanDomains(name, entry.fields || {});
+        const fields = booleanDomains(name, temporalDomains(name, entry.fields || {}));
         const stated = linkFactsOf(entry);
         return {
             name,
@@ -257,7 +257,7 @@ function normalizeTable(name, entry) {
             `${name}: { fields: { ${RESERVED_FIELD}: … } }.`
         );
     }
-    const fields = booleanDomains(name, entry);
+    const fields = booleanDomains(name, temporalDomains(name, entry));
     return { name, role: null, fields, key: keyFieldOf(fields, name), stated: facts, ...resolveFacts(name, facts) };
 }
 
@@ -1030,6 +1030,51 @@ export function fitToDomain(value, field) {
         return domain.includes(value) ? { ok: true, value } : { ok: false, value };
     }
     return { ok: true, value };
+}
+
+/**
+ * A domain in its stored form. JSON has no dates, so a temporal domain's ISO
+ * strings are read as Dates here. A string that is not a date is left as it is,
+ * for the caller to report. Returns `domain` itself when nothing changes.
+ * @param {any} domain
+ * @param {import('../types').MeasureType | undefined} type
+ * @returns {any}
+ */
+export function readDomain(domain, type) {
+    if (!Array.isArray(domain) || type !== 'temporal' || !domain.some((d) => typeof d === 'string')) return domain;
+    return domain.map((d) => {
+        if (typeof d !== 'string') return d;
+        const date = new Date(d);
+        return Number.isNaN(date.getTime()) ? d : date;
+    });
+}
+
+/**
+ * Read every temporal field's domain (`readDomain`). A domain with a string that
+ * is not a date warns and is dropped. Returns `fields` itself when nothing changes.
+ * @param {string} name the table's name
+ * @param {Record<string, any>} fields
+ * @returns {Record<string, any>}
+ */
+function temporalDomains(name, fields) {
+    let out = fields;
+    for (const [f, spec] of Object.entries(fields)) {
+        if (!spec || typeof spec !== 'object' || spec.type !== 'temporal') continue;
+        const d = readDomain(spec.domain, 'temporal');
+        if (d === spec.domain) continue;
+        if (out === fields) out = { ...fields };
+        if (d.some((/** @type {any} */ v) => typeof v === 'string')) {
+            warn('invalid-value', `schema:${name}:${f}:temporal-domain`,
+                `schema field "${f}" is temporal, but its domain ${JSON.stringify(spec.domain)} ` +
+                `holds a string that is not a date, so the domain is ignored.`,
+                { hint: 'Write each end as an ISO date, such as "2020-01-01".' });
+            const { domain: _bad, ...rest } = spec;
+            out[f] = rest;
+        } else {
+            out[f] = { ...spec, domain: d };
+        }
+    }
+    return out;
 }
 
 /**
