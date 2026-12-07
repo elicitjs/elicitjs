@@ -140,3 +140,31 @@ describe('a trend on log scales', () => {
         expect(nodesOf(c, 'path').filter((n) => n.points && !n.channel)).toHaveLength(0);
     });
 });
+
+describe('a trend\'s default colour', () => {
+    const chart = (theme) => mount({
+        theme,
+        schema: { ...trendSchema },
+        data: [{ intercept: 0, slope: 1 }],
+        marks: [plot.trend({ channels: { slope: { field: 'slope', edit: edit.trend.slope() } } })],
+    });
+    const lineOf = (c) => nodesOf(c, 'line').find((n) => n.stroke);
+
+    it('follows the theme: light chart ink on dark', async () => {
+        const dark = lineOf(await chart('dark'));
+        expect(dark.stroke).toBe('#cbd5e1');
+        expect(circles(await chart('dark')).every((g) => g.fill !== '#333')).toBe(true);
+    });
+
+    it('stays a dark grey on the default theme', async () => {
+        expect(lineOf(await chart(undefined)).stroke).toBe('#374151');
+    });
+
+    it('still takes a colour the author gives', async () => {
+        const c = await mount({
+            schema: trendSchema, data: [{ intercept: 0, slope: 1 }],
+            marks: [plot.trend({ stroke: 'crimson', channels: { slope: { field: 'slope' } } })],
+        });
+        expect(lineOf(c).stroke).toBe('crimson');
+    });
+});

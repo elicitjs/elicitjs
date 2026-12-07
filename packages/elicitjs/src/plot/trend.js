@@ -23,7 +23,7 @@
 // Both handle kinds live on one feature over one row, so each carries a `channel`
 // tag ('intercept' | 'slope') that the trend edits claim.
 
-import { resolveStyle, normalizeMarkOptions, markDefaults, encodeValue, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, missingValue } from './mark.js';
+import { resolveStyle, normalizeMarkOptions, markDefaults, encodeValue, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, missingValue, themeOf } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, editReaches, lineSegment, segmentEnds, linePath, pathEnds, bends, valueAt } from './trendGeometry.js';
 
@@ -79,7 +79,9 @@ export function trend(options = {}) {
 
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
-            const trendDefaults = markDefaults(scales, 'trend', { stroke: '#333', fill: '#333' });
+            // The theme's chart text ink: dark grey on the default theme, light on `dark`.
+            const trendInk = themeOf(scales).axis.labelFill || '#333';
+            const trendDefaults = markDefaults(scales, 'trend', { stroke: trendInk, fill: trendInk });
             // The mark's ink is the handle fallback.
             const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor },
                 { fill: trendDefaults.fill });
