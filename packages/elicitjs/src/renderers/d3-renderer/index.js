@@ -1586,7 +1586,8 @@ export class D3Renderer {
   }
 
   /**
-   * Interactive ellipses. Same wiring as the circles in `_drawMarks`.
+   * Interactive ellipses. Same wiring as the circles in `_drawMarks`: hit inside
+   * whatever their fill, as the canvas hit test takes them.
    * @param {any} layer
    * @param {any[]} ellipses
    * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
@@ -1599,7 +1600,7 @@ export class D3Renderer {
       .attr("class", "mark")
       .style(
         "pointer-events",
-        (/** @type {any} */ d) => d.pointerEvents || "auto",
+        (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
       .on("click", markClick)
       .on("dblclick", this._dblClick(markDblClick))
