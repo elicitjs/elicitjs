@@ -6,7 +6,7 @@
 //   elements.legend({ channel: 'fill', edit: edit.legend.category() })
 //   elements.legend({ channel: 'fill', edit: edit.legend.value() })
 
-import { makeEdit, acceptPick } from './shared.js';
+import { makeEdit, acceptPick, lerpOnScale } from './shared.js';
 
 const ELEMENT = 'a legend edit acts on the swatch or handle you press';
 
@@ -77,7 +77,7 @@ export function value(options = {}) {
             if (!span) return undefined;
             const pos = node.along === 'y' ? ctx.pointer.y : ctx.pointer.x;
             const t = Math.max(0, Math.min(1, (pos - node.rampStart) / span));
-            const v = node.loValue + t * (node.hiValue - node.loValue);
+            const v = lerpOnScale(ctx.channels[0].scale, node.loValue, node.hiValue, t);
             return writeCategory(ctx, field, v);
         }
     });

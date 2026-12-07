@@ -1115,11 +1115,12 @@ export function nudgeTarget(scale: any, at: number, dir: -1 | 0 | 1, coarse?: bo
  * @param {number} px current pixel position on the track
  * @param {number} pxAt0 the pixel where the value is `loVal`
  * @param {number} pxAt1 the pixel where the value is `hiVal`
- * @param {number} loVal domain value at `pxAt0`
- * @param {number} hiVal domain value at `pxAt1`
- * @returns {number | undefined} the value, or undefined for a zero-length track
+ * @param {any} loVal domain value at `pxAt0`
+ * @param {any} hiVal domain value at `pxAt1`
+ * @param {any} [scale] the channel's scale: it decides the value's type (see `lerpOnScale`)
+ * @returns {any} the value, or undefined for a zero-length track
  */
-export function linearInvert(px: number, pxAt0: number, pxAt1: number, loVal: number, hiVal: number): number | undefined;
+export function linearInvert(px: number, pxAt0: number, pxAt1: number, loVal: any, hiVal: any, scale?: any): any;
 /**
  * The domain extremes [lo, hi] of a resolved channel, from its scale's
  * `domainConfig`. Falls back to [0, 1].

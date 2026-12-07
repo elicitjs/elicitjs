@@ -3,7 +3,7 @@
 // (makeEdit) plus datum, series and inversion helpers.
 
 import { visualForChannel, pointerForChannel, axisOf, screenAxisOf } from '../core/encoding.js';
-import { rangeExtent } from '../core/scales.js';
+import { rangeExtent, isDiscrete } from '../core/scales.js';
 import { schemaDefaults } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 import { trackFraction, lengthAtWalk } from '../plot/trackGeometry.js';
@@ -483,21 +483,42 @@ export function nudgeTravel(scale, at, dir, coarse, extent) {
 export const numOf = (p) => (p instanceof Date ? p.getTime() : p);
 
 /**
+ * The value a fraction `t` (0 to 1) of the way from `lo` to `hi`, of the type the
+ * field stores: a Date on a temporal scale, one of the categories on a band or point
+ * scale (the nth of the domain), else a number. Domain-linear on purpose: it reads
+ * no pixel range, so it works on a colour ramp that cannot invert.
+ * @param {any} scale the channel's scale, if any
+ * @param {any} lo
+ * @param {any} hi
+ * @param {number} t
+ * @returns {any}
+ */
+export function lerpOnScale(scale, lo, hi, t) {
+    if (isDiscrete(scale)) {
+        const domain = scale.domain();
+        return domain[Math.round(t * (domain.length - 1))];
+    }
+    const v = numOf(lo) + t * (numOf(hi) - numOf(lo));
+    return scale && scale.temporal ? new Date(v) : v;
+}
+
+/**
  * Map a pixel on a track [pxAt0 → pxAt1] linearly to a value in [loVal → hiVal],
  * clamped to the track. Used by `slide`. Domain-linear on purpose: the track is a
  * UI segment, not the scale's pixel range.
  * @param {number} px current pixel position on the track
  * @param {number} pxAt0 the pixel where the value is `loVal`
  * @param {number} pxAt1 the pixel where the value is `hiVal`
- * @param {number} loVal domain value at `pxAt0`
- * @param {number} hiVal domain value at `pxAt1`
- * @returns {number | undefined} the value, or undefined for a zero-length track
+ * @param {any} loVal domain value at `pxAt0`
+ * @param {any} hiVal domain value at `pxAt1`
+ * @param {any} [scale] the channel's scale: it decides the value's type (see `lerpOnScale`)
+ * @returns {any} the value, or undefined for a zero-length track
  */
-export function linearInvert(px, pxAt0, pxAt1, loVal, hiVal) {
+export function linearInvert(px, pxAt0, pxAt1, loVal, hiVal, scale) {
     if (pxAt1 === pxAt0) return undefined;
     let t = (px - pxAt0) / (pxAt1 - pxAt0);
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    return loVal + t * (hiVal - loVal);
+    return lerpOnScale(scale, loVal, hiVal, t);
 }
 
 /**
