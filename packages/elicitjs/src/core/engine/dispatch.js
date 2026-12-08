@@ -6,6 +6,7 @@ import { axisOf, pointerForChannel } from '../encoding.js';
 import { hitTest, hitTestTouch } from '../../edit/pick.js';
 import { drivers, driverFor, rowTargeted } from '../../edit/drivers/index.js';
 import { elementEffectOf } from '../effects.js';
+import { drawsRows } from '../util.js';
 
 /**
  * Event routing: where a renderer's event reaches the edits.
@@ -60,8 +61,6 @@ export function createDispatch(chart, deps) {
     const { endTxn, recordHistory } = history;
     const update = () => deps.update();
 
-    // Does this feature draw the dataset's rows (not a scale, not map chrome)?
-    const drawsRows = (/** @type {any} */ f) => !f.views || f.views === 'data';
     // The row this chart's pointer is over: a hovered mark's, else a proximity
     // driver's. Null over nothing, or over a chart element.
     const hoveredRow = () => {

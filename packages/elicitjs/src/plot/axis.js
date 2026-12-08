@@ -14,6 +14,7 @@ import { warnUnknownElementOptions, resolveHandles, elementEdits } from './mark.
 import { warn } from '../core/dev.js';
 import { time as timeFormat } from '../format.js';
 import { resolveFormat } from '../core/format.js';
+import { numOf } from '../core/util.js';
 
 /**
  * `axis`'s option list, on top of the universal chart-element options
@@ -29,7 +30,6 @@ export const AXIS_OPTIONS = ELEMENT_OPTIONS.axis;
 const GRID_OPTIONS = ELEMENT_OPTIONS.grid;
 
 /** Numeric view of a domain value (a Date sorts by its timestamp). */
-const numOf = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : v);
 
 /**
  * An editable category label on a discrete axis, carrying its `category` for

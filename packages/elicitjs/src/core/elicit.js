@@ -26,6 +26,7 @@ import {
 } from './engine/features.js';
 import { warnUnknownSpecKeys, warnRendererSupport } from './guards.js';
 import { resolveLooks } from './looks.js';
+import { drawsRows } from './util.js';
 
 /**
  * A dataset and one chart over it, from one spec: `Elicit.dataset(spec).chart(spec)`.
@@ -227,7 +228,7 @@ function createChart(dataset, spec) {
     // view (core/magnify.js). Read over every stage, so a stage change never flips it.
     const magnifies = features.some((f) => collectEdits(f).some((e) => e.magnifies));
     if (magnifies) {
-        for (const f of features) if (!f.views || f.views === 'data') magnifyFeature(f, chart);
+        for (const f of features) if (drawsRows(f)) magnifyFeature(f, chart);
     }
 
     // The node table's rules (box, ports, contains) and spatial layout settling

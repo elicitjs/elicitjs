@@ -158,15 +158,17 @@ function isTableWrapper(entry) {
 /**
  * The single field flagged `key: true` in a table, or null. A key is what a `ref`
  * points at by default, and what a gesture mints a new identity into.
- * @param {Record<string, any>} fields
- * @param {string} name the table name, for the error message
+ * More than one is an error.
+ * @param {Record<string, any> | undefined} fields
+ * @param {string} [name] the table name, for the error message
  * @returns {string | null}
  */
-function keyFieldOf(fields, name) {
+export function keyFieldOf(fields, name) {
+    if (!fields) return null;
     const keys = Object.keys(fields).filter((f) => fields[f] && fields[f].key === true);
     if (keys.length > 1) {
         throw new Error(
-            `[elicit] table "${name}" declares more than one \`key: true\` field ` +
+            `[elicit] ${name ? `table "${name}"` : 'a table'} declares more than one \`key: true\` field ` +
             `(${keys.map((k) => `"${k}"`).join(', ')}). A table has at most one key — ` +
             `it is the identity a \`ref\` points at.`
         );

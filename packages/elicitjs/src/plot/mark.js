@@ -58,9 +58,11 @@ import { themeOf } from '../core/theme.js';
 import { warn, warningsEnabled, warnUnknownKeys } from '../core/dev.js';
 
 // A channel's scale is looked up through `scaleFor` (keyed by channel and field).
-import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf, baselineOf } from '../core/scales.js';
+import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf, baselineOf, isBand } from '../core/scales.js';
 import { MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, ELEMENT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { frameSpecOf, axisOf, pairOf } from '../core/encoding.js';
+
+export { seriesKeyOf } from '../core/util.js';
 
 /**
  * Evaluate a derived channel's `fn(d, i, data)` in visual space. A null datum, a
@@ -402,7 +404,7 @@ export function resolveValueAxis(channels, scales, { orientation, extent = 'valu
         return extent === 'span' ? other(pairAxis) : pairAxis;
     }
     if (scales) {
-        const xBand = isBandScale(scales.x), yBand = isBandScale(scales.y);
+        const xBand = isBand(scales.x), yBand = isBand(scales.y);
         if (xBand && !yBand) return 'y';
         if (yBand && !xBand) return 'x';
     }
@@ -448,7 +450,6 @@ export function spanEnds(scales, channels, axis, datum, index, data, { base, mis
 }
 
 /** @param {any} scale */
-const isBandScale = (scale) => !!(scale && scale.kind === 'band');
 
 /**
  * The `orientation` word for a value axis (the inverse of `resolveValueAxis`).
@@ -732,16 +733,6 @@ export function seriesFieldOf(channels = {}) {
         // A line dashed by category is one line per category too.
         || (channels.strokeDash && channels.strokeDash.field)
         || null;
-}
-
-/**
- * A series value as a grouping key: a Date groups by its time, so equal but
- * distinct Date objects share one series.
- * @param {any} v
- * @returns {any}
- */
-export function seriesKeyOf(v) {
-    return v instanceof Date ? v.getTime() : v;
 }
 
 /**

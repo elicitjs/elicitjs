@@ -28,6 +28,7 @@ import {
     warnCreateOnNonMark, warnCreateEmptyExtent, warnDeadEditChannels, warnMissingEditChannels, warnHiddenHandles,
     warnUnclaimedPick, warnUnknownEditOptions, warnNoTextEditor,
 } from '../guards.js';
+import { drawsRows, requestFrame, cancelFrame } from '../util.js';
 
 /**
  * Dim a ghost-preview node in place: scale its opacity by theme.ghost's and apply
@@ -157,10 +158,6 @@ export function createRender(chart, deps) {
         features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
-    // Does this feature draw the dataset's rows? Elements draw a scale, and map
-    // chrome (`views: 'state'` on a mark) draws its own shapes.
-    const drawsRows = (/** @type {any} */ f) => !f.views || f.views === 'data';
-
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
     const container = document.createElement('div');
     container.style.position = 'relative';
@@ -376,11 +373,9 @@ export function createRender(chart, deps) {
     };
     /** The pending animation frame, or 0. */
     let frame = 0;
-    const raf = (/** @type {() => void} */ cb) => (typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame(cb) : /** @type {any} */ (setTimeout(cb, 16)));
     const stopMotion = () => {
         if (!frame) return;
-        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame); else clearTimeout(frame);
+        cancelFrame(frame);
         frame = 0;
     };
     /** The stroke's settled rows per table, kept between frames while nothing they read changed. */
@@ -1063,7 +1058,7 @@ export function createRender(chart, deps) {
         });
         rendered();
         // Keep drawing until everything eased has arrived.
-        if (motion && motion.moving() && !frame) frame = raf(() => { frame = 0; update(); });
+        if (motion && motion.moving() && !frame) frame = requestFrame(() => { frame = 0; update(); });
         // The other charts draw what this settle wrote; they do not settle it again.
         if (moved) layoutMoved();
     };

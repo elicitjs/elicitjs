@@ -5,6 +5,7 @@ import { distanceToMark, hitTestAny } from '../../edit/pick.js';
 import { fillBox } from '../../renderers/shared.js';
 import { textBox } from '../measure.js';
 import { fieldsOf } from '../schema.js';
+import { drawsRows } from '../util.js';
 
 /**
  * The chart's read surface: what is drawn and where, the scales, the edits a row
@@ -42,8 +43,6 @@ export function createView(chart, deps) {
     const ids = new Set(features.map((f) => f.id));
     /** @param {any} feature @param {string} mark */
     const named = (feature, mark) => (ids.has(mark) ? feature.id === mark : String(feature.id).startsWith(`${mark}/`));
-    // Does this feature draw the dataset's rows?
-    const drawsRows = (/** @type {any} */ f) => !f.views || f.views === 'data';
     // Nodes that are the engine's own (ghosts, overlays, hit targets), not the drawing.
     const internal = (/** @type {any} */ n) => !n || n.ghost || n.guide || n.effect || n.background || n.hit || n.rough;
     // Hidden by the state pass: an `onHover` node (a port, a link's end) at rest.

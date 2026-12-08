@@ -17,6 +17,7 @@ import { warn } from '../core/dev.js';
 import { scaleFor, toDate } from '../core/scales.js';
 import { measureText } from '../core/measure.js';
 import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.js';
+import { numOf } from '../core/util.js';
 
 /**
  * `legend`'s option list, on top of the universal chart-element options
@@ -29,7 +30,6 @@ const LEGEND_OPTIONS = ELEMENT_OPTIONS.legend;
 const LIVE_OPTIONS = ['title', 'ticks', 'tickFormat', 'swatchSize', 'gap', 'labelWidth', 'rampLength', 'rampThickness', 'row', 'stroke', 'fill', 'fontSize', 'handleColor', 'handleSize', 'field'];
 
 /** Numeric view of a domain value (a Date sorts by its timestamp). */
-const numOf = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : v);
 
 /** Whether a channel encodes to a colour. */
 const isColorChannel = (/** @type {string} */ ch) => ch === 'fill' || ch === 'stroke';

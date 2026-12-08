@@ -5,14 +5,9 @@
 // counterclockwise, y-up — then flipped into SVG's y-down space.
 
 import { isBand, isDiscrete } from '../core/scales.js';
+import { degToRad } from '../core/util.js';
 
-/**
- * @param {number} deg
- * @returns {number}
- */
-export function degToRad(deg) {
-    return (deg * Math.PI) / 180;
-}
+export { degToRad };
 
 /**
  * Pixel point at radius `r` and math-degrees `deg` about (cx, cy).

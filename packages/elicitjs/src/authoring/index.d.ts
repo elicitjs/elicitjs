@@ -358,11 +358,6 @@ export function bandSpan(scale: any, value: any, fullLength: number, { inset, le
 export function baselineOf(valueScale: any, fallback?: number): number;
 // ── from src/plot/polar.js ──────────────────────────────────────────────────
 /**
- * @param {number} deg
- * @returns {number}
- */
-export function degToRad(deg: number): number;
-/**
  * Pixel point at radius `r` and math-degrees `deg` about (cx, cy).
  * @param {number} cx
  * @param {number} cy

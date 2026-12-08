@@ -1,3 +1,4 @@
+import { clamp } from '../core/util.js';
 // @ts-check
 // linkRouter.js — where an orthogonal connector goes between two node boxes.
 // Boxes in, a polyline out; nothing here knows about marks, scales or rows.
@@ -223,11 +224,6 @@ const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
  * @property {LinkBox[]} [obstacles] every node box in the chart (the two ends included)
  * @property {RoutingGrid} [grid] the shared grid; without one, no obstacle repair
  */
-
-/** @param {number} v @param {number} lo @param {number} hi */
-function clamp(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-}
 
 /**
  * Drop coincident points, then interior vertices that don't turn, so corner

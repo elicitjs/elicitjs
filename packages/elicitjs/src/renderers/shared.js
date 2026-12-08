@@ -3,6 +3,7 @@
 // Curves and path generators live in core/curves.js; re-exported for one import.
 export { CURVES, resolveCurve, lineGenerator, areaGenerator, definedPoint } from '../core/curves.js';
 import { warn, warningsEnabled } from '../core/dev.js';
+import { requestFrame } from '../core/util.js';
 
 // Style channels every mark may set, with their SVG attribute. The canvas
 // renderer maps `field` to a 2D-context property. A new style channel is one row here.
@@ -209,14 +210,11 @@ export function frameThrottle(fn) {
     /** @type {any[] | null} */
     let pending = null;
     let scheduled = false;
-    const raf = typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame
-        : (/** @type {() => void} */ cb) => setTimeout(cb, 16);
     const throttled = /** @type {any} */ ((/** @type {any[]} */ ...args) => {
         pending = args;
         if (scheduled) return;
         scheduled = true;
-        raf(() => {
+        requestFrame(() => {
             scheduled = false;
             const a = pending;
             pending = null;
