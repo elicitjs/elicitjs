@@ -74,7 +74,7 @@ export const api: ApiEntry[] = [
       {
         name: "fill / stroke / strokeWidth",
         type: "style",
-        default: "'#e2e8f0' / '#94a3b8' / 0.75",
+        default: "'#e2e8f0' / theme.muted / 0.75",
         desc: "Chrome styling (also via channels).",
       },
     ],

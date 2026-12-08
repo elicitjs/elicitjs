@@ -178,7 +178,7 @@ Box mode returns the box first, then the parts, all as plain marks. The box carr
 
 Two limits apply to a part placed in the box:
 
-- A `{ fn }` channel is called once per row, as `(d, 0, [d])`, so it sees only its own row. Read the field instead. Its result is in pixels; add `frame: true` to return local units.
+- A `{ fn }` channel is called as `(d, i, data)`, with the row's index and the whole table, as on any mark. Its result is in pixels; add `frame: true` to return local units.
 - A line-family mark inside a box is built one row at a time, so it cannot join rows into a series, and it logs a warning. To connect rows, position it on the global scales, or move it out of the composite.
 
 A part with no `frame:` channel keeps the global scales, so one part of a glyph can still span to a data value.

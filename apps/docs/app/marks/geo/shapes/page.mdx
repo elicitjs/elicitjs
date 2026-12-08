@@ -105,7 +105,7 @@ Give `geoPolygon` `lon`/`lat` channels and it draws a closed region across the r
 
 <Section id="rects" title="Geographic rectangles">
 
-`geoRect` boxes are aligned to lon/lat, so they can look slightly curved under Mercator. Drag an edge or corner to reshape a box, drag its body to move it, or click empty space to add another. The zone you press in holds for the whole drag. The cursor shows the zone before you press.
+`geoRect` boxes are aligned to lon/lat: their edges follow meridians and parallels, so a box is a true rectangle under Mercator and curves under other projections. `west` lies west of `east`; write a box that crosses the antimeridian with `east` past 180 (`west: 170, east: 190`). Drag an edge or corner to reshape a box, drag its body to move it, or click empty space to add another. The zone you press in holds for the whole drag. The cursor shows the zone before you press.
 
 <Example
   code={studyAreasOverTheCity}

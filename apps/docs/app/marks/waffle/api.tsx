@@ -86,7 +86,7 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
       {
         name: "emptyFill",
         type: "string",
-        default: "'#eee'",
+        default: "theme.widget.track",
         desc: "Colour of the unfilled cells when shown (filled cells use the standard style surface).",
       },
       {
