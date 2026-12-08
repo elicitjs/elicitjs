@@ -107,6 +107,39 @@ export function acceptGesture(options, type, accepted, why = '') {
     return rest;
 }
 
+/**
+ * Warn `invalid-value` for an option given a value it does not take. The factory
+ * keeps whatever it did with the value; `then` says what that is.
+ * @param {string} call the factory as written: `edit.slide`
+ * @param {string} key the option
+ * @param {any} value what was given
+ * @param {string} takes what the option takes: `"x" or "y"`, `a positive number`
+ * @param {string} then what is done instead: `Using "x".`
+ * @returns {void}
+ */
+export function warnInvalid(call, key, value, takes, then) {
+    warn(
+        'invalid-value', `${call}:${key}:${String(value)}`,
+        `${call}({ ${key} }) is ${takes}, got ${shown(value)}. ${then}`, { at: key }
+    );
+}
+
+/**
+ * Whether `value` is one of `allowed`; undefined is, since the default applies.
+ * Anything else warns (`warnInvalid`).
+ * @param {string} call @param {string} key @param {any} value
+ * @param {any[]} allowed @param {string} then
+ * @returns {boolean}
+ */
+export function checkOneOf(call, key, value, allowed, then) {
+    if (value === undefined || allowed.includes(value)) return true;
+    warnInvalid(call, key, value, listOf(allowed), then);
+    return false;
+}
+
+/** A value as the message shows it. @param {any} v @returns {string} */
+const shown = (v) => (typeof v === 'function' ? 'a function' : JSON.stringify(v) ?? String(v));
+
 /** @param {string[]} names @returns {string} */
 const listOf = (names) => names.length === 1
     ? `"${names[0]}" only`

@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
     options: [
       { name: "items", type: "MenuEntry[] | (target) => MenuEntry[]", default: "from the named edits", desc: <>The entries, or a function of what was right-clicked: <code className="inline">{'{ view, point }'}</code>, where <code className="inline">view</code> is <code className="inline">null</code> over empty space.</> },
       { name: "entry.edit", type: "string", default: "—", desc: "The name of a declared edit. Fires on the row under the pointer, or at the pointer for an edit that adds a row." },
-      { name: "entry.channel", type: "string", default: "—", desc: <>A channel of the mark: one row per value, the current one checked. With <code className="inline">edit</code> naming an edit that adds a row, each value adds a row with that value.</> },
+      { name: "entry.channel", type: "string", default: "—", desc: <>A channel of the mark: one row per value, the current one checked. On a locked row the values are listed and cannot be picked. With <code className="inline">edit</code> naming an edit that adds a row, each value adds a row with that value.</> },
       { name: "entry.mark", type: "string", default: "the mark under the pointer", desc: <>The <code className="inline">id</code> of the mark the channel is on.</> },
       { name: "entry.values", type: "any[]", default: "the scale's domain", desc: "The choices, for a channel whose scale lists none." },
       { name: "entry.label", type: "string | false", default: "by kind", desc: <>The row&rsquo;s text, or the heading over a channel&rsquo;s values. <code className="inline">false</code> drops the heading.</> },

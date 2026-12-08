@@ -7,6 +7,7 @@
 
 import { makeLayout, layoutOptions, defineLayout, scopeOption, rowTest, pixels } from './define.js';
 import { KEEPS } from '../core/arrange.js';
+import { DEFAULT_PADDING } from '../core/fit.js';
 import { DIRECTIONS, PLACES } from '../core/graph/index.js';
 import { warn } from '../core/dev.js';
 
@@ -35,6 +36,7 @@ function contain(options = {}) {
         );
         resolvedFit = false;
     }
+    checkPadding(type, padding);
     return makeLayout({
         type,
         pass: 'contain',
@@ -43,6 +45,42 @@ function contain(options = {}) {
         table,
         options: { where: rowTest(type, where), padding, fit: resolvedFit },
     });
+}
+
+const SIDES = ['top', 'right', 'bottom', 'left'];
+
+/**
+ * Warn on a `padding` that `paddingOf` (core/fit.js) cannot read as given. The
+ * value passes on unchanged, so the fallback stays: a negative side is 0, any
+ * other bad side is the default.
+ * @param {string} type @param {any} padding
+ */
+function checkPadding(type, padding) {
+    if (padding === undefined) return;
+    /** @param {any} v @param {string | null} side */
+    const check = (v, side) => {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return;
+        const using = typeof v === 'number' && v < 0 ? 0 : DEFAULT_PADDING;
+        const given = side ? `{ ${side}: ${JSON.stringify(v)} }` : JSON.stringify(v);
+        warn(
+            'invalid-value', `layout:${type}:padding:${side || ''}:${JSON.stringify(v)}`,
+            `layout.${type}({ padding: ${given} }) takes a number of px, 0 or more, or ` +
+            `{ top, right, bottom, left } of those. Using ${using}${side ? ` for ${side}` : ''}.`, { at: 'padding' }
+        );
+    };
+    if (padding && typeof padding === 'object' && !Array.isArray(padding)) {
+        const stray = Object.keys(padding).filter((k) => !SIDES.includes(k));
+        if (stray.length) {
+            warn(
+                'unknown-option', `layout:${type}:padding:${stray.join(',')}`,
+                `layout.${type}({ padding }) names ${stray.map((k) => `"${k}"`).join(', ')}; its sides are ` +
+                `top, right, bottom and left. A side not given is ${DEFAULT_PADDING}.`, { at: 'padding' }
+            );
+        }
+        for (const side of SIDES) if (padding[side] !== undefined) check(padding[side], side);
+        return;
+    }
+    check(padding, null);
 }
 
 /** Layouts that need a hierarchy: they work on its nodes. */
@@ -135,12 +173,27 @@ function force(options = {}) {
         needs: 'links',
         table,
         options: {
-            length: pixels(type, 'length', length, 100) || 100,
+            length: linkLength(type, length),
             gap: pixels(type, 'gap', gap, 8),
             place: oneOf(type, 'place', place, PLACES),
             where: rowTest(type, where),
         },
     });
+}
+
+/**
+ * The force layout's `length`: px, more than 0 (a link of length 0 has no
+ * direction to spread along), else 100.
+ * @param {string} type @param {any} length
+ * @returns {number}
+ */
+function linkLength(type, length) {
+    if (length === undefined || (typeof length === 'number' && Number.isFinite(length) && length > 0)) return length ?? 100;
+    warn(
+        'invalid-value', `layout:${type}:length:${JSON.stringify(length)}`,
+        `layout.${type}({ length: ${JSON.stringify(length)} }) takes a number of px, more than 0. Using 100.`, { at: 'length' }
+    );
+    return 100;
 }
 
 /** Layouts that need a network: they place its nodes by its links. */
@@ -224,7 +277,18 @@ export function column(options = {}) {
  */
 export function grid(options = {}) {
     const checked = layoutOptions('grid', options);
-    return slotted('grid', checked, { columns: checked.columns });
+    const columns = checked.columns;
+    // A whole number, 1 or more; unset (or null) fits as many as the width takes.
+    if (columns != null && !(Number.isInteger(columns) && columns >= 1)) {
+        // What core/arrange.js makes of it: whole columns, or as many as fit.
+        const n = columns > 0 ? Math.floor(columns) : 0;
+        warn(
+            'invalid-value', `layout:grid:columns:${JSON.stringify(columns)}`,
+            `layout.grid({ columns: ${JSON.stringify(columns)} }) takes a whole number, 1 or more. ` +
+            (n ? `Using ${n}.` : 'Fitting as many columns as the width takes.'), { at: 'columns' }
+        );
+    }
+    return slotted('grid', checked, { columns });
 }
 
 /**

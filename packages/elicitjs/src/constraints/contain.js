@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
 import { nestingOf, treeOf } from '../core/hierarchy.js';
+import { warnInvalid } from './shared.js';
 
 // contain: pure-data invariant over a hierarchy's `nesting` table.
 //
@@ -20,6 +21,13 @@ import { nestingOf, treeOf } from '../core/hierarchy.js';
  */
 export function contain(options = {}) {
     const { parent, child, maxDepth, maxChildren, table = 'tree' } = constraintOptions('contain', options);
+    // Each is read only in its own shape; any other value is skipped.
+    for (const [key, value] of /** @type {[string, any][]} */ ([['maxDepth', maxDepth], ['maxChildren', maxChildren]])) {
+        if (value != null && typeof value !== 'number') warnInvalid('contain', key, value, 'a number', 'Ignoring it.');
+    }
+    for (const [key, value] of /** @type {[string, any][]} */ ([['parent', parent], ['child', child]])) {
+        if (value != null && typeof value !== 'function') warnInvalid('contain', key, value, 'a function (row, i, rows) => boolean', 'Ignoring it.');
+    }
 
     /**
      * Every way these nesting rows break the rule: the nesting row and a key

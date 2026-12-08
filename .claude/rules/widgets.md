@@ -19,3 +19,4 @@ paths:
 - A card is one `composite` (`card` in `parts.js`): the body `rect` first with the only edit, the other parts inert, the glyph given no channels or edits of its own. Parts are placed by constant `x` from the card's edge.
 - A widget resolves its theme once and pins the resolved `widget` tokens on `spec.theme`, so its marks (painted when it was built) and its guides (painted each frame) cannot disagree.
 - A guide a widget uses only for itself (`rankSlots`, `barTracks`) stays out of `guides.*`: a namespace member is a permanent JSON keyword.
+- An option of a fixed shape (`domain`, a list, a count, one of a set) has an entry in `SHAPES` in `widgets/shared.js`. `defineWidget` checks it: a value the widget cannot use warns `invalid-value` and is dropped, so the widget's default applies.

@@ -47,3 +47,5 @@ paths:
 
 - New option = `UI_OPTIONS` in `src/vocabulary.js`, the options interface in `types.d.ts`, the part body, and `warnUnknownUiOptions(name, …)`. `check:exports` and `test/allow-lists.test.js` hold them together.
 - New part = a member of `ui` in `src/ui/index.js` and `src/index.d.ts`, a section on `/ui` in the docs, and a check in `browser/ui.spec.mjs`: jsdom does no layout, so only a real browser proves a placement.
+- The keys of an object inside a part's options (a `SceneQuery`, `motion`, an item, a menu entry, a `ctx` helper's argument) are listed in `UI_NESTED` in `ui/guard.js` and checked with `warnUnknownNested`. A new key goes in that list. The author's own data (an entry's `values`) is never checked.
+- A part never offers a write to a locked row: `handles` skips it, and `contextMenu` lists its values disabled. `ds.set` on a locked row warns `write-refused`.

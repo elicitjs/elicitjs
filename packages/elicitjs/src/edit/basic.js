@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
@@ -66,6 +66,7 @@ const COMMIT = 'it writes the value a commit carries';
 export function move(options = {}) {
     const relative = options.mode === 'relative';
     const type = /** @type {any} */ (options).type || 'move';
+    if (options.mode !== null) checkOneOf(`edit.${type}`, 'mode', options.mode, ['absolute', 'relative'], 'Using "absolute".');
     // Unstated, `mode` stays unset on the descriptor: absolute, except on a
     // track's `length`, where the `move` driver walks the grab along the route.
     const { mode, ...rest } = relative
@@ -212,6 +213,8 @@ export function brushRect(options = {}) {
     // defaults land on the descriptor, where the driver reads them.
     const { resize = 'both', move = true, ...rest } = acceptPick(options, /** @type {any} */ (options).type || 'brushRect', ['brushRect'],
         'the brushRect driver holds the zone it reads', true);
+    // The driver reads a falsy resize as "both" and any other unknown one as "none".
+    checkOneOf(`edit.${/** @type {any} */ (options).type || 'brushRect'}`, 'resize', resize, ['both', 'x', 'y', 'none'], `Using "${resize ? 'none' : 'both'}".`);
     return makeEdit({
         type: 'brushRect',
         inverts: true,
@@ -334,6 +337,13 @@ export function slide(options = {}) {
     const { axis = 'x', increase, extent, mode = 'relative', ...rest } = options.mode === 'absolute'
         ? acceptPick(options, 'slide', PICKS.paint, WRITES_ROW)
         : acceptPick(options, 'slide', ['direct', 'slide'], 'a relative slide needs the slide driver\'s anchor; use mode: "absolute" for another pick', true);
+    checkOneOf('edit.slide', 'mode', options.mode, ['relative', 'absolute'], 'Using "absolute".');
+    // The driver anchors a relative slide under "x" or "y"; the edit looks under its own axis.
+    checkOneOf('edit.slide', 'axis', axis, ['x', 'y'], mode === 'relative' ? 'The drag writes nothing.' : 'Using "y".');
+    checkOneOf('edit.slide', 'increase', increase ?? undefined, ['left', 'right', 'up', 'down'], `Using "${axis === 'x' ? 'right' : 'down'}".`);
+    if (extent !== undefined && !(typeof extent === 'number' && extent > 0)) {
+        warnInvalid('edit.slide', 'extent', extent, 'a positive number of pixels', 'Using the default: the glyph\'s radius in a composite, else 120.');
+    }
     const { towardSmaller } = slideAxis(axis, increase);
     // An absolute slide's track for one mark: the pixels where the value is the
     // domain's start and its end, oriented so `increase` grows the value.
@@ -444,6 +454,7 @@ export function resize(options = {}) {
 export function rotate(options = {}) {
     const { relativeTo, pivot = 'plot', fold = true, ...rest } = acceptPick(options, 'rotate', [...PICKS.paint, 'plane'],
         'it writes the row the gesture names, or every row on the plane');
+    checkOneOf('edit.rotate', 'pivot', pivot, ['plot', 'mark'], 'Using "plot".');
     const pointerAngle = (/** @type {import('../types').EditContext} */ ctx) => {
         let cx = (ctx.width || 0) / 2;
         let cy = (ctx.height || 0) / 2;

@@ -8,7 +8,7 @@
 //   Elicit(likert({ question, options, theme: 'survey' }))
 
 import { resolveTheme } from '../core/theme.js';
-import { warnUnknownKeys } from '../core/dev.js';
+import { warn, warnUnknownKeys } from '../core/dev.js';
 import { WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { designOf } from './designs.js';
 
@@ -35,6 +35,130 @@ export function warnUnknownWidgetOptions(widget, opts) {
     });
 }
 
+// ── option values ────────────────────────────────────────────────────────────
+// An option of a fixed shape or a fixed set of values. A bad value warns and is
+// dropped, so the widget's own default is used, or replaced by `use`.
+
+/** @typedef {{ ok: (v: any) => boolean, takes: string }} Shape */
+/** @typedef {Shape & { using: string, use?: any }} Check */
+
+/** @param {any} v @returns {boolean} */
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+/** @type {Shape} */
+const RANGE = { ok: (v) => Array.isArray(v) && v.length === 2 && finite(v[0]) && finite(v[1]) && v[0] < v[1], takes: '[lo, hi], two numbers with lo below hi' };
+/** @type {Shape} */
+const LIST = { ok: Array.isArray, takes: 'an array' };
+/** @type {Shape} */
+const OBJECT = { ok: (v) => !!v && typeof v === 'object' && !Array.isArray(v), takes: 'an object' };
+/** @type {Shape} */
+const NUMBER = { ok: finite, takes: 'a number' };
+/** @type {Shape} */
+const POSITIVE = { ok: (v) => finite(v) && v > 0, takes: 'a number above 0' };
+/** @type {Shape} */
+const WHOLE = { ok: (v) => Number.isInteger(v) && v > 0, takes: 'a whole number above 0' };
+/** @param {...string} values @returns {Shape} */
+const oneOf = (...values) => ({ ok: (v) => values.includes(v), takes: values.map((v) => `"${v}"`).join(', ').replace(/, ([^,]*)$/, ' or $1') });
+
+/** @param {Shape} shape @param {string} using @param {any} [use] @returns {Check} */
+const check = (shape, using, use) => (use === undefined ? { ...shape, using } : { ...shape, using, use });
+
+/** Each widget's options of a fixed shape. `using` names the default the widget then takes. @type {Record<string, Record<string, Check>>} */
+const SHAPES = {
+    likert: { options: check(LIST, '[]') },
+    multipleChoice: {
+        options: check(LIST, '[]'),
+        maxChoices: check({ ok: (v) => v === Infinity || WHOLE.ok(v), takes: WHOLE.takes }, 'no limit'),
+        value: check(LIST, '[]'),
+    },
+    slider: { domain: check(RANGE, '[0, 100]'), step: check(POSITIVE, 'no step') },
+    matrix: { questions: check(LIST, '[]'), options: check(LIST, '[]'), value: check(LIST, '[]') },
+    lineCone: {
+        value: check(OBJECT, '{}'),
+        samples: check(WHOLE, '60'),
+        seed: check(NUMBER, '7'),
+        // An unknown `render` has always drawn the region.
+        render: check(oneOf('samples', 'region', 'gradient'), '"region"', 'region'),
+    },
+    ranking: { options: check(LIST, '["A", "B", "C", "D"]') },
+    allocation: { options: check(LIST, '["A", "B", "C", "D"]'), total: check(POSITIVE, '100'), value: check(LIST, 'an equal share each') },
+    probabilityTokens: { bins: check(LIST, '["Low", "Med", "High"]'), maxTokens: check(WHOLE, '20') },
+    interval: { domain: check(RANGE, '[0, 100]'), value: check(OBJECT, '{}') },
+    histogram: { bins: check(LIST, '["0-1", "1-2", "2-3", "3-4", "4+"]'), domain: check(RANGE, '[0, 40]'), value: check(LIST, 'the domain\'s low end in each bin') },
+    region: { value: check(OBJECT, '{}') },
+    thermometer: { domain: check(RANGE, '[0, 100]'), step: check(POSITIVE, 'no step') },
+    labeledValue: { input: check(oneOf('number', 'text'), '"number"'), domain: check(RANGE, '[0, 100]') },
+};
+
+/** @param {any} v @returns {string} */
+const show = (v) => (typeof v === 'function' ? 'a function'
+    : JSON.stringify(v, (_, x) => (typeof x === 'number' && !Number.isFinite(x) ? String(x) : x)) ?? String(v));
+
+/**
+ * Warn about an option value a widget cannot use, and drop it (or replace it), so
+ * the widget builds as it would without it. Returns `opts` itself when every value
+ * is fine.
+ * @template O
+ * @param {string} widget
+ * @param {O} opts
+ * @returns {O}
+ */
+function checkWidgetValues(widget, opts) {
+    const shapes = SHAPES[widget];
+    const given = /** @type {any} */ (opts);
+    if (!given || typeof given !== 'object') return opts;
+    /** @type {any} */
+    let out = given;
+    const fix = (/** @type {string} */ key, /** @type {any} */ use) => {
+        if (out === given) out = { ...given };
+        if (use === undefined) delete out[key]; else out[key] = use;
+    };
+    if (shapes) {
+        for (const key of Object.keys(shapes)) {
+            const v = given[key];
+            if (v === undefined) continue;
+            const c = shapes[key];
+            if (c.ok(v)) continue;
+            warn('invalid-value', `widgetvalue:${widget}:${key}:${show(v)}`,
+                `widgets.${widget}({ ${key} }) is ${c.takes}, got ${show(v)}. Using ${c.using}.`, { at: key });
+            fix(key, c.use);
+        }
+    }
+    if (widget === 'region' && given.domain !== undefined) {
+        const domain = regionDomain(given.domain);
+        if (domain !== given.domain) fix('domain', domain);
+    }
+    return out;
+}
+
+/**
+ * `region`'s domain, `{ x, y }`, each a range. A bad part is left out, so it
+ * takes the default [0, 10].
+ * @param {any} domain
+ * @returns {any} the domain itself when it is fine
+ */
+function regionDomain(domain) {
+    if (!OBJECT.ok(domain)) {
+        warn('invalid-value', `widgetvalue:region:domain:${show(domain)}`,
+            `widgets.region({ domain }) is { x, y }, each ${RANGE.takes}, got ${show(domain)}. Using { x: [0, 10], y: [0, 10] }.`, { at: 'domain' });
+        return undefined;
+    }
+    let out = domain;
+    for (const axis of ['x', 'y']) {
+        const v = domain[axis];
+        if (v === undefined || RANGE.ok(v)) continue;
+        warn('invalid-value', `widgetvalue:region:domain.${axis}:${show(v)}`,
+            `widgets.region({ domain: { ${axis} } }) is ${RANGE.takes}, got ${show(v)}. Using [0, 10].`, { at: `domain.${axis}` });
+        if (out === domain) out = { ...domain };
+        delete out[axis];
+    }
+    for (const key of Object.keys(domain)) {
+        if (key === 'x' || key === 'y') continue;
+        warn('unknown-option', `widgetvalue:region:domain:key:${key}`,
+            `widgets.region({ domain: { ${key} } }): the domain has an "x" and a "y", so "${key}" is ignored.`, { at: `domain.${key}` });
+    }
+    return out;
+}
+
 /**
  * A widget's look: its tokens, the design they name, and the theme to put on the
  * spec. The spec's theme carries the resolved widget tokens, so a guide (which
@@ -54,7 +178,7 @@ export function widgetLook(theme) {
 }
 
 /**
- * A widget: it warns about options it does not read, resolves `opts.theme` once
+ * A widget: it warns about options it does not read and values it cannot use, resolves `opts.theme` once
  * with `widgetLook`, and hands both to `build`, which returns the spec.
  * @template O
  * @param {string} name the keyword, as in `WIDGET_OPTIONS`
@@ -64,7 +188,8 @@ export function widgetLook(theme) {
 export function defineWidget(name, build) {
     return (opts = /** @type {O} */ ({})) => {
         warnUnknownWidgetOptions(name, opts);
-        return build(opts, widgetLook(/** @type {any} */ (opts).theme));
+        const checked = checkWidgetValues(name, opts);
+        return build(checked, widgetLook(/** @type {any} */ (checked).theme));
     };
 }
 

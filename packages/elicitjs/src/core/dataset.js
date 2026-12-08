@@ -363,7 +363,13 @@ export function createDataset(spec, makeChart) {
         const stored = fit.value;
         if (sameCell(rows[i][field], stored)) return false;
         const locked = isLockedIn(table);
-        if (locked && locked(rows[i], i)) return false;
+        if (locked && locked(rows[i], i)) {
+            warn(
+                'write-refused', `set:locked:${table}.${field}:${i}`,
+                `set("${field}", ${JSON.stringify(value)}, { index: ${index} }): row ${index} of "${table}" is locked, so nothing is written.`
+            );
+            return false;
+        }
         const proposed = rows.map((d, j) => (j === i ? { ...d, [field]: stored } : d));
         const checked = checkRows(table, proposed, { activeIndex: i, field });
         if (!checked) return false;

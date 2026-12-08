@@ -3,7 +3,7 @@ import { warn } from '../../core/dev.js';
 import { UI_OPTIONS } from '../../vocabulary.js';
 import { rootOf, valueOf } from '../bind.js';
 import { anchorPoint, nearestView, turnOffset } from '../place.js';
-import { warnUnknownUiOptions } from '../guard.js';
+import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from '../guard.js';
 import { keyboardFocus } from '../dom.js';
 
 // The smallest a grip may make a box, in chart pixels.
@@ -28,6 +28,7 @@ const SNAP = 15;
 export function handles(options = {}) {
     warnUnknownUiOptions('handles', options, UI_OPTIONS.handles);
     const { on = {}, resize = true, rotate = false, move = false } = options;
+    warnUnknownNested('ui.handles on', 'SceneQuery', on, UI_NESTED.query);
     // `on` is a SceneQuery: it picks the mark and the rows that get grips. A row
     // is picked when any piece of it matches; the grips sit on its body.
     const narrowed = Object.keys(on || {}).some((k) => k !== 'mark');

@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { groupRows } from './shared.js';
+import { groupRows, checkStrategy, warnInvalid } from './shared.js';
 import { warn } from '../core/dev.js';
 
 // unique: at most `max` rows share a key. `field` is one column or a list for a
@@ -16,6 +16,12 @@ import { warn } from '../core/dev.js';
  */
 export function unique(options = {}) {
     const { field, max = 1, strategy = 'reject', table } = constraintOptions('unique', options);
+    // Only "reject" refuses; anything else replaces.
+    checkStrategy('unique', strategy, ['reject', 'replace'], 'replace');
+    if (typeof max !== 'number' || Number.isNaN(max)) {
+        warnInvalid('unique', 'max', max, 'a number of rows',
+            Number.isNaN(Number(max)) ? 'The rule accepts every edit unchanged.' : `It is read as ${Number(max)}.`);
+    }
 
     return defineConstraint(
         ({ data, oldData, activeIndex, fields, field: written }) => {

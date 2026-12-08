@@ -9,6 +9,7 @@ import { custom } from '../guides/custom.js';
 import { warnUnknownGuideOptions } from '../guides/shared.js';
 import { GUIDE_OPTIONS } from '../vocabulary.js';
 import { resolveFormat } from '../core/format.js';
+import { warn } from '../core/dev.js';
 import { bandwidthOf } from '../core/scales.js';
 import { lookOf } from './designs.js';
 
@@ -55,7 +56,12 @@ const edgesOf = (scale, cats, fallback) => {
  */
 export function options(options = {}) {
     warnUnknownGuideOptions('options', options, GUIDE_OPTIONS.options);
-    const { labelOffset = 30, size, control = 'radio' } = options;
+    const { labelOffset = 30, size, control: asked = 'radio' } = options;
+    const control = asked === 'radio' || asked === 'check' ? asked : 'radio';
+    if (control !== asked) {
+        warn('invalid-value', `guide:options:control:${JSON.stringify(asked)}`,
+            `guides.options({ control }) is "radio" or "check", got ${JSON.stringify(asked)}. Using "radio".`, { at: 'control' });
+    }
     return typed('options', custom((/** @type {any} */ ctx) => {
         const { scales, width, height } = ctx;
         const look = lookOf(ctx);

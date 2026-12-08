@@ -28,8 +28,9 @@ import {
 import { createViewProjection } from "./projection.js";
 
 // Scales re-resolve every render; `warn` dedups once per key.
-import { warn as warnOnce } from "./dev.js";
+import { warn as warnOnce, joinPath } from "./dev.js";
 import { refDomain, fieldsOf, isRefType, valueDomain, hullOf } from "./schema.js";
+import { markLabel } from "./guards.js";
 
 /**
  * An open discrete domain is a starting set: the declared list, then every other
@@ -95,6 +96,50 @@ function normalizeScaleOption(opt) {
   if (typeof opt === "string")
     return { type: /** @type {import('../types').ScaleType} */ (opt) };
   return opt;
+}
+
+/**
+ * Two option values that say the same: equal, or arrays / plain objects of equal values.
+ * @param {any} a @param {any} b
+ * @returns {boolean}
+ */
+function sameOption(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => sameOption(a[k], b[k]));
+}
+
+/**
+ * When a second mark states a scale on a bucket the first already set, does any
+ * of it go unused? The first is used, with `spec.scales` over it; a key the
+ * second states that neither says the same of is lost.
+ * @param {any} first @param {any} second @param {any} chart the `spec.scales` entry
+ * @returns {boolean}
+ */
+function losesScale(first, second, chart) {
+  const f = normalizeScaleOption(first);
+  const s = normalizeScaleOption(second);
+  const c = normalizeScaleOption(chart);
+  // A d3 scale is used whole: two are the same only by identity.
+  if (f.instance || s.instance) return !c.instance && f.instance !== s.instance;
+  return Object.keys(s).some((k) => k !== "domain" && !(k in c) && !sameOption(f[k], s[k]));
+}
+
+/**
+ * Where a mark's channel option sits in the spec, for a warning's path.
+ * @param {any} feature @param {string} ch @param {string} key
+ * @returns {string | undefined}
+ */
+function channelPath(feature, ch, key) {
+  return feature.specPath ? joinPath(feature.specPath, 'channels', ch, key) : undefined;
+}
+
+/** A `scale` option as a dev message shows it. @param {any} opt @returns {string} */
+function showScale(opt) {
+  if (typeof opt === "function") return "a d3 scale";
+  return JSON.stringify(opt);
 }
 
 /**
@@ -198,7 +243,7 @@ export function resolveScales(features, tables, spec, dims) {
 
   // Per bucket: fields (first-seen order), their FieldSchemas (same order), any
   // explicit type or scale option, the marks' hints, and all values (for inference).
-  /** @type {Record<string, { fields: string[], fieldRefs: { table: string, field: string }[], schemas: any[], undeclared: string[], measure?: any, scaleOpt?: any, discretePref?: any, countAxis?: any, radiusRange?: any, values: any[] }>} */
+  /** @type {Record<string, { fields: string[], fieldRefs: { table: string, field: string }[], schemas: any[], undeclared: string[], measure?: any, measureFrom?: any, scaleOpt?: any, scaleFrom?: any, discretePref?: any, countAxis?: any, radiusRange?: any, values: any[] }>} */
   const acc = {};
 
   /** @param {string} ch */
@@ -279,9 +324,37 @@ export function resolveScales(features, tables, spec, dims) {
         );
       }
 
-      const a = ensure(bucketOf(ch, chSpec));
-      if (a.measure == null && chSpec.type != null) a.measure = chSpec.type;
-      if (a.scaleOpt == null && chSpec.scale != null) a.scaleOpt = chSpec.scale;
+      const bucket = bucketOf(ch, chSpec);
+      const a = ensure(bucket);
+      if (chSpec.type != null) {
+        if (a.measure == null) { a.measure = chSpec.type; a.measureFrom = feature; }
+        else if (a.measure !== chSpec.type) {
+          const channel = bucketChannel[bucket];
+          warnOnce(
+            'scale-mismatch', `measure:channel:${channel}:${a.measure}:${chSpec.type}`,
+            `marks ${markLabel(a.measureFrom)} and ${markLabel(feature)} share channel "${channel}" but state ` +
+              `different types (${a.measure}, ${chSpec.type}). Using the first: ${a.measure}.`,
+            { hint: `State the type on one mark, or the same on both; or declare it once in the schema.`, path: channelPath(feature, ch, 'type') },
+          );
+        }
+      }
+      if (chSpec.scale != null) {
+        if (a.scaleOpt == null) { a.scaleOpt = chSpec.scale; a.scaleFrom = feature; }
+        // Only a second, different scale costs more than one comparison.
+        else if (a.scaleOpt !== chSpec.scale) {
+          const channel = bucketChannel[bucket];
+          const lost = losesScale(a.scaleOpt, chSpec.scale, chartScales[channel]);
+          if (lost) {
+            warnOnce(
+              'scale-mismatch', `scale:conflict:${channel}:${showScale(a.scaleOpt)}:${showScale(chSpec.scale)}`,
+              `marks ${markLabel(a.scaleFrom)} and ${markLabel(feature)} share channel "${channel}" but state ` +
+                `different scales (${showScale(a.scaleOpt)}, ${showScale(chSpec.scale)}). ` +
+                `Using the first: ${showScale(a.scaleOpt)}.`,
+              { hint: `State the scale on one mark, or the same on both; or set it once in spec.scales.${channel}.`, path: channelPath(feature, ch, 'scale') },
+            );
+          }
+        }
+      }
       if (a.discretePref !== "band") a.discretePref = pref;
       // Which way a count axis runs: a per-mark hint, accumulated like `discretePref`.
       if (a.countAxis == null && feature.countAxis) a.countAxis = feature.countAxis;

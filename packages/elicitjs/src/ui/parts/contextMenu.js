@@ -2,7 +2,7 @@
 import { warn } from '../../core/dev.js';
 import { UI_OPTIONS } from '../../vocabulary.js';
 import { findEdit, rootOf, rowsIn, valueOf } from '../bind.js';
-import { warnUnknownUiOptions } from '../guard.js';
+import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from '../guard.js';
 
 // What an edit-backed item says when the author gives no label.
 /** @param {import('../../types').EditInfo} e */
@@ -22,6 +22,18 @@ const matchesQuery = (view, q) => (q.mark == null || view.mark === q.mark || roo
     && (q.index == null || view.index === q.index)
     && (q.channel == null || view.channel === q.channel)
     && (q.side == null || view.side === q.side);
+
+/**
+ * Warn about a key a menu entry, or its `on` query, does not have.
+ * @param {any} entries
+ */
+function checkEntries(entries) {
+    if (!Array.isArray(entries)) return;
+    for (const entry of entries) {
+        warnUnknownNested('ui.contextMenu item', 'Menu entry', entry, UI_NESTED.menuEntry);
+        if (entry && entry.on != null && entry.on !== 'plane') warnUnknownNested('ui.contextMenu item on', 'SceneQuery', entry.on, UI_NESTED.query);
+    }
+}
 
 /**
  * Turn the author's entries into menu rows for one right-click.
@@ -74,12 +86,15 @@ function resolveEntries(ctx, entries, target) {
             }
             const index = view && view.index != null ? view.index : -1;
             const current = creates ? undefined : value.read(index);
+            // A locked row takes no write: its values are listed, and cannot be picked.
+            const frozen = !creates && !!(view && view.locked);
             if (entry.label !== false) out.push({ heading: typeof entry.label === 'string' ? entry.label : (creates ? 'Add' : value.field) });
             for (const v of values) {
                 out.push({
                     label: String(v),
                     ...(value.swatch(v) ? { swatch: /** @type {string} */ (value.swatch(v)) } : {}),
                     ...(creates ? {} : { checked: Object.is(current, v) }),
+                    ...(frozen ? { disabled: true } : {}),
                     onSelect: () => {
                         if (!creates || !info || info.name == null) { value.write(index, v); return; }
                         // The new row and its value are one undo step.
@@ -173,6 +188,7 @@ function autoEntries(chart) {
  */
 export function contextMenu(options = {}) {
     warnUnknownUiOptions('contextMenu', options, UI_OPTIONS.contextMenu);
+    checkEntries(options.items);
     return {
         type: 'contextMenu',
         mount(ctx) {
@@ -182,8 +198,10 @@ export function contextMenu(options = {}) {
                 const view = chart.hit(e.point, { reach: 4 });
                 /** @type {import('../../types').MenuTarget} */
                 const target = { view, point: e.point };
-                const entries = typeof options.items === 'function' ? options.items(target)
-                    : options.items || autoEntries(chart);
+                const given = options.items;
+                const entries = typeof given === 'function' ? given(target) : given || autoEntries(chart);
+                // A function's entries are seen only now.
+                if (typeof given === 'function') checkEntries(entries);
                 const items = resolveEntries(ctx, entries, target);
                 if (!items.length) return;
                 // Ours: the browser's menu stays shut.

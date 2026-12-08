@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { repairCells } from './shared.js';
+import { repairCells, warnInvalid } from './shared.js';
 
 // snap: rounds every changed cell of `field` to the nearest multiple of `step`
 // from `origin`. A Date stays a Date (the grid is in milliseconds).
@@ -24,6 +24,7 @@ function decimalsOf(x) {
  */
 export function snap(options = {}) {
     const { step = 1, origin = 0, field, table } = constraintOptions('snap', options);
+    if (!(step > 0)) warnInvalid('snap', 'step', step, 'a number above 0', 'The rule changes nothing.');
     const originMs = /** @type {any} */ (origin) instanceof Date ? /** @type {any} */ (origin).getTime() : origin;
     // A grid point has no more decimals than the step and origin do. Rounding to
     // that drops float noise: 3 * 0.1 is 0.30000000000000004.
