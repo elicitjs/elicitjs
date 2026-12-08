@@ -2122,6 +2122,7 @@ export interface FeatureNode {
   stroke?: string;
   strokeDasharray?: string;
   strokeLinecap?: "butt" | "round" | "square";
+  strokeLinejoin?: "miter" | "round" | "bevel";
   strokeWidth?: number;
   opacity?: number;
   pointerEvents?: string;

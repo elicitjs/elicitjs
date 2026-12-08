@@ -188,8 +188,8 @@ function createChart(dataset, spec) {
     // recomputed every render.
     const authorMargins = margins;
     chart.effectiveMargins = { ...authorMargins };
-    chart.innerWidth = chart.curW - chart.effectiveMargins.left - chart.effectiveMargins.right;
-    chart.innerHeight = chart.curH - chart.effectiveMargins.top - chart.effectiveMargins.bottom;
+    chart.innerWidth = Math.max(0, chart.curW - chart.effectiveMargins.left - chart.effectiveMargins.right);
+    chart.innerHeight = Math.max(0, chart.curH - chart.effectiveMargins.top - chart.effectiveMargins.bottom);
 
     // The primary table's field map, by identity, so in-place domain writes keep
     // schemaSpec consistent.

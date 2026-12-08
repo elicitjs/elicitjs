@@ -13,7 +13,8 @@ setWarnings(false);
 function chart(extra = {}) {
     const changes = [];
     const el = Elicit({
-        width: 300, height: 200, margins: { top: 10, right: 10, bottom: 10, left: 10 },
+        // A 280 x 180 plot, with margins that hold the tick labels.
+        width: 340, height: 230, margins: { top: 10, right: 10, bottom: 40, left: 50 },
         schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 10] } },
         data: [{ x: 50, y: 5 }],
         view: { edits: [edit.view.zoom({ channels: ['x'] })] },

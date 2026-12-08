@@ -1198,8 +1198,9 @@ export function schemaDefaults(schema: Record<string, import("../types.js").Fiel
  * Distance from pointer to a mark, per mark type:
  *   circle -> euclidean distance to the centre.
  *   ellipse -> distance to the centre.
- *   rect   -> distance to the bar's band interval along `bandAxis`, so any point
- *             in the column selects the bar.
+ *   rect   -> with a `bandAxis` (a bar), distance to its band interval along that
+ *             axis, so any point in the column selects the bar; else distance to
+ *             the box on both axes.
  *   line   -> point-to-segment distance.
  *   path   -> 0 inside a filled polygon, else distance to the polyline.
  * @param {any} mark
@@ -1492,9 +1493,9 @@ export function invertPoint(projection: ProjectionContext | null | undefined, po
     lat: number;
 } | null;
 /**
- * Geographic AABB → screen rectangle (axis-aligned in pixel space from the four
- * projected corners). Lon/lat boxes appear curved under Mercator; the node is
- * the AABB of the projected corners — good enough for handles and brush hit-tests.
+ * Geographic AABB → screen rectangle: the pixel bounding box of the four projected
+ * corners. Exact on a cylindrical projection, where a lon/lat box is a rectangle;
+ * elsewhere the box's edges can bow past it.
  * @param {ProjectionContext | null | undefined} projection
  * @param {number} west
  * @param {number} south

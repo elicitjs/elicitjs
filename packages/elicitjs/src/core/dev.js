@@ -35,7 +35,7 @@ export const WARNINGS = {
     'edit-never-fires': { means: 'An edit that can never write.', fix: 'Move it where it can act.' },
     'edit-conflict': { means: 'Two edits or marks compete.', fix: 'Keep one, or split with `when`.' },
     'write-refused': { means: 'A write was refused; nothing changed.', fix: 'Loosen the rule or domain.' },
-    'unknown-name': { means: 'No edit, event, theme or renderer has this name.', fix: 'Use a listed name.' },
+    'unknown-name': { means: 'No edit, event, theme, renderer or `expr` context has this name.', fix: 'Use a listed name.' },
     'bad-call': { means: 'A chart or `ui` call it cannot act on.', fix: 'Call it as shown.' },
     'renderer-unsupported': { means: 'The renderer cannot draw this.', fix: 'Switch renderer.' },
     'load-failed': { means: 'An image or WebGL did not load.', fix: 'Check the URL or CORS.' },
