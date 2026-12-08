@@ -23,13 +23,13 @@ merged too (`cdb6913`, branch `fix/drawing-bugs`). The full chain passes on that
 tests, 103 MCP tests, 859 browser checks, no warnings, in about 3 minutes. `main` is not pushed
 yet, so the CI `browser` job has not run on GitHub.
 
-**Step 3 (benchmark and per-frame costs), branch `perf/per-frame`, not merged.** P0 is written
+**Step 3 (benchmark and per-frame costs) is merged too** (`3fb70c6`, branch `perf/per-frame`). P0 is written
 (`npm run bench -w elicitjs`). It showed where a drag's time went, which was not where section 4
 guessed: the SVG renderer took about two thirds of every drag event, and P2, P5 and P8 together
 under 3%. Fixed: P1, P12 (SVG), P7 for declared projections and the basemap, and one cost the
 audit had missed (every attribute of every node written again each frame). A drag event now takes
 55 to 59% less script time on four of the five charts and 97% less on the map; the numbers are in
-section 4. The full chain passes on the branch: 1,885 unit tests, 859 browser checks, no warnings.
+section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser checks, no warnings.
 
 What is left, in the order of section 8: T5, T6, U3, U4, U5 (step 4); S1 to S16 and the dead code
 (step 6); D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3 (silent degradation) is untouched.
@@ -402,7 +402,7 @@ nothing.
 | P16 | Canvas paints invisible hit nodes (fat transparent strokes). Each image load triggers a full repaint. | `renderers/canvas/draw.js:124,23` | reported |
 | P17 | `inferDomainFromValues` uses `Math.min(...values)` and overflows the stack at 300k values. | `core/encoding.js:410` | run |
 
-### 4.1 Measured, and what was fixed (branch `perf/per-frame`)
+### 4.1 Measured, and what was fixed (merged, `3fb70c6`)
 
 `npm run bench -w elicitjs` mounts five charts in Chromium, drags across each (5 strokes of 100
 drag events) and reports the mean script time of one drag event: dispatch, constraints and a full
@@ -552,7 +552,7 @@ The day counts are my estimates.
    cheaper to verify. Target: a full local run in about 3 minutes, green on an untouched tree.
 2. **Done.** **Data-loss bugs (2 to 3 days): B1 to B13,** each with a unit test. S14 and S5 were
    not taken with them and stay in step 6.
-3. **Done on branch `perf/per-frame`, not merged.** **A benchmark, then the per-frame costs: P0,
+3. **Done.** **A benchmark, then the per-frame costs: P0,
    then P1, P12, P7 and two costs the benchmark found.** P2, P3, P5 and P8 were measured and left
    (section 4.1). Splitting `render.js` into its passes moves to step 6.
 4. **T7 done.** **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,
