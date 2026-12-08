@@ -33,6 +33,7 @@ const glyphs = {
     node: (field) => plot.node({ channels: at(field) }),
     sticker: (field) => plot.sticker({ channels: { ...at(field), text: { value: 'hi' } } }),
     composite: (field) => plot.composite({ channels: at(field), parts: [plot.point({ channels: { size: { value: 6 } } })] }),
+    face: (field) => plot.face({ channels: { ...at(field), size: { value: 20 } } }),
 };
 
 describe('two unnamed glyphs in one chart', () => {
@@ -52,6 +53,15 @@ describe('two unnamed glyphs in one chart', () => {
             expect(ids.size).toBeGreaterThan(1);
         });
     }
+
+    it('numbers them per chart: the first keeps the default name, on every mount', async () => {
+        for (let mount = 0; mount < 2; mount++) {
+            const el = chart([glyphs.sticker('x'), glyphs.sticker('x2')]);
+            await tick();
+            expect(el.hit({ x: 80, y: 50 }).mark).toMatch(/^sticker\//);
+            expect(el.hit({ x: 320, y: 50 }).mark).toMatch(/^sticker#2\//);
+        }
+    });
 
     it('a named glyph keeps its id', async () => {
         const el = chart([plot.node({ id: 'n', channels: at('x') })]);

@@ -27,9 +27,21 @@ const FRAME_KEYS = ['x', 'y', 'size'];
 // mode, else the first shaped part), never on every part.
 const GLYPH_KEYS = ['ports', 'fold'];
 
-// Counts composite calls so every glyph gets its own paint group, and an unnamed
-// glyph its own part ids.
+// Counts composite calls so every glyph gets its own paint group.
 let glyphSeq = 0;
+
+/**
+ * Mark a glyph's features as named by default, not by the author. The engine
+ * numbers the second such glyph in a chart (`sticker#2/body`), so two unnamed
+ * glyphs never share part ids.
+ * @param {any[]} features
+ * @param {string} name the default name their ids start with
+ * @returns {any[]}
+ */
+export function defaultNamed(features, name) {
+    for (const f of features) f.defaultName = name;
+    return features;
+}
 
 /**
  * Shallow-merge composite channels under part channels; part keys win. Unless
@@ -223,8 +235,7 @@ function frameTracks(channels, names, frame) {
  */
 export function composite(options = {}) {
     // This glyph's paint group, per call (not per id) so two id-less composites stay apart.
-    const seq = ++glyphSeq;
-    const glyph = `glyph#${seq}`;
+    const glyph = `glyph#${++glyphSeq}`;
     // Desugar top-level shorthands (fill, angle, size, …) into composite channels.
     const opts = normalizeMarkOptions(options, { mark: 'composite', allow: MARK_OPTIONS.composite });
     const {
@@ -246,9 +257,7 @@ export function composite(options = {}) {
         discreteScale = 'band'
     } = opts;
 
-    // Part ids are `name/part`, and the engine keys nodes, hover and picks by id,
-    // so an unnamed composite takes a name no other composite in the chart has.
-    const name = id || `composite#${seq}`;
+    const name = id || 'composite';
     const last = parts.length - 1;
 
     // Fold `frame:` sugar away first so `frameSpecOf` is the one reader of "is this local".
@@ -397,7 +406,7 @@ export function composite(options = {}) {
         };
     });
 
-    if (!boxed) return wrapped;
+    if (!boxed) return id ? wrapped : defaultNamed(wrapped, name);
 
     // The box: drawn first so it sits beneath every part. It carries the global
     // x/y/size and one transparent circle per row to grab the whole glyph.
@@ -463,5 +472,6 @@ export function composite(options = {}) {
         }),
     };
 
-    return [box, ...wrapped];
+    const all = [box, ...wrapped];
+    return id ? all : defaultNamed(all, name);
 }

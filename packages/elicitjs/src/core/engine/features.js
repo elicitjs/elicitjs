@@ -48,6 +48,22 @@ export function assembleFeatures(spec, theme) {
         ...viewFeature(spec.view),
     ].flat(Infinity);
 
+    // Unnamed glyphs of one kind share a default name. The second one in a chart
+    // becomes `sticker#2`, so the engine can tell their parts apart by id.
+    /** @type {Map<string, Map<string, number>>} */
+    const glyphsByName = new Map();
+    for (const feature of features) {
+        const name = feature.defaultName;
+        if (!name || !feature.glyph || typeof feature.id !== 'string') continue;
+        if (!glyphsByName.has(name)) glyphsByName.set(name, new Map());
+        const glyphs = /** @type {Map<string, number>} */ (glyphsByName.get(name));
+        if (!glyphs.has(feature.glyph)) glyphs.set(feature.glyph, glyphs.size + 1);
+        const n = /** @type {number} */ (glyphs.get(feature.glyph));
+        if (n > 1 && (feature.id === name || feature.id.startsWith(`${name}/`))) {
+            feature.id = `${name}#${n}${feature.id.slice(name.length)}`;
+        }
+    }
+
     features.forEach((feature, index) => {
         // `autoId` lets diagnostics tell an engine id from one the author chose.
         if (!feature.id) { feature.id = `feature-${index}`; feature.autoId = true; }

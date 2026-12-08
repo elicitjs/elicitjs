@@ -12,7 +12,7 @@
 
 import { normalizeMarkOptions, markCommon } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
-import { composite } from './composite.js';
+import { composite, defaultNamed } from './composite.js';
 import { point } from './point.js';
 import { text } from './text.js';
 
@@ -28,9 +28,6 @@ const LABEL_CHANNELS = ['text', 'fontSize', 'fontWeight', 'fontStyle', 'fontFami
  */
 const SHARED_CHANNELS = ['x', 'y'];
 
-// Counts unnamed nodes, so each one's parts get ids of their own.
-let nodeSeq = 0;
-
 /**
  * node — a dot with a label, over one row each.
  * @param {any} [options]
@@ -45,8 +42,7 @@ export function node(options = {}) {
     });
     const { channels = {}, dy = -16, shape, format } = opts;
     const common = markCommon(opts);
-    // Part ids are `name/part`; two unnamed nodes must not share them.
-    const name = common.id || `node#${++nodeSeq}`;
+    const name = common.id || 'node';
 
     /** @type {Record<string, any>} */
     const shared = {};
@@ -78,5 +74,6 @@ export function node(options = {}) {
         channels: dot,
     }));
 
-    return composite({ ...common, id: name, channels: shared, parts });
+    const glyph = composite({ ...common, id: name, channels: shared, parts });
+    return common.id ? glyph : defaultNamed(glyph, name);
 }

@@ -21,7 +21,7 @@
 
 import { normalizeMarkOptions, markCommon, rawChannel, withoutEdit } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
-import { composite } from './composite.js';
+import { composite, defaultNamed } from './composite.js';
 import { rect } from './rect.js';
 import { text } from './text.js';
 import { noteBox } from '../core/measure.js';
@@ -38,9 +38,6 @@ const SHARED_CHANNELS = ['x', 'y', 'angle'];
 
 /** Channels that size the box and turn its auto-sizing off. */
 const SIZE_CHANNELS = ['width', 'height'];
-
-// Counts unnamed stickers, so each one's parts get ids of their own.
-let stickerSeq = 0;
 
 /**
  * sticker — a rounded box with text in it, sized by the text.
@@ -65,8 +62,7 @@ export function sticker(options = {}) {
         format,
     } = opts;
     const common = markCommon(opts);
-    // Part ids are `name/part`; two unnamed stickers must not share them.
-    const name = common.id || `sticker#${++stickerSeq}`;
+    const name = common.id || 'sticker';
 
     /** @type {Record<string, any>} */
     const shared = {};
@@ -165,5 +161,6 @@ export function sticker(options = {}) {
     ];
 
     // The composite gets nothing editable, so it can't route edits to the label.
-    return composite({ id: name, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
+    const glyph = composite({ id: name, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
+    return common.id ? glyph : defaultNamed(glyph, name);
 }
