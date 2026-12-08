@@ -47,7 +47,7 @@ export const SCOPE_CAPABILITY = {
 // What a scale `kind` satisfies. A mark declares the capability it needs, never a
 // scale type — the same rule the rest of the engine follows (see core/scales.js).
 /** @type {Record<string, (kind: string) => boolean>} */
-export const KIND_SATISFIES = {
+const KIND_SATISFIES = {
     discrete: (k) => k === 'band' || k === 'point',
     band: (k) => k === 'band',
     point: (k) => k === 'point',
@@ -544,7 +544,7 @@ export const CHART_KEYS = [
  * for marks in plot/mark.js).
  * @type {Record<string, string>}
  */
-export const MISTAKEN_SPEC_KEYS = {
+const MISTAKEN_SPEC_KEYS = {
     mark: 'did you mean `marks`? (an array of marks — plot.*)',
     element: 'did you mean `elements`? (an array of chart elements — elements.*)',
     guide: 'did you mean `guides`? (an array of guides — guides.*)',

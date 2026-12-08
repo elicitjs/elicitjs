@@ -1,6 +1,6 @@
 // @ts-check
 import { isBand, baselineOf, rangeExtent } from '../core/scales.js';
-import { encodeChannel, categorySlot, encodeAngle, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue, hasSpan, spanEnds } from './mark.js';
+import { encodeChannel, categorySlot, encodeAngle, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 
@@ -189,20 +189,8 @@ export function rect(options = {}) {
     };
 }
 
-/**
- * Value on x (baseline→value), the other axis a span/band — a horizontal bar/histogram.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function rectX(options = {}) {
-    return rect({ ...options, orientation: 'horizontal' });
-}
+/** Value on x (baseline→value), the other axis a span/band — a horizontal bar/histogram. */
+export const rectX = oriented(rect, 'horizontal');
 
-/**
- * Value on y (baseline→value), the other axis a span/band — a vertical bar/histogram.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function rectY(options = {}) {
-    return rect({ ...options, orientation: 'vertical' });
-}
+/** Value on y (baseline→value), the other axis a span/band — a vertical bar/histogram. */
+export const rectY = oriented(rect, 'vertical');

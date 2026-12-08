@@ -11,9 +11,6 @@
 
 import { warn } from './dev.js';
 
-/** Latitude where the Mercator world becomes square: atan(sinh(π)). */
-export const MAX_MERCATOR_LAT = 85.0511287798066;
-
 /**
  * The most tiles one view may ask for. A 4K screen at its natural zoom needs
  * about 300 (tiles of 181 px or more); past this the zoom is stepped out.

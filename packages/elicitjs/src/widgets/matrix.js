@@ -5,15 +5,11 @@
 import { toggle } from '../edit/index.js';
 import { unique } from '../constraints/index.js';
 import { cellGrid, prompt } from './theme.js';
-import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget } from './shared.js';
 import { answerMark } from './parts.js';
 
-/**
- * @param {import('../types').MatrixOptions} [opts]
- * @returns {import('../types').ElicitSpec}
- */
-export function matrix(opts = {}) {
-    warnUnknownWidgetOptions('matrix', opts);
+/** @type {(opts?: import('../types').MatrixOptions) => import('../types').ElicitSpec} */
+export const matrix = defineWidget('matrix', (opts, look) => {
     const {
         question,
         questions = [],
@@ -22,10 +18,8 @@ export function matrix(opts = {}) {
         onChange,
         width = 620,
         height = 100 + questions.length * 46,
-        stage,
-        theme
+        stage
     } = opts;
-    const look = widgetLook(theme);
     const { t, design } = look;
 
     const margins = { top: 62, right: 30, bottom: 20, left: 130 };
@@ -66,4 +60,4 @@ export function matrix(opts = {}) {
             })
         ]
     };
-}
+});

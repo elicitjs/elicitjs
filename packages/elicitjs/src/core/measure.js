@@ -202,12 +202,3 @@ export function textBox(node) {
         height,
     };
 }
-
-/**
- * Drop every memoized width. Exported for a theme change and for tests; nothing in
- * the render path calls it, since the cache key already carries the font.
- * @returns {void}
- */
-export function clearMeasureCache() {
-    cache.clear();
-}

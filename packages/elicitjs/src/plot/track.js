@@ -14,12 +14,13 @@
 // Each row draws two nodes: an invisible hit path over the whole route, so a
 // bar at zero can still be grabbed, and the bar. Both stamp `track` (the route
 // as plain data) for `move` to invert the pointer through.
-import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue } from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue, placeRow } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { unitShape, placeShape } from './shapes.js';
 import { routeOf, alongRoute, pathOfLines } from './trackGeometry.js';
 import { HIT_WIDTH } from './hitpath.js';
+import { clamp } from '../core/util.js';
 
 const JOINS = ['round', 'straight', 'none'];
 
@@ -47,6 +48,9 @@ export function track(options = {}) {
         warn('ignored-channel', 'track:angle', 'track() turns its path by `angle` only when x, y or size places it. A path in plot pixels is drawn as written.', { at: 'channels.angle' });
     }
 
+    // Where a placed row's unit path goes, read at once by routeFor.
+    const at = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
+
     /**
      * The route of one row, in pixels.
      * @param {any} d @param {number} i @param {any[]} rows
@@ -58,13 +62,7 @@ export function track(options = {}) {
         let pathD = String(spec);
         if (placed) {
             const unit = unitShape(pathD);
-            if (unit) {
-                const cx = encodeChannel(scales, channels, 'x', d, width / 2, i, rows);
-                const cy = encodeChannel(scales, channels, 'y', d, height / 2, i, rows);
-                const r = Math.max(0, +encodeChannel(scales, channels, 'size', d, 6, i, rows) || 0);
-                const angle = encodeAngle(scales, channels, 'angle', d, 0, i, rows);
-                pathD = placeShape(unit, cx, cy, r, angle || 0).d;
-            }
+            if (unit && placeRow(at, scales, channels, d, i, rows, width, height, 6)) pathD = placeShape(unit, at.cx, at.cy, at.hw, at.angle).d;
         }
         const route = routeOf(pathD);
         if (!route) {
@@ -114,7 +112,7 @@ export function track(options = {}) {
                 const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
                 const grab = Math.max(HIT_WIDTH, +style.strokeWidth || 0);
                 const trackData = { lanes: route.lanes.map((l) => l.pts), total: route.total, slack: grab, join };
-                const reach = (Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0) * route.total;
+                const reach = (Number.isFinite(fraction) ? clamp(fraction, 0, 1) : 0) * route.total;
 
                 rows.push([
                     {

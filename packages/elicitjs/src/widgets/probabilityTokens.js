@@ -6,14 +6,10 @@ import { dotStackY } from '../plot/index.js';
 import { create, remove, when } from '../edit/index.js';
 import { count } from '../constraints/index.js';
 import { prompt } from './theme.js';
-import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget } from './shared.js';
 
-/**
- * @param {import('../types').ProbabilityTokensOptions} [opts]
- * @returns {import('../types').ElicitSpec}
- */
-export function probabilityTokens(opts = {}) {
-    warnUnknownWidgetOptions('probabilityTokens', opts);
+/** @type {(opts?: import('../types').ProbabilityTokensOptions) => import('../types').ElicitSpec} */
+export const probabilityTokens = defineWidget('probabilityTokens', (opts, look) => {
     const {
         question = 'Place tokens to express probability',
         bins = ['Low', 'Med', 'High'],
@@ -21,10 +17,8 @@ export function probabilityTokens(opts = {}) {
         onChange,
         width = 420,
         height = 300,
-        stage,
-        theme
+        stage
     } = opts;
-    const look = widgetLook(theme);
     const { t } = look;
 
     return {
@@ -55,4 +49,4 @@ export function probabilityTokens(opts = {}) {
             })
         ]
     };
-}
+});

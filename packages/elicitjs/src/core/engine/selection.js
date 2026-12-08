@@ -2,6 +2,7 @@
 import { fieldsOf } from '../schema.js';
 import { sameValue } from '../../edit/shared.js';
 import { warn } from '../dev.js';
+import { rowKey } from '../util.js';
 
 /**
  * Selection: which rows the reader has picked, and the API that drives it.
@@ -30,8 +31,6 @@ import { warn } from '../dev.js';
 export function createSelection(state, deps) {
     const { schemaSpec, selected, listeners, primaryRows, reportedRows, rowIndexOf, reportedIndexOf } = deps;
 
-    /** @param {string} table @param {number} index @returns {string} */
-    const selKey = (table, index) => `${table}\u0000${index}`;
     /** @param {string} key @returns {{ table: string, index: number }} */
     const selParse = (key) => {
         const at = key.indexOf('\u0000');
@@ -108,7 +107,7 @@ export function createSelection(state, deps) {
             const key = keyOf(table);
             for (const i of byTable[table]) {
                 const j = rowAfter(was, now, i, at, key);
-                if (j !== i) moves.set(selKey(table, i), j == null ? null : selKey(table, j));
+                if (j !== i) moves.set(rowKey(table, i), j == null ? null : rowKey(table, j));
             }
         }
         if (!moves.size) return false;
@@ -200,7 +199,7 @@ export function createSelection(state, deps) {
         if (sel.clear || sel.index == null) { selected.clear(); return; }
         // A key added now names a row of the table as it is now.
         seen[table] = state.tables[table] || [];
-        const key = selKey(table, sel.index);
+        const key = rowKey(table, sel.index);
         const has = selected.has(key);
         if (sel.exclusive !== false) {
             const sole = has && selected.size === 1;

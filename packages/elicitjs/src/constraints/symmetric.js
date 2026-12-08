@@ -1,7 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { warn } from '../core/dev.js';
-import { movedFields, numOf, shifted, proposedRows } from './shared.js';
+import { acceptsAll, movedFields, numOf, shifted, proposedRows } from './shared.js';
 
 // symmetric: when exactly one of a pair moves, sets the other to its mirror
 // about the centre column (`2·about − moved`). Does nothing if the centre moved.
@@ -15,13 +14,13 @@ export function symmetric(options = {}) {
     const { field, about, table } = constraintOptions('symmetric', options);
     const pair = Array.isArray(field) ? field : [];
     if (!about || pair.length !== 2) {
-        warn(
-            'missing-option', 'symmetric:fields',
+        return acceptsAll(
+            'symmetric:fields',
             "symmetric() needs a pair of columns and the column they mirror about — " +
             "symmetric({ field: ['lo', 'hi'], about: 'mean' }). Without them the constraint " +
-            'accepts every edit unchanged.', { at: 'field' }
+            'accepts every edit unchanged.',
+            'field', { type: 'symmetric', options: { about }, field: pair, table }
         );
-        return defineConstraint(() => undefined, { type: 'symmetric', options: { about }, field: pair, table });
     }
     const [a, b] = pair;
 

@@ -4,8 +4,11 @@
 
 import { visualForChannel, pointerForChannel, axisOf, screenAxisOf } from '../core/encoding.js';
 import { rangeExtent, isDiscrete } from '../core/scales.js';
-import { schemaDefaults } from '../core/schema.js';
+import { schemaDefaults, keyFieldOf } from '../core/schema.js';
 import { warn } from '../core/dev.js';
+import { numOf, seriesKeyOf, clamp } from '../core/util.js';
+
+export { numOf, seriesKeyOf };
 import { trackFraction, lengthAtWalk } from '../plot/trackGeometry.js';
 import { EDIT_UNIVERSAL_OPTIONS, EDIT_OPTIONS } from '../vocabulary.js';
 
@@ -266,15 +269,6 @@ export function lastFreeSeries(data, seriesField, locked) {
 }
 
 /**
- * A series value as a grouping key: a Date groups by its time.
- * @param {any} v
- * @returns {any}
- */
-export function seriesKeyOf(v) {
-    return v instanceof Date ? v.getTime() : v;
-}
-
-/**
  * A category for a row an edit is minting: the first declared category no row uses.
  * When they run out:
  *   closed (default) — return undefined so the caller refuses.
@@ -351,19 +345,6 @@ export function withKey(datum, schema, data, label) {
     });
     if (id === undefined) return undefined;   // closed vocabulary, exhausted
     return { ...datum, [key]: id };
-}
-
-/**
- * The field a table's field map declares as its identity key, or null.
- * @param {Record<string, import('../types').FieldSchema> | undefined} schema
- * @returns {string | null}
- */
-function keyFieldOf(schema) {
-    if (!schema) return null;
-    for (const [field, spec] of Object.entries(schema)) {
-        if (spec && spec.key === true) return field;
-    }
-    return null;
 }
 
 /**
@@ -461,7 +442,7 @@ export function nudgeTarget(scale, at, dir, coarse = false) {
 
     const [lo, hi] = rangeExtent(scale);
     const step = (hi - lo) * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
-    return Math.max(lo, Math.min(hi, at + dir * step));
+    return clamp(at + dir * step, lo, hi);
 }
 
 /**
@@ -489,10 +470,6 @@ export function nudgeTravel(scale, at, dir, coarse, extent) {
     }
     return dir * length * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
 }
-
-// A domain position as a number (a Date as its timestamp).
-/** @param {any} p @returns {number} */
-export const numOf = (p) => (p instanceof Date ? p.getTime() : p);
 
 /**
  * The value a fraction `t` (0 to 1) of the way from `lo` to `hi`, of the type the
@@ -720,7 +697,7 @@ export function walkedAlongTrack(ch, anchor) {
     const from = anchor.startValue != null ? ch.scale.encode(anchor.startValue) : 0;
     const walked = lengthAtWalk(anchor.walk, anchor.at) - lengthAtWalk(anchor.walk, anchor.grabAt);
     const f = (typeof from === 'number' && Number.isFinite(from) ? from : 0) + walked / anchor.walk.total;
-    return ch.scale.invertValue(Math.max(0, Math.min(1, f)));
+    return ch.scale.invertValue(clamp(f, 0, 1));
 }
 
 /**

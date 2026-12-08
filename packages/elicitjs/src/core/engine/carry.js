@@ -16,6 +16,7 @@ import { axisOf } from '../encoding.js';
 import { isDiscrete, positionOnScale } from '../scales.js';
 import { markCenter } from '../../edit/shared.js';
 import { warn, joinPath } from '../dev.js';
+import { rowKey } from '../util.js';
 
 /**
  * @typedef {object} NodeMotionDeps
@@ -129,7 +130,6 @@ export function createNodeMotion(chart, deps) {
     // Rows that left the hand and are still on their way: they stay on top.
     /** @type {Set<string>} */
     let lifted = new Set();
-    const rowKey = (/** @type {string} */ table, /** @type {number} */ index) => `${table}\u0000${index}`;
 
     /**
      * Ease every `motion` feature's nodes, in place.

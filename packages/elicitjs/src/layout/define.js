@@ -10,7 +10,7 @@
 // (core/graph/). A scoped layout (`layout.network.*`, `layout.hierarchy.*`) names
 // the structure it needs in `structure` and its type is its dotted path.
 
-import { warn, warningsEnabled } from '../core/dev.js';
+import { warn, warnUnknownKeys } from '../core/dev.js';
 import { LAYOUT_UNIVERSAL_OPTIONS, LAYOUT_OPTIONS } from '../vocabulary.js';
 
 /**
@@ -35,24 +35,15 @@ const MISTAKEN_LAYOUT_OPTIONS = {
  * @returns {T}
  */
 export function layoutOptions(type, options) {
-    if (!options || !warningsEnabled()) return options;
-    const allow = [...LAYOUT_UNIVERSAL_OPTIONS, ...(LAYOUT_OPTIONS[type] || [])];
-    for (const key of Object.keys(options)) {
-        if (allow.includes(key)) continue;
-        const fix = MISTAKEN_LAYOUT_OPTIONS[key];
-        warn(
-            'unknown-option', `layoutopt:${type}:${key}`,
-            fix
-                ? `layout.${type}({ ${key}: … }): ${fix}`
-                : `layout.${type}({ ${key}: … }) is not an option this layout reads, so it is ignored. ` +
-                  `layout.${type} options are: ${allow.slice().sort().join(', ')}.`, { at: key, hint: fix },
-        );
-    }
+    warnUnknownKeys(options, {
+        call: `layout.${type}`, id: `layoutopt:${type}`, what: 'layout', mistaken: MISTAKEN_LAYOUT_OPTIONS,
+        known: [...LAYOUT_UNIVERSAL_OPTIONS, ...(LAYOUT_OPTIONS[type] || [])],
+    });
     return options;
 }
 
 /** The words `in` takes on every layout that has it; a predicate is the fourth form. */
-export const LAYOUT_SCOPES = ['all', 'roots', 'containers'];
+const LAYOUT_SCOPES = ['all', 'roots', 'containers'];
 
 /**
  * A layout's `in`: one of `LAYOUT_SCOPES` or a predicate, else unset with a warning.

@@ -6,14 +6,10 @@ import { point } from '../plot/index.js';
 import { move } from '../edit/index.js';
 import { clamp, snap } from '../constraints/index.js';
 import { sliderTrack, prompt } from './theme.js';
-import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget } from './shared.js';
 
-/**
- * @param {import('../types').SliderOptions} [opts]
- * @returns {import('../types').ElicitSpec}
- */
-export function slider(opts = {}) {
-    warnUnknownWidgetOptions('slider', opts);
+/** @type {(opts?: import('../types').SliderOptions) => import('../types').ElicitSpec} */
+export const slider = defineWidget('slider', (opts, look) => {
     const {
         question,
         domain = [0, 100],
@@ -23,10 +19,8 @@ export function slider(opts = {}) {
         onChange,
         width = 560,
         height = 120,
-        stage,
-        theme
+        stage
     } = opts;
-    const look = widgetLook(theme);
     const { t, design } = look;
     const thumb = design.thumb(t);
 
@@ -58,4 +52,4 @@ export function slider(opts = {}) {
             })
         ]
     };
-}
+});

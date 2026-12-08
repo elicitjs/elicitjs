@@ -154,9 +154,10 @@ const WIDGET_FILE = {
     histogram: 'histogram', region: 'region', thermometer: 'thermometer', labeledValue: 'labeledValue',
 };
 
-/** Option names a widget reads off `opts` (its own `options` option is not the bag). */
+/** Option names a widget reads off `opts` (its own `options` option is not the bag).
+ *  `defineWidget` reads `theme` for every widget. */
 function widgetReadsOf(src) {
-    const keys = new Set();
+    const keys = new Set(['theme']);
     for (const m of src.matchAll(/const \{([\s\S]*?)\} = opts;/g)) {
         // Drop comments and array / object defaults, whose commas are not keys.
         const body = m[1].replace(/(^|\s)\/\/[^\n]*/g, '$1').replace(/\[[^\]]*\]/g, '').replace(/\{[^}]*\}/g, '');
@@ -181,7 +182,8 @@ describe('widget option vocabularies match the widget bodies', () => {
             const undeclared = [...reads].filter((k) => !known.includes(k));
             const unread = known.filter((k) => !reads.has(k));
             expect({ undeclared, unread }).toEqual({ undeclared: [], unread: [] });
-            expect(src).toContain(`warnUnknownWidgetOptions('${name}'`);
+            // defineWidget calls warnUnknownWidgetOptions(name, opts) first.
+            expect(src).toContain(`defineWidget('${name}'`);
         });
     }
 });

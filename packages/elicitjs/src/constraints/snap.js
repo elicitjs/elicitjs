@@ -1,5 +1,6 @@
 // @ts-check
-import { defineConstraint, constraintOptions, changedCells } from './define.js';
+import { defineConstraint, constraintOptions } from './define.js';
+import { repairCells } from './shared.js';
 
 // snap: rounds every changed cell of `field` to the nearest multiple of `step`
 // from `origin`. A Date stays a Date (the grid is in milliseconds).
@@ -31,23 +32,10 @@ export function snap(options = {}) {
     return defineConstraint(
         (ctx) => {
             if (!(step > 0)) return undefined;
-            const cells = changedCells(ctx);
-            if (!cells.length) return undefined;
-            let out = ctx.data;
-            let touched = false;
-            for (const { i, field: f } of cells) {
-                const v = out[i][f];
-                if (v == null) continue;
-                const n = v instanceof Date ? v.getTime() : v;
-                if (typeof n !== 'number' || !Number.isFinite(n)) continue;
+            return repairCells(ctx, (n) => {
                 const raw = originMs + Math.round((n - originMs) / step) * step;
-                const snapped = Number.isFinite(raw) ? Number(raw.toFixed(places)) : raw;
-                if (snapped === n) continue;
-                const stored = v instanceof Date ? new Date(snapped) : snapped;
-                if (!touched) { out = out.slice(); touched = true; }
-                out[i] = { ...out[i], [f]: stored };
-            }
-            return touched ? out : undefined;
+                return Number.isFinite(raw) ? Number(raw.toFixed(places)) : raw;
+            });
         },
         { type: 'snap', options: { step, origin }, field, table }
     );

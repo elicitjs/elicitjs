@@ -1,7 +1,7 @@
 // @ts-check
 import { baselineOf } from '../core/scales.js';
 import { claimEdge } from '../edit/shared.js';
-import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue, hasSpan, spanEnds } from './mark.js';
+import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
 import { areaGenerator } from '../core/curves.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { editReaches } from './trendGeometry.js';
@@ -244,12 +244,5 @@ export function area(options = {}) {
     };
 }
 
-/** @param {any} [options] @returns {import('../types').Mark} */
-export function areaY(options = {}) {
-    return area({ ...options, orientation: 'vertical' });
-}
-
-/** @param {any} [options] @returns {import('../types').Mark} */
-export function areaX(options = {}) {
-    return area({ ...options, orientation: 'horizontal' });
-}
+export const areaY = oriented(area, 'vertical');
+export const areaX = oriented(area, 'horizontal');

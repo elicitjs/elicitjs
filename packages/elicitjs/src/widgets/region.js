@@ -6,14 +6,10 @@ import { rect } from '../plot/index.js';
 import { brushRect } from '../edit/index.js';
 import { clamp } from '../constraints/index.js';
 import { prompt } from './theme.js';
-import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget } from './shared.js';
 
-/**
- * @param {import('../types').RegionWidgetOptions} [opts]
- * @returns {import('../types').ElicitSpec}
- */
-export function region(opts = {}) {
-    warnUnknownWidgetOptions('region', opts);
+/** @type {(opts?: import('../types').RegionWidgetOptions) => import('../types').ElicitSpec} */
+export const region = defineWidget('region', (opts, look) => {
     const {
         question = 'Drag the region',
         domain = {},
@@ -21,11 +17,9 @@ export function region(opts = {}) {
         onChange,
         width = 400,
         height = 320,
-        stage,
-        theme
+        stage
     } = opts;
     const { x: xDomain = [0, 10], y: yDomain = [0, 10] } = domain;
-    const look = widgetLook(theme);
     const { t, design } = look;
     const corner = design.bar(t).corner;
     // The starting box sits inside its domains: 3 to 7 on [0, 10].
@@ -71,4 +65,4 @@ export function region(opts = {}) {
             })
         ]
     };
-}
+});

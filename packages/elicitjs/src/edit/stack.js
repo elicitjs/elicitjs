@@ -12,6 +12,7 @@ import { makeEdit, schemaDefaults, nextCategory, withKey, acceptPick, acceptGest
 import { stackLayout, stackFieldOf, stackOrder } from '../plot/stack.js';
 import { pointerDegrees } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
+import { clamp } from '../core/util.js';
 
 /**
  * @typedef {Object} StackWindow the span of the stack a gesture may land in
@@ -45,7 +46,7 @@ const INVERTERS = {
         const px = geometry.axis === 'x' ? ctx.pointer.x : ctx.pointer.y;
         const v = Number(scale.invertValue(px));
         if (!Number.isFinite(v)) return undefined;
-        return Math.max(win.lo, Math.min(win.hi, v));
+        return clamp(v, win.lo, win.hi);
     },
 
     // Angle from the window's leading edge in the sweep direction, mod 360.

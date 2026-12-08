@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { groupRows, numOf, rewrap, oneField } from './shared.js';
+import { eachSeriesRun, lockedFrom, sweepOut, numOf, rewrap, oneField } from './shared.js';
 import { warn } from '../core/dev.js';
 
 // monotonic: a field only goes one way along `along`, per series.
@@ -46,60 +46,34 @@ export function monotonic(options = {}) {
                 );
             }
 
-            // One group per series; a single unkeyed group when there is none.
-            const groups = groupRows(data, (d) => (series ? d[series] : null));
-
-            const next = data.map((d) => ({ ...d }));
-            let touched = false;
-
-            for (const indices of groups.values()) {
-                // Order by `along`, not array position.
-                const run = indices
-                    .filter((i) => Number.isFinite(Number(next[i][field])))
-                    .sort((a, b) => numOf(next[a][along]) - numOf(next[b][along]));
-                if (run.length < 2) continue;
-
+            // One run per series, ordered by `along`, not array position.
+            return eachSeriesRun(data, series, field, (d) => numOf(d[along]), (run, next) => {
                 // Sweep out from the moved point so it keeps its value; with no
                 // moved point in this series, sweep from the start.
                 const at = run.indexOf(/** @type {number} */(activeIndex));
-                const pivot = at >= 0 ? at : 0;
+                let touched = false;
 
                 // Locked rows don't move (the lock runs last), so cap the active
                 // value by the nearest locked row on each side instead of pushing it.
-                // `locked` is asked of the dataset's own rows: a context row is
-                // known by identity, which a copy does not have.
                 if (at >= 0 && locked) {
                     let v = Number(next[run[at]][field]);
-                    for (let k = at + 1; k < run.length; k++) {
-                        if (!locked(data[run[k]], run[k])) continue;
-                        const bound = Number(next[run[k]][field]);
+                    const above = lockedFrom(run, at, 1, data, locked);
+                    if (above >= 0) {
+                        const bound = Number(next[run[above]][field]);
                         v = up ? Math.min(v, bound) : Math.max(v, bound);
-                        break;
                     }
-                    for (let k = at - 1; k >= 0; k--) {
-                        if (!locked(data[run[k]], run[k])) continue;
-                        const bound = Number(next[run[k]][field]);
+                    const below = lockedFrom(run, at, -1, data, locked);
+                    if (below >= 0) {
+                        const bound = Number(next[run[below]][field]);
                         v = up ? Math.max(v, bound) : Math.min(v, bound);
-                        break;
                     }
                     if (v !== Number(next[run[at]][field])) { next[run[at]][field] = rewrap(next[run[at]][field], v); touched = true; }
                 }
 
-                for (let k = pivot + 1; k < run.length; k++) {
-                    const prev = Number(next[run[k - 1]][field]);
-                    const cur = Number(next[run[k]][field]);
-                    const fixed = up ? Math.max(cur, prev) : Math.min(cur, prev);
-                    if (fixed !== cur) { next[run[k]][field] = rewrap(next[run[k]][field], fixed); touched = true; }
-                }
-                for (let k = pivot - 1; k >= 0; k--) {
-                    const ahead = Number(next[run[k + 1]][field]);
-                    const cur = Number(next[run[k]][field]);
-                    const fixed = up ? Math.min(cur, ahead) : Math.max(cur, ahead);
-                    if (fixed !== cur) { next[run[k]][field] = rewrap(next[run[k]][field], fixed); touched = true; }
-                }
-            }
-
-            return touched ? next : undefined;
+                return sweepOut(next, run, field, at >= 0 ? at : 0,
+                    (prev, cur) => (up ? Math.max(cur, prev) : Math.min(cur, prev)),
+                    (ahead, cur) => (up ? Math.min(cur, ahead) : Math.max(cur, ahead))) || touched;
+            });
         },
         { type: 'monotonic', options: { direction, along, series }, field, table }
     );

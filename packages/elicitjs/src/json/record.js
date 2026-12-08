@@ -16,10 +16,18 @@ import { themes } from '../core/themes.js';
 import { liftExpr } from './expr.js';
 import { registeredFunctions } from './functions.js';
 import { keywordTables } from './keywords.js';
-import { isPlain, own, ownersOf, signatureOf, nestedOwners } from './compile.js';
+import { isPlain, own, ownersOf, signatureOf, nestedOwners, KEYED_OWNERS } from './compile.js';
 
 /** The namespace a recorded descriptor came from. Enumerable, so a spread keeps it. */
 const NAMESPACE = Symbol('elicit.namespace');
+
+/** `{ type, ...positional }` from a call's arguments, leaving out undefined ones.
+ *  @param {string} type @param {string[]} positional @param {any[]} args @returns {Record<string | symbol, any>} */
+function positionalDescriptor(type, positional, args) {
+    const d = /** @type {Record<string | symbol, any>} */ ({ type });
+    positional.forEach((name, i) => { if (args[i] !== undefined) d[name] = args[i]; });
+    return d;
+}
 
 /**
  * Build `recorder` over a set of namespaces (see `createCompiler`).
@@ -47,9 +55,7 @@ export function createRecorder(namespaces) {
         const recording = (ns, type, factory) => (/** @type {any[]} */ ...args) => {
             if (live) return factory(...args);
             const positional = SPEC_POSITIONAL[`${ns}.${type}`] || [];
-            /** @type {Record<string | symbol, any>} */
-            const d = { type };
-            positional.forEach((name, i) => { if (args[i] !== undefined) d[name] = args[i]; });
+            const d = positionalDescriptor(type, positional, args);
             Object.assign(d, args[positional.length]);
             d[NAMESPACE] = ns;
             // Some factories return a list (`composite`, `edit.scale.categories`), so
@@ -76,10 +82,7 @@ export function createRecorder(namespaces) {
             return [type, (/** @type {any[]} */ ...args) => {
                 const real = member(...args);
                 const made = (/** @type {any[]} */ ...inner) => real(...inner);
-                /** @type {Record<string, any>} */
-                const d = { type };
-                positional.forEach((name, i) => { if (args[i] !== undefined) d[name] = args[i]; });
-                named.set(made, d);
+                named.set(made, positionalDescriptor(type, positional, args));
                 return made;
             }];
         }));
@@ -266,8 +269,8 @@ export function createRecorder(namespaces) {
                     const name = Object.keys(namespaces.renderers).find((n) => value.constructor === namespaces.renderers[n]);
                     return name || fail(key, 'a custom renderer has no JSON form.');
                 }
-                if ((key === 'axes' || key === 'legends') && isPlain(value)) {
-                    const owner = key === 'axes' ? 'axis' : 'legend';
+                const owner = own(KEYED_OWNERS, key);
+                if (owner && isPlain(value)) {
                     return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) =>
                         [k, isPlain(v) ? options(v, [owner], `${key}.${k}`) : plain(v, `${key}.${k}`)]));
                 }

@@ -26,6 +26,7 @@ import {
 } from './engine/features.js';
 import { warnUnknownSpecKeys, warnRendererSupport } from './guards.js';
 import { resolveLooks } from './looks.js';
+import { drawsRows } from './util.js';
 
 /**
  * A dataset and one chart over it, from one spec: `Elicit.dataset(spec).chart(spec)`.
@@ -227,7 +228,7 @@ function createChart(dataset, spec) {
     // view (core/magnify.js). Read over every stage, so a stage change never flips it.
     const magnifies = features.some((f) => collectEdits(f).some((e) => e.magnifies));
     if (magnifies) {
-        for (const f of features) if (!f.views || f.views === 'data') magnifyFeature(f, chart);
+        for (const f of features) if (drawsRows(f)) magnifyFeature(f, chart);
     }
 
     // The node table's rules (box, ports, contains) and spatial layout settling
@@ -306,6 +307,7 @@ function createChart(dataset, spec) {
         spec, features, ui, listeners, update: () => update(),
         // A stage change drops the hover with the other transients.
         clearSelection: () => { commitSelectionEdit({ clear: true }); commitHover(null); },
+        resetInteraction: (how) => resetInteraction(how),
     });
     const { getStage, activeEdits, applyStage } = stages;
 
@@ -360,7 +362,7 @@ function createChart(dataset, spec) {
 
     // Event routing (engine/dispatch.js): the one path from a renderer's event to
     // the edits — direct to the touched mark, plane gestures through the drivers.
-    const { handleEvent, rowTargeted, dropStroke } = createDispatch(chart, {
+    const { handleEvent, rowTargeted, resetInteraction } = createDispatch(chart, {
         features, featureById, ui, effects, tracksPointer, featureNodes, hierarchyNodes, layoutTables, boxHosts,
         history: txn, tableOf, activeEdits, getStage, applyStage, arbitrates, frameScalesFor,
         runEdit, previewEdit, reachableKeys, settledNodes, heldStill, notifyChange,
@@ -374,7 +376,7 @@ function createChart(dataset, spec) {
     // Abort the gesture in flight (a cancelled pointer, `control().cancel()`): its
     // proposal is dropped and its release never runs, so nothing more is committed.
     const abortGesture = () => {
-        abortStroke();
+        resetInteraction();
         port.endTxn();
         update();
     };
@@ -391,7 +393,7 @@ function createChart(dataset, spec) {
         restore: (size) => {
             if (size && (size.width !== chart.curW || size.height !== chart.curH)) applyResize(size);
             // An undo or redo replaces the rows: a stroke in flight is aborted.
-            abortStroke(true);
+            resetInteraction({ kill: true });
         },
         drop: (what) => {
             ui.preview = null;
@@ -399,21 +401,10 @@ function createChart(dataset, spec) {
             // Another chart's commit or new data: the row indices these hold may be stale.
             ui.hover = null;
             // New data replaces the rows: a stroke in flight is aborted.
-            abortStroke(what === 'reseed');
+            resetInteraction({ kill: what === 'reseed' });
             if (what === 'reseed') chart.snapNext = true;
         },
     });
-    // Drop the gesture in flight: its proposal, its grab and every driver's latches.
-    // `kill`: the rest of its pointer events also do nothing (engine/dispatch.js).
-    const abortStroke = (kill = false) => {
-        ui.preview = null;
-        ui.grab = null;
-        dropStroke(kill);
-        chart.stroking = false;
-        chart.strokeTable = null;
-        chart.strokeNodes = null;
-        chart.strokeRow = null;
-    };
 
     // Settle a seeded hierarchy now, against the declared size, so `getData()` is
     // already exact before the first (deferred) render. Only the first chart to

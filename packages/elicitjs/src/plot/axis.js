@@ -14,6 +14,7 @@ import { warnUnknownElementOptions, resolveHandles, elementEdits } from './mark.
 import { warn } from '../core/dev.js';
 import { time as timeFormat } from '../format.js';
 import { resolveFormat } from '../core/format.js';
+import { numOf, degToRad } from '../core/util.js';
 
 /**
  * `axis`'s option list, on top of the universal chart-element options
@@ -26,10 +27,9 @@ export const AXIS_OPTIONS = ELEMENT_OPTIONS.axis;
  * `grid`'s option list. Keep in sync with the destructure in `grid`.
  * @type {string[]}
  */
-export const GRID_OPTIONS = ELEMENT_OPTIONS.grid;
+const GRID_OPTIONS = ELEMENT_OPTIONS.grid;
 
 /** Numeric view of a domain value (a Date sorts by its timestamp). */
-const numOf = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : v);
 
 /**
  * An editable category label on a discrete axis, carrying its `category` for
@@ -217,7 +217,7 @@ function labelReach(isX, c, labels, tickSize, dir = -1) {
         for (const s of ls) labelW = Math.max(labelW, measureText(s, { fontSize: c.fontSize, fontFamily: c.fontFamily || undefined }));
     }
     const lineH = Math.round(c.fontSize * 1.2);
-    const rad = (Math.abs(c.labelAngle) * Math.PI) / 180;
+    const rad = degToRad(Math.abs(c.labelAngle));
     const base = tickSize + c.tickPadding;
     if (c.labelAngle) {
         const along = isX ? Math.sin(rad) : Math.cos(rad);

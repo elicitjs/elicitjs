@@ -6,6 +6,7 @@ import { axisOf, pointerForChannel } from '../encoding.js';
 import { hitTest, hitTestTouch } from '../../edit/pick.js';
 import { drivers, driverFor, rowTargeted } from '../../edit/drivers/index.js';
 import { elementEffectOf } from '../effects.js';
+import { drawsRows } from '../util.js';
 
 /**
  * Event routing: where a renderer's event reaches the edits.
@@ -60,8 +61,6 @@ export function createDispatch(chart, deps) {
     const { endTxn, recordHistory } = history;
     const update = () => deps.update();
 
-    // Does this feature draw the dataset's rows (not a scale, not map chrome)?
-    const drawsRows = (/** @type {any} */ f) => !f.views || f.views === 'data';
     // The row this chart's pointer is over: a hovered mark's, else a proximity
     // driver's. Null over nothing, or over a chart element.
     const hoveredRow = () => {
@@ -716,14 +715,25 @@ export function createDispatch(chart, deps) {
         }
     };
 
-    // Another chart committed, so the rows this chart's gesture holds may have
-    // moved: drop the stroke's latches and null every driver's session keys.
-    // `kill` (the rows were replaced wholesale) also makes the open stroke dead.
-    const dropStroke = (kill = false) => {
+    // The one reset for an interrupted gesture (a cancelled pointer, another
+    // chart's commit, undo, new data, a stage change). It drops the proposal, the
+    // grab, the plane stroke's latches and every driver's session keys.
+    // - `kill` (the rows were replaced: undo, redo, setData, set) also makes the
+    //   open pointer stroke dead, so its remaining events do nothing.
+    // - `keepRows` (a stage change: no row moved) keeps the rows the stroke
+    //   pressed on, which its release settles the layout around.
+    // A direct stroke's latched edits (`strokeDirect`) go only with `kill`: after
+    // another chart's commit that stroke goes on. `hoverLive` stays, so an edit
+    // that accepted the last hover still gets its hoverout. The hover is the
+    // caller's to drop.
+    /** @param {{ kill?: boolean, keepRows?: boolean }} [how] */
+    const resetInteraction = ({ kill = false, keepRows = false } = {}) => {
         if (kill && inStroke) { inStroke = false; dead = true; strokeDirect = {}; }
         planeGrab = null;
         directStroke = false;
         strokeLive = {};
+        ui.preview = null;
+        ui.grab = null;
         for (const fid of Object.keys(ui.session || {})) {
             if (!ui.session[fid]) continue;
             /** @type {Record<string, null>} */
@@ -731,7 +741,12 @@ export function createDispatch(chart, deps) {
             for (const d of drivers) for (const k of d.sessionKeys || []) nulls[k] = null;
             ui.session[fid] = { ...ui.session[fid], ...nulls };
         }
+        if (keepRows) return;
+        chart.stroking = false;
+        chart.strokeTable = null;
+        chart.strokeNodes = null;
+        chart.strokeRow = null;
     };
 
-    return { handleEvent, rowTargeted, dropStroke };
+    return { handleEvent, rowTargeted, resetInteraction };
 }

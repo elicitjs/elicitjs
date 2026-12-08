@@ -1,5 +1,5 @@
 // @ts-check
-import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue } from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { CLOSED_CURVES } from '../core/curves.js';
 import { warn } from '../core/dev.js';
@@ -178,23 +178,11 @@ export function line(options = {}) {
     return buildLine(options);
 }
 
-/**
- * Value on y, domain on x (the usual time series); sweep along x. Domain-ordered.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function lineY(options = {}) {
-    return line({ ...options, orientation: 'vertical' });
-}
+/** Value on y, domain on x (the usual time series); sweep along x. Domain-ordered. */
+export const lineY = oriented(line, 'vertical');
 
-/**
- * Value on x, domain on y; sweep along y. Domain-ordered.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function lineX(options = {}) {
-    return line({ ...options, orientation: 'horizontal' });
-}
+/** Value on x, domain on y; sweep along y. Domain-ordered. */
+export const lineX = oriented(line, 'horizontal');
 
 /**
  * A free 2-D path: `line` with `connect: 'sequence'` as the default, so points

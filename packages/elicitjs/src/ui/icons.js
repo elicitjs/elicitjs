@@ -35,7 +35,7 @@ export function registerIcon(name, path) {
 }
 
 /** The registered icon names. @returns {string[]} */
-export const iconNames = () => [...registry.keys()];
+const iconNames = () => [...registry.keys()];
 
 /**
  * An icon element: a registered name, SVG markup, or an element used as it is.

@@ -55,12 +55,14 @@ export { themeOf, markDefaults } from '../core/theme.js';
 import { themeOf } from '../core/theme.js';
 
 // `warn` dedups by key, so a derived fn that re-runs every render warns once.
-import { warn, warningsEnabled } from '../core/dev.js';
+import { warn, warningsEnabled, warnUnknownKeys } from '../core/dev.js';
 
 // A channel's scale is looked up through `scaleFor` (keyed by channel and field).
-import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf, baselineOf } from '../core/scales.js';
+import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf, baselineOf, isBand } from '../core/scales.js';
 import { MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, ELEMENT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { frameSpecOf, axisOf, pairOf } from '../core/encoding.js';
+
+export { seriesKeyOf } from '../core/util.js';
 
 /**
  * Evaluate a derived channel's `fn(d, i, data)` in visual space. A null datum, a
@@ -267,6 +269,30 @@ export function missingValue(channels, name, datum) {
 }
 
 /**
+ * Where a mark drawn at (x, y) puts a row: the one reading of `x`, `y`, `size` and
+ * `angle` that its build() and nodeBox() share. Writes `cx`, `cy`, `angle` and,
+ * when `size` is a number, `hw = hh = size` (the radius, never negative) into
+ * `out`, and returns it. A row with no x or y value has no place: null.
+ * @template {Record<string, any>} T
+ * @param {T} out the node box, or a scratch object build() reads at once
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @param {any} d @param {number} i @param {any[]} rows
+ * @param {number} width @param {number} height
+ * @param {number | null} size the default radius, or null when the mark sizes its own box
+ * @returns {T | null}
+ */
+export function placeRow(out, scales, channels, d, i, rows, width, height, size) {
+    if (missingValue(channels, 'x', d) || missingValue(channels, 'y', d)) return null;
+    const o = /** @type {any} */ (out);
+    o.cx = encodeChannel(scales, channels, 'x', d, width / 2, i, rows);
+    o.cy = encodeChannel(scales, channels, 'y', d, height / 2, i, rows);
+    if (size !== null) o.hw = o.hh = Math.max(0, +encodeChannel(scales, channels, 'size', d, size, i, rows) || 0);
+    o.angle = encodeAngle(scales, channels, 'angle', d, 0, i, rows) || 0;
+    return out;
+}
+
+/**
  * Does a mark's options carry any edit, on a channel or in `edits`? Marks use it
  * to draw no handles when nothing can grab them.
  * @param {any} opts normalized mark options
@@ -402,7 +428,7 @@ export function resolveValueAxis(channels, scales, { orientation, extent = 'valu
         return extent === 'span' ? other(pairAxis) : pairAxis;
     }
     if (scales) {
-        const xBand = isBandScale(scales.x), yBand = isBandScale(scales.y);
+        const xBand = isBand(scales.x), yBand = isBand(scales.y);
         if (xBand && !yBand) return 'y';
         if (yBand && !xBand) return 'x';
     }
@@ -447,15 +473,24 @@ export function spanEnds(scales, channels, axis, datum, index, data, { base, mis
     return [end(`${axis}1`), end(`${axis}2`)];
 }
 
-/** @param {any} scale */
-const isBandScale = (scale) => !!(scale && scale.kind === 'band');
-
 /**
  * The `orientation` word for a value axis (the inverse of `resolveValueAxis`).
  * @param {'x' | 'y'} axis
  * @returns {'horizontal' | 'vertical'}
  */
 export const orientationOf = (axis) => (axis === 'x' ? 'horizontal' : 'vertical');
+
+/**
+ * A `…X` / `…Y` variant keyword: `factory` with `orientation` pinned, so
+ * `oriented(bar, 'vertical')(o)` is `bar({ ...o, orientation: 'vertical' })`.
+ * A function declaration, so it is hoisted for the marks that call it at load.
+ * @param {(options?: any) => import('../types').Mark} factory
+ * @param {'horizontal' | 'vertical'} orientation
+ * @returns {(options?: any) => import('../types').Mark}
+ */
+export function oriented(factory, orientation) {
+    return (options = {}) => factory({ ...options, orientation });
+}
 
 /**
  * Resolve a datum's category key on a band/point axis: the discrete counterpart to
@@ -628,9 +663,9 @@ export function resolveStyle(scales, channels, datum, defaults = {}, index, data
 //   repeat    background-repeat (`image` only): no-repeat | repeat | repeat-x | repeat-y
 
 /** @type {string[]} */
-export const IMAGE_FITS = ['cover', 'contain', 'fill', 'none', 'scale-down'];
+const IMAGE_FITS = ['cover', 'contain', 'fill', 'none', 'scale-down'];
 /** @type {string[]} */
-export const IMAGE_REPEATS = ['no-repeat', 'repeat', 'repeat-x', 'repeat-y'];
+const IMAGE_REPEATS = ['no-repeat', 'repeat', 'repeat-x', 'repeat-y'];
 
 /** Each picture channel's default fit. @type {Record<string, 'cover' | 'contain' | 'fill'>} */
 const DEFAULT_FIT = { image: 'cover', src: 'contain' };
@@ -732,16 +767,6 @@ export function seriesFieldOf(channels = {}) {
         // A line dashed by category is one line per category too.
         || (channels.strokeDash && channels.strokeDash.field)
         || null;
-}
-
-/**
- * A series value as a grouping key: a Date groups by its time, so equal but
- * distinct Date objects share one series.
- * @param {any} v
- * @returns {any}
- */
-export function seriesKeyOf(v) {
-    return v instanceof Date ? v.getTime() : v;
 }
 
 /**
@@ -932,7 +957,7 @@ function positionalCorrections() {
  * @param {string[] | undefined} allow mark-specific option names
  * @returns {void}
  */
-export function warnUnknownOptions(mark, options, allow) {
+function warnUnknownOptions(mark, options, allow) {
     if (!options || !warningsEnabled()) return;
     const name = mark || 'this mark';
     if (mark && !allow) {
@@ -943,24 +968,10 @@ export function warnUnknownOptions(mark, options, allow) {
             `MARK_OPTIONS (src/vocabulary.js) and pass it as \`allow\`.`
         );
     }
-    const known = allow
-        ? new Set([...MARK_UNIVERSAL_OPTIONS, ...MARK_SHORTHANDS, ...allow])
-        : null;
-    for (const key of Object.keys(options)) {
-        const fix = MISTAKEN_OPTIONS[key];
-        if (fix) {
-            // Some marks really take `channel` or `field`; the allow list wins.
-            if (known && known.has(key)) continue;
-            warn('unknown-option', `opt:${name}:${key}`, `${name}({ ${key}: … }): ${fix}`, { at: key, hint: fix });
-            continue;
-        }
-        if (!known || known.has(key)) continue;
-        warn(
-            'unknown-option', `opt:${name}:${key}`,
-            `${name}({ ${key}: … }) is not an option this mark reads, so it is ignored. ` +
-            `Mark options are: ${[...known].sort().join(', ')}.`, { at: key }
-        );
-    }
+    warnUnknownKeys(options, {
+        call: name, id: `opt:${name}`, what: 'mark', subject: 'Mark', mistaken: MISTAKEN_OPTIONS,
+        known: allow ? [...MARK_UNIVERSAL_OPTIONS, ...MARK_SHORTHANDS, ...allow] : null,
+    });
 }
 
 /**
@@ -1024,21 +1035,10 @@ export const AXIS_CHROME = ['stroke', 'strokeWidth', 'fill', 'fontSize'];
  * @returns {void}
  */
 export function warnUnknownElementOptions(element, options, allow) {
-    if (!options || !warningsEnabled()) return;
-    const known = new Set([...ELEMENT_UNIVERSAL_OPTIONS, ...allow]);
-    for (const key of Object.keys(options)) {
-        if (known.has(key)) continue;
-        const fix = MISTAKEN_OPTIONS[key];
-        if (fix) {
-            warn('unknown-option', `opt:${element}:${key}`, `${element}({ ${key}: … }): ${fix}`, { at: key, hint: fix });
-            continue;
-        }
-        warn(
-            'unknown-option', `opt:${element}:${key}`,
-            `${element}({ ${key}: … }) is not an option this chart element reads, so it is ` +
-            `ignored. ${element} options are: ${[...known].sort().join(', ')}.`, { at: key }
-        );
-    }
+    warnUnknownKeys(options, {
+        call: element, id: `opt:${element}`, what: 'chart element', mistaken: MISTAKEN_OPTIONS,
+        known: [...ELEMENT_UNIVERSAL_OPTIONS, ...allow],
+    });
 }
 
 /**

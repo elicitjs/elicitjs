@@ -31,8 +31,9 @@ audit had missed (every attribute of every node written again each frame). A dra
 55 to 59% less script time on four of the five charts and 97% less on the map; the numbers are in
 section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser checks, no warnings.
 
-What is left, in the order of section 8: S1 to S16 and the dead code
-(step 6); D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3 (silent degradation) is untouched.
+**Step 6 (consolidation) is done on branch `chore/consolidate`**; the table is at the end of this
+block. What is left, in the order of section 8: D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3
+(silent degradation) is untouched.
 The performance items not taken are listed after the table in section 4.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
@@ -154,6 +155,43 @@ the B28 problem; the B28 warning may also fire for an author's own d3 scale inst
 still separate; the MCP test "lists the charts, reads one, and writes rows that meet its rules"
 (`packages/mcp/test/charts.test.js`) failed once in eight runs on a busy machine and passed alone
 and in the three runs after it, so it has a timing or ordering dependence (not looked into).
+
+**Consolidation, sections 5 and 7** (branch `chore/consolidate`, 8 December). I did S1, S13 and the
+dead code alone, since they touch every area. Seven agents (Opus) then worked in parallel, each on
+its own files, and each confirmed a finding before acting on it. Several findings did not hold, and
+those items are skipped with the reason. The library is 257 lines shorter (3,120 added, 3,377
+removed over 111 files); most of the change is code moved into smaller files. The benchmark is
+level or slightly better on all five charts (2 to 8% less time for a drag event). The full chain
+passes: 1,901 unit tests, 103 MCP tests, 858 browser checks, no warnings.
+
+| Item | Result |
+|---|---|
+| S1 | Done. The eight warners call `warnUnknownKeys` (`core/dev.js`). `ui.*` parts now warn in the same words as every other factory. A wrong name that is also an `Object` method (`constructor`) is no longer read as a "did you mean". |
+| S2 | Done. The inert layers (background, guides, effects) are one join helper over a table, and the mark joins share one helper: 212 lines gone, against 510 estimated, because the hit-rect, touch-target and background-image joins are a different shape. `d3-renderer/index.js` is 823 lines (was 2,007): gestures, `<defs>`, the text editor and the attribute writers are sibling files. Checked by drawing all 333 docs examples with the old and new renderer and comparing the SVG. |
+| S3 | Done. One `LAYER_PAINT` table in `renderers/shared.js`, read by the SVG renderer, the canvas renderer and `looks/rough.js`. Canvas's four paint functions are one `drawNode`, and it no longer makes a defaults object for every node in every frame. |
+| S4 | Done. Every widget is `defineWidget(name, build)`; `allocation`, `histogram` and `thermometer` share `widgets/bar.js`. The specs of 259 widget calls were compared before and after: no difference. No shared spec skeleton: the keys vary too much between widgets. |
+| S5 | **Skipped: the finding did not hold.** `move` and `slide` store different anchors, and their session layouts are in the public `Session` type. The two repeated shapes are 2 to 4 lines a driver and differ in what they lock and when they clear. The `move` driver's `hoverout` branch is reachable (an `edit.custom` with `pick: 'move'`). |
+| S6 | **Skipped: the finding did not hold.** `brush` picks the nearest node within a threshold; `brushRect` needs the pointer inside a rect. `classifyZone` reads encoded positions, not node bounds, and the session keys of both are public. |
+| S7 | Partly. The four searches share one rule for which nodes they take (`targetable()`: carries a row, not locked). `rectAt` used to take locked rects; that was a bug and has a test. They are not one function: each measures distance its own way. `axisDrag`'s search finds axis handles, not rows, and stays. |
+| S8 | Done. The 20 variants in ten marks are `oriented(foo, 'vertical')` (`plot/mark.js`). The axis and grid pairs were already one line each. |
+| S9 | **Skipped: the two routines differ.** `space()` and `removeOverlaps` differ in what holds still, the push direction, the pair test, the wall clamp, the number of passes and the pair order, so merging them would move nodes. P15 stays with it. |
+| S10 | Done. One cell walker for `clamp` and `snap`, one series sweep for `monotonic` and `spacing`, one "needs an option" branch for five rules. Old and new were run over 12,000 random proposals (Dates, locked and context rows, ties, values on the walls): no difference. |
+| S11 | Partly. The grammar tables were already shared. The two walks do different work at every step, so there is no shared walker; `axes` and `legends` are one keyed-options table, and the positional descriptor has one copy. |
+| S12 | Done. `placeRow()` reads x, y, radius and angle for `build` and `nodeBox` of point, ellipse, shape and image (and track's route). A row with no x or y now has no box; it used to get one at the plot centre while nothing was drawn. Line and area already shared their series grouping, and handle setup was already shared. |
+| S13 | Done for the helpers with several copies: `numOf`, `seriesKeyOf`, `clamp`, `degToRad`, `drawsRows`, `rowKey` and the frame fallback are in `core/util.js`; `keyFieldOf` is the schema's; `isBandScale` is `isBand`. About 40 inline sites use them. Left: the constraints' own `numOf` (it coerces with `Number`, on purpose); `Math.min(hi, Math.max(lo, v))` sites, which differ from `clamp` when `lo > hi`; the `[Math.min(...d), Math.max(...d)]` sites, since `d3.extent` differs on empty and non-numeric input; the frame fallback in `ui/pointer.js`, which uses its own window. |
+| S14 | Done. `resetInteraction({ kill, keepRows })` in `dispatch.js` replaces `abortStroke` and `dropStroke`; undo, `setData`, another chart's commit, a cancelled pointer and a stage change call it. It fixed one bug: a stage change left the plane stroke latched, so an old-stage sweep kept writing after `setStage`. Open: undo does not clear the chart's own hover, and another chart's commit does. |
+| S15 | Done. `CHANNEL_FACTS` in `core/encoding.js` holds the seven lists; `legends.js` and `magnify.js` read from it. |
+| S16 | Done. `scripts/declarations.mjs` reads `index.d.ts` for both scripts. `spec.schema.json` is byte-identical. |
+| `render.js` | Done. `createRender` builds one context object and runs the passes in order: `render/layout.js` (bands, scales), `plane.js`, `build.js`, `live.js`, `ghost.js`, `guides.js`, `state.js`. `render.js` is 231 lines (was 1,067). Code motion only. |
+| Import cycle | Done. `widgets/theme.js` imports `custom` from `guides/custom.js`. |
+| Section 7 | Done for what is internal: three unused names removed, about 30 names no longer exported, two do-nothing wrappers and three unreachable or unread bits gone. **Left for D8**, since they are public: `invertPoint`, `AXIS_CHROME`, `isWebMercator`, `DEFAULT_PICK_THRESHOLD`, `STANDARD_STYLE_CHANNELS`, `degToRad`, `paramChannels`, and the node fields `sweepAxis`, `orientation` and `midAngle`. **Not dead after all:** `autoEditGuides`' `seen` set (two marks may share an id), `flattenFeatures`, `resolveCurve` and `definedPoint`. |
+
+Not taken from the structure list: the 49 imports from `core/` up into other layers (one is gone:
+`core/lock.js` no longer imports `plot/mark.js`) and the `@type {any}` casts.
+
+Seen during the split and not touched (none measured): `buildPass` calls `activeEdits(feature)`
+five times for each feature and `planeState` up to three; `treeOf` is called in three passes;
+while effects fade, `statePass` runs a regex over every fade weight key every frame.
 
 ---
 
@@ -566,7 +604,7 @@ The day counts are my estimates.
    a CI job, an 8 s unit suite. Target: everything in about a minute.
 5. **Done.** **Drawing bugs (about a week, can be spread out): B14 to B40,** by area. The matching
    simplifications (S12, S9, S7) were not taken with them and stay in step 6.
-6. **Consolidation (about a week): S1 to S16** not already done, and the dead code in section 7.
+6. **Done; S5, S6 and S9 did not hold and are skipped.** **Consolidation (about a week): S1 to S16** not already done, and the dead code in section 7.
    Do S1, S13 and section 7 first: they are mechanical and low risk.
 7. **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
    renames.

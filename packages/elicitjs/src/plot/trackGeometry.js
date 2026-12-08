@@ -7,6 +7,7 @@
 // lanes is drawn ('round' | 'straight') or not ('none'), and never counts.
 import { parsePath, flatten } from './shapes.js';
 import { sampleCubic } from './hitpath.js';
+import { clamp } from '../core/util.js';
 
 /**
  * One lane: its polyline and the length along it at each point.
@@ -83,7 +84,7 @@ function joinPoints(from, to, join) {
  * @returns {[number, number][][]}
  */
 export function alongRoute(route, fraction, join) {
-    let left = Math.max(0, Math.min(1, fraction)) * route.total;
+    let left = clamp(fraction, 0, 1) * route.total;
     /** @type {[number, number][][]} */
     const out = [];
     /** @type {[number, number][] | null} */
@@ -124,7 +125,7 @@ export function pathOfLines(lines) {
  * @param {{ lanes: [number, number][][] }} track
  * @returns {{ lanes: Lane[], total: number }}
  */
-export function routeOfTrack(track) {
+function routeOfTrack(track) {
     const lanes = track.lanes.map((pts) => {
         const cum = [0];
         for (let k = 1; k < pts.length; k++) {
@@ -196,7 +197,7 @@ export function followWalk(walk, pointer, at = null) {
         const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
         // Past the ends only on the first and last pieces, and only during a drag.
         const lo = open && k === 0 ? -Infinity : 0, hi = open && k === n - 1 ? Infinity : 1;
-        const t = len2 > 0 ? Math.max(lo, Math.min(hi, ((pointer.x - ax) * dx + (pointer.y - ay) * dy) / len2)) : 0;
+        const t = len2 > 0 ? clamp(((pointer.x - ax) * dx + (pointer.y - ay) * dy) / len2, lo, hi) : 0;
         return { d: Math.hypot(pointer.x - (ax + dx * t), pointer.y - (ay + dy * t)), u: w[k] + t * (w[k + 1] - w[k]) };
     };
     if (!open) {
@@ -275,7 +276,7 @@ export function trackFraction(track, pointer, from, slack = 0) {
         for (let k = 0; k < n; k++) {
             const x0 = a[0] + (dx * k) / n, y0 = a[1] + (dy * k) / n;
             const px = dx / n, py = dy / n, plen = len / n;
-            const t = plen > 0 ? Math.max(0, Math.min(1, ((pointer.x - x0) * px + (pointer.y - y0) * py) / (plen * plen))) : 0;
+            const t = plen > 0 ? clamp(((pointer.x - x0) * px + (pointer.y - y0) * py) / (plen * plen), 0, 1) : 0;
             const dist = Math.hypot(pointer.x - (x0 + px * t), pointer.y - (y0 + py * t));
             pieces.push(hold
                 ? { dist, s: s0, s0, s1: s0 }
@@ -298,7 +299,7 @@ export function trackFraction(track, pointer, from, slack = 0) {
 
     // Walk out while the pointer gets closer, from every piece that holds the
     // current length: at a lane's end that is the end, the gap and the next start.
-    const at = Math.max(0, Math.min(1, from)) * track.total;
+    const at = clamp(from, 0, 1) * track.total;
     const eps = 1e-6;
     let starts = pieces.flatMap((g, k) => (at >= g.s0 - eps && at <= g.s1 + eps ? [k] : []));
     if (!starts.length) starts = [pieces.length - 1];

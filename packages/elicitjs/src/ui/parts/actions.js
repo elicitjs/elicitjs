@@ -8,7 +8,7 @@ import { hoverGroup } from '../hover.js';
 import { warnUnknownUiOptions } from '../guard.js';
 
 /** Do two views name the same drawn piece? @param {any} a @param {any} b */
-export const samePiece = (a, b) => !!a && !!b && a.mark === b.mark && a.index === b.index
+const samePiece = (a, b) => !!a && !!b && a.mark === b.mark && a.index === b.index
     && a.channel === b.channel && a.side === b.side && a.type === b.type;
 
 /**

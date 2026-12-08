@@ -13,7 +13,6 @@
 //               projection); see createPairedScale
 // A new scale type is a case here and nowhere else.
 import * as d3 from 'd3';
-import { warn } from './dev.js';
 
 /**
  * The key a non-positional scale lives under in the ScaleMap: one scale per
@@ -571,7 +570,7 @@ export function bandSpan(scale, value, fullLength, { inset = 0, length, slot } =
  * @param {number} pixel
  * @returns {any}
  */
-export function invertOnScale(scale, pixel) {
+function invertOnScale(scale, pixel) {
     if (!scale || !scale.invertible) return undefined; // colour scales, mainly
 
     if (isDiscrete(scale)) {

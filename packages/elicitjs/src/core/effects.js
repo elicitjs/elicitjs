@@ -52,7 +52,7 @@ export const DEFAULT_EFFECTS = {
 };
 
 /** The mute a linked hover paints on the other rows, unless the spec sets `others`. */
-export const LINKED_OTHERS = { opacity: 0.3 };
+const LINKED_OTHERS = { opacity: 0.3 };
 
 /**
  * The catchment ring a proximity driver draws at the pointer. It is a guide
@@ -114,7 +114,7 @@ export function resolveEffects(user = {}, base = DEFAULT_EFFECTS) {
             warn('ignored-option', `effects:others:outline:${state}`, `effects.${state}.others.outline: "others" restyles the other rows (opacity, filter, fill, stroke, strokeWidth) and draws no outline; ignored.`, { path: `effects.${state}.others.outline` });
         }
     }
-    // Whether the states fade in and out; unset, the engine decides (engine/render.js).
+    // Whether the states fade in and out; unset, the engine decides (engine/render/state.js).
     const motion = spec.motion !== undefined ? spec.motion : d.motion;
     if (motion !== undefined && typeof motion !== 'boolean') {
         warn('invalid-value', 'effects:motion', `effects.motion: expected true or false, got ${JSON.stringify(motion)}; using the default.`, { path: 'effects.motion' });

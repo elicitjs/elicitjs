@@ -202,7 +202,7 @@ describe('ui.attach motion', () => {
             ui.attach(el, [], { motoin: true });
             ui.attach(el, [], { motion: 'slow' });
         });
-        expect(seen.some((w) => w.includes('ui.attach: unknown option "motoin"'))).toBe(true);
+        expect(seen.some((w) => w.includes('ui.attach({ motoin: … }) is not an option'))).toBe(true);
         expect(seen.some((w) => w.includes('`motion` is true, false or `{ duration }`'))).toBe(true);
     });
 });

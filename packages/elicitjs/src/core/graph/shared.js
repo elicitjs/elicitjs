@@ -2,6 +2,8 @@
 // shared.js: geometry the graph layouts have in common. Everything here works in
 // pixels on node boxes `{ cx, cy, hw, hh }` (centre and half sizes).
 
+import { clamp } from '../util.js';
+
 /**
  * @typedef {{ cx: number, cy: number, hw: number, hh: number }} Box
  * @typedef {{ x: number, y: number }} Point
@@ -26,8 +28,8 @@ export function removeOverlaps(boxes, pos, gap, weight = () => 1, walls = null, 
     const inside = (i) => {
         if (!walls || !weight(i)) return;
         const p = pos[i], b = boxes[i];
-        p.x = Math.min(Math.max(p.x, b.hw), Math.max(b.hw, walls.width - b.hw));
-        p.y = Math.min(Math.max(p.y, b.hh), Math.max(b.hh, walls.height - b.hh));
+        p.x = clamp(p.x, b.hw, Math.max(b.hw, walls.width - b.hw));
+        p.y = clamp(p.y, b.hh, Math.max(b.hh, walls.height - b.hh));
     };
     /** @type {number[]} */
     const order = [];

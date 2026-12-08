@@ -6,19 +6,11 @@
 import { legend } from '../plot/legend.js';
 import { elementEdits } from '../plot/mark.js';
 import { warn } from './dev.js';
-import { frameSpecOf } from './encoding.js';
+import { frameSpecOf, LEGENDABLE_CHANNELS } from './encoding.js';
 import { scaleFor } from './scales.js';
 import { flattenFeatures } from './axes.js';
 
 /** @typedef {{ top: number, right: number, bottom: number, left: number }} Sides */
-
-/**
- * The channels a legend can describe: the non-positional ones a reader needs a key
- * for. x/y are excluded because an axis is the key for those.
- * @type {string[]}
- */
-// `theta` is legendable (a fan of spokes); `angle`, a rotation in place, is not.
-export const LEGENDABLE = ['fill', 'stroke', 'size', 'symbol', 'opacity', 'theta', 'strokeWidth', 'strokeDash'];
 
 /**
  * Every encoding a legend could be a key for: one entry per (channel, field) a
@@ -135,17 +127,17 @@ export function legendsFromChannels(features, legendsOpt) {
             if (legendsOpt !== true && perChannel === undefined) continue;
             // `legends: true` skips a channel with no legend form silently; naming
             // one explicitly warns below.
-            if (!LEGENDABLE.includes(channel)) continue;
+            if (!LEGENDABLE_CHANNELS.includes(channel)) continue;
             cfg = perChannel || {};
         }
 
         // An explicitly requested legend on a channel with no shape would draw a
         // misleading grey bar; say so instead of drawing one.
-        if (!LEGENDABLE.includes(channel)) {
+        if (!LEGENDABLE_CHANNELS.includes(channel)) {
             warn(
                 'invalid-value', `legend:channel:${channel}`,
                 `a legend was asked for on channel "${channel}", which has no legend form. ` +
-                `Legendable channels are ${LEGENDABLE.join(', ')}.` +
+                `Legendable channels are ${LEGENDABLE_CHANNELS.join(', ')}.` +
                 (channel === 'x' || channel === 'y' ? ' An axis is the key for x/y.' : '')
             );
             continue;

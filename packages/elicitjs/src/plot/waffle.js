@@ -20,8 +20,9 @@
 
 import { baselineOf } from '../core/scales.js';
 import { warn } from '../core/dev.js';
-import { encodeChannel, categorySlot, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, orientationOf, missingValue } from './mark.js';
+import { encodeChannel, categorySlot, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, orientationOf, missingValue, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
+import { clamp } from '../core/util.js';
 
 /**
  * The grid for `totalCells` cells: `multiple` across the band, `rows` along the
@@ -36,7 +37,7 @@ export function waffleLayout({ totalCells, thickness, blockLen, multiple: multip
         const fit = Math.sqrt((totalCells * thickness) / blockLen);
         multiple = Number.isFinite(fit) && fit >= 1 ? Math.floor(fit) : 1;
     }
-    multiple = Math.max(1, Math.min(totalCells, Math.round(multiple)));
+    multiple = clamp(Math.round(multiple), 1, totalCells);
     const rows = Math.ceil(totalCells / multiple);
     const cellSize = Math.min(thickness / multiple, blockLen / rows);
     return { totalCells, multiple, rows, cellSize };
@@ -219,7 +220,7 @@ export function waffle(options = {}) {
                 // Signed along the fill direction: a level on the far side of the baseline
                 // (below the domain minimum) fills nothing.
                 const fillFraction = ((level - baseline) * valueDir) / blockLen;
-                const filled = Math.max(0, Math.min(totalCells, Math.round(fillFraction * totalCells)));
+                const filled = clamp(Math.round(fillFraction * totalCells), 0, totalCells);
 
                 for (let idx = 0; idx < totalCells; idx++) {
                     const row = Math.floor(idx / multiple); // 0 at the baseline
@@ -293,18 +294,5 @@ export function waffle(options = {}) {
     };
 }
 
-/**
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function waffleY(options = {}) {
-    return waffle({ ...options, orientation: 'vertical' });
-}
-
-/**
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function waffleX(options = {}) {
-    return waffle({ ...options, orientation: 'horizontal' });
-}
+export const waffleY = oriented(waffle, 'vertical');
+export const waffleX = oriented(waffle, 'horizontal');

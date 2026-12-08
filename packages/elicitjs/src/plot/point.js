@@ -4,7 +4,7 @@
 // A `symbol` channel draws a text glyph instead. A missing positional channel
 // puts the dot at the centre of that dimension.
 
-import { encodeChannel, encodeAngle, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue } from './mark.js';
+import { resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, placeRow } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 
@@ -34,24 +34,17 @@ export function point(options = {}) {
 
         /**
          * The box a dot occupies, for a network that docks links to it: its centre
-         * and its radius, through the same channels build() reads.
+         * and its radius, through the same channels build() reads (`placeRow`); none
+         * for a row with no position.
          * @param {any} d @param {number} i @param {any[]} rows
          * @param {import('../types').ScaleMap} scales @param {number} width @param {number} height
-         * @returns {import('../types').NodeBox}
+         * @returns {import('../types').NodeBox | null}
          */
-        nodeBox: (d, i, rows, scales, width, height) => {
-            const r = Math.max(0, +encodeChannel(scales, channels, 'size', d, markDefaults(scales, 'point', {}).size ?? 5, i, rows) || 0);
-            return {
-                cx: encodeChannel(scales, channels, 'x', d, width / 2, i, rows),
-                cy: encodeChannel(scales, channels, 'y', d, height / 2, i, rows),
-                hw: r,
-                hh: r,
-                // A circle (or a glyph drawn in one) is met on its circle; a square
-                // point on its edges.
-                round: shape !== 'square',
-                angle: encodeAngle(scales, channels, 'angle', d, 0, i, rows) || 0,
-            };
-        },
+        nodeBox: (d, i, rows, scales, width, height) => placeRow(
+            // A circle (or a glyph drawn in one) is met on its circle; a square
+            // point on its edges.
+            { cx: 0, cy: 0, hw: 0, hh: 0, round: shape !== 'square', angle: 0 },
+            scales, channels, d, i, rows, width, height, markDefaults(scales, 'point', {}).size ?? 5),
 
         /**
          * @param {any[]} currentData
@@ -62,15 +55,12 @@ export function point(options = {}) {
          */
         build: (currentData, scales, width, height) => {
             const pointDefaults = markDefaults(scales, 'point', { fill: themeOf(scales).ink });
+            const at = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
             return currentData.flatMap((d, i) => {
                 // A row with no x or y value has no position: no dot.
-                if (missingValue(channels, 'x', d) || missingValue(channels, 'y', d)) return [];
+                if (!placeRow(at, scales, channels, d, i, currentData, width, height, pointDefaults.size ?? 5)) return [];
+                const { cx, cy, hw: size, angle } = at;
                 const style = resolveStyle(scales, channels, d, pointDefaults, i, currentData);
-                const cx = encodeChannel(scales, channels, 'x', d, width / 2, i, currentData);
-                const cy = encodeChannel(scales, channels, 'y', d, height / 2, i, currentData);
-                // A radius: never negative, as in nodeBox.
-                const size = Math.max(0, +encodeChannel(scales, channels, 'size', d, pointDefaults.size ?? 5, i, currentData) || 0);
-                const angle = encodeAngle(scales, channels, 'angle', d, 0, i, currentData);
                 // A `symbol` channel draws a text glyph sized by `size`.
                 const glyph = resolveSymbol(scales, channels, d, i, currentData);
                 if (glyph !== undefined && /^\s*[Mm]/.test(glyph)) {

@@ -1,14 +1,14 @@
 // @ts-check
 // shared.js: the look and the layout every widget shares.
 //
-// A widget resolves `opts.theme` once with `widgetLook`, asks the design it names
-// for its parts, and pins the resolved tokens on `spec.theme`, so its marks and
-// its guides are drawn from one look:
+// A widget is `defineWidget(name, build)`. It resolves `opts.theme` once with
+// `widgetLook`, asks the design it names for its parts, and pins the resolved
+// tokens on `spec.theme`, so its marks and its guides are drawn from one look:
 //
 //   Elicit(likert({ question, options, theme: 'survey' }))
 
 import { resolveTheme } from '../core/theme.js';
-import { warn } from '../core/dev.js';
+import { warnUnknownKeys } from '../core/dev.js';
 import { WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { designOf } from './designs.js';
 
@@ -18,16 +18,10 @@ import { designOf } from './designs.js';
  * @param {any} opts
  */
 export function warnUnknownWidgetOptions(widget, opts) {
-    if (!opts || typeof opts !== 'object') return;
-    const known = [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])];
-    for (const key of Object.keys(opts)) {
-        if (known.includes(key)) continue;
-        warn(
-            'unknown-option', `widgetopt:${widget}:${key}`,
-            `widgets.${widget}({ ${key}: … }) is not an option this widget reads, so it is ignored. ` +
-            `${widget} options are: ${[...known].sort().join(', ')}.`, { at: key },
-        );
-    }
+    warnUnknownKeys(opts, {
+        call: `widgets.${widget}`, id: `widgetopt:${widget}`, what: 'widget', subject: widget,
+        known: [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])],
+    });
 }
 
 /**
@@ -45,6 +39,21 @@ export function widgetLook(theme) {
         t,
         design: designOf(t.design),
         theme: /** @type {any} */ ({ ...own, widget: t }),
+    };
+}
+
+/**
+ * A widget: it warns about options it does not read, resolves `opts.theme` once
+ * with `widgetLook`, and hands both to `build`, which returns the spec.
+ * @template O
+ * @param {string} name the keyword, as in `WIDGET_OPTIONS`
+ * @param {(opts: O, look: ReturnType<typeof widgetLook>) => import('../types').ElicitSpec} build
+ * @returns {(opts?: O) => import('../types').ElicitSpec}
+ */
+export function defineWidget(name, build) {
+    return (opts = /** @type {O} */ ({})) => {
+        warnUnknownWidgetOptions(name, opts);
+        return build(opts, widgetLook(/** @type {any} */ (opts).theme));
     };
 }
 

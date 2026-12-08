@@ -30,6 +30,7 @@ import { HIT_WIDTH } from './hitpath.js';
 import { isDirected, linksIn } from '../core/schema.js';
 import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
+import { clamp } from '../core/util.js';
 
 // Apex offset (fraction of the chord) between adjacent links of one pair under `curvature: 'auto'`.
 const AUTO_SPREAD = 0.16;
@@ -138,7 +139,7 @@ function resolveOffset(value, which) {
         );
         return 0;
     }
-    return Math.max(-MAX_SLIDE, Math.min(MAX_SLIDE, v));
+    return clamp(v, -MAX_SLIDE, MAX_SLIDE);
 }
 
 /**

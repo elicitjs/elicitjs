@@ -52,8 +52,9 @@ export {
 
 // Polar geometry, for a mark drawn around a centre (arc / needle / axisRadial).
 export {
-    polarToXY, arcPath, arcSpine, arcSpan, angularBand, needleTriangle, degToRad,
+    polarToXY, arcPath, arcSpine, arcSpan, angularBand, needleTriangle,
 } from '../plot/polar.js';
+export { degToRad } from '../core/util.js';
 
 // Parametric-line geometry shared by `trend` and `trendBand`.
 export {

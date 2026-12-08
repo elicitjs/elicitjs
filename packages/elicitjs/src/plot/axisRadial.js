@@ -37,7 +37,7 @@ function anchorFor(x, cx, eps = 1) {
 }
 
 /** @type {string[]} */
-export const AXIS_RADIAL_OPTIONS = ELEMENT_OPTIONS.axisRadial;
+const AXIS_RADIAL_OPTIONS = ELEMENT_OPTIONS.axisRadial;
 
 /**
  * @param {any} [options]

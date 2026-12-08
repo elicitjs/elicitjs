@@ -7,6 +7,7 @@ import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, min
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain } from '../core/schema.js';
+import { clamp } from '../core/util.js';
 
 const warnRelativePaired = () => warn(
     'ignored-option', 'move:relative:paired',
@@ -36,7 +37,7 @@ function translatePaired(pair, pointer, grab, start) {
     const domain = scale.domain();
     if (domain.length) {
         const lo = Math.min(...domain), hi = Math.max(...domain);
-        delta = Math.max(lo - Math.min(...from), Math.min(hi - Math.max(...from), delta));
+        delta = clamp(delta, lo - Math.min(...from), hi - Math.max(...from));
     }
     return { [pair[0].field]: from[0] + delta, [pair[1].field]: from[1] + delta };
 }
@@ -370,7 +371,7 @@ export function slide(options = {}) {
                 const moved = (px - a.startPx) * (towardSmaller ? -1 : 1);
                 const range = hiVal - loVal;
                 const lo = Math.min(loVal, hiVal), hi = Math.max(loVal, hiVal);
-                const v = Math.max(lo, Math.min(hi, a.startValue + (moved / span) * range));
+                const v = clamp(a.startValue + (moved / span) * range, lo, hi);
                 return { ...ctx.datum, [ch.field]: v };
             }
 

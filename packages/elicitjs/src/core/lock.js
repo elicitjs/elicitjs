@@ -11,7 +11,7 @@
 
 import { defineConstraint } from '../constraints/define.js';
 import { warn } from './dev.js';
-import { seriesKeyOf } from '../plot/mark.js';
+import { seriesKeyOf } from './util.js';
 
 /**
  * Canonical value key for a row: key-order independent (an edit rebuilds a datum

@@ -3,6 +3,7 @@
 // grid geometry each cell stamps (`node.grid`): value = dlo + count * unit.
 
 import { makeEdit, resolveMarkNode, acceptPick, PICKS } from './shared.js';
+import { clamp } from '../core/util.js';
 
 /**
  * Which 1-based cell the pointer is over → the number of cells to fill.
@@ -18,9 +19,9 @@ function countAt(pointer, grid) {
     const row = Math.floor(alongValue / grid.cellSize);
     if (row >= grid.rows) return grid.totalCells;        // past the top → full
     let col = Math.floor((q - (grid.bandStart + grid.bandInset)) / grid.cellSize);
-    col = Math.max(0, Math.min(grid.multiple - 1, col));
+    col = clamp(col, 0, grid.multiple - 1);
     const count = row * grid.multiple + col + 1;
-    return Math.max(0, Math.min(grid.totalCells, count));
+    return clamp(count, 0, grid.totalCells);
 }
 
 /**
@@ -43,7 +44,7 @@ export function fill(options = {}) {
             const ch = ctx.channels && ctx.channels[0];
             if (!grid || !ch || !ch.field) return undefined;
             const count = countAt(ctx.pointer, grid);
-            const value = Math.max(grid.dlo, Math.min(grid.dhi, grid.dlo + count * grid.unit));
+            const value = clamp(grid.dlo + count * grid.unit, grid.dlo, grid.dhi);
             return { ...ctx.datum, [ch.field]: value };
         }
     });

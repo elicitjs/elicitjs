@@ -28,9 +28,10 @@
 
 import {
     encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions,
-    themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds } from './mark.js';
+    themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { HIT_WIDTH, sampleQuadratic } from './hitpath.js';
+import { degToRad } from '../core/util.js';
 
 /**
  * A point rotated about a pivot by `deg` math degrees (CCW, y-up), the same
@@ -42,7 +43,7 @@ import { HIT_WIDTH, sampleQuadratic } from './hitpath.js';
  */
 function rotatePoint(p, pivot, deg) {
     if (!deg) return p;
-    const rad = (-deg * Math.PI) / 180;
+    const rad = degToRad(-deg);
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
     const dx = p[0] - pivot.cx;
@@ -170,20 +171,8 @@ export function curve(options = {}) {
     };
 }
 
-/**
- * A curve spanning x, positioned on y (a mouth, a horizontal arc).
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function curveY(options = {}) {
-    return curve({ ...options, orientation: 'vertical' });
-}
+/** A curve spanning x, positioned on y (a mouth, a horizontal arc). */
+export const curveY = oriented(curve, 'vertical');
 
-/**
- * A curve spanning y, positioned on x (a vertical bow / bracket).
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function curveX(options = {}) {
-    return curve({ ...options, orientation: 'horizontal' });
-}
+/** A curve spanning y, positioned on x (a vertical bow / bracket). */
+export const curveX = oriented(curve, 'horizontal');

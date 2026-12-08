@@ -8,6 +8,7 @@ import * as d3 from 'd3';
 import { DD } from './themes.js';
 import { isContinuousType, isRampType, toDate } from './scales.js';
 import { warn } from './dev.js';
+import { clamp, degToRad } from './util.js';
 
 // Default categorical palette: 10 distinct hues. Override with `scale: { range }`
 // or `scale: { scheme }`.
@@ -160,22 +161,51 @@ export function schemeRange(scheme, type, count) {
     const discrete = DISCRETE_RAMP_SCHEMES[key];
     if (discrete) {
         // Brewer discrete sets exist for n = 3..11; clamp into that window.
-        const k = Math.max(3, Math.min(11, n));
+        const k = clamp(n, 3, 11);
         const palette = discrete[k];
         if (palette) return [...palette];
     }
     return d3.quantize(interp, n);
 }
 
-// Channel families that share scale semantics.
-const COLOR_CHANNELS = new Set(['fill', 'stroke']);
-const OPACITY_CHANNELS = new Set(['opacity', 'fillOpacity', 'strokeOpacity']);
-// `symbol` maps a category to a glyph through an ordinal scale. Non-positional
-// and non-invertible; edited with cycle/legend.
-const SYMBOL_CHANNELS = new Set(['symbol']);
-// The dash family: a field drives the stroke's dash pattern through an ordinal
-// scale onto DEFAULT_DASHES (an author's `range` is a list of SVG dash arrays).
-const DASH_CHANNELS = new Set(['strokeDash']);
+// ── Channel facts: one row per non-positional channel ──────────────────────
+//   family  shared scale semantics: 'color' (a ramp or a palette), 'opacity',
+//           'symbol' (category -> glyph) or 'dash' (category -> dash array)
+//   legend  a legend can be a key for it; `angle`, a rotation in place, cannot.
+//           Rows are in the order a warning lists them.
+//   length  a pixel length a magnified view grows by its x level, y level or
+//           `k`, the smaller of the two (core/magnify.js)
+//   frame   its composite-frame output is a magnitude, not a position
+/** @type {Record<string, { family?: 'color' | 'opacity' | 'symbol' | 'dash', legend?: boolean, length?: 'x' | 'y' | 'k', frame?: boolean }>} */
+const CHANNEL_FACTS = {
+    fill: { family: 'color', legend: true },
+    stroke: { family: 'color', legend: true },
+    size: { legend: true, length: 'k', frame: true },
+    symbol: { family: 'symbol', legend: true },
+    opacity: { family: 'opacity', legend: true },
+    theta: { legend: true },
+    strokeWidth: { legend: true, length: 'k', frame: true },
+    strokeDash: { family: 'dash', legend: true },
+    fillOpacity: { family: 'opacity' },
+    strokeOpacity: { family: 'opacity' },
+    cornerRadius: { length: 'k' },
+    fontSize: { length: 'k' },
+    width: { length: 'x' },
+    height: { length: 'y' },
+    rx: { length: 'x', frame: true },
+    ry: { length: 'y', frame: true },
+    dx: { length: 'x' },
+    dy: { length: 'y' },
+};
+/** @param {string} channelName */
+const familyOf = (channelName) => CHANNEL_FACTS[channelName]?.family;
+/** The channels a legend can describe, in the order a warning lists them. */
+export const LEGENDABLE_CHANNELS = Object.freeze(Object.keys(CHANNEL_FACTS).filter((ch) => CHANNEL_FACTS[ch].legend));
+/** Which magnify factor each length channel takes. @type {Readonly<Record<string, 'x' | 'y' | 'k'>>} */
+export const LENGTH_CHANNELS = Object.freeze(Object.fromEntries(
+    Object.entries(CHANNEL_FACTS).flatMap(([ch, f]) => (f.length ? [[ch, f.length]] : [])),
+));
+
 /** The default dash vocabulary: solid, dashed, dotted, dash-dot, long dash. */
 export const DEFAULT_DASHES = ['', '4 2', '1 2', '6 3 1 3', '8 4'];
 
@@ -303,9 +333,6 @@ export function normalizeFrameKey(chSpec) {
     return { ...rest, scale: 'frame' };
 }
 
-// Channels whose frame output is a magnitude (a length from the origin), not a position.
-const FRAME_MAGNITUDE = new Set(['size', 'rx', 'ry', 'strokeWidth']);
-
 /**
  * How a channel reads the frame:
  *   'x'     pixel = originX + u * halfSize
@@ -321,7 +348,7 @@ const FRAME_MAGNITUDE = new Set(['size', 'rx', 'ry', 'strokeWidth']);
 export function frameFamilyOf(channelName) {
     const axis = axisOf(channelName);
     if (axis === 'x' || axis === 'y') return axis;
-    if (FRAME_MAGNITUDE.has(channelName)) return 'size';
+    if (CHANNEL_FACTS[channelName]?.frame) return 'size';
     return 'plain';
 }
 
@@ -381,11 +408,11 @@ export function inferMeasureType(values) {
 export function scaleTypeFor(channelName, measure, discrete = 'band') {
     const continuous = measure === 'quantitative' || measure === 'temporal';
     // Colour family: continuous data -> a ramp, discrete -> a palette.
-    if (COLOR_CHANNELS.has(channelName)) return continuous ? 'sequential' : 'ordinal';
+    if (familyOf(channelName) === 'color') return continuous ? 'sequential' : 'ordinal';
     // Symbol family: always ordinal (declare the field categorical/ordinal).
-    if (SYMBOL_CHANNELS.has(channelName)) return 'ordinal';
+    if (familyOf(channelName) === 'symbol') return 'ordinal';
     // Dash family: a category -> dash-pattern map.
-    if (DASH_CHANNELS.has(channelName)) return 'ordinal';
+    if (familyOf(channelName) === 'dash') return 'ordinal';
     // Offset family: a nested category always takes a sub-band of its parent's
     // slot, whatever the mark prefers.
     if (OFFSET_OF[channelName] && !continuous) return 'band';
@@ -511,7 +538,7 @@ export function radiusExtent(hint, dims) {
  * @returns {any}
  */
 export function outsideDomainOutput(channelName, theme) {
-    return COLOR_CHANNELS.has(channelName) && theme ? theme.muted : undefined;
+    return familyOf(channelName) === 'color' && theme ? theme.muted : undefined;
 }
 
 /**
@@ -560,24 +587,14 @@ export function channelRange(channelName, type, dims, theme, opts = {}) {
             return [0, 1];
     }
     // Opacity and colour families share their base channel's range.
-    if (OPACITY_CHANNELS.has(channelName)) return [0.15, 1];
-    if (COLOR_CHANNELS.has(channelName)) return colorRange(type, theme, opts);
+    if (familyOf(channelName) === 'opacity') return [0.15, 1];
+    if (familyOf(channelName) === 'color') return colorRange(type, theme, opts);
     // Symbol channel: a glyph palette (author overrides with scale.range/scheme).
-    if (SYMBOL_CHANNELS.has(channelName)) return [...DEFAULT_SYMBOLS];
-    if (DASH_CHANNELS.has(channelName)) return [...DEFAULT_DASHES];
+    if (familyOf(channelName) === 'symbol') return [...DEFAULT_SYMBOLS];
+    if (familyOf(channelName) === 'dash') return [...DEFAULT_DASHES];
     // Stroke width in px; the [0, 1] fallback would draw identical hairlines.
     if (channelName === 'strokeWidth') return [1, 8];
     return [0, 1];
-}
-
-/**
- * A feature's channel map. Marks carry `channels` directly; this is the one
- * accessor, so the engine never reaches into a feature's shape.
- * @param {any} feature
- * @returns {Record<string, any>}
- */
-export function normalizeChannels(feature) {
-    return feature.channels || {};
 }
 
 // ---------------------------------------------------------------------------
@@ -611,7 +628,7 @@ export function unwrapDegrees(deg, spanStart, spanEnd) {
     const center = (lo + hi) / 2;
     // Shift by whole turns into (center - 180, center + 180].
     const unwrapped = center + ((((deg - center) % 360) + 540) % 360) - 180;
-    return Math.max(lo, Math.min(hi, unwrapped));
+    return clamp(unwrapped, lo, hi);
 }
 
 /**
@@ -664,7 +681,7 @@ export function pointerForChannel(channelName, visual, center = null) {
     }
     // Both angular channels: a point on a unit-ish circle at `visual` degrees.
     if (channelName === 'theta' || channelName === 'angle') {
-        const rad = visual * Math.PI / 180;
+        const rad = degToRad(visual);
         const R = 100; // any R > 0 works — pointerDegrees only reads atan2, not distance
         return { x: center.cx + R * Math.cos(rad), y: center.cy - R * Math.sin(rad) };
     }

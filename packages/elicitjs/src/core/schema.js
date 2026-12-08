@@ -26,7 +26,7 @@ const SAMPLE_ROWS = 200;
 // A role in `many` may be filled by several tables (a network's links).
 // Names describe the data, never the visual (`network`, not `graph`).
 /** @type {Record<string, { roles: string[], primary: string, many?: string[] }>} */
-export const STRUCTURES = {
+const STRUCTURES = {
     table: { roles: ['data'], primary: 'data' },
     network: { roles: ['nodes', 'links'], primary: 'nodes', many: ['links'] },
 };
@@ -36,7 +36,7 @@ export const STRUCTURES = {
  * with that meaning: `source`/`target` on any links table, `parent`/`child` on a
  * tree, where the parent is the source and the child the target.
  */
-export const END_TYPES = ['source', 'target', 'parent', 'child'];
+const END_TYPES = ['source', 'target', 'parent', 'child'];
 
 /**
  * Does this type name a row of another table: `ref`, or one of the END_TYPES?
@@ -158,15 +158,17 @@ function isTableWrapper(entry) {
 /**
  * The single field flagged `key: true` in a table, or null. A key is what a `ref`
  * points at by default, and what a gesture mints a new identity into.
- * @param {Record<string, any>} fields
- * @param {string} name the table name, for the error message
+ * More than one is an error.
+ * @param {Record<string, any> | undefined} fields
+ * @param {string} [name] the table name, for the error message
  * @returns {string | null}
  */
-function keyFieldOf(fields, name) {
+export function keyFieldOf(fields, name) {
+    if (!fields) return null;
     const keys = Object.keys(fields).filter((f) => fields[f] && fields[f].key === true);
     if (keys.length > 1) {
         throw new Error(
-            `[elicit] table "${name}" declares more than one \`key: true\` field ` +
+            `[elicit] ${name ? `table "${name}"` : 'a table'} declares more than one \`key: true\` field ` +
             `(${keys.map((k) => `"${k}"`).join(', ')}). A table has at most one key — ` +
             `it is the identity a \`ref\` points at.`
         );
@@ -510,7 +512,7 @@ function resolveLinks(spec) {
  * @param {import('../types').SchemaSpec} spec
  * @returns {import('../types').LinksSpec[]}
  */
-export function linksOf(spec) {
+function linksOf(spec) {
     return (spec && spec.links) || [];
 }
 

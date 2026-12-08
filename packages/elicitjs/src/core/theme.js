@@ -201,7 +201,7 @@ function isPlainObject(v) {
  * @param {any} over
  * @returns {any}
  */
-export function deepMerge(base, over) {
+function deepMerge(base, over) {
     if (!isPlainObject(over)) return over === undefined ? base : over;
     const out = { ...base };
     for (const key of Object.keys(over)) {

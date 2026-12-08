@@ -358,11 +358,6 @@ export function bandSpan(scale: any, value: any, fullLength: number, { inset, le
 export function baselineOf(valueScale: any, fallback?: number): number;
 // ── from src/plot/polar.js ──────────────────────────────────────────────────
 /**
- * @param {number} deg
- * @returns {number}
- */
-export function degToRad(deg: number): number;
-/**
  * Pixel point at radius `r` and math-degrees `deg` about (cx, cy).
  * @param {number} cx
  * @param {number} cy
@@ -429,6 +424,12 @@ export function angularBand(scale: any, value: any): [number, number] | null;
  * @returns {[number, number][]}
  */
 export function needleTriangle(cx: number, cy: number, length: number, deg: number, baseWidth?: number): [number, number][];
+// ── from src/core/util.js ───────────────────────────────────────────────────
+/**
+ * @param {number} deg
+ * @returns {number}
+ */
+export function degToRad(deg: number): number;
 // ── from src/plot/trendGeometry.js ──────────────────────────────────────────
 /**
  * Merge author channels over the defaults and stamp `scale: null` on every

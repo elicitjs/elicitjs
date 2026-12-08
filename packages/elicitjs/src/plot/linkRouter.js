@@ -1,3 +1,4 @@
+import { clamp, degToRad } from '../core/util.js';
 // @ts-check
 // linkRouter.js — where an orthogonal connector goes between two node boxes.
 // Boxes in, a polyline out; nothing here knows about marks, scales or rows.
@@ -43,7 +44,7 @@ export const LINK_SIDES = ['top', 'right', 'bottom', 'left'];
  */
 export function turn(dx, dy, deg) {
     if (!deg) return { x: dx, y: dy };
-    const a = deg * Math.PI / 180;
+    const a = degToRad(deg);
     const c = Math.cos(a), s = Math.sin(a);
     return { x: dx * c + dy * s, y: -dx * s + dy * c };
 }
@@ -79,7 +80,7 @@ export function toBox(box, p) {
  */
 export function boxBounds(box) {
     if (!box || !box.angle) return box;
-    const a = box.angle * Math.PI / 180;
+    const a = degToRad(box.angle);
     const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
     const { angle, ...rest } = box;
     if (box.round) {
@@ -223,11 +224,6 @@ const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
  * @property {LinkBox[]} [obstacles] every node box in the chart (the two ends included)
  * @property {RoutingGrid} [grid] the shared grid; without one, no obstacle repair
  */
-
-/** @param {number} v @param {number} lo @param {number} hi */
-function clamp(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-}
 
 /**
  * Drop coincident points, then interior vertices that don't turn, so corner

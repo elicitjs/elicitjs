@@ -13,6 +13,7 @@ import { warn } from '../dev.js';
  *   ui: any,
  *   listeners: { stage: Set<Function> },
  *   clearSelection: () => void,
+ *   resetInteraction: (how: { keepRows?: boolean }) => void,
  *   update: () => void,
  * }} deps
  */
@@ -33,14 +34,14 @@ export function createStages(deps) {
         collectEdits(feature).filter(e => e.stage == null || e.stage === currentStage);
 
     // Move the stage without rendering: drop every transient so a half-finished
-    // gesture can't resume, then notify. The caller renders.
+    // gesture can't resume, then notify. The caller renders. No row moved, so a
+    // stroke's release still settles the layout around the rows it pressed on (a
+    // probe advances the stage on its dragend, before that settle).
     /** @param {number} n */
     const applyStage = (n) => {
         currentStage = n;
-        ui.session = {};
-        ui.preview = null;
+        deps.resetInteraction({ keepRows: true });
         ui.hover = null;
-        ui.grab = null;
         // The selection is the dataset's: clearing it fires `select` and redraws
         // the other charts.
         deps.clearSelection();

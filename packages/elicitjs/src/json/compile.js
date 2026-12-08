@@ -30,7 +30,7 @@ export function isPlain(v) {
  * @param {any} v
  * @returns {v is { fn: string } | { expr: string }}
  */
-export function isRef(v) {
+function isRef(v) {
     if (!isPlain(v)) return false;
     const keys = Object.keys(v);
     return keys.length === 1 && (keys[0] === 'fn' || keys[0] === 'expr') && typeof v[keys[0]] === 'string';
@@ -73,6 +73,10 @@ export function nestedOwners(owners, key) {
     if (key === 'grid' && owners.includes('axis')) return ['grid'];
     return null;
 }
+
+/** Spec keys whose values are options objects keyed by channel, and the owner
+ *  each object's options are read as. @type {Record<string, string>} */
+export const KEYED_OWNERS = { axes: 'axis', legends: 'legend' };
 
 /**
  * Build `compile` over a set of namespaces. The library passes its own; a test
@@ -304,18 +308,15 @@ export function createCompiler(namespaces) {
                 if (!own(namespaces.renderers, value)) fail(key, `unknown renderer "${value}". Renderers are: ${Object.keys(namespaces.renderers).join(', ')}.`);
                 return value;
             }
-            if (key === 'axes' && isPlain(value)) {
+            const keyedOwner = own(KEYED_OWNERS, key);
+            if (keyedOwner && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
-                    [k, isPlain(v) ? options(v, ['axis'], `axes.${k}`) : v]));
+                    [k, isPlain(v) ? options(v, [keyedOwner], `${key}.${k}`) : v]));
             }
             // The view holds edits and nothing else.
             if (key === 'view' && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
                     [k, own(SPEC_SLOTS, k) ? slot(v, k, `view.${k}`) : v]));
-            }
-            if (key === 'legends' && isPlain(value)) {
-                return Object.fromEntries(Object.entries(value).map(([k, v]) =>
-                    [k, isPlain(v) ? options(v, ['legend'], `legends.${k}`) : v]));
             }
             if (key === 'scales' && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>

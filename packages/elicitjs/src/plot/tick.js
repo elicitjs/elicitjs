@@ -1,6 +1,6 @@
 // @ts-check
 import { isBand, bandSpan } from '../core/scales.js';
-import { encodeChannel, categoryOf, categorySlot, encodeAngle, resolveStyle, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds } from './mark.js';
+import { encodeChannel, categoryOf, categorySlot, encodeAngle, resolveStyle, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 
 // tick: a line segment at a value on one axis, spanning the other axis (a
@@ -136,20 +136,8 @@ export function tick(options = {}) {
     };
 }
 
-/**
- * Horizontal ticks: value on y, spanning the x band.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function tickY(options = {}) {
-    return tick({ ...options, orientation: 'vertical' });
-}
+/** Horizontal ticks: value on y, spanning the x band. */
+export const tickY = oriented(tick, 'vertical');
 
-/**
- * Vertical ticks: value on x, spanning the y band.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function tickX(options = {}) {
-    return tick({ ...options, orientation: 'horizontal' });
-}
+/** Vertical ticks: value on x, spanning the y band. */
+export const tickX = oriented(tick, 'horizontal');

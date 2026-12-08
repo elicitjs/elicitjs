@@ -17,19 +17,19 @@ import { warn } from '../core/dev.js';
 import { scaleFor, toDate } from '../core/scales.js';
 import { measureText } from '../core/measure.js';
 import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.js';
+import { numOf, clamp, degToRad } from '../core/util.js';
 
 /**
  * `legend`'s option list, on top of the universal chart-element options
  * (id / edit / edits / field). Keep in sync with the destructure in `legend`.
  * @type {string[]}
  */
-export const LEGEND_OPTIONS = ELEMENT_OPTIONS.legend;
+const LEGEND_OPTIONS = ELEMENT_OPTIONS.legend;
 
 /** The options a channel's `legend` object can add to a composed legend after it is built. */
 const LIVE_OPTIONS = ['title', 'ticks', 'tickFormat', 'swatchSize', 'gap', 'labelWidth', 'rampLength', 'rampThickness', 'row', 'stroke', 'fill', 'fontSize', 'handleColor', 'handleSize', 'field'];
 
 /** Numeric view of a domain value (a Date sorts by its timestamp). */
-const numOf = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : v);
 
 /** Whether a channel encodes to a colour. */
 const isColorChannel = (/** @type {string} */ ch) => ch === 'fill' || ch === 'stroke';
@@ -482,7 +482,7 @@ function fanLayout(scale, values, labelW, fontSize) {
         const deg = Number(encodeOn(scale, v));
         if (!Number.isFinite(deg)) continue;
         // Degrees are y-up, so screen y is negated.
-        const rad = (deg * Math.PI) / 180;
+        const rad = degToRad(deg);
         const tx = Math.cos(rad) * SPOKE, ty = -Math.sin(rad) * SPOKE;
         const lx = tx + Math.cos(rad) * 6, ly = ty - Math.sin(rad) * 6;
         const anchor = Math.cos(rad) < -0.1 ? 'end' : Math.cos(rad) > 0.1 ? 'start' : 'middle';
@@ -778,7 +778,7 @@ function buildRamp(nodes, o) {
     if (editable && targetRow != null) {
         const scaleField = writtenField(field, scale);
         const current = scaleField != null ? data[targetRow] && data[targetRow][scaleField] : null;
-        const t = current == null ? 0.5 : Math.max(0, Math.min(1, (numOf(current) - lo) / span));
+        const t = current == null ? 0.5 : clamp((numOf(current) - lo) / span, 0, 1);
         const hx = vertical ? cx0 + rampThickness / 2 : cx0 + t * rampLength;
         const hy = vertical ? cy0 + (1 - t) * rampLength : cy0 + rampThickness / 2;
         nodes.push({

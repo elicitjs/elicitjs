@@ -19,6 +19,7 @@ import { scaleFor, isDiscrete } from './scales.js';
 import { treeOf, nestingOf } from './hierarchy.js';
 import { SLOTTED, slotsOf, nearestSlot, readingOrder } from './arrange.js';
 import { warn } from './dev.js';
+import { clamp } from './util.js';
 import { boxBounds } from '../plot/linkRouter.js';
 import { placeNetwork, tidy } from './graph/index.js';
 
@@ -836,7 +837,7 @@ export function settleLayout({
             (a.guest && b.holds && !b.guest ? a : b.guest && a.holds && !a.guest ? b : null);
         const passes = (/** @type {Spaced} */ a, /** @type {Spaced} */ b) => passing && !!guestOf(a, b);
         const within = (/** @type {number} */ c, /** @type {number} */ half, /** @type {number} */ lo, /** @type {number} */ hi) =>
-            (lo + half > hi - half ? (lo + hi) / 2 : Math.min(Math.max(c, lo + half), hi - half));
+            (lo + half > hi - half ? (lo + hi) / 2 : clamp(c, lo + half, hi - half));
         const keep = () => {
             if (!bounds) return;
             for (const m of live) {

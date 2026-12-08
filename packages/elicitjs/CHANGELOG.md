@@ -27,6 +27,9 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - A declared `projection` (a name or an options object) and a `geoBasemap`'s `geojson` are read once for each plot size and map window, not on every frame. Changing either object in place after the chart is made is no longer seen; a live d3 projection is still read every frame.
 
 **Fixed**
+- A stage change in the middle of a plane gesture ends the gesture. An edit of the old stage (a sweep, for one) used to keep writing on the drags that followed `setStage`.
+- `brushRect` passes over a locked box, so a locked box drawn over a free one no longer hides the free one from the brush.
+- A `point`, `ellipse`, `shape` or `image` row with no x or y value has no box, as it has no drawing. Layouts, ports and links used to place it at the centre of the plot.
 - `count({ max })` beside a `lock` dropped a locked row and duplicated another. A locked row is never dropped now; when locked rows fill the table, a new row is refused with a `write-refused` warning.
 - `ordering`, `follow`, `symmetric` and `maintainSum` hold for edits that rewrite the whole table: `line.draw`, `moveSeries`, a plane `rotate`, the trend and geo edits. A draw could push a value past the one it must stay under. Where the rule cannot tell which value to keep, the edit is refused.
 - An absolute `slide`, and `edit.legend.value`, wrote a broken string on a time or category scale. They write a date or one of the categories.

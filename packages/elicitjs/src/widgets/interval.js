@@ -7,16 +7,14 @@ import { composite, point, ruleY, tick } from '../plot/index.js';
 import { move } from '../edit/index.js';
 import { clamp, ordering, follow, symmetric } from '../constraints/index.js';
 import { prompt } from './theme.js';
-import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget } from './shared.js';
 
 /**
  * `follow` moves the interval with its mean, `ordering` keeps lo ≤ mean ≤ hi, and
  * `symmetric: true` mirrors one end's drag about the mean.
- * @param {import('../types').IntervalOptions} [opts]
- * @returns {import('../types').ElicitSpec}
+ * @type {(opts?: import('../types').IntervalOptions) => import('../types').ElicitSpec}
  */
-export function interval(opts = {}) {
-    warnUnknownWidgetOptions('interval', opts);
+export const interval = defineWidget('interval', (opts, look) => {
     const {
         question = 'Set your interval',
         category = 'estimate',
@@ -26,10 +24,8 @@ export function interval(opts = {}) {
         onChange,
         width = 360,
         height = 280,
-        stage,
-        theme
+        stage
     } = opts;
-    const look = widgetLook(theme);
     const { t } = look;
     // The starting interval sits inside the domain: 50, 30 and 70 on [0, 100].
     const span = domain[1] - domain[0];
@@ -101,5 +97,4 @@ export function interval(opts = {}) {
             })
         ]
     };
-}
-
+});

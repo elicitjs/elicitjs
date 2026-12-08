@@ -8,6 +8,7 @@ paths:
   - "packages/elicitjs/src/core/titles.js"
   - "packages/elicitjs/src/core/scene.js"
   - "packages/elicitjs/src/core/engine/render.js"
+  - "packages/elicitjs/src/core/engine/render/**"
   - "packages/elicitjs/src/core/engine/nodes.js"
   - "packages/elicitjs/src/renderers/**"
 ---
@@ -46,7 +47,7 @@ paths:
 ## Motion
 
 - Motion is eased drawing (`core/motion.js`), decided in the engine before the scene is handed to a renderer. Renderers never transition; both draw the nodes they are handed.
-- Three clients, one clock. Rows before `build()` when the eased value is a real value of its column: the hierarchy's layout (`easeRows`, `liveTables` in `engine/render.js`), so links follow. Nodes after `build()` when it is not: a mark with `motion: true` (`easeNodes`, `engine/carry.js`), because a discrete scale has nothing between two slots. Never put an in-between value in a discrete column.
+- Three clients, one clock. Rows before `build()` when the eased value is a real value of its column: the hierarchy's layout (`easeRows`, `liveTables` in `engine/render/live.js`), so links follow. Nodes after `build()` when it is not: a mark with `motion: true` (`easeNodes`, `engine/carry.js`), because a discrete scale has nothing between two slots. Never put an in-between value in a discrete column.
 - The third client is the effects (`effects.motion`, `engine/fade.js`): a weight from 0 to 1 per row and state, mute and shown `onHover` node, stepped in the state pass. The restyle blends from the node's own paint by it (`blendStyle`) and an outline's opacity takes it, so a row leaving a state keeps a fading outline. Which rows are in which state is decided as before; only the drawing fades. Unset, `effects.motion` is decided each frame (`effectsFade` in `engine/render.js`): on when a state has `others` or `neighbours` or hover is linked, since a highlight that changes other rows jumps without it. Tests that read which rows are lit set `motion: false`.
 - A client opens a track (`motion.track(name)`) and steps keyed pixel values toward their goals. `update()` calls `motion.begin()` once and re-renders each frame until `motion.moving()` is false. Add a client, not a second clock.
 - Only the drawing is eased. Never ease a committed value, and never ease what the pointer carries: `fixed` holds a key at its goal, `carried` draws it where the pointer holds it and is where it eases from on release.
@@ -68,10 +69,10 @@ paths:
 - A renderer with no per-node DOM binds `renderers/pointer.js` (`bindPointerEvents`): geometric hit test, the gesture state machine, the cursor. Gesture thresholds and the wheel delta are in `renderers/shared.js`; no renderer keeps its own.
 - The two renderers draw one look. A default one of them applies (text anchor, line step, corner radius, font fallback) is the other's too.
 - On canvas an effect's `filter` goes through `throughFilter` (`canvas/draw.js`): the nodes are drawn on a spare canvas and filtered as one image, so a fill and its stroke are one shape.
-- A gesture's `x`/`y` are the pointer in scene coordinates in every renderer. `_makeDrag` sets `.subject(event => ({ x: event.x, y: event.y }))` — d3.drag's default subject (the bound datum) displaces a rect's drag by its top-left. Never drop it or compensate in a mark.
+- A gesture's `x`/`y` are the pointer in scene coordinates in every renderer. `_makeDrag` (`d3-renderer/gestures.js`) sets `.subject(event => ({ x: event.x, y: event.y }))` — d3.drag's default subject (the bound datum) displaces a rect's drag by its top-left. Never drop it or compensate in a mark.
 - The D3 renderer raises the plane for plane-pick modes and lowers it when the mode flips back.
-- The D3 renderer wires a mark once, when its node is first drawn (`_wire`). The handlers are made once per renderer and read the node's datum, and anything that changes by frame, when they fire. Never bind a listener per frame, and never close over a frame's value in one.
-- The D3 renderer writes an attribute, a style or a label's text only when it differs from what the node has (`sel.call(putAttr, …)`, `sel.call(putStyle, …)`), so a redraw of unchanged rows changes nothing in the DOM (`test/renderer-writes-changes.test.js`). Use them in every draw function, not `attr` / `style`. Only `_applyEffectStyle` writes the effect properties on a mark; it skips a node in no state.
+- The D3 renderer wires a mark once, when its node is first drawn (`_wire` in `d3-renderer/gestures.js`). The handlers are made once per renderer and read the node's datum, and anything that changes by frame, when they fire. Never bind a listener per frame, and never close over a frame's value in one.
+- The D3 renderer writes an attribute, a style or a label's text only when it differs from what the node has (`sel.call(putAttr, …)`, `sel.call(putStyle, …)`, from `d3-renderer/dom.js`), so a redraw of unchanged rows changes nothing in the DOM (`test/renderer-writes-changes.test.js`). Use them in every draw function, not `attr` / `style`. Only `_applyEffectStyle` writes the effect properties on a mark; it skips a node in no state.
 - A declared `projection` comes back as the same object while the plot size and the map window are unchanged (`createViewProjection`). A mark may keep what it projected for as long as it is handed that object (`geoBasemap` does); a live d3 projection is new each frame. Run `npm run bench -w elicitjs` before and after a change meant to make a frame cheaper.
 
 ## Looks (experimental)

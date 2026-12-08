@@ -1,7 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { warn } from '../core/dev.js';
-import { movedFields, numOf, shifted, proposedRows } from './shared.js';
+import { acceptsAll, movedFields, numOf, shifted, proposedRows } from './shared.js';
 
 // follow: when `lead` moves by a delta, every `field` column the edit did not
 // change itself moves by the same delta. A proposal with no active row (a draw, a
@@ -17,13 +16,13 @@ export function follow(options = {}) {
     const { field, lead, table } = constraintOptions('follow', options);
     const followers = Array.isArray(field) ? field : (field != null ? [field] : []);
     if (!lead || !followers.length) {
-        warn(
-            'missing-option', 'follow:fields',
+        return acceptsAll(
+            'follow:fields',
             "follow() needs the columns that follow and the column they follow — " +
             "follow({ field: ['lo', 'hi'], lead: 'mean' }). Without them the constraint " +
-            'accepts every edit unchanged.', { at: 'field' }
+            'accepts every edit unchanged.',
+            'field', { type: 'follow', options: { lead }, field: followers, table }
         );
-        return defineConstraint(() => undefined, { type: 'follow', options: { lead }, field: followers, table });
     }
 
     /**
