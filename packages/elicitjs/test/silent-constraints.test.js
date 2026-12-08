@@ -87,3 +87,56 @@ describe('numbers', () => {
         expect(made(() => constraints.contain({ maxDepth: 2, maxChildren: 3, parent: () => true, child: () => true })).lines).toEqual([]);
     });
 });
+
+// These used to write a wrong value into the rows, not fall back.
+describe('a bound or total that cannot be used', () => {
+    const before = [{ v: 50 }];
+    const context = { activeIndex: 0, field: 'v', schema: { v: { type: 'quantitative', domain: [0, 100] } } };
+    const clamped = (c, v) => {
+        const out = applyConstraint(c, [{ v }], before, context);
+        return Array.isArray(out) ? out[0].v : out;
+    };
+
+    it('clamp reads a null bound as an omitted one', () => {
+        const { c, lines } = made(() => constraints.clamp({ field: 'v', min: null, max: null }));
+        expect(lines).toEqual([]);
+        // The declared domain, not 0 at both ends.
+        expect(clamped(c, 140)).toBe(100);
+        expect(clamped(c, -20)).toBe(0);
+        expect(applyConstraint(c, [{ v: 60 }], before, context)).toBeUndefined();
+    });
+
+    it('clamp warns on a bound that is not a number and uses the declared domain', () => {
+        const { c, lines } = made(() => constraints.clamp({ field: 'v', min: 10, max: 'high' }));
+        expectInvalid(lines, 'clamp({ max }) is a number or a Date, got "high"', 'declared domain');
+        expect(clamped(c, 140)).toBe(100);
+        expect(clamped(c, -20)).toBe(10);
+        expectInvalid(made(() => constraints.clamp({ min: NaN })).lines, 'clamp({ min })', 'got NaN');
+    });
+
+    it('clamp with no usable bound and no domain changes nothing', () => {
+        const { c } = made(() => constraints.clamp({ field: 'v', max: NaN }));
+        expect(applyConstraint(c, [{ v: 140 }], before, { activeIndex: 0, field: 'v', value: 140 })).toBeUndefined();
+    });
+
+    it('clamp takes numbers, Dates and an infinite bound silently', () => {
+        expect(made(() => constraints.clamp({ min: 0, max: 5 })).lines).toEqual([]);
+        expect(made(() => constraints.clamp({ min: -Infinity, max: Infinity })).lines).toEqual([]);
+        const { c, lines } = made(() => constraints.clamp({ field: 'v', max: new Date(2026, 0, 1) }));
+        expect(lines).toEqual([]);
+        const late = new Date(2027, 0, 1);
+        const out = applyConstraint(c, [{ v: late }], [{ v: new Date(2025, 0, 1) }], { activeIndex: 0, field: 'v', value: late });
+        expect(out[0].v).toEqual(new Date(2026, 0, 1));
+    });
+
+    it('maintainSum accepts every edit when total is not a finite number', () => {
+        for (const strategy of ['cap', 'normalize', 'redistribute']) {
+            for (const total of [NaN, Infinity]) {
+                const { c, lines } = made(() => constraints.maintainSum({ total, field: 'v', strategy }));
+                expectInvalid(lines, `maintainSum({ total }) is a finite number, got ${total}`, 'accepts every edit');
+                const old = [{ v: 50 }, { v: 30 }];
+                expect(applyConstraint(c, [{ v: 90 }, { v: 30 }], old, { activeIndex: 0, field: 'v', value: 90 })).toBeUndefined();
+            }
+        }
+    });
+});

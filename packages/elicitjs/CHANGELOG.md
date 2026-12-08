@@ -8,6 +8,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `legend({ tickValues })`: a continuous legend's exact tick values, read as on an axis (Dates or timestamps on a temporal scale).
 
 **Changed**
+- `constraints.clamp`: a `min` or `max` that is `null` is read as omitted, so that bound is the field's declared domain. One that is not a number or a Date warns `invalid-value` and is read the same way. `null` used to bound the value at 0, and a non-number wrote `NaN` into the row.
+- `constraints.maintainSum({ total })` that is `NaN` or infinite warns `invalid-value` and the constraint accepts every edit. It used to write `NaN` into the rows.
 - An option given a value it does not take now warns `invalid-value` and keeps the fallback it had. These used to fall back without a word:
   - `mode` on `edit.slide`, `edit.move` (and `edit.line.sweep`, `edit.geo.move`), `edit.axis.scale` and `edit.scale.categories`;
   - `axis`, `increase` and `extent` on `edit.slide` (a relative slide on an unknown axis wrote nothing);
