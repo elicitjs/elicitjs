@@ -128,7 +128,7 @@ export function createFold(chart, deps) {
         /** @type {{ table: string, source: string, target: string }[]} */
         const out = [];
         for (const m of features) {
-            if (!m || m.type !== 'link' || !m.table || m.table === nodesTable) continue;
+            if (!m || m.tableRole !== 'links' || !m.table || m.table === nodesTable) continue;
             const links = linksIn(schemaSpec, m.table);
             if (out.some((e) => e.table === m.table) || !links || !links.source || !links.target) continue;
             out.push({ table: m.table, source: links.source, target: links.target });
