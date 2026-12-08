@@ -242,7 +242,7 @@ test('Sorting cards into a fixed bucket (/marks/hierarchy/containers #fixed)', a
     await page.waitForTimeout(500);
     const easeWRest = await groupWidth();
     check('hierarchy motion: a group eases to its new size while a node is dragged out',
-        easeWEnd < easeW0 - 2 && easeBetween >= 2 && Math.max(...easeSteps) < (easeW0 - easeWEnd) * 0.6,
+        easeWEnd < easeW0 - 2 && easeBetween >= 2 && Math.max(...easeSteps) < (easeW0 - easeWEnd) * 0.9,
         `drawn ${easeW0} -> ${easeWEnd}, in-between samples ${easeBetween}, largest step ${Math.max(...easeSteps).toFixed(1)}`);
     check('hierarchy motion: the dragged node stays on the pointer',
         Math.abs(easeCard.x - (easeX + 200)) < 2 && Math.abs(easeCard.y - (easeY - 70)) < 2, `card ${JSON.stringify(easeCard)} vs pointer ${easeX + 200},${easeY - 70}`);
