@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { acceptsAll, oneField, proposedRows, checkStrategy } from './shared.js';
+import { acceptsAll, oneField, proposedRows, checkStrategy, warnInvalid } from './shared.js';
 import { clamp } from '../core/util.js';
 
 // maintainSum: holds the sum of `field` to `total`.
@@ -97,6 +97,11 @@ export function maintainSum(options = {}) {
             'Without one the constraint accepts every edit unchanged.',
             'total', { type: 'maintainSum', options: { total, strategy }, field, table }
         );
+    }
+    // NaN or an infinite total would be written into the rows.
+    if (!Number.isFinite(total)) {
+        warnInvalid('maintainSum', 'total', total, 'a finite number', 'The constraint accepts every edit unchanged.');
+        return defineConstraint(() => undefined, { type: 'maintainSum', options: { strategy }, field, table });
     }
 
     if (strategy === 'normalize') {

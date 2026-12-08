@@ -47,7 +47,8 @@ export function checkStrategy(type, strategy, allowed, used) {
 }
 
 /** A value as the message shows it. @param {any} v @returns {string} */
-const shown = (v) => (typeof v === 'function' ? 'a function' : JSON.stringify(v) ?? String(v));
+const shown = (v) => (typeof v === 'function' ? 'a function'
+    : typeof v === 'number' && !Number.isFinite(v) ? String(v) : JSON.stringify(v) ?? String(v));
 
 /**
  * Repair every changed cell (`changedCells`) with `fix(n, field)`, where `n` is
