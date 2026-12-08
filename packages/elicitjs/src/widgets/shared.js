@@ -30,7 +30,7 @@ export function warnUnknownWidgetOptions(widget, opts) {
  * reads the theme each frame) and a mark (which took its paint when the widget
  * was built) cannot disagree.
  * @param {import('../types').ThemeSpec | undefined} [theme]
- * @returns {{ t: import('../types').WidgetTokens, design: import('../types').ResolvedWidgetDesign, theme: import('../types').ThemeSpec }}
+ * @returns {WidgetLook}
  */
 export function widgetLook(theme) {
     const t = { ...resolveTheme(theme).widget };
@@ -39,6 +39,26 @@ export function widgetLook(theme) {
         t,
         design: designOf(t.design),
         theme: /** @type {any} */ ({ ...own, widget: t }),
+    };
+}
+
+/**
+ * @typedef {{ t: import('../types').WidgetTokens, design: import('../types').ResolvedWidgetDesign,
+ *   theme: import('../types').ThemeSpec }} WidgetLook
+ */
+
+/**
+ * A widget: it warns about options it does not read, resolves `opts.theme` once
+ * with `widgetLook`, and hands both to `build`, which returns the spec.
+ * @template O
+ * @param {string} name the keyword, as in `WIDGET_OPTIONS`
+ * @param {(opts: O, look: WidgetLook) => import('../types').ElicitSpec} build
+ * @returns {(opts?: O) => import('../types').ElicitSpec}
+ */
+export function defineWidget(name, build) {
+    return (opts = /** @type {O} */ ({})) => {
+        warnUnknownWidgetOptions(name, opts);
+        return build(opts, widgetLook(/** @type {any} */ (opts).theme));
     };
 }
 
