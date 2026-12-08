@@ -5,9 +5,14 @@
 // wanted, so an edit two drivers claimed was run and committed twice per tick.
 // The per-feature session is shared by every driver on a mark, so a driver's
 // `clear()` nulls only the keys it declared (`sessionKeys`).
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Elicit, plot, edit, authoring, setWarnings } from '../src/index.js';
+import { drivers } from '../src/edit/drivers/index.js';
 import { tick, attach } from './helpers.js';
+
+// Test files share one copy of the library, so the drivers registered here are taken out again.
+const builtIn = [...drivers];
+afterAll(() => { drivers.splice(0, drivers.length, ...builtIn); });
 
 const calls = { byName: 0, byWantsFirst: 0, byWantsSecond: 0, owner: 0, tenant: 0 };
 let seenSession = null;

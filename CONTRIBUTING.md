@@ -141,6 +141,31 @@ demand, and a prefetch that races a compile can 404 or time out. **A single red 
 on a route that passed earlier in the same run is dev-server noise; re-run before
 investigating.**
 
+### Writing a unit test
+
+Unit tests are `packages/elicitjs/test/*.test.js`. A file that mounts a chart starts
+with `// @vitest-environment jsdom`. `test/helpers.js` has what most files need:
+
+- `mount(spec)` makes a chart and puts it on the page. `attach(chart)` puts a chart you
+  made on the page. Either way the chart is destroyed when the test ends.
+- `tick()` waits for the chart's next draw.
+- `captureWarnings(fn)` returns the console lines `fn` made. Await it when `fn` is async.
+
+The files of a worker share one jsdom page and one copy of the library
+(`isolate: false` in `vitest.config.js`), which is why the suite takes about 7 seconds
+and not 22. So a test must leave nothing behind:
+
+- `test/setup.js` empties the page and destroys mounted charts after every test, and
+  turns warnings back on before every file.
+- Put a chart on the page with `mount` or `attach`, never with
+  `document.body.appendChild`, so that it is destroyed.
+- A file that registers a driver takes it out again in `afterAll`, as
+  `test/drivers.test.js` does. A design, an icon or a JSON function cannot be taken out,
+  so give it a name no other test uses (`test-pill`).
+
+To check that a new file depends on no other, run the suite in one worker in a
+shuffled order: `npx vitest run --maxWorkers=1 --sequence.shuffle.files`.
+
 ### The benchmark
 
 `npm run bench -w elicitjs` mounts five charts in Chromium (a 200-point line, a 500-point
