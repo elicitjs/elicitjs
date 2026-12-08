@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createChartStore, StaleWrite } from '../src/charts.js';
 import { connect, call, SHARES } from './helpers.js';
 
@@ -78,7 +78,14 @@ describe('the chart store', () => {
 
 describe('read_chart and update_chart', () => {
     let client;
-    beforeAll(async () => { client = await connect({ local: false }); });
+    // A store of its own: the other test files open charts in the shared one
+    // while this runs, and "the latest chart" would be one of theirs.
+    const shared = process.env.ELICITJS_MCP_CHARTS;
+    beforeAll(async () => {
+        process.env.ELICITJS_MCP_CHARTS = fs.mkdtempSync(path.join(os.tmpdir(), 'charts-test-'));
+        client = await connect({ local: false });
+    });
+    afterAll(() => { process.env.ELICITJS_MCP_CHARTS = shared; });
 
     it('lists the charts, reads one, and writes rows that meet its rules', async () => {
         const { result } = await call(client, 'ask_with_visual', { spec: { ...SHARES, title: 'Split the shares', caption: 'Drag a bar.' } });
