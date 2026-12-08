@@ -91,6 +91,24 @@ const GUIDE_JOINS = inertJoins([["rect", "guide-rect"], ["line", "guide-line"], 
 // Every shape `outlineNodes` can emit.
 const EFFECT_JOINS = inertJoins(["circle", "rect", "ellipse", "line", "path"].map((t) => [t, "effect"]));
 
+// The mark joins by node type: the class, `pointer-events` (the node's own,
+// else this default) and the cursor an editable node shows. Rects, circles and
+// ellipses are hit inside whatever their fill, as the canvas hit test takes
+// them; a path is inert unless it is editable or hoverable.
+/** @param {string} fallback */
+const eventsOr = (fallback) => (/** @type {any} */ d) => d.pointerEvents || fallback;
+const VISIBLE = eventsOr("visible");
+const AUTO = eventsOr("auto");
+/** @type {Record<string, { selector: string, cls: string, events: (d: any) => string, cursor: string }>} */
+const MARK_JOINS = {
+  path: { selector: "path.mark-line", cls: "mark-line", events: (d) => d.pointerEvents || (d.editable || d.hoverable ? "auto" : "none"), cursor: "pointer" },
+  rect: { selector: "rect.mark", cls: "mark", events: VISIBLE, cursor: "move" },
+  circle: { selector: "circle.mark", cls: "mark", events: VISIBLE, cursor: "move" },
+  ellipse: { selector: "ellipse.mark", cls: "mark", events: VISIBLE, cursor: "move" },
+  line: { selector: "line.mark", cls: "mark", events: AUTO, cursor: "move" },
+  text: { selector: "text.mark", cls: "mark", events: AUTO, cursor: "move" },
+};
+
 export class D3Renderer {
   constructor() {
     // node field -> SVG attribute, read by `_applyStyle`.
@@ -258,9 +276,6 @@ export class D3Renderer {
     const parts = partitionScene(scene.children, { clip: !!context.clip });
     warnUndrawn(parts);
     const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects: effectNodes, effectsChrome } = parts;
-    /** @param {any[]} list @param {string} t */
-    const ofType = (list, t) =>
-      list.filter((/** @type {any} */ n) => n.type === t);
 
     const layers = this._sceneLayers(g);
     // Picture fills claim pattern slots as they are styled; written after the draw.
@@ -273,23 +288,9 @@ export class D3Renderer {
     this._drawInert(this._subLayer(layers.guideBack, "guides-data"), guideRegions, REGION_JOINS, GUIDE);
     this._drawInert(this._subLayer(layers.guideBack, "guides-chrome"), guideRegionsChrome, REGION_JOINS, GUIDE);
 
-    // Join by shape type, then reorder to scene order.
-    this._drawPaths(layers.marks, ofType(marks, "path"));
-    this._drawMarks(layers.marks, ofType(marks, "rect"), ofType(marks, "circle"));
-    this._drawEllipses(layers.marks, ofType(marks, "ellipse"));
-    this._drawLines(layers.marks, ofType(marks, "line"));
-    this._drawTextMarks(layers.marks, ofType(marks, "text"));
-    this._drawTouchTargets(layers.marks, marks);
-    this._orderMarkLayer(layers.marks, marks);
-
+    this._drawMarkLayer(layers.marks, marks);
     // Unclipped chrome (axis handles, interactive legends); empty without `clip`.
-    this._drawPaths(layers.chrome, ofType(chrome, "path"));
-    this._drawMarks(layers.chrome, ofType(chrome, "rect"), ofType(chrome, "circle"));
-    this._drawEllipses(layers.chrome, ofType(chrome, "ellipse"));
-    this._drawLines(layers.chrome, ofType(chrome, "line"));
-    this._drawTextMarks(layers.chrome, ofType(chrome, "text"));
-    this._drawTouchTargets(layers.chrome, chrome);
-    this._orderMarkLayer(layers.chrome, chrome);
+    this._drawMarkLayer(layers.chrome, chrome);
 
     // Rules / constraint ticks / guide labels — in front of marks.
     this._drawInert(this._subLayer(layers.guideFront, "guides-data"), guideFront, GUIDE_JOINS, GUIDE);
@@ -1363,30 +1364,56 @@ export class D3Renderer {
   }
 
   /**
-   * Interactive rects and circles. Only `editable` nodes show a drag cursor;
-   * z-order is fixed later by `_orderMarkLayer`.
+   * The mark layer, or the unclipped chrome: one join for each node type, the
+   * hit and touch targets beneath, then the elements in scene order.
+   * @param {any} layer
+   * @param {any[]} nodes the layer's nodes, in scene order
+   */
+  _drawMarkLayer(layer, nodes) {
+    /** @param {string} t */
+    const ofType = (t) => nodes.filter((/** @type {any} */ n) => n.type === t);
+    const rects = ofType("rect");
+    this._drawMarkJoin(layer, "path", ofType("path"));
+    this._drawMarkJoin(layer, "rect", rects);
+    this._drawHitRects(layer, rects);
+    this._drawMarkJoin(layer, "circle", ofType("circle"));
+    this._drawMarkJoin(layer, "ellipse", ofType("ellipse"));
+    this._drawMarkJoin(layer, "line", ofType("line"));
+    this._drawMarkJoin(layer, "text", ofType("text"));
+    this._drawTouchTargets(layer, nodes);
+    this._orderMarkLayer(layer, nodes);
+  }
+
+  /**
+   * One join of mark nodes, interactive or not (`MARK_JOINS`). Only `editable`
+   * nodes show a drag cursor; z-order is fixed later by `_orderMarkLayer`.
+   * @param {any} layer
+   * @param {string} type
+   * @param {any[]} nodes
+   */
+  _drawMarkJoin(layer, type, nodes) {
+    const { selector, cls, events, cursor } = MARK_JOINS[type];
+    const paint = MARKS[type];
+    const sel = layer
+      .selectAll(selector)
+      .data(nodes)
+      .join(type)
+      .call(putAttr, "class", cls)
+      .call(putStyle, "pointer-events", events);
+    this._wire(sel);
+    this._geom(sel, type, paint);
+    this._applyStyle(sel, paint);
+    this._applyEffectStyle(sel, cursor);
+  }
+
+  /**
+   * A zero-area rect can't be hit, so an editable collapsed bar gets a transparent
+   * min-sized hit rect (rectHitBox) with the same drag/click. Keys stay on the bar.
+   * On a touch screen the minimum is a finger's target.
    * @param {any} layer
    * @param {any[]} markRects
-   * @param {any[]} markCircles
    */
-  _drawMarks(layer, markRects, markCircles) {
-    // Honour `pointerEvents: 'none'` so inert nodes don't swallow plane gestures.
-    const rectSel = layer
-      .selectAll("rect.mark")
-      .data(markRects)
-      .join("rect")
-      .call(putAttr, "class", "mark")
-      .call(putStyle, "pointer-events",
-        (/** @type {any} */ d) => d.pointerEvents || "visible",
-      )
-      .call((/** @type {any} */ s) => this._wire(s));
-    this._geomRect(rectSel);
-    this._applyStyle(rectSel, MARKS.rect);
-    this._applyEffectStyle(rectSel, "move");
-
-    // A zero-area rect can't be hit, so an editable collapsed bar gets a transparent
-    // min-sized hit rect (rectHitBox) with the same drag/click. Keys stay on the bar.
-    // On a touch screen the minimum is a finger's target.
+  _drawHitRects(layer, markRects) {
     const minGrab = hasTouch() ? Math.max(MIN_GRAB, 2 * this._touchReach) : MIN_GRAB;
     const hitRects = markRects.filter(
       (/** @type {any} */ d) =>
@@ -1413,26 +1440,13 @@ export class D3Renderer {
     // Keep the hit rect at the bottom: it is a fallback and must not cover real
     // nodes (e.g. stack boundary handles). Never raise() it.
     hitSel.lower();
-
-    const circleSel = layer
-      .selectAll("circle.mark")
-      .data(markCircles)
-      .join("circle")
-      .call(putAttr, "class", "mark")
-      .call(putStyle, "pointer-events",
-        (/** @type {any} */ d) => d.pointerEvents || "visible",
-      )
-      .call((/** @type {any} */ s) => this._wire(s));
-    this._geomCircle(circleSel);
-    this._applyStyle(circleSel, MARKS.circle);
-    this._applyEffectStyle(circleSel, "move");
   }
 
   /**
    * On a touch screen, an invisible target under each small editable circle,
    * ellipse, line and path, so a finger can take it: a circle at least
    * TOUCH_REACH in radius, or a stroke that wide each side. Rects get theirs in
-   * `_drawMarks`. Same shapes as `hitTestTouch` (canvas). Kept beneath the marks.
+   * `_drawHitRects`. Same shapes as `hitTestTouch` (canvas). Kept beneath the marks.
    * @param {any} layer
    * @param {any[]} nodes
    */
@@ -1474,7 +1488,7 @@ export class D3Renderer {
       .call(wire);
 
     layer.selectAll("path.mark-hit").data(strokes.filter((d) => d.type === "path")).join("path")
-      .call(putAttr, "d", (/** @type {any} */ d) => d.d || lineGenerator(d.curve, d.closed)(d.points || []))
+      .call(putAttr, "d", pathD)
       .call(putStyle, "fill", "none")
       .call(putStyle, "stroke", "transparent")
       .call(putStyle, "stroke-width", 2 * reach)
@@ -1482,91 +1496,6 @@ export class D3Renderer {
       .call(putStyle, "stroke-linejoin", "round")
       .call(putStyle, "pointer-events", "stroke")
       .call(wire);
-  }
-
-  /**
-   * Interactive ellipses. Same wiring as the circles in `_drawMarks`: hit inside
-   * whatever their fill, as the canvas hit test takes them.
-   * @param {any} layer
-   * @param {any[]} ellipses
-   */
-  _drawEllipses(layer, ellipses) {
-    const sel = layer
-      .selectAll("ellipse.mark")
-      .data(ellipses)
-      .join("ellipse")
-      .call(putAttr, "class", "mark")
-      .call(putStyle, "pointer-events",
-        (/** @type {any} */ d) => d.pointerEvents || "visible",
-      )
-      .call((/** @type {any} */ s) => this._wire(s));
-    this._geomEllipse(sel);
-    this._applyStyle(sel, MARKS.ellipse);
-    this._applyEffectStyle(sel, "move");
-  }
-
-  /**
-   * Line marks, interactive or not. Only `editable` nodes show a drag cursor.
-   * @param {any} layer
-   * @param {any[]} lines
-   */
-  _drawLines(layer, lines) {
-    const sel = layer
-      .selectAll("line.mark")
-      .data(lines)
-      .join("line")
-      .call(putAttr, "class", "mark")
-      .call(putStyle, "pointer-events",
-        (/** @type {any} */ d) => d.pointerEvents || "auto",
-      )
-      .call((/** @type {any} */ s) => this._wire(s));
-    this._geomLine(sel);
-    this._applyStyle(sel, MARKS.line);
-    this._applyEffectStyle(sel, "move");
-  }
-
-  /**
-   * Path marks: points + curve, or an SVG `d` string. Inert unless `editable`.
-   * @param {any} layer
-   * @param {any[]} paths
-   */
-  _drawPaths(layer, paths) {
-    const sel = layer
-      .selectAll("path.mark-line")
-      .data(paths)
-      .join("path")
-      .call(putAttr, "class", "mark-line")
-      .call(putStyle, "pointer-events",
-        (/** @type {any} */ d) =>
-          d.pointerEvents || (d.editable || d.hoverable ? "auto" : "none"),
-      )
-      .call(putAttr, "d", (/** @type {any} */ d) => {
-        if (d.d) return d.d;
-        return lineGenerator(d.curve, d.closed)(d.points || []);
-      });
-    this._applyStyle(sel, MARKS.path);
-    this._applyEffectStyle(sel, "pointer");
-    this._wire(sel);
-  }
-
-  /**
-   * Text marks. Same wiring as _drawMarks; dblclick may open _editText.
-   * @param {any} layer
-   * @param {any[]} texts
-   */
-  _drawTextMarks(layer, texts) {
-    const sel = layer
-      .selectAll("text.mark")
-      .data(texts)
-      .join("text")
-      .call(putAttr, "class", "mark")
-      .call(putStyle, "pointer-events",
-        (/** @type {any} */ d) => d.pointerEvents || "auto",
-      )
-      .call((/** @type {any} */ s) => this._wire(s));
-    this._geomText(sel, MARKS.text.textAnchor);
-    this._applyStyle(sel, MARKS.text);
-    this._applyEffectStyle(sel, "move");
   }
 
   /**
