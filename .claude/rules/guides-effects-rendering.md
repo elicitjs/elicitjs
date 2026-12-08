@@ -70,6 +70,9 @@ paths:
 - On canvas an effect's `filter` goes through `throughFilter` (`canvas/draw.js`): the nodes are drawn on a spare canvas and filtered as one image, so a fill and its stroke are one shape.
 - A gesture's `x`/`y` are the pointer in scene coordinates in every renderer. `_makeDrag` sets `.subject(event => ({ x: event.x, y: event.y }))` — d3.drag's default subject (the bound datum) displaces a rect's drag by its top-left. Never drop it or compensate in a mark.
 - The D3 renderer raises the plane for plane-pick modes and lowers it when the mode flips back.
+- The D3 renderer wires a mark once, when its node is first drawn (`_wire`). The handlers are made once per renderer and read the node's datum, and anything that changes by frame, when they fire. Never bind a listener per frame, and never close over a frame's value in one.
+- The D3 renderer writes an attribute, a style or a label's text only when it differs from what the node has (`sel.call(putAttr, …)`, `sel.call(putStyle, …)`), so a redraw of unchanged rows changes nothing in the DOM (`test/renderer-writes-changes.test.js`). Use them in every draw function, not `attr` / `style`. Only `_applyEffectStyle` writes the effect properties on a mark; it skips a node in no state.
+- A declared `projection` comes back as the same object while the plot size and the map window are unchanged (`createViewProjection`). A mark may keep what it projected for as long as it is handed that object (`geoBasemap` does); a live d3 projection is new each frame. Run `npm run bench -w elicitjs` before and after a change meant to make a frame cheaper.
 
 ## Looks (experimental)
 

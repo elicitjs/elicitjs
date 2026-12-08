@@ -23,9 +23,17 @@ merged too (`cdb6913`, branch `fix/drawing-bugs`). The full chain passes on that
 tests, 103 MCP tests, 859 browser checks, no warnings, in about 3 minutes. `main` is not pushed
 yet, so the CI `browser` job has not run on GitHub.
 
-What is left, in the order of section 8: P0 and the per-frame costs (step 3); T5, T6, U3, U4, U5
-(step 4); S1 to S16 and the dead code (step 6); D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3
-(silent degradation) is untouched.
+**Step 3 (benchmark and per-frame costs), branch `perf/per-frame`, not merged.** P0 is written
+(`npm run bench -w elicitjs`). It showed where a drag's time went, which was not where section 4
+guessed: the SVG renderer took about two thirds of every drag event, and P2, P5 and P8 together
+under 3%. Fixed: P1, P12 (SVG), P7 for declared projections and the basemap, and one cost the
+audit had missed (every attribute of every node written again each frame). A drag event now takes
+55 to 59% less script time on four of the five charts and 97% less on the map; the numbers are in
+section 4. The full chain passes on the branch: 1,885 unit tests, 859 browser checks, no warnings.
+
+What is left, in the order of section 8: T5, T6, U3, U4, U5 (step 4); S1 to S16 and the dead code
+(step 6); D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3 (silent degradation) is untouched.
+The performance items not taken are listed after the table in section 4.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
 
@@ -369,7 +377,9 @@ or an unknown `extends` design; the orthogonal router skips its repair above abo
 
 ## 4. Performance
 
-There is no benchmark in the repo, so nothing below is measured in a browser. Start with P0.
+The table is the audit as first written, before anything was measured. P0 is now done, and what
+it measured follows the table. Read that first: several items below turned out to cost almost
+nothing.
 
 | # | Finding | Where | Checked |
 |---|---|---|---|
@@ -391,6 +401,56 @@ There is no benchmark in the repo, so nothing below is measured in a browser. St
 | P15 | **Layouts:** `dodge` packing is O(n⁴) in the worst case and runs on every drag tick in preview; `layout.pack` is O(n³); the force layout holds three dense N×N arrays. | `core/fit.js:737`, `core/arrange.js:301`, `core/graph/stress.js:21` | reported |
 | P16 | Canvas paints invisible hit nodes (fat transparent strokes). Each image load triggers a full repaint. | `renderers/canvas/draw.js:124,23` | reported |
 | P17 | `inferDomainFromValues` uses `Math.min(...values)` and overflows the stack at 300k values. | `core/encoding.js:410` | run |
+
+### 4.1 Measured, and what was fixed (branch `perf/per-frame`)
+
+`npm run bench -w elicitjs` mounts five charts in Chromium, drags across each (5 strokes of 100
+drag events) and reports the mean script time of one drag event: dispatch, constraints and a full
+render. `--profile` lists the functions that took most. `CONTRIBUTING.md` has the options.
+
+| Chart | Before | After | Change |
+|---|---|---|---|
+| line, 200 points | 2.16 ms | 0.91 ms | -58% |
+| scatter, 500 points | 4.35 ms | 1.79 ms | -59% |
+| network, 100 nodes, force layout | 5.33 ms | 2.21 ms | -59% |
+| map, 10,000-vertex basemap, declared projection | 9.69 ms | 0.29 ms | -97% |
+| shared dataset, 3 charts of 100 rows | 3.04 ms | 1.38 ms | -55% |
+
+In jsdom the same run gives -45% to -62%, and -91% on the map. With the browser's style and layout
+counted after each event (`--layout`) it is -47% to -57%, and -97% on the map. Paint is not
+measured by either.
+
+What was changed, in commit order:
+
+| Item | Change | Effect alone |
+|---|---|---|
+| P1 | A mark's listeners (click, double click, drag, hover, keyboard) are made once per renderer and bound when a node is first drawn. They read the datum when they fire. | -20 to -30% |
+| P12 | The SVG renderer measures the svg (a forced layout) only on a touch screen; a touch press measures for itself. Canvas and reflow mode are not changed. | with P1: -40% |
+| P7 | A declared projection is kept per plot size and map window, and `geoBasemap` keeps its paths while it is handed the same projection. A live d3 projection is still read every frame. | map: -97% |
+| new | The SVG renderer writes an attribute, a style or a label's text only when it differs from what the node has. Before, every node had 20 to 30 writes per frame, changed or not. | to -52% |
+| new | The effect style pass skips a node that is in no state and had no effect style last frame. | to -58% |
+
+Not taken, with the reason:
+
+- **P2, P5, P8: measured, too small to be worth the risk.** `resolveScales` and `resolveView`
+  together are 2.5% of a drag event, the spec guards 0.1% and `collectEdits` 0.1%. The duplication
+  they describe is real and belongs with the consolidation in step 6 (S items), not here.
+- **P3: 12% of a network drag, not clearly redundant.** `settleLayout` spends it measuring node
+  boxes (`nodeBox`, `extentOf`) for the layout that holds the other nodes while one is dragged.
+  Keeping the boxes of rows that did not change would cut it; that needs a rule for when a box is
+  stale, so it was left.
+- **P10: half of a shared-dataset drag is the other charts redrawing** (`refreshOthers`). They show
+  the rows that changed, so the redraw is not redundant; drawing them once per frame, not once per
+  event, would be a behaviour change and is yours to decide.
+- **P7, the rest:** `geoPolygon`, `geoLine` and `geoRect` still project every row each frame.
+- **P4, P6, P9, P11, P13 to P17** are not covered by the five scenarios and were not looked at.
+  Add a scenario before changing one.
+
+What is left in a frame, from the profile of all five: the renderer 65% (comparing each node with
+the DOM is now most of it), building nodes 17%, the layout 4%, the state pass 3%, scales 2.5%.
+Redrawing the other charts of a shared dataset is 10%, counted inside the renderer and the build
+as well. The next step that would matter is not drawing a node
+whose datum did not change, which needs the engine to say which rows changed.
 
 P1, P2, P3 and P5 apply to every chart on every frame and are the ones to do first.
 
@@ -492,8 +552,9 @@ The day counts are my estimates.
    cheaper to verify. Target: a full local run in about 3 minutes, green on an untouched tree.
 2. **Done.** **Data-loss bugs (2 to 3 days): B1 to B13,** each with a unit test. S14 and S5 were
    not taken with them and stay in step 6.
-3. **Next.** **A benchmark, then the per-frame costs (3 to 4 days): P0, then P1, P2, P3, P5, P8.**
-   Split `render.js` into its passes as part of P2.
+3. **Done on branch `perf/per-frame`, not merged.** **A benchmark, then the per-frame costs: P0,
+   then P1, P12, P7 and two costs the benchmark found.** P2, P3, P5 and P8 were measured and left
+   (section 4.1). Splitting `render.js` into its passes moves to step 6.
 4. **T7 done.** **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,
    a CI job, an 8 s unit suite. Target: everything in about a minute.
 5. **Done.** **Drawing bugs (about a week, can be spread out): B14 to B40,** by area. The matching
