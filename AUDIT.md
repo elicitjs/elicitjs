@@ -19,8 +19,13 @@ Line numbers are for commit `ef0817a`.
 
 **Status, end of 7 December.** Steps 1 and 2 of section 8 are done and merged into `main`
 (`10af66c` for the gates, `2010a69` for the bugs). T7, C3 and all of section 3.2 (B14 to B40) are
-done on branch `fix/drawing-bugs`, not merged yet. The full chain passes there: 1,871 unit tests,
-103 MCP tests, 859 browser checks, no warnings, in about 3 minutes.
+merged too (`cdb6913`, branch `fix/drawing-bugs`). The full chain passes on that tree: 1,871 unit
+tests, 103 MCP tests, 859 browser checks, no warnings, in about 3 minutes. `main` is not pushed
+yet, so the CI `browser` job has not run on GitHub.
+
+What is left, in the order of section 8: P0 and the per-frame costs (step 3); T5, T6, U3, U4, U5
+(step 4); S1 to S16 and the dead code (step 6); D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3
+(silent degradation) is untouched.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
 
@@ -31,7 +36,6 @@ done on branch `fix/drawing-bugs`, not merged yet. The full chain passes there: 
 | T3 | Cards carry `data-ready`, the shell `data-hydrated`; gesture helpers wait two frames. 315 of 346 pauses gone. Motion left on: outside the motion sections it costs about 1 s, so emulating reduced motion would only lose coverage. Routes are also visited on four pages at once (`--workers`). | `check:warnings` 75 s → 14 s; `verify:browser` 251 s → 100 s; **full chain 3 min**, 850 checks green |
 | C1, C2, U1 | `check:changed` on `main` compares with what is pushed, counts deleted files, and runs every unit test for a library change. | |
 | U10 | The stale comment in `verify-browser.mjs` (the one in `vitest.config.js` is still there). | |
-
 | T7 | CI has a `browser` job: `npm run check:changed -- --browser` runs both gates on every route, on the production build. No shards and no retry yet: one job takes about 2.5 minutes locally, and the build has not shown the hydration flake. Add a retry only if CI proves flaky. | commit `1cfd2cb`; not yet seen running on GitHub |
 | C3 | `check:changed` runs the full chain and the MCP tests when the root `package.json` or the lockfile changed, and the library chain for the library's config files and `spec.schema.json`. | |
 
@@ -76,7 +80,7 @@ undeclared values can stack in a different order in different groups; `refDomain
 `withRowValues` (`resolve.js`) repeat one rule and could be merged; on an axis with an open end a
 drag cannot go past the furthest row, as on a field with no domain.
 
-**Bugs, section 3.2** (branch `fix/drawing-bugs`). Nine agents worked in parallel, each on its own
+**Bugs, section 3.2** (branch `fix/drawing-bugs`, merged in `cdb6913`). Nine agents worked in parallel, each on its own
 files; each bug has a commit and a test that failed before the fix. I read every report, fixed what
 crossed agents' files, and ran the full chain on the result.
 
@@ -488,12 +492,12 @@ The day counts are my estimates.
    cheaper to verify. Target: a full local run in about 3 minutes, green on an untouched tree.
 2. **Done.** **Data-loss bugs (2 to 3 days): B1 to B13,** each with a unit test. S14 and S5 were
    not taken with them and stay in step 6.
-3. **A benchmark, then the per-frame costs (3 to 4 days): P0, then P1, P2, P3, P5, P8.**
+3. **Next.** **A benchmark, then the per-frame costs (3 to 4 days): P0, then P1, P2, P3, P5, P8.**
    Split `render.js` into its passes as part of P2.
-4. **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,
+4. **T7 done.** **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,
    a CI job, an 8 s unit suite. Target: everything in about a minute.
-5. **Drawing bugs (about a week, can be spread out): B14 to B40,** by area. Take the matching
-   simplification with each area: S12 with the mark bugs, S9 with B20, S7 with B25.
+5. **Done.** **Drawing bugs (about a week, can be spread out): B14 to B40,** by area. The matching
+   simplifications (S12, S9, S7) were not taken with them and stay in step 6.
 6. **Consolidation (about a week): S1 to S16** not already done, and the dead code in section 7.
    Do S1, S13 and section 7 first: they are mechanical and low risk.
 7. **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
