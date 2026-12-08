@@ -378,6 +378,48 @@ function fitWindow(base, win, dims) {
  * @returns {ProjectionContext | null}
  */
 export function createViewProjection(projectionOpt, dims, win) {
+    const declared = typeof projectionOpt === 'string'
+        || (!!projectionOpt && typeof projectionOpt === 'object' && typeof projectionOpt.stream !== 'function' && !projectionOpt.raw);
+    // A live d3 projection can be changed between frames with no sign, so it is made each time.
+    if (!declared) return makeViewProjection(projectionOpt, dims, win);
+    const key = `${dims.width}|${dims.height}|${win ? [...win.lon, ...win.lat].join(',') : ''}`;
+    if (typeof projectionOpt === 'string') {
+        const name = `${projectionOpt}|${key}`;
+        if (!namedViews.has(name)) {
+            if (namedViews.size >= 32) namedViews.clear();
+            namedViews.set(name, makeViewProjection(projectionOpt, dims, win));
+        }
+        return namedViews.get(name) || null;
+    }
+    let views = lastViews.get(projectionOpt);
+    if (!views) lastViews.set(projectionOpt, views = new Map());
+    if (!views.has(key)) {
+        // A frame may ask at two sizes (before and after legends take their room).
+        if (views.size >= 4) views.clear();
+        views.set(key, makeViewProjection(projectionOpt, dims, win));
+    }
+    return views.get(key) || null;
+}
+
+/**
+ * The projections made from each declared `projection` option, by the plot's
+ * size and the map's window. A drag redraws a map many times;
+ * making the projection again fits its whole `domain` again. The same object
+ * back also tells a mark its shapes have not moved. The option is read as
+ * declared: changing the object in place is not seen.
+ * @type {WeakMap<object, Map<string, ProjectionContext | null>>}
+ */
+const lastViews = new WeakMap();
+/** The same for a projection named by a string. @type {Map<string, ProjectionContext | null>} */
+const namedViews = new Map();
+
+/**
+ * @param {string | ProjectionOptions | any | null | undefined} projectionOpt
+ * @param {{ width: number, height: number }} dims
+ * @param {MapWindow | null} win
+ * @returns {ProjectionContext | null}
+ */
+function makeViewProjection(projectionOpt, dims, win) {
     const base = createProjection(projectionOpt, dims);
     if (!base || !win || typeof base.raw.stream !== 'function') return base;
     const view = fitWindow(base, win, dims);

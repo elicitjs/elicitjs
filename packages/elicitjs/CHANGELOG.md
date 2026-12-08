@@ -24,6 +24,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `ui.handles`, `ui.actions` and `ui.network` show their controls on the selected row as well as the hovered one, and keep them while a grip or button has keyboard focus. They showed on hover only, so a finger or the keyboard could not reach them.
 - Enter or Space on a focused mark is a click on it (SVG renderer), so the keyboard runs click edits such as `select()` and `cycle()`. Only the arrow keys did anything before.
 - `layout.network.force` keeps a settled drawing exactly where it is, and `layout.dodge` packs any number of rows. Rows or nodes that cannot fit in the plot warn `degraded-drawing`.
+- A declared `projection` (a name or an options object) and a `geoBasemap`'s `geojson` are read once for each plot size and map window, not on every frame. Changing either object in place after the chart is made is no longer seen; a live d3 projection is still read every frame.
 
 **Fixed**
 - `count({ max })` beside a `lock` dropped a locked row and duplicated another. A locked row is never dropped now; when locked rows fill the table, a new row is refused with a `write-refused` warning.

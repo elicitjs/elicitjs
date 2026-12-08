@@ -111,7 +111,7 @@ export function scenarios(E, d3) {
                 }
                 const geojson = { type: 'FeatureCollection', features };
                 const W = 640, H = 400;
-                const projection = d3.geoMercator().fitExtent([[10, 10], [W - 10, H - 10]], geojson);
+                const projection = { type: 'mercator', domain: geojson, inset: 10 };
                 const data = Array.from({ length: 20 }, () => ({ lon: -123.3 + rnd() * 0.35, lat: 49.1 + rnd() * 0.2 }));
                 const chart = Elicit({
                     width: W, height: H, margins: { top: 0, right: 0, bottom: 0, left: 0 }, motion: false, projection, data,
