@@ -9,6 +9,7 @@
 
 import { rescaled } from './scales.js';
 import { resolveScales } from './resolve.js';
+import { LENGTH_CHANNELS } from './encoding.js';
 
 /**
  * @typedef {{ ax: number, bx: number, ay: number, by: number, k: number }} Magnify
@@ -44,13 +45,6 @@ function magnifyOf(base, view) {
     if (Math.abs(ax - 1) < 1e-9 && Math.abs(ay - 1) < 1e-9) return null;
     return { ax, bx, ay, by, k: Math.min(ax, ay) };
 }
-
-/** Which factor a length channel takes. @type {Record<string, 'x' | 'y' | 'k'>} */
-const LENGTH_CHANNELS = {
-    size: 'k', cornerRadius: 'k', strokeWidth: 'k', fontSize: 'k',
-    width: 'x', rx: 'x', dx: 'x',
-    height: 'y', ry: 'y', dy: 'y',
-};
 
 /** @param {Magnify} m @param {'x' | 'y' | 'k'} which */
 const factorOf = (m, which) => (which === 'x' ? m.ax : which === 'y' ? m.ay : m.k);
