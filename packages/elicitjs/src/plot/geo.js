@@ -150,6 +150,10 @@ export function geoBasemap(options = {}) {
         fill = '#e2e8f0',
     } = opts;
     const object = geojson || null;
+    // The paths of the last frame and the projection that drew them. The engine
+    // hands back the same projection while the map has not moved or resized.
+    /** @type {{ projection: any, paths: (string | null)[] } | null} */
+    let drawn = null;
 
     return {
         ...markCommon(opts),
@@ -181,12 +185,20 @@ export function geoBasemap(options = {}) {
                 ? object.features
                 : [object];
 
+            if (!drawn || drawn.projection !== projection) {
+                drawn = {
+                    projection,
+                    paths: list.map((/** @type {any} */ item) => {
+                        const geom = item && item.type === 'Feature' ? item.geometry : item;
+                        return geom ? projection.path(geom) : null;
+                    }),
+                };
+            }
+            const paths = drawn.paths;
+
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
-            list.forEach((/** @type {any} */ item) => {
-                const geom = item && item.type === 'Feature' ? item.geometry : item;
-                if (!geom) return;
-                const d = projection.path(geom);
+            paths.forEach((d) => {
                 if (!d) return;
                 nodes.push({
                     type: 'path',

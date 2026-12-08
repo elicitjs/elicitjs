@@ -16,6 +16,59 @@ import { measureText, textBox } from "../../core/measure.js";
 const cssProp = (/** @type {string} */ k) =>
   k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 
+// Most of a frame's nodes are as they were, and writing an attribute costs even
+// when it is given the value it has. These two write only a difference; the
+// result is what d3's `attr` and `style` leave. Use them with
+// `sel.call(putAttr, name, value)`.
+
+/**
+ * @param {any} sel
+ * @param {string} name
+ * @param {any} value a value, or a function of the datum; null removes
+ */
+function putAttr(sel, name, value) {
+  const fn = typeof value === "function" ? value : null;
+  sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
+    const el = nodes[i];
+    const v = fn ? fn.call(el, d, i, nodes) : value;
+    if (v == null) {
+      if (el.hasAttribute(name)) el.removeAttribute(name);
+    } else if (el.getAttribute(name) !== String(v)) {
+      el.setAttribute(name, v);
+    }
+  });
+}
+
+/**
+ * @param {any} el
+ * @param {string} name a CSS property
+ * @param {any} v null removes
+ */
+function writeStyle(el, name, v) {
+  const now = el.style.getPropertyValue(name);
+  if (v == null) {
+    if (now !== "") el.style.removeProperty(name);
+  } else if (now !== String(v)) {
+    el.style.setProperty(name, v);
+  }
+}
+
+/**
+ * @param {any} sel
+ * @param {string} name a CSS property
+ * @param {any} value a value, or a function of the datum; null removes
+ */
+function putStyle(sel, name, value) {
+  const fn = typeof value === "function" ? value : null;
+  sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
+    writeStyle(nodes[i], name, fn ? fn.call(nodes[i], d, i, nodes) : value);
+  });
+}
+
+// The effect properties but `cursor`, with their CSS names.
+/** @type {[string, string][]} */
+const EFFECT_CSS = ELEMENT_EFFECT_PROPS.filter((k) => k !== "cursor").map((k) => [k, cssProp(k)]);
+
 export class D3Renderer {
   constructor() {
     // node field -> [SVG attribute, base default], read by `_applyStyle`.
@@ -43,9 +96,15 @@ export class D3Renderer {
     // (0 for a mouse), which plane events carry to the engine.
     this._touchReach = 0;
     this._pressReach = 0;
+    this._sceneWidth = 0;
     // Every handler reports through this, so `destroy()` silences them all at once.
     /** @type {(e: any) => void} */
     this._emit = (e) => { if (this._onEvent) this._onEvent(e); };
+    // The mark listeners, made once and bound to a node when it is first drawn
+    // (see _wire). What changes by frame is read when one fires.
+    this._hoverOn = true;
+    this._focusOutline = false;
+    this._handlers = this._makeHandlers(this._emit);
     // One pointer-tracking throttle for the renderer's life: a `pointerleave`
     // must be able to cancel a move reported before the last render.
     /** @type {((event: any) => [number, number]) | null} */
@@ -88,6 +147,7 @@ export class D3Renderer {
       g.selectAll(".mark, .mark-hit, path.mark-line")
         .on("click", null).on("dblclick", null).on("keydown", null)
         .on("pointerenter", null).on("pointerleave", null).on(".drag", null)
+        .property("__wired", null)
         .attr("tabindex", null);
     }
     if (svg) svg.on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
@@ -162,34 +222,19 @@ export class D3Renderer {
     this._bindPointerTracking(d3.select(container).select("svg"), pointer, onEvent, !!context.tracksPointer);
     this._bindWheel(d3.select(container).select("svg"), pointer, onEvent, !!context.hasWheel);
     this._bindTouch(d3.select(container).select("svg"));
-    // TOUCH_REACH screen px in scene px: a 'scale' chart may be drawn smaller.
-    const svgBox = /** @type {any} */ (d3.select(container).select("svg").node()).getBoundingClientRect();
-    this._touchReach = TOUCH_REACH * (svgBox && svgBox.width ? width / svgBox.width : 1);
+    // Only a touch screen draws touch targets. Measuring forces a layout, so a
+    // device without one skips it; a touch press measures for itself.
+    this._sceneWidth = width;
+    if (hasTouch()) this._touchReach = this._measureReach();
 
     // One drag behaviour for the renderer's life. d3.drag follows a touch with
     // listeners on the mark itself, so a behaviour rebuilt each render would
     // replace them mid-stroke and drop every touch drag.
     if (!this._drag) this._drag = this._makeDrag(this._emit);
-    const drag = this._drag;
-    // Hover and keyboard bind to the same nodes as drag.
-    const hover = this._makeHover(onEvent, effects.hovered);
+    // Read by the mark listeners when they fire.
+    this._hoverOn = !effects.hovered || effects.hovered.enabled !== false;
     // focusOutline gates only the native focus ring.
-    const keys = this._makeKeyboard(onEvent, focusOutline);
-    // A click on a mark. d3.drag suppresses the click after a real drag.
-    /** @param {any} event @param {any} d */
-    const markClick = (event, d) => {
-      const [px, py] = pointer(event);
-      onEvent({ type: "click", x: px, y: py, node: d, rawEvent: event });
-    };
-    // A double click on a mark. stopPropagation keeps it off the plane, where a
-    // create edit would add a row.
-    /** @param {any} event @param {any} d */
-    const markDblClick = (event, d) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const [px, py] = pointer(event);
-      onEvent({ type: "dblclick", x: px, y: py, node: d, rawEvent: event });
-    };
+    this._focusOutline = focusOutline;
 
     // Role layers are fixed; within the mark layer, scene order is z-order.
     const parts = partitionScene(scene.children, { clip: !!context.clip });
@@ -211,22 +256,21 @@ export class D3Renderer {
     this._drawGuideRegions(this._subLayer(layers.guideBack, "guides-chrome"), guideRegionsChrome);
 
     // Join by shape type, then reorder to scene order.
-    const io = { drag, markClick, markDblClick, keys, hover };
-    this._drawPaths(layers.marks, ofType(marks, "path"), io);
-    this._drawMarks(layers.marks, ofType(marks, "rect"), ofType(marks, "circle"), io);
-    this._drawEllipses(layers.marks, ofType(marks, "ellipse"), io);
-    this._drawLines(layers.marks, ofType(marks, "line"), io);
-    this._drawTextMarks(layers.marks, ofType(marks, "text"), io);
-    this._drawTouchTargets(layers.marks, marks, io);
+    this._drawPaths(layers.marks, ofType(marks, "path"));
+    this._drawMarks(layers.marks, ofType(marks, "rect"), ofType(marks, "circle"));
+    this._drawEllipses(layers.marks, ofType(marks, "ellipse"));
+    this._drawLines(layers.marks, ofType(marks, "line"));
+    this._drawTextMarks(layers.marks, ofType(marks, "text"));
+    this._drawTouchTargets(layers.marks, marks);
     this._orderMarkLayer(layers.marks, marks);
 
     // Unclipped chrome (axis handles, interactive legends); empty without `clip`.
-    this._drawPaths(layers.chrome, ofType(chrome, "path"), io);
-    this._drawMarks(layers.chrome, ofType(chrome, "rect"), ofType(chrome, "circle"), io);
-    this._drawEllipses(layers.chrome, ofType(chrome, "ellipse"), io);
-    this._drawLines(layers.chrome, ofType(chrome, "line"), io);
-    this._drawTextMarks(layers.chrome, ofType(chrome, "text"), io);
-    this._drawTouchTargets(layers.chrome, chrome, io);
+    this._drawPaths(layers.chrome, ofType(chrome, "path"));
+    this._drawMarks(layers.chrome, ofType(chrome, "rect"), ofType(chrome, "circle"));
+    this._drawEllipses(layers.chrome, ofType(chrome, "ellipse"));
+    this._drawLines(layers.chrome, ofType(chrome, "line"));
+    this._drawTextMarks(layers.chrome, ofType(chrome, "text"));
+    this._drawTouchTargets(layers.chrome, chrome);
     this._orderMarkLayer(layers.chrome, chrome);
 
     // Rules / constraint ticks / guide labels — in front of marks.
@@ -437,47 +481,47 @@ export class D3Renderer {
     // 'scale' uses a viewBox at 100% width; other modes size in pixels.
     if (responsive === "scale") {
       svg
-        .attr("viewBox", `0 0 ${width} ${height}`)
-        .attr("preserveAspectRatio", "xMidYMid meet")
-        .attr("width", null)
-        .attr("height", null)
-        .style("width", "100%")
-        .style("height", "auto");
+        .call(putAttr, "viewBox", `0 0 ${width} ${height}`)
+        .call(putAttr, "preserveAspectRatio", "xMidYMid meet")
+        .call(putAttr, "width", null)
+        .call(putAttr, "height", null)
+        .call(putStyle, "width", "100%")
+        .call(putStyle, "height", "auto");
     } else {
       svg
-        .attr("viewBox", null)
-        .attr("width", width)
-        .attr("height", height)
-        .style("width", null)
-        .style("height", null);
+        .call(putAttr, "viewBox", null)
+        .call(putAttr, "width", width)
+        .call(putAttr, "height", height)
+        .call(putStyle, "width", null)
+        .call(putStyle, "height", null);
     }
 
-    svg.style("overflow", overflow === "visible" ? "visible" : null);
+    svg.call(putStyle, "overflow", overflow === "visible" ? "visible" : null);
     // `clip` confines the marks, guides and effects (not chrome) to its rect.
     if (clip) {
       let defs = svg.select("defs");
       if (defs.empty()) defs = /** @type {any} */ (svg).insert("defs", ":first-child");
       if (!this._clipId) this._clipId = `ec${Math.random().toString(36).slice(2, 8)}`;
       let cp = defs.select(`#${this._clipId}`);
-      if (cp.empty()) cp = defs.append("clipPath").attr("id", this._clipId);
+      if (cp.empty()) cp = defs.append("clipPath").call(putAttr, "id", this._clipId);
       let r = cp.select("rect");
       if (r.empty()) r = cp.append("rect");
-      r.attr("x", clip.x).attr("y", clip.y).attr("width", clip.width).attr("height", clip.height);
+      r.call(putAttr, "x", clip.x).call(putAttr, "y", clip.y).call(putAttr, "width", clip.width).call(putAttr, "height", clip.height);
     }
     // Applied to the mark layer, guides and data effects; chrome stays unclipped.
     this._clipUrl = clip ? `url(#${this._clipId})` : null;
 
     const g = svg
       .select(".scene-container")
-      .attr("transform", `translate(${margins.left},${margins.top})`);
+      .call(putAttr, "transform", `translate(${margins.left},${margins.top})`);
     g.select("rect.plane")
-      .attr("width", innerWidth)
-      .attr("height", innerHeight);
+      .call(putAttr, "width", innerWidth)
+      .call(putAttr, "height", innerHeight);
     const layers = this._sceneLayers(g);
-    layers.marks.attr("clip-path", this._clipUrl);
-    this._subLayer(layers.guideBack, "guides-data").attr("clip-path", this._clipUrl);
-    this._subLayer(layers.guideFront, "guides-data").attr("clip-path", this._clipUrl);
-    this._subLayer(layers.effects, "effects-data").attr("clip-path", this._clipUrl);
+    layers.marks.call(putAttr, "clip-path", this._clipUrl);
+    this._subLayer(layers.guideBack, "guides-data").call(putAttr, "clip-path", this._clipUrl);
+    this._subLayer(layers.guideFront, "guides-data").call(putAttr, "clip-path", this._clipUrl);
+    this._subLayer(layers.effects, "effects-data").call(putAttr, "clip-path", this._clipUrl);
     return { g, plane: g.select("rect.plane") };
   }
 
@@ -757,6 +801,16 @@ export class D3Renderer {
   }
 
   /**
+   * TOUCH_REACH screen px in scene px: a 'scale' chart may be drawn smaller.
+   * @returns {number}
+   */
+  _measureReach() {
+    const svg = this._sceneG && this._sceneG.node() && this._sceneG.node().ownerSVGElement;
+    const box = svg && svg.getBoundingClientRect();
+    return TOUCH_REACH * (box && box.width ? this._sceneWidth / box.width : 1);
+  }
+
+  /**
    * Bound once per svg, before any touch starts.
    * - A plane gesture runs on pointer events, which don't stop the browser from
    *   panning, so cancel the touchmove while one is open. Every other touch over
@@ -771,7 +825,7 @@ export class D3Renderer {
       if (this._planeGesture && event.cancelable) event.preventDefault();
     };
     this._pressHandler = (/** @type {any} */ event) => {
-      this._pressReach = event.pointerType === "touch" ? this._touchReach : 0;
+      this._pressReach = event.pointerType === "touch" ? this._measureReach() : 0;
     };
     this._touchNode = node;
     node.addEventListener("touchmove", this._touchHandler, { passive: false });
@@ -873,15 +927,18 @@ export class D3Renderer {
   }
 
   /**
-   * Keyboard access to a mark, attached wherever `drag` is. Arrow keys emit a
-   * `nudge` (one step, not a pixel delta); the engine sizes the step from the scale.
-   * Enter and Space press the node as a button: a `click` at its centre.
-   * Only `editable` and `focusable` nodes take focus. `focusOutline` shows the native focus ring.
+   * The listeners every interactive mark shares, made once for the renderer's
+   * life. Each reads the node's datum when it fires.
+   * - click, and dblclick: the inline editor when the node has `editText`, else
+   *   a `dblclick` kept off the plane, where a create edit would add a row.
+   * - keydown: arrow keys emit a `nudge` (one step, not a pixel delta; the engine
+   *   sizes it from the scale). Enter and Space press the node as a button: a
+   *   `click` at its centre. Only `editable` and `focusable` nodes answer.
+   * - enter and leave report hover. They do not paint: the engine resolves the
+   *   `hovered` effect and returns it as `node.effectStyle`.
    * @param {(e: any) => void} onEvent
-   * @param {boolean} [focusOutline]
-   * @returns {(sel: any) => void}
    */
-  _makeKeyboard(onEvent, focusOutline = false) {
+  _makeHandlers(onEvent) {
     /** @type {Record<string, [-1 | 0 | 1, -1 | 0 | 1]>} */
     const ARROWS = {
       // [dx, dy] in pixel space: ArrowUp is negative y.
@@ -890,58 +947,90 @@ export class D3Renderer {
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
     };
-    return (/** @type {any} */ sel) => {
-      sel
-        .attr("tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
-        .attr("role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
-        // Hide the browser focus ring unless `focusOutline`.
-        .style("outline", focusOutline ? null : "none")
-        .on("keydown", (/** @type {any} */ event, /** @type {any} */ d) => {
-          if (!d || !(d.editable || d.focusable)) return;
-          if (event.key === "Enter" || event.key === " ") {
-            // A held key repeats; one press is one click.
-            if (event.repeat) return;
-            event.preventDefault(); // Space would scroll the page
-            const c = markCenter(d);
-            if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
-            return;
-          }
-          const arrow = ARROWS[event.key];
-          if (!arrow) return;
-          event.preventDefault(); // don't scroll the page out from under it
-          const [dx, dy] = arrow;
-          onEvent({
-            type: "nudge",
-            node: d,
-            dx,
-            dy,
-            coarse: !!event.shiftKey,
-            rawEvent: event,
-          });
+    /** @param {any} event */
+    const pointer = (event) => d3.pointer(event, this._sceneG.node());
+    /** @param {any} d */
+    const hovers = (d) => this._hoverOn && d && (d.editable || d.hoverable);
+    return {
+      // d3.drag suppresses the click after a real drag.
+      click: (/** @type {any} */ event, /** @type {any} */ d) => {
+        const [px, py] = pointer(event);
+        onEvent({ type: "click", x: px, y: py, node: d, rawEvent: event });
+      },
+      dblclick: (/** @type {any} */ event, /** @type {any} */ d) => {
+        // Also keeps dblclick from racing a dragstart on the same mark.
+        event.preventDefault();
+        event.stopPropagation();
+        if (d && d.editText) {
+          this._editText(event, d);
+          return;
+        }
+        const [px, py] = pointer(event);
+        onEvent({ type: "dblclick", x: px, y: py, node: d, rawEvent: event });
+      },
+      keydown: (/** @type {any} */ event, /** @type {any} */ d) => {
+        if (!d || !(d.editable || d.focusable)) return;
+        if (event.key === "Enter" || event.key === " ") {
+          // A held key repeats; one press is one click.
+          if (event.repeat) return;
+          event.preventDefault(); // Space would scroll the page
+          const c = markCenter(d);
+          if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
+          return;
+        }
+        const arrow = ARROWS[event.key];
+        if (!arrow) return;
+        event.preventDefault(); // don't scroll the page out from under it
+        const [dx, dy] = arrow;
+        onEvent({
+          type: "nudge",
+          node: d,
+          dx,
+          dy,
+          coarse: !!event.shiftKey,
+          rawEvent: event,
         });
+      },
+      enter: (/** @type {any} */ _event, /** @type {any} */ d) => {
+        if (hovers(d)) onEvent({ type: "pointerover", node: d });
+      },
+      leave: (/** @type {any} */ _event, /** @type {any} */ d) => {
+        if (hovers(d)) onEvent({ type: "pointerout", node: d });
+      },
     };
   }
 
   /**
-   * Report hover on a mark (same nodes as _makeDrag). It does not paint: the
-   * engine resolves the `hovered` effect and returns it as `node.effectStyle`.
-   * @param {(e: any) => void} onEvent
-   * @param {any} hovered the resolved `hovered` effect config
-   * @returns {(sel: any) => void}
+   * Wire marks to the engine: click, double click, drag, hover and, with
+   * `keys`, the keyboard. A node gets its listeners once, when it is first
+   * drawn: binding them again every frame was a large share of a redraw.
+   * The focus attributes follow the datum, so they are written each frame.
+   * @param {any} sel
+   * @param {boolean} [keys]
+   * @returns {any} sel
    */
-  _makeHover(onEvent, hovered) {
-    const enabled = !hovered || hovered.enabled !== false;
-    return (sel) => {
+  _wire(sel, keys = true) {
+    const fresh = sel.filter((/** @type {any} */ _d, /** @type {number} */ i, /** @type {any} */ nodes) => nodes[i].__wired !== this);
+    if (!fresh.empty()) {
+      const h = this._handlers;
+      fresh
+        // The owner, so a second renderer on the same svg wires its own.
+        .property("__wired", this)
+        .on("click", h.click)
+        .on("dblclick", h.dblclick)
+        .on("pointerenter", h.enter)
+        .on("pointerleave", h.leave)
+        .call(this._drag);
+      if (keys) fresh.on("keydown", h.keydown);
+    }
+    if (keys) {
       sel
-        .on("pointerenter", /** @type {any} */ (/** @type {any} */ _event, /** @type {any} */ d) => {
-          if (!enabled || !d || !(d.editable || d.hoverable)) return;
-          onEvent({ type: "pointerover", node: d });
-        })
-        .on("pointerleave", /** @type {any} */ (/** @type {any} */ _event, /** @type {any} */ d) => {
-          if (!enabled || !d || !(d.editable || d.hoverable)) return;
-          onEvent({ type: "pointerout", node: d });
-        });
-    };
+        .call(putAttr, "tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
+        .call(putAttr, "role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
+        // Hide the browser focus ring unless `focusOutline`.
+        .call(putStyle, "outline", this._focusOutline ? null : "none");
+    }
+    return sel;
   }
 
   /**
@@ -1021,20 +1110,20 @@ export class D3Renderer {
   _applyStyle(sel, defaults = {}) {
     for (const [field, attr, base] of this.STYLE_ATTRS) {
       const def = field in defaults ? defaults[field] : base;
-      sel.attr(attr, (/** @type {any} */ d) =>
+      sel.call(putAttr, attr, (/** @type {any} */ d) =>
         d[field] != null ? d[field] : def,
       );
     }
     // Gradient fill via url(); an effect restyle still wins.
     sel.filter((/** @type {any} */ d) => !!(d && d.fillGradient))
-      .attr("fill", (/** @type {any} */ d) => `url(#${this._gradientId(d.fillGradient)})`);
+      .call(putAttr, "fill", (/** @type {any} */ d) => `url(#${this._gradientId(d.fillGradient)})`);
     // A picture fill, the same way: a <pattern> over the node's box.
     sel.filter((/** @type {any} */ d) => !!(d && d.fillImage))
-      .attr("fill", (/** @type {any} */ d) => this._imageFillPaint(d));
+      .call(putAttr, "fill", (/** @type {any} */ d) => this._imageFillPaint(d));
     // DOM tags for tests and stylesheets: ghost preview, hit-only node, handle channel.
-    sel.attr("data-ghost", (/** @type {any} */ d) => (d.ghost ? "" : null));
-    sel.attr("data-hit", (/** @type {any} */ d) => (d.hit ? "" : null));
-    sel.attr("data-channel", (/** @type {any} */ d) => (d.channel != null ? d.channel : null));
+    sel.call(putAttr, "data-ghost", (/** @type {any} */ d) => (d.ghost ? "" : null));
+    sel.call(putAttr, "data-hit", (/** @type {any} */ d) => (d.hit ? "" : null));
+    sel.call(putAttr, "data-channel", (/** @type {any} */ d) => (d.channel != null ? d.channel : null));
     return sel;
   }
 
@@ -1047,13 +1136,19 @@ export class D3Renderer {
    * @returns {any}
    */
   _applyEffectStyle(sel, cursorDefault = "move") {
-    for (const key of ELEMENT_EFFECT_PROPS) {
-      if (key === "cursor") continue;
-      sel.style(cssProp(key), (/** @type {any} */ d) =>
-        d.effectStyle && d.effectStyle[key] != null ? d.effectStyle[key] : null,
-      );
-    }
-    sel.style("cursor", (/** @type {any} */ d) => {
+    sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
+      const el = nodes[i];
+      const fx = d.effectStyle || null;
+      // Most nodes are in no state: nothing to write, and nothing left to
+      // remove unless the last frame wrote some (`__fx`). Only this method
+      // writes these properties on a mark.
+      if (!fx && !el.__fx) return;
+      for (const [key, prop] of EFFECT_CSS) {
+        writeStyle(el, prop, fx && fx[key] != null ? fx[key] : null);
+      }
+      el.__fx = !!fx;
+    });
+    sel.call(putStyle, "cursor", (/** @type {any} */ d) => {
       if (d.effectStyle && d.effectStyle.cursor != null) return d.effectStyle.cursor;
       return d.editable ? d.cursor || cursorDefault : "default";
     });
@@ -1076,46 +1171,46 @@ export class D3Renderer {
   /** @param {any} sel */
   _geomRect(sel) {
     sel
-      .attr("x", (/** @type {any} */ d) => d.x)
-      .attr("y", (/** @type {any} */ d) => d.y)
-      .attr("width", (/** @type {any} */ d) => d.width)
-      .attr("height", (/** @type {any} */ d) => Math.max(0, d.height)) // no negative height
+      .call(putAttr, "x", (/** @type {any} */ d) => d.x)
+      .call(putAttr, "y", (/** @type {any} */ d) => d.y)
+      .call(putAttr, "width", (/** @type {any} */ d) => d.width)
+      .call(putAttr, "height", (/** @type {any} */ d) => Math.max(0, d.height)) // no negative height
       // Corner radius; `ry` defaults to `rx`.
-      .attr("rx", (/** @type {any} */ d) => (d.rx != null ? d.rx : null))
-      .attr("ry", (/** @type {any} */ d) =>
+      .call(putAttr, "rx", (/** @type {any} */ d) => (d.rx != null ? d.rx : null))
+      .call(putAttr, "ry", (/** @type {any} */ d) =>
         d.ry != null ? d.ry : d.rx != null ? d.rx : null,
       )
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /** @param {any} sel */
   _geomCircle(sel) {
     sel
-      .attr("cx", (/** @type {any} */ d) => d.cx)
-      .attr("cy", (/** @type {any} */ d) => d.cy)
-      .attr("r", (/** @type {any} */ d) => Math.max(0, d.r != null ? d.r : 5))
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "cx", (/** @type {any} */ d) => d.cx)
+      .call(putAttr, "cy", (/** @type {any} */ d) => d.cy)
+      .call(putAttr, "r", (/** @type {any} */ d) => Math.max(0, d.r != null ? d.r : 5))
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /** @param {any} sel */
   _geomEllipse(sel) {
     sel
-      .attr("cx", (/** @type {any} */ d) => d.cx)
-      .attr("cy", (/** @type {any} */ d) => d.cy)
-      .attr("rx", (/** @type {any} */ d) => Math.max(0, d.rx != null ? d.rx : 5))
-      .attr("ry", (/** @type {any} */ d) => Math.max(0, d.ry != null ? d.ry : 5))
+      .call(putAttr, "cx", (/** @type {any} */ d) => d.cx)
+      .call(putAttr, "cy", (/** @type {any} */ d) => d.cy)
+      .call(putAttr, "rx", (/** @type {any} */ d) => Math.max(0, d.rx != null ? d.rx : 5))
+      .call(putAttr, "ry", (/** @type {any} */ d) => Math.max(0, d.ry != null ? d.ry : 5))
       // markCenter reads cx/cy first, so an ellipse rotates about its own centre.
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /** @param {any} sel */
   _geomLine(sel) {
     sel
-      .attr("x1", (/** @type {any} */ d) => d.x1)
-      .attr("x2", (/** @type {any} */ d) => d.x2)
-      .attr("y1", (/** @type {any} */ d) => d.y1)
-      .attr("y2", (/** @type {any} */ d) => d.y2)
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "x1", (/** @type {any} */ d) => d.x1)
+      .call(putAttr, "x2", (/** @type {any} */ d) => d.x2)
+      .call(putAttr, "y1", (/** @type {any} */ d) => d.y1)
+      .call(putAttr, "y2", (/** @type {any} */ d) => d.y2)
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /**
@@ -1124,36 +1219,36 @@ export class D3Renderer {
    */
   _geomText(sel, anchorDefault = "start") {
     // A stroke on text is a halo behind the glyphs.
-    sel.style("paint-order", "stroke");
+    sel.call(putStyle, "paint-order", "stroke");
     sel
-      .attr("x", (/** @type {any} */ d) => d.x)
-      .attr("y", (/** @type {any} */ d) => d.y)
-      .attr(
-        "text-anchor",
+      .call(putAttr, "x", (/** @type {any} */ d) => d.x)
+      .call(putAttr, "y", (/** @type {any} */ d) => d.y)
+      .call(putAttr, "text-anchor",
         (/** @type {any} */ d) => d.textAnchor || anchorDefault,
       )
       // Vertical anchor (`lineAnchor` → dominant-baseline).
-      .attr(
-        "dominant-baseline",
+      .call(putAttr, "dominant-baseline",
         (/** @type {any} */ d) => d.dominantBaseline || null,
       )
-      .attr("font-size", (/** @type {any} */ d) =>
+      .call(putAttr, "font-size", (/** @type {any} */ d) =>
         d.fontSize != null ? d.fontSize : this._themeFontSize(),
       )
-      .attr("font-weight", (/** @type {any} */ d) => (d.fontWeight != null ? d.fontWeight : null))
+      .call(putAttr, "font-weight", (/** @type {any} */ d) => (d.fontWeight != null ? d.fontWeight : null))
       // Unset inherits the root svg's theme family.
-      .attr("font-family", (/** @type {any} */ d) => (d.fontFamily != null ? d.fontFamily : null))
-      .attr("font-style", (/** @type {any} */ d) => (d.fontStyle != null ? d.fontStyle : null))
+      .call(putAttr, "font-family", (/** @type {any} */ d) => (d.fontFamily != null ? d.fontFamily : null))
+      .call(putAttr, "font-style", (/** @type {any} */ d) => (d.fontStyle != null ? d.fontStyle : null))
       // Math degrees on the node; _angleTransform converts to SVG rotate.
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
 
     // A wrapped label paints `lines` as tspans; `text` stays the whole string.
     sel.each(/** @this {SVGTextElement} */ function (/** @type {any} */ d) {
       const node = d3.select(this);
       const lines = Array.isArray(d.lines) ? d.lines : null;
       if (!lines || lines.length <= 1) {
-        node.selectAll("tspan").remove();
-        node.text(lines ? lines[0] || "" : d.text);
+        const text = lines ? lines[0] || "" : d.text;
+        // Setting the text also drops any tspans. Equal text is left alone:
+        // writing it makes a new text node, which is laid out again.
+        if (this.firstElementChild || this.textContent !== (text == null ? "" : String(text))) node.text(text);
         return;
       }
       const size = d.fontSize != null ? d.fontSize : 12;
@@ -1163,16 +1258,19 @@ export class D3Renderer {
       const first = d.lineAnchor === "top" ? 0
         : d.lineAnchor === "bottom" ? -(lines.length - 1) * step
         : (-(lines.length - 1) * step) / 2;
-      node.text(null);
+      // Plain text from a one-line frame goes; tspans stay for the join.
+      if (!this.firstElementChild) node.text(null);
       node
         .selectAll("tspan")
         .data(lines)
         .join("tspan")
-        .attr("x", d.x)
-        .attr("dy", (/** @type {any} */ _l, /** @type {number} */ i) =>
+        .call(putAttr, "x", d.x)
+        .call(putAttr, "dy", (/** @type {any} */ _l, /** @type {number} */ i) =>
           i === 0 ? first : step,
         )
-        .text((/** @type {any} */ l) => l);
+        .each((/** @type {any} */ l, /** @type {number} */ i, /** @type {any} */ spans) => {
+          if (spans[i].textContent !== String(l)) spans[i].textContent = l;
+        });
     });
   }
 
@@ -1194,15 +1292,15 @@ export class D3Renderer {
       .selectAll("image")
       .data(ofType("image"), (/** @type {any} */ d) => d.key)
       .join("image")
-      .style("pointer-events", "none")
-      .attr("x", (/** @type {any} */ d) => d.x)
-      .attr("y", (/** @type {any} */ d) => d.y)
-      .attr("width", (/** @type {any} */ d) => d.width)
-      .attr("height", (/** @type {any} */ d) => d.height)
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d))
-      .attr("preserveAspectRatio", "none")
-      .attr("href", (/** @type {any} */ d) => d.href)
-      .attr("opacity", (/** @type {any} */ d) =>
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "x", (/** @type {any} */ d) => d.x)
+      .call(putAttr, "y", (/** @type {any} */ d) => d.y)
+      .call(putAttr, "width", (/** @type {any} */ d) => d.width)
+      .call(putAttr, "height", (/** @type {any} */ d) => d.height)
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d))
+      .call(putAttr, "preserveAspectRatio", "none")
+      .call(putAttr, "href", (/** @type {any} */ d) => d.href)
+      .call(putAttr, "opacity", (/** @type {any} */ d) =>
         d.opacity != null ? d.opacity : null,
       );
     imgSel.lower();
@@ -1212,8 +1310,8 @@ export class D3Renderer {
       .selectAll("rect.bg-rect")
       .data(ofType("rect"))
       .join("rect")
-      .attr("class", "bg-rect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "bg-rect")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
 
@@ -1222,8 +1320,8 @@ export class D3Renderer {
       .selectAll("circle.bg-circle")
       .data(ofType("circle"))
       .join("circle")
-      .attr("class", "bg-circle")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "bg-circle")
+      .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
 
@@ -1231,7 +1329,7 @@ export class D3Renderer {
       .selectAll("line")
       .data(ofType("line"))
       .join("line")
-      .style("pointer-events", "none");
+      .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
     this._applyStyle(lineSel, {
       stroke: "#6b7280",
@@ -1243,7 +1341,7 @@ export class D3Renderer {
       .selectAll("text")
       .data(ofType("text"))
       .join("text")
-      .style("pointer-events", "none");
+      .call(putStyle, "pointer-events", "none");
     this._geomText(textSel, "middle");
     this._applyStyle(textSel, { fill: "#374151", opacity: 1 });
 
@@ -1251,9 +1349,9 @@ export class D3Renderer {
       .selectAll("path.bg-path")
       .data(ofType("path"))
       .join("path")
-      .attr("class", "bg-path")
-      .style("pointer-events", "none")
-      .attr("d", (/** @type {any} */ d) => {
+      .call(putAttr, "class", "bg-path")
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
@@ -1278,8 +1376,8 @@ export class D3Renderer {
       .selectAll("rect.guide-region")
       .data(guideRects)
       .join("rect")
-      .attr("class", "guide-region")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-region")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, {
       fill: "none",
@@ -1304,8 +1402,8 @@ export class D3Renderer {
       .selectAll("rect.guide-rect")
       .data(ofType("rect"))
       .join("rect")
-      .attr("class", "guide-rect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-rect")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
 
@@ -1313,8 +1411,8 @@ export class D3Renderer {
       .selectAll("line.guide-line")
       .data(ofType("line"))
       .join("line")
-      .attr("class", "guide-line")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-line")
+      .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
     this._applyStyle(lineSel, {
       stroke: "black",
@@ -1326,8 +1424,8 @@ export class D3Renderer {
       .selectAll("circle.guide-circle")
       .data(ofType("circle"))
       .join("circle")
-      .attr("class", "guide-circle")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-circle")
+      .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, {
       fill: "none",
@@ -1340,9 +1438,9 @@ export class D3Renderer {
       .selectAll("path.guide-path")
       .data(ofType("path"))
       .join("path")
-      .attr("class", "guide-path")
-      .style("pointer-events", "none")
-      .attr("d", (/** @type {any} */ d) => {
+      .call(putAttr, "class", "guide-path")
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
@@ -1357,8 +1455,8 @@ export class D3Renderer {
       .selectAll("text.guide-label")
       .data(ofType("text"))
       .join("text")
-      .attr("class", "guide-label")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-label")
+      .call(putStyle, "pointer-events", "none");
     this._geomText(textSel, "start");
     this._applyStyle(textSel, { fill: "black", opacity: 1 });
 
@@ -1390,8 +1488,8 @@ export class D3Renderer {
       .selectAll("circle.effect")
       .data(ofType("circle"))
       .join("circle")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, effectPaint);
 
@@ -1399,8 +1497,8 @@ export class D3Renderer {
       .selectAll("rect.effect")
       .data(ofType("rect"))
       .join("rect")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, effectPaint);
 
@@ -1408,8 +1506,8 @@ export class D3Renderer {
       .selectAll("ellipse.effect")
       .data(ofType("ellipse"))
       .join("ellipse")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomEllipse(ellipseSel);
     this._applyStyle(ellipseSel, effectPaint);
 
@@ -1417,8 +1515,8 @@ export class D3Renderer {
       .selectAll("line.effect")
       .data(ofType("line"))
       .join("line")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
     this._applyStyle(lineSel, effectPaint);
 
@@ -1426,9 +1524,9 @@ export class D3Renderer {
       .selectAll("path.effect")
       .data(ofType("path"))
       .join("path")
-      .attr("class", "effect")
-      .style("pointer-events", "none")
-      .attr("d", (/** @type {any} */ d) =>
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "d", (/** @type {any} */ d) =>
         d.d ? d.d : lineGenerator(d.curve, d.closed)(d.points || []),
       );
     this._applyStyle(pathSel, effectPaint);
@@ -1441,48 +1539,23 @@ export class D3Renderer {
   }
 
   /**
-   * The dblclick handler for a mark: the inline editor when the node has
-   * `editText` (any shape), else the caller's handler.
-   * @param {((e: any, d: any) => void) | undefined} markDblClick
-   * @returns {(e: any, d: any) => void}
-   */
-  _dblClick(markDblClick) {
-    return (/** @type {any} */ event, /** @type {any} */ d) => {
-      if (d && d.editText) {
-        // Keep dblclick from racing a dragstart on the same mark.
-        event.preventDefault();
-        event.stopPropagation();
-        this._editText(event, d);
-        return;
-      }
-      if (markDblClick) markDblClick(event, d);
-    };
-  }
-
-  /**
    * Interactive rects and circles. Only `editable` nodes show a drag cursor;
    * z-order is fixed later by `_orderMarkLayer`.
    * @param {any} layer
    * @param {any[]} markRects
    * @param {any[]} markCircles
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawMarks(layer, markRects, markCircles, { drag, markClick, markDblClick, keys, hover }) {
+  _drawMarks(layer, markRects, markCircles) {
     // Honour `pointerEvents: 'none'` so inert nodes don't swallow plane gestures.
     const rectSel = layer
       .selectAll("rect.mark")
       .data(markRects)
       .join("rect")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomRect(rectSel);
     this._applyStyle(rectSel, { fill: "black" });
     this._applyEffectStyle(rectSel, "move");
@@ -1502,20 +1575,17 @@ export class D3Renderer {
       .selectAll("rect.mark-hit")
       .data(hitRects)
       .join("rect")
-      .attr("class", "mark-hit")
-      .style("pointer-events", "all")
-      .style("fill", "transparent")
-      .style("cursor", (/** @type {any} */ d) => d.cursor || "move")
-      .attr("x", (/** @type {any} */ d) => rectHitBox(d, minGrab).x)
-      .attr("y", (/** @type {any} */ d) => rectHitBox(d, minGrab).y)
-      .attr("width", (/** @type {any} */ d) => rectHitBox(d, minGrab).w)
-      .attr("height", (/** @type {any} */ d) => rectHitBox(d, minGrab).h)
+      .call(putAttr, "class", "mark-hit")
+      .call(putStyle, "pointer-events", "all")
+      .call(putStyle, "fill", "transparent")
+      .call(putStyle, "cursor", (/** @type {any} */ d) => d.cursor || "move")
+      .call(putAttr, "x", (/** @type {any} */ d) => rectHitBox(d, minGrab).x)
+      .call(putAttr, "y", (/** @type {any} */ d) => rectHitBox(d, minGrab).y)
+      .call(putAttr, "width", (/** @type {any} */ d) => rectHitBox(d, minGrab).w)
+      .call(putAttr, "height", (/** @type {any} */ d) => rectHitBox(d, minGrab).h)
       // rectHitBox is unrotated; follow the bar's rotation.
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d))
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover);
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d))
+      .call((/** @type {any} */ s) => this._wire(s, false));
     // Keep the hit rect at the bottom: it is a fallback and must not cover real
     // nodes (e.g. stack boundary handles). Never raise() it.
     hitSel.lower();
@@ -1524,16 +1594,11 @@ export class D3Renderer {
       .selectAll("circle.mark")
       .data(markCircles)
       .join("circle")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, { fill: "black" });
     this._applyEffectStyle(circleSel, "move");
@@ -1546,9 +1611,8 @@ export class D3Renderer {
    * `_drawMarks`. Same shapes as `hitTestTouch` (canvas). Kept beneath the marks.
    * @param {any} layer
    * @param {any[]} nodes
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, hover: (sel: any) => void }} io
    */
-  _drawTouchTargets(layer, nodes, io) {
+  _drawTouchTargets(layer, nodes) {
     const reach = hasTouch() ? this._touchReach : 0;
     const takes = (/** @type {any} */ d) =>
       reach > 0 && d.editable && !d.locked && d.pointerEvents !== "none";
@@ -1564,38 +1628,35 @@ export class D3Renderer {
 
     /** @param {any} sel */
     const wire = (sel) => sel
-      .attr("class", "mark-hit")
-      .style("cursor", (/** @type {any} */ d) => d.cursor || "move")
-      .on("click", io.markClick)
-      .on("dblclick", this._dblClick(io.markDblClick))
-      .call(io.drag)
-      .call(io.hover)
+      .call(putAttr, "class", "mark-hit")
+      .call(putStyle, "cursor", (/** @type {any} */ d) => d.cursor || "move")
+      .call((/** @type {any} */ s) => this._wire(s, false))
       .lower();
 
     layer.selectAll("circle.mark-hit").data(dots).join("circle")
-      .attr("cx", (/** @type {any} */ d) => d.cx)
-      .attr("cy", (/** @type {any} */ d) => d.cy)
-      .attr("r", reach)
-      .style("fill", "transparent")
-      .style("pointer-events", "all")
+      .call(putAttr, "cx", (/** @type {any} */ d) => d.cx)
+      .call(putAttr, "cy", (/** @type {any} */ d) => d.cy)
+      .call(putAttr, "r", reach)
+      .call(putStyle, "fill", "transparent")
+      .call(putStyle, "pointer-events", "all")
       .call(wire);
 
     layer.selectAll("line.mark-hit").data(strokes.filter((d) => d.type === "line")).join("line")
       .call((/** @type {any} */ sel) => this._geomLine(sel))
-      .style("stroke", "transparent")
-      .style("stroke-width", 2 * reach)
-      .style("stroke-linecap", "round")
-      .style("pointer-events", "stroke")
+      .call(putStyle, "stroke", "transparent")
+      .call(putStyle, "stroke-width", 2 * reach)
+      .call(putStyle, "stroke-linecap", "round")
+      .call(putStyle, "pointer-events", "stroke")
       .call(wire);
 
     layer.selectAll("path.mark-hit").data(strokes.filter((d) => d.type === "path")).join("path")
-      .attr("d", (/** @type {any} */ d) => d.d || lineGenerator(d.curve, d.closed)(d.points || []))
-      .style("fill", "none")
-      .style("stroke", "transparent")
-      .style("stroke-width", 2 * reach)
-      .style("stroke-linecap", "round")
-      .style("stroke-linejoin", "round")
-      .style("pointer-events", "stroke")
+      .call(putAttr, "d", (/** @type {any} */ d) => d.d || lineGenerator(d.curve, d.closed)(d.points || []))
+      .call(putStyle, "fill", "none")
+      .call(putStyle, "stroke", "transparent")
+      .call(putStyle, "stroke-width", 2 * reach)
+      .call(putStyle, "stroke-linecap", "round")
+      .call(putStyle, "stroke-linejoin", "round")
+      .call(putStyle, "pointer-events", "stroke")
       .call(wire);
   }
 
@@ -1604,23 +1665,17 @@ export class D3Renderer {
    * whatever their fill, as the canvas hit test takes them.
    * @param {any} layer
    * @param {any[]} ellipses
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawEllipses(layer, ellipses, { drag, markClick, markDblClick, keys, hover }) {
+  _drawEllipses(layer, ellipses) {
     const sel = layer
       .selectAll("ellipse.mark")
       .data(ellipses)
       .join("ellipse")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomEllipse(sel);
     this._applyStyle(sel, { fill: "black" });
     this._applyEffectStyle(sel, "move");
@@ -1630,23 +1685,17 @@ export class D3Renderer {
    * Line marks, interactive or not. Only `editable` nodes show a drag cursor.
    * @param {any} layer
    * @param {any[]} lines
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawLines(layer, lines, { drag, markClick, markDblClick, keys, hover }) {
+  _drawLines(layer, lines) {
     const sel = layer
       .selectAll("line.mark")
       .data(lines)
       .join("line")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "auto",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomLine(sel);
     this._applyStyle(sel, { stroke: "black", strokeWidth: 1, opacity: 1 });
     this._applyEffectStyle(sel, "move");
@@ -1656,20 +1705,18 @@ export class D3Renderer {
    * Path marks: points + curve, or an SVG `d` string. Inert unless `editable`.
    * @param {any} layer
    * @param {any[]} paths
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawPaths(layer, paths, io) {
+  _drawPaths(layer, paths) {
     const sel = layer
       .selectAll("path.mark-line")
       .data(paths)
       .join("path")
-      .attr("class", "mark-line")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark-line")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) =>
           d.pointerEvents || (d.editable || d.hoverable ? "auto" : "none"),
       )
-      .attr("d", (/** @type {any} */ d) => {
+      .call(putAttr, "d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
@@ -1680,35 +1727,24 @@ export class D3Renderer {
       opacity: 1,
     });
     this._applyEffectStyle(sel, "pointer");
-    sel
-      .on("click", io.markClick)
-      .on("dblclick", this._dblClick(io.markDblClick))
-      .call(io.drag)
-      .call(io.hover)
-      .call(io.keys);
+    this._wire(sel);
   }
 
   /**
    * Text marks. Same wiring as _drawMarks; dblclick may open _editText.
    * @param {any} layer
    * @param {any[]} texts
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawTextMarks(layer, texts, { drag, markClick, markDblClick, keys, hover }) {
+  _drawTextMarks(layer, texts) {
     const sel = layer
       .selectAll("text.mark")
       .data(texts)
       .join("text")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "auto",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomText(sel, "middle");
     this._applyStyle(sel, { fill: "black", opacity: 1 });
     this._applyEffectStyle(sel, "move");

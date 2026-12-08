@@ -54,6 +54,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run check:warnings` | Regression gate: zero `[elicit]` warnings on every docs route |
 | `npm run check:changed` | Run only the checks that cover what changed since `main` (see below) |
 | `npm run test:mcp` | The MCP server's tests |
+| `npm run bench -w elicitjs` | Time a drag across five charts in Chromium (see below) |
 | `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index (see [The MCP server](#the-mcp-server)) |
 
 Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, `verify:touch`, …) run in the package:
@@ -139,6 +140,25 @@ It is also mildly flaky through no fault of the library — Next compiles routes
 demand, and a prefetch that races a compile can 404 or time out. **A single red run
 on a route that passed earlier in the same run is dev-server noise; re-run before
 investigating.**
+
+### The benchmark
+
+`npm run bench -w elicitjs` mounts five charts in Chromium (a 200-point line, a 500-point
+scatter, a 100-node force network, a map with a 10,000-vertex basemap, three charts on one
+dataset), drags across each and prints the mean time of one drag event: dispatch,
+constraints and a full render. It is not a gate. Run it before and after a change meant to
+make a frame cheaper:
+
+```bash
+npm run bench -w elicitjs -- --save=before       # keep this run (packages/elicitjs/.bench/, not committed)
+npm run bench -w elicitjs -- --against=before    # print the change since it
+npm run bench -w elicitjs -- --profile --only=scatter   # the functions that took most
+npm run bench -w elicitjs -- --layout            # count the browser's style and layout too
+npm run bench -w elicitjs -- --jsdom             # in node, no browser
+```
+
+Times move a few percent between runs, so compare runs made on a quiet machine. A scenario
+whose drag changes no data fails the run.
 
 `packages/elicitjs/CLAUDE.md` and the path-scoped rules in `.claude/rules/` hold the design invariants
 this codebase is expected to preserve. Read them, `packages/elicitjs/ARCHITECTURE.md` and

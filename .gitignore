@@ -62,3 +62,5 @@ Thumbs.db
 paper
 pages_key
 pages_key.pub
+# Saved benchmark runs (npm run bench -w elicitjs -- --save=name).
+.bench/
