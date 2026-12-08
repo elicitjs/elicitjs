@@ -62,6 +62,16 @@ export function actions(options = {}) {
                     if (!near) near = nearestView(pieces.filter((v) => !onLine(v) || on.channel != null), point, reach);
                     return near ? { view: near, at: point } : null;
                 },
+                // The primary selected row: the lowest selected index, on its body when it has one.
+                /** @returns {Target | null} */
+                resting() {
+                    const picked = chart.scene(on).filter((v) => v.index != null && v.center && v.selected && (v.visible || on.channel != null));
+                    if (!picked.length) return null;
+                    const low = Math.min(...picked.map((v) => /** @type {number} */ (v.index)));
+                    const row = picked.filter((v) => v.index === low);
+                    const view = row.find((v) => v.channel == null) || row[0];
+                    return { view, at: /** @type {import('../../types').Point} */ (view.center) };
+                },
                 same: (a, b) => samePiece(a.view, b.view),
                 anchor: (t) => (onLine(t.view) ? t.at : viewNow(t)),
                 placement: (t) => (onLine(t.view) ? { at: 'top', offset: gap + 4 } : { at: placement, offset: gap }),

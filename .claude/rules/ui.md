@@ -37,6 +37,8 @@ paths:
 - Colours and sizes come from `theme.ui`, handed to the layer as `--elicit-ui-*` variables. No literal colour in `ui/styles.js`. A new token goes in `DEFAULT_THEME.ui`, `UiTheme`, `applyTokens` and the dark themes.
 - Icons are stroked paths on a 16 x 16 grid in `ui/icons.js`, drawn for this library. `authoring.registerIcon` adds a name.
 - Icons that follow the pointer go through `hoverGroup` (`ui/hover.js`): one target at a time, a moment's linger after the pointer leaves, no switching while the pointer is on its way to the buttons, and the target lit in the chart (`control(name, ref).emit({ type: 'pointerover' })`). Don't hide or move a group on a bare pointer move.
+- A row's controls (grips, icons) show for the hovered row, else the selected row (the lowest selected index, read from `SceneView.selected`, refreshed on `select` and `render`), and stay put while keyboard focus (`:focus-visible`, `keyboardFocus` in `ui/dom.js`) is inside them. A focus a mouse press gave does not hold them, so pointer users see no change. Never light the selected row as hovered: only a hovered target is lit.
+- A pointer move with a button down hides only the hovered controls, and only when the press is on the chart itself: a press on the layer's own buttons (a finger, or a slow mouse drag under the click distance) keeps them.
 - A line's icons sit beside the point the pointer met it at, and stay there. A box's sit on its side or corner.
 - One set of icons at a time within a preset: `ui.network` gives a port's icons priority over a link's.
 - An overlay control never sits on a scene handle: port icons go outward from the port, and a resize grip moves to the corner where a port holds the middle of a side.

@@ -478,6 +478,17 @@ function mountIcons(ctx, found) {
             }
             return null;
         },
+        // A selected link shows its icons at its middle. A node's icons belong to a
+        // port, not the row, so a selected node shows none (its grips still show).
+        /** @returns {Target | null} */
+        resting() {
+            if (!showLinks) return null;
+            const picked = chart.scene({ table: linksTable }).filter((v) => v.index != null && v.channel == null && v.center && v.selected);
+            if (!picked.length) return null;
+            const low = Math.min(...picked.map((v) => /** @type {number} */ (v.index)));
+            const view = /** @type {import('../types').SceneView} */ (picked.find((v) => v.index === low));
+            return { kind: 'link', view, at: /** @type {import('../types').Point} */ (view.center) };
+        },
         same: (a, b) => a.kind === b.kind && (a.kind === 'port' ? samePort(a.view, b.view) : a.view.index === b.view.index),
         // A port's icons go outward from it. A link's sit where the pointer met it.
         anchor(t) {
