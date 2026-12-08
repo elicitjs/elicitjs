@@ -9,6 +9,7 @@
 // that ended the run which made it. A settled drawing comes back unchanged.
 
 import { removeOverlaps, middleOf } from './shared.js';
+import { clamp } from '../util.js';
 
 /** Most rounds of the free solve (nodes may overlap). */
 const ROUNDS = 300;
@@ -204,8 +205,8 @@ export function stress(start, edges, options = {}) {
             Y[i] = ny / ws;
             if (walls && boxes) {
                 const b = boxes[i];
-                X[i] = Math.min(Math.max(X[i], b.hw), Math.max(b.hw, walls.width - b.hw));
-                Y[i] = Math.min(Math.max(Y[i], b.hh), Math.max(b.hh, walls.height - b.hh));
+                X[i] = clamp(X[i], b.hw, Math.max(b.hw, walls.width - b.hw));
+                Y[i] = clamp(Y[i], b.hh, Math.max(b.hh, walls.height - b.hh));
             }
         }
         at.stress = total;

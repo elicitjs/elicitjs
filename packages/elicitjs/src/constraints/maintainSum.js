@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
 import { acceptsAll, oneField, proposedRows } from './shared.js';
+import { clamp } from '../core/util.js';
 
 // maintainSum: holds the sum of `field` to `total`.
 //   'cap' (default)  bound the touched row by the remaining budget
@@ -116,13 +117,13 @@ export function maintainSum(options = {}) {
             // The budget window is [min(0, budget), max(0, budget)], so a
             // negative total works too.
             const lo = Math.min(0, budget), hi = Math.max(0, budget);
-            const held = Math.max(lo, Math.min(hi, Number(value) || 0));
+            const held = clamp(Number(value) || 0, lo, hi);
             // The rows that give way: free, set, and not the one edited.
             const gives = (/** @type {any} */ d, /** @type {number} */ i) =>
                 i !== activeIndex && !fixed(d, i) && share(d, field) != null;
             const others = sumOf(data, field, gives);
             const givers = data.filter(gives).length;
-            const remain = Math.max(lo, Math.min(hi, budget - held));
+            const remain = clamp(budget - held, lo, hi);
             return data.map((d, i) => {
                 if (i === activeIndex) return { ...d, [field]: held };
                 if (!gives(d, i)) return d;
