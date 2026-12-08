@@ -11,7 +11,7 @@
 // featureNodes, ui, effects, theme, width, height, stage } (`guideCtx` in
 // core/engine/render.js). Guides never mutate it.
 
-import { warn, warningsEnabled } from '../core/dev.js';
+import { warn, warnUnknownKeys } from '../core/dev.js';
 import { GUIDE_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { isDiscrete } from '../core/scales.js';
 
@@ -67,21 +67,10 @@ const MISTAKEN_GUIDE_OPTIONS = {
  * @returns {void}
  */
 export function warnUnknownGuideOptions(guide, options, allow) {
-    if (!options || !warningsEnabled()) return;
-    const known = new Set([...GUIDE_UNIVERSAL_OPTIONS, ...allow]);
-    for (const key of Object.keys(options)) {
-        if (known.has(key)) continue;
-        const fix = MISTAKEN_GUIDE_OPTIONS[key];
-        if (fix) {
-            warn('unknown-option', `guideopt:${guide}:${key}`, `guides.${guide}({ ${key}: … }): ${fix}`, { at: key, hint: fix });
-            continue;
-        }
-        warn(
-            'unknown-option', `guideopt:${guide}:${key}`,
-            `guides.${guide}({ ${key}: … }) is not an option this guide reads, so it is ` +
-            `ignored. ${guide} options are: ${[...known].sort().join(', ')}.`, { at: key },
-        );
-    }
+    warnUnknownKeys(options, {
+        call: `guides.${guide}`, id: `guideopt:${guide}`, what: 'guide', subject: guide, mistaken: MISTAKEN_GUIDE_OPTIONS,
+        known: [...GUIDE_UNIVERSAL_OPTIONS, ...allow],
+    });
 }
 
 /**

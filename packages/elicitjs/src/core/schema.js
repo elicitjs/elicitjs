@@ -26,7 +26,7 @@ const SAMPLE_ROWS = 200;
 // A role in `many` may be filled by several tables (a network's links).
 // Names describe the data, never the visual (`network`, not `graph`).
 /** @type {Record<string, { roles: string[], primary: string, many?: string[] }>} */
-export const STRUCTURES = {
+const STRUCTURES = {
     table: { roles: ['data'], primary: 'data' },
     network: { roles: ['nodes', 'links'], primary: 'nodes', many: ['links'] },
 };
@@ -36,7 +36,7 @@ export const STRUCTURES = {
  * with that meaning: `source`/`target` on any links table, `parent`/`child` on a
  * tree, where the parent is the source and the child the target.
  */
-export const END_TYPES = ['source', 'target', 'parent', 'child'];
+const END_TYPES = ['source', 'target', 'parent', 'child'];
 
 /**
  * Does this type name a row of another table: `ref`, or one of the END_TYPES?
@@ -510,7 +510,7 @@ function resolveLinks(spec) {
  * @param {import('../types').SchemaSpec} spec
  * @returns {import('../types').LinksSpec[]}
  */
-export function linksOf(spec) {
+function linksOf(spec) {
     return (spec && spec.links) || [];
 }
 

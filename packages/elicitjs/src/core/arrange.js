@@ -9,9 +9,6 @@
 //           child moves in: to the nearest spot, or along its angle from the
 //           middle. No order (the others read their order from position)
 
-/** The arrangements a container may state. `dodge` and `free` place nothing. */
-export const ARRANGEMENTS = ['dodge', 'free', 'row', 'column', 'grid', 'pack'];
-
 /** The arrangements that put children in slots. */
 export const SLOTTED = ['row', 'column', 'grid', 'pack'];
 

@@ -8,10 +8,10 @@
 //               that supports `shaders` (canvas).
 // `scope` says what a look covers: 'marks' (the default; axes, labels and guides
 // stay as drawn) or 'frame' (the whole chart).
-import { warn, warningsEnabled } from './dev.js';
+import { warn, warnUnknownKeys } from './dev.js';
 import { LOOK_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 
-export const LOOK_SCOPES = ['marks', 'frame'];
+const LOOK_SCOPES = ['marks', 'frame'];
 
 /**
  * Stamp a look descriptor with its keyword, kind and resolved scope.
@@ -37,16 +37,10 @@ export function makeLook(type, kind, options, body) {
  * @returns {void}
  */
 export function warnUnknownLookOptions(look, options, allow) {
-    if (!options || !warningsEnabled()) return;
-    const known = new Set([...LOOK_UNIVERSAL_OPTIONS, ...allow]);
-    for (const key of Object.keys(options)) {
-        if (known.has(key)) continue;
-        warn(
-            'unknown-option', `lookopt:${look}:${key}`,
-            `looks.${look}({ ${key}: … }) is not an option this look reads, so it is ` +
-            `ignored. ${look} options are: ${[...known].sort().join(', ')}.`, { at: key },
-        );
-    }
+    warnUnknownKeys(options, {
+        call: `looks.${look}`, id: `lookopt:${look}`, what: 'look', subject: look,
+        known: [...LOOK_UNIVERSAL_OPTIONS, ...allow],
+    });
 }
 
 /**

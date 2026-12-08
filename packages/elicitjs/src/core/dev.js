@@ -161,3 +161,35 @@ export function warn(code, key, message, info = {}) {
     }
     if (print) console.warn(`[elicit] ${code}: ${message}`);
 }
+
+/**
+ * Warn on each key of `options` a factory does not read. A key with an entry in
+ * `mistaken` gets that fix as its message; any other gets the list of options.
+ * Without `known` only the mistaken keys warn.
+ * @param {any} options
+ * @param {object} about
+ * @param {string} about.call  the call as the author writes it: `guides.rule`
+ * @param {string} about.id  the start of the warning's key: `guideopt:rule`
+ * @param {Iterable<string> | null} about.known  every option the factory reads
+ * @param {string} about.what  what the factory makes: `guide`
+ * @param {string} [about.subject]  what the list of options is called; `call` when unset
+ * @param {Record<string, string>} [about.mistaken]  fixes for common wrong names
+ * @returns {void}
+ */
+export function warnUnknownKeys(options, { call, id, known, what, subject = call, mistaken }) {
+    if (!enabled || !options || typeof options !== 'object') return;
+    const set = known ? new Set(known) : null;
+    for (const key of Object.keys(options)) {
+        if (set && set.has(key)) continue;
+        const fix = mistaken && Object.hasOwn(mistaken, key) ? mistaken[key] : undefined;
+        if (fix) {
+            warn('unknown-option', `${id}:${key}`, `${call}({ ${key}: … }): ${fix}`, { at: key, hint: fix });
+        } else if (set) {
+            warn(
+                'unknown-option', `${id}:${key}`,
+                `${call}({ ${key}: … }) is not an option this ${what} reads, so it is ignored. ` +
+                `${subject} options are: ${[...set].sort().join(', ')}.`, { at: key },
+            );
+        }
+    }
+}

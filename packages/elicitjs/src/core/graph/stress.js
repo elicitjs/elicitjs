@@ -36,7 +36,7 @@ const GOLDEN = Math.PI * (3 - Math.sqrt(5));
  * @param {[number, number][]} edges
  * @returns {number[][]}
  */
-export function hops(N, edges) {
+function hops(N, edges) {
     /** @type {number[][]} */
     const adj = Array.from({ length: N }, () => []);
     for (const [s, t] of edges) {

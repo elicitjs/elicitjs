@@ -12,7 +12,7 @@
 // `(newData, oldData, ctx) => rows | boolean` also works.
 
 import { scaleFor } from '../core/scales.js';
-import { warn, warningsEnabled } from '../core/dev.js';
+import { warnUnknownKeys } from '../core/dev.js';
 import { CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 
 /**
@@ -55,19 +55,10 @@ const MISTAKEN_CONSTRAINT_OPTIONS = {
  * @returns {T}
  */
 export function constraintOptions(type, options) {
-  if (!options || !warningsEnabled()) return options;
-  const allow = [...CONSTRAINT_UNIVERSAL_OPTIONS, ...(CONSTRAINT_OPTIONS[type] || [])];
-  for (const key of Object.keys(options)) {
-    if (allow.includes(key)) continue;
-    const fix = MISTAKEN_CONSTRAINT_OPTIONS[key];
-    warn(
-      'unknown-option', `constraintopt:${type}:${key}`,
-      fix
-        ? `${type}({ ${key}: … }): ${fix}`
-        : `${type}({ ${key}: … }) is not an option this constraint reads, so it is ignored. ` +
-          `${type} options are: ${allow.slice().sort().join(', ')}.`, { at: key, hint: fix },
-    );
-  }
+  warnUnknownKeys(options, {
+    call: type, id: `constraintopt:${type}`, what: 'constraint', mistaken: MISTAKEN_CONSTRAINT_OPTIONS,
+    known: [...CONSTRAINT_UNIVERSAL_OPTIONS, ...(CONSTRAINT_OPTIONS[type] || [])],
+  });
   return options;
 }
 
@@ -124,7 +115,7 @@ export function changedCells(ctx) {
  *   apply: (ctx: import('../types').ConstraintContext) => any }} spec
  * @returns {import('../types').ConstraintSpec}
  */
-export function makeConstraint(spec) {
+function makeConstraint(spec) {
   return {
     type: spec.type,
     field: spec.field,

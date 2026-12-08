@@ -18,7 +18,7 @@ import { flattenFeatures } from './axes.js';
  * @type {string[]}
  */
 // `theta` is legendable (a fan of spokes); `angle`, a rotation in place, is not.
-export const LEGENDABLE = ['fill', 'stroke', 'size', 'symbol', 'opacity', 'theta', 'strokeWidth', 'strokeDash'];
+const LEGENDABLE = ['fill', 'stroke', 'size', 'symbol', 'opacity', 'theta', 'strokeWidth', 'strokeDash'];
 
 /**
  * Every encoding a legend could be a key for: one entry per (channel, field) a

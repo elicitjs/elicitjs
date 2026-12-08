@@ -23,7 +23,7 @@ import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.js';
  * (id / edit / edits / field). Keep in sync with the destructure in `legend`.
  * @type {string[]}
  */
-export const LEGEND_OPTIONS = ELEMENT_OPTIONS.legend;
+const LEGEND_OPTIONS = ELEMENT_OPTIONS.legend;
 
 /** The options a channel's `legend` object can add to a composed legend after it is built. */
 const LIVE_OPTIONS = ['title', 'ticks', 'tickFormat', 'swatchSize', 'gap', 'labelWidth', 'rampLength', 'rampThickness', 'row', 'stroke', 'fill', 'fontSize', 'handleColor', 'handleSize', 'field'];

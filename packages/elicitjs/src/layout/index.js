@@ -26,7 +26,7 @@ const DEFAULT_GAP = 8;
  */
 function contain(options = {}) {
     const type = 'hierarchy.contain';
-    const { where, padding, fit = false, table } = scopedOptions(type, options);
+    const { where, padding, fit = false, table } = layoutOptions(type, options);
     let resolvedFit = fit;
     if (!VALID_FIT.includes(/** @type {any} */ (fit))) {
         warn(
@@ -47,18 +47,6 @@ function contain(options = {}) {
 
 /** Layouts that need a hierarchy: they work on its nodes. */
 export const hierarchy = { contain };
-
-/**
- * A scoped layout's options. Its `table` names the links table it works from,
- * needed only when the schema declares several that fit.
- * @template {Record<string, any>} T
- * @param {string} type
- * @param {T} options
- * @returns {T}
- */
-function scopedOptions(type, options) {
-    return layoutOptions(type, options);
-}
 
 /**
  * One of `allowed`, else the first, with a warning.
@@ -83,7 +71,7 @@ function oneOf(type, key, value, allowed) {
  */
 function layered(options = {}) {
     const type = 'network.layered';
-    const { direction, gap, rankGap, place, where, table } = scopedOptions(type, options);
+    const { direction, gap, rankGap, place, where, table } = layoutOptions(type, options);
     return makeLayout({
         type,
         pass: 'network',
@@ -109,7 +97,7 @@ function layered(options = {}) {
  */
 function tree(options = {}) {
     const type = 'network.tree';
-    const { direction, gap, rankGap, place, where, table } = scopedOptions(type, options);
+    const { direction, gap, rankGap, place, where, table } = layoutOptions(type, options);
     return makeLayout({
         type,
         pass: 'network',
@@ -138,7 +126,7 @@ function tree(options = {}) {
  */
 function force(options = {}) {
     const type = 'network.force';
-    const { length, gap, place, where, table } = scopedOptions(type, options);
+    const { length, gap, place, where, table } = layoutOptions(type, options);
     return makeLayout({
         type,
         pass: 'network',

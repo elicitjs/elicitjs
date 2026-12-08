@@ -26,7 +26,7 @@ export const AXIS_OPTIONS = ELEMENT_OPTIONS.axis;
  * `grid`'s option list. Keep in sync with the destructure in `grid`.
  * @type {string[]}
  */
-export const GRID_OPTIONS = ELEMENT_OPTIONS.grid;
+const GRID_OPTIONS = ELEMENT_OPTIONS.grid;
 
 /** Numeric view of a domain value (a Date sorts by its timestamp). */
 const numOf = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : v);

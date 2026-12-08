@@ -240,7 +240,7 @@ export function easeRows(track, rows, columns, { keyOf, snap, fixed, slow }) {
  * its route it reaches (`node.reach`); any other path is drawn at once.
  * @type {Record<string, string[]>}
  */
-export const NODE_GEOMETRY = {
+const NODE_GEOMETRY = {
     rect: ['x', 'y', 'width', 'height'],
     image: ['x', 'y', 'width', 'height'],
     circle: ['cx', 'cy', 'r'],

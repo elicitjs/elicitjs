@@ -30,7 +30,7 @@ export function isPlain(v) {
  * @param {any} v
  * @returns {v is { fn: string } | { expr: string }}
  */
-export function isRef(v) {
+function isRef(v) {
     if (!isPlain(v)) return false;
     const keys = Object.keys(v);
     return keys.length === 1 && (keys[0] === 'fn' || keys[0] === 'expr') && typeof v[keys[0]] === 'string';

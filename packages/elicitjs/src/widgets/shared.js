@@ -8,7 +8,7 @@
 //   Elicit(likert({ question, options, theme: 'survey' }))
 
 import { resolveTheme } from '../core/theme.js';
-import { warn } from '../core/dev.js';
+import { warnUnknownKeys } from '../core/dev.js';
 import { WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { designOf } from './designs.js';
 
@@ -18,16 +18,10 @@ import { designOf } from './designs.js';
  * @param {any} opts
  */
 export function warnUnknownWidgetOptions(widget, opts) {
-    if (!opts || typeof opts !== 'object') return;
-    const known = [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])];
-    for (const key of Object.keys(opts)) {
-        if (known.includes(key)) continue;
-        warn(
-            'unknown-option', `widgetopt:${widget}:${key}`,
-            `widgets.${widget}({ ${key}: … }) is not an option this widget reads, so it is ignored. ` +
-            `${widget} options are: ${[...known].sort().join(', ')}.`, { at: key },
-        );
-    }
+    warnUnknownKeys(opts, {
+        call: `widgets.${widget}`, id: `widgetopt:${widget}`, what: 'widget', subject: widget,
+        known: [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])],
+    });
 }
 
 /**

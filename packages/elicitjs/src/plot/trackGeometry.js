@@ -124,7 +124,7 @@ export function pathOfLines(lines) {
  * @param {{ lanes: [number, number][][] }} track
  * @returns {{ lanes: Lane[], total: number }}
  */
-export function routeOfTrack(track) {
+function routeOfTrack(track) {
     const lanes = track.lanes.map((pts) => {
         const cum = [0];
         for (let k = 1; k < pts.length; k++) {

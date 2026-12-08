@@ -34,7 +34,7 @@ const timeFormats = new Map();
  * The functions an expression may call. Row aggregates take the rows and a field name.
  * @type {Record<string, (...args: any[]) => any>}
  */
-export const EXPR_FUNCTIONS = {
+const EXPR_FUNCTIONS = {
     abs: Math.abs,
     min: Math.min,
     max: Math.max,

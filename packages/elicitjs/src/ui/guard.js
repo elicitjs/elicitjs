@@ -1,5 +1,5 @@
 // @ts-check
-import { warn } from '../core/dev.js';
+import { warn, warnUnknownKeys } from '../core/dev.js';
 
 /**
  * Warn about an option a part does not read.
@@ -8,11 +8,7 @@ import { warn } from '../core/dev.js';
  * @param {string[]} allowed
  */
 export function warnUnknownUiOptions(part, options, allowed) {
-    if (!options || typeof options !== 'object') return;
-    for (const key of Object.keys(options)) {
-        if (allowed.includes(key)) continue;
-        warn('unknown-option', `ui:option:${part}:${key}`, `ui.${part}: unknown option "${key}". Options: ${allowed.join(', ')}.`);
-    }
+    warnUnknownKeys(options, { call: `ui.${part}`, id: `ui:option:${part}`, what: 'part', subject: part, known: allowed });
 }
 
 /**

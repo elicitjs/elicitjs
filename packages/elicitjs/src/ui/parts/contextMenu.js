@@ -30,7 +30,7 @@ const matchesQuery = (view, q) => (q.mark == null || view.mark === q.mark || roo
  * @param {import('../../types').MenuTarget} target
  * @returns {import('../../types').MenuItem[]}
  */
-export function resolveEntries(ctx, entries, target) {
+function resolveEntries(ctx, entries, target) {
     const { chart } = ctx;
     const { view, point } = target;
     const onRow = !!view && view.index != null && view.table != null;

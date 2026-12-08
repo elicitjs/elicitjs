@@ -38,7 +38,7 @@ function axisMap(base, view) {
  * @param {import('../types').ScaleMap} base @param {import('../types').ScaleMap} view
  * @returns {Magnify | null}
  */
-export function magnifyOf(base, view) {
+function magnifyOf(base, view) {
     const [ax, bx] = axisMap(base.x, view.x);
     const [ay, by] = axisMap(base.y, view.y);
     if (Math.abs(ax - 1) < 1e-9 && Math.abs(ay - 1) < 1e-9) return null;
@@ -61,7 +61,7 @@ const factorOf = (m, which) => (which === 'x' ? m.ax : which === 'y' ? m.ay : m.
  * @param {import('../types').ScaleMap} scales @param {Magnify} m
  * @returns {import('../types').ScaleMap}
  */
-export function magnifyScales(scales, m) {
+function magnifyScales(scales, m) {
     /** @type {any} */
     const out = { ...scales };
     /** @type {Map<any, any>} */
@@ -79,7 +79,7 @@ export function magnifyScales(scales, m) {
 }
 
 /** A pointer in view pixels, as the base build sees it. @param {{ x: number, y: number }} p @param {Magnify} m */
-export function toBase(p, m) {
+function toBase(p, m) {
     return { ...p, x: (p.x - m.bx) / m.ax, y: (p.y - m.by) / m.ay };
 }
 
@@ -87,7 +87,7 @@ export function toBase(p, m) {
  * A node box in view pixels.
  * @param {any} box @param {Magnify} m
  */
-export function magnifyBox(box, m) {
+function magnifyBox(box, m) {
     if (!box || typeof box !== 'object') return box;
     return {
         ...box,
@@ -164,7 +164,7 @@ function magnifyFrameScale(scale, m) {
  * @param {any} node @param {Magnify} m
  * @returns {any}
  */
-export function magnifyNode(node, m) {
+function magnifyNode(node, m) {
     if (!node || typeof node !== 'object') return node;
     for (const f of X_FIELDS) if (typeof node[f] === 'number') node[f] = node[f] * m.ax + m.bx;
     for (const f of Y_FIELDS) if (typeof node[f] === 'number') node[f] = node[f] * m.ay + m.by;

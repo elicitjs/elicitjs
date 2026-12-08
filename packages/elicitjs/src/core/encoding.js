@@ -570,16 +570,6 @@ export function channelRange(channelName, type, dims, theme, opts = {}) {
     return [0, 1];
 }
 
-/**
- * A feature's channel map. Marks carry `channels` directly; this is the one
- * accessor, so the engine never reaches into a feature's shape.
- * @param {any} feature
- * @returns {Record<string, any>}
- */
-export function normalizeChannels(feature) {
-    return feature.channels || {};
-}
-
 // ---------------------------------------------------------------------------
 // Interaction primitive — the inverse direction (gesture -> data).
 // ---------------------------------------------------------------------------

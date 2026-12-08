@@ -11,7 +11,6 @@
 
 import { createScale, createPairedScale, adoptScale, holdDomain, scaleKey, bandwidthOf, slotWidthOf, nestOffsetScale, offsetScaleOf, SCALE_TYPES } from "./scales.js";
 import {
-  normalizeChannels,
   inferMeasureType,
   inferDomainFromValues,
   unionDomains,
@@ -194,7 +193,7 @@ export function resolveScales(features, tables, spec, dims) {
 
   // Several marks may push one field's values more than once; inference dedupes.
   for (const feature of features) {
-    const channels = normalizeChannels(feature);
+    const channels = feature.channels || {};
     // When marks disagree on a shared axis, 'band' wins: a dot renders fine on a band.
     const pref = feature.discreteScale || "band";
     const rawChannels = new Set(feature.rawChannels || []);

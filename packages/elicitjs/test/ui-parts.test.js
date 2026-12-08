@@ -105,7 +105,7 @@ describe('ui.contextMenu', () => {
 
     it('warns about an unknown option', () => {
         const w = captureWarnings(() => ui.contextMenu({ itmes: [] }));
-        expect(w.some((m) => m.includes('unknown option "itmes"'))).toBe(true);
+        expect(w.some((m) => m.includes('({ itmes: … }) is not an option'))).toBe(true);
     });
 });
 

@@ -52,7 +52,7 @@ export const DEFAULT_EFFECTS = {
 };
 
 /** The mute a linked hover paints on the other rows, unless the spec sets `others`. */
-export const LINKED_OTHERS = { opacity: 0.3 };
+const LINKED_OTHERS = { opacity: 0.3 };
 
 /**
  * The catchment ring a proximity driver draws at the pointer. It is a guide
