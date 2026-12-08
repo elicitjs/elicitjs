@@ -64,7 +64,7 @@ const nextConfig = {
 
 // No remark/rehype plugins, deliberately. Turbopack needs plugins as serializable
 // strings (the config crosses into Rust), so a local plugin cannot be passed. It is
-// also load-bearing for the regression gate: scripts/verify-browser.mjs roots its
+// also load-bearing for the regression gate: packages/elicitjs/browser roots its
 // assertions at section ids with DESCENDANT selectors (`#band .chart > div`), so an
 // id must sit on an ancestor that CONTAINS the charts. rehype-slug would move ids
 // onto the <h2>, silently breaking ~20 checks. Section ids come from <Section>.

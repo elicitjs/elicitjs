@@ -141,8 +141,8 @@ escape hatch" from the section title itself, not just the prose:
 
 ## What stays untouched
 
-- `<Section id="...">` values — `scripts/verify-browser.mjs` roots
-  assertions on them.
+- `<Section id="...">` values — the browser gate
+  (`packages/elicitjs/browser/`) roots assertions on them.
 - `_examples/*.example.txt` and `api.tsx` — code and data, not prose.
 - `authoring` and `renderers` target SDK authors extending Elicit.js, not
   chart authors — architecture vocabulary there is correct, not verbose.

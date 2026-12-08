@@ -27,17 +27,20 @@ npm run check:warnings && npm run verify:browser
   the plan. Use it for everyday changes instead of the full chain. On `main` it compares with what is
   pushed, and a library change runs every unit test.
 - `npm run check:changed -- --full` — the full chain above. When the browser gates visit every route
-  (`--full`, an engine core or docs shell change) they run on a production build of the docs
+  (`--full`, a core, mark, edit or docs shell change) they run on a production build of the docs
   (`apps/docs/.next-gate`, `next start`, warnings kept on), about 4x faster than `next dev` and safe
   beside a running `npm run dev`. That build has no React StrictMode double mount. Running
   `npm run check:warnings` or `verify:browser` directly still starts `next dev`.
 - `npm run check:changed -- --browser` — the two browser gates on every route and nothing else, on
   that same production build. CI runs it in the `browser` job of `.github/workflows/ci.yml`.
-- `npm run verify:browser -- --only=/marks/face,legend` — part of the browser gate, by route or title
-  word (`--list` shows the sections). `check:warnings` takes `--only` too. Both take
-  `--base=http://localhost:3000` to use a running dev server, and `--workers=N` for how many pages
-  visit routes at once (default 4). They wait for each example card's `data-ready` (set by
-  `apps/docs/components/ExampleLive.tsx`), not a fixed pause.
+- `npm run verify:browser -- --only=/marks/face,legend,edits` — part of the browser gate, by route,
+  title word or spec file (`--list` shows the tests). `check:warnings` takes `--only` too. Both take
+  `--base=http://localhost:3000` to use a running dev server, and `--workers=N`. They wait for each
+  example card's `data-ready` (set by `apps/docs/components/ExampleLive.tsx`), not a fixed pause.
+- The browser gate is Playwright Test: `packages/elicitjs/browser/*.spec.mjs`, one file for each
+  area, run in parallel (about 45 s in full). `scripts/verify-browser.mjs` starts it and passes
+  other arguments to Playwright (`--last-failed`, `--trace=on`, `--headed`). `check:changed` maps
+  a library area to its spec files (`AREAS` in `scripts/check-changed.mjs`).
 - `npm run dev` — docs dev server on port 3000.
 - `npm run build:site` — the static export, `apps/docs/out/`. It ends with `apps/docs/scripts/gen-llms.mjs`,
   which writes `llms.txt`, `llms-full.txt` and a `<route>.md` per page from `lib/nav.ts` and each `page.mdx`.

@@ -100,18 +100,21 @@ deleted files). On `main` itself it compares with what is pushed.
 
 | What changed | What runs |
 |---|---|
-| a mark, e.g. `src/plot/bar.js` | typecheck, `check:exports`, every unit test, both browser gates on `/marks/bar` |
-| `src/edit/`, `src/elements/`, `src/ui/`, … | the same, on the docs routes for that area (`/editing`, `/ui`, …) |
-| the engine core (`src/core/`, `src/index.js`, `vocabulary.js`, `mark.js`) | the full chain |
-| a docs page (`apps/docs/app/marks/bar/…`) | both browser gates on that route |
-| the docs shell (`components/`, `lib/`, styles, config) | `check:warnings` everywhere and the route sweep |
+| `src/core/`, `src/plot/`, `src/edit/`, `src/constraints/`, `src/renderers/`, `src/index.js`, `vocabulary.js` | typecheck, `check:exports`, every unit test, both browser gates in full: a change there can break any chart |
+| `src/widgets/`, `src/ui/`, `src/looks/`, `src/layout/`, `src/guides/`, `src/elements/`, `src/json/` | the same three checks, then the spec files of the browser gate for that area, and `check:warnings` on the routes they open (everywhere for `src/json/`) |
+| a docs page (`apps/docs/app/marks/bar/…`) | `check:warnings` on that route and the browser tests that open it |
+| the docs shell (`components/`, `lib/`, styles, config) | both browser gates in full |
+| a spec file of the browser gate (`browser/edits.spec.mjs`) | that file |
+| the rest of the browser gate (`browser/kit.mjs`, its scripts) | both browser gates in full |
 | the MCP (`packages/mcp/`, not its `*.md`) | the MCP's unit tests |
 | the root `package.json` or the lockfile | the full chain and the MCP's unit tests |
 | the library's `package.json`, `tsconfig.json`, vite or vitest config, `spec.schema.json` | typecheck, `check:exports`, every unit test, the build and `check:bundle` (the schema also runs both browser gates on `/playground`) |
 | prose (`*.md`), workflows, anything else | nothing |
 
-The browser gates share one docs server. When they visit every route (`--full`, the
-engine core, the docs shell) it is a production build in `apps/docs/.next-gate`,
+The table from a library area to its spec files is `AREAS` in `scripts/check-changed.mjs`.
+
+The browser gates share one docs server. When they visit every route or more than a
+dozen (`--full`, the core, the docs shell) it is a production build in `apps/docs/.next-gate`,
 served with `next start`; it never touches `.next`, so your `npm run dev` can keep
 running. The build keeps `[elicit]` warnings on (`NEXT_PUBLIC_ELICIT_WARNINGS=1`), and
 `check:warnings` provokes one warning to prove it. A production build has no React
@@ -123,23 +126,53 @@ otherwise a `next dev` started for the run. `npm run check:warnings` and
 Both gates also run by hand on a part of the docs:
 
 ```bash
-npm run verify:browser -- --list                  # every section and the routes it opens
-npm run verify:browser -- --only=/marks/face,legend   # by route (and routes under it) or title word
+npm run verify:browser -- --list                  # every test, its spec file and the routes it opens
+npm run verify:browser -- --only=/marks/face,legend,edits   # by route (and routes under it), title word or spec file
 npm run check:warnings -- --only=/editing
 npm run verify:browser -- --base=http://localhost:3000   # use your running dev server
+npm run verify:browser -- --base=http://localhost:3000 --last-failed --trace=on   # the failed tests again, with a trace
 ```
 
 The gates open a route and wait until every example card on it carries `data-ready`
 (`apps/docs/components/ExampleLive.tsx` sets it once the card's charts have drawn their
-first frame, and drops it while a rebuild is pending). `check:warnings` and the route
-sweep visit routes on four pages at once; `--workers=N` changes that.
+first frame, and drops it while a rebuild is pending). `check:warnings` visits routes on
+four pages at once; `--workers=N` changes that for either gate.
 
 `verify:browser` drives real pointer events,
 so it is the only thing that proves out the driver and session state machines.
-It is also mildly flaky through no fault of the library — Next compiles routes on
-demand, and a prefetch that races a compile can 404 or time out. **A single red run
-on a route that passed earlier in the same run is dev-server noise; re-run before
-investigating.**
+On `next dev` it is also mildly flaky through no fault of the library: Next compiles
+routes on demand, and a prefetch that races a compile can 404 or time out. **A red test
+on a dev server is often noise; run it again with `--last-failed` before investigating.**
+
+### The browser gate
+
+`verify:browser` is Playwright Test over the docs app. The tests are in
+`packages/elicitjs/browser/`, one spec file for each area:
+
+| File | What it covers |
+|---|---|
+| `routes` | one test for each docs route: every example on it evaluates |
+| `site` | the intro walkthrough, the playground, responsive sizing |
+| `marks`, `glyphs`, `stacks` | marks and scales; the face and composites; stacks and arcs |
+| `edits` | gestures, locks, keyboard, undo, external controls, probe, selection, shared datasets |
+| `guides`, `legends` | guides, constraints and effects; legends |
+| `network`, `hierarchy` | networks; hierarchies and layouts |
+| `widgets`, `ui`, `renderers` | widgets; the UI layer; canvas, looks and themes |
+
+- A test opens its own route on its own page, so the tests run side by side, in any
+  order. The whole gate takes about 45 seconds on the production build.
+- `browser/kit.mjs` has what a test uses: `test`, `open(route, selector)`,
+  `check(name, condition, detail)` and the gesture helpers (`dragPath`, `settled`,
+  `data`, …). A failed `check` fails the test and the test runs on, so one run reports
+  every broken check. A page error or a failed request fails the test that caused it.
+- The last line of a run counts the checks as well as the tests. If a change drops
+  checks, the count shows it.
+- `scripts/verify-browser.mjs` starts the run. It turns `--only`, `--base` and `--json`
+  into what Playwright takes, and passes every other argument on (`--workers`,
+  `--last-failed`, `--trace=on`, `--headed`, `-g`).
+- To add a check, find the test for that route (`--list`) and add a `check(…)`. A new
+  test is `test('Title', async ({ page }) => { await open('/route', '#id .chart svg'); … })`.
+  Write a title as a plain string: `--only` and `check:changed` read it from the file.
 
 ### Writing a unit test
 

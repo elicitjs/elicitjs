@@ -46,4 +46,4 @@ paths:
 ## Adding a part or an option
 
 - New option = `UI_OPTIONS` in `src/vocabulary.js`, the options interface in `types.d.ts`, the part body, and `warnUnknownUiOptions(name, …)`. `check:exports` and `test/allow-lists.test.js` hold them together.
-- New part = a member of `ui` in `src/ui/index.js` and `src/index.d.ts`, a section on `/ui` in the docs, and a check in `scripts/verify-browser.mjs`: jsdom does no layout, so only a real browser proves a placement.
+- New part = a member of `ui` in `src/ui/index.js` and `src/index.d.ts`, a section on `/ui` in the docs, and a check in `browser/ui.spec.mjs`: jsdom does no layout, so only a real browser proves a placement.
