@@ -11,7 +11,8 @@
  * Push overlapping boxes apart along the axis of least overlap, until each pair
  * keeps `gap` px clear or the passes run out. `weight(i)` is how readily box `i`
  * moves: 0 holds it still. With `walls`, a box that moves stays inside them.
- * Changes `pos` in place.
+ * Each pass sweeps the boxes in order of `x`, so it only compares boxes whose
+ * columns meet. Changes `pos` in place.
  * @param {Box[]} boxes the sizes
  * @param {Point[]} pos the centres to move
  * @param {number} gap
@@ -28,13 +29,28 @@ export function removeOverlaps(boxes, pos, gap, weight = () => 1, walls = null, 
         p.x = Math.min(Math.max(p.x, b.hw), Math.max(b.hw, walls.width - b.hw));
         p.y = Math.min(Math.max(p.y, b.hh), Math.max(b.hh, walls.height - b.hh));
     };
-    for (let i = 0; i < n; i++) if (pos[i]) inside(i);
+    /** @type {number[]} */
+    const order = [];
+    let widest = 0;
+    for (let i = 0; i < n; i++) {
+        if (!pos[i]) continue;
+        inside(i);
+        order.push(i);
+        widest = Math.max(widest, boxes[i].hw);
+    }
     for (let pass = 0; pass < passes; pass++) {
+        // Sort by x. Between passes the order barely changes, so insertion sort is quick.
+        for (let k = 1; k < order.length; k++) {
+            const v = order[k], x = pos[v].x;
+            let m = k - 1;
+            while (m >= 0 && pos[order[m]].x > x) { order[m + 1] = order[m]; m--; }
+            order[m + 1] = v;
+        }
         let moved = false;
-        for (let i = 0; i < n; i++) {
-            if (!pos[i]) continue;
-            for (let j = i + 1; j < n; j++) {
-                if (!pos[j]) continue;
+        for (let p = 0; p < order.length; p++) {
+            for (let q = p + 1; q < order.length; q++) {
+                if (pos[order[q]].x - pos[order[p]].x >= boxes[order[p]].hw + widest + gap) break;
+                const i = Math.min(order[p], order[q]), j = Math.max(order[p], order[q]);
                 const a = pos[i], b = pos[j];
                 const dx = b.x - a.x, dy = b.y - a.y;
                 const ox = boxes[i].hw + boxes[j].hw + gap - Math.abs(dx);
@@ -57,6 +73,24 @@ export function removeOverlaps(boxes, pos, gap, weight = () => 1, walls = null, 
         }
         if (!moved) return;
     }
+}
+
+/**
+ * Could these boxes sit clear of each other inside the walls at all? Each keeps
+ * half the gap clear all round, so those areas cannot overlap and must add up to no
+ * more than the room. False means they surely cannot.
+ * @param {Box[]} boxes
+ * @param {number} gap
+ * @param {{ width: number, height: number }} walls
+ * @param {(i: number) => boolean} [which]
+ */
+export function roomFor(boxes, gap, walls, which = () => true) {
+    const w = walls.width + gap, h = walls.height + gap;
+    let area = 0;
+    boxes.forEach((b, i) => {
+        if (which(i)) area += Math.min(2 * b.hw + gap, w) * Math.min(2 * b.hh + gap, h);
+    });
+    return area <= w * h;
 }
 
 /**

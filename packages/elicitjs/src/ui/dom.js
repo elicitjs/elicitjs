@@ -24,6 +24,17 @@ export function button(doc, options) {
 }
 
 /**
+ * Does `el` hold focus the way a keyboard gives it? A button a mouse pressed
+ * holds focus too, but a pointer user expects the controls to follow the pointer.
+ * @param {Element | null} el
+ * @returns {boolean}
+ */
+export function keyboardFocus(el) {
+    if (!el) return false;
+    try { return el.matches(':focus-visible'); } catch { return el.matches(':focus'); }
+}
+
+/**
  * Open a menu in the layer at a point in the layer's own pixels. One item per
  * row; arrow keys move, Enter or Space chooses, Escape or a press outside closes
  * and hands focus back.

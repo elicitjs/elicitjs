@@ -31,6 +31,8 @@ npm run check:warnings && npm run verify:browser
   (`apps/docs/.next-gate`, `next start`, warnings kept on), about 4x faster than `next dev` and safe
   beside a running `npm run dev`. That build has no React StrictMode double mount. Running
   `npm run check:warnings` or `verify:browser` directly still starts `next dev`.
+- `npm run check:changed -- --browser` — the two browser gates on every route and nothing else, on
+  that same production build. CI runs it in the `browser` job of `.github/workflows/ci.yml`.
 - `npm run verify:browser -- --only=/marks/face,legend` — part of the browser gate, by route or title
   word (`--list` shows the sections). `check:warnings` takes `--only` too. Both take
   `--base=http://localhost:3000` to use a running dev server, and `--workers=N` for how many pages
@@ -40,7 +42,8 @@ npm run check:warnings && npm run verify:browser
 - `npm run build:site` — the static export, `apps/docs/out/`. It ends with `apps/docs/scripts/gen-llms.mjs`,
   which writes `llms.txt`, `llms-full.txt` and a `<route>.md` per page from `lib/nav.ts` and each `page.mdx`.
 - `npm run test:mcp` — the MCP's tests. `npm run build:mcp` rebuilds its docs index and `show`
-  card; run it after a docs or library change the MCP should see.
+  card; run it after a docs or library change the MCP should see. `test:mcp` fails, in CI too,
+  when a docs page or example changed and the index was not rebuilt.
 - Anything not wrapped at the root runs with `-w elicitjs`, `-w elicitjs-docs` or `-w elicitjs-mcp`.
   `npm run gen:schema -w elicitjs` and `gen:warnings` regenerate `spec.schema.json` and the skill's
   `references/warnings.md`; `npm test` fails when either is stale.

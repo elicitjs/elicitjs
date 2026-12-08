@@ -4,6 +4,7 @@ import { UI_OPTIONS } from '../../vocabulary.js';
 import { rootOf, valueOf } from '../bind.js';
 import { anchorPoint, nearestView, turnOffset } from '../place.js';
 import { warnUnknownUiOptions } from '../guard.js';
+import { keyboardFocus } from '../dom.js';
 
 // The smallest a grip may make a box, in chart pixels.
 const MIN_SIZE = 12;
@@ -78,11 +79,17 @@ export function handles(options = {}) {
                 .filter((v) => v.box && v.channel == null)
                 .sort((a, b) => /** @type {any} */ (b.box).width * /** @type {any} */ (b.box).height - /** @type {any} */ (a.box).width * /** @type {any} */ (a.box).height)[0] || null;
 
+            // The row the grips are on: the hovered row, else the selected one. Keyboard
+            // focus on a grip holds them where they are.
             /** @type {number | null} */
             let active = null;
+            /** @type {number | null} the row the pointer is near */
+            let hovered = null;
             let dragging = false;
             /** @type {(() => void)[]} */
             const offs = [];
+            /** @type {HTMLButtonElement[]} */
+            const grips = [];
 
             /**
              * A grip on the active row. `begin` reads the row as the stroke starts, from
@@ -98,6 +105,7 @@ export function handles(options = {}) {
             const addGrip = (grip, anchor, how) => {
                 grip.type = 'button';
                 grip.hidden = true;
+                grips.push(grip);
                 offs.push(ctx.place(grip, () => (active != null ? anchor() : null)));
                 /** @type {{ index: number, state: S, end: () => void, heard: () => void, wrote: boolean } | null} */
                 let stroke = null;
@@ -340,12 +348,27 @@ export function handles(options = {}) {
                 warn('scale-mismatch', 'ui:handles:move:scale', `ui.handles: mark "${mark}" binds no "x" or "y" channel with a continuous scale to read a position back through, so it can't be moved.`);
             }
 
-            // The grips show on the row the pointer is near.
             /** @param {number | null} index */
             const setActive = (index) => {
                 if (index === active) return;
                 active = index;
                 ctx.refresh();
+            };
+            // The rows that can take grips: those `on` picks, read each time, as rows come and go.
+            const rows = () => {
+                const picked = narrowed ? new Set(chart.scene({ ...on, mark }).map((v) => v.index)) : null;
+                return chart.scene({ mark }).filter((v) => v.index != null && v.box && v.channel == null && !v.locked
+                    && (!picked || picked.has(v.index)));
+            };
+            // The primary selected row: the lowest selected index.
+            const selectedRow = () => {
+                const picked = rows().filter((v) => v.selected).map((v) => /** @type {number} */ (v.index));
+                return picked.length ? Math.min(...picked) : null;
+            };
+            const pinned = () => grips.includes(/** @type {any} */ (doc.activeElement)) && keyboardFocus(doc.activeElement);
+            const update = () => {
+                if (dragging || pinned()) return;
+                setActive(hovered != null ? hovered : selectedRow());
             };
             // How near the pointer must come: past a box's side to reach a grip out from it.
             const reach = gripSize + (rotate || move ? OUT + gripSize : 0);
@@ -353,17 +376,27 @@ export function handles(options = {}) {
                 if (dragging) return;
                 const target = /** @type {any} */ (e.event.target);
                 if (target && target.closest && target.closest('.elicit-ui-handle')) return;
-                if (e.type === 'leave' || !e.point) { setActive(null); return; }
+                if (e.type === 'leave' || !e.point) { hovered = null; update(); return; }
                 if (e.type !== 'move') return;
-                // A drag elsewhere on the chart: out of its way.
-                if (/** @type {any} */ (e.event).buttons) { setActive(null); return; }
-                // The rows `on` picks, read each move: rows come and go.
-                const picked = narrowed ? new Set(chart.scene({ ...on, mark }).map((v) => v.index)) : null;
-                const bodies = chart.scene({ mark }).filter((v) => v.index != null && v.box && v.channel == null && !v.locked
-                    && (!picked || picked.has(v.index)));
-                const near = nearestView(bodies, e.point, reach);
-                setActive(near && near.index != null ? near.index : null);
+                // A drag elsewhere on the chart: no hovered row. The selected row keeps its grips.
+                if (/** @type {any} */ (e.event).buttons) { hovered = null; update(); return; }
+                const near = nearestView(rows(), e.point, reach);
+                hovered = near && near.index != null ? near.index : null;
+                update();
             }));
+            offs.push(chart.on('select', update));
+            offs.push(ctx.onRender(update));
+            // Focus leaving the grips: once it has moved, show what is hovered or selected.
+            /** @type {any} */
+            let later = null;
+            const onFocusOut = (/** @type {FocusEvent} */ e) => {
+                if (grips.includes(/** @type {any} */ (e.relatedTarget))) return;
+                clearTimeout(later);
+                later = setTimeout(update, 0);
+            };
+            for (const grip of grips) grip.addEventListener('focusout', onFocusOut);
+            offs.push(() => { clearTimeout(later); for (const grip of grips) grip.removeEventListener('focusout', onFocusOut); });
+            update();
 
             return () => { offs.splice(0).forEach((off) => off()); };
         },

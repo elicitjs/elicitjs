@@ -40,8 +40,9 @@ export function crosshair(options = {}) {
             const label = (cx, cy, text, anchor) => {
                 const w = measureText(text, { fontSize }) + 6;
                 const lx = anchor === 'end' ? cx - w : anchor === 'middle' ? cx - w / 2 : cx;
-                nodes.push({ type: 'rect', x: lx, y: cy - fontSize, width: w, height: fontSize + 4, fill: bg, opacity: 0.85, pointerEvents: 'none', guide: true, front: true });
-                nodes.push({ type: 'text', x: cx, y: cy, text, fill: labelFill, fontSize, textAnchor: anchor, pointerEvents: 'none', guide: true });
+                // A readout sits at the plot's edge, so a clipping chart must not cut it.
+                nodes.push({ type: 'rect', x: lx, y: cy - fontSize, width: w, height: fontSize + 4, fill: bg, opacity: 0.85, pointerEvents: 'none', guide: true, front: true, unclipped: true });
+                nodes.push({ type: 'text', x: cx, y: cy, text, fill: labelFill, fontSize, textAnchor: anchor, pointerEvents: 'none', guide: true, unclipped: true });
             };
             if (onX) {
                 nodes.push({ type: 'line', x1: p.x, x2: p.x, y1: 0, y2: height, stroke: ink, strokeDasharray: strokeDash, strokeWidth: 1, pointerEvents: 'none', guide: true });

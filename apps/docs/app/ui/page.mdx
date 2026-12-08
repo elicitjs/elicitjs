@@ -141,6 +141,8 @@ A channel with a continuous scale has no list of values, so give the entry `valu
 
 The icons stay while the pointer travels to them, and for a moment after it leaves the piece. The piece is lit as the chart lights a hovered mark. A line's icons sit beside the point the pointer met it at.
 
+The icons also show on the selected row, so a finger or the keyboard can reach them. Give the mark a `select()` edit and tap it, press Enter on it when it has focus, or select a row with `chart.select`. With several rows selected, the icons sit on the lowest one. A hovered piece takes the icons while the pointer is on it, and they go back to the selected row after. While a button has keyboard focus, the icons stay where they are.
+
 An item with `edit` drives that edit on the row. A click edit fires at once. A drag edit is dragged from its button; a click on the button arms it, and the next click on the chart is the drop. Escape cancels. An item with `onClick` is a button of your own.
 
 <Example
@@ -162,6 +164,8 @@ An item with `edit` drives that edit on the row. A click edit fires at once. A d
 
 The size channel needs a continuous scale with a pixel `range`, which also sets the smallest and largest size.
 
+The grips show on the row the pointer is near and on the selected row, as the icons of `ui.actions` do. While a grip has keyboard focus, the grips stay on its row: press Tab to move to the next grip and the arrow keys to step it.
+
 <Example
   code={resize}
   title="Resize a note from either side"
@@ -178,11 +182,11 @@ The size channel needs a continuous scale with a pixel `range`, which also sets 
 <Example
   code={turnMove}
   title="Turn and move a note"
-  blurb="The note binds its tilt to a field. The grips write the tilt and the position with set."
+  blurb="The note binds its tilt to a field. The grips write the tilt and the position with set. select() keeps the grips on the note you click."
   try={(
     <>
       Bring the pointer <b>near a note</b>. <b>Drag</b> the grip above it to turn it, and the grip below it to move it.
-      Hold <b>Shift</b> while turning to snap to 15°.
+      Hold <b>Shift</b> while turning to snap to 15°. <b>Click</b> or tap a note to keep its grips, then press <b>Tab</b> to reach them.
     </>
   )}
 />

@@ -33,7 +33,7 @@
 // categories and is the field `edit.stack.cut` names a new slice in. Without it,
 // slices follow data order.
 
-import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, handleRule, markCommon} from './mark.js';
+import { encodeChannel, resolveStyle, normalizeMarkOptions, markDefaults, themeOf, resolveHandles, handlePaint, handleRule, markCommon} from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { arcSpan, arcPath, polarToXY } from './polar.js';
@@ -129,7 +129,7 @@ export function arc(options = {}) {
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
             const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor });
-            const arcDefaults = markDefaults(scales, 'arc', { fill: '#4f46e5', stroke: '#fff', strokeWidth: 1 });
+            const arcDefaults = markDefaults(scales, 'arc', { fill: themeOf(scales).accent, stroke: themeOf(scales).handleStroke, strokeWidth: 1 });
 
             bucketList.forEach((bucket) => {
                 const members = bucket.members;

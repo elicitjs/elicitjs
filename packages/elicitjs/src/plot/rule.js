@@ -28,8 +28,8 @@ export function rule(options = {}) {
     // else from the declared channels.
     const valueAxis = resolveValueAxis(channels, null, { orientation: opts.orientation, extent: 'span', single: 'value' });
 
-    // A rule bound to no field draws one line, not one per row.
-    const constant = !Object.values(channels).some((/** @type {any} */ c) => c && c.field != null);
+    // A rule that reads no row (no field, no `fn`) draws one line, not one per row.
+    const constant = !Object.values(channels).some((/** @type {any} */ c) => c && (c.field != null || typeof c.fn === 'function'));
     const { xKey, yKey } = positionalKeys(channels);
 
     return {

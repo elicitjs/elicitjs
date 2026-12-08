@@ -139,7 +139,7 @@ export function dotStack(options = {}) {
                         ...placeAt(at, counts.get(columnOf(at, -1)) || 0, -1),
                         r,
                         fill: 'none',
-                        stroke: '#bbb',
+                        stroke: themeOf(scales).muted,
                         strokeWidth: 1,
                         pointerEvents: 'none'
                     });
@@ -188,7 +188,7 @@ export function dotStack(options = {}) {
                         y: stackAxis === 'y' ? base - offset : along,
                         textAnchor: 'middle',
                         fontSize: 11,
-                        fill: '#555',
+                        fill: themeOf(scales).ui.muted,
                         pointerEvents: 'none'
                     });
                 }

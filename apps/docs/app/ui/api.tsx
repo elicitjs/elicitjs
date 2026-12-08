@@ -54,7 +54,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Icon buttons beside the drawn piece the pointer is near. An item drives a named edit, or runs your own function.
+        Icon buttons beside the drawn piece the pointer is near, or on the selected row. An item drives a named edit, or runs your own function.
       </>
     ),
     signatures: [

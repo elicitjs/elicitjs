@@ -80,7 +80,7 @@ npm run check:warnings && npm run verify:browser
 ```
 
 `npm run check:changed -- --full` runs that same chain, with the browser gates on a
-production build of the docs: about six minutes, against over twenty on `next dev`,
+production build of the docs: about three minutes, against over twenty on `next dev`,
 which compiles each route on its first visit. For everyday changes, run only what
 covers the change:
 
@@ -88,7 +88,11 @@ covers the change:
 npm run check:changed              # plan from the diff against main, then run it
 npm run check:changed -- --dry     # print the plan only
 npm run check:changed -- --full    # the full chain
+npm run check:changed -- --browser # the two browser gates on every route, nothing else
 ```
+
+CI runs the `--browser` form in its `browser` job on every push and pull request, beside
+the jobs for the library's other gates, the docs export and the MCP's tests.
 
 It reads every file changed since the branch left `main` (commits, edits, new and
 deleted files). On `main` itself it compares with what is pushed.
@@ -101,6 +105,8 @@ deleted files). On `main` itself it compares with what is pushed.
 | a docs page (`apps/docs/app/marks/bar/…`) | both browser gates on that route |
 | the docs shell (`components/`, `lib/`, styles, config) | `check:warnings` everywhere and the route sweep |
 | the MCP (`packages/mcp/`, not its `*.md`) | the MCP's unit tests |
+| the root `package.json` or the lockfile | the full chain and the MCP's unit tests |
+| the library's `package.json`, `tsconfig.json`, vite or vitest config, `spec.schema.json` | typecheck, `check:exports`, every unit test, the build and `check:bundle` (the schema also runs both browser gates on `/playground`) |
 | prose (`*.md`), workflows, anything else | nothing |
 
 The browser gates share one docs server. When they visit every route (`--full`, the
@@ -152,10 +158,10 @@ Two of its files are built from the rest of the repo and committed:
 - `assets/view.html`, the `ask_with_visual` card, which bundles the library.
 
 `npm run build:mcp` rebuilds both. Run it when a docs or library change should reach the
-server; `npm run test:mcp` fails locally when the index is older than the docs, or when a
-docs example no longer runs headlessly. The card test runs only when Playwright's Chromium
-is installed (`npx playwright install chromium`). CI runs `test:mcp` without Chromium and
-without the index age check, which compares file times.
+server; `npm run test:mcp` fails when the index no longer matches the docs pages and
+examples (it compares a hash of their text, so it also fails in CI), or when a docs
+example no longer runs headlessly. The card test runs only when Playwright's Chromium
+is installed (`npx playwright install chromium`). CI runs `test:mcp` without Chromium.
 
 The server runs in one of three modes, `chat`, `build` or `all` (`ELICITJS_MCP_MODE`); each has its own tools,
 instructions and server name, and `test/server.test.js` holds each to its token budget.

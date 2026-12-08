@@ -17,7 +17,7 @@ import { MARK_OPTIONS } from '../vocabulary.js';
 import { textNodeAt, TEXT_RAW_CHANNELS } from './text.js';
 import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
-import { projectPoint, projectBounds, ringPolygon } from '../core/projection.js';
+import { projectPoint, ringPolygon } from '../core/projection.js';
 import { tileCover, tileUrl } from '../core/tiles.js';
 import { parsePath, flatten } from './shapes.js';
 
@@ -144,7 +144,8 @@ export function geoBasemap(options = {}) {
     const {
         channels = {},
         geojson,
-        stroke = '#94a3b8',
+        // Unset: the theme's `muted` chrome colour.
+        stroke: strokeOpt,
         strokeWidth = 0.75,
         fill = '#e2e8f0',
     } = opts;
@@ -167,6 +168,7 @@ export function geoBasemap(options = {}) {
         build: (_currentData, scales, _width, _height) => {
             const projection = projectionOf(scales);
             if (!projection || !object) return [];
+            const stroke = strokeOpt !== undefined ? strokeOpt : themeOf(scales).muted;
             const style = resolveStyle(scales, channels, /** @type {any} */ ({}), {
                 fill, stroke, strokeWidth,
             });
@@ -569,35 +571,45 @@ export function geoLine(options = {}) {
                     if (group.length < 2) continue; // nothing to connect
                     const pts = orderRows(group, channels);
                     const style = resolveStyle(scales, channels, group[0].d, {
-                        stroke: '#1d4ed8',
+                        stroke: themeOf(scales).accent,
                         strokeWidth: 2,
                     }, group[0].i, currentData);
                     // A geographic line (great circles, antimeridian clipping) via
-                    // d3-geo; `points` stay for the pick layer and the canvas. Closed,
-                    // it is a ring wound so d3-geo fills the region and not the globe.
+                    // d3-geo. Closed, it is a ring wound so d3-geo fills the region
+                    // and not the globe.
                     const lonLat = pts.map((p) => /** @type {[number, number]} */ ([p.lon, p.lat]));
                     const geometry = closed ? ringPolygon(lonLat) : { type: 'LineString', coordinates: lonLat };
                     const pathD = projection.path(geometry);
-                    nodes.push({
-                        type: 'path',
-                        ...(pathD ? { d: pathD } : {}),
-                        points: pts.map((p) => /** @type {[number, number]} */ ([p.x, p.y])),
-                        ...style,
-                        // A closed trail fills: the author's fill, else a tint of its stroke.
-                        ...(closed
-                            ? { closed: true, polygon: true, ...(channels.fill ? {} : { fill: style.stroke, fillOpacity: 0.15 }) }
-                            : { fill: 'none' }),
-                        // Chrome: the handles take the presses, and a whole-line drag
-                        // finds the line from the pointer.
-                        pointerEvents: 'none',
-                        // Lets proximity tell which line this is.
-                        series: group[0].series,
-                    });
+                    if (!pathD) continue;
+                    // `points` is the drawn line, for the pick layer: a region's
+                    // outline, or one node per stretch where the line is cut.
+                    const { paths } = drawnPath(null, pathD);
+                    const pieces = closed
+                        ? [{ d: pathD, points: regionOutline(paths) }]
+                        : paths.length > 1
+                            ? paths.map((points) => ({ d: `M${points.map((p) => `${p[0]},${p[1]}`).join('L')}`, points }))
+                            : [{ d: pathD, points: paths[0] || [] }];
+                    for (const piece of pieces) {
+                        nodes.push({
+                            type: 'path',
+                            ...piece,
+                            ...style,
+                            // A closed trail fills: the author's fill, else a tint of its stroke.
+                            ...(closed
+                                ? { closed: true, polygon: true, ...(channels.fill ? {} : { fill: style.stroke, fillOpacity: 0.15 }) }
+                                : { fill: 'none' }),
+                            // Chrome: the handles take the presses, and a whole-line drag
+                            // finds the line from the pointer.
+                            pointerEvents: 'none',
+                            // Lets proximity tell which line this is.
+                            series: group[0].series,
+                        });
+                    }
                 }
 
                 if (handleStyle.grabbable) {
                     placed.forEach((p) => {
-                        const paint = resolveStyle(scales, channels, p.d, { stroke: '#1d4ed8' }, p.i, currentData);
+                        const paint = resolveStyle(scales, channels, p.d, { stroke: themeOf(scales).accent }, p.i, currentData);
                         nodes.push({
                             type: 'circle',
                             cx: p.x,
@@ -658,7 +670,7 @@ export function geoLine(options = {}) {
                 const pathD = projection.path(geometry);
                 const style = resolveStyle(scales, channels, d, {
                     fill: 'none',
-                    stroke: '#1d4ed8',
+                    stroke: themeOf(scales).accent,
                     strokeWidth: 2,
                 }, i, currentData);
                 if (pathD) {
@@ -749,7 +761,29 @@ export function geoText(options = {}) {
 }
 
 /**
- * A geographic box from west/south/east/north.
+ * A lon/lat box as a GeoJSON Polygon. d3-geo joins vertices by great circles, so
+ * the north and south edges get a vertex every degree to follow their parallels.
+ * Wound so d3-geo fills the box, not its complement.
+ * @param {number} west @param {number} south @param {number} east @param {number} north
+ * @returns {{ type: 'Polygon', coordinates: [number, number][][] }}
+ */
+function lonLatBox(west, south, east, north) {
+    const steps = Math.max(1, Math.ceil(east - west));
+    /** @type {[number, number][]} */
+    const top = [];
+    /** @type {[number, number][]} */
+    const bottom = [];
+    for (let k = 0; k <= steps; k++) {
+        const lon = west + ((east - west) * k) / steps;
+        top.push([lon, north]);
+        bottom.push([lon, south]);
+    }
+    return { type: 'Polygon', coordinates: [[[west, south], ...top, ...bottom.reverse()]] };
+}
+
+/**
+ * A geographic box from west/south/east/north. West lies west of east; a box
+ * across the antimeridian takes an east past 180.
  * @param {any} [options]
  * @returns {import('../types').Mark}
  */
@@ -779,6 +813,7 @@ export function geoRect(options = {}) {
          */
         build: (currentData, scales) => {
             const projection = projectionOf(scales);
+            const { accent } = themeOf(scales);
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
             currentData.forEach((d, i) => {
@@ -787,46 +822,52 @@ export function geoRect(options = {}) {
                 const e0 = geoValue(channels, 'east', d, i, currentData, 'geoRect');
                 const n0 = geoValue(channels, 'north', d, i, currentData, 'geoRect');
                 if (w0 == null || s0 == null || e0 == null || n0 == null) return;
+                if (!projection) return;
+                // West lies west of east. Swapped by more than half the globe, it is
+                // likely a box across the antimeridian written the GeoJSON bbox way.
+                if (+w0 > +e0 && w0 - e0 > 180) {
+                    warn(
+                        'invalid-value', 'geoRect:west-east',
+                        `geoRect: west ${w0} lies east of east ${e0}. The box is drawn between them, ` +
+                        `${w0 - e0} degrees wide, the long way round the globe.`,
+                        { at: 'channels.west', hint: `For the ${360 - (w0 - e0)} degree box across the antimeridian, write east past 180: west ${w0}, east ${+e0 + 360}.` }
+                    );
+                }
                 // Normalise, so a box dragged inside-out still draws as a box.
                 const west = Math.min(w0, e0), east = Math.max(w0, e0);
                 const south = Math.min(s0, n0), north = Math.max(s0, n0);
-                const box = projectBounds(projection, west, south, east, north);
-                if (!box || box.width <= 0 || box.height <= 0) return;
                 const style = resolveStyle(scales, channels, d, {
-                    fill: 'rgba(37, 99, 235, 0.2)',
-                    stroke: '#1d4ed8',
+                    // A tint of the accent, unless the author gives a fill.
+                    ...(channels.fill ? {} : { fill: accent, fillOpacity: 0.2 }),
+                    stroke: accent,
                     strokeWidth: 1.5,
                 }, i, currentData);
-                // The visible ring follows the projection; the rect below is the hit
-                // target. Winding matters: d3-geo fills a reversed ring's complement.
-                const ring = {
-                    type: 'Polygon',
-                    coordinates: [[
-                        [west, south], [west, north], [east, north], [east, south], [west, south],
-                    ]],
-                };
-                const pathD = projection && projection.path(ring);
-                if (pathD) {
-                    nodes.push({
-                        type: 'path',
-                        d: pathD,
-                        ...style,
-                        data: d,
-                        index: i,
-                        pointerEvents: 'none',
-                    });
-                }
+                const pathD = projection.path(lonLatBox(west, south, east, north));
+                if (!pathD) return;
                 nodes.push({
-                    type: 'rect',
-                    x: box.x,
-                    y: box.y,
-                    width: box.width,
-                    height: box.height,
-                    fill: 'transparent',
-                    stroke: 'transparent',
+                    type: 'path',
+                    d: pathD,
+                    ...style,
                     data: d,
                     index: i,
+                    pointerEvents: 'none',
                 });
+                // The hit target is a rect around each piece drawn: one, or two where
+                // the box is cut at the antimeridian.
+                for (const piece of drawnPath(null, pathD).paths) {
+                    const xs = piece.map((p) => p[0]), ys = piece.map((p) => p[1]);
+                    const x = Math.min(...xs), y = Math.min(...ys);
+                    const width = Math.max(...xs) - x, height = Math.max(...ys) - y;
+                    if (!(width > 0) || !(height > 0)) continue;
+                    nodes.push({
+                        type: 'rect',
+                        x, y, width, height,
+                        fill: 'transparent',
+                        stroke: 'transparent',
+                        data: d,
+                        index: i,
+                    });
+                }
             });
             return nodes;
         },

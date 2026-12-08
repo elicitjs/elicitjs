@@ -19,7 +19,7 @@ import { createMotion, easeRows } from '../motion.js';
 import { createNodeMotion } from './carry.js';
 import { createFade, blendStyle } from './fade.js';
 import { fieldsOf } from '../schema.js';
-import { warnScope } from '../dev.js';
+import { warn, warnScope } from '../dev.js';
 import { cursorFor, planeCursorFor } from '../../edit/cursor.js';
 import {
     markLabel,
@@ -177,9 +177,19 @@ export function createRender(chart, deps) {
 
     // recomputeInner: inner dims from outer dims minus margins. measure (reflow only):
     // re-read the container width; returns whether it changed.
+    // A chart smaller than its margins draws in a zero-size plot, never a negative
+    // one (that would reverse every scale).
     const recomputeInner = () => {
-        chart.innerWidth = chart.curW - chart.effectiveMargins.left - chart.effectiveMargins.right;
-        chart.innerHeight = chart.curH - chart.effectiveMargins.top - chart.effectiveMargins.bottom;
+        const m = chart.effectiveMargins;
+        const w = chart.curW - m.left - m.right;
+        const h = chart.curH - m.top - m.bottom;
+        if (w < 0 || h < 0) {
+            warn('degraded-drawing', 'chart:margins',
+                `The chart (${chart.curW} x ${chart.curH} px) is smaller than its margins (left ${m.left}, right ${m.right}, top ${m.top}, bottom ${m.bottom}), so its plot has no room to draw in.`,
+                { path: 'margins', hint: 'Make the chart larger, or its margins, legends and titles smaller.' });
+        }
+        chart.innerWidth = Math.max(0, w);
+        chart.innerHeight = Math.max(0, h);
         dims.width = chart.innerWidth;
         dims.height = chart.innerHeight;
     };

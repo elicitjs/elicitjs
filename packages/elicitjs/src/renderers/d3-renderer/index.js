@@ -194,7 +194,7 @@ export class D3Renderer {
     // Role layers are fixed; within the mark layer, scene order is z-order.
     const parts = partitionScene(scene.children, { clip: !!context.clip });
     warnUndrawn(parts);
-    const { background, guideRegions, marks, chrome, guideFront, effects: effectNodes, effectsChrome } = parts;
+    const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects: effectNodes, effectsChrome } = parts;
     /** @param {any[]} list @param {string} t */
     const ofType = (list, t) =>
       list.filter((/** @type {any} */ n) => n.type === t);
@@ -206,7 +206,9 @@ export class D3Renderer {
 
     this._drawBackground(layers.bg, background);
 
-    this._drawGuideRegions(layers.guideBack, guideRegions);
+    // Guides: clipped with the marks, and `unclipped` ones above them, free of it.
+    this._drawGuideRegions(this._subLayer(layers.guideBack, "guides-data"), guideRegions);
+    this._drawGuideRegions(this._subLayer(layers.guideBack, "guides-chrome"), guideRegionsChrome);
 
     // Join by shape type, then reorder to scene order.
     const io = { drag, markClick, markDblClick, keys, hover };
@@ -228,7 +230,8 @@ export class D3Renderer {
     this._orderMarkLayer(layers.chrome, chrome);
 
     // Rules / constraint ticks / guide labels — in front of marks.
-    this._drawGuideFront(layers.guideFront, guideFront);
+    this._drawGuideFront(this._subLayer(layers.guideFront, "guides-data"), guideFront);
+    this._drawGuideFront(this._subLayer(layers.guideFront, "guides-chrome"), guideFrontChrome);
 
     // Effect overlays: clipped data effects and unclipped chrome effects, as two
     // groups in the one topmost effects layer.
@@ -450,7 +453,7 @@ export class D3Renderer {
     }
 
     svg.style("overflow", overflow === "visible" ? "visible" : null);
-    // `clip` confines the marks (not chrome or guides) to its rect.
+    // `clip` confines the marks, guides and effects (not chrome) to its rect.
     if (clip) {
       let defs = svg.select("defs");
       if (defs.empty()) defs = /** @type {any} */ (svg).insert("defs", ":first-child");
@@ -461,7 +464,7 @@ export class D3Renderer {
       if (r.empty()) r = cp.append("rect");
       r.attr("x", clip.x).attr("y", clip.y).attr("width", clip.width).attr("height", clip.height);
     }
-    // Applied to the mark layer and data effects; chrome stays unclipped.
+    // Applied to the mark layer, guides and data effects; chrome stays unclipped.
     this._clipUrl = clip ? `url(#${this._clipId})` : null;
 
     const g = svg
@@ -472,6 +475,8 @@ export class D3Renderer {
       .attr("height", innerHeight);
     const layers = this._sceneLayers(g);
     layers.marks.attr("clip-path", this._clipUrl);
+    this._subLayer(layers.guideBack, "guides-data").attr("clip-path", this._clipUrl);
+    this._subLayer(layers.guideFront, "guides-data").attr("clip-path", this._clipUrl);
     this._subLayer(layers.effects, "effects-data").attr("clip-path", this._clipUrl);
     return { g, plane: g.select("rect.plane") };
   }
@@ -870,6 +875,7 @@ export class D3Renderer {
   /**
    * Keyboard access to a mark, attached wherever `drag` is. Arrow keys emit a
    * `nudge` (one step, not a pixel delta); the engine sizes the step from the scale.
+   * Enter and Space press the node as a button: a `click` at its centre.
    * Only `editable` and `focusable` nodes take focus. `focusOutline` shows the native focus ring.
    * @param {(e: any) => void} onEvent
    * @param {boolean} [focusOutline]
@@ -892,6 +898,14 @@ export class D3Renderer {
         .style("outline", focusOutline ? null : "none")
         .on("keydown", (/** @type {any} */ event, /** @type {any} */ d) => {
           if (!d || !(d.editable || d.focusable)) return;
+          if (event.key === "Enter" || event.key === " ") {
+            // A held key repeats; one press is one click.
+            if (event.repeat) return;
+            event.preventDefault(); // Space would scroll the page
+            const c = markCenter(d);
+            if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
+            return;
+          }
           const arrow = ARROWS[event.key];
           if (!arrow) return;
           event.preventDefault(); // don't scroll the page out from under it
@@ -1586,7 +1600,8 @@ export class D3Renderer {
   }
 
   /**
-   * Interactive ellipses. Same wiring as the circles in `_drawMarks`.
+   * Interactive ellipses. Same wiring as the circles in `_drawMarks`: hit inside
+   * whatever their fill, as the canvas hit test takes them.
    * @param {any} layer
    * @param {any[]} ellipses
    * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
@@ -1599,7 +1614,7 @@ export class D3Renderer {
       .attr("class", "mark")
       .style(
         "pointer-events",
-        (/** @type {any} */ d) => d.pointerEvents || "auto",
+        (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
       .on("click", markClick)
       .on("dblclick", this._dblClick(markDblClick))

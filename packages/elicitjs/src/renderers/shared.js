@@ -13,6 +13,7 @@ export const STYLE_FIELDS = [
     { field: 'strokeWidth', svgAttr: 'stroke-width', base: null },
     { field: 'strokeDasharray', svgAttr: 'stroke-dasharray', base: null },
     { field: 'strokeLinecap', svgAttr: 'stroke-linecap', base: null },
+    { field: 'strokeLinejoin', svgAttr: 'stroke-linejoin', base: null },
     { field: 'opacity', svgAttr: 'opacity', base: null },
     { field: 'fillOpacity', svgAttr: 'fill-opacity', base: null },
     { field: 'strokeOpacity', svgAttr: 'stroke-opacity', base: null }
@@ -101,20 +102,23 @@ export function imageTiles(at, box) {
  * z-order; the engine has already settled it (`paintOrder` in core/scene.js).
  *
  * Paint stack (bottom → top):
- *   background → guideRegions → marks → chrome → guideFront → effects → effectsChrome
+ *   background → guideRegions → guideRegionsChrome → marks → chrome →
+ *   guideFront → guideFrontChrome → effects → effectsChrome
  *
  * Guide rects sit behind marks unless `front`; other guide nodes go above.
- * Under `clip`, `unclipped` nodes go to `chrome` / `effectsChrome`, painted
- * without the clip.
+ * Under `clip`, marks, guides and effects are clipped; their `unclipped` nodes
+ * go to the `…Chrome` layer beside them, painted without the clip.
  *
  * @param {any[]} children `scene.children`
  * @param {{ clip?: boolean }} [opts]
  * @returns {{
  *   background: any[],
  *   guideRegions: any[],
+ *   guideRegionsChrome: any[],
  *   marks: any[],
  *   chrome: any[],
  *   guideFront: any[],
+ *   guideFrontChrome: any[],
  *   effects: any[],
  *   effectsChrome: any[]
  * }}
@@ -129,6 +133,10 @@ export function partitionScene(children, opts = {}) {
     const marks = [];
     /** @type {any[]} */
     const guideFront = [];
+    /** @type {any[]} */
+    const guideRegionsChrome = [];
+    /** @type {any[]} */
+    const guideFrontChrome = [];
     /** @type {any[]} */
     const effects = [];
     /** @type {any[]} */
@@ -149,13 +157,14 @@ export function partitionScene(children, opts = {}) {
         }
         if (n.guide) {
             // A guide rect is a band behind the marks unless it is `front` (a tip's box).
-            if (n.type === 'rect' && !n.front) guideRegions.push(n);
-            else guideFront.push(n);
+            const free = clip && n.unclipped;
+            if (n.type === 'rect' && !n.front) (free ? guideRegionsChrome : guideRegions).push(n);
+            else (free ? guideFrontChrome : guideFront).push(n);
             continue;
         }
         (clip && n.unclipped ? chrome : marks).push(n);
     }
-    return { background, guideRegions, marks, chrome, guideFront, effects, effectsChrome };
+    return { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome };
 }
 
 // The node types each paint layer draws, in both renderers.
@@ -166,6 +175,7 @@ const LAYER_TYPES = {
     marks: { types: SHAPES, name: 'the mark layer' },
     chrome: { types: SHAPES, name: 'the mark layer' },
     guideFront: { types: ['rect', 'line', 'circle', 'path', 'text'], name: 'a guide' },
+    guideFrontChrome: { types: ['rect', 'line', 'circle', 'path', 'text'], name: 'a guide' },
     effects: { types: ['circle', 'rect', 'ellipse', 'line', 'path'], name: 'the effect layer' },
     effectsChrome: { types: ['circle', 'rect', 'ellipse', 'line', 'path'], name: 'the effect layer' },
 };

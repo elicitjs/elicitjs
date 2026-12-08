@@ -9,6 +9,7 @@
 // nothing is evaluated as code, and only own properties are read.
 
 import * as d3 from 'd3';
+import { warn } from '../core/dev.js';
 
 /** @param {any} v @returns {Date} */
 const toDate = (v) => (v instanceof Date ? v : new Date(v));
@@ -322,7 +323,17 @@ export function compileExpr(source, params) {
                 }
                 if (!names) {
                     if (FORBIDDEN.has(name)) throw new SyntaxError(`"${name}" cannot be read.`);
-                    return (args) => read(args[0], name);
+                    // A name the context does not have is a typo, not a missing value:
+                    // a key that is there but undefined reads quietly.
+                    return (args) => {
+                        const ctx = args[0];
+                        if (ctx != null && typeof ctx === 'object' && !Object.prototype.hasOwnProperty.call(ctx, name)) {
+                            warn('unknown-name', `expr:${source}:${name}`,
+                                `expr ${JSON.stringify(source)} reads "${name}", which this option's context does not have. Its names are: ${Object.keys(ctx).join(', ')}.`);
+                            return undefined;
+                        }
+                        return read(ctx, name);
+                    };
                 }
                 const index = names.indexOf(name);
                 if (index < 0) {

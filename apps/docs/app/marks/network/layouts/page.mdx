@@ -26,7 +26,7 @@ export default function Layout({ children }) {
 
 - `layout.network.layered({ direction, gap, rankGap, place, where, table })` draws ranks for flowcharts and causal maps. Every link runs one way (`direction`: `"down"`, `"right"`, `"up"` or `"left"`), and nodes in a rank are ordered to cut crossings. A cycle has to break somewhere, so one link in each loop points back.
 - `layout.network.tree({ direction, gap, rankGap, place, where, table })` draws a tidy tree for trees and mind maps. Each parent sits centred on its children, and siblings keep the order you drew them in. `direction: "radial"` puts the root in the middle with a ring per depth. The root is a node no link points to. Name any links table with `table` to draw the tree in it: links that make a cycle or give a node two parents are left out of the layout, with a warning.
-- `layout.network.force({ length, gap, place, where, table })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. The same rows always give the same drawing.
+- `layout.network.force({ length, gap, place, where, table })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. The same rows always give the same drawing, and a settled drawing stays where it is when the layout runs again.
 
 `gap` is the space in px between neighbouring boxes, and `rankGap` the space between ranks or depths.
 

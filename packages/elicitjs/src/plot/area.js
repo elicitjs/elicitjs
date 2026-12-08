@@ -4,6 +4,7 @@ import { claimEdge } from '../edit/shared.js';
 import { encodeChannel, resolveStyle, resolveImage, normalizeMarkOptions, seriesFieldOf, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, rawChannel, resolveValueAxis, orderSeries, seriesKeyOf, inkOf, missingValue, hasSpan, spanEnds } from './mark.js';
 import { areaGenerator } from '../core/curves.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
+import { editReaches } from './trendGeometry.js';
 
 // area: one filled path per series, down to the baseline, plus optional handle
 // circles. Same series/ordering options as line.
@@ -101,7 +102,7 @@ export function area(options = {}) {
 
             /** @type {Map<any, { d: any, i: number }[]>} */
             const groups = new Map();
-            // Each series' tag: its first raw value, as `line` tags its nodes.
+            // Each series' tag: its first raw value, or SINGLE with no series field, as `line` tags its nodes.
             /** @type {Map<any, any>} */
             const tags = new Map();
             // Skip rows with no domain value rather than break the band there.
@@ -113,7 +114,7 @@ export function area(options = {}) {
                 if (!bucket) {
                     bucket = [];
                     groups.set(key, bucket);
-                    tags.set(key, seriesField != null ? d[seriesField] : undefined);
+                    tags.set(key, seriesField != null ? d[seriesField] : SINGLE);
                 }
                 bucket.push({ d, i });
             });
@@ -204,9 +205,11 @@ export function area(options = {}) {
 
                 // In span mode both edges get a handle, tagged with its `channel`
                 // for claimSpanEdges.
-                const handleChannels = spanMode
+                // Unset: only the edges an edit grabs. An explicit `handles` draws all.
+                const handleChannels = (spanMode
                     ? (valueAxis === 'y' ? ['y1', 'y2'] : ['x1', 'x2'])
-                    : [valueAxis];
+                    : [valueAxis]
+                ).filter((ch) => handlesOpt !== undefined || editReaches(editsNow.channels, editsNow.edits, ch));
                 if (handleStyle.grabbable) {
                     sorted.forEach(({ d, i }) => {
                         // Filled with the band's colour, ringed with the theme's handle stroke.

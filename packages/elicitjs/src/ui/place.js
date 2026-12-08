@@ -53,6 +53,20 @@ export function anchorPoint(anchor, at) {
 }
 
 /**
+ * How far CSS (a `transform: scale()` on an ancestor) stretches the chart's container:
+ * its box on the page over its layout size. Client rects are stretched, the layer's own
+ * pixels are not. Layout rounding (under a pixel) is not a scale.
+ * @param {HTMLElement} host
+ * @param {{ width: number, height: number }} rect  the container's box on the page
+ * @returns {{ x: number, y: number }}
+ */
+function hostScale(host, rect) {
+    /** @param {number} shown @param {number} laid */
+    const axis = (shown, laid) => (laid > 0 && shown > 0 && Math.abs(shown - laid) > 1 ? shown / laid : 1);
+    return { x: axis(rect.width, host.offsetWidth), y: axis(rect.height, host.offsetHeight) };
+}
+
+/**
  * Position `el` in the layer. Returns whether it has somewhere to be.
  * @param {import('../types').Chart} chart
  * @param {HTMLElement} el
@@ -65,14 +79,17 @@ export function position(chart, el, anchor, placement = {}) {
     const side = SIDES[at] || SIDES.center;
     const p = anchor ? anchorPoint(anchor, at) : null;
     if (!p) { el.hidden = true; return false; }
-    // Inner pixels -> the page -> the layer (which fills the chart's container).
+    // Inner pixels -> the page -> the layer (which fills the chart's container), whose
+    // pixels are the container's own, not the page's when an ancestor scales it.
     const page = chart.toClient(p);
-    const host = chart.dom().getBoundingClientRect();
+    const hostEl = chart.dom();
+    const host = hostEl.getBoundingClientRect();
+    const k = hostScale(hostEl, host);
     const offset = placement.offset || 0;
     // To a hundredth of a pixel: a scale's arithmetic leaves noise past that.
     const round = (/** @type {number} */ v) => Math.round(v * 100) / 100;
-    const x = round(page.x - host.left + side.dx * offset + (placement.dx || 0));
-    const y = round(page.y - host.top + side.dy * offset + (placement.dy || 0));
+    const x = round((page.x - host.left) / k.x + side.dx * offset + (placement.dx || 0));
+    const y = round((page.y - host.top) / k.y + side.dy * offset + (placement.dy || 0));
     el.hidden = false;
     el.style.transform = `translate(${x}px, ${y}px) translate(${side.tx}, ${side.ty})`;
     return true;

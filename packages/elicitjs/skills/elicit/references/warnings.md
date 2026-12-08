@@ -26,7 +26,7 @@ Each prints `[elicit] <code>: <message>` once. `onWarning(cb)` gets `{ code, mes
 | `edit-never-fires` | An edit that can never write. | Move it where it can act. |
 | `edit-conflict` | Two edits or marks compete. | Keep one, or split with `when`. |
 | `write-refused` | A write was refused; nothing changed. | Loosen the rule or domain. |
-| `unknown-name` | No edit, event, theme or renderer has this name. | Use a listed name. |
+| `unknown-name` | No edit, event, theme, renderer or `expr` context has this name. | Use a listed name. |
 | `bad-call` | A chart or `ui` call it cannot act on. | Call it as shown. |
 | `renderer-unsupported` | The renderer cannot draw this. | Switch renderer. |
 | `load-failed` | An image or WebGL did not load. | Check the URL or CORS. |

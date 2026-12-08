@@ -190,7 +190,8 @@ function arrowPath(x, y, dir, size) {
  * How far each row bows, so links sharing a pair of nodes don't overlap. A pass
  * over the whole table. Directed: each link bows to the same side of its own
  * direction, so a reciprocal pair lands on opposite sides. Undirected: the group
- * fans symmetrically. A lone link stays straight.
+ * fans symmetrically about one shared direction, whichever way each row runs. A
+ * lone link stays straight.
  * @param {any[]} rows @param {string} sourceField @param {string} targetField
  * @param {boolean | undefined} directed @param {number} spread
  * @returns {number[]} one signed bow per row, aligned by index
@@ -228,7 +229,10 @@ function separationBows(rows, sourceField, targetField, directed, spread) {
                 bows[i] = spread * (n + 1);
             } else {
                 // Symmetric fan: …, -1.5, -0.5, +0.5, +1.5, … times the spread.
-                bows[i] = spread * ((2 * k - (members.length - 1)) / 2);
+                // A bow is to one side of the row's own direction, so a row that
+                // runs the other way flips it to keep its place in the fan.
+                const reversed = String(d[sourceField]) > String(d[targetField]);
+                bows[i] = (reversed ? -1 : 1) * spread * ((2 * k - (members.length - 1)) / 2);
             }
         });
     }

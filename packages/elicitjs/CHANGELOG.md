@@ -13,6 +13,17 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - An open end no longer turns the other end off, and the axis reaches the furthest row on the open side. `[0, Infinity]` used to stop clamping below 0 as well, and drew an axis with no ticks.
 - An `open` categorical or ordinal domain takes the values found in the rows: the declared list, then the others in the order they first appear. A seeded or written category outside the list gets its own band and tick, and leaves with its last row. It used to be drawn at the left edge with no tick.
 - A value outside a closed colour domain is painted `theme.muted`. It used to take the next palette colour, and the legend listed it.
+- An axis with no title is given room for its longest tick label: a margin smaller than the labels grows, as it already did under a title. Long labels used to be cut off.
+- A clipping chart (`clip: true`, or a view with zoom or pan) clips guides drawn at data positions: reference lines, regions and edit guides, with their labels. They used to paint past the axes. Tooltips, crosshair readouts and the guides of an axis or a `clip: false` mark still draw outside.
+- The second unnamed `node`, `sticker`, `face` or `composite` in a chart has part ids `sticker#2/body`, and so on. Both used to be `sticker/body`.
+- Default colours now come from the theme. On the default theme: `text` `#111` → `#1f2937`, `needle` `#1e293b` → `#1f2937`, `arc` `#4f46e5` → `#2563eb`, `trend` `#333` → `#374151`, `dotStack` ghost ring `#bbb` → `#9ca3af` and count label `#555` → `#6b7280`, `waffle` empty cells `#eee` → `#e2e8f0`, `geoLine` and `geoRect` `#1d4ed8` → `#2563eb`, `geoBasemap` outline `#94a3b8` → `#9ca3af`. They were fixed colours, so text and needles nearly vanished on the `dark` theme.
+- A `{ fn }` channel on a part placed in a composite's box is called as `fn(d, i, data)` with the row's index and the whole table, and the part keeps `this` and its context. It used to be called as `(d, 0, [d])`.
+- A handle on `area` (`y1` / `y2`) and a grip on `trend` (intercept, slope) is drawn only when an edit can grab it. Set `handles: true` to draw them all.
+- `geoRect` edges follow their parallels, so a box is a true rectangle under Mercator. `west` east of `east` by more than half the globe warns `invalid-value`; write a box across the antimeridian with `east` past 180.
+- `width` / `height` bound to a field with no `scale` reads the field as pixels, as `scale: null` does. It used to map onto `[0, 1]` px, so each box drew at most 1 px. A stated scale with no `range` still maps onto `[0, 1]` and now warns `degraded-drawing`.
+- `ui.handles`, `ui.actions` and `ui.network` show their controls on the selected row as well as the hovered one, and keep them while a grip or button has keyboard focus. They showed on hover only, so a finger or the keyboard could not reach them.
+- Enter or Space on a focused mark is a click on it (SVG renderer), so the keyboard runs click edits such as `select()` and `cycle()`. Only the arrow keys did anything before.
+- `layout.network.force` keeps a settled drawing exactly where it is, and `layout.dodge` packs any number of rows. Rows or nodes that cannot fit in the plot warn `degraded-drawing`.
 
 **Fixed**
 - `count({ max })` beside a `lock` dropped a locked row and duplicated another. A locked row is never dropped now; when locked rows fill the table, a new row is refused with a `write-refused` warning.
@@ -26,6 +37,29 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `chart.destroy()` removes the `change`, `select` and `hover` listeners that `chart.on` put on a shared dataset. They kept firing and kept the chart in memory.
 - A temporal `domain` written as ISO strings, the only form JSON has, is read as Dates. `ds.set` clamps to it and seed rows outside it are reported; before, it was drawn but never enforced. `setDomain` takes ISO strings too. A string that is not a date warns `invalid-value` and the domain is ignored.
 - Encoding no longer adds values to an ordinal scale's domain, so a legend lists exactly the domain and colours do not depend on row order.
+- A wheel zoom split into one undo step per tick when the pointer moved between ticks. One wheel burst is one undo step.
+- A plain `area` (no series) could not be grabbed by `edit.line.moveSeries`, `anchor` or `draw`. It can, as a `line` can.
+- On an undirected network, links `a → b` and `b → a` drew on top of each other. They fan apart like any other links between one pair of nodes.
+- A composed `legend()` ignored the `title`, `edit` and other options given on the channel's `legend`, which left its edit inert. It uses them.
+- A legend with `edit.scale.categories()` and no categories yet showed nothing, so the first could not be added. It shows the "＋".
+- A colour ramp over dates labelled its ticks in milliseconds. It labels them as dates, as a time axis does.
+- `layout.dodge` with more than 80 rows left overlaps and moved the rows again on every settle.
+- `layout.network.force` moved nodes again each time it settled its own drawing, by hundreds of pixels on a large graph, and took about 1 s at 300 nodes. A 300-node layout takes about 0.3 s.
+- A stacked bar whose value channel was `{ datum }` or `{ fn }` drew zero-height segments. `{ datum }` stacks; `{ fn }` or `{ value }` warns `channel-form` and draws the bars unstacked.
+- `ruleY` / `ruleX` with a `{ fn }` position drew nothing. They draw the line at the value the function returns.
+- A `nearest` pick ignored y on a rect with no band axis and could take a square 300 px away. It measures the rect's box on both axes.
+- Two unnamed `node`, `sticker`, `face` or `composite` marks in one chart shared part ids, so picking and hover on one went to the other.
+- A waffle value below its domain minimum filled cells as if it were above the minimum. It fills none.
+- `trend` drew a straight pixel line on log, pow and other bent scales. It follows `y = intercept + slope·x` through the scales.
+- `geoRect`'s grab area was the bounding box of its corners, not the box it draws. A `geoLine` drawn from rows was grabbed along straight segments between its vertices, not the line it draws.
+- A chart smaller than its margins drew with reversed scales and no warning. It draws at zero size and warns `degraded-drawing`.
+- `geoTile` with a `minZoom` far above the view's zoom asked for tens of thousands of tiles every frame. A view asks for at most 512; past that the tiles are drawn at the deepest zoom that fits, with a `degraded-drawing` warning.
+- Canvas: text halos spiked at sharp corners, text set to `dominant-baseline: middle` sat higher than in SVG, and a widget design's rounded line joins were drawn square. Canvas strokes match SVG, and rounded joins draw in both renderers. An outline ellipse in SVG is grabbed anywhere inside, as a circle is.
+- Canvas: a pointer move just before `chart.destroy()` threw, a renderer mounted again kept its old canvas and listeners, a move to a screen with another pixel density left the chart blurry, and loaded pictures were never released. Destroy is clean, a new mount replaces the old canvas, a pixel-ratio change repaints, and the 512 most recently drawn pictures are kept.
+- `ui.attach`: a part that threw while mounting, or a placement anchor or `ctx.onRender` callback that threw on a frame, stopped the parts after it and broke the render. It is caught, a `function-threw` warning names it, and the other parts still draw.
+- `ui.actions`: a press that slid a pixel on an icon button hid the icons, which ended a drag from the button before it began. A press on the group's own buttons keeps it.
+- `ui`: overlay controls sat at the wrong spot when the chart was inside a CSS-scaled element. They stay on their anchor.
+- An `expr` that read a name its context lacks (`{ "expr": "meen" }`) returned nothing silently. It warns `unknown-name` and lists the names the context has.
 
 ## 0.6.0-alpha.0
 

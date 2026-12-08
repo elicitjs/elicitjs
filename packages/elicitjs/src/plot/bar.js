@@ -23,6 +23,7 @@ import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackField
  * band's members so a segment can stamp what a stack edit needs. Grouping,
  * order and accumulation come from plot/stack.js.
  * @param {any[]} data
+ * @param {any[]} magnitudes one row per data row, holding the value in `valueKey`
  * @param {Record<string, any>} channels
  * @param {'x' | 'y'} catChannel the band axis
  * @param {string | undefined} catKey its xKey/yKey fallback
@@ -31,14 +32,14 @@ import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackField
  * @param {any[]} order the stack field's category order
  * @returns {Map<number, { y0: number, y1: number, members: number[], local: number }>}
  */
-function stackOffsets(data, channels, catChannel, catKey, valueKey, stackField, order) {
+function stackOffsets(data, magnitudes, channels, catChannel, catKey, valueKey, stackField, order) {
     /** @type {Map<number, { y0: number, y1: number, members: number[], local: number }>} */
     const out = new Map();
     // A nested offset is part of the grouping: a stacked grouped bar stacks per sub-band.
     const grouping = [catChannel, catChannel === 'x' ? 'xOffset' : 'yOffset'];
     for (const group of groupByPosition(data, channels, grouping, { [catChannel]: catKey })) {
         const members = orderMembers(group.members, data, stackField, order);
-        const { bounds } = stackLayout(members, data, valueKey);
+        const { bounds } = stackLayout(members, magnitudes, valueKey);
         members.forEach((gi, local) => {
             out.set(gi, { y0: bounds[local][0], y1: bounds[local][1], members, local });
         });
@@ -176,13 +177,31 @@ export function bar(options = {}) {
 
             const fieldSchema = stackFieldSchema(stackField, scales, ctx);
             checkStackChannel('bar', channels, fieldSchema);
-            const stacks = doStack
-                ? stackOffsets(currentData, channels, catChannel, catKey, valueKey, stackField,
+            // A stack adds up data-space magnitudes. A `{ field }` has one per row and a
+            // `{ datum }` is the same one for every row. `{ fn }` and `{ value }` are pixels,
+            // which have no sum, so those bars draw unstacked, from the baseline.
+            const valueSpec = channels[valueChannel];
+            const pixelValue = !!valueSpec && valueSpec.field == null
+                && (typeof valueSpec.fn === 'function' || valueSpec.value !== undefined);
+            if (doStack && pixelValue) {
+                warn('channel-form', `bar:stack:value:${opts.id || valueChannel}`,
+                    `bar(): a stacked bar adds up the values of "${valueChannel}", but this channel is a ` +
+                    `${typeof valueSpec.fn === 'function' ? '{ fn }' : '{ value }'}, which is in pixels and has no sum. ` +
+                    `The bars are drawn unstacked.`,
+                    { at: `channels.${valueChannel}`, hint: 'Bind the channel to a field, or give { datum } a data value.' });
+            }
+            const constantValue = !!valueSpec && valueSpec.field == null && !pixelValue && valueSpec.datum !== undefined;
+            // The rows' magnitudes: the data, or a stand-in row per datum constant.
+            const stackRows = constantValue ? currentData.map(() => ({ [valueKey]: valueSpec.datum })) : currentData;
+            const stacks = doStack && !pixelValue
+                ? stackOffsets(currentData, stackRows, channels, catChannel, catKey, valueKey, stackField,
                     stackOrder(currentData, /** @type {string} */ (stackField), fieldSchema))
                 : null;
+            // The column a stack edit would write back: none for a constant.
+            const stackValueField = constantValue ? undefined : valueKey;
             if (!stacks && !spanned) warnOverlap(currentData, channels, catChannel, valueChannel, catKey);
             // A stack adds parts up from the baseline; a negative one has no interval.
-            if (stacks && currentData.some((d) => d && Number(d[valueKey]) < 0)) {
+            if (stacks && stackRows.some((d) => d && Number(d[valueKey]) < 0)) {
                 warn('degraded-drawing', `bar:stack:negative:${opts.id || valueKey}`,
                     `bar(): a stacked bar has a negative value in "${valueKey}". A stack adds its parts up ` +
                     `from the baseline, so a negative part draws nothing and the parts after it stack as ` +
@@ -208,7 +227,7 @@ export function bar(options = {}) {
             /** @param {number} i @returns {any} */
             const stampOf = (i) => {
                 const s = stacks && stacks.get(i);
-                return s ? stackDescriptor({ members: s.members, local: s.local, field: valueKey, geometry }) : undefined;
+                return s ? stackDescriptor({ members: s.members, local: s.local, field: stackValueField, geometry }) : undefined;
             };
 
             /** @type {import('../types').FeatureNode[]} */
@@ -229,7 +248,7 @@ export function bar(options = {}) {
                     hi = Math.max(v1, v2);
                 } else if (stacks) {
                     // Stack bounds are data-space values, encoded through the value scale.
-                    const { y0, y1 } = stacks.get(i) || { y0: 0, y1: d[valueKey] };
+                    const { y0, y1 } = stacks.get(i) || { y0: 0, y1: stackRows[i][valueKey] };
                     const p0 = encodeValue(scales, channels, valueChannel, y0, baseline);
                     const p1 = encodeValue(scales, channels, valueChannel, y1, baseline);
                     lo = Math.min(p0, p1);
@@ -289,7 +308,7 @@ export function bar(options = {}) {
                             edge: true,
                             loIndex: gi,
                             hiIndex: members[local + 1],
-                            stack: stackDescriptor({ members, local, field: valueKey, geometry }),
+                            stack: stackDescriptor({ members, local, field: stackValueField, geometry }),
                         });
                     }
                 }

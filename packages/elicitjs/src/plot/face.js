@@ -40,7 +40,7 @@
 // Geometry constants are in the local frame: x and y in [-1, 1] from the centre
 // with y up, magnitudes as a fraction of the radius.
 
-import { composite } from './composite.js';
+import { composite, defaultNamed } from './composite.js';
 import { point } from './point.js';
 import { ellipse } from './ellipse.js';
 import { tickY } from './tick.js';
@@ -168,7 +168,7 @@ export function face(options = {}) {
         }
     });
 
-    return composite({
+    const features = composite({
         id: glyph,
         edits,
         table,
@@ -219,4 +219,5 @@ export function face(options = {}) {
             }),
         ],
     });
+    return id ? features : defaultNamed(features, glyph);
 }

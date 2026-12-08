@@ -18,7 +18,7 @@
 // ink (`false`, `'hit'`). It is never stamped `rowHandle`.
 // arc/orient/start/end and an `angle` channel do nothing here and warn.
 
-import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, markDefaults, resolveHandles, handlePaint, markCommon, missingValue } from './mark.js';
+import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, markDefaults, themeOf, resolveHandles, handlePaint, markCommon, missingValue } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { needleTriangle, polarToXY } from './polar.js';
@@ -123,7 +123,7 @@ export function needle(options = {}) {
                     ? lengthOpt
                     : encodeChannel(scales, channels, 'size', d, Math.min(width, height) * 0.4, i, currentData);
                 const style = resolveStyle(scales, channels, d,
-                    markDefaults(scales, 'needle', { fill: '#1e293b', stroke: '#1e293b', strokeWidth: 1 }), i, currentData);
+                    markDefaults(scales, 'needle', { fill: themeOf(scales).ui.ink, stroke: themeOf(scales).ui.ink, strokeWidth: 1 }), i, currentData);
                 const pts = needleOutline(cx, cy, len, deg, baseWidth, tipWidth);
                 const dPath = `M ${pts.map((p) => `${p[0]} ${p[1]}`).join(' L ')} Z`;
 

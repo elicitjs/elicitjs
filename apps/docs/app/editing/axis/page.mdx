@@ -180,7 +180,7 @@ Drag a shape with `move({ channels: ["x1", "x2", "y1", "y2"], mode: "relative" }
 
 <Section id="clip" title="Clip to the plot">
 
-A zoomed or panned chart clips its marks to the plot area, axis to axis. A mark past an axis is hidden, and only the part inside the plot takes a press or shows a tip. Axes, legends and guides keep drawing in the margins.
+A zoomed or panned chart clips its marks to the plot area, axis to axis. A mark past an axis is hidden, and only the part inside the plot takes a press or shows a tip. Guides drawn at data positions are clipped too: reference lines, regions and edit guides, with their labels. Axes, legends and tooltips keep drawing in the margins.
 
 Clipping is on by default whenever the view carries `edit.view.zoom()` or `edit.view.pan()`. Set `clip: false` on the spec to turn it off, or `clip: true` to clip a chart with neither.
 

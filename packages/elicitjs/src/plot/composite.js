@@ -31,6 +31,19 @@ const GLYPH_KEYS = ['ports', 'fold'];
 let glyphSeq = 0;
 
 /**
+ * Mark a glyph's features as named by default, not by the author. The engine
+ * numbers the second such glyph in a chart (`sticker#2/body`), so two unnamed
+ * glyphs never share part ids.
+ * @param {any[]} features
+ * @param {string} name the default name their ids start with
+ * @returns {any[]}
+ */
+export function defaultNamed(features, name) {
+    for (const f of features) f.defaultName = name;
+    return features;
+}
+
+/**
  * Shallow-merge composite channels under part channels; part keys win. Unless
  * `keepEdit`, inherited channels lose their `edit`, so only the last part keeps them.
  * @param {Record<string, any>} groupChannels
@@ -308,15 +321,33 @@ export function composite(options = {}) {
             );
         }
 
+        // A local part is built one row at a time. `row` holds that row's place in
+        // the table, so a `{ fn }` channel is still called as fn(d, i, data).
+        /** @type {{ index: number, data: any[] | null }} */
+        const row = { index: -1, data: null };
+        if (framed.length) {
+            for (const [key, spec] of Object.entries(closed)) {
+                if (!spec || typeof spec.fn !== 'function') continue;
+                const fn = spec.fn;
+                closed[key] = {
+                    ...spec,
+                    fn: (/** @type {any} */ d, /** @type {number} */ i, /** @type {any[]} */ data) =>
+                        (row.data ? fn(d, row.index, row.data) : fn(d, i, data)),
+                };
+            }
+        }
+
         const inner = part.build;
         const build = !framed.length ? inner : (
             /**
+             * @this {any} the part's feature, as for any other mark's build
              * @param {any[]} currentData
              * @param {import('../types').ScaleMap} scales
              * @param {number} width @param {number} height
+             * @param {any} [ctx]
              * @returns {import('../types').FeatureNode[]}
              */
-            (currentData, scales, width, height) => {
+            function (currentData, scales, width, height, ctx) {
                 const schema = /** @type {any} */ (scales).schema || {};
                 const theme = themeOf(scales);
                 const dims = { width, height };
@@ -327,7 +358,15 @@ export function composite(options = {}) {
                     const box = frameBox(scales, groupChannels, d, index, currentData, width, height);
                     const frame = frameScales(closed, framed, box, schema, dims, theme);
                     const tracks = frameTracks(closed, framed, frame);
-                    const nodes = inner([d], { ...scales, ...frame }, width, height) || [];
+                    row.index = index;
+                    row.data = currentData;
+                    /** @type {any[]} */
+                    let nodes;
+                    try {
+                        nodes = inner.call(this, [d], { ...scales, ...frame }, width, height, ctx) || [];
+                    } finally {
+                        row.data = null;
+                    }
                     for (const node of nodes) {
                         // The inner build saw a one-row dataset, so its index is 0.
                         node.index = index;
@@ -367,7 +406,7 @@ export function composite(options = {}) {
         };
     });
 
-    if (!boxed) return wrapped;
+    if (!boxed) return id ? wrapped : defaultNamed(wrapped, name);
 
     // The box: drawn first so it sits beneath every part. It carries the global
     // x/y/size and one transparent circle per row to grab the whole glyph.
@@ -433,5 +472,6 @@ export function composite(options = {}) {
         }),
     };
 
-    return [box, ...wrapped];
+    const all = [box, ...wrapped];
+    return id ? all : defaultNamed(all, name);
 }

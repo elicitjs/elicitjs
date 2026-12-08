@@ -123,10 +123,16 @@ export function autoEditGuides(features) {
             const key = `${feature.id}:edit-${edit.type}-${i}`;
             if (seen.has(key)) return;
             seen.add(key);
+            // The guide of an element or a `clip: false` mark draws where its mark does.
+            const free = feature.views === 'scale' || feature.clip === false;
             /** @type {import('../types').Guide} */
             const g = {
                 views: 'state',
-                build: (_rows, _scales, _w, _h, ctx) => buildEditGuide(feature, edit, ctx),
+                build: (_rows, _scales, _w, _h, ctx) => {
+                    const nodes = buildEditGuide(feature, edit, ctx) || [];
+                    if (free) for (const node of nodes) if (node.unclipped == null) node.unclipped = true;
+                    return nodes;
+                },
             };
             out.push(g);
         });

@@ -27,6 +27,10 @@ export class CanvasRenderer {
         this._shown = 0;
         /** @type {ResizeObserver | null} */
         this._sizes = null;
+        // The device pixel ratio the backing store was sized for, and the media
+        // query that reports when it changes.
+        /** @type {{ at: number, query: MediaQueryList, listener: () => void } | null} */
+        this._ratio = null;
         // The host page's font, used when the theme names none.
         /** @type {string | null} */
         this._hostFont = null;
@@ -67,6 +71,7 @@ export class CanvasRenderer {
             canvas.style.height = `${height}px`;
         }
         this._watchSize(responsive === 'scale');
+        this._watchRatio(true);
 
         // A theme with no font family takes the host page's, as SVG text inherits it.
         const themed = context.theme && context.theme.font && context.theme.font.family;
@@ -86,23 +91,60 @@ export class CanvasRenderer {
         if (this._pointer) this._pointer.unbind();
         this._pointer = null;
         this._watchSize(false);
+        this._watchRatio(false);
         this._images.clear();
         this._layer = null;
         this._ctx = null;
     }
 
     /**
-     * Create the <canvas> and bind its listeners, once per container.
+     * Create the <canvas> and bind its listeners, once per container. Mounting
+     * into another container first removes the old canvas, its listeners and its
+     * size observer.
      * @param {HTMLElement} container
      */
     _ensure(container) {
-        if (this._canvas && this._canvas.parentNode === container) return;
-        const canvas = document.createElement('canvas');
-        canvas.style.display = 'block';
-        container.appendChild(canvas);
-        this._canvas = canvas;
-        this._2d = canvas.getContext('2d');
-        this._pointer = bindPointerEvents(canvas, () => this._ctx);
+        const same = !!this._canvas && this._canvas.parentNode === container;
+        if (same && this._pointer) return;
+        if (this._pointer) this._pointer.unbind();
+        this._pointer = null;
+        if (!same) {
+            this._watchSize(false);
+            if (this._canvas && this._canvas.parentNode) this._canvas.parentNode.removeChild(this._canvas);
+            const canvas = document.createElement('canvas');
+            canvas.style.display = 'block';
+            container.appendChild(canvas);
+            this._canvas = canvas;
+            this._2d = canvas.getContext('2d');
+        }
+        this._pointer = bindPointerEvents(/** @type {HTMLCanvasElement} */ (this._canvas), () => this._ctx);
+    }
+
+    /**
+     * Repaint when the device pixel ratio changes (a window dragged to another
+     * screen, a browser zoom). A resolution query stops matching then; listen
+     * again at the new ratio.
+     * @param {boolean} on
+     */
+    _watchRatio(on) {
+        const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+        if (on && this._ratio && this._ratio.at === dpr) return;
+        if (this._ratio) {
+            const { query, listener } = this._ratio;
+            if (query.removeEventListener) query.removeEventListener('change', listener);
+            else if (query.removeListener) query.removeListener(listener);
+            this._ratio = null;
+        }
+        if (!on || typeof matchMedia !== 'function') return;
+        const query = matchMedia(`(resolution: ${dpr}dppx)`);
+        if (!query) return;
+        const listener = () => {
+            this._watchRatio(true);
+            this._repaint();
+        };
+        if (query.addEventListener) query.addEventListener('change', listener);
+        else if (query.addListener) query.addListener(listener);
+        this._ratio = { at: dpr, query, listener };
     }
 
     /**

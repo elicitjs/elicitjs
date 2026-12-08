@@ -966,7 +966,8 @@ export function warnUnknownOptions(mark, options, allow) {
 /**
  * Desugar top-level style shorthands (`fill: 'steelblue'`, `size: 9`) into
  * `channels`, and return new options with the shorthands stripped. An explicit
- * channel wins; a function becomes `{ fn }`, any other value `{ value }`.
+ * channel wins; a function becomes `{ fn }`, any other value `{ value }`. A
+ * `width` / `height` field with no `scale` becomes `scale: null` (pixels).
  *
  * `except` keeps named shorthands as top-level options, for a mark where the name
  * is chrome rather than per-datum style (an axis's `stroke` paints its spine).
@@ -988,8 +989,23 @@ export function normalizeMarkOptions(options = {}, { except = [], mark, allow } 
         }
         delete rest[ch];
     }
+    // A box's px size bound to a field with no scale reads the field as pixels, so
+    // every reader sees `scale: null`. A local (`frame`) size is the composite's.
+    for (const ch of PIXEL_SIZE_CHANNELS) {
+        const spec = merged[ch];
+        if (spec && typeof spec === 'object' && spec.field != null
+            && spec.scale === undefined && spec.frame === undefined) {
+            merged[ch] = { ...spec, scale: null };
+        }
+    }
     return { ...rest, channels: merged };
 }
+
+/**
+ * The channels whose field is read as pixels unless a scale is stated.
+ * @type {string[]}
+ */
+const PIXEL_SIZE_CHANNELS = ['width', 'height'];
 
 /**
  * The style names an axis treats as chrome, not per-datum channels. Pass to

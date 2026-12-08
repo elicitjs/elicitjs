@@ -58,11 +58,8 @@ export function scopeTakes(layout, parentIndex, rows, isHierarchy) {
     return typeof scope === 'function' && !!scope(rows[parentIndex], parentIndex, rows);
 }
 
-/** How many rounds of pushing apart one group gets before it is left as it stands. */
+/** How many rounds of pushing apart one group gets before the rows are packed. */
 const DODGE_PASSES = 40;
-
-/** Above this many dodging siblings, an overlap the pushing leaves is not re-packed. */
-const PACK_LIMIT = 80;
 
 /**
  * @typedef {{ cx: number, cy: number, hw: number, hh: number, x0: number, y0: number, gap: number | null, rank: number, round: boolean, guest?: boolean, holds?: boolean }} Spaced
@@ -92,45 +89,210 @@ function insideWalls(c, half, lo, hi) {
 }
 
 /**
+ * Could these rows fit between the walls at all? Each keeps half its gap clear all
+ * round, so those areas cannot overlap and must add up to no more than the room.
+ * False means they surely do not fit; true means they might.
+ * @param {Spaced[]} rows
+ * @param {Bounds} bounds
+ */
+function roomFor(rows, bounds) {
+    if (!bounds || !bounds.x || !bounds.y) return true;
+    let gap = 0;
+    for (const m of rows) gap = Math.max(gap, m.gap || 0);
+    const w = bounds.x1 - bounds.x0 + gap, h = bounds.y1 - bounds.y0 + gap;
+    let area = 0;
+    for (const m of rows) {
+        const g = m.gap || 0;
+        const box = Math.min(2 * m.hw + g, w) * Math.min(2 * m.hh + g, h);
+        area += m.round ? Math.min(box, Math.PI * (m.hw + g / 2) ** 2) : box;
+    }
+    return area <= w * h + EPSILON;
+}
+
+/** @typedef {{ m: Spaced, x: number, y: number, n: number }} Placed */
+
+/**
  * Place rows one at a time, each at the cheapest spot clear of the rows placed so
- * far and of the locked rows. The spots tried are the row's own position, the walls,
- * and flush against each placed row. Returns null when a row has nowhere to go.
+ * far and of the locked rows. Returns null when a row has nowhere to go.
+ *
+ * `near` takes the spot nearest where the row was: its own spot when clear, else a
+ * point where the edges of the blocked area meet each other, a wall, or the row's
+ * own line. Only rows near enough to matter are asked, in a widening square.
+ * `reading` takes the top-most, then left-most spot: each candidate line from the
+ * top, the first clear spot on it flush against a wall or a row crossing that line.
+ * A spatial grid answers which placed rows a spot could touch.
  * @param {Spaced[]} movers every dodging sibling (locked ones are obstacles)
  * @param {Bounds} bounds
  * @param {Spaced[]} order the rows to place
- * @param {(m: Spaced, x: number, y: number) => number} cost
+ * @param {'near' | 'reading'} mode
  * @param {(a: Spaced, b: Spaced) => boolean} [passes] pairs that may overlap
  * @returns {Map<Spaced, { x: number, y: number }> | null}
  */
-function pack(movers, bounds, order, cost, passes) {
-    /** @type {{ m: Spaced, x: number, y: number }[]} */
-    const placed = movers.filter((m) => m.rank === 2).map((m) => ({ m, x: m.cx, y: m.cy }));
+function pack(movers, bounds, order, mode, passes) {
+    let maxHw = 0, maxHh = 0, maxGap = 0;
+    for (const m of movers) { maxHw = Math.max(maxHw, m.hw); maxHh = Math.max(maxHh, m.hh); maxGap = Math.max(maxGap, m.gap || 0); }
+    const cw = Math.max(1, 2 * maxHw + maxGap), ch = Math.max(1, 2 * maxHh + maxGap);
+    /** @type {Placed[]} */
+    const placed = [];
+    /** @type {Map<number, Placed[]>} */
+    const grid = new Map();
+    const cellKey = (/** @type {number} */ gx, /** @type {number} */ gy) => gx * 4194304 + gy;
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    /** @param {Spaced} m @param {number} x @param {number} y */
+    const put = (m, x, y) => {
+        const p = { m, x, y, n: placed.length };
+        placed.push(p);
+        const key = cellKey(Math.floor(p.x / cw), Math.floor(p.y / ch));
+        const cell = grid.get(key);
+        if (cell) cell.push(p); else grid.set(key, [p]);
+        left = Math.min(left, p.x); right = Math.max(right, p.x); top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
+    };
+    /** The placed rows whose centre is inside a rectangle.
+     *  @param {number} x0 @param {number} x1 @param {number} y0 @param {number} y1 */
+    const inside = (x0, x1, y0, y1) => {
+        /** @type {Placed[]} */
+        const found = [];
+        const gx0 = Math.floor(Math.max(x0, left) / cw), gx1 = Math.floor(Math.min(x1, right) / cw);
+        const gy0 = Math.floor(Math.max(y0, top) / ch), gy1 = Math.floor(Math.min(y1, bottom) / ch);
+        for (let gx = gx0; gx <= gx1; gx++) {
+            for (let gy = gy0; gy <= gy1; gy++) {
+                const cell = grid.get(cellKey(gx, gy));
+                if (cell) for (const p of cell) if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) found.push(p);
+            }
+        }
+        return found;
+    };
+    /** Is a spot for `m` clear of every placed row? @param {Spaced} m @param {number} x @param {number} y */
+    const clear = (m, x, y) => {
+        const rx = m.hw + maxHw + maxGap, ry = m.hh + maxHh + maxGap;
+        const gx1 = Math.floor((x + rx) / cw), gy1 = Math.floor((y + ry) / ch);
+        for (let gx = Math.floor((x - rx) / cw); gx <= gx1; gx++) {
+            for (let gy = Math.floor((y - ry) / ch); gy <= gy1; gy++) {
+                const cell = grid.get(cellKey(gx, gy));
+                if (!cell) continue;
+                for (const p of cell) if (!(passes && passes(m, p.m)) && collides(m, p.m, x, y, p.x, p.y)) return false;
+            }
+        }
+        return true;
+    };
+    for (const m of movers) if (m.rank === 2) put(m, m.cx, m.cy);
+
+    /**
+     * Where `m` is kept from going: around each placed row, the box its centre must
+     * stay out of. `kx`/`ky` order equal-cost spots: own spot, walls, then the rows
+     * in the order they were placed, left/top edge before right/bottom.
+     * @param {Spaced} m
+     */
+    const around = (m) => {
+        const w = (/** @type {Placed} */ p) => p.m.hw + m.hw + Math.max(m.gap || 0, p.m.gap || 0);
+        const h = (/** @type {Placed} */ p) => p.m.hh + m.hh + Math.max(m.gap || 0, p.m.gap || 0);
+        const inX = (/** @type {number} */ x) => !(bounds && bounds.x) || insideWalls(x, m.hw, bounds.x0, bounds.x1);
+        const inY = (/** @type {number} */ y) => !(bounds && bounds.y) || insideWalls(y, m.hh, bounds.y0, bounds.y1);
+        // The row's own line and the walls, each with its order.
+        /** @type {[number, number][]} */
+        const xs0 = [[m.x0, 0]];
+        /** @type {[number, number][]} */
+        const ys0 = [[m.y0, 0]];
+        if (bounds && bounds.x) [bounds.x0 + m.hw, bounds.x1 - m.hw, (bounds.x0 + bounds.x1) / 2].forEach((v, n) => xs0.push([v, 1 + n]));
+        if (bounds && bounds.y) [bounds.y0 + m.hh, bounds.y1 - m.hh, (bounds.y0 + bounds.y1) / 2].forEach((v, n) => ys0.push([v, 1 + n]));
+        return { w, h, inX, inY, xs0: xs0.filter(([v]) => inX(v)), ys0: ys0.filter(([v]) => inY(v)) };
+    };
+    /** The order key of a row's edge. @param {Placed} p @param {number} side 0 left/top, 1 right/bottom */
+    const keyOf = (p, side) => 4 + 2 * p.n + side;
+
+    /** @param {Spaced} m @returns {{ x: number, y: number } | null} */
+    const nearest = (m) => {
+        const own = (!(bounds && bounds.x) || insideWalls(m.x0, m.hw, bounds.x0, bounds.x1))
+            && (!(bounds && bounds.y) || insideWalls(m.y0, m.hh, bounds.y0, bounds.y1));
+        if (own && clear(m, m.x0, m.y0)) return { x: m.x0, y: m.y0 };
+        const { w, h, inX, inY, xs0, ys0 } = around(m);
+        const rx = m.hw + maxHw + maxGap, ry = m.hh + maxHh + maxGap;
+        for (let r = Math.max(1, m.hw, m.hh); ; r *= 2) {
+            // Every row that can bound a spot within `r` of the start is in this square.
+            const all = m.x0 - r - rx <= left && m.x0 + r + rx >= right && m.y0 - r - ry <= top && m.y0 + r + ry >= bottom;
+            const near = all ? placed : inside(m.x0 - r - rx, m.x0 + r + rx, m.y0 - r - ry, m.y0 + r + ry);
+            let found = false, bx = 0, by = 0, bc = Infinity, bkx = 0, bky = 0;
+            const offer = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ kx, /** @type {number} */ ky) => {
+                const c = Math.hypot(x - m.x0, y - m.y0);
+                if (!all && c > r) return;
+                // Cheaper, or as cheap and offered earlier.
+                if (found && !(c < bc || (c === bc && (kx < bkx || (kx === bkx && ky < bky))))) return;
+                if (!inX(x) || !inY(y) || !clear(m, x, y)) return;
+                found = true; bx = x; by = y; bc = c; bkx = kx; bky = ky;
+            };
+            for (const [x, kx] of xs0) for (const [y, ky] of ys0) offer(x, y, kx, ky);
+            for (const p of near) {
+                const pw = w(p), ph = h(p);
+                // Flush against p, on the row's own line or a wall.
+                for (const [y, ky] of ys0) {
+                    if (Math.abs(y - p.y) > ph) continue;
+                    offer(p.x - pw, y, keyOf(p, 0), ky); offer(p.x + pw, y, keyOf(p, 1), ky);
+                }
+                for (const [x, kx] of xs0) {
+                    if (Math.abs(x - p.x) > pw) continue;
+                    offer(x, p.y - ph, kx, keyOf(p, 0)); offer(x, p.y + ph, kx, keyOf(p, 1));
+                }
+                // Where p's side meets the top or bottom of a row q beside it (p itself included).
+                for (const q of inside(p.x - pw - rx, p.x + pw + rx, p.y - ph - ry, p.y + ph + ry)) {
+                    const qw = w(q), qh = h(q);
+                    if (Math.abs(p.x - q.x) > pw + qw || Math.abs(p.y - q.y) > ph + qh) continue;
+                    for (let sx = 0; sx < 2; sx++) {
+                        const x = sx ? p.x + pw : p.x - pw;
+                        if (Math.abs(x - q.x) > qw) continue;
+                        for (let sy = 0; sy < 2; sy++) {
+                            const y = sy ? q.y + qh : q.y - qh;
+                            if (Math.abs(y - p.y) <= ph) offer(x, y, keyOf(p, sx), keyOf(q, sy));
+                        }
+                    }
+                }
+            }
+            if (found) return { x: bx, y: by };
+            if (all) return null;
+        }
+    };
+
+    // A line a row could not get onto stays full for a row of the same shape: rows
+    // are only ever added.
+    /** @type {Set<string>} */
+    const full = new Set();
+    /** @param {Spaced} m @returns {{ x: number, y: number } | null} */
+    const firstInReading = (m) => {
+        const { w, h, inX, inY, xs0, ys0 } = around(m);
+        const shape = `${m.hw},${m.hh},${m.gap},${!!m.guest},${!!m.holds},`;
+        /** @type {Map<number, number>} */
+        const lines = new Map(ys0);
+        for (const p of placed) {
+            const ph = h(p);
+            for (const [y, side] of [[p.y - ph, 0], [p.y + ph, 1]]) if (!lines.has(y) && inY(y)) lines.set(y, keyOf(p, side));
+        }
+        // With no side walls the left-most spot of all is the first candidate.
+        /** @type {[number, number][]} */
+        const xsAll = [...xs0];
+        if (!(bounds && bounds.x)) for (const p of placed) xsAll.push([p.x - w(p), keyOf(p, 0)]);
+        const rowSpan = maxHh + m.hh + maxGap;
+        for (const y of [...lines.keys()].sort((a, b) => a - b)) {
+            if (full.has(shape + y)) continue;
+            // Only rows crossing this line leave a gap whose left end is a spot.
+            /** @type {number[]} */
+            const xs = xsAll.map(([v]) => v);
+            for (const p of inside(-Infinity, Infinity, y - rowSpan, y + rowSpan)) {
+                if (Math.abs(y - p.y) > h(p)) continue;
+                xs.push(p.x - w(p), p.x + w(p));
+            }
+            xs.sort((a, b) => a - b);
+            for (const x of xs) if (inX(x) && clear(m, x, y)) return { x, y };
+            full.add(shape + y);
+        }
+        return null;
+    };
+
     /** @type {Map<Spaced, { x: number, y: number }>} */
     const out = new Map();
     for (const m of order) {
-        const xs = new Set([m.x0]), ys = new Set([m.y0]);
-        if (bounds && bounds.x) [bounds.x0 + m.hw, bounds.x1 - m.hw, (bounds.x0 + bounds.x1) / 2].forEach((v) => xs.add(v));
-        if (bounds && bounds.y) [bounds.y0 + m.hh, bounds.y1 - m.hh, (bounds.y0 + bounds.y1) / 2].forEach((v) => ys.add(v));
-        for (const p of placed) {
-            const gap = Math.max(m.gap || 0, p.m.gap || 0);
-            xs.add(p.x - p.m.hw - m.hw - gap); xs.add(p.x + p.m.hw + m.hw + gap);
-            ys.add(p.y - p.m.hh - m.hh - gap); ys.add(p.y + p.m.hh + m.hh + gap);
-        }
-        /** @type {{ x: number, y: number, c: number } | null} */
-        let best = null;
-        for (const x of xs) {
-            if (bounds && bounds.x && !insideWalls(x, m.hw, bounds.x0, bounds.x1)) continue;
-            for (const y of ys) {
-                if (bounds && bounds.y && !insideWalls(y, m.hh, bounds.y0, bounds.y1)) continue;
-                const c = cost(m, x, y);
-                if (best && c >= best.c) continue;
-                if (placed.some((p) => !(passes && passes(m, p.m)) && collides(m, p.m, x, y, p.x, p.y))) continue;
-                best = { x, y, c };
-            }
-        }
-        if (!best) return null;
-        placed.push({ m, x: best.x, y: best.y });
-        out.set(m, { x: best.x, y: best.y });
+        const at = mode === 'near' ? nearest(m) : firstInReading(m);
+        if (!at) return null;
+        put(m, at.x, at.y);
+        out.set(m, { x: at.x, y: at.y });
     }
     return out;
 }
@@ -733,17 +895,26 @@ export function settleLayout({
         // Pushing pairs apart can stall in a crowded container. Then place the rows
         // one by one: first each at the free spot nearest where it was, then, if that
         // fails, packed in reading order from the top-left. With no room for either,
-        // the pushed result stands.
-        if (movers.length <= PACK_LIMIT && movers.some((a, p) => movers.some((b, q) => q > p && a.rank + b.rank < 4 && !passes(a, b) && collides(a, b, a.cx, a.cy, b.cx, b.cy)))) {
+        // the pushed result stands, and the layout says so.
+        if (movers.some((a, p) => movers.some((b, q) => q > p && a.rank + b.rank < 4 && !passes(a, b) && collides(a, b, a.cx, a.cy, b.cx, b.cy)))) {
             const free = movers.filter((m) => m.rank !== 2);
             const reading = (/** @type {typeof live[0]} */ a, /** @type {typeof live[0]} */ b) => (a.y0 - b.y0) || (a.x0 - b.x0);
             // Containers are placed before the row the gesture moved, so it is the one that gives way.
             const anyGuest = free.some((m) => m.guest);
             const weight = (/** @type {Spaced} */ m) => (m.guest ? 0.25 : m.rank + (anyGuest && m.holds ? 0.5 : 0));
-            const placed = pack(movers, bounds, [...free].sort((a, b) => (weight(b) - weight(a)) || reading(a, b)),
-                (m, x, y) => Math.hypot(x - m.x0, y - m.y0), passes)
-                || pack(movers, bounds, [...free].sort(reading), (m, x, y) => y * 1e6 + x, passes);
+            // A row passing over a container may overlap it, so the area says nothing then.
+            const placed = passing || roomFor(free, bounds) ? (pack(movers, bounds, [...free].sort((a, b) => (weight(b) - weight(a)) || reading(a, b)), 'near', passes)
+                || pack(movers, bounds, [...free].sort(reading), 'reading', passes)) : null;
             if (placed) for (const [m, at] of placed) { m.cx = at.x; m.cy = at.y; }
+            // Mid-drag a crowd can be passing; only a settled layout is worth a word.
+            else if (!passing) {
+                warn(
+                    'degraded-drawing', `layout:dodge:room:${table}`,
+                    `layout.dodge(): ${free.length} rows of "${table}" do not fit ${parentIndex === null ? 'in the plot' : 'in their container'} ` +
+                    'with their gap between them, so some still overlap.',
+                    { hint: 'Give them more room, a smaller gap, or smaller marks.' }
+                );
+            }
         }
         for (const m of live) {
             const dx = m.cx - m.x0;

@@ -473,6 +473,8 @@ export function createDispatch(chart, deps) {
     let inStroke = false;
     /** @type {false | true | 'tail'} */
     let dead = false;
+    // The last gesture event was a wheel tick (hovers between ticks don't count).
+    let wheeling = false;
 
     // Route one renderer event.
     /**
@@ -598,9 +600,16 @@ export function createDispatch(chart, deps) {
             }
         }
 
+        // A hover between wheel ticks is the pointer drifting: it stays inside the
+        // wheel burst's transaction, which history closes once the wheel goes quiet.
+        const hoverish = event.type === 'hover' || event.type === 'hoverout';
+        if (event.type === 'wheel') wheeling = true;
+        else if (!hoverish) wheeling = false;
+        const inBurst = wheeling && hoverish;
+
         // Open or continue this gesture's undo transaction (see engine/history.js).
         // A `held` event is inside one its sender opened.
-        if (!event.held) history.gestureTxn(event.type);
+        if (!event.held && !inBurst) history.gestureTxn(event.type);
 
         // A layout table's rows are pushed apart / arranged at the END of a stroke,
         // around what it moved (see `stroking`). A nudge's synthetic drag is a whole gesture.
@@ -695,7 +704,7 @@ export function createDispatch(chart, deps) {
         }
 
         // Close the transaction unless a stroke or wheel burst is still going. A nudge closes its own.
-        if (!event.held && (event.type === 'dragend' || event.nudge
+        if (!event.held && !inBurst && (event.type === 'dragend' || event.nudge
             || (event.type !== 'dragstart' && event.type !== 'drag' && event.type !== 'wheel'))) endTxn();
 
         // A proximity driver may have moved the hovered row.

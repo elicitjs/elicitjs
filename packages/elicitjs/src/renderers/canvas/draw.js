@@ -14,9 +14,14 @@ let activeFont = null;
 /** @type {{ cache: Map<string, any>, requestRepaint: () => void } | null} */
 let activeImages = null;
 
+// The most pictures one renderer keeps. A map panned far loads tile after tile;
+// past this many, the least recently drawn is dropped. Well above what one frame draws.
+export const IMAGE_CACHE_SIZE = 512;
+
 /**
  * A loaded picture, or null while it loads. A miss starts the load and repaints
- * when it arrives; a failed load warns once.
+ * when it arrives; a failed load warns once. Each use moves the picture to the
+ * back of the cache, and the front is dropped past IMAGE_CACHE_SIZE.
  * @param {string} href
  * @returns {HTMLImageElement | null}
  */
@@ -24,14 +29,21 @@ function loadImage(href) {
     if (!activeImages || typeof Image === 'undefined') return null;
     const { cache, requestRepaint } = activeImages;
     let entry = cache.get(href);
-    if (!entry) {
+    if (entry) {
+        cache.delete(href);
+    } else {
         const img = new Image();
         entry = { img, ready: false };
         const e = entry;
-        img.onload = () => { e.ready = true; requestRepaint(); };
+        // A picture dropped while it loaded asks for no repaint.
+        img.onload = () => { e.ready = true; if (cache.get(href) === e) requestRepaint(); };
         img.onerror = () => warn('load-failed', 'image:load', `could not load the image "${href}" (later failures are not reported).`);
         img.src = href;
-        cache.set(href, entry);
+    }
+    cache.set(href, entry);
+    for (const old of cache.keys()) {
+        if (cache.size <= IMAGE_CACHE_SIZE) break;
+        cache.delete(old);
     }
     return entry.ready ? entry.img : null;
 }
@@ -63,9 +75,11 @@ function paintFillImage(ctx, node, s, shape) {
 /** @type {Record<string, CanvasTextAlign>} */
 const ALIGN = { start: 'start', middle: 'center', end: 'end', left: 'left', right: 'right', center: 'center' };
 // SVG dominant-baseline -> canvas textBaseline. Unset falls back to alphabetic.
+// Canvas 'middle' is the em box's centre, SVG's `central`. SVG's `middle` sits
+// half the x-height above the alphabetic baseline; text() places that itself.
 /** @type {Record<string, CanvasTextBaseline>} */
 const BASELINE = {
-    middle: 'middle', central: 'middle', hanging: 'hanging',
+    middle: 'alphabetic', central: 'middle', hanging: 'hanging',
     'text-before-edge': 'top', 'text-after-edge': 'bottom',
     alphabetic: 'alphabetic', ideographic: 'ideographic'
 };
@@ -115,6 +129,19 @@ function setDash(ctx, dash) {
     ctx.setLineDash(String(dash).split(/[\s,]+/).map(Number).filter((n) => !Number.isNaN(n)));
 }
 
+// SVG's default stroke-miterlimit. The 2D context's own is 10, which lets a
+// sharp corner (a text halo's) spike far past the stroke.
+const MITER_LIMIT = 4;
+
+/**
+ * The stroke's corners and their miter limit, as SVG draws them.
+ * @param {CanvasRenderingContext2D} ctx @param {Record<string, any>} s resolved style
+ */
+function setJoin(ctx, s) {
+    ctx.lineJoin = s.strokeLinejoin || 'miter';
+    ctx.miterLimit = MITER_LIMIT;
+}
+
 /**
  * Fill then stroke a path. Opacities are approximated with globalAlpha.
  * @param {CanvasRenderingContext2D} ctx
@@ -134,11 +161,13 @@ function paint(ctx, s, path) {
         ctx.strokeStyle = s.stroke;
         ctx.lineWidth = s.strokeWidth != null ? s.strokeWidth : 1;
         ctx.lineCap = s.strokeLinecap || 'butt';
+        setJoin(ctx, s);
         setDash(ctx, s.strokeDasharray);
         path ? ctx.stroke(path) : ctx.stroke();
     }
     ctx.globalAlpha = 1;
     ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
     ctx.setLineDash([]);
 }
 
@@ -274,6 +303,18 @@ function path(ctx, node, defaults) {
 }
 
 /**
+ * The x-height of the context's current font: the ink above the baseline of an
+ * "x". About half the size where the browser cannot measure ink.
+ * @param {CanvasRenderingContext2D} ctx @param {number} size
+ * @returns {number}
+ */
+function xHeight(ctx, size) {
+    const ink = typeof ctx.measureText === 'function' ? ctx.measureText('x') : null;
+    const h = ink && ink.actualBoundingBoxAscent;
+    return typeof h === 'number' && h > 0 ? h : size * 0.5;
+}
+
+/**
  * @param {CanvasRenderingContext2D} ctx @param {any} node
  * @param {Record<string,any>} defaults @param {string} anchorDefault
  */
@@ -295,9 +336,11 @@ function text(ctx, node, defaults, anchorDefault) {
             ? node.lineHeight
             : Math.round((node.fontSize != null ? node.fontSize : 12) * 1.35);
         // `lineAnchor` places the block about y: top hangs, bottom stacks, else centred.
-        const first = node.lineAnchor === 'top' ? node.y
-            : node.lineAnchor === 'bottom' ? node.y - (lines.length - 1) * step
-                : node.y - ((lines.length - 1) * step) / 2;
+        // SVG `middle`: the alphabetic baseline half the x-height below y.
+        const y = node.dominantBaseline === 'middle' ? node.y + xHeight(ctx, size) / 2 : node.y;
+        const first = node.lineAnchor === 'top' ? y
+            : node.lineAnchor === 'bottom' ? y - (lines.length - 1) * step
+                : y - ((lines.length - 1) * step) / 2;
 
         const op = s.opacity != null ? s.opacity : 1;
         // Stroke first: a stroke on text is a halo behind the glyphs.
@@ -305,8 +348,10 @@ function text(ctx, node, defaults, anchorDefault) {
             ctx.globalAlpha = op * (s.strokeOpacity != null ? s.strokeOpacity : 1);
             ctx.strokeStyle = s.stroke;
             ctx.lineWidth = s.strokeWidth != null ? s.strokeWidth : 1;
+            setJoin(ctx, s);
             lines.forEach((/** @type {any} */ l, /** @type {number} */ i) =>
                 ctx.strokeText(String(l), node.x, first + i * step));
+            ctx.lineJoin = 'miter';
         }
         if (s.fill && s.fill !== 'none') {
             ctx.globalAlpha = op * (s.fillOpacity != null ? s.fillOpacity : 1);
@@ -496,8 +541,8 @@ export function paintScene(ctx, children, io) {
     activeImages = io && io.images ? { cache: io.images, requestRepaint: io.requestRepaint } : null;
     const parts = partitionScene(children, { clip: !!(io && io.clip) });
     warnUndrawn(parts);
-    const { background, guideRegions, marks, chrome, guideFront, effects, effectsChrome } = parts;
-    // The clip rect confines marks and effects.
+    const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome } = parts;
+    // The clip rect confines marks, guides and effects; `unclipped` nodes paint after, free of it.
     const clip = io && io.clip;
     const clipped = (/** @type {() => void} */ paint) => {
         if (!clip) { paint(); return; }
@@ -524,7 +569,10 @@ export function paintScene(ctx, children, io) {
             else if (n.type === 'path') path(ctx, n, { fill: 'none', stroke: 'black', strokeWidth: 1, opacity: 1 });
         }
 
-        guideRegions.forEach((n) => rect(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 }));
+        /** @param {any} n */
+        const region = (n) => rect(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 });
+        clipped(() => guideRegions.forEach(region));
+        guideRegionsChrome.forEach(region);
     }
 
     if (!only || only === 'marks') {
@@ -535,7 +583,8 @@ export function paintScene(ctx, children, io) {
 
     if (!only || only === 'above') {
         // Rules, constraint ticks, guide labels — in scene order.
-        guideFront.forEach((n) => paintGuideFront(ctx, n));
+        clipped(() => guideFront.forEach((n) => paintGuideFront(ctx, n)));
+        guideFrontChrome.forEach((n) => paintGuideFront(ctx, n));
 
         // Interaction overlays on top, clipped with their marks.
         clipped(() => effects.forEach((n) => paintEffect(ctx, n)));

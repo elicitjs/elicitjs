@@ -46,6 +46,8 @@ By default, the mark's centre snaps to the pointer. On marks with area, such as 
 
 Press <kbd>Tab</kbd> to focus a mark, then press the **arrow keys** to nudge its value by 1% of the scale domain. <kbd>Shift</kbd>+arrow nudges by 10%.
 
+<kbd>Enter</kbd> or <kbd>Space</kbd> on a focused mark is a click on it, so it runs the mark's click edits: `select()`, `cycle()`, a click `remove()`.
+
 A nudge runs through the same edit, clamping and constraints as a drag. It works for `move()`, `slide()` or `resize()` with a `direct`, `nearest` or `sweep` pick, for a `rotate()` about its own mark, for a stack's boundaries (`edit.stack.edge()`), and for the brush edits. Set `focusOutline: true` to show the browser's native focus ring.
 
 <Example

@@ -18,6 +18,8 @@ const chart = Elicit({
       fill: "#EBD6AD",
       stroke: "rgba(70, 89, 107, 0.13)",
       maxWidth: 150,
+      // A click selects a note, and the selected note keeps its grips.
+      edits: [select()],
       channels: {
         x: { field: "x" },
         y: { field: "y" },

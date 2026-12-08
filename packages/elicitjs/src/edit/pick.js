@@ -11,8 +11,9 @@ import { textBox } from '../core/measure.js';
  * Distance from pointer to a mark, per mark type:
  *   circle -> euclidean distance to the centre.
  *   ellipse -> distance to the centre.
- *   rect   -> distance to the bar's band interval along `bandAxis`, so any point
- *             in the column selects the bar.
+ *   rect   -> with a `bandAxis` (a bar), distance to its band interval along that
+ *             axis, so any point in the column selects the bar; else distance to
+ *             the box on both axes.
  *   line   -> point-to-segment distance.
  *   path   -> 0 inside a filled polygon, else distance to the polyline.
  * @param {any} mark
@@ -37,11 +38,16 @@ export function distanceToMark(mark, px, py) {
             if (p.y > bottom) return p.y - bottom;
             return 0;
         }
-        const left = mark.x;
-        const right = mark.x + mark.width;
-        if (p.x < left) return left - p.x;
-        if (p.x > right) return p.x - right;
-        return 0;
+        if (mark.bandAxis === 'x') {
+            const left = mark.x;
+            const right = mark.x + mark.width;
+            if (p.x < left) return left - p.x;
+            if (p.x > right) return p.x - right;
+            return 0;
+        }
+        const dx = Math.max(mark.x - p.x, 0, p.x - (mark.x + mark.width));
+        const dy = Math.max(mark.y - p.y, 0, p.y - (mark.y + mark.height));
+        return Math.hypot(dx, dy);
     }
     if (mark.type === 'line') {
         return segDist(p.x, p.y, mark.x1, mark.y1, mark.x2, mark.y2);

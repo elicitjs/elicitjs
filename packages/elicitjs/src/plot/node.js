@@ -12,7 +12,7 @@
 
 import { normalizeMarkOptions, markCommon } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
-import { composite } from './composite.js';
+import { composite, defaultNamed } from './composite.js';
 import { point } from './point.js';
 import { text } from './text.js';
 
@@ -74,5 +74,6 @@ export function node(options = {}) {
         channels: dot,
     }));
 
-    return composite({ ...common, channels: shared, parts });
+    const glyph = composite({ ...common, id: name, channels: shared, parts });
+    return common.id ? glyph : defaultNamed(glyph, name);
 }

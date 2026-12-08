@@ -17,7 +17,12 @@ measured the gates myself.
 
 Line numbers are for commit `ef0817a`.
 
-**Status, end of 7 December** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`, not pushed).
+**Status, end of 7 December.** Steps 1 and 2 of section 8 are done and merged into `main`
+(`10af66c` for the gates, `2010a69` for the bugs). T7, C3 and all of section 3.2 (B14 to B40) are
+done on branch `fix/drawing-bugs`, not merged yet. The full chain passes there: 1,871 unit tests,
+103 MCP tests, 859 browser checks, no warnings, in about 3 minutes.
+
+**Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
 
 | Done | What was built | Measured |
 |---|---|---|
@@ -27,17 +32,23 @@ Line numbers are for commit `ef0817a`.
 | C1, C2, U1 | `check:changed` on `main` compares with what is pushed, counts deleted files, and runs every unit test for a library change. | |
 | U10 | The stale comment in `verify-browser.mjs` (the one in `vitest.config.js` is still there). | |
 
-Open from section 2: T4 (now worth about 6 s), T5 to T8, U2 to U9, C3 to C6, and the docs-shell
-hydration error, which still shows on `next dev` runs only.
+| T7 | CI has a `browser` job: `npm run check:changed -- --browser` runs both gates on every route, on the production build. No shards and no retry yet: one job takes about 2.5 minutes locally, and the build has not shown the hydration flake. Add a retry only if CI proves flaky. | commit `1cfd2cb`; not yet seen running on GitHub |
+| C3 | `check:changed` runs the full chain and the MCP tests when the root `package.json` or the lockfile changed, and the library chain for the library's config files and `spec.schema.json`. | |
 
-**Bugs, section 3.1** (branch `fix/data-bugs`, on top of `chore/fast-gates`, not pushed). Each has
+Also done with T7: the MCP test "the docs index matches the docs" compares a hash of the pages and
+examples, not file times, and now runs in CI too. A docs change without `npm run build:mcp` fails it.
+
+Open from section 2: T4 (now worth about 6 s, so not worth doing alone), T5, T6, T8, U2 to U9, C4 to
+C6, and the docs-shell hydration error, which still shows on `next dev` runs only.
+
+**Bugs, section 3.1** (branch `fix/data-bugs`). Each has
 its own commit and a new test file that failed before the fix.
 
 | Done | Commit | What it does now |
 |---|---|---|
 | B1 | `77fda12` | `count` never drops a locked row; when locked rows fill `max` the new row is refused with a `write-refused` warning. The lock no longer restores by index when an old row moved. |
 | B2 | `1db2311` | With no active row the four rules look at every changed row. Where a rule cannot tell which value to keep (several fields moved, a new row), `ordering` and `maintainSum` refuse; `follow` and `symmetric` leave the row alone. |
-| B3 | see `git log` | `layout.custom` changes rows through `write` and `shift` only. A returned array is ignored with a `write-refused` warning. Left for later: `write` takes any column, and the function gets the live row objects. |
+| B3 | `ace5001` | `layout.custom` changes rows through `write` and `shift` only. A returned array is ignored with a `write-refused` warning. Left for later: `write` takes any column, and the function gets the live row objects. |
 | B4 | `ed8e0b5` | `slide` and `edit.legend.value` write a Date or a category. Still linear on the domain, not through the pixel range. |
 | B5 | `35a56b4` | `undo`, `redo`, `setData` or `set` during a drag ends the drag; redo is kept. |
 | B6 | `47acaaa` | `newSeries`, `draw` and `stack.cut` fill the key (`withKey`, which `mintDatum` now uses too). |
@@ -46,10 +57,16 @@ its own commit and a new test file that failed before the fix.
 | B9 | `2277ee0` | No throw; the `unknown-column` warning stands and the chart draws empty. This also applies to a spec that is wrong from the start. |
 | B10 | `d6a5a9a` | `pointercancel` and `touchcancel` abort the gesture. A move that already wrote on each step keeps what it wrote (no rollback). |
 | B11 | `1f6f17e` | The handle works through the scale and cannot cross its anchor, on any axis. |
-| B12 | `e7c089c`, `ffd918d` and the one after B8 | ISO strings in a temporal domain are read as Dates. `null` at an end of a continuous domain means no limit, in JS and JSON; the other end still clamps, and the axis reaches the furthest row on the open side. |
+| B12 | `e7c089c`, `ffd918d`, `158a372` | ISO strings in a temporal domain are read as Dates. `null` at an end of a continuous domain means no limit, in JS and JSON; the other end still clamps, and the axis reaches the furthest row on the open side. |
 | B13 | `51acc27`, `c30610a` | `destroy()` removes `chart.on` listeners from the dataset; snapshots forget the chart. `chart.on` after destroy attaches nothing. |
 
-All thirteen are done.
+All thirteen are done. The choices in the table were confirmed: no rollback on a cancelled gesture, B9
+warning where it used to throw, B2 refusing when it cannot tell, `slide` staying linear on the domain,
+a row-only category leaving with its last row, band order following row order, `theme.muted` for a
+value outside a closed colour domain.
+
+B5 and B10 were fixed in `dispatch.js` (one `abortGesture`, a dead stroke until the next press).
+The wider clean-ups they were paired with, S14 and S5, are still open.
 
 Found on the way, not fixed: a slide on a temporal field cannot start from its value in relative
 mode or from the keyboard; `papercuts.test.js` reads `spy.mock.calls` after `mockRestore()`, so its
@@ -58,6 +75,66 @@ when it cannot tell which field moved; `stackOrder` (`plot/stack.js`) orders an 
 undeclared values can stack in a different order in different groups; `refDomain` (`schema.js`) and
 `withRowValues` (`resolve.js`) repeat one rule and could be merged; on an axis with an open end a
 drag cannot go past the furthest row, as on a field with no domain.
+
+**Bugs, section 3.2** (branch `fix/drawing-bugs`). Nine agents worked in parallel, each on its own
+files; each bug has a commit and a test that failed before the fix. I read every report, fixed what
+crossed agents' files, and ran the full chain on the result.
+
+| Done | What it does now |
+|---|---|
+| B14 | One wheel burst is one undo step; a hover between ticks no longer closes it. |
+| B15 | A plain area names its one series as a line does, so `moveSeries`, `anchor` and `draw` find it. |
+| B16 | On an undirected table `a → b` and `b → a` fan apart. |
+| B17 | A composed legend reads `title`, `edit` and the other options from the channel's `legend`. |
+| B18 | A legend with no categories yet draws the "＋". |
+| B19 | A colour ramp over dates labels its ticks as dates. |
+| B20 | `dodge` packs any number of rows (a grid finds neighbours) and is a fixed point. 300 rows: 98 ms → 70 ms. Rows that cannot fit warn. |
+| B21 | The force layout runs to a "settled" test and returns a settled drawing unchanged. 300 nodes: 830 ms → 220 to 280 ms; a re-run moves 0 px. Walls are part of each round. |
+| B22 | A stacked bar with `{ datum }` stacks; `{ fn }` or `{ value }` warns `channel-form` and draws unstacked. |
+| B23 | `ruleY` / `ruleX` with `{ fn }` draw. |
+| B24 | An area dot and a trend grip draw only when an edit grabs them (`handles: true` draws all). |
+| B25 | A `nearest` pick measures a rect with no band axis on both axes. |
+| B26 | Unnamed glyphs are numbered per chart by the engine: the first keeps `sticker/…`, the second is `sticker#2/…`. Covers `face`. |
+| B27 | A box-mode part's `{ fn }` gets `(d, i, data)`, `this` and `ctx`. |
+| B28 | A field on `width` / `height` with no `scale` is read as pixels. A stated scale with no range warns `degraded-drawing`. |
+| B29 | A waffle value below the minimum fills no cells. |
+| B30 | `trend` follows the data-space line on bent scales (96 samples); grips sit on it. |
+| B31 | A clipping chart clips rules, regions and edit guides with their labels. Tips, crosshair readouts and the guides of an axis or a `clip: false` mark stay outside. |
+| B32 | `geoRect` edges follow parallels and its hit rect is the drawn box; a `geoLine` from rows is picked along the drawn line. West east of east by more than 180° warns. |
+| B33 | text, needle, arc, trend, dotStack, waffle, geoLine, geoRect and the basemap outline take their default colour from the theme. Near matches on the default theme (below). |
+| B34 | Inner size never goes below zero; a chart smaller than its margins warns. |
+| B35 | A view asks for at most 512 tiles, then steps out to the deepest zoom that fits and warns. |
+| B36 | An untitled axis reserves room for its longest tick label. |
+| B37 | Canvas: miter limit 4, `middle` baseline as SVG, `strokeLinejoin` painted by both; an SVG outline ellipse is hit inside. |
+| B38 | Canvas: destroy cancels the pending frame, a remount replaces the old canvas, a pixel-ratio change repaints, the image cache keeps 512. |
+| B39 | A throwing `ui` part is caught and named; overlays keep their place under a CSS scale; controls show on the selected row and hold under keyboard focus. |
+| B40 | An `expr` that reads a name its context lacks warns `unknown-name`. |
+
+Decided on 7 December ("go for the best option"):
+
+1. **B33:** the near-match theme tokens stay; no new tokens. The default look shifts slightly (the
+   visible one is `arc`, `#4f46e5` → `#2563eb`); the changelog lists every colour. Left hard-coded:
+   the basemap fill, geoPolygon's geometry-form fill and stroke.
+2. **B28:** a field on `width` / `height` with no `scale` is read as pixels, as `scale: null` is
+   (`normalizeMarkOptions`). A stated scale with no range still warns.
+3. **B39(c):** `ui` controls show on the selected row as well as the hovered one, and stay while a
+   grip or button has keyboard focus. Enter or Space on a focused mark is a click (SVG renderer), so
+   the keyboard can select a row. Nine browser checks on `/ui` hold this. Still open: port icons of
+   `ui.network` are hover-only; the canvas renderer has no keyboard; touch is proven in jsdom only.
+4. **B36, B32, B21, B22** stay as built: an untitled axis widens a margin smaller than its labels;
+   `west: 170, east: -170` warns and the antimeridian box is `east: 190`; a force drawing inside the
+   settled tolerance is left alone; `{ fn }` on a stacked bar warns and is not stacked.
+
+Found on the way, not fixed: `trendBand`'s centre line and envelope are still straight on bent
+scales; `brushRect.classifyAt` reads a row's first rect, so a press on the second piece of a box cut
+at the antimeridian is classified against the first; `translatePaired` and `within` clamp a box with
+east past 180 to a `[-180, 180]` lon domain; a `cornerRadius` bound to a field was not checked for
+the B28 problem; the B28 warning may also fire for an author's own d3 scale instance on `width`
+(not re-checked); `spec.scales.width` no longer reaches a `width` field that states no scale; `editReaches`
+(`trendGeometry.js`) belongs beside `handleRule` in `mark.js`; the two overlap removers of S9 are
+still separate; the MCP test "lists the charts, reads one, and writes rows that meet its rules"
+(`packages/mcp/test/charts.test.js`) failed once in eight runs on a busy machine and passed alone
+and in the three runs after it, so it has a timing or ordering dependence (not looked into).
 
 ---
 
@@ -407,10 +484,10 @@ The sweep's scripts can be re-run; they are in the scratch directory named at th
 
 The day counts are my estimates.
 
-1. **Tests, quick wins (2 days): T1, T2, T3, T4, C1, C2, U1.** Everything after this is
+1. **Done, except T4.** **Tests, quick wins (2 days): T1, T2, T3, T4, C1, C2, U1.** Everything after this is
    cheaper to verify. Target: a full local run in about 3 minutes, green on an untouched tree.
-2. **Data-loss bugs (2 to 3 days): B1 to B13,** each with a unit test. S14 comes with B5, and
-   S5's cancel handling with B10.
+2. **Done.** **Data-loss bugs (2 to 3 days): B1 to B13,** each with a unit test. S14 and S5 were
+   not taken with them and stay in step 6.
 3. **A benchmark, then the per-frame costs (3 to 4 days): P0, then P1, P2, P3, P5, P8.**
    Split `render.js` into its passes as part of P2.
 4. **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,

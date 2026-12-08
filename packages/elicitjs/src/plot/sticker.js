@@ -21,7 +21,7 @@
 
 import { normalizeMarkOptions, markCommon, rawChannel, withoutEdit } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
-import { composite } from './composite.js';
+import { composite, defaultNamed } from './composite.js';
 import { rect } from './rect.js';
 import { text } from './text.js';
 import { noteBox } from '../core/measure.js';
@@ -122,8 +122,8 @@ export function sticker(options = {}) {
     // The body carries `text` without drawing it, so `editText` on the body has a
     // column to write; without it the typed string would be dropped.
     if (channels.text) bodyChannels.text = withoutEdit(channels.text);
-    // Auto-size unpinned axes. `{ fn }` (pixels, no scale), not `{ field }`, which
-    // would build a [0, 1] scale and draw a one-pixel box.
+    // Auto-size unpinned axes from the measured text, in pixels. A pinned `width` /
+    // `height` field is pixels too, unless it states a scale.
     for (const ch of SIZE_CHANNELS) {
         if (bodyChannels[ch]) continue;
         const pick = ch === 'width'
@@ -161,5 +161,6 @@ export function sticker(options = {}) {
     ];
 
     // The composite gets nothing editable, so it can't route edits to the label.
-    return composite({ id: common.id, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
+    const glyph = composite({ id: name, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, channels: {}, parts });
+    return common.id ? glyph : defaultNamed(glyph, name);
 }
