@@ -32,8 +32,10 @@ audit had missed (every attribute of every node written again each frame). A dra
 section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser checks, no warnings.
 
 **Step 6 (consolidation) is merged too** (`0699a46`, branch `chore/consolidate`); the table is at the end of this
-block. What is left, in the order of section 8: D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3
-(silent degradation) is untouched.
+block. **Step 7 (decisions) is partly done** on branch `fix/audit-decisions`: D3, D4, D6, D10, D11 and
+the first part of D8 are made; D1, D2, D5, D7, D9 and the rest of D8 wait on the owner (the table
+is at the end of this block). After that: U2 and T8 (step 8). Section 3.3 (silent degradation) is
+untouched.
 The performance items not taken are listed after the table in section 4.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
@@ -192,6 +194,29 @@ Not taken from the structure list: the 49 imports from `core/` up into other lay
 Seen during the split and not touched (none measured): `buildPass` calls `activeEdits(feature)`
 five times for each feature and `planeState` up to three; `treeOf` is called in three passes;
 while effects fade, `statePass` runs a regex over every fade weight key every frame.
+
+**Decisions, section 6** (branch `fix/audit-decisions`, 8 December). The owner answered each; five
+agents (Opus) confirmed the finding in the code and made the change, each with a test file
+(`test/decision-*.test.js`), its docs and a changelog line. The full chain passes: 1,950 unit
+tests, 103 MCP tests, 858 browser checks, no warnings.
+
+| Item | Decision | Result |
+|---|---|---|
+| D1 | Open. d3 and Vega-Lite keep two names: a count that is a hint (`ticks`, `tickCount`) and exact values (`tickValues`, `values`). Proposed: `ticks` takes a number only, an array on it warns and points to `tickValues`, and the legend gains `tickValues`. | Waits on the owner (a new legend option). |
+| D2 | Agreed in principle. Proposed names: `ranking.items` and `allocation.categories` → `options`; `bins` stays on the two distribution widgets; `lineCone.x` / `y` → `xTitle` / `yTitle`; `question` defaults to `''` on all 13. | Waits on the names. |
+| D3 | `cornerRadius` a channel on both; `dx` and `dy` the same kind; default sizes stay. | Done. `cornerRadius` is a channel on `bar` as on `rect` (the option is its constant). A field on it with no scale had the B28 problem on `rect` (scaled into `[3, 18]` px) and is now read as pixels on both. `node`'s `dy` is a label channel like `dx`. No spelling stopped working. |
+| D4 | Honour a reversed domain. | Done. The finding was wider than reported: zoom, pan and an axis-end drag also flipped a reversed axis, even with one field. A shared axis takes the direction of the first field that states one; fields that disagree warn `invalid-value`. |
+| D5 | A zoom does not change which values are valid. | **Not done; needs three answers.** The finding holds: with `[0, 100]` zoomed to `[40, 60]`, `ds.set('x', 80)` stores 60. The window *is* the schema domain, so splitting them changes the public surface: (1) `getSchema()` after a zoom would show the declared domain, and the docs say to read the zoom from it (five examples do); (2) `setDomain` is documented both as "write the domain" and as the zoom button, and can be only one; (3) nothing public would report a map's window. The design is written in the agent's report: keep the window beside the domain in the dataset's schema (so undo covers it), draw `window ?? domain`, clamp to the domain. |
+| D6 | Both leave context rows out. | Done. `maintainSum` sums the answers only for all three strategies and never writes a context row; its cap guide and `guides.remaining` agree. `unique` still counts context rows (a context row holds its key), and `monotonic` and `spacing` treat them as locked walls: both left as they are. |
+| D7 | Open. Only the element nodes are left (a category label, its remove glyph, a legend chip's add and remove), with `index: 0`; the `-1` case is gone. Proposed: keep the `0` and write the exception into the rule. | Waits on the owner. |
+| D8 | Drop the seven nothing uses; decide the rest one by one. | First part done: 118 `authoring` exports. The list for the rest is `AUTHORING-EXPORTS.md`: a stricter count finds 59 of the 118 used nowhere outside `src` (27 to keep and document, 32 to drop, by the agent's reading), and 9 more used only by tests that import the source file. Of the three node fields, only `sweepAxis` is in the public type; `orientation` and `midAngle` are untyped, and `midAngle` is read by one test. |
+| D9 | Open. `theme.muted` is read now. `font.titleSize` is read by nothing: titles take `theme.title.fontSize` and `theme.axis.titleFontSize`. After D10, `font.labelSize` is read by nothing either (see D10). | Waits on the owner: read both tokens, or remove both. |
+| D10 | Every guide reads its options each frame; one fallback label size. | Done. `crosshair`, `tip`, `proximity` and `image` resolve their options each frame (a constant costs one type check), and the JSON grammar lists them as functions. Structural options stay fixed: `mark`, a crosshair's `x` / `y`, `format`, a tip's `text`. The fallback label size is `font.size + 1`: under the default theme a rule label goes 12 → 11 px and a crosshair readout 10 → 11. The widget guides in `widgets/theme.js` still read their options once. |
+| D11 | Fix all three. | Done. `fold.js` reads the mark's `tableRole`. `monotonic` without `along` orders by row position (no docs example relied on the default). `core/encoding.js` asks `flagsOfType` in `core/scales.js`; one `type === "log"` check is left in `resolve.js`, for the log-domain warning. |
+
+Found on the way, not fixed: `apps/docs/STYLE.md` says `mintDatum` is not exported, and it is; the
+authoring page's "Glyphs" section tells readers to guard on `node.channel`, where the marks rule
+says to use `claimEdge`.
 
 ---
 
@@ -606,7 +631,7 @@ The day counts are my estimates.
    simplifications (S12, S9, S7) were not taken with them and stay in step 6.
 6. **Done; S5, S6 and S9 did not hold and are skipped.** **Consolidation (about a week): S1 to S16** not already done, and the dead code in section 7.
    Do S1, S13 and section 7 first: they are mechanical and low risk.
-7. **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
+7. **Partly done: D3, D4, D6, D10, D11 and the first part of D8.** **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
    renames.
 8. **Ongoing: U2 and T8.** Move tests to per-feature files and browser checks into unit tests
    as each area is touched.
