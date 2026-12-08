@@ -1,67 +1,15 @@
 // @ts-check
-import { SceneGraph, paintOrder } from '../scene.js';
-import { isNodeLocked } from '../lock.js';
-import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../edit/route.js';
-import { rowTargeted } from '../../edit/drivers/index.js';
-import { grabsNode } from '../../edit/shared.js';
-import { panelNodes } from '../panel.js';
-import { titleNodes } from '../titles.js';
-import { treeOf } from '../hierarchy.js';
+import { SceneGraph } from '../scene.js';
 import { createMotion } from '../motion.js';
 import { createNodeMotion } from './carry.js';
 import { createFade } from './fade.js';
-import { fieldsOf } from '../schema.js';
-import { warnScope } from '../dev.js';
-import { cursorFor } from '../../edit/cursor.js';
-import {
-    markLabel, warnScaleRequirements, warnScopeMismatch, warnImageSupport, warnDuplicatePlaneEdits, warnUnreachableLegendRow, warnConnectConflict, warnNestAlone, warnCreateOnNonMark, warnCreateEmptyExtent, warnDeadEditChannels, warnMissingEditChannels, warnHiddenHandles, warnUnclaimedPick, warnUnknownEditOptions, warnNoTextEditor,
-} from '../guards.js';
-import { drawsRows, requestFrame, cancelFrame } from '../util.js';
-import { recomputeInner, titleWidth, layoutPass, resolvePass } from './render/layout.js';
+import { requestFrame, cancelFrame } from '../util.js';
+import { recomputeInner, layoutPass, resolvePass } from './render/layout.js';
 import { planeState } from './render/plane.js';
+import { buildPass } from './render/build.js';
+import { ghostPass } from './render/ghost.js';
 import { pointerPass, guidePass } from './render/guides.js';
 import { statePass } from './render/state.js';
-import { ghostPass } from './render/ghost.js';
-import { liveTables } from './render/live.js';
-
-/**
- * A count beside each link that stands for several (a fold merged them): "×3" at
- * the middle of the link's drawn path.
- * @param {any[]} nodes a link mark's built nodes
- * @param {Map<number, number>} counts
- * @param {any} theme
- * @returns {any[]}
- */
-function mergedBadges(nodes, counts, theme) {
-    /** @type {any[]} */
-    const out = [];
-    const ui = theme.ui || {};
-    for (const [index, n] of counts) {
-        const body = nodes.find((m) => m && m.index === index && m.type === 'path' && !m.hit && Array.isArray(m.points) && m.points.length > 1);
-        if (!body) continue;
-        const pts = body.points;
-        let total = 0;
-        for (let k = 1; k < pts.length; k++) total += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-        let left = total / 2;
-        let mid = pts[0];
-        for (let k = 1; k < pts.length; k++) {
-            const step = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
-            if (step >= left) {
-                const t = step ? left / step : 0;
-                mid = [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t];
-                break;
-            }
-            left -= step;
-        }
-        out.push({
-            type: 'text', x: mid[0], y: mid[1] - 6, text: `×${n}`,
-            textAnchor: 'middle', fontSize: 10, fill: ui.muted || '#6b7280',
-            stroke: theme.background || '#fff', strokeWidth: 3,
-            data: body.data, index, pointerEvents: 'none',
-        });
-    }
-    return out;
-}
 
 /**
  * @typedef {object} RenderDeps
@@ -132,6 +80,7 @@ function mergedBadges(nodes, counts, theme) {
  *   chart: import('./state.js').ChartState,
  *   scene: SceneGraph,
  *   fade: ReturnType<typeof createFade> | null,
+ *   nodeMotion: ReturnType<typeof createNodeMotion>,
  *   layoutTracks: Map<string, any>,
  *   layoutSigs: Map<string, string>,
  *   strokeMemos: Map<string, { key: any[], rows: any[] }>,
@@ -141,13 +90,16 @@ function mergedBadges(nodes, counts, theme) {
 /**
  * Rendering: the chart's container and size, and `update()`, which rebuilds the
  * scene graph from current state in named passes and hands it to the renderer.
+ * The passes are in `render/`: layout and resolve (`layout.js`), the plane
+ * (`plane.js`), build (`build.js`, drawing the tables from `live.js`), ghost
+ * (`ghost.js`), pointer and guides (`guides.js`), and state (`state.js`).
  *
  * @param {import('./state.js').ChartState} chart
  * @param {RenderDeps} deps
  */
 export function createRender(chart, deps) {
     const {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, dims, schema, schemaSpec, tracksPointer, featureNodes, hierarchyNodes, hasLayout, layoutTables, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, layoutMoved, inFlight, activeEdits, fold, hoverWide, handleKey, clipNow, motionDuration, rendered,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, dims, schemaSpec, tracksPointer, featureNodes, hasLayout, layoutTables, layoutMoved, activeEdits, handleKey, clipNow, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
@@ -216,159 +168,13 @@ export function createRender(chart, deps) {
         cancelFrame(frame);
         frame = 0;
     };
-    /** The stroke's settled rows per table, kept between frames while nothing they read changed. */
-    /** @type {Map<string, { key: any[], rows: any[] }>} */
+    /** @type {Map<string, { key: any[], rows: any[] }>} The stroke's settled rows per table, kept between frames while nothing they read changed (render/live.js). */
     const strokeMemos = new Map();
 
     /** @type {PassContext} */
-    const ctx = { ...deps, chart, scene, fade, layoutTracks, layoutSigs, strokeMemos };
+    const ctx = { ...deps, chart, scene, fade, nodeMotion, layoutTracks, layoutSigs, strokeMemos };
 
-    // BUILD: build every feature from its committed rows, tag its nodes for dispatch, and
-    // add them to the scene in paint order with the panel and titles.
-    const buildPass = () => {
-        warnDuplicatePlaneEdits(features, activeEdits, targetTableOf);
-        warnUnreachableLegendRow(features, activeEdits, tableOf);
-
-        // Built nodes per feature, ordered by `paintOrder` once all are known.
-        /** @type {{ glyph?: string, nodes: any[] }[]} */
-        const built = [];
-        // Data from outside is drawn at once by both motion clients.
-        const snapAll = chart.snapNext;
-        chart.snapNext = false;
-        if (fade) fade.begin(snapAll);
-        const live = liveTables(ctx, snapAll);
-        // What a fold hides, and the links it merges (engine/fold.js).
-        const folding = fold.on ? fold.view(live) : null;
-        chart.folding = folding;
-        const drawn = folding ? folding.tables : live;
-
-        features.forEach(feature => {
-            // A feature draws its committed rows, or a live proposal's. Any other
-            // proposal is drawn by ghostPass.
-            const currentData = drawn[feature.table] || [];
-            const hiddenRows = folding ? folding.hidden[feature.table] : null;
-            const proxyRows = folding ? folding.proxy[feature.table] : null;
-            const counts = folding && feature.table !== fold.nodesTable ? folding.count[feature.table] : null;
-            const isLocked = isLockedIn(feature.table);
-            // Row handles are dropped on locked rows and when no edit is active.
-            // Dropped before featureNodes is written, so picking never sees them.
-            const hasLiveEdit = activeEdits(feature).length > 0;
-            const nodes = warnScope(feature.specPath, () => feature.build(currentData, chart.scales, chart.innerWidth, chart.innerHeight, {
-                tables: drawn, schema: schemaSpec, table: feature.table,
-                nodeBox: nodeBoxRule(), nodePorts: nodePortsRule,
-                fold: folding ? folding.state : null,
-            })).filter((/** @type {any} */ node) => !(node && node.rowHandle && (!hasLiveEdit
-                || (isLocked && isNodeLocked(node, feature, currentData, isLocked))))
-                // A row inside a folded node is not drawn.
-                && !(hiddenRows && node && typeof node.index === 'number' && hiddenRows.has(node.index)));
-            // A link drawn for several merged ones says how many.
-            if (counts && counts.size) nodes.push(...mergedBadges(nodes, counts, theme));
-            featureNodes[feature.id] = nodes;
-
-            const declaredEdits = collectEdits(feature);
-            warnScaleRequirements(feature, chart.scales);
-            warnImageSupport(feature);
-            warnScopeMismatch(feature, declaredEdits);
-            warnMisplacedEdits(feature, markLabel);
-            warnCreateOnNonMark(feature, declaredEdits, chart.scales);
-            warnCreateEmptyExtent(feature, declaredEdits, fieldsOf(schemaSpec, feature.table));
-            warnDeadEditChannels(feature, declaredEdits, chart.scales);
-            warnMissingEditChannels(feature, declaredEdits);
-            warnHiddenHandles(feature, declaredEdits);
-            warnConnectConflict(feature, declaredEdits);
-            warnNestAlone(feature, declaredEdits);
-            warnUnclaimedPick(feature, declaredEdits);
-            warnUnknownEditOptions(feature, declaredEdits);
-
-            // Only direct-pick edits make nodes editable; plane picks own the cursor.
-            const directEdits = activeEdits(feature).filter(e => e.pick === 'direct');
-            const editable = directEdits.length > 0;
-            // A drag edit whose driver only chooses the row (nearest, sweep) takes the
-            // arrow keys on a focused node; the press stays with the plane.
-            const keyEdits = activeEdits(feature).filter(e => e.pick !== 'direct' && e.gesture === 'drag'
-                && rowTargeted(e) && !e.target && typeof e.targets !== 'function');
-            // The cursor the edits imply. Per node only when an edit `grabs` some nodes.
-            const perNode = directEdits.some(e => typeof e.grabs === 'function');
-            const authored = directEdits.some(e => e.cursor);
-            const sharedCursor = perNode ? null : cursorFor(directEdits, feature, chart.scales);
-            // A host whose only edit lives on its ports still answers hover (not drag).
-            const portHosted = features.some((f) => f.portHost === feature);
-
-            // An `inline` (typed) edit flags nodes `editText` for the renderer's editor.
-            const inlineEdit = activeEdits(feature).find(e => e.inline);
-            if (inlineEdit) warnNoTextEditor(feature, inlineEdit, renderer);
-
-            // The edited column's current value, so the editor opens with it even
-            // on a node that paints no text (a sticker's box).
-            const inlineField = inlineEdit
-                ? (resolveChannels(inlineEdit.channels, feature.channels || {}, chart.scales, feature)[0] || {}).field
-                : null;
-
-            // Tag nodes with their feature and flag editable ones. Inert nodes (no
-            // direct-pick edit, or a locked row) get pointerEvents 'none' so they never
-            // swallow a drag meant for a node beneath them.
-            const tree = feature.table === hierarchyNodes ? treeOf(schemaSpec, chart.tables) : null;
-            const carried = tree ? inFlight() : null;
-            // A row-wide hover is reported by every mark that draws rows.
-            const rowHover = hoverWide() && drawsRows(feature);
-            const lifted = tree && carried
-                ? new Set(carried.flatMap((i) => [i, ...tree.descendantsOf(i)]))
-                : null;
-            nodes.forEach((/** @type {any} */ node) => {
-                node.featureId = feature.id;
-                // A composite's parts share it: the inline editor finds a box's label by it.
-                if (feature.glyph) node.glyph = feature.glyph;
-                // Each node row paints as one unit, a container beneath what it holds (see paintOrder).
-                if (tree && typeof node.index === 'number') {
-                    node.stack = tree.paintRank(node.index);
-                    // A node that holds others (what `edit.hierarchy.fold` grabs).
-                    if (tree.hasChildren(node.index)) node.holds = true;
-                    // What is being carried paints above everything it passes over.
-                    if (lifted && lifted.has(node.index)) node.raise = true;
-                }
-                // Chart elements and `clip: false` marks are never clipped.
-                if ((feature.views === 'scale' || feature.clip === false) && node.unclipped == null) node.unclipped = true;
-                // A link standing for links into a folded node is drawn, not edited.
-                const locked = (isLocked && isNodeLocked(node, feature, currentData, isLocked))
-                    || !!(proxyRows && typeof node.index === 'number' && proxyRows.has(node.index));
-                if (locked) node.locked = true;
-                if (editable && !locked) {
-                    node.editable = true;
-                    // An edit's own cursor, then the node's, then the heuristic.
-                    const implied = perNode ? cursorFor(directEdits, feature, chart.scales, node) : sharedCursor;
-                    if (authored && implied) node.cursor = implied;
-                    else if (!node.cursor) node.cursor = implied || 'default';
-                }
-                else if (portHosted && !locked && node.pointerEvents == null) node.hoverable = true;
-                else if (rowHover && node.index != null && node.pointerEvents == null) node.hoverable = true;
-                else if (node.pointerEvents == null) node.pointerEvents = 'none';
-                if (!node.editable && !locked && node.index != null && keyEdits.some((e) => grabsNode(e, node))) node.focusable = true;
-                if (inlineEdit && !locked) {
-                    node.editText = true;
-                    if (inlineEdit.multiline) node.multiline = true;
-                    if (inlineField != null && node.data) {
-                        const current = node.data[inlineField];
-                        if (current != null) node.editValue = String(current);
-                    }
-                }
-            });
-            built.push({ glyph: feature.glyph, nodes });
-        });
-
-        // Ease the nodes of `motion` marks before anything reads or orders them.
-        nodeMotion.apply(snapAll);
-
-        // The plot area's own surface (theme.panel), first so it is the floor.
-        panelNodes(theme, chart.innerWidth, chart.innerHeight).forEach((/** @type {any} */ node) => scene.add(node));
-        paintOrder(built).forEach((/** @type {any} */ node) => scene.add(node));
-        // The chart's title block and caption, as background chrome.
-        if (spec.title || spec.subtitle || spec.caption) {
-            titleNodes(spec, theme, { outerHeight: chart.curH, effectiveMargins: chart.effectiveMargins, maxWidth: titleWidth(chart) })
-                .forEach((/** @type {any} */ node) => scene.add(node));
-        }
-    };
-
-    // 2g. Look pass - a geometry look redraws the finished scene. It runs last and
+    // LOOK: a geometry look redraws the finished scene. It runs last and
     // only on what the renderer is handed: `featureNodes`, which picking, guides and
     // edits read, keep the true geometry.
     const geometryLooks = looks.filter((look) => look.kind === 'geometry' && typeof look.transform === 'function');
@@ -378,7 +184,7 @@ export function createRender(chart, deps) {
         }
     };
 
-    // 3. Coordinator - rebuild the scene graph from current state and render.
+    // Rebuild the scene graph from current state, pass by pass, and render.
     const update = () => {
         measure(); // reflow: pick up the container's current width before drawing
         if (motion) motion.begin();
@@ -386,7 +192,7 @@ export function createRender(chart, deps) {
         layoutPass(ctx);
         const moved = resolvePass(ctx);
         const { planeOnTop, hasWheel, planeCursor } = planeState(ctx);
-        buildPass();
+        buildPass(ctx);
         ghostPass(ctx);
         pointerPass(ctx);
         guidePass(ctx);
