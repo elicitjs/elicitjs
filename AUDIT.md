@@ -32,7 +32,7 @@ audit had missed (every attribute of every node written again each frame). A dra
 section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser checks, no warnings.
 
 **Step 6 (consolidation) is merged too** (`0699a46`, branch `chore/consolidate`); the table is at the end of this
-block. **Step 7 (decisions) is done** on branch `fix/audit-decisions` (not merged), all but the rest of D8,
+block. **Step 7 (decisions) is merged** (`79e7238`, branch `fix/audit-decisions`), all but the rest of D8,
 which the owner keeps for later (the list is `AUTHORING-EXPORTS.md`; the table is at the end of
 this block). After that: U2 and T8 (step 8). Section 3.3 (silent degradation) is
 untouched.
