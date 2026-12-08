@@ -34,8 +34,8 @@ section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser che
 **Step 6 (consolidation) is merged too** (`0699a46`, branch `chore/consolidate`); the table is at the end of this
 block. **Step 7 (decisions) is merged** (`79e7238`, branch `fix/audit-decisions`), all but the rest of D8,
 which the owner keeps for later (the list is `AUTHORING-EXPORTS.md`; the table is at the end of
-this block). After that: U2 and T8 (step 8). Section 3.3 (silent degradation) is done on
-branch `fix/silent-degradation` (`5edd48a`, not merged); its note is under the heading.
+this block). After that: U2 and T8 (step 8). Section 3.3 (silent degradation) is merged
+(`37b9b7a`, branch `fix/silent-degradation`); its note is under the heading.
 The performance items not taken are listed after the table in section 4.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
@@ -436,7 +436,7 @@ Fix these first. Each needs a unit test with the fix.
 
 ### 3.3 Silent degradation (the rule says warn)
 
-**Done** (branch `fix/silent-degradation`, `5edd48a`, 8 December; three Opus agents by area, then
+**Done** (merged, `37b9b7a`, branch `fix/silent-degradation`, 8 December; three Opus agents by area, then
 the lead). Every finding below held. Each now warns with an existing code and keeps the fallback
 it had; the sweep of each area found more of the same kind (the changelog lists them all). Two
 things changed beyond a warning: a widget option the widget cannot use is dropped so its default
