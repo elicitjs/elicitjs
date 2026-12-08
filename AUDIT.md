@@ -442,7 +442,7 @@ it had; the sweep of each area found more of the same kind (the changelog lists 
 things changed beyond a warning: a widget option the widget cannot use is dropped so its default
 applies (a bad `domain` used to be read as given and could throw), and `ui.contextMenu` lists
 a locked row's values disabled (it wrote through `ds.set`, which now warns on a locked row).
-Two bad writes found by the sweep are fixed on branch `fix/nan-writes`: `clamp({ min, max })` given
+Two bad writes found by the sweep are fixed (merged, `d770645`, branch `fix/nan-writes`): `clamp({ min, max })` given
 `null` or a non-number wrote 0 or NaN, and `maintainSum({ total: NaN })` wrote NaN. Left:
 `plot.trendBand`'s `render` and a mark's `contains` padding fall back without a warning;
 `ds.set` refused by a constraint still says nothing (`ui.handles` hits that on every move).
