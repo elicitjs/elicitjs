@@ -5,7 +5,7 @@ import { findEdit } from '../bind.js';
 import { nearestView, PLACEMENTS } from '../place.js';
 import { driveStroke } from '../stroke.js';
 import { hoverGroup } from '../hover.js';
-import { warnUnknownUiOptions } from '../guard.js';
+import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from '../guard.js';
 
 /** Do two views name the same drawn piece? @param {any} a @param {any} b */
 const samePiece = (a, b) => !!a && !!b && a.mark === b.mark && a.index === b.index
@@ -25,6 +25,8 @@ const samePiece = (a, b) => !!a && !!b && a.mark === b.mark && a.index === b.ind
 export function actions(options = {}) {
     warnUnknownUiOptions('actions', options, UI_OPTIONS.actions);
     const { on = {}, items = [], reach = 24 } = options;
+    warnUnknownNested('ui.actions on', 'SceneQuery', on, UI_NESTED.query);
+    if (Array.isArray(items)) for (const item of items) warnUnknownNested('ui.actions item', 'Action item', item, UI_NESTED.actionItem);
     const asked = options.placement !== undefined ? options.placement : 'top-right';
     const placement = PLACEMENTS.includes(asked) ? asked : 'top-right';
     if (placement !== asked) {

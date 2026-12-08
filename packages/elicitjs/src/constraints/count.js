@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { acceptsAll } from './shared.js';
+import { acceptsAll, checkStrategy } from './shared.js';
 import { warn } from '../core/dev.js';
 
 // count: keeps the number of rows within `max`. It judges an edit that adds rows;
@@ -16,6 +16,7 @@ import { warn } from '../core/dev.js';
  */
 export function count(options = {}) {
     const { max, strategy = 'replace', table } = constraintOptions('count', options);
+    checkStrategy('count', strategy, ['replace', 'reject'], 'replace');
     if (typeof max !== 'number' || Number.isNaN(max)) {
         return acceptsAll(
             'count:max',

@@ -24,7 +24,7 @@ import { boxBounds } from '../plot/linkRouter.js';
 import { placeNetwork, tidy } from './graph/index.js';
 
 /** Padding between a container's edge and its contents, when none is stated. */
-const DEFAULT_PADDING = 10;
+export const DEFAULT_PADDING = 10;
 
 /** How far apart PLACE staggers siblings that arrive with no position, in px. */
 const PLACE_STEP = 18;

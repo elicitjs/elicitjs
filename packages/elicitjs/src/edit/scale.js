@@ -3,7 +3,7 @@
 // (scope 'scale'). They carry `target: 'domain'` and return
 // { domains, data?, tables?, resize? } for the engine's domain commit.
 
-import { makeEdit, acceptPick } from './shared.js';
+import { makeEdit, acceptPick, checkOneOf } from './shared.js';
 import { axisOf } from '../core/encoding.js';
 import { DEFAULT_MARGINS } from '../core/scene.js';
 
@@ -117,6 +117,7 @@ export function categories(options = {}) {
     // An element's edit is direct: it acts on the "+", label or "×" pressed.
     const { field, mode = 'rescale', ...rest } = acceptPick(options, 'scale.categories', ['direct'],
         'it acts on the element node you press', true);
+    checkOneOf('edit.scale.categories', 'mode', mode, ['rescale', 'grow'], 'Using "rescale".');
     const grow = mode === 'grow';
 
     /** @param {import('../types').EditContext} ctx @returns {{ table: string, field: string }[]} */

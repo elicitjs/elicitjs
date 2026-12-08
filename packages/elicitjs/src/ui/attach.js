@@ -2,7 +2,7 @@
 import { warn } from '../core/dev.js';
 import { ensureStyles, applyTokens } from './styles.js';
 import { createContext } from './context.js';
-import { warnUnknownUiOptions, guarded } from './guard.js';
+import { warnUnknownUiOptions, warnUnknownNested, guarded, UI_NESTED } from './guard.js';
 import { UI_OPTIONS } from '../vocabulary.js';
 
 /** @param {any} parts @returns {any[]} */
@@ -96,6 +96,7 @@ function fadeOf(motion) {
     if (motion == null || motion === false) return 0;
     if (motion === true) return DEFAULT_FADE;
     if (typeof motion === 'object') {
+        warnUnknownNested('ui.attach motion', 'motion', motion, UI_NESTED.motion);
         const d = motion.duration;
         if (d === undefined) return DEFAULT_FADE;
         if (typeof d === 'number' && d >= 0) return d;

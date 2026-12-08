@@ -8,6 +8,22 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `legend({ tickValues })`: a continuous legend's exact tick values, read as on an axis (Dates or timestamps on a temporal scale).
 
 **Changed**
+- An option given a value it does not take now warns `invalid-value` and keeps the fallback it had. These used to fall back without a word:
+  - `mode` on `edit.slide`, `edit.move` (and `edit.line.sweep`, `edit.geo.move`), `edit.axis.scale` and `edit.scale.categories`;
+  - `axis`, `increase` and `extent` on `edit.slide` (a relative slide on an unknown axis wrote nothing);
+  - `edit.rotate({ pivot })`, `resize` on `edit.brushRect` and `edit.geo.brush`, and `into` on `edit.line.anchor`, `edit.line.draw` and `edit.geo.draw`;
+  - `limit` on `edit.view.zoom` and `edit.view.pan`, and `factor`, `min`, `max` and `minSpan` on `edit.view.zoom`;
+  - `strategy` on `count`, `unique` and `maintainSum` (`unique` fell back to `"replace"`, not its default `"reject"`);
+  - `unique({ max })` that is not a number, `snap({ step })` at or below 0, `spacing({ min })` below 0, and `contain` limits or tests of the wrong type;
+  - `layout.grid({ columns })` that is not a whole number above 0, a negative or non-number side of `layout.hierarchy.contain({ padding })` (an unknown side warns `unknown-option`), and `layout.network.force({ length: 0 })`;
+  - `widgets.lineCone({ render })` and `guides.options({ control })`.
+- A widget option of a fixed shape warns `invalid-value` when given a value it cannot use, and the widget uses its default. This covers `domain` (`[lo, hi]` with lo below hi; on `region`, `{ x, y }`), `step`, `input`, `samples`, `seed`, `maxChoices`, `maxTokens`, `total`, the `options` / `bins` / `questions` lists and the shape of `value`. A bad value used to be read as given: a reversed or one-ended domain broke the clamp, a domain that was not an array made `interval` throw, `maxChoices: 0` allowed no answer and `samples: 0` drew no lines.
+- A widget design whose `extends` names no registered design warns `unknown-name` and takes the parts it leaves out from `ring`. It used to fall back without a word.
+- Two marks on one scale that state different `scale`s, or different channel `type`s, warn `scale-mismatch` and use the first. The second used to be ignored without a word. A scale set in `spec.scales` still wins without a warning.
+- `ds.set` on a locked row warns `write-refused`. It still writes nothing and returns `false`, as before, and used to say nothing.
+- `ui.contextMenu` lists a locked row's values without letting one be picked. They used to be offered, and picking one did nothing.
+- A key that an object inside a `ui` option does not have warns `unknown-option`: `motion`, the `on` queries, `ui.actions` items, `ui.contextMenu` entries, `ui.network`'s `menu` and `edits`, and the arguments of `ctx.button`, `ctx.menu`, `ctx.drag`, `ctx.capture` and `ctx.place`. An unknown `ctx.place` `at` warns `invalid-value` and still centres. Only the top-level keys of a part's options used to be checked.
+- `link({ curve: "orthogonal" })` warns `degraded-drawing` once when the chart is too large (about 125 nodes) for the router to take a link around a node in its way. The link used to be drawn through the node without a word.
 - `ticks` on `axis`, `grid`, `axisRadial` and `legend` (and in the spec's `axes` / `legends` config) is a tick count only; the exact values go in `tickValues`. `ticks: [array]` → `tickValues: [array]`. An array on `ticks` warns `invalid-value` and draws the default count; it used to be read as the tick values. A legend given `tickValues` formats its labels for the `ticks` count, as an axis does.
 - `widgets.ranking`: the list to put in order is `options`. `items` → `options`.
 - `widgets.allocation`: the list the total is split between is `options`. `categories` → `options`.

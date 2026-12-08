@@ -34,8 +34,8 @@ section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser che
 **Step 6 (consolidation) is merged too** (`0699a46`, branch `chore/consolidate`); the table is at the end of this
 block. **Step 7 (decisions) is merged** (`79e7238`, branch `fix/audit-decisions`), all but the rest of D8,
 which the owner keeps for later (the list is `AUTHORING-EXPORTS.md`; the table is at the end of
-this block). After that: U2 and T8 (step 8). Section 3.3 (silent degradation) is
-untouched.
+this block). After that: U2 and T8 (step 8). Section 3.3 (silent degradation) is done on
+branch `fix/silent-degradation` (`5edd48a`, not merged); its note is under the heading.
 The performance items not taken are listed after the table in section 4.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
@@ -435,6 +435,17 @@ Fix these first. Each needs a unit test with the fix.
 | B40 | An unknown name in a context `expr` returns `undefined` silently: `{ expr: "meen" }` draws nothing and says nothing. | `json/expr.js:323` | reported |
 
 ### 3.3 Silent degradation (the rule says warn)
+
+**Done** (branch `fix/silent-degradation`, `5edd48a`, 8 December; three Opus agents by area, then
+the lead). Every finding below held. Each now warns with an existing code and keeps the fallback
+it had; the sweep of each area found more of the same kind (the changelog lists them all). Two
+things changed beyond a warning: a widget option the widget cannot use is dropped so its default
+applies (a bad `domain` used to be read as given and could throw), and `ui.contextMenu` lists
+a locked row's values disabled (it wrote through `ds.set`, which now warns on a locked row).
+Left: `clamp({ min, max })` given `null` or a non-number writes 0 or NaN, and
+`maintainSum({ total: NaN })` writes NaN (bad writes, not fallbacks: each needs its own fix);
+`plot.trendBand`'s `render` and a mark's `contains` padding fall back without a warning;
+`ds.set` refused by a constraint still says nothing (`ui.handles` hits that on every move).
 
 Reported, not re-checked: an invalid `mode`, `axis` or `strategy` on `slide`, `move`, `axis.scale`,
 `count`, `unique`, `maintainSum` falls back without a warning (only `view.zoom` and `ordering`

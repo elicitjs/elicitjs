@@ -1,4 +1,5 @@
 import { clamp, degToRad } from '../core/util.js';
+import { warn } from '../core/dev.js';
 // @ts-check
 // linkRouter.js — where an orthogonal connector goes between two node boxes.
 // Boxes in, a polyline out; nothing here knows about marks, scales or rows.
@@ -27,7 +28,8 @@ const BEND_COST = 30;
 // Extra cost per px for a grid step hugging a box's padded edge.
 const HUG_COST = 0.25;
 
-// Past this many grid points the A* is skipped and the plain route stands.
+// Past this many grid points the A* is skipped and the plain route stands. A grid
+// has about four lines per node each way, so this is about 125 spread-out nodes.
 const MAX_GRID_POINTS = 250000;
 
 // Order matters: `DIRS` and the search's heading state use the same indices.
@@ -656,7 +658,14 @@ function searchGrid(grid, A, B, a, b, stub) {
     const ys = withLines(grid.ys, [start.y, goal.y, a.y + nA.y * stub, b.y + nB.y * stub]);
     const nx = xs.length;
     const ny = ys.length;
-    if (nx * ny > MAX_GRID_POINTS) return null;
+    if (nx * ny > MAX_GRID_POINTS) {
+        // Reached only for a route that crosses a node, so a chart under the limit pays nothing.
+        warn('degraded-drawing', 'link:orthogonal:grid',
+            `link() with curve: "orthogonal": ${grid.boxes.length} nodes make a routing grid of ${nx * ny} points, `
+            + `over the limit of ${MAX_GRID_POINTS} (about 125 nodes), so a link that crosses a node is not rerouted `
+            + 'around it and runs through the nodes in its way. Draw fewer nodes, or use a chord curve ("line", "bezier", …).');
+        return null;
+    }
 
     const pad = grid.margin - 0.5;
     const boxes = grid.boxes;

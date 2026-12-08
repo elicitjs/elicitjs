@@ -4,7 +4,7 @@
 //   edit.axis.scale()       drag an end-handle to rescale the range
 // Zoom and pan are the view's (edit/view.js).
 
-import { makeEdit, numOf, acceptPick } from './shared.js';
+import { makeEdit, numOf, acceptPick, checkOneOf } from './shared.js';
 import { DEFAULT_MARGINS } from '../core/scene.js';
 import { rescaled } from '../core/scales.js';
 import { domainDirection } from '../core/encoding.js';
@@ -53,6 +53,7 @@ export function scale(options = {}) {
     // Direct-pick, claimed by the axisDrag driver by type, so the plane stays down.
     const { field, mode = 'rescale', ...rest } = acceptPick(options, 'axis.scale', ['direct'],
         'the axis-drag driver serves it from the axis\'s own handles', true);
+    checkOneOf('edit.axis.scale', 'mode', mode, ['rescale', 'grow'], 'Using "rescale".');
     const MIN_PX = 6; // guard: never divide by a near-zero anchor→pointer distance
     return makeEdit({
         type: 'axis.scale',

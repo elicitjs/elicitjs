@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { eachSeriesRun, lockedFrom, sweepOut, rewrap, oneField } from './shared.js';
+import { eachSeriesRun, lockedFrom, sweepOut, rewrap, oneField, warnInvalid } from './shared.js';
 import { clamp } from '../core/util.js';
 
 // spacing: adjacent values of a field stay at least `min` apart (in data units).
@@ -18,6 +18,8 @@ import { clamp } from '../core/util.js';
  */
 export function spacing(options = {}) {
     const { field: named, min = 1, series = null, table } = constraintOptions('spacing', options);
+    // 0 is a gap of nothing, so the rule has nothing to do; below that is a mistake.
+    if (!(min >= 0)) warnInvalid('spacing', 'min', min, 'a number of 0 or more', 'The rule changes nothing.');
     const field = oneField('spacing', named);
 
     return defineConstraint(

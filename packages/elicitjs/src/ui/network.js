@@ -6,7 +6,7 @@ import { driveStroke } from './stroke.js';
 import { hoverGroup } from './hover.js';
 import { contextMenu } from './parts/contextMenu.js';
 import { handles } from './parts/handles.js';
-import { warnUnknownUiOptions } from './guard.js';
+import { warnUnknownUiOptions, warnUnknownNested, UI_NESTED } from './guard.js';
 import { turnOffset } from './place.js';
 
 // How far from a port a link's end may sit and still be docked there, in pixels:
@@ -230,6 +230,8 @@ function rolesOf(chart) {
 export function network(options = {}) {
     warnUnknownUiOptions('network', options, UI_OPTIONS.network);
     const { ports = true, links = true, menu = true, resize = true, edits: names = {} } = options;
+    warnUnknownNested('ui.network menu', 'menu', menu, UI_NESTED.networkMenu);
+    warnUnknownNested('ui.network edits', 'edits', names, UI_NESTED.networkEdits);
     return {
         type: 'network',
         mount(ctx) {

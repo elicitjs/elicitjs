@@ -18,6 +18,38 @@ export function acceptsAll(key, message, at, meta) {
 }
 
 /**
+ * Warn `invalid-value` for an option given a value it does not take. The rule
+ * keeps whatever it did with the value; `then` says what that is.
+ * @param {string} type the factory name
+ * @param {string} key the option
+ * @param {any} value what was given
+ * @param {string} takes what the option takes: `"cap" or "normalize"`, `a number above 0`
+ * @param {string} then what is done instead: `Using "cap".`
+ * @returns {void}
+ */
+export function warnInvalid(type, key, value, takes, then) {
+    warn(
+        'invalid-value', `${type}:${key}:${String(value)}`,
+        `${type}({ ${key} }) is ${takes}, got ${shown(value)}. ${then}`, { at: key }
+    );
+}
+
+/**
+ * Warn when `strategy` is not one of `allowed`; undefined is, since the default applies.
+ * @param {string} type @param {any} strategy @param {string[]} allowed
+ * @param {string} used the strategy the rule then follows
+ * @returns {void}
+ */
+export function checkStrategy(type, strategy, allowed, used) {
+    if (strategy === undefined || allowed.includes(strategy)) return;
+    const list = allowed.map((s) => `"${s}"`);
+    warnInvalid(type, 'strategy', strategy, `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}`, `Using "${used}".`);
+}
+
+/** A value as the message shows it. @param {any} v @returns {string} */
+const shown = (v) => (typeof v === 'function' ? 'a function' : JSON.stringify(v) ?? String(v));
+
+/**
  * Repair every changed cell (`changedCells`) with `fix(n, field)`, where `n` is
  * the cell as a number (a Date by its time). An unset cell, or one that is not a
  * finite number, is left alone; a Date stays a Date. The rows are copied only when

@@ -8,7 +8,7 @@
 //   moveSeries   — drag a whole line or closed region (drag)
 
 import { warn } from '../core/dev.js';
-import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, withKey, rowPixel, andWhen, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
+import { makeEdit, schemaDefaults, nextSeriesKey, lastFreeSeries, seriesKeyOf, numOf, invertChannel, mintDatum, withKey, rowPixel, andWhen, acceptPick, acceptGesture, PICKS, STEP_GESTURES, checkOneOf } from './shared.js';
 import { nearestSeries, nearestMark, nearestMarkOnAxis, resolveThreshold } from './pick.js';
 import { SERIES_GRAB } from './drivers/moveSeries.js';
 import { resolveSamples } from '../core/samples.js';
@@ -30,6 +30,8 @@ const STEP = 'one gesture is one step, and a drag would run it on every tick';
 export function anchor(options = {}) {
     const { into = 'nearest', series: seriesField, ...rest } =
         acceptGesture(acceptPick(options, 'line.anchor', PICKS.place, PLACES), 'line.anchor', STEP_GESTURES, STEP);
+    // Only "nearest" attaches to a line.
+    checkOneOf('edit.line.anchor', 'into', into, ['nearest', 'new'], 'Using "new".');
     const threshold = resolveThreshold(options.threshold);
     return makeEdit({
         type: 'line.anchor',
@@ -140,6 +142,8 @@ export function draw(options = {}) {
         along = 'x', value = 'y', samples, minDist = 8,
         into = 'nearest', series: seriesField, ...rest
     } = acceptPick(options, /** @type {any} */ (options).type || 'line.draw', ['draw'], 'the draw driver holds the stroke it reads', true);
+    // The draw driver always draws only on "new".
+    checkOneOf(`edit.${/** @type {any} */ (options).type || 'line.draw'}`, 'into', into, ['nearest', 'new'], 'Using "nearest".');
     // Seed values for the other columns of each row a stroke adds.
     const defaults = /** @type {any} */ (options).defaults || {};
     return makeEdit({

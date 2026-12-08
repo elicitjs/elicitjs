@@ -371,7 +371,13 @@ export function designOf(name) {
         const d = /** @type {any} */ (registry.get(at));
         chain.unshift(d);
         if (at === 'ring') break;
-        at = d.extends || 'ring';
+        const from = d.extends || 'ring';
+        if (!registry.has(from)) {
+            warn('unknown-name', `design:extends:${at}:${String(from)}`,
+                `registerDesign("${at}", { extends: ${JSON.stringify(from)} }): no design is named ${JSON.stringify(from)} `
+                + `(${[...registry.keys()].join(', ')}), so the parts "${at}" leaves out come from "ring".`);
+        }
+        at = from;
     }
     if (chain[0] !== ring) chain.unshift(ring);
     const { extends: _from, theme: _theme, ...parts } = Object.assign({}, ...chain);

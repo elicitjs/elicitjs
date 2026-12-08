@@ -106,7 +106,7 @@ A chart with no edits is a view. It redraws on every commit like any other chart
 
 <Section id="set" title="Write from outside a chart">
 
-`ds.set(field, value, { index, table })` writes one cell from your own code: a slider, an input or a script. `index` counts the rows `getData()` reports, from 0, and defaults to 0. `table` defaults to the primary table. The value is stored as the field's type, so a slider's `"40"` becomes the number `40`.
+`ds.set(field, value, { index, table })` writes one cell from your own code: a slider, an input or a script. `index` counts the rows `getData()` reports, from 0, and defaults to 0. `table` defaults to the primary table. The value is stored as the field's type, so a slider's `"40"` becomes the number `40`. A write to a locked row is refused: `set` returns `false` and logs a warning.
 
 A value outside the field's declared domain follows one rule, for `ds.set` and for the `set()` and `editText()` edits. A closed categorical or ordinal domain refuses it and logs a warning. A numeric or temporal domain clamps it to its ends, as a drag does. A zoom leaves those ends where they were declared; a domain set wider than the declared one moves them out. An end written as `null` has no limit, so `[0, null]` clamps only below 0. An `open` domain takes it, and the value gets its own place on the scale while a row holds it.
 

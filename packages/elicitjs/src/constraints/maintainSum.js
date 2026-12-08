@@ -1,6 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { acceptsAll, oneField, proposedRows } from './shared.js';
+import { acceptsAll, oneField, proposedRows, checkStrategy } from './shared.js';
 import { clamp } from '../core/util.js';
 
 // maintainSum: holds the sum of `field` to `total`.
@@ -89,6 +89,7 @@ function wholeTable(ctx, holds, atRow) {
 export function maintainSum(options = {}) {
     const { total, field: named, strategy = 'cap', table } = constraintOptions('maintainSum', options);
     const field = oneField('maintainSum', named);
+    checkStrategy('maintainSum', strategy, ['cap', 'normalize', 'redistribute'], 'cap');
     if (typeof total !== 'number') {
         return acceptsAll(
             'maintainSum:target',

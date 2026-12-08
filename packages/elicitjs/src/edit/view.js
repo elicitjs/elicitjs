@@ -6,7 +6,7 @@
 // `channels` names the axes they move (default both). Both declare
 // `viewport: true`, which turns on clipping.
 
-import { makeEdit, numOf, acceptPick } from './shared.js';
+import { makeEdit, numOf, acceptPick, warnInvalid } from './shared.js';
 import { targetFields, domainsFor, orientedDomain } from './axis.js';
 import { warn } from '../core/dev.js';
 
@@ -29,6 +29,26 @@ function viewChannels(channels, type) {
         );
     }
     return ok.length ? ok : VIEW_CHANNELS;
+}
+
+/**
+ * Warn on a `limit` the view edits do not take. Anything but 'declared' or an
+ * array is read as no limit, as `false` is; null means that too.
+ * @param {any} limit @param {string} type
+ */
+function checkLimit(limit, type) {
+    if (limit === undefined || limit === 'declared' || limit === false || limit === null || Array.isArray(limit)) return;
+    warnInvalid(`edit.${type}`, 'limit', limit, '"declared", [lo, hi] or false', 'Using false: no limit.');
+}
+
+/**
+ * Warn on a zoom bound (`min`, `max`, `minSpan`) that is not a number above 0:
+ * the zoom ignores it. Null says to ignore it.
+ * @param {string} key @param {any} value
+ */
+function checkBound(key, value) {
+    if (value == null || (typeof value === 'number' && value > 0)) return;
+    warnInvalid('edit.view.zoom', key, value, 'a positive number', 'Ignoring it.');
 }
 
 /**
@@ -166,6 +186,12 @@ export function zoom(options = {}) {
     if (mode !== 'domain' && mode !== 'magnify') {
         warn('invalid-value', `view:zoom:mode:${mode}`, `edit.view.zoom({ mode }) is "domain" or "magnify", got ${JSON.stringify(mode)}. Using "domain".`, { at: 'mode' });
     }
+    checkLimit(limit, 'view.zoom');
+    // A factor at or below 0 gives no zoom step the wheel can use.
+    if (!(Number(factor) > 0)) warnInvalid('edit.view.zoom', 'factor', factor, 'a positive number', 'The wheel cannot zoom by it.');
+    checkBound('min', min);
+    checkBound('max', max);
+    checkBound('minSpan', minSpan);
     return makeEdit({
         type: 'view.zoom',
         gesture: 'wheel',
@@ -242,6 +268,7 @@ export function zoom(options = {}) {
 export function pan(options = {}) {
     const { channels, limit = 'declared', ...rest } = acceptPick(options, 'view.pan', ['pan'],
         'the pan driver moves the whole view, so it picks no target', true);
+    checkLimit(limit, 'view.pan');
     return makeEdit({
         type: 'view.pan',
         gesture: 'drag',
