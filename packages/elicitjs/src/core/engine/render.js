@@ -31,6 +31,7 @@ import { drawsRows, requestFrame, cancelFrame } from '../util.js';
 import { pointerPass, guidePass } from './render/guides.js';
 import { statePass } from './render/state.js';
 import { ghostPass } from './render/ghost.js';
+import { liveTables } from './render/live.js';
 
 /**
  * A count beside each link that stands for several (a fold merged them): "×3" at
@@ -140,6 +141,9 @@ function mergedBadges(nodes, counts, theme) {
  *   chart: import('./state.js').ChartState,
  *   scene: SceneGraph,
  *   fade: ReturnType<typeof createFade> | null,
+ *   layoutTracks: Map<string, any>,
+ *   layoutSigs: Map<string, string>,
+ *   strokeMemos: Map<string, { key: any[], rows: any[] }>,
  * }} PassContext
  */
 
@@ -152,7 +156,7 @@ function mergedBadges(nodes, counts, theme) {
  */
 export function createRender(chart, deps) {
     const {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHostsOf, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, fold, selectionList, selectionPrimary, hoverWide, handleKey, clipNow, motionDuration, rendered,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, inFlight, activeEdits, fold, selectionList, selectionPrimary, hoverWide, handleKey, clipNow, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
@@ -319,44 +323,14 @@ export function createRender(chart, deps) {
     if (motion && hasLayout) {
         for (const t of layoutTables) layoutTracks.set(t, motion.track(`layout:${t}`));
     }
-    /** A container that is changing size takes this much longer, so its contents are seen to move first. */
-    const CONTAINER_LAG = 1.4;
-    /** @type {Map<string, string>} */
+    /** @type {Map<string, string>} The last layout signature per table (render/live.js). */
     const layoutSigs = new Map();
-    /** Changes when a scale or the plot size does: pixels before and after are not comparable.
-     *  @param {string} table */
-    const layoutSignature = (table) => layoutIO(chart.scales, boxHostsOf(table))
-        .map((io) => `${io.field}:${io.invert(0)}:${io.invert(100)}`).join('|')
-        + `|${chart.innerWidth}|${chart.innerHeight}`;
     // A third: how far each row is into each effect state (engine/fade.js).
     const fade = motion ? createFade(motion) : null;
     // The other client: a mark with `motion: true` eases its built nodes (engine/carry.js).
     const nodeMotion = createNodeMotion(chart, {
         motion, features, featureById, ui, featureNodes, activeEdits, handleKey, schemaSpec,
     });
-    /**
-     * The rows of `table` to draw this frame, on their way to `rows`.
-     * @param {string} table
-     * @param {any[]} rows @param {Set<number>} flying rows the pointer carries
-     * @param {(i: number) => boolean} isContainer
-     * @param {boolean} snapAll data arrived from outside: draw at once
-     */
-    const easedLayout = (table, rows, flying, isContainer, snapAll) => {
-        const track = layoutTracks.get(table);
-        const hosts = boxHostsOf(table);
-        const columns = layoutIO(chart.scales, hosts);
-        const sig = `${layoutSignature(table)}|${rows.length}`;
-        const snap = sig !== (layoutSigs.get(table) || '') || snapAll;
-        layoutSigs.set(table, sig);
-        const sizes = columns.filter((c) => c.extent).map((c) => c.field);
-        const keyCol = schemaSpec.tables[table] && schemaSpec.tables[table].key;
-        return easeRows(track, rows, columns, {
-            keyOf: (row, i) => (keyCol && row[keyCol] != null ? row[keyCol] : `#${i}`),
-            snap,
-            fixed: (i) => flying.has(i),
-            slow: (i, was, goal) => (isContainer(i) && sizes.some((f) => Math.abs(was[f] - goal[f]) > 0.25) ? CONTAINER_LAG : 1),
-        });
-    };
     /** The pending animation frame, or 0. */
     let frame = 0;
     const stopMotion = () => {
@@ -367,73 +341,9 @@ export function createRender(chart, deps) {
     /** The stroke's settled rows per table, kept between frames while nothing they read changed. */
     /** @type {Map<string, { key: any[], rows: any[] }>} */
     const strokeMemos = new Map();
-    /** @param {string} table */
-    const strokeRows = (table) => {
-        const isHierarchy = table === hierarchyNodes;
-        const held = isHierarchy ? heldStill() : null;
-        const settle = () => settledNodes(chart.tables, null, null, {
-            since: chart.strokeNodes, preview: true, keepSize: held,
-            yields: chart.strokeRow != null ? new Set([chart.strokeRow]) : null,
-        }, table);
-        if (!layoutTracks.has(table)) return settle();
-        const found = isHierarchy ? nestingOf(schemaSpec) : null;
-        const nesting = found ? found.table : null;
-        const key = [chart.tables[table], nesting ? chart.tables[nesting] : null,
-            chart.strokeNodes, chart.strokeRow, held ? [...held].join() : '', layoutSignature(table)];
-        const memo = strokeMemos.get(table);
-        if (!memo || key.some((k, i) => k !== memo.key[i])) {
-            const next = { key, rows: settle() };
-            strokeMemos.set(table, next);
-            return next.rows;
-        }
-        return memo.rows;
-    };
 
     /** @type {PassContext} */
-    const ctx = { ...deps, chart, scene, fade };
-
-    // The tables as drawn. While a row of a layout table is dragged, its rows are
-    // drawn as a release would leave them: a nest proposal's layout (`live`) when a
-    // hierarchy node would change container, else the committed rows settled around
-    // the stroke. So the drag shows containers growing/shrinking and siblings making
-    // room. Rows in flight stay committed, so the dragged mark follows the pointer.
-    /** @param {boolean} snapAll */
-    const liveTables = (snapAll) => {
-        if (!hasLayout) return chart.tables;
-        /** @type {Record<string, any[]> | null} */
-        let overrides = null;
-        const grabbed = ui.grab ? featureById.get(ui.grab.featureId) : null;
-        for (const table of layoutTables) {
-            const committed = chart.tables[table] || [];
-            const isHierarchy = table === hierarchyNodes;
-            const live = isHierarchy ? Object.values(ui.preview || {}).find((p) => p && p.live && p.table === table) : null;
-            /** @type {any[] | null} */
-            let rows = live && live.rows.length === committed.length ? live.rows : null;
-            if (!rows && chart.stroking && chart.strokeTable === table && chart.strokeNodes) {
-                rows = strokeRows(table);
-            }
-            const hasTrack = layoutTracks.has(table);
-            const folds = isHierarchy && fold.on;
-            if (!hasTrack && !folds && (!rows || rows === committed)) continue;
-            const tree = isHierarchy ? treeOf(schemaSpec, chart.tables) : null;
-            const roots = isHierarchy ? [...(inFlight() || [])] : [];
-            if (grabbed && grabbed.table === table && ui.grab.index != null) roots.push(ui.grab.index);
-            const flying = new Set(tree ? roots.flatMap((i) => [i, ...tree.descendantsOf(i)]) : roots);
-            // Any other row the stroke itself is writing follows the pointer too.
-            const before = chart.stroking && chart.strokeTable === table ? chart.strokeNodes : null;
-            if (before && before.length === committed.length) {
-                committed.forEach((row, i) => { if (row !== before[i]) flying.add(i); });
-            }
-            let drawn = rows && rows !== committed
-                ? rows.map((row, i) => (flying.has(i) ? committed[i] : row))
-                : committed;
-            // A folded node is drawn at its folded size, eased like any size change.
-            if (folds) drawn = fold.drawRows(drawn, chart.tables);
-            if (hasTrack) drawn = easedLayout(table, drawn, flying, (i) => (tree ? tree.hasChildren(i) : false), snapAll);
-            if (drawn !== committed) (overrides || (overrides = {}))[table] = drawn;
-        }
-        return overrides ? { ...chart.tables, ...overrides } : chart.tables;
-    };
+    const ctx = { ...deps, chart, scene, fade, layoutTracks, layoutSigs, strokeMemos };
 
     // BUILD: build every feature from its committed rows, tag its nodes for dispatch, and
     // add them to the scene in paint order with the panel and titles.
@@ -448,7 +358,7 @@ export function createRender(chart, deps) {
         const snapAll = chart.snapNext;
         chart.snapNext = false;
         if (fade) fade.begin(snapAll);
-        const live = liveTables(snapAll);
+        const live = liveTables(ctx, snapAll);
         // What a fold hides, and the links it merges (engine/fold.js).
         const folding = fold.on ? fold.view(live) : null;
         chart.folding = folding;
