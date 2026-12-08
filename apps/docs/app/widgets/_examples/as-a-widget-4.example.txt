@@ -1,6 +1,6 @@
 const chart = Elicit(widgets.lineCone({
   question: "What is the relationship?",
-  x: "Exercise amount", y: "Body weight",
+  xTitle: "Exercise amount", yTitle: "Body weight",
 }));
 mount(chart.dom());
 const out = document.createElement("div");

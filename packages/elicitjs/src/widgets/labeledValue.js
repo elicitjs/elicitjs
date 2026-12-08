@@ -11,7 +11,7 @@ import { defineWidget } from './shared.js';
 /** @type {(opts?: import('../types').LabeledValueOptions) => import('../types').ElicitSpec} */
 export const labeledValue = defineWidget('labeledValue', /** @returns {import('../types').ElicitSpec} */ (opts, look) => {
     const {
-        question = 'Set the value',
+        question = '',
         input = 'number',
         value,
         domain = [0, 100],

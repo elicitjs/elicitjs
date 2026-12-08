@@ -10,7 +10,8 @@ import { clamp } from '../core/util.js';
 // `field` defaults to the column the dispatching edit writes. A null cell is
 // unset, not zero: it is left out of the sum and never written. A locked row
 // keeps its value (the lock runs last), so its share comes off the budget and
-// only the free rows are scaled.
+// only the free rows are scaled. Context rows (`spec.context`) are reference data,
+// not answers: they are left out of the sum and never written.
 // A proposal with no active row (a draw, a series move) that changes one row's
 // share is treated as an edit of that row. When several changed and the sum is
 // off, 'cap' and 'redistribute' refuse it: nothing says which row to hold.
@@ -42,13 +43,24 @@ function sumOf(data, field, take) {
 }
 
 /**
+ * Is a row a context row? Those are left out of the sum.
+ * @param {import('../types').ConstraintContext} ctx
+ * @returns {(row: any) => boolean}
+ */
+function contextOf(ctx) {
+    const { isContext } = ctx;
+    return (row) => !!isContext && isContext(row);
+}
+
+/**
  * The rows whose share a proposal changed (a new row with a share counts).
  * @param {any[]} data @param {any[] | undefined} oldData @param {string} field
+ * @param {(row: any) => boolean} inContext
  * @returns {number[]}
  */
-function changedShares(data, oldData, field) {
+function changedShares(data, oldData, field, inContext) {
     return proposedRows(data, oldData)
-        .filter(({ row, before }) => share(row, field) !== (before ? share(before, field) : null))
+        .filter(({ row, before }) => !inContext(row) && share(row, field) !== (before ? share(before, field) : null))
         .map(({ i }) => i);
 }
 
@@ -57,16 +69,17 @@ function changedShares(data, oldData, field) {
  * row; several are accepted only when the sum already holds (`holds`).
  * @param {import('../types').ConstraintContext} ctx
  * @param {(sum: number) => boolean} holds
- * @param {(data: any[], i: number, value: any, field: string, locked: any) => any[] | undefined} atRow
+ * @param {(data: any[], i: number, value: any, field: string, locked: any, inContext: (row: any) => boolean) => any[] | undefined} atRow
  * @returns {any[] | false | undefined}
  */
 function wholeTable(ctx, holds, atRow) {
     const { data, oldData, field, locked } = ctx;
     if (field == null) return undefined;
-    const changed = changedShares(data, oldData, field);
+    const inContext = contextOf(ctx);
+    const changed = changedShares(data, oldData, field, inContext);
     if (!changed.length) return undefined;
-    if (changed.length === 1) return atRow(data, changed[0], data[changed[0]][field], field, locked);
-    return holds(sumOf(data, field)) ? undefined : false;
+    if (changed.length === 1) return atRow(data, changed[0], data[changed[0]][field], field, locked, inContext);
+    return holds(sumOf(data, field, (d) => !inContext(d))) ? undefined : false;
 }
 
 /**
@@ -87,18 +100,21 @@ export function maintainSum(options = {}) {
 
     if (strategy === 'normalize') {
         return defineConstraint(
-            ({ data, field, locked }) => {
+            (ctx) => {
+                const { data, field, locked } = ctx;
                 if (field == null) return undefined;
+                const inContext = contextOf(ctx);
                 const fixed = (/** @type {any} */ d, /** @type {number} */ i) => !!locked && locked(d, i);
                 // Locked rows keep their share; the free rows are scaled to the rest.
-                const held = sumOf(data, field, fixed);
-                const free = sumOf(data, field, (d, i) => !fixed(d, i));
+                // Context rows are in neither.
+                const held = sumOf(data, field, (d, i) => !inContext(d) && fixed(d, i));
+                const free = sumOf(data, field, (d, i) => !inContext(d) && !fixed(d, i));
                 if (free === 0) return undefined;
                 const scale = (total - held) / free;
                 if (scale === 1) return undefined;
                 return data.map((d, i) => {
                     const n = share(d, field);
-                    return n == null || fixed(d, i) ? d : { ...d, [field]: n * scale };
+                    return n == null || inContext(d) || fixed(d, i) ? d : { ...d, [field]: n * scale };
                 });
             },
             { type: 'maintainSum', options: { total, strategy }, field, table }
@@ -106,14 +122,18 @@ export function maintainSum(options = {}) {
     }
 
     if (strategy === 'redistribute') {
-        /** @param {any[]} data @param {number} activeIndex @param {any} value @param {string} field @param {any} locked */
-        const atRow = (data, activeIndex, value, field, locked) => {
+        /**
+         * @param {any[]} data @param {number} activeIndex @param {any} value @param {string} field @param {any} locked
+         * @param {(row: any) => boolean} inContext
+         */
+        const atRow = (data, activeIndex, value, field, locked, inContext) => {
             if (value == null) return undefined;
-            const fixed = (/** @type {any} */ d, /** @type {number} */ i) => !!locked && locked(d, i);
+            // Context rows are out of the sum: they neither hold a share nor give way.
+            const fixed = (/** @type {any} */ d, /** @type {number} */ i) => inContext(d) || (!!locked && locked(d, i));
             // The lock will put a locked row back, so nothing gives way for it.
             if (fixed(data[activeIndex], activeIndex)) return undefined;
             // What the free rows share: the total less the locked rows' part.
-            const budget = total - sumOf(data, field, (d, i) => i !== activeIndex && fixed(d, i));
+            const budget = total - sumOf(data, field, (d, i) => i !== activeIndex && !inContext(d) && fixed(d, i));
             // The budget window is [min(0, budget), max(0, budget)], so a
             // negative total works too.
             const lo = Math.min(0, budget), hi = Math.max(0, budget);
@@ -138,18 +158,23 @@ export function maintainSum(options = {}) {
                 if (field == null) return undefined;
                 const exact = (/** @type {number} */ sum) => Math.abs(sum - total) <= 1e-9 * Math.max(1, Math.abs(total));
                 if (activeIndex == null) return wholeTable(ctx, exact, atRow);
-                return atRow(data, activeIndex, value, field, locked);
+                return atRow(data, activeIndex, value, field, locked, contextOf(ctx));
             },
             { type: 'maintainSum', options: { total, strategy }, field, table }
         );
     }
 
     // strategy === 'cap' (default)
-    /** @param {any[]} data @param {number} activeIndex @param {any} value @param {string} field @returns {number | undefined} */
-    const capped = (data, activeIndex, value, field) => {
-        if (value == null) return undefined;
-        // Sum of every row except the touched one.
-        const sumOthers = sumOf(data, field, (_d, i) => i !== activeIndex);
+    /**
+     * @param {any[]} data @param {number} activeIndex @param {any} value @param {string} field
+     * @param {(row: any) => boolean} inContext
+     * @returns {number | undefined}
+     */
+    const capped = (data, activeIndex, value, field, inContext) => {
+        // A context row is locked: the lock puts it back.
+        if (value == null || inContext(data[activeIndex])) return undefined;
+        // Sum of every answer row except the touched one.
+        const sumOthers = sumOf(data, field, (d, i) => i !== activeIndex && !inContext(d));
         // Headroom runs toward the total's sign.
         if (total < 0) return Math.max(value, Math.min(0, total - sumOthers));
         return Math.min(value, Math.max(0, total - sumOthers));
@@ -160,13 +185,13 @@ export function maintainSum(options = {}) {
             if (field == null) return undefined;
             if (activeIndex == null) {
                 const within = (/** @type {number} */ sum) => (total < 0 ? sum >= total : sum <= total);
-                return wholeTable(ctx, within, (rows, i, v, f) => {
-                    const n = capped(rows, i, v, f);
+                return wholeTable(ctx, within, (rows, i, v, f, _locked, inContext) => {
+                    const n = capped(rows, i, v, f, inContext);
                     return n === undefined || n === v ? undefined
                         : rows.map((d, j) => (j === i ? { ...d, [f]: n } : d));
                 });
             }
-            return capped(data, activeIndex, value, field);
+            return capped(data, activeIndex, value, field, contextOf(ctx));
         },
         { type: 'maintainSum', options: { total, strategy: 'cap' }, field, table }
     );

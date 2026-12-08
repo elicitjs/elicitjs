@@ -45,13 +45,17 @@ describe('an open end of a quantitative domain', () => {
     });
 
     it('is taken by setDomain, and restored by setDomain(null)', () => {
-        const ds = q([0, null]);
-        expect(ds.setDomain('n', [0, 10])).toBe(true);
-        expect(written(ds, 50)).toBe(10);
-        expect(ds.setDomain('n', null)).toBe(true);
+        const ds = q([0, 10]);
+        expect(ds.setDomain('n', [0, null])).toBe(true);
+        expect(ds.getSchema().n.domain).toEqual([0, Infinity]);
+        // A domain grown past the declared one widens the limit on values.
         expect(written(ds, 50)).toBe(50);
+        expect(ds.setDomain('n', null)).toBe(true);
+        expect(ds.getSchema().n.domain).toEqual([0, 10]);
+        expect(written(ds, 50)).toBe(10);
         expect(ds.setDomain('n', [null, 3])).toBe(true);
-        expect(written(ds, 50)).toBe(3);
+        expect(ds.getSchema().n.domain).toEqual([-Infinity, 3]);
+        expect(written(ds, -50)).toBe(-50);
         expect(seen.filter((w) => w.code === 'bad-call')).toEqual([]);
     });
 });

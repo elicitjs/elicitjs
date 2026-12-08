@@ -8,19 +8,23 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 // The edit-owned form, `move({ pick: 'nearest', guide: { catchment: true } })`,
 // needs no feature id. The snapped mark's highlight is the `hovered` effect.
 import { DEFAULT_CATCHMENT } from '../core/effects.js';
-import { warnUnknownGuideOptions } from './shared.js';
+import { warnUnknownGuideOptions, resolveGuideOptions } from './shared.js';
 import { warn } from '../core/dev.js';
 import { catchmentRing } from '../edit/guide.js';
 
+// `mark` is read when the guide is made: it says which mark's catchment it is.
+const KEEP = ['mark'];
+
 /**
  * Paint options use the `guides.*` names (`stroke` / `strokeDash` / `strokeWidth`),
- * mapped onto the theme's catchment part.
- * @param {{ mark?: string, stroke?: string, strokeDash?: string, strokeWidth?: number, opacity?: number }} [options]
+ * mapped onto the theme's catchment part. They may be functions of the chart
+ * context, read each frame.
+ * @param {import('../types').ProximityGuideOptions} [options]
  * @returns {import('../types').Guide}
  */
 export function proximity(options = {}) {
     warnUnknownGuideOptions('proximity', options, GUIDE_OPTIONS.proximity);
-    const { mark, stroke, strokeDash: strokeDasharray, strokeWidth, opacity } = options;
+    const { mark } = options;
     if (mark == null) {
         warn(
             'missing-option', 'proximity:mark',
@@ -35,6 +39,8 @@ export function proximity(options = {}) {
         type: 'proximity',
         build: (_rows, _scales, _w, _h, ctx) => {
             const info = mark != null && ctx.ui && ctx.ui.session ? ctx.ui.session[mark] : null;
+            if (!info) return [];
+            const { stroke, strokeDash: strokeDasharray, strokeWidth, opacity } = resolveGuideOptions(options, ctx, KEEP);
             // The theme's catchment, as an edit's own ring takes it (edit/guide.js):
             // the constraint colour, then the `guide.catchment` part.
             const theme = ctx.theme || {};

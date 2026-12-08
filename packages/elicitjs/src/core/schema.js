@@ -14,7 +14,7 @@
 // See .claude/rules/data-and-schema.md.
 
 import { warn } from './dev.js';
-import { inferMeasureType, inferDomainFromValues, isDiscreteMeasure } from './encoding.js';
+import { inferMeasureType, inferDomainFromValues, isDiscreteMeasure, domainDirection } from './encoding.js';
 import { nestingOf, treeProblems } from './hierarchy.js';
 
 // Rows scanned when validating. A violation is a property of the dataset, so a
@@ -1002,6 +1002,64 @@ export function coerceTables(spec, tables) {
             }
         }
     }
+}
+
+/**
+ * The limit on a quantitative or temporal field's values: the hull of its domain
+ * as declared and its domain now. A zoom narrows the domain now and leaves the
+ * limit; a domain grown past the declared one grows it. Undefined (no limit) when
+ * the field was declared with no domain. Any other field, or one with no declared
+ * entry: its domain now. An open end (an infinity) stays open; the result runs
+ * the way the domain now runs.
+ * @param {import('../types').FieldSchema | undefined} field the field now
+ * @param {import('../types').FieldSchema | undefined} declared the field as declared
+ * @returns {any[] | undefined}
+ */
+export function valueDomain(field, declared) {
+    const now = field && field.domain;
+    if (!field || (field.type !== 'quantitative' && field.type !== 'temporal') || !declared) return now;
+    const was = declared.domain;
+    if (!Array.isArray(was) || was.length < 2) return undefined;
+    if (!Array.isArray(now) || now.length < 2 || now === was) return now || was;
+    return hullOf([was, now], field.type === 'temporal', now);
+}
+
+/**
+ * The smallest interval holding every domain, running the way `like` runs. An
+ * infinite end stays a number; a finite end of a temporal hull is a Date.
+ * Returns `like` itself when it already is the hull.
+ * @param {any[][]} domains
+ * @param {boolean} temporal
+ * @param {any[]} like
+ * @returns {any[]}
+ */
+export function hullOf(domains, temporal, like) {
+    const num = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : Number(v));
+    const all = domains.flatMap((d) => d.map(num)).filter((n) => !Number.isNaN(n));
+    const lo = Math.min(...all);
+    const hi = Math.max(...all);
+    const ends = like.map(num);
+    if (Math.min(...ends) === lo && Math.max(...ends) === hi) return like;
+    const out = domainDirection(like) === -1 ? [hi, lo] : [lo, hi];
+    return temporal ? out.map((n) => (Number.isFinite(n) ? new Date(n) : n)) : out;
+}
+
+/**
+ * The field with its domain replaced by the limit on its values (`valueDomain`),
+ * for a write's domain check (`fitToDomain`).
+ * @param {import('../types').FieldSchema | undefined} field the field now
+ * @param {import('../types').FieldSchema | undefined} declared the field as declared
+ * @returns {import('../types').FieldSchema | undefined}
+ */
+export function valueField(field, declared) {
+    if (!field) return field;
+    const limit = valueDomain(field, declared);
+    if (limit === field.domain) return field;
+    if (limit === undefined) {
+        const { domain: _drawn, ...rest } = field;
+        return rest;
+    }
+    return { ...field, domain: limit };
 }
 
 /**

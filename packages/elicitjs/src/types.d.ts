@@ -311,6 +311,10 @@ export interface CustomScaleProperties {
   // The domain holds Dates, so encode() coerces values before positioning.
   temporal: boolean;
   domainConfig?: any[];
+  // What bounds a value written through this scale, once a domain edit (a zoom)
+  // has moved the domain off the declared one: the hull of the declared and
+  // current domains. Absent, the domain bounds a value.
+  limit?: any[];
   invertible: boolean;
   // A colour RAMP: a continuous domain interpolated to a paint (sequential /
   // diverging). Not invertible — a colour can't be driven backwards — but its domain
@@ -994,7 +998,10 @@ export interface LegendOptions {
   /** Continuous ramp geometry. */
   rampLength?: number;
   rampThickness?: number;
-  ticks?: number | any[];
+  /** A continuous legend's tick count (a hint, as on an axis). */
+  ticks?: number;
+  /** A continuous legend's exact tick values (overrides `ticks`). */
+  tickValues?: any[];
   tickFormat?: string | ((v: any) => string);
   /** Chrome, defaulting to the theme's legend tokens. */
   stroke?: string;
@@ -1676,8 +1683,8 @@ export interface AxisOptions extends ElementOptionsBase {
   /** Base side; default x->'bottom', y->'left'. Drives tick side + label placement. */
   anchor?: 'bottom' | 'top' | 'left' | 'right';
   transform?: AxisTransform;
-  /** Tick count hint (linear); ignored for band/point. */
-  ticks?: number | any[];
+  /** Tick count hint (linear); ignored for band/point. The exact values go in `tickValues`. */
+  ticks?: number;
   tickValues?: any[];
   /** A label per tick. A `\n` in the formatted label breaks it onto a second
    *  line (a year under its January). */
@@ -1738,7 +1745,7 @@ export type AxisTickFn<T> = (value: any, index: number) => T | undefined;
 /** `elements.grid` / `gridX` / `gridY`. Paint defaults to the theme's `grid` tokens. */
 export interface GridOptions extends ElementOptionsBase {
   channel?: 'x' | 'y';
-  ticks?: number | any[];
+  ticks?: number;
   tickValues?: any[];
   /** Line colour, or per line `(value, index) => colour`. */
   stroke?: string | AxisTickFn<string>;
@@ -1778,7 +1785,7 @@ export interface AxisRadialOptions {
   outerRadius?: number;
   innerRadius?: number;
   bandWidth?: number;
-  ticks?: number | any[];
+  ticks?: number;
   tickValues?: any[];
   tickFormat?: Format;
   /** Tick length in px, inward. Default: the theme's `axis.tickSize` (6). */
@@ -2654,7 +2661,7 @@ export interface Theme {
   diverging: string[];
   // Typography. `family` null => inherit the host page's font (the default look);
   // a non-null family is emitted on the root svg / used by the canvas renderer.
-  font: { family: string | null; size: number; labelSize: number; titleSize: number };
+  font: { family: string | null; size: number; labelSize: number | null; titleSize: number | null };
   // Chart chrome.
   // Chart titles (spec.title / subtitle / caption). A null fill takes the axis label ink.
   title: TitleTokens;
@@ -3032,7 +3039,7 @@ export type ElicitSpec = DatasetSpec & ChartSpec;
 // widget resolves it once, draws its parts in the design `theme.widget.design`
 // names, and pins the resolved tokens on `spec.theme` (see widgets/shared.js).
 export interface WidgetOptions {
-  // The question prompt, drawn into the top margin.
+  // The question prompt, drawn into the top margin. Default '': no prompt.
   question?: string;
   // Called with the committed dataset after each answer.
   onChange?: (data: Datum[]) => void;
@@ -3635,8 +3642,9 @@ export interface AreaOptions extends MarkOptions, HandleOptions {
 export interface BarOptions extends MarkOptions, HandleOptions {
   orientation?: Orientation;
   gradient?: GradientSpec;
-  /** Corner radius, px. Default: the theme's `marks.bar.cornerRadius` (none). */
-  cornerRadius?: number;
+  /** Corner radius, in px. A per-row radius is the `cornerRadius` channel.
+   *  Default: the theme's `marks.bar.cornerRadius` (none). */
+  cornerRadius?: number | ChannelFn;
 }
 export interface CurveOptions extends MarkOptions {
   orientation?: Orientation;
@@ -3700,9 +3708,9 @@ export interface NeedleOptions extends MarkOptions, HandleOptions {
   /** Width of the needle's tip, in px. 0 (the default) tapers to a point; equal to `baseWidth` draws a bar of even width. */
   tipWidth?: number;
 }
+/** `plot.node`. The label channels (`text`, the font channels, the anchors, `dx`,
+ *  `dy`) go to the label, the rest to the dot. `dy` defaults to -16 px. */
 export interface NodeOptions extends MarkOptions {
-  /** The LABEL's vertical offset from the dot, in px. */
-  dy?: number;
   shape?: 'circle' | 'square';
   format?: Format;
 }
@@ -3735,7 +3743,7 @@ export interface RectOptions extends MarkOptions {
   width?: number | ChannelFn;
   height?: number | ChannelFn;
   /** Corner radius, in px. A per-row radius is the `cornerRadius` channel. */
-  cornerRadius?: number;
+  cornerRadius?: number | ChannelFn;
 }
 export interface RuleOptions extends MarkOptions {
   orientation?: Orientation;
@@ -3900,7 +3908,7 @@ export interface SymmetricOptions extends ConstraintUniversalOptions {
 export interface MonotonicOptions extends ConstraintUniversalOptions {
   /** The column the rule is about. Omitted: the column the dispatching edit writes. */
   field?: string;
-  /** The axis field the run is ordered along. */
+  /** The column the rows are ordered by. Omitted: their order in the table. */
   along?: string;
   /** 'up' (default) is non-decreasing, 'down' non-increasing. */
   direction?: 'up' | 'down';
@@ -4104,11 +4112,11 @@ export interface ImageGuideOptions {
   x?: GuideOption<[any, any]>;
   y?: GuideOption<[any, any]>;
   /** As CSS object-fit. Default 'fill', so data positions line up with the picture. */
-  fit?: ImageFit;
+  fit?: GuideOption<ImageFit>;
   /** As CSS background-position. Default 'center'. */
-  position?: string;
+  position?: GuideOption<string>;
   /** As CSS background-repeat. Default 'no-repeat'. */
-  repeat?: ImageRepeat;
+  repeat?: GuideOption<ImageRepeat>;
   opacity?: GuideOption<number>;
 }
 export interface RemainingGuideOptions {
@@ -4125,16 +4133,17 @@ export interface RemainingGuideOptions {
   /** Overrides the whole string. Takes the numbers, not the chart context. */
   label?: (remaining: number, used: number, total: number) => string;
   fill?: GuideOption<string>;
+  /** Default: the theme's `font.size` + 1, as every guide label. */
   fontSize?: GuideOption<number>;
 }
 export interface ProximityGuideOptions {
   id?: string;
   /** The mark (its `id`) whose proximity catchment the guide draws. */
   mark?: string;
-  stroke?: string;
-  strokeDash?: string;
-  strokeWidth?: number;
-  opacity?: number;
+  stroke?: GuideOption<string>;
+  strokeDash?: GuideOption<string>;
+  strokeWidth?: GuideOption<number>;
+  opacity?: GuideOption<number>;
 }
 export interface PromptGuideOptions { id?: string; y?: number }
 export interface OptionsGuideOptions {
@@ -4161,29 +4170,33 @@ export interface TipGuideOptions {
   /** The columns to show, or a function of the row returning a string or lines. Default: every column. */
   text?: string[] | ((row: Datum, ctx: any) => string | string[]);
   /** Beside the pointer (default) or at the mark's centre. */
-  anchor?: 'pointer' | 'mark';
-  dx?: number;
-  dy?: number;
-  fill?: string;
-  stroke?: string;
-  fontSize?: number;
-  /** How a number prints: a d3 format specifier or a function. */
+  anchor?: GuideOption<'pointer' | 'mark'>;
+  dx?: GuideOption<number>;
+  dy?: GuideOption<number>;
+  fill?: GuideOption<string>;
+  stroke?: GuideOption<string>;
+  /** Default: the theme's `font.size` + 1, as every guide label. */
+  fontSize?: GuideOption<number>;
+  /** How a number prints: a d3 format specifier or a function. Takes the value, not the chart context. */
   format?: string | ((v: any) => string);
   /** Show for a finger, while it is on the chart (default `true`). */
-  touch?: boolean;
+  touch?: GuideOption<boolean>;
 }
 /** `guides.crosshair`: rules that follow the pointer, with the axis value read out at the plot edge. */
 export interface CrosshairGuideOptions {
   id?: string;
+  /** Which rules to draw. Read once, when the guide is made. */
   x?: boolean;
   y?: boolean;
-  readout?: boolean;
-  stroke?: string;
-  strokeDash?: string;
-  fontSize?: number;
+  readout?: GuideOption<boolean>;
+  stroke?: GuideOption<string>;
+  strokeDash?: GuideOption<string>;
+  /** Default: the theme's `font.size` + 1, as every guide label. */
+  fontSize?: GuideOption<number>;
+  /** Takes the value, not the chart context. */
   format?: string | ((v: any) => string);
   /** Show for a finger, while it is on the chart (default `true`). */
-  touch?: boolean;
+  touch?: GuideOption<boolean>;
 }
 
 // ── Widgets ────────────────────────────────────────────────────────────────
@@ -4193,18 +4206,18 @@ export interface MultipleChoiceOptions extends WidgetOptions { options?: string[
 export interface SliderOptions extends WidgetOptions { domain?: [number, number]; step?: number; value?: number; format?: (v: any) => string }
 export interface MatrixOptions extends WidgetOptions { questions?: string[]; options?: string[]; value?: any[] }
 export interface LineConeOptions extends Omit<WidgetOptions, 'stage'> {
-  /** The two axis field names. */
-  x?: string;
-  y?: string;
+  /** The two axis titles. Default 'x' and 'y'. */
+  xTitle?: string;
+  yTitle?: string;
   /** The seed correlation and spread. Each defaults to 0. */
   value?: { r?: number; spread?: number };
   samples?: number;
   seed?: number;
   render?: 'region' | 'gradient' | 'samples';
 }
-export interface RankingOptions extends WidgetOptions { items?: string[] }
-/** `value`: one share per category, in order. A missing one starts at an equal share. */
-export interface AllocationOptions extends WidgetOptions { categories?: string[]; total?: number; value?: number[] }
+export interface RankingOptions extends WidgetOptions { options?: string[] }
+/** `value`: one share per option, in order. A missing one starts at an equal share. */
+export interface AllocationOptions extends WidgetOptions { options?: string[]; total?: number; value?: number[] }
 export interface ProbabilityTokensOptions extends WidgetOptions { bins?: string[]; maxTokens?: number }
 export interface IntervalOptions extends WidgetOptions {
   category?: string;

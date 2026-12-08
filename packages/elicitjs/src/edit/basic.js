@@ -6,7 +6,7 @@
 import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
-import { coerceToType, fitToDomain } from '../core/schema.js';
+import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
 import { clamp } from '../core/util.js';
 
 const warnRelativePaired = () => warn(
@@ -34,7 +34,8 @@ function translatePaired(pair, pointer, grab, start) {
     let delta = now - then;
     const from = pair.map((ch) => Number(start[ch.field]));
     if (from.some((v) => !Number.isFinite(v))) return undefined;
-    const domain = scale.domain();
+    // The declared domain bounds the box under a zoom (`limit`), not the window.
+    const domain = scale.limit || scale.domain();
     if (domain.length) {
         const lo = Math.min(...domain), hi = Math.max(...domain);
         delta = clamp(delta, lo - Math.min(...from), hi - Math.max(...from));
@@ -661,12 +662,14 @@ function writeValue(ctx) {
         return undefined;
     }
     // Outside the declared domain: a closed list refuses it, a range clamps it.
-    const fit = fitToDomain(value, spec);
+    // A zoom narrows the drawn domain, not the limit (`valueField`).
+    const limited = valueField(spec, ctx.seedSchema ? ctx.seedSchema[ch.field] : undefined);
+    const fit = fitToDomain(value, limited);
     if (!fit.ok) {
         warn(
             'out-of-domain', `${ctx.edit ? ctx.edit.type : 'set'}:domain:${ch.field}`,
             `${ctx.edit ? ctx.edit.type : 'set'}(): ${JSON.stringify(value)} is not in the domain of ` +
-            `"${ch.field}" (${JSON.stringify(spec && spec.domain)}), so nothing is written. Add it to the ` +
+            `"${ch.field}" (${JSON.stringify(limited && limited.domain)}), so nothing is written. Add it to the ` +
             `domain, or declare the field open: true.`
         );
         return undefined;

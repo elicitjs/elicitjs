@@ -3,25 +3,28 @@
 // (`ui.hit`). The box is pointer-transparent. A mark's `tip: true | string[] | fn`
 // desugars into a tip bound to that mark.
 import { GUIDE_OPTIONS } from '../vocabulary.js';
-import { warnUnknownGuideOptions, plainValue } from './shared.js';
+import { warnUnknownGuideOptions, plainValue, resolveGuideOptions, guideLabelSize } from './shared.js';
 import { measureText } from '../core/measure.js';
 import { markCenter } from '../edit/shared.js';
 import { resolveFormat } from '../core/format.js';
 
+// Read when the guide is made: the mark it reads, and two functions that are
+// the value itself (`text` takes the row, `format` the number).
+const KEEP = ['mark', 'text', 'format'];
+
 /**
- * @param {{ mark?: string, text?: string[] | ((row: any, ctx: any) => string | string[]),
- *   anchor?: 'pointer' | 'mark', dx?: number, dy?: number, fill?: string, stroke?: string,
- *   fontSize?: number, format?: string | ((v: any) => string), touch?: boolean }} [options]
+ * @param {import('../types').TipGuideOptions} [options]
  *   mark    the id of the mark the tip reads (default: whichever mark is under the pointer)
  *   text    the columns to show, or a function of the row returning a string or lines
  *   anchor  where the box sits: beside the pointer (default) or at the mark's centre
  *   format  how a numeric value prints (a d3 format specifier or a function)
  *   touch   show for a finger, while it is on the chart (default true)
+ * The others may be functions of the chart context, read each frame.
  * @returns {import('../types').Guide}
  */
 export function tip(options = {}) {
     warnUnknownGuideOptions('tip', options, GUIDE_OPTIONS.tip);
-    const { mark, text, anchor = 'pointer', dx = 12, dy = 12, fill, stroke, fontSize: fontSizeOpt, format, touch = true } = options;
+    const { mark, text, format } = options;
     const fmt = resolveFormat(format);
     /** @param {any} v @returns {string} */
     const show = (v) => {
@@ -41,7 +44,11 @@ export function tip(options = {}) {
             // A tip bound to a mark reads that mark's own row under the pointer,
             // even when an inert label or another mark is drawn over it.
             const hit = mark != null ? hits.find((/** @type {any} */ h) => h.featureId === mark) : hits[0];
-            if (!hit || !pointer || (pointer.touch && !touch)) return [];
+            if (!hit || !pointer) return [];
+            const {
+                anchor = 'pointer', dx = 12, dy = 12, fill, stroke, fontSize = guideLabelSize(ctx.theme), touch = true,
+            } = resolveGuideOptions(options, ctx, KEEP);
+            if (pointer.touch && !touch) return [];
             const feature = (ctx.features || []).find((/** @type {any} */ f) => f.id === hit.featureId);
             const row = feature && hit.index != null ? (ctx.tableOf(feature) || [])[hit.index]
                 : (hit.node.data != null ? hit.node.data : null);
@@ -59,7 +66,6 @@ export function tip(options = {}) {
             lines = lines.filter((l) => l !== '');
             if (!lines.length) return [];
 
-            const fontSize = fontSizeOpt ?? (ctx.theme?.font?.size || 10) + 1;
             const lineHeight = Math.round(fontSize * 1.35);
             const pad = 6;
             // Allowance for the page font being wider than the measuring font.

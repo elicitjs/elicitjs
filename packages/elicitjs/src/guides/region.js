@@ -7,7 +7,7 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 //   elicit.guides.region({ x: ["Agree", "Strongly agree"] })
 //   elicit.guides.region({ y: ({ data }) => [min(data), max(data)] })
 
-import { resolveGuideOptions, warnUnknownGuideOptions, placeable } from './shared.js';
+import { resolveGuideOptions, warnUnknownGuideOptions, placeable, guideLabelSize } from './shared.js';
 import { isBand, bandStartOf, bandwidthOf } from '../core/scales.js';
 
 /**
@@ -31,7 +31,7 @@ export function region(options = {}) {
             } = resolveGuideOptions(options, ctx);
             // The label ink: the axis labels', so it follows a dark theme.
             const labelFill = ctx.theme?.guide?.rule?.labelFill || ctx.theme?.axis?.labelFill || '#374151';
-            const fontSize = ctx.theme?.guide?.rule?.fontSize || 11;
+            const fontSize = guideLabelSize(ctx.theme);
 
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];

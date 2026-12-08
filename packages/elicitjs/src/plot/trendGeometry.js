@@ -32,7 +32,7 @@ const PARAM_CHANNELS = [
  * @param {Record<string, any>} [defaults] parameter defaults, e.g. { intercept: { field: 'intercept' } }
  * @returns {Record<string, any>}
  */
-export function paramChannels(rawChannels, defaults = {}) {
+function paramChannels(rawChannels, defaults = {}) {
     /** @type {Record<string, any>} */
     const merged = { x: { field: 'x' }, y: { field: 'y' }, ...defaults, ...rawChannels };
     for (const name of PARAM_CHANNELS) {

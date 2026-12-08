@@ -12,6 +12,16 @@ import { warnUnknownKeys } from '../core/dev.js';
 import { WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { designOf } from './designs.js';
 
+/** Old option names, and what to write instead. @type {Record<string, Record<string, string>>} */
+const RENAMED = {
+    ranking: { items: '`items` is now `options`. The old name is not read.' },
+    allocation: { categories: '`categories` is now `options`. The old name is not read.' },
+    lineCone: {
+        x: 'the x axis title is now `xTitle`. The old name is not read.',
+        y: 'the y axis title is now `yTitle`. The old name is not read.',
+    },
+};
+
 /**
  * Warn about an option a widget does not read.
  * @param {string} widget
@@ -21,6 +31,7 @@ export function warnUnknownWidgetOptions(widget, opts) {
     warnUnknownKeys(opts, {
         call: `widgets.${widget}`, id: `widgetopt:${widget}`, what: 'widget', subject: widget,
         known: [...WIDGET_UNIVERSAL_OPTIONS, ...(WIDGET_OPTIONS[widget] || [])],
+        mistaken: RENAMED[widget],
     });
 }
 

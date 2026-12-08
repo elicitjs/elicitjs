@@ -11,7 +11,7 @@ import { answerMark } from './parts.js';
 /** @type {(opts?: import('../types').LikertOptions) => import('../types').ElicitSpec} */
 export const likert = defineWidget('likert', (opts, look) => {
     const {
-        question,
+        question = '',
         options = [],
         value,
         onChange,
@@ -37,7 +37,7 @@ export const likert = defineWidget('likert', (opts, look) => {
         constraints: [count({ max: 1, strategy: 'replace' })],
         onChange,
         axes: false,
-        guides: [prompt(question || '', tiled ? { y: tiled.promptY } : {}), optionsGuide()],
+        guides: [prompt(question, tiled ? { y: tiled.promptY } : {}), optionsGuide()],
         marks: [
             answerMark({
                 id: 'likert', t, design, layout: 'row', control: 'radio',

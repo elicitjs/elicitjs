@@ -172,7 +172,8 @@ function buildEditGuide(feature, edit, ctx) {
                 : /** @type {string[]} */ ([]).concat(constraint.field);
             if (about && primary.field && !about.includes(primary.field)) continue;
             nodes.push(...constraintGuide(constraint, {
-                feature, data, scales, width, height, primary, color: style.color, style
+                feature, data, scales, width, height, primary, color: style.color, style,
+                isContext: ctx.isContext,
             }));
         }
         // 2-D clamp box when this edit governs both axes and each has a clamp.
@@ -416,14 +417,16 @@ function clampBoxGuide(invariants, resolved, gctx) {
 
 /**
  * maintainSum -> a cap tick over each mark at the highest value it can reach given
- * the others' total. Drawn only when the category axis is a band.
+ * the others' total. Drawn only when the category axis is a band. Context rows are
+ * out of the sum, as in the rule, and get no tick.
  * @param {{ total?: number }} options
  * @param {any} gctx
  * @returns {import('../types').FeatureNode[]}
  */
 function maintainSumGuide({ total }, gctx) {
     if (typeof total !== 'number') return [];
-    const { feature, data, scales, primary, color } = gctx;
+    const { feature, scales, primary, color } = gctx;
+    const data = gctx.isContext ? gctx.data.filter((/** @type {any} */ d) => !gctx.isContext(d)) : gctx.data;
     const valueName = primary.name;
     const valueAxis = axisOf(valueName) || (valueName === 'x' ? 'x' : 'y');
     const catName = valueAxis === 'y' ? 'x' : 'y';

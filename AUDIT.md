@@ -32,8 +32,10 @@ audit had missed (every attribute of every node written again each frame). A dra
 section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser checks, no warnings.
 
 **Step 6 (consolidation) is merged too** (`0699a46`, branch `chore/consolidate`); the table is at the end of this
-block. What is left, in the order of section 8: D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3
-(silent degradation) is untouched.
+block. **Step 7 (decisions) is done** on branch `fix/audit-decisions` (not merged), all but the rest of D8,
+which the owner keeps for later (the list is `AUTHORING-EXPORTS.md`; the table is at the end of
+this block). After that: U2 and T8 (step 8). Section 3.3 (silent degradation) is
+untouched.
 The performance items not taken are listed after the table in section 4.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
@@ -192,6 +194,30 @@ Not taken from the structure list: the 49 imports from `core/` up into other lay
 Seen during the split and not touched (none measured): `buildPass` calls `activeEdits(feature)`
 five times for each feature and `planeState` up to three; `treeOf` is called in three passes;
 while effects fade, `statePass` runs a regex over every fade weight key every frame.
+
+**Decisions, section 6** (branch `fix/audit-decisions`, 8 December). The owner answered each; five
+agents (Opus) confirmed the finding in the code and made the change, each with a test file
+(`test/decision-*.test.js`), its docs and a changelog line. A second batch (D1, D2, D5 by three agents; D7, D9 and two D5
+follow-ups by the lead) is commit `966a5e7`. The full chain passes: 2,013 unit tests, 103 MCP
+tests, 858 browser checks, no warnings.
+
+| Item | Decision | Result |
+|---|---|---|
+| D1 | `ticks` is a count, `tickValues` the exact values, as in d3 and Vega-Lite. | Done. `ticks` takes a number on `axis`, `grid`, `axisRadial` and `legend`; an array on it warns `invalid-value` and draws the default count. The legend gains `tickValues` and draws a ramp's ticks through the axis's `tickData`. `ticks` still passes a d3 time interval through to the scale (untyped). A legend given `tickValues` formats its labels for the `ticks` count, as an axis does. |
+| D2 | `ranking.items` and `allocation.categories` → `options`; `lineCone.x` / `y` → `xTitle` / `yTitle`; `question` defaults to `''` on all 13; `bins` stays. | Done. Row columns are unchanged (`item` / `rank`, `cat` / `share`, `r` / `spread`), and a fixture of the old specs holds the new names to the same output. An old name warns with the new one and is not read. Left: `guides.quadrants({ x, y })` keeps `x` / `y`; `apps/docs/explorations/vibe` calls `ranking({ items })` through a vendored bundle; an MCP widget card with no `question` now asks nothing. |
+| D3 | `cornerRadius` a channel on both; `dx` and `dy` the same kind; default sizes stay. | Done. `cornerRadius` is a channel on `bar` as on `rect` (the option is its constant). A field on it with no scale had the B28 problem on `rect` (scaled into `[3, 18]` px) and is now read as pixels on both. `node`'s `dy` is a label channel like `dx`. No spelling stopped working. |
+| D4 | Honour a reversed domain. | Done. The finding was wider than reported: zoom, pan and an axis-end drag also flipped a reversed axis, even with one field. A shared axis takes the direction of the first field that states one; fields that disagree warn `invalid-value`. |
+| D5 | A zoom does not change which values are valid, and the declared domain is kept so the chart can go back to it. | Done, with no new public name. The schema's domain stays the drawn window (`getSchema()`, `setDomain`, zoom, pan and undo are unchanged), and the declared schema (`seedSchemaSpec`, which `setDomain(field, null)` restores) gives the limit: the hull of the declared domain and the current one (`valueDomain` in `core/schema.js`), so a zoom in leaves the limit and a domain grown past the declared one widens it. A scale carries it as `limit` once its domain has moved. Readers: a drag (`invertOnScale`), `ds.set`, `set()`, `editText()`, `clamp` and the other constraints' `ctx.domain`, map pins and boxes, the keyboard step, `control().accepts().domain`. A field declared with no domain has no limit under a zoom. Left reading the drawn domain: `slide`'s track, a span's translate, `core/samples.js`. |
+| D6 | Both leave context rows out. | Done. `maintainSum` sums the answers only for all three strategies and never writes a context row; its cap guide and `guides.remaining` agree. `unique` still counts context rows (a context row holds its key), and `monotonic` and `spacing` treat them as locked walls: both left as they are. |
+| D7 | Keep `index: 0` on element nodes and write the exception into the rule. | Done: `packages/elicitjs/AGENTS.md` and `.claude/rules/marks.md`. No code change. |
+| D8 | Drop the seven nothing uses; the rest is kept for later (the owner wants to look into it first). | First part done: 118 `authoring` exports. The list for the rest is `AUTHORING-EXPORTS.md`: a stricter count finds 59 of the 118 used nowhere outside `src` (27 to keep and document, 32 to drop, by the agent's reading), and 9 more used only by tests that import the source file. Of the three node fields, only `sweepAxis` is in the public type; `orientation` and `midAngle` are untyped, and `midAngle` is read by one test. |
+| D9 | Read both tokens. | Done. A guide's label takes `theme.font.labelSize` and an axis title `theme.font.titleSize` (after the axis's `titleFontSize` option and `theme.axis.titleFontSize`). Both are `null` in the default theme, meaning one px above the base size, so the default theme draws as before and an axis title still follows its axis's own `fontSize`. (Proposed as a default of 11; `null` keeps that link.) The `survey` theme sets them: guide labels 12 → 13 px, axis titles 12 → 15 px. |
+| D10 | Every guide reads its options each frame; one fallback label size. | Done. `crosshair`, `tip`, `proximity` and `image` resolve their options each frame (a constant costs one type check), and the JSON grammar lists them as functions. Structural options stay fixed: `mark`, a crosshair's `x` / `y`, `format`, a tip's `text`. The fallback label size is `font.size + 1` (D9 puts `font.labelSize` before it): under the default theme a rule label goes 12 → 11 px and a crosshair readout 10 → 11. The widget guides in `widgets/theme.js` still read their options once. |
+| D11 | Fix all three. | Done. `fold.js` reads the mark's `tableRole`. `monotonic` without `along` orders by row position (no docs example relied on the default). `core/encoding.js` asks `flagsOfType` in `core/scales.js`; one `type === "log"` check is left in `resolve.js`, for the log-domain warning. |
+
+Found on the way, not fixed: `apps/docs/STYLE.md` says `mintDatum` is not exported, and it is; the
+authoring page's "Glyphs" section tells readers to guard on `node.channel`, where the marks rule
+says to use `claimEdge`.
 
 ---
 
@@ -606,7 +632,7 @@ The day counts are my estimates.
    simplifications (S12, S9, S7) were not taken with them and stay in step 6.
 6. **Done; S5, S6 and S9 did not hold and are skipped.** **Consolidation (about a week): S1 to S16** not already done, and the dead code in section 7.
    Do S1, S13 and section 7 first: they are mechanical and low risk.
-7. **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
+7. **Partly done: D3, D4, D6, D10, D11 and the first part of D8.** **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
    renames.
 8. **Ongoing: U2 and T8.** Move tests to per-feature files and browser checks into unit tests
    as each area is touched.

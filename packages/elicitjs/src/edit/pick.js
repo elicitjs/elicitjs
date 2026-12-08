@@ -538,7 +538,7 @@ function containsPoint(mark, px, py) {
 }
 
 // Snap radius in px when an edit sets no positive `threshold`.
-export const DEFAULT_PICK_THRESHOLD = 40;
+const DEFAULT_PICK_THRESHOLD = 40;
 
 /**
  * An explicit positive threshold, else the fallback.

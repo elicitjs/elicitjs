@@ -12,8 +12,8 @@ import { card } from './parts.js';
 /** @type {(opts?: import('../types').RankingOptions) => import('../types').ElicitSpec} */
 export const ranking = defineWidget('ranking', (opts, look) => {
     const {
-        question = 'Rank these items',
-        items = ['A', 'B', 'C', 'D'],
+        question = '',
+        options = ['A', 'B', 'C', 'D'],
         onChange,
         width = 420,
         height,
@@ -21,15 +21,16 @@ export const ranking = defineWidget('ranking', (opts, look) => {
     } = opts;
     const { t, design } = look;
 
-    const ranks = items.map((_, i) => i + 1);
-    const data = items.map((item, i) => ({ item, rank: i + 1 }));
+    const ranks = options.map((_, i) => i + 1);
+    // The column stays `item`: stored answers name it.
+    const data = options.map((item, i) => ({ item, rank: i + 1 }));
 
     // A card is as tall as its tallest label needs, and never shorter than a row.
     const wrap = width - 32 - 44;
-    const tallest = items.reduce((h, item) => Math.max(h,
+    const tallest = options.reduce((h, item) => Math.max(h,
         measureBlock(String(item), { maxWidth: wrap - 46, fontSize: t.itemSize }).height), 0);
     const tiled = tileLayout({
-        count: items.length, layout: 'list', t, width, height,
+        count: options.length, layout: 'list', t, width, height,
         size: Math.max(t.rowHeight, tallest + 16),
     });
     const cards = card({
@@ -45,7 +46,7 @@ export const ranking = defineWidget('ranking', (opts, look) => {
         theme: look.theme,
         margins: tiled.margins,
         schema: {
-            item: { type: 'categorical', domain: items },
+            item: { type: 'categorical', domain: options },
             rank: { type: 'ordinal', domain: ranks }
         },
         // Rank 1 is at the top: the band runs down the plot.

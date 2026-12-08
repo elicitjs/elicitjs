@@ -16,7 +16,7 @@ import { defineWidget } from './shared.js';
  */
 export const interval = defineWidget('interval', (opts, look) => {
     const {
-        question = 'Set your interval',
+        question = '',
         category = 'estimate',
         domain = [0, 100],
         value = {},

@@ -242,8 +242,8 @@ describe('an axis and its grid', () => {
 describe('ticks and tickFormat', () => {
     const yLabels = (c) => bgTexts(c).map((t) => t.textContent);
 
-    it('an array for `ticks` lists the tick values', async () => {
-        const c = mount({ axes: { y: { ticks: [0, 50, 100] }, x: false }, marks: [bar()] });
+    it('`tickValues` lists the tick values', async () => {
+        const c = mount({ axes: { y: { tickValues: [0, 50, 100] }, x: false }, marks: [bar()] });
         await tick();
         expect(yLabels(c)).toEqual(['0', '50', '100']);
     });
@@ -276,7 +276,7 @@ describe('ticks and tickFormat', () => {
             schema: { ...schema, v: { type: 'quantitative', domain: [0, 1] } },
             data: [{ k: 'a', v: 0.4, g: 'north' }],
             axes: false,
-            marks: [bar({ fill: { field: 'v', legend: { tickFormat: '.0%', ticks: [0, 0.5, 1] } } })],
+            marks: [bar({ fill: { field: 'v', legend: { tickFormat: '.0%', tickValues: [0, 0.5, 1] } } })],
         });
         await tick();
         expect(bgTexts(c).map((t) => t.textContent)).toEqual(['v', '0%', '50%', '100%']);

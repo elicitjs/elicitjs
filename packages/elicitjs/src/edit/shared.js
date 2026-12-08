@@ -440,8 +440,18 @@ export function nudgeTarget(scale, at, dir, coarse = false) {
         return scale.encode(domain[next]);
     }
 
-    const [lo, hi] = rangeExtent(scale);
+    let [lo, hi] = rangeExtent(scale);
     const step = (hi - lo) * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
+    // Under a zoom the values' limit is wider than the window: a step may leave
+    // the window, and a row outside it is not pulled to the edge.
+    if (scale.limit) {
+        for (const v of scale.limit) {
+            const px = scale.encode(v);
+            if (Number.isNaN(px)) continue;
+            lo = Math.min(lo, px);
+            hi = Math.max(hi, px);
+        }
+    }
     return clamp(at + dir * step, lo, hi);
 }
 

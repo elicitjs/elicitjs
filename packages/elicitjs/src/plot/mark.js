@@ -42,7 +42,7 @@ const STYLE_DEFAULTS = {
 
 // The channels resolveStyle sweeps onto every scene node.
 /** @type {string[]} */
-export const STANDARD_STYLE_CHANNELS = Object.keys(STYLE_DEFAULTS);
+const STANDARD_STYLE_CHANNELS = Object.keys(STYLE_DEFAULTS);
 
 // The scene field a style channel paints to, where the names differ
 // (renderers/shared.js STYLE_FIELDS).
@@ -978,7 +978,7 @@ function warnUnknownOptions(mark, options, allow) {
  * Desugar top-level style shorthands (`fill: 'steelblue'`, `size: 9`) into
  * `channels`, and return new options with the shorthands stripped. An explicit
  * channel wins; a function becomes `{ fn }`, any other value `{ value }`. A
- * `width` / `height` field with no `scale` becomes `scale: null` (pixels).
+ * `width` / `height` / `cornerRadius` field with no `scale` becomes `scale: null` (pixels).
  *
  * `except` keeps named shorthands as top-level options, for a mark where the name
  * is chrome rather than per-datum style (an axis's `stroke` paints its spine).
@@ -1000,8 +1000,8 @@ export function normalizeMarkOptions(options = {}, { except = [], mark, allow } 
         }
         delete rest[ch];
     }
-    // A box's px size bound to a field with no scale reads the field as pixels, so
-    // every reader sees `scale: null`. A local (`frame`) size is the composite's.
+    // A box's px size or corner radius bound to a field with no scale reads the field
+    // as pixels, so every reader sees `scale: null`. A local (`frame`) size is the composite's.
     for (const ch of PIXEL_SIZE_CHANNELS) {
         const spec = merged[ch];
         if (spec && typeof spec === 'object' && spec.field != null
@@ -1016,14 +1016,33 @@ export function normalizeMarkOptions(options = {}, { except = [], mark, allow } 
  * The channels whose field is read as pixels unless a scale is stated.
  * @type {string[]}
  */
-const PIXEL_SIZE_CHANNELS = ['width', 'height'];
+const PIXEL_SIZE_CHANNELS = ['width', 'height', 'cornerRadius'];
 
 /**
- * The style names an axis treats as chrome, not per-datum channels. Pass to
- * normalizeMarkOptions's `except`.
- * @type {string[]}
+ * A box mark's px option (`width`, `height`, `cornerRadius`) as its channel, unless
+ * the channel is stated. A function is a derived channel, as with the shorthands.
+ * @param {Record<string, any>} channels the mark's channel map, changed in place
+ * @param {string} name
+ * @param {any} value the option
  */
-export const AXIS_CHROME = ['stroke', 'strokeWidth', 'fill', 'fontSize'];
+export function optionChannel(channels, name, value) {
+    if (value === undefined || channels[name]) return;
+    channels[name] = typeof value === 'function' ? { fn: value } : { value };
+}
+
+/**
+ * A row's corner radius in px: the `cornerRadius` channel, else the theme's.
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @param {any} datum @param {number} index @param {any[]} data
+ * @param {number | undefined} fallback the theme's `marks.<mark>.cornerRadius`
+ * @returns {number | undefined}
+ */
+export function cornerRadiusOf(scales, channels, datum, index, data, fallback) {
+    return channels.cornerRadius
+        ? encodeChannel(scales, channels, 'cornerRadius', datum, 0, index, data)
+        : fallback;
+}
 
 /**
  * Validate a chart element's options (`views: 'scale'`). The diagnostics half of

@@ -48,13 +48,17 @@ function spanOf(span, scale, full, axis) {
 export function image(options = {}) {
     warnUnknownGuideOptions('image', options, GUIDE_OPTIONS.image);
     const { fit, position, repeat } = options;
-    const settings = imageSettings({ fit, position, repeat }, 'guides.image()', 'fill', true);
+    // Checked once here unless one of the three is a function of the chart context.
+    const fixed = typeof fit !== 'function' && typeof position !== 'function' && typeof repeat !== 'function'
+        ? imageSettings({ fit, position, repeat }, 'guides.image()', 'fill', true) : null;
     return {
         views: 'state',
         type: 'image',
         build: (_rows, _scales, _w, _h, ctx) => {
             const { scales, width, height } = ctx;
-            const { src, x, y, opacity } = resolveGuideOptions(options, ctx);
+            const {
+                src, x, y, opacity, fit: fitNow, position: positionNow, repeat: repeatNow,
+            } = resolveGuideOptions(options, ctx);
             if (src == null || src === '') {
                 warn('missing-option', 'guides.image:src', 'guides.image() has no `src`, so it draws nothing.', { at: 'src' });
                 return [];
@@ -62,6 +66,7 @@ export function image(options = {}) {
             const xs = spanOf(x, scales.x, width, 'x');
             const ys = spanOf(y, scales.y, height, 'y');
             if (!xs || !ys) return [];
+            const settings = fixed || imageSettings({ fit: fitNow, position: positionNow, repeat: repeatNow }, 'guides.image()', 'fill', true);
             return [{
                 type: 'rect',
                 x: xs[0], y: ys[0], width: xs[1] - xs[0], height: ys[1] - ys[0],

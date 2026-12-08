@@ -10,7 +10,7 @@ import { barWidget } from './bar.js';
 /** @type {(opts?: import('../types').HistogramOptions) => import('../types').ElicitSpec} */
 export const histogram = defineWidget('histogram', (opts, look) => {
     const {
-        question = 'How often?',
+        question = '',
         bins = ['0-1', '1-2', '2-3', '3-4', '4+'],
         domain = [0, 40],
         value,

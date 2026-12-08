@@ -30,7 +30,7 @@ const MAX_TILES = 512;
  * @param {import('./projection.js').ProjectionContext | null | undefined} projection
  * @returns {boolean}
  */
-export function isWebMercator(projection) {
+function isWebMercator(projection) {
     if (!projection || !projection.raw || typeof projection.raw.scale !== 'function') return false;
     const worldPx = 2 * Math.PI * projection.raw.scale();
     if (!Number.isFinite(worldPx) || worldPx <= 0) return false;

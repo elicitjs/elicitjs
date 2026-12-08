@@ -11,7 +11,7 @@ import { answerMark } from './parts.js';
 /** @type {(opts?: import('../types').MatrixOptions) => import('../types').ElicitSpec} */
 export const matrix = defineWidget('matrix', (opts, look) => {
     const {
-        question,
+        question = '',
         questions = [],
         options = [],
         value = [],
@@ -44,7 +44,7 @@ export const matrix = defineWidget('matrix', (opts, look) => {
         onChange,
         axes: false,
         // A design whose answer fills the cell draws its cells edge to edge.
-        guides: [prompt(question || '', { y: -38 }), cellGrid(design.tiles ? { padding: 0 } : {})],
+        guides: [prompt(question, { y: -38 }), cellGrid(design.tiles ? { padding: 0 } : {})],
         marks: [
             answerMark({
                 id: 'matrix', t, design, layout: 'cell', control: 'radio',

@@ -11,7 +11,7 @@ import { ELEMENT_OPTIONS } from '../vocabulary.js';
 
 import * as d3 from 'd3';
 import { themeOf } from '../core/theme.js';
-import { tickData, tickFormatter } from './axis.js';
+import { tickData, tickCountOf } from './axis.js';
 import { warnUnknownElementOptions, resolveHandles, elementEdits } from './mark.js';
 import { warn } from '../core/dev.js';
 import { scaleFor, toDate } from '../core/scales.js';
@@ -27,7 +27,7 @@ import { numOf, clamp, degToRad } from '../core/util.js';
 const LEGEND_OPTIONS = ELEMENT_OPTIONS.legend;
 
 /** The options a channel's `legend` object can add to a composed legend after it is built. */
-const LIVE_OPTIONS = ['title', 'ticks', 'tickFormat', 'swatchSize', 'gap', 'labelWidth', 'rampLength', 'rampThickness', 'row', 'stroke', 'fill', 'fontSize', 'handleColor', 'handleSize', 'field'];
+const LIVE_OPTIONS = ['title', 'ticks', 'tickValues', 'tickFormat', 'swatchSize', 'gap', 'labelWidth', 'rampLength', 'rampThickness', 'row', 'stroke', 'fill', 'fontSize', 'handleColor', 'handleSize', 'field'];
 
 /** Numeric view of a domain value (a Date sorts by its timestamp). */
 
@@ -135,6 +135,8 @@ function estimateLabelWidth(values, format, fontSize) {
  */
 export function legend(options = {}) {
     warnUnknownElementOptions('legend', options, LEGEND_OPTIONS);
+    // An array on `ticks` warns now, under the spec's path; `readScale` reads it again.
+    tickCountOf(options.ticks, 4);
     const {
         channel = 'fill',
         anchor = 'right',
@@ -148,7 +150,7 @@ export function legend(options = {}) {
     // runs, so each pass reads the element's value first, then the factory option.
     // Options, as `legend()` lists them:
     //   title         the caption; `false` turns it off.
-    //   ticks, tickFormat   a ramp's tick count (or values) and label format.
+    //   ticks, tickValues, tickFormat   a ramp's tick count, exact tick values and label format.
     //   swatchSize, gap, labelWidth, rampLength, rampThickness   geometry; unset, the theme's tokens.
     //   row           the row the picker writes: a number, an array, or
     //                 `(data, { selection }) => index`. Unset: the selection, else a sole row.
@@ -197,7 +199,7 @@ export function legend(options = {}) {
      * @returns {{ ramp: boolean, form: 'swatches'|'ramp'|'graduated'|'fan'|'weights', values: any[], format: (v: any) => string, labelW: number, fontSize: number }}
      */
     const readScale = (scale, thm, o) => {
-        const { ticks, tickFormat } = o;
+        const { ticks, tickValues, tickFormat } = o;
         const fontSize = o.fontSize ?? (thm.guide.legend.fontSize || 11);
         const form = legendForm(channel, scale);
         const ramp = form !== 'swatches';
@@ -207,11 +209,12 @@ export function legend(options = {}) {
             // dates the proxy is a time scale, so the labels read as a time axis's do.
             const dom = scale.domain();
             const lo = Math.min(...dom.map(numOf)), hi = Math.max(...dom.map(numOf));
-            const count = Array.isArray(ticks) ? ticks.length : ticks;
+            /** @type {any} */
             const proxy = scale.temporal ? d3.scaleTime().domain([toDate(lo), toDate(hi)]) : d3.scaleLinear().domain([lo, hi]);
-            // An array for `ticks` lists the values, as on an axis.
-            values = Array.isArray(ticks) ? ticks.map(scale.temporal ? toDate : numOf) : proxy.ticks(ticks);
-            format = tickFormatter(scale, tickFormat) || proxy.tickFormat(count);
+            proxy.kind = 'continuous';
+            proxy.temporal = !!scale.temporal;
+            // `ticks` and `tickValues` read as on an axis.
+            ({ values, format } = tickData(proxy, { ticks, tickValues, tickFormat }, 4));
         } else {
             values = scale.domain();
             format = tickFormat ? tickData(scale, { tickFormat }).format : (/** @type {any} */ v) => `${v}`;

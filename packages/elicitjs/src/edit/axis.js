@@ -7,6 +7,18 @@
 import { makeEdit, numOf, acceptPick } from './shared.js';
 import { DEFAULT_MARGINS } from '../core/scene.js';
 import { rescaled } from '../core/scales.js';
+import { domainDirection } from '../core/encoding.js';
+
+/**
+ * A window [lo, hi] as a domain that runs the way `like` runs: high to low on a
+ * reversed axis. Dates when `temporal`.
+ * @param {number} lo @param {number} hi @param {any[]} like @param {boolean} temporal
+ * @returns {any[]}
+ */
+export function orientedDomain(lo, hi, like, temporal) {
+    const ends = domainDirection(like) === -1 ? [hi, lo] : [lo, hi];
+    return temporal ? ends.map((n) => new Date(n)) : ends;
+}
 
 /**
  * The fields whose domain the edit writes: `field` if given, else every field on
@@ -86,7 +98,8 @@ export function scale(options = {}) {
             const loNum = Math.min(aV, newExtreme);
             const hiNum = Math.max(aV, newExtreme);
             if (!Number.isFinite(loNum) || !Number.isFinite(hiNum) || hiNum <= loNum) return undefined;
-            const domain = temporal ? [new Date(loNum), new Date(hiNum)] : [loNum, hiNum];
+            // A reversed axis (declared high to low) stays reversed.
+            const domain = orientedDomain(loNum, hiNum, /** @type {any} */ (ch.scale).domain(), temporal);
 
             /** @type {import('../types').DomainEditResult} */
             const result = { domains: domainsFor(fields, domain) };

@@ -6,7 +6,7 @@
 
 import * as d3 from 'd3';
 import { DD } from './themes.js';
-import { isContinuousType, isRampType, toDate } from './scales.js';
+import { isContinuousType, isRampType, flagsOfType, toDate } from './scales.js';
 import { warn } from './dev.js';
 import { clamp, degToRad } from './util.js';
 
@@ -431,20 +431,37 @@ export function scaleTypeFor(channelName, measure, discrete = 'band') {
  * @returns {any[]}
  */
 export function inferDomainFromValues(type, values) {
-    if (type === 'band' || type === 'point' || type === 'ordinal') {
+    const flags = flagsOfType(type);
+    if (flags.categories) {
         return [...new Set(values.filter((v) => v != null))];
     }
     // A time scale reads date strings; NaN is a missing value.
     const nums = values.filter((v) => v != null)
-        .map((v) => (type === 'time' ? +toDate(v) : v))
+        .map((v) => (flags.temporal ? +toDate(v) : v))
         .filter((v) => !Number.isNaN(v));
     return nums.length ? [Math.min(...nums), Math.max(...nums)] : [0, 1];
 }
 
 /**
+ * Which way a continuous domain runs: 1 low-to-high, -1 high-to-low (a reversed
+ * axis), 0 when its ends are equal or not numbers.
+ * @param {any[]} domain
+ * @returns {-1 | 0 | 1}
+ */
+export function domainDirection(domain) {
+    if (!Array.isArray(domain) || domain.length < 2) return 0;
+    const num = (/** @type {any} */ v) => (v instanceof Date ? v.getTime() : typeof v === 'string' ? +toDate(v) : Number(v));
+    const a = num(domain[0]);
+    const b = num(domain[domain.length - 1]);
+    if (Number.isNaN(a) || Number.isNaN(b) || a === b) return 0;
+    return a < b ? 1 : -1;
+}
+
+/**
  * Union the declared domains of every field feeding one axis. An error bar puts
  * `mean`, `lo` and `hi` on y; the axis must span all three, not whichever field
- * happened to be encoded first.
+ * happened to be encoded first. A continuous union runs the way the first domain
+ * with a direction runs, so domains declared high-to-low reverse the axis.
  * @param {import('../types').MeasureType} measure
  * @param {any[][]} domains one per field that declared one
  * @returns {any[] | undefined}
@@ -457,7 +474,9 @@ export function unionDomains(measure, domains) {
         const lows = domains.map((d) => Math.min(...d.map(num)));
         const highs = domains.map((d) => Math.max(...d.map(num)));
         const [lo, hi] = [Math.min(...lows), Math.max(...highs)];
-        return measure === 'temporal' ? [new Date(lo), new Date(hi)] : [lo, hi];
+        const first = domains.map(domainDirection).find((dir) => dir !== 0);
+        const out = first === -1 ? [hi, lo] : [lo, hi];
+        return measure === 'temporal' ? out.map((n) => new Date(n)) : out;
     }
     // Discrete: ordered union, first-seen order (ordinal's order is significant).
     return [...new Set(domains.flat())];
@@ -492,12 +511,13 @@ function colorRange(type, theme, opts = {}) {
     const { measure, index = 0, count = 2 } = opts;
     const nth = (/** @type {string[]} */ list) => list[index % list.length];
 
-    if (type === 'diverging') {
+    const flags = flagsOfType(type);
+    if (flags.ramp && flags.pivot) {
         return index === 0
             ? ((theme && theme.diverging) || DEFAULT_DIVERGING)
             : (schemeRange(nth(['rdbu', 'brbg', 'piyg', 'rdylgn']), 'diverging', count) || DEFAULT_DIVERGING);
     }
-    if (type === 'sequential') {
+    if (flags.ramp) {
         return index === 0
             ? ((theme && theme.ramp) || DEFAULT_RAMP)
             : (schemeRange(nth(SEQUENTIAL_ROTATION), 'sequential', count) || DEFAULT_RAMP);

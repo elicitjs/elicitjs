@@ -76,7 +76,10 @@ Everything the engine builds is a feature, and each declares what it `views`:
 | `'state'` | guide — `guides.*`     | `guides`   | a derived statement | nothing             |
 
 `plot.geoBasemap` and `plot.geoTile` are map chrome: marks that declare `views: 'state'`
-because they draw their own shapes, not rows. A node's `index` is always a row index.
+because they draw their own shapes, not rows. A mark node's `index` is always a row index. An
+element's editable node (a category label, its remove glyph, a legend chip's add and remove)
+carries `index: 0` so direct dispatch takes it: it names no row, and its edit reads the node's
+`category` / `removeCategory` / `addCategory`.
 
 All three share one `build(rows, scales, width, height, ctx)` signature. Read `views`,
 not an `isAxis || isLegend` disjunction, when you mean "is this a chart element".

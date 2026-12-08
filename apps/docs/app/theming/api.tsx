@@ -52,8 +52,8 @@ export const api: ApiEntry[] = [
       {
         name: "font",
         type: "{ family, size, labelSize, titleSize }",
-        default: "family: null",
-        desc: <>Typography. A non-null <code className="inline">family</code> is emitted on the root svg (and used by the canvas renderer) so every label inherits it; the default null inherits the host page's font.</>,
+        default: "family: null, size: 10",
+        desc: <>Typography. A non-null <code className="inline">family</code> is emitted on the root svg (and used by the canvas renderer) so every label inherits it; the default null inherits the host page's font. <code className="inline">size</code> is the base text size. <code className="inline">labelSize</code> is the size of a guide's label (a rule's, a tip's, a crosshair's readout) unless the guide sets <code className="inline">fontSize</code>. <code className="inline">titleSize</code> is the size of an axis title unless the axis or <code className="inline">axis.titleFontSize</code> sets one. Both default to null: one px above the base size.</>,
       },
       {
         name: "extends",

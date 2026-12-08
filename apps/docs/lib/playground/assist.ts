@@ -291,7 +291,7 @@ export function suggestionsFor(spec: Spec): Suggestion[] {
     if (!spec.caption) out.push({ id: 'caption', text: 'Add a `caption`', why: 'Explain the scale under the question.', run: (s) => setAt(s, ['caption'], 'What the ends of the scale mean.') });
     const w = spec.widget as Record<string, unknown>;
     if (w.type !== 'likert') out.push({ id: 'likert', text: 'Switch to a `likert` widget', why: 'Ask for agreement on a labelled scale.', run: (s) => setAt(s, ['widget'], { type: 'likert', question: w.question ?? 'How much do you agree?' }) });
-    if (w.type !== 'allocation') out.push({ id: 'allocation', text: 'Switch to an `allocation` widget', why: 'Ask how a total splits across options.', run: (s) => setAt(s, ['widget'], { type: 'allocation', question: w.question ?? 'Split 100 points.', categories: ['A', 'B', 'C'], total: 100 }) });
+    if (w.type !== 'allocation') out.push({ id: 'allocation', text: 'Switch to an `allocation` widget', why: 'Ask how a total splits across options.', run: (s) => setAt(s, ['widget'], { type: 'allocation', question: w.question ?? 'Split 100 points.', options: ['A', 'B', 'C'], total: 100 }) });
     return out;
   }
   const cols = undeclaredColumns(spec);

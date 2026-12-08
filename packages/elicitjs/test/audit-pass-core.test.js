@@ -207,7 +207,7 @@ describe('monotonic', () => {
             ds.set('p', 0.9, { index: 1 });
         });
         const schema = { year: { type: 'quantitative', domain: [2000, 2003] }, p: { type: 'quantitative', domain: [0, 1] } };
-        expect(run({ field: 'p' }, schema).some((w) => w.includes('monotonic') && w.includes('no row has a "x" column'))).toBe(true);
+        expect(run({ field: 'p', along: 'x' }, schema).some((w) => w.includes('monotonic') && w.includes('no row has a "x" column'))).toBe(true);
         expect(run({ field: 'p', along: 'year' }, schema)).toEqual([]);
     });
 });

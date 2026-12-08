@@ -10,7 +10,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "rect({ channels, orientation, width, height, cornerRadius, edits, id }) → Mark",
+      "rect({ channels, orientation, width, height, cornerRadius, gradient, edits, id }) → Mark",
       "rectX(options) → Mark   // value on x",
       "rectY(options) → Mark   // value on y",
     ],
@@ -57,7 +57,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "cornerRadius",
-        type: "number",
+        type: "number | (d) => number",
         default: "theme (0)",
         desc: (
           <>
@@ -118,6 +118,15 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             Explicit pixel extent — the rect becomes a fixed-size box centred on its <code className="inline">x</code>/<code className="inline">y</code> anchor. Overrides band and baseline→value. Bound to a field, it reads the field as pixels. To scale the field instead, give it a <code className="inline">scale: {'{'} range {'}'}</code> in pixels.
+          </>
+        ),
+      },
+      {
+        name: "cornerRadius",
+        type: "px",
+        desc: (
+          <>
+            Corner radius per rect. Bound to a field, it reads the field as pixels. To scale the field instead, give it a <code className="inline">scale: {'{'} range {'}'}</code> in pixels.
           </>
         ),
       },

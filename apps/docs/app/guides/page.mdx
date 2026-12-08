@@ -147,7 +147,7 @@ For a picture per row, or one inside a mark, see [Image](/marks/image).
 
 <Section id="live" title="Guides derived from the data">
 
-Every option takes a literal or a function of the guide context (`{ data, scales, features, ui, width, height, stage }`), so an annotation can read the rows it annotates. Here one rule is a fixed target and the other is the running **mean**. Guides rebuild each render, so it recomputes on every commit. The band tracks the spread the same way.
+Every option takes a literal or a function of the guide context (`{ data, scales, features, ui, width, height, stage }`), so an annotation can read the rows it annotates. A function option is called again every frame. Two kinds of option are fixed: `mark` on a tip or a proximity ring and a crosshair's `x` and `y` are set when the guide is made, and a `format`, a tip's `text` and a remaining's `label` take the value or the row, not the context. Here one rule is a fixed target and the other is the running **mean**. Guides rebuild each render, so it recomputes on every commit. The band tracks the spread the same way.
 
 <Example
   code={aMeanLineThatChasesTheBars}

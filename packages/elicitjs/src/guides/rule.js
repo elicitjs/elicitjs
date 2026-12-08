@@ -6,7 +6,7 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 //   elicit.guides.rule({ x: "Neutral" })             // vertical line at a category
 //   elicit.guides.rule({ y: ({ data }) => d3.mean(data, (d) => d.y), label: "mean" })
 
-import { resolveGuideOptions, warnUnknownGuideOptions, placeable } from './shared.js';
+import { resolveGuideOptions, warnUnknownGuideOptions, placeable, guideLabelSize } from './shared.js';
 
 /**
  * @param {{ x?: any, y?: any, stroke?: any, strokeDash?: any, strokeWidth?: any, opacity?: any, label?: any }} [options]
@@ -26,7 +26,7 @@ export function rule(options = {}) {
                 stroke = rt.stroke, strokeDash: strokeDasharray = rt.strokeDash,
                 strokeWidth = rt.strokeWidth, opacity = rt.opacity,
             } = resolveGuideOptions(options, ctx);
-            const fontSize = ctx.theme?.font?.labelSize || 10;
+            const fontSize = guideLabelSize(ctx.theme);
 
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];

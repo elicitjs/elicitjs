@@ -1,6 +1,6 @@
 // @ts-check
 import { baselineOf, isBand } from '../core/scales.js';
-import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, resolveValueAxis, orientationOf, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
+import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, resolveValueAxis, orientationOf, missingValue, hasSpan, spanEnds, oriented, optionChannel, cornerRadiusOf } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackFieldSchema, stackOrder, orderMembers, checkStackChannel } from './stack.js';
@@ -98,9 +98,10 @@ export function bar(options = {}) {
         handleColor,
         // { stops, direction }, stamped on each rect as `fillGradient`.
         gradient,
-        // Corner radius in px; defaults to the theme's `marks.bar.cornerRadius`.
+        // Corner radius in px, a constant for the `cornerRadius` channel.
         cornerRadius: cornerOpt,
     } = opts;
+    optionChannel(channels, 'cornerRadius', cornerOpt);
 
     const { xKey, yKey } = positionalKeys(channels);
     // Span mode: an endpoint channel declared on that axis.
@@ -216,7 +217,6 @@ export function bar(options = {}) {
             if (barDefaults.rx !== undefined) {
                 warn('unknown-option', 'bar:theme:rx', 'theme: a bar\'s corner radius token is `marks.bar.cornerRadius`; `marks.bar.rx` is not read.', { path: 'theme.marks.bar.rx', hint: 'Write `cornerRadius`.' });
             }
-            const rx = cornerOpt ?? barDefaults.cornerRadius;
 
             const handleStyle = resolveHandles(scales, { handles, handleSize, handleColor });
 
@@ -258,6 +258,8 @@ export function bar(options = {}) {
                     lo = Math.min(valuePos, baseline);
                     hi = Math.max(valuePos, baseline);
                 }
+                // Corner radius, in px; defaults to the theme's `marks.bar.cornerRadius`.
+                const rx = cornerRadiusOf(scales, channels, d, i, currentData, barDefaults.cornerRadius);
                 return {
                     type: 'rect',
                     ...(gradient ? { fillGradient: gradient } : {}),

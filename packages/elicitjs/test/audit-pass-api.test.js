@@ -400,7 +400,7 @@ describe('widgets', () => {
 // ── Breaking round: one widget contract, the public surface ─────────────────
 describe('widgets take one vocabulary', () => {
     it('seed every widget with `value` and bound it with `domain`', () => {
-        expect(widgets.allocation({ categories: ['a', 'b'], value: [70, 30] }).data.map((d) => d.share)).toEqual([70, 30]);
+        expect(widgets.allocation({ options: ['a', 'b'], value: [70, 30] }).data.map((d) => d.share)).toEqual([70, 30]);
         const hist = widgets.histogram({ bins: ['x', 'y'], domain: [0, 10], value: [4] });
         expect(hist.data.map((d) => d.n)).toEqual([4, 0]);
         expect(hist.schema.n.domain).toEqual([0, 10]);

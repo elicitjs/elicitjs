@@ -16,7 +16,7 @@ export const budget = {
   widget: {
     type: 'allocation',
     question: 'How would you split next quarter’s budget?',
-    categories: ['Hiring', 'Marketing', 'Tools', 'Travel'],
+    options: ['Hiring', 'Marketing', 'Tools', 'Travel'],
     total: 100,
   },
 };
@@ -159,7 +159,7 @@ export const ranking = {
   widget: {
     type: 'ranking',
     question: 'Rank these features by how much you would use them',
-    items: ['Offline mode', 'Shared lists', 'Reminders', 'Dark theme', 'Export'],
+    options: ['Offline mode', 'Shared lists', 'Reminders', 'Dark theme', 'Export'],
   },
 };
 
@@ -169,7 +169,7 @@ const chart = Elicit(compile({
   widget: {
     type: "ranking",
     question: "Rank these features by how much you would use them",
-    items: ["Offline mode", "Shared lists", "Reminders", "Dark theme", "Export"],
+    options: ["Offline mode", "Shared lists", "Reminders", "Dark theme", "Export"],
   },
 }));
 document.querySelector("#feature-rank").append(chart.dom());

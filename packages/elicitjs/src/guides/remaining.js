@@ -7,7 +7,7 @@ import { GUIDE_OPTIONS } from '../vocabulary.js';
 //
 // With no `total`, the target is read from the chart's `maintainSum` constraint.
 
-import { resolveGuideOptions, warnUnknownGuideOptions } from './shared.js';
+import { resolveGuideOptions, warnUnknownGuideOptions, guideLabelSize } from './shared.js';
 import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
 import { collectEdits, resolveChannels } from '../edit/route.js';
@@ -52,6 +52,9 @@ function editedColumns(ctx) {
     return out;
 }
 
+// `format` and `label` are functions of the number, not of the chart context.
+const KEEP = ['format', 'label'];
+
 /**
  * A read-only statement of what is left to allocate. Each option may be a
  * literal or a function of the chart context, except `format` and `label`,
@@ -82,8 +85,8 @@ export function remaining(options = {}) {
                 unit,
                 anchor = 'top-right',
                 fill = t.stroke || '#64748b',
-                fontSize = 11,
-            } = resolveGuideOptions(options, ctx, { keep: ['format', 'label'] });
+                fontSize = guideLabelSize(ctx?.theme),
+            } = resolveGuideOptions(options, ctx, KEEP);
 
             const data = rows || [];
             const rule = sumConstraint(ctx?.constraints || [], fieldOpt);
@@ -112,7 +115,9 @@ export function remaining(options = {}) {
                 return [];
             }
 
+            // Context rows are not part of the answer, so not of the sum.
             const used = data.reduce((sum, d) => {
+                if (ctx?.isContext && ctx.isContext(d)) return sum;
                 const v = d && d[field];
                 return sum + (typeof v === 'number' && Number.isFinite(v) ? v : 0);
             }, 0);

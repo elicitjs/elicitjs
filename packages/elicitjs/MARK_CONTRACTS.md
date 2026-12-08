@@ -64,7 +64,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
 <tr>
 <td><code>bar</code> / <code>barX</code> / <code>barY</code></td>
 <td>data</td>
-<td>band + value (or x1/x2, y1/y2 span); <code>stack</code> channel (raw) stacks</td>
+<td>band + value (or x1/x2, y1/y2 span); <code>stack</code> channel (raw) stacks; <code>cornerRadius</code> in px</td>
 <td>remove ok; create awkward (aggregates). Stacked: <code>edit.stack.cut</code> / <code>merge</code></td>
 <td>whole bar; stacked also boundary dots (<code>node.edge</code>) with a stack edit, or <code>handles: true</code></td>
 <td>band on category; <code>supportsStack</code> when stacked; warns when rows share a band unstacked</td>
@@ -72,7 +72,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
 <tr>
 <td><code>rect</code> / <code>rectX</code> / <code>rectY</code></td>
 <td>data</td>
-<td>independent spans / band / value per axis</td>
+<td>independent spans / band / value per axis; <code>width</code> / <code>height</code> / <code>cornerRadius</code> in px</td>
 <td>natural (regions)</td>
 <td>whole rect; <code>brushRect</code> zones</td>
 <td>band when categorical</td>
@@ -217,7 +217,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
 <tr>
 <td><code>node</code></td>
 <td><b>preset</b> → <code>composite</code> (plain)</td>
-<td>x/y shared; text/font/anchor/dx → the label; everything else → the dot</td>
+<td>x/y shared; text/font/anchor/dx/dy → the label; everything else → the dot</td>
 <td>natural (the dot is LAST, so it takes the composite's channel edits)</td>
 <td>the dot</td>
 <td>none — it reads no schema and knows nothing about networks</td>

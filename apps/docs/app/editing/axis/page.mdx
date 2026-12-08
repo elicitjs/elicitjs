@@ -94,7 +94,7 @@ The declared domain is the zoom-out ceiling, so you can always scroll back to th
 
 A burst of wheel ticks is one step in [history](/editing/history), so one undo restores the domain from before you scrolled. Each tick notifies `change`, and `chart.getSchema()` reads the current domain. The domain is the dataset's, so [charts that share a dataset](/dataset) zoom together.
 
-Zoom works on numeric and temporal axes, and on [a map](/marks/geo#zoom-pan), where it moves the `lon` and `lat` domains. Mark edits keep working at every zoom level: drag a point and it inverts through the zoomed scale. The buttons call `chart.setDomain` for each axis (see [below](#set-domain)).
+Zoom works on numeric and temporal axes, and on [a map](/marks/geo#zoom-pan), where it moves the `lon` and `lat` domains. Mark edits keep working at every zoom level: drag a point and it inverts through the zoomed scale. A zoom changes only what is drawn. The declared domain stays the limit on values, so you can drag a point out of the window and it is clipped at the plot's edge. The buttons call `chart.setDomain` for each axis (see [below](#set-domain)).
 
 <Example
   code={wheelBothAxes}
@@ -223,6 +223,8 @@ A plain wheel runs every `edit.view.zoom()` in the view. Declare one per axis wi
 <Section id="set-domain" title="Set a domain from outside">
 
 `chart.setDomain(field, domain)` writes a field's domain. It takes the same path as a wheel tick or a pan: one undo step, a `change` notification, and every scale reflows. Pass `null` to restore the domain declared in the schema.
+
+On a numeric or temporal field, a value may be anywhere in the declared domain or the current one, whichever reaches further. A narrower domain zooms in and leaves the declared limit. A wider one lets values reach its ends.
 
 `setDomain` returns `false` and logs a warning when the table declares no such field, or when the domain doesn't fit the field's type. A numeric or temporal field takes `[min, max]`; a categorical or ordinal one takes a list of distinct values. Pass `{ table }` to name a field of a table other than the primary one.
 

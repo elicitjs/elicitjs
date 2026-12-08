@@ -308,8 +308,9 @@ export function createChartApi(chart, deps) {
                 const scale = /** @type {any} */ (ch && ch.scale);
                 const fieldSpec = (ch && ch.field && fieldsOf(schemaSpec, feature.table)[ch.field]) || null;
                 const measure = (fieldSpec && fieldSpec.type) || null;
-                // The scale's domain, else the schema's declared domain.
-                const domain = (scale && typeof scale.domain === 'function' ? scale.domain() : null)
+                // The scale's domain (its value limit under a zoom, not the window),
+                // else the schema's declared domain.
+                const domain = (scale && (scale.limit || (typeof scale.domain === 'function' ? scale.domain() : null)))
                     || (fieldSpec && fieldSpec.domain) || null;
                 const range = scale && typeof scale.range === 'function' ? scale.range() : null;
                 return {

@@ -280,19 +280,6 @@ export function ringPolygon(coords) {
 }
 
 /**
- * Invert a plot-pixel pointer to lon/lat. Returns null outside the projection.
- * @param {ProjectionContext | null | undefined} projection
- * @param {{ x: number, y: number }} pointer
- * @returns {{ lon: number, lat: number } | null}
- */
-export function invertPoint(projection, pointer) {
-    if (!projection || !pointer) return null;
-    const ll = projection.invert([pointer.x, pointer.y]);
-    if (!ll) return null;
-    return { lon: ll[0], lat: ll[1] };
-}
-
-/**
  * Geographic AABB → screen rectangle: the pixel bounding box of the four projected
  * corners. Exact on a cylindrical projection, where a lon/lat box is a rectangle;
  * elsewhere the box's edges can bow past it.

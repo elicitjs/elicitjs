@@ -2,21 +2,25 @@
 // guides.crosshair: rules that follow the pointer, with the value under it read
 // off each axis at the plot edge.
 import { GUIDE_OPTIONS } from '../vocabulary.js';
-import { warnUnknownGuideOptions, plainValue } from './shared.js';
+import { warnUnknownGuideOptions, plainValue, resolveGuideOptions, guideLabelSize } from './shared.js';
 import { measureText } from '../core/measure.js';
 import { resolveFormat } from '../core/format.js';
 
+// Read when the guide is made: which rules it draws, and the formatter (a
+// function there is the formatter, not a function of the chart context).
+const KEEP = ['x', 'y', 'format'];
+
 /**
- * @param {{ x?: boolean, y?: boolean, readout?: boolean, stroke?: string, strokeDash?: string,
- *   fontSize?: number, format?: string | ((v: any) => string), touch?: boolean }} [options]
+ * @param {import('../types').CrosshairGuideOptions} [options]
  *   x / y     which rules to draw (default both)
  *   readout   label each rule with the axis value under the pointer (default true)
  *   touch     show for a finger, while it is on the chart (default true)
+ * The others may be functions of the chart context, read each frame.
  * @returns {import('../types').Guide}
  */
 export function crosshair(options = {}) {
     warnUnknownGuideOptions('crosshair', options, GUIDE_OPTIONS.crosshair);
-    const { x: onX = true, y: onY = true, readout = true, stroke, strokeDash = '3 3', fontSize: fontSizeOpt, format, touch = true } = options;
+    const { x: onX = true, y: onY = true, format } = options;
     const fmt = format != null ? resolveFormat(format) : null;
     /** @param {any} v @returns {string} */
     const show = (v) => (v == null ? '' : fmt ? fmt(v) : plainValue(v, 100));
@@ -28,10 +32,12 @@ export function crosshair(options = {}) {
         build: (_rows, scales, width, height, ctx) => {
             const p = ctx.ui?.pointer;
             if (!p || p.x < 0 || p.y < 0 || p.x > width || p.y > height) return [];
+            const {
+                readout = true, stroke, strokeDash = '3 3', fontSize = guideLabelSize(ctx.theme), touch = true,
+            } = resolveGuideOptions(options, ctx, KEEP);
             if (p.touch && !touch) return [];
             const rt = ctx.theme?.guide?.rule || {};
             const ink = stroke ?? rt.stroke ?? '#64748b';
-            const fontSize = fontSizeOpt ?? (ctx.theme?.font?.size || 10);
             const labelFill = ctx.theme?.axis?.labelFill || '#374151';
             const bg = ctx.theme?.background || '#ffffff';
             /** @type {import('../types').FeatureNode[]} */
