@@ -40,6 +40,20 @@ function putAttr(sel, name, value) {
 }
 
 /**
+ * @param {any} el
+ * @param {string} name a CSS property
+ * @param {any} v null removes
+ */
+function writeStyle(el, name, v) {
+  const now = el.style.getPropertyValue(name);
+  if (v == null) {
+    if (now !== "") el.style.removeProperty(name);
+  } else if (now !== String(v)) {
+    el.style.setProperty(name, v);
+  }
+}
+
+/**
  * @param {any} sel
  * @param {string} name a CSS property
  * @param {any} value a value, or a function of the datum; null removes
@@ -47,16 +61,13 @@ function putAttr(sel, name, value) {
 function putStyle(sel, name, value) {
   const fn = typeof value === "function" ? value : null;
   sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
-    const el = nodes[i];
-    const v = fn ? fn.call(el, d, i, nodes) : value;
-    const now = el.style.getPropertyValue(name);
-    if (v == null) {
-      if (now !== "") el.style.removeProperty(name);
-    } else if (now !== String(v)) {
-      el.style.setProperty(name, v);
-    }
+    writeStyle(nodes[i], name, fn ? fn.call(nodes[i], d, i, nodes) : value);
   });
 }
+
+// The effect properties but `cursor`, with their CSS names.
+/** @type {[string, string][]} */
+const EFFECT_CSS = ELEMENT_EFFECT_PROPS.filter((k) => k !== "cursor").map((k) => [k, cssProp(k)]);
 
 export class D3Renderer {
   constructor() {
@@ -1125,12 +1136,18 @@ export class D3Renderer {
    * @returns {any}
    */
   _applyEffectStyle(sel, cursorDefault = "move") {
-    for (const key of ELEMENT_EFFECT_PROPS) {
-      if (key === "cursor") continue;
-      sel.call(putStyle, cssProp(key), (/** @type {any} */ d) =>
-        d.effectStyle && d.effectStyle[key] != null ? d.effectStyle[key] : null,
-      );
-    }
+    sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
+      const el = nodes[i];
+      const fx = d.effectStyle || null;
+      // Most nodes are in no state: nothing to write, and nothing left to
+      // remove unless the last frame wrote some (`__fx`). Only this method
+      // writes these properties on a mark.
+      if (!fx && !el.__fx) return;
+      for (const [key, prop] of EFFECT_CSS) {
+        writeStyle(el, prop, fx && fx[key] != null ? fx[key] : null);
+      }
+      el.__fx = !!fx;
+    });
     sel.call(putStyle, "cursor", (/** @type {any} */ d) => {
       if (d.effectStyle && d.effectStyle.cursor != null) return d.effectStyle.cursor;
       return d.editable ? d.cursor || cursorDefault : "default";

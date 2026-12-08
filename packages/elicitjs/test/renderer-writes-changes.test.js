@@ -73,6 +73,29 @@ describe('a redraw writes only what changed', () => {
         expect(rect.getAttribute('transform')).toMatch(/^rotate\(-45 /);
     });
 
+    it('an effect style goes on with the state and comes off with it', async () => {
+        const el = await mount({
+            axes: false, schema, data: [{ x: 2, y: 5 }, { x: 8, y: 5 }],
+            effects: { selected: { fill: 'red', outline: false } },
+            marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits: [edit.select()] })],
+        });
+        const [a, b] = el.dom().querySelectorAll('circle.mark');
+        const key = (node) => node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        key(b);
+        await tick();
+        expect(b.style.getPropertyValue('fill')).toBe('red');
+        expect(a.style.getPropertyValue('fill')).toBe('');
+        // Another row takes the selection: the style moves with it.
+        key(a);
+        await tick();
+        expect(a.style.getPropertyValue('fill')).toBe('red');
+        expect(b.style.getPropertyValue('fill')).toBe('');
+        key(a);
+        await tick();
+        expect(el.getSelection()).toBe(null);
+        expect(a.style.getPropertyValue('fill')).toBe('');
+    });
+
     it('a label keeps its text node until the text changes, wrapped or not', async () => {
         const rows = (label) => [{ x: 5, y: 5, label }];
         const el = await mount({
