@@ -5,7 +5,7 @@
 // They draw through the design `theme.widget.design` names (widgets/designs.js)
 // and read its tokens each frame, so `spec.theme` or `setTheme()` restyles them.
 
-import { custom } from '../guides/index.js';
+import { custom } from '../guides/custom.js';
 import { warnUnknownGuideOptions } from '../guides/shared.js';
 import { GUIDE_OPTIONS } from '../vocabulary.js';
 import { resolveFormat } from '../core/format.js';
