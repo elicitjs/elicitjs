@@ -12,18 +12,10 @@ import { lineGenerator } from '../core/curves.js';
 import { markCenter } from '../edit/shared.js';
 import { parsePath, flatten } from '../plot/shapes.js';
 import { clamp, degToRad } from '../core/util.js';
+import { LAYER_PAINT } from '../renderers/shared.js';
 
 /** @typedef {[number, number]} Point */
 /** @typedef {{ points: Point[], closed: boolean, smooth?: boolean }} Outline */
-
-// The paint each layer gives a node that sets none, as the renderers do.
-/** @type {Record<string, Record<string, { fill?: string, stroke?: string }>>} */
-const LAYER_PAINT = {
-    marks: { path: { stroke: 'black' }, rect: { fill: 'black' }, circle: { fill: 'black' }, ellipse: { fill: 'black' }, line: { stroke: 'black' } },
-    background: { line: { stroke: '#6b7280' }, path: { stroke: 'black' } },
-    guide: { line: { stroke: 'black' }, path: { stroke: 'black' } },
-    effect: {},
-};
 
 // Hatching: line spacing and weight in px, and the angle the lines run at.
 const HATCH_GAP = 4.5;
@@ -380,7 +372,8 @@ function redraw(node, how, seen) {
     if (node.guide && !node.effect && node.type === 'rect' && !node.front) return [node];
 
     const layer = node.effect ? 'effect' : node.background ? 'background' : node.guide ? 'guide' : 'marks';
-    const base = (LAYER_PAINT[layer] || {})[node.type] || {};
+    // The paint the renderers give what the node leaves unset.
+    const base = LAYER_PAINT[layer][node.type] || {};
     const eff = node.effectStyle || {};
     const fill = eff.fill != null ? eff.fill : (node.fill != null ? node.fill : (base.fill || 'none'));
     const stroke = eff.stroke != null ? eff.stroke : (node.stroke != null ? node.stroke : (base.stroke || 'none'));

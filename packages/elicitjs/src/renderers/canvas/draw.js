@@ -2,7 +2,7 @@
 // Paints FeatureNodes with canvas 2D calls: same node types, layers and style
 // defaults as the D3 renderer. No interaction here.
 import { markCenter } from '../../edit/shared.js';
-import { STYLE_FIELDS, lineGenerator, partitionScene, fillBox, imageLayout, imageTiles, warnUndrawn } from '../shared.js';
+import { STYLE_FIELDS, LAYER_PAINT, lineGenerator, partitionScene, fillBox, imageLayout, imageTiles, warnUndrawn } from '../shared.js';
 import { warn } from '../../core/dev.js';
 import { clamp, degToRad } from '../../core/util.js';
 
@@ -317,9 +317,9 @@ function xHeight(ctx, size) {
 
 /**
  * @param {CanvasRenderingContext2D} ctx @param {any} node
- * @param {Record<string,any>} defaults @param {string} anchorDefault
+ * @param {Record<string,any>} defaults its `textAnchor` is the default anchor
  */
-function text(ctx, node, defaults, anchorDefault) {
+function text(ctx, node, defaults) {
     if (node.text == null) return;
     withAngle(ctx, node, () => {
         const s = styleOf(node, defaults);
@@ -327,7 +327,7 @@ function text(ctx, node, defaults, anchorDefault) {
         const family = node.fontFamily || (activeFont && activeFont.family) || 'sans-serif';
         const size = node.fontSize != null ? node.fontSize : ((activeFont && activeFont.size) || 10);
         ctx.font = `${node.fontStyle ? node.fontStyle + ' ' : ''}${node.fontWeight != null ? node.fontWeight + ' ' : ''}${size}px ${family}`;
-        ctx.textAlign = ALIGN[node.textAnchor || anchorDefault] || 'start';
+        ctx.textAlign = ALIGN[node.textAnchor || defaults.textAnchor] || 'start';
         ctx.textBaseline = BASELINE[node.dominantBaseline] || 'alphabetic';
 
         // A wrapped label paints its `lines`; otherwise one line of `text`.
@@ -381,29 +381,31 @@ function image(ctx, node) {
 }
 
 /**
- * Paint one ordinary mark node (non-background, non-guide).
+ * Paint one node with its layer's defaults (a `LAYER_PAINT` row). A type the
+ * layer does not list is not drawn.
  * @param {CanvasRenderingContext2D} ctx
  * @param {any} n
+ * @param {Record<string, Record<string, any>>} paint
  */
-function paintMark(ctx, n) {
+function drawNode(ctx, n, paint) {
     switch (n.type) {
         case 'path':
-            path(ctx, n, { fill: 'none', stroke: 'black', strokeWidth: 1, opacity: 1 });
+            if (paint.path) path(ctx, n, paint.path);
             break;
         case 'rect':
-            rect(ctx, n, { fill: 'black' });
+            if (paint.rect) rect(ctx, n, paint.rect);
             break;
         case 'circle':
-            circle(ctx, n, { fill: 'black' });
+            if (paint.circle) circle(ctx, n, paint.circle);
             break;
         case 'ellipse':
-            ellipse(ctx, n, { fill: 'black' });
+            if (paint.ellipse) ellipse(ctx, n, paint.ellipse);
             break;
         case 'line':
-            line(ctx, n, { stroke: 'black', strokeWidth: 1, opacity: 1 });
+            if (paint.line) line(ctx, n, paint.line);
             break;
         case 'text':
-            text(ctx, n, { fill: 'black', opacity: 1 }, 'middle');
+            if (paint.text) text(ctx, n, paint.text);
             break;
         default:
             break;
@@ -459,65 +461,9 @@ function paintMarks(ctx, nodes) {
         const filter = filterOf(nodes[i]);
         let j = i + 1;
         while (j < nodes.length && filterOf(nodes[j]) === filter) j++;
-        if (filter) throughFilter(ctx, filter, (c) => { for (let k = i; k < j; k++) paintMark(c, nodes[k]); });
-        else for (let k = i; k < j; k++) paintMark(ctx, nodes[k]);
+        if (filter) throughFilter(ctx, filter, (c) => { for (let k = i; k < j; k++) drawNode(c, nodes[k], LAYER_PAINT.marks); });
+        else for (let k = i; k < j; k++) drawNode(ctx, nodes[k], LAYER_PAINT.marks);
         i = j;
-    }
-}
-
-/**
- * Paint a guide-front node (rules, ticks, labels).
- * @param {CanvasRenderingContext2D} ctx
- * @param {any} n
- */
-function paintGuideFront(ctx, n) {
-    switch (n.type) {
-        case 'line':
-            line(ctx, n, { stroke: 'black', strokeWidth: 1, opacity: 1 });
-            break;
-        case 'circle':
-            circle(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 });
-            break;
-        case 'path':
-            path(ctx, n, { fill: 'none', stroke: 'black', strokeWidth: 1, opacity: 1 });
-            break;
-        case 'text':
-            text(ctx, n, { fill: 'black', opacity: 1 }, 'start');
-            break;
-        case 'rect':
-            rect(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 });
-            break;
-        default:
-            break;
-    }
-}
-
-/**
- * Paint an interaction-effect overlay (proximity ring / state outline). Handles
- * every shape `outlineNodes` can emit.
- * @param {CanvasRenderingContext2D} ctx
- * @param {any} n
- */
-function paintEffect(ctx, n) {
-    const defaults = { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 };
-    switch (n.type) {
-        case 'circle':
-            circle(ctx, n, defaults);
-            break;
-        case 'rect':
-            rect(ctx, n, defaults);
-            break;
-        case 'ellipse':
-            ellipse(ctx, n, defaults);
-            break;
-        case 'line':
-            line(ctx, n, defaults);
-            break;
-        case 'path':
-            path(ctx, n, defaults);
-            break;
-        default:
-            break;
     }
 }
 
@@ -558,17 +504,11 @@ export function paintScene(ctx, children, io) {
         // Background: tiles (floor), then everything else in scene order, as SVG does.
         background.filter((n) => n.type === 'image')
             .forEach((n) => image(ctx, n));
-        for (const n of background) {
-            if (n.type === 'image') continue;
-            if (n.type === 'rect') rect(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 });
-            else if (n.type === 'circle') circle(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 });
-            else if (n.type === 'line') line(ctx, n, { stroke: '#6b7280', strokeWidth: 1, opacity: 1 });
-            else if (n.type === 'text') text(ctx, n, { fill: '#374151', opacity: 1 }, 'middle');
-            else if (n.type === 'path') path(ctx, n, { fill: 'none', stroke: 'black', strokeWidth: 1, opacity: 1 });
-        }
+        // drawNode has no image case, so the tiles are not drawn twice.
+        for (const n of background) drawNode(ctx, n, LAYER_PAINT.background);
 
         /** @param {any} n */
-        const region = (n) => rect(ctx, n, { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 });
+        const region = (n) => rect(ctx, n, LAYER_PAINT.guide.rect);
         clipped(() => guideRegions.forEach(region));
         guideRegionsChrome.forEach(region);
     }
@@ -581,11 +521,11 @@ export function paintScene(ctx, children, io) {
 
     if (!only || only === 'above') {
         // Rules, constraint ticks, guide labels — in scene order.
-        clipped(() => guideFront.forEach((n) => paintGuideFront(ctx, n)));
-        guideFrontChrome.forEach((n) => paintGuideFront(ctx, n));
+        clipped(() => guideFront.forEach((n) => drawNode(ctx, n, LAYER_PAINT.guide)));
+        guideFrontChrome.forEach((n) => drawNode(ctx, n, LAYER_PAINT.guide));
 
         // Interaction overlays on top, clipped with their marks.
-        clipped(() => effects.forEach((n) => paintEffect(ctx, n)));
-        effectsChrome.forEach((n) => paintEffect(ctx, n));
+        clipped(() => effects.forEach((n) => drawNode(ctx, n, LAYER_PAINT.effect)));
+        effectsChrome.forEach((n) => drawNode(ctx, n, LAYER_PAINT.effect));
     }
 }

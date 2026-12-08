@@ -168,17 +168,52 @@ export function partitionScene(children, opts = {}) {
     return { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome };
 }
 
+// What a node leaves unset is painted with its layer's default for its type,
+// in both renderers and in looks/rough.js. A text's `textAnchor` is its default
+// anchor. A layer draws only the types it lists here (background images aside).
+// Guide regions are guide rects.
+const BARE = { fill: 'none', stroke: 'none', strokeWidth: 1, opacity: 1 };
+const PATH = { fill: 'none', stroke: 'black', strokeWidth: 1, opacity: 1 };
+/** @type {Record<'background' | 'marks' | 'guide' | 'effect', Record<string, Record<string, any>>>} */
+export const LAYER_PAINT = {
+    background: {
+        rect: BARE,
+        circle: BARE,
+        line: { stroke: '#6b7280', strokeWidth: 1, opacity: 1 },
+        text: { fill: '#374151', opacity: 1, textAnchor: 'middle' },
+        path: PATH,
+    },
+    marks: {
+        path: PATH,
+        rect: { fill: 'black' },
+        circle: { fill: 'black' },
+        ellipse: { fill: 'black' },
+        line: { stroke: 'black', strokeWidth: 1, opacity: 1 },
+        text: { fill: 'black', opacity: 1, textAnchor: 'middle' },
+    },
+    guide: {
+        rect: BARE,
+        line: { stroke: 'black', strokeWidth: 1, opacity: 1 },
+        circle: BARE,
+        path: PATH,
+        text: { fill: 'black', opacity: 1, textAnchor: 'start' },
+    },
+    effect: { circle: BARE, rect: BARE, ellipse: BARE, line: BARE, path: BARE },
+};
+
 // The node types each paint layer draws, in both renderers.
-const SHAPES = ['path', 'rect', 'circle', 'ellipse', 'line', 'text'];
+const MARK_TYPES = Object.keys(LAYER_PAINT.marks);
+const GUIDE_TYPES = Object.keys(LAYER_PAINT.guide);
+const EFFECT_TYPES = Object.keys(LAYER_PAINT.effect);
 /** @type {Record<string, { types: string[], name: string }>} */
 const LAYER_TYPES = {
-    background: { types: ['image', 'rect', 'circle', 'line', 'text', 'path'], name: 'the background (`background: true`)' },
-    marks: { types: SHAPES, name: 'the mark layer' },
-    chrome: { types: SHAPES, name: 'the mark layer' },
-    guideFront: { types: ['rect', 'line', 'circle', 'path', 'text'], name: 'a guide' },
-    guideFrontChrome: { types: ['rect', 'line', 'circle', 'path', 'text'], name: 'a guide' },
-    effects: { types: ['circle', 'rect', 'ellipse', 'line', 'path'], name: 'the effect layer' },
-    effectsChrome: { types: ['circle', 'rect', 'ellipse', 'line', 'path'], name: 'the effect layer' },
+    background: { types: ['image', ...Object.keys(LAYER_PAINT.background)], name: 'the background (`background: true`)' },
+    marks: { types: MARK_TYPES, name: 'the mark layer' },
+    chrome: { types: MARK_TYPES, name: 'the mark layer' },
+    guideFront: { types: GUIDE_TYPES, name: 'a guide' },
+    guideFrontChrome: { types: GUIDE_TYPES, name: 'a guide' },
+    effects: { types: EFFECT_TYPES, name: 'the effect layer' },
+    effectsChrome: { types: EFFECT_TYPES, name: 'the effect layer' },
 };
 
 /**

@@ -6,7 +6,7 @@ import { rectHitBox, MIN_GRAB, TOUCH_REACH } from "../../edit/pick.js";
 import {
   lineGenerator, STYLE_FIELDS, partitionScene, frameThrottle, MODIFIER_KEYS,
   CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, TOUCH_TAP_DISTANCE, tapDistance, hasTouch,
-  wheelDelta, fillBox, imageLayout, warnUndrawn,
+  wheelDelta, fillBox, imageLayout, warnUndrawn, LAYER_PAINT,
 } from "../shared.js";
 import { warn } from "../../core/dev.js";
 import { clamp } from "../../core/util.js";
@@ -69,6 +69,8 @@ function putStyle(sel, name, value) {
 // The effect properties but `cursor`, with their CSS names.
 /** @type {[string, string][]} */
 const EFFECT_CSS = ELEMENT_EFFECT_PROPS.filter((k) => k !== "cursor").map((k) => [k, cssProp(k)]);
+
+const { background: BG, marks: MARKS, guide: GUIDE, effect: EFFECT } = LAYER_PAINT;
 
 export class D3Renderer {
   constructor() {
@@ -1310,7 +1312,7 @@ export class D3Renderer {
       .call(putAttr, "class", "bg-rect")
       .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
-    this._applyStyle(rectSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
+    this._applyStyle(rectSel, BG.rect);
 
     // Legend size dots.
     const circleSel = bgLayer
@@ -1320,7 +1322,7 @@ export class D3Renderer {
       .call(putAttr, "class", "bg-circle")
       .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
-    this._applyStyle(circleSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
+    this._applyStyle(circleSel, BG.circle);
 
     const lineSel = bgLayer
       .selectAll("line")
@@ -1328,19 +1330,15 @@ export class D3Renderer {
       .join("line")
       .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
-    this._applyStyle(lineSel, {
-      stroke: "#6b7280",
-      strokeWidth: 1,
-      opacity: 1,
-    });
+    this._applyStyle(lineSel, BG.line);
 
     const textSel = bgLayer
       .selectAll("text")
       .data(ofType("text"))
       .join("text")
       .call(putStyle, "pointer-events", "none");
-    this._geomText(textSel, "middle");
-    this._applyStyle(textSel, { fill: "#374151", opacity: 1 });
+    this._geomText(textSel, BG.text.textAnchor);
+    this._applyStyle(textSel, BG.text);
 
     const pathSel = bgLayer
       .selectAll("path.bg-path")
@@ -1352,12 +1350,7 @@ export class D3Renderer {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
-    this._applyStyle(pathSel, {
-      fill: "none",
-      stroke: "black",
-      strokeWidth: 1,
-      opacity: 1,
-    });
+    this._applyStyle(pathSel, BG.path);
 
     // Joins append by type; restore scene order (images stay at the back).
     this._sceneOrder(bgLayer.selectAll("rect.bg-rect, circle.bg-circle, line, text, path.bg-path"), nodes);
@@ -1376,12 +1369,7 @@ export class D3Renderer {
       .call(putAttr, "class", "guide-region")
       .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
-    this._applyStyle(rectSel, {
-      fill: "none",
-      stroke: "none",
-      strokeWidth: 1,
-      opacity: 1,
-    });
+    this._applyStyle(rectSel, GUIDE.rect);
   }
 
   /**
@@ -1402,7 +1390,7 @@ export class D3Renderer {
       .call(putAttr, "class", "guide-rect")
       .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
-    this._applyStyle(rectSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
+    this._applyStyle(rectSel, GUIDE.rect);
 
     const lineSel = layer
       .selectAll("line.guide-line")
@@ -1411,11 +1399,7 @@ export class D3Renderer {
       .call(putAttr, "class", "guide-line")
       .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
-    this._applyStyle(lineSel, {
-      stroke: "black",
-      strokeWidth: 1,
-      opacity: 1,
-    });
+    this._applyStyle(lineSel, GUIDE.line);
 
     const circleSel = layer
       .selectAll("circle.guide-circle")
@@ -1424,12 +1408,7 @@ export class D3Renderer {
       .call(putAttr, "class", "guide-circle")
       .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
-    this._applyStyle(circleSel, {
-      fill: "none",
-      stroke: "none",
-      strokeWidth: 1,
-      opacity: 1,
-    });
+    this._applyStyle(circleSel, GUIDE.circle);
 
     const pathSel = layer
       .selectAll("path.guide-path")
@@ -1441,12 +1420,7 @@ export class D3Renderer {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
-    this._applyStyle(pathSel, {
-      fill: "none",
-      stroke: "black",
-      strokeWidth: 1,
-      opacity: 1,
-    });
+    this._applyStyle(pathSel, GUIDE.path);
 
     const textSel = layer
       .selectAll("text.guide-label")
@@ -1454,8 +1428,8 @@ export class D3Renderer {
       .join("text")
       .call(putAttr, "class", "guide-label")
       .call(putStyle, "pointer-events", "none");
-    this._geomText(textSel, "start");
-    this._applyStyle(textSel, { fill: "black", opacity: 1 });
+    this._geomText(textSel, GUIDE.text.textAnchor);
+    this._applyStyle(textSel, GUIDE.text);
 
     // Joins append by type; restore scene order.
     this._sceneOrder(
@@ -1474,12 +1448,6 @@ export class D3Renderer {
     /** @param {string} t */
     const ofType = (t) =>
       nodes.filter((/** @type {any} */ n) => n.type === t);
-    const effectPaint = {
-      fill: "none",
-      stroke: "none",
-      strokeWidth: 1,
-      opacity: 1,
-    };
 
     const circleSel = layer
       .selectAll("circle.effect")
@@ -1488,7 +1456,7 @@ export class D3Renderer {
       .call(putAttr, "class", "effect")
       .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
-    this._applyStyle(circleSel, effectPaint);
+    this._applyStyle(circleSel, EFFECT.circle);
 
     const rectSel = layer
       .selectAll("rect.effect")
@@ -1497,7 +1465,7 @@ export class D3Renderer {
       .call(putAttr, "class", "effect")
       .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
-    this._applyStyle(rectSel, effectPaint);
+    this._applyStyle(rectSel, EFFECT.rect);
 
     const ellipseSel = layer
       .selectAll("ellipse.effect")
@@ -1506,7 +1474,7 @@ export class D3Renderer {
       .call(putAttr, "class", "effect")
       .call(putStyle, "pointer-events", "none");
     this._geomEllipse(ellipseSel);
-    this._applyStyle(ellipseSel, effectPaint);
+    this._applyStyle(ellipseSel, EFFECT.ellipse);
 
     const lineSel = layer
       .selectAll("line.effect")
@@ -1515,7 +1483,7 @@ export class D3Renderer {
       .call(putAttr, "class", "effect")
       .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
-    this._applyStyle(lineSel, effectPaint);
+    this._applyStyle(lineSel, EFFECT.line);
 
     const pathSel = layer
       .selectAll("path.effect")
@@ -1526,7 +1494,7 @@ export class D3Renderer {
       .call(putAttr, "d", (/** @type {any} */ d) =>
         d.d ? d.d : lineGenerator(d.curve, d.closed)(d.points || []),
       );
-    this._applyStyle(pathSel, effectPaint);
+    this._applyStyle(pathSel, EFFECT.path);
 
     // Joins append by type; restore scene order.
     this._sceneOrder(
@@ -1554,7 +1522,7 @@ export class D3Renderer {
       )
       .call((/** @type {any} */ s) => this._wire(s));
     this._geomRect(rectSel);
-    this._applyStyle(rectSel, { fill: "black" });
+    this._applyStyle(rectSel, MARKS.rect);
     this._applyEffectStyle(rectSel, "move");
 
     // A zero-area rect can't be hit, so an editable collapsed bar gets a transparent
@@ -1597,7 +1565,7 @@ export class D3Renderer {
       )
       .call((/** @type {any} */ s) => this._wire(s));
     this._geomCircle(circleSel);
-    this._applyStyle(circleSel, { fill: "black" });
+    this._applyStyle(circleSel, MARKS.circle);
     this._applyEffectStyle(circleSel, "move");
   }
 
@@ -1674,7 +1642,7 @@ export class D3Renderer {
       )
       .call((/** @type {any} */ s) => this._wire(s));
     this._geomEllipse(sel);
-    this._applyStyle(sel, { fill: "black" });
+    this._applyStyle(sel, MARKS.ellipse);
     this._applyEffectStyle(sel, "move");
   }
 
@@ -1694,7 +1662,7 @@ export class D3Renderer {
       )
       .call((/** @type {any} */ s) => this._wire(s));
     this._geomLine(sel);
-    this._applyStyle(sel, { stroke: "black", strokeWidth: 1, opacity: 1 });
+    this._applyStyle(sel, MARKS.line);
     this._applyEffectStyle(sel, "move");
   }
 
@@ -1717,12 +1685,7 @@ export class D3Renderer {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
-    this._applyStyle(sel, {
-      fill: "none",
-      stroke: "black",
-      strokeWidth: 1,
-      opacity: 1,
-    });
+    this._applyStyle(sel, MARKS.path);
     this._applyEffectStyle(sel, "pointer");
     this._wire(sel);
   }
@@ -1742,8 +1705,8 @@ export class D3Renderer {
         (/** @type {any} */ d) => d.pointerEvents || "auto",
       )
       .call((/** @type {any} */ s) => this._wire(s));
-    this._geomText(sel, "middle");
-    this._applyStyle(sel, { fill: "black", opacity: 1 });
+    this._geomText(sel, MARKS.text.textAnchor);
+    this._applyStyle(sel, MARKS.text);
     this._applyEffectStyle(sel, "move");
   }
 
