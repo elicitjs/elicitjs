@@ -11,6 +11,7 @@ import { warn } from '../core/dev.js';
 import { lineGenerator } from '../core/curves.js';
 import { markCenter } from '../edit/shared.js';
 import { parsePath, flatten } from '../plot/shapes.js';
+import { clamp, degToRad } from '../core/util.js';
 
 /** @typedef {[number, number]} Point */
 /** @typedef {{ points: Point[], closed: boolean, smooth?: boolean }} Outline */
@@ -27,13 +28,13 @@ const LAYER_PAINT = {
 // Hatching: line spacing and weight in px, and the angle the lines run at.
 const HATCH_GAP = 4.5;
 const HATCH_WEIGHT = 1.1;
-const HATCH_ANGLE = (-41 * Math.PI) / 180;
+const HATCH_ANGLE = degToRad(-41);
 // A polygon with more edges than this is filled solid: hatching it costs too much.
 const HATCH_EDGE_LIMIT = 4000;
 // A vertex between two segments shorter than this, turning less than SOFT_TURN,
 // is a sample of a curve and not a corner.
 const SOFT_LENGTH = 14;
-const SOFT_TURN = (30 * Math.PI) / 180;
+const SOFT_TURN = degToRad(30);
 
 const CACHE_LIMIT = 4000;
 /** @type {Map<string, { stroke: string, fill: string | null, hatch: string | null, points: Point[] }>} */
@@ -73,7 +74,7 @@ function turned(points, node) {
     if (!node.angle) return points;
     const c = markCenter(node);
     if (!c) return points;
-    const a = (-node.angle * Math.PI) / 180;
+    const a = degToRad(-node.angle);
     const cos = Math.cos(a), sin = Math.sin(a);
     return points.map(([x, y]) => {
         const dx = x - c.cx, dy = y - c.cy;
@@ -87,7 +88,7 @@ function turned(points, node) {
  * @returns {Point[]}
  */
 function ellipsePoints(cx, cy, rx, ry) {
-    const n = Math.max(10, Math.min(48, Math.round((Math.PI * (rx + ry)) / 9)));
+    const n = clamp(Math.round((Math.PI * (rx + ry)) / 9), 10, 48);
     /** @type {Point[]} */
     const out = [];
     for (let i = 0; i < n; i++) {
@@ -196,7 +197,7 @@ function strokeCurve(out, pts, closed) {
     const n = pts.length;
     if (n < 2) return;
     /** @param {number} i */
-    const at = (i) => (closed ? pts[((i % n) + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]);
+    const at = (i) => (closed ? pts[((i % n) + n) % n] : pts[clamp(i, 0, n - 1)]);
     let d = `M${fmt(pts[0][0])},${fmt(pts[0][1])}`;
     const last = closed ? n : n - 1;
     for (let i = 0; i < last; i++) {
@@ -243,7 +244,7 @@ function resample(pts, step) {
 function strokeRun(out, run, closed, roughness, random, second) {
     let length = 0;
     for (let i = 1; i < run.length; i++) length += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);
-    const pts = closed ? run : resample(run, Math.max(8, Math.min(20, length / 3)));
+    const pts = closed ? run : resample(run, clamp(length / 3, 8, 20));
     const stray = roughness * (second ? 0.6 : 1.1);
     /** @type {Point[]} */
     const moved = pts.map(([x, y]) => [x + (random() * 2 - 1) * stray, y + (random() * 2 - 1) * stray]);
@@ -268,7 +269,7 @@ function strokeOutline(out, outline, roughness, random, second) {
         const bx = pts[i + 1][0] - p[0], by = pts[i + 1][1] - p[1];
         const la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
         if (!(la > 0) || !(lb > 0) || la > SOFT_LENGTH || lb > SOFT_LENGTH) return false;
-        return Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))) < SOFT_TURN;
+        return Math.acos(clamp((ax * bx + ay * by) / (la * lb), -1, 1)) < SOFT_TURN;
     });
     for (let start = 0; start < n - 1;) {
         let end = start + 1;

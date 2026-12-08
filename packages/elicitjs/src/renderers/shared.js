@@ -7,17 +7,17 @@ import { requestFrame } from '../core/util.js';
 
 // Style channels every mark may set, with their SVG attribute. The canvas
 // renderer maps `field` to a 2D-context property. A new style channel is one row here.
-/** @type {{ field: string, svgAttr: string, base: any }[]} */
+/** @type {{ field: string, svgAttr: string }[]} */
 export const STYLE_FIELDS = [
-    { field: 'fill', svgAttr: 'fill', base: null },
-    { field: 'stroke', svgAttr: 'stroke', base: null },
-    { field: 'strokeWidth', svgAttr: 'stroke-width', base: null },
-    { field: 'strokeDasharray', svgAttr: 'stroke-dasharray', base: null },
-    { field: 'strokeLinecap', svgAttr: 'stroke-linecap', base: null },
-    { field: 'strokeLinejoin', svgAttr: 'stroke-linejoin', base: null },
-    { field: 'opacity', svgAttr: 'opacity', base: null },
-    { field: 'fillOpacity', svgAttr: 'fill-opacity', base: null },
-    { field: 'strokeOpacity', svgAttr: 'stroke-opacity', base: null }
+    { field: 'fill', svgAttr: 'fill' },
+    { field: 'stroke', svgAttr: 'stroke' },
+    { field: 'strokeWidth', svgAttr: 'stroke-width' },
+    { field: 'strokeDasharray', svgAttr: 'stroke-dasharray' },
+    { field: 'strokeLinecap', svgAttr: 'stroke-linecap' },
+    { field: 'strokeLinejoin', svgAttr: 'stroke-linejoin' },
+    { field: 'opacity', svgAttr: 'opacity' },
+    { field: 'fillOpacity', svgAttr: 'fill-opacity' },
+    { field: 'strokeOpacity', svgAttr: 'stroke-opacity' }
 ];
 
 /**

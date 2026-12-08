@@ -4,6 +4,7 @@
 import { markCenter } from '../../edit/shared.js';
 import { STYLE_FIELDS, lineGenerator, partitionScene, fillBox, imageLayout, imageTiles, warnUndrawn } from '../shared.js';
 import { warn } from '../../core/dev.js';
+import { clamp, degToRad } from '../../core/util.js';
 
 // The font for the current paint pass (the theme's, else the host page's), set by
 // paintScene and read by text().
@@ -100,7 +101,7 @@ export function canFilter() {
 
 /**
  * Resolve a node's style: `node.effectStyle` wins, then the node's own value, then
- * the caller's default, then the shared base. An effect's `filter` is applied by
+ * the caller's default, else null. An effect's `filter` is applied by
  * `paintMarks`, and its `cursor` by renderers/pointer.js.
  * @param {any} node
  * @param {Record<string, any>} defaults
@@ -110,8 +111,8 @@ function styleOf(node, defaults) {
     /** @type {Record<string, any>} */
     const s = {};
     const eff = node.effectStyle;
-    for (const { field, base } of STYLE_FIELDS) {
-        const def = field in defaults ? defaults[field] : base;
+    for (const { field } of STYLE_FIELDS) {
+        const def = field in defaults ? defaults[field] : null;
         s[field] = eff && eff[field] != null
             ? eff[field]
             : (node[field] != null ? node[field] : def);
@@ -184,7 +185,7 @@ function withAngle(ctx, node, draw) {
         if (c) {
             ctx.save();
             ctx.translate(c.cx, c.cy);
-            ctx.rotate((-node.angle * Math.PI) / 180);
+            ctx.rotate(degToRad(-node.angle));
             ctx.translate(-c.cx, -c.cy);
             draw();
             ctx.restore();
@@ -232,7 +233,7 @@ function gradientOf(ctx, node, box) {
     const g = horizontal
         ? ctx.createLinearGradient(box.x, box.y, box.x + box.width, box.y)
         : ctx.createLinearGradient(box.x, box.y + box.height, box.x, box.y);
-    for (const [offset, color] of spec.stops) g.addColorStop(Math.max(0, Math.min(1, offset)), color);
+    for (const [offset, color] of spec.stops) g.addColorStop(clamp(offset, 0, 1), color);
     return g;
 }
 
@@ -403,9 +404,6 @@ function paintMark(ctx, n) {
             break;
         case 'text':
             text(ctx, n, { fill: 'black', opacity: 1 }, 'middle');
-            break;
-        case 'image':
-            // Only background images are painted.
             break;
         default:
             break;

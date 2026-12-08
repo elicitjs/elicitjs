@@ -9,6 +9,7 @@ import {
   wheelDelta, fillBox, imageLayout, warnUndrawn,
 } from "../shared.js";
 import { warn } from "../../core/dev.js";
+import { clamp } from "../../core/util.js";
 import { measureText, textBox } from "../../core/measure.js";
 
 // camelCase effect property -> CSS property name. Effects are CSS properties,
@@ -71,14 +72,10 @@ const EFFECT_CSS = ELEMENT_EFFECT_PROPS.filter((k) => k !== "cursor").map((k) =>
 
 export class D3Renderer {
   constructor() {
-    // node field -> [SVG attribute, base default], read by `_applyStyle`.
+    // node field -> SVG attribute, read by `_applyStyle`.
     // From STYLE_FIELDS in renderers/shared.js.
-    /** @type {[string, string, any][]} */
-    this.STYLE_ATTRS = STYLE_FIELDS.map(({ field, svgAttr, base }) => [
-      field,
-      svgAttr,
-      base,
-    ]);
+    /** @type {[string, string][]} */
+    this.STYLE_ATTRS = STYLE_FIELDS.map(({ field, svgAttr }) => [field, svgAttr]);
     // Plane gesture state lives on the renderer so it survives mid-drag re-renders.
     /** @type {any} */
     this._planeGesture = null;
@@ -1102,14 +1099,14 @@ export class D3Renderer {
   // -- style + geometry primitives -----------------------------------------
 
   /**
-   * Apply STYLE_ATTRS to a selection: node value, else `defaults[field]`, else base.
+   * Apply STYLE_ATTRS to a selection: node value, else `defaults[field]`, else none.
    * @param {any} sel
    * @param {Record<string, any>} [defaults]
    * @returns {any}
    */
   _applyStyle(sel, defaults = {}) {
-    for (const [field, attr, base] of this.STYLE_ATTRS) {
-      const def = field in defaults ? defaults[field] : base;
+    for (const [field, attr] of this.STYLE_ATTRS) {
+      const def = field in defaults ? defaults[field] : null;
       sel.call(putAttr, attr, (/** @type {any} */ d) =>
         d[field] != null ? d[field] : def,
       );
@@ -1810,7 +1807,7 @@ export class D3Renderer {
     // Slide a box of width `w` at `x` back inside the svg, which clips what overflows.
     const span = this._sceneSpan;
     const inside = (/** @type {number} */ x, /** @type {number} */ w) =>
-      !span || d.angle ? x : Math.max(span.x0 + RING, Math.min(x, span.x1 - w - RING));
+      !span || d.angle ? x : clamp(x, span.x0 + RING, span.x1 - w - RING);
     // Box: `editBox`, else a rect's own box. With neither, the field wraps the text.
     const box =
       d.editBox ||
@@ -1906,7 +1903,7 @@ export class D3Renderer {
           .attr("height", h + 2 * RING);
         frame.style("height", h + "px");
         const room = Math.max(0, (h - field.offsetHeight) / 2 - 2);
-        field.style.top = Math.max(-room, Math.min(room, shift)) + "px";
+        field.style.top = clamp(shift, -room, room) + "px";
       };
     } else {
       // Bare text: the field sits where the text is drawn and grows from its anchor.
