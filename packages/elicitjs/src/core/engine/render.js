@@ -4,7 +4,6 @@ import { resolveScales } from '../resolve.js';
 import { resolveView } from '../magnify.js';
 import { isNodeLocked } from '../lock.js';
 import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../edit/route.js';
-import { hitTestAny } from '../../edit/pick.js';
 import { portKey } from '../../plot/port.js';
 import { needsPlaneOnTop, rowTargeted } from '../../edit/drivers/index.js';
 import { grabsNode } from '../../edit/shared.js';
@@ -29,6 +28,7 @@ import {
     warnUnclaimedPick, warnUnknownEditOptions, warnNoTextEditor,
 } from '../guards.js';
 import { drawsRows, requestFrame, cancelFrame } from '../util.js';
+import { pointerPass, guidePass } from './render/guides.js';
 
 /**
  * Dim a ghost-preview node in place: scale its opacity by theme.ghost's and apply
@@ -147,6 +147,15 @@ function mergedBadges(nodes, counts, theme) {
  */
 
 /**
+ * What every pass in `render/` reads: the dependencies and the state that lives as
+ * long as the chart. Made once in `createRender`; a pass never copies it.
+ * @typedef {RenderDeps & {
+ *   chart: import('./state.js').ChartState,
+ *   scene: SceneGraph,
+ * }} PassContext
+ */
+
+/**
  * Rendering: the chart's container and size, and `update()`, which rebuilds the
  * scene graph from current state in named passes and hands it to the renderer.
  *
@@ -155,7 +164,7 @@ function mergedBadges(nodes, counts, theme) {
  */
 export function createRender(chart, deps) {
     const {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt, motionDuration, rendered,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, fold, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
@@ -403,6 +412,9 @@ export function createRender(chart, deps) {
         return memo.rows;
     };
 
+    /** @type {PassContext} */
+    const ctx = { ...deps, chart, scene };
+
     // The tables as drawn. While a row of a layout table is dragged, its rows are
     // drawn as a release would leave them: a nest proposal's layout (`live`) when a
     // hierarchy node would change container, else the committed rows settled around
@@ -648,76 +660,6 @@ export function createRender(chart, deps) {
             }
             paintOrder(ghostBuilt).forEach((/** @type {any} */ node) => scene.add(node));
         }
-    };
-
-    // POINTER: resolve the row under the pointer (ui.hit / ui.hits) for the guides that
-    // read it.
-    const pointerPass = () => {
-        if (tracksPointer && ui.pointer) {
-            // One hit per feature, topmost first, so a tip bound to a mark finds its
-            // row under a label drawn over it.
-            /** @type {{ featureId: string, index: number, node: any }[]} */
-            const hits = [];
-            for (let i = features.length - 1; i >= 0; i--) {
-                const nodesAt = visibleAt(featureNodes[features[i].id] || [], ui.pointer.x, ui.pointer.y);
-                const hit = hitTestAny(nodesAt, ui.pointer.x, ui.pointer.y);
-                if (!hit) continue;
-                // A path has no row of its own: use its nearest vertex's row.
-                let index = hit.index;
-                if (index == null && Array.isArray(hit.pointRows) && Array.isArray(hit.points)) {
-                    let best = Infinity;
-                    hit.points.forEach((/** @type {any} */ p, /** @type {number} */ k) => {
-                        if (!p) return;
-                        const ptr = /** @type {{ x: number, y: number }} */ (ui.pointer);
-                        const dd = Math.hypot(p[0] - ptr.x, p[1] - ptr.y);
-                        if (dd < best) { best = dd; index = hit.pointRows[k]; }
-                    });
-                }
-                if (index == null && hit.data == null) continue;
-                hits.push({ featureId: hit.featureId, index, node: hit });
-            }
-            ui.hits = hits;
-            ui.hit = hits[0] || null;
-        } else {
-            ui.hits = [];
-            ui.hit = null;
-        }
-    };
-
-    // GUIDES: build every guide against the chart state.
-    const guidePass = () => {
-        const guideCtx = {
-            scales: chart.scales,
-            // The primary table's rows; a guide about a mark reads its table via tableOf.
-            data: primaryRows(),
-            tableOf,
-            constraintsIn,
-            constraints: datasetConstraints,
-            features,
-            featureNodes,
-            ui,
-            effects,
-            theme,
-            width: chart.innerWidth,
-            height: chart.innerHeight,
-            // So an edit's guide can hide while its edit is inactive.
-            stage: getStage()
-        };
-        // A guide's `background` node (guides.image) is the floor: after the
-        // panel, before gridlines and marks.
-        let floor = scene.children.findIndex((/** @type {any} */ n) => !n.panel);
-        if (floor < 0) floor = scene.children.length;
-        allGuides.forEach(guide => {
-            const at = (spec.guides || []).indexOf(guide);
-            const nodes = warnScope(at < 0 ? undefined : `guides[${at}]`, () => guide.build(
-                guideCtx.data, chart.scales, chart.innerWidth, chart.innerHeight, guideCtx,
-            )) || [];
-            nodes.forEach((/** @type {any} */ node) => {
-                node.guide = true;
-                if (node.background) scene.children.splice(floor++, 0, node);
-                else scene.add(node);
-            });
-        });
     };
 
     // STATE: decide every interaction effect (hovered / selected / target / grabbed) and
@@ -1030,8 +972,8 @@ export function createRender(chart, deps) {
         const { planeOnTop, hasWheel, planeCursor } = planeState();
         buildPass();
         ghostPass();
-        pointerPass();
-        guidePass();
+        pointerPass(ctx);
+        guidePass(ctx);
         statePass();
         lookPass();
 
