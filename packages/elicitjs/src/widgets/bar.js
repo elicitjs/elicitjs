@@ -7,7 +7,7 @@ import { prompt, barTracks } from './theme.js';
 import { barPaint } from './parts.js';
 
 /**
- * @param {{ look: import('./shared.js').WidgetLook, id: string, opacity: number,
+ * @param {{ look: ReturnType<typeof import('./shared.js').widgetLook>, id: string, opacity: number,
  *   question: string, width: number, height: number,
  *   margins: { top: number, right: number, bottom: number, left: number },
  *   x: string, categories: any[], y: string, domain: [number, number], data: any[],

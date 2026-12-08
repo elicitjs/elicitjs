@@ -240,7 +240,9 @@ elicitjs/
 │   │   │   ├── view.js      # The chart's read surface for outside UI: scene, hit, scale, edits, metrics, toInner/toClient
 │   │   │   ├── hover.js     # Linked hover across the charts on one dataset
 │   │   │   ├── carry.js     # Eases a mark's nodes after build() (`motion: true`)
-│   │   │   └── render.js    # Container, sizing, and update(): layout, scales, build, ghost, guides, state pass
+│   │   │   ├── render.js    # Container, sizing, and update(), which runs the passes in order over one context object
+│   │   │   └── render/      # The passes: layout.js (bands, scales), plane.js, build.js, live.js (rows in motion), ghost.js, guides.js, state.js
+│   │   ├── util.js         # Small helpers every layer shares (numOf, clamp, degToRad, drawsRows, rowKey); imports nothing
 │   │   ├── schema.js       # Schema normalisation: structures, tables, roles, field types and domains
 │   │   ├── hierarchy.js    # The tree table (a links table declared `tree`/`nesting`)
 │   │   ├── fit.js          # Settles spatial layout boxes: place, carry, space (dodge / slots), fit, custom
@@ -293,7 +295,7 @@ elicitjs/
 │   ├── authoring/          # Building blocks for new vocabulary (also `elicitjs/authoring`); index.d.ts is generated
 │   ├── format.js           # Display formatters (number/percent/si/time/prefix/suffix); core/format.js holds resolveFormat
 │   ├── renderers/
-│   │   ├── d3-renderer/    # The default SVG renderer
+│   │   ├── d3-renderer/    # The default SVG renderer: index.js (the draw), gestures.js, defs.js, editor.js (inline text), dom.js
 │   │   ├── canvas/         # The canvas-2D renderer (same Renderer contract)
 │   │   ├── pointer.js      # Pointer gestures for a single-element renderer (geometric hit test)
 │   │   └── shared.js       # Paint layers, style fields, gesture thresholds
@@ -309,6 +311,7 @@ elicitjs/
 │   ├── verify-browser.mjs  # Starts the browser gate (--only, --base, --json)
 │   ├── check-warnings.mjs  # Regression gate: zero [elicit] warnings on docs routes
 │   ├── check-exports.mjs   # Gate: exports ↔ index.d.ts ↔ vocabulary.js ↔ JSON grammar
+│   ├── declarations.mjs    # Reads src/index.d.ts for check-exports and gen-spec-schema
 │   ├── check-bundle.mjs    # Gate: the bundle keeps its diagnostics and ships in the tarball
 │   └── gen-authoring-types.mjs  # Generates src/authoring/index.d.ts
 ├── vite.lib.config.js      # Library build → dist/elicit.js

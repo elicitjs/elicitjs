@@ -7,8 +7,6 @@
 import { isBand, isDiscrete } from '../core/scales.js';
 import { degToRad } from '../core/util.js';
 
-export { degToRad };
-
 /**
  * Pixel point at radius `r` and math-degrees `deg` about (cx, cy).
  * @param {number} cx

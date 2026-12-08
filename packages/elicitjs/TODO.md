@@ -169,7 +169,7 @@ every shader look: `supports.shaders`, and a warning anywhere else.
 **What it needs that a static look does not:**
 
 - **A mask.** The fragment must know which pixels belong to the state. The state pass
-  (`statePass` in `core/engine/render.js`) already knows the nodes, but only stamps
+  (`statePass` in `core/engine/render/state.js`) already knows the nodes, but only stamps
   the merged `effectStyle`. It would stamp the states a node is in, and the canvas
   renderer would paint those nodes into a second texture (`u_mask`).
 - **The pointer and the time.** `u_pointer` in chart px, and `u_time` since the state

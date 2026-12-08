@@ -9,7 +9,7 @@
 //
 // The context is `build`'s 5th argument: { scales, data, constraints, features,
 // featureNodes, ui, effects, theme, width, height, stage } (`guideCtx` in
-// core/engine/render.js). Guides never mutate it.
+// core/engine/render/guides.js). Guides never mutate it.
 
 import { warn, warnUnknownKeys } from '../core/dev.js';
 import { GUIDE_UNIVERSAL_OPTIONS } from '../vocabulary.js';

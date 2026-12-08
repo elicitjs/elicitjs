@@ -43,16 +43,11 @@ export function widgetLook(theme) {
 }
 
 /**
- * @typedef {{ t: import('../types').WidgetTokens, design: import('../types').ResolvedWidgetDesign,
- *   theme: import('../types').ThemeSpec }} WidgetLook
- */
-
-/**
  * A widget: it warns about options it does not read, resolves `opts.theme` once
  * with `widgetLook`, and hands both to `build`, which returns the spec.
  * @template O
  * @param {string} name the keyword, as in `WIDGET_OPTIONS`
- * @param {(opts: O, look: WidgetLook) => import('../types').ElicitSpec} build
+ * @param {(opts: O, look: ReturnType<typeof widgetLook>) => import('../types').ElicitSpec} build
  * @returns {(opts?: O) => import('../types').ElicitSpec}
  */
 export function defineWidget(name, build) {

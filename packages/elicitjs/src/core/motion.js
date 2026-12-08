@@ -6,7 +6,7 @@
 // `getData()` and `onChange` never see a value in between.
 //
 // Two clients. The hierarchy's layout eases ROWS before `build()` (`easeRows`,
-// engine/render.js `liveTables`): the eased value is a real value of its column.
+// engine/render/live.js `liveTables`): the eased value is a real value of its column.
 // A mark with `motion: true` eases its NODES after `build()` (`easeNodes`,
 // engine/carry.js): a discrete scale has nothing between two slots.
 // A third eases how far each row is into each effect state (engine/fade.js), so
