@@ -132,7 +132,9 @@ east past 180 to a `[-180, 180]` lon domain; a `cornerRadius` bound to a field w
 the B28 problem; the B28 warning may also fire for an author's own d3 scale instance on `width`
 (not re-checked); `spec.scales.width` no longer reaches a `width` field that states no scale; `editReaches`
 (`trendGeometry.js`) belongs beside `handleRule` in `mark.js`; the two overlap removers of S9 are
-still separate.
+still separate; the MCP test "lists the charts, reads one, and writes rows that meet its rules"
+(`packages/mcp/test/charts.test.js`) failed once in eight runs on a busy machine and passed alone
+and in the three runs after it, so it has a timing or ordering dependence (not looked into).
 
 ---
 
