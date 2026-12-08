@@ -1,7 +1,6 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
-import { oneField, proposedRows } from './shared.js';
-import { warn } from '../core/dev.js';
+import { acceptsAll, oneField, proposedRows } from './shared.js';
 
 // maintainSum: holds the sum of `field` to `total`.
 //   'cap' (default)  bound the touched row by the remaining budget
@@ -77,12 +76,12 @@ export function maintainSum(options = {}) {
     const { total, field: named, strategy = 'cap', table } = constraintOptions('maintainSum', options);
     const field = oneField('maintainSum', named);
     if (typeof total !== 'number') {
-        warn(
-            'missing-option', 'maintainSum:target',
+        return acceptsAll(
+            'maintainSum:target',
             'maintainSum() needs the total the rows must sum to — maintainSum({ total: 100 }). ' +
-            'Without one the constraint accepts every edit unchanged.', { at: 'total' }
+            'Without one the constraint accepts every edit unchanged.',
+            'total', { type: 'maintainSum', options: { total, strategy }, field, table }
         );
-        return defineConstraint(() => undefined, { type: 'maintainSum', options: { total, strategy }, field, table });
     }
 
     if (strategy === 'normalize') {

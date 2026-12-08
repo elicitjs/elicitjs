@@ -1,7 +1,7 @@
 // @ts-check
 import { defineConstraint, constraintOptions } from './define.js';
 import { warn } from '../core/dev.js';
-import { rewrap, proposedRows, movedFields } from './shared.js';
+import { acceptsAll, rewrap, proposedRows, movedFields } from './shared.js';
 
 // ordering: keeps several fields of one row in order.
 //
@@ -60,13 +60,13 @@ export function ordering(options = {}) {
     const order = Array.isArray(field) ? field : (field != null ? [field] : []);
 
     if (order.length < 2) {
-        warn(
-            'missing-option', 'ordering:fields',
+        return acceptsAll(
+            'ordering:fields',
             'ordering() needs at least two columns, in order — ' +
             "ordering({ field: ['lo', 'mean', 'hi'] }). " +
-            'Without them the constraint accepts every edit unchanged.', { at: 'field' }
+            'Without them the constraint accepts every edit unchanged.',
+            'field', { type: 'ordering', options: { strategy }, field: order, table }
         );
-        return defineConstraint(() => undefined, { type: 'ordering', options: { strategy }, field: order, table });
     }
 
     /**
