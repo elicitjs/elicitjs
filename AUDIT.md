@@ -632,7 +632,7 @@ The day counts are my estimates.
    simplifications (S12, S9, S7) were not taken with them and stay in step 6.
 6. **Done; S5, S6 and S9 did not hold and are skipped.** **Consolidation (about a week): S1 to S16** not already done, and the dead code in section 7.
    Do S1, S13 and section 7 first: they are mechanical and low risk.
-7. **Partly done: D3, D4, D6, D10, D11 and the first part of D8.** **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
+7. **Done, except the rest of D8, kept for later.** **Decisions D1 to D11,** in one pass before the next alpha, so the changelog takes one set of
    renames.
 8. **Ongoing: U2 and T8.** Move tests to per-feature files and browser checks into unit tests
    as each area is touched.
