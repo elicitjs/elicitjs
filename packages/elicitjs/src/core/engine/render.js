@@ -1,33 +1,24 @@
 // @ts-check
 import { SceneGraph, paintOrder } from '../scene.js';
-import { resolveScales } from '../resolve.js';
-import { resolveView } from '../magnify.js';
 import { isNodeLocked } from '../lock.js';
 import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../edit/route.js';
-import { portKey } from '../../plot/port.js';
-import { needsPlaneOnTop, rowTargeted } from '../../edit/drivers/index.js';
+import { rowTargeted } from '../../edit/drivers/index.js';
 import { grabsNode } from '../../edit/shared.js';
-import { stateEffectNodes, outlineNodes, effectStyleFor, elementEffectOf, othersOf, EFFECT_STATES } from '../effects.js';
-import { neighboursOf } from '../neighbours.js';
 import { panelNodes } from '../panel.js';
-import { reserveLegends } from '../legends.js';
-import { reserveTitles, titleNodes } from '../titles.js';
-import { treeOf, nestingOf } from '../hierarchy.js';
-import { layoutIO } from '../fit.js';
-import { createMotion, easeRows } from '../motion.js';
+import { titleNodes } from '../titles.js';
+import { treeOf } from '../hierarchy.js';
+import { createMotion } from '../motion.js';
 import { createNodeMotion } from './carry.js';
-import { createFade, blendStyle } from './fade.js';
+import { createFade } from './fade.js';
 import { fieldsOf } from '../schema.js';
-import { warn, warnScope } from '../dev.js';
-import { cursorFor, planeCursorFor } from '../../edit/cursor.js';
+import { warnScope } from '../dev.js';
+import { cursorFor } from '../../edit/cursor.js';
 import {
-    markLabel,
-    warnScaleRequirements, warnScopeMismatch, warnProjectionCartesianMix, warnImageSupport,
-    warnDuplicatePlaneEdits, warnUnreachableLegendRow, warnConnectConflict, warnNestAlone,
-    warnCreateOnNonMark, warnCreateEmptyExtent, warnDeadEditChannels, warnMissingEditChannels, warnHiddenHandles,
-    warnUnclaimedPick, warnUnknownEditOptions, warnNoTextEditor,
+    markLabel, warnScaleRequirements, warnScopeMismatch, warnImageSupport, warnDuplicatePlaneEdits, warnUnreachableLegendRow, warnConnectConflict, warnNestAlone, warnCreateOnNonMark, warnCreateEmptyExtent, warnDeadEditChannels, warnMissingEditChannels, warnHiddenHandles, warnUnclaimedPick, warnUnknownEditOptions, warnNoTextEditor,
 } from '../guards.js';
 import { drawsRows, requestFrame, cancelFrame } from '../util.js';
+import { recomputeInner, titleWidth, layoutPass, resolvePass } from './render/layout.js';
+import { planeState } from './render/plane.js';
 import { pointerPass, guidePass } from './render/guides.js';
 import { statePass } from './render/state.js';
 import { ghostPass } from './render/ghost.js';
@@ -156,7 +147,7 @@ function mergedBadges(nodes, counts, theme) {
  */
 export function createRender(chart, deps) {
     const {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, inFlight, activeEdits, fold, selectionList, selectionPrimary, hoverWide, handleKey, clipNow, motionDuration, rendered,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, dims, schema, schemaSpec, tracksPointer, featureNodes, hierarchyNodes, hasLayout, layoutTables, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, layoutMoved, inFlight, activeEdits, fold, hoverWide, handleKey, clipNow, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
@@ -173,30 +164,13 @@ export function createRender(chart, deps) {
         container.style.height = `${chart.curH}px`;
     }
 
-    // recomputeInner: inner dims from outer dims minus margins. measure (reflow only):
-    // re-read the container width; returns whether it changed.
-    // A chart smaller than its margins draws in a zero-size plot, never a negative
-    // one (that would reverse every scale).
-    const recomputeInner = () => {
-        const m = chart.effectiveMargins;
-        const w = chart.curW - m.left - m.right;
-        const h = chart.curH - m.top - m.bottom;
-        if (w < 0 || h < 0) {
-            warn('degraded-drawing', 'chart:margins',
-                `The chart (${chart.curW} x ${chart.curH} px) is smaller than its margins (left ${m.left}, right ${m.right}, top ${m.top}, bottom ${m.bottom}), so its plot has no room to draw in.`,
-                { path: 'margins', hint: 'Make the chart larger, or its margins, legends and titles smaller.' });
-        }
-        chart.innerWidth = Math.max(0, w);
-        chart.innerHeight = Math.max(0, h);
-        dims.width = chart.innerWidth;
-        dims.height = chart.innerHeight;
-    };
+    // measure (reflow only): re-read the container width; returns whether it changed.
     const measure = () => {
         if (mode !== 'reflow') return false;
         const w = container.clientWidth || designW;
         if (w > 0 && w !== chart.curW) {
             chart.curW = w;
-            recomputeInner();
+            recomputeInner(chart, dims);
             return true;
         }
         return false;
@@ -213,106 +187,10 @@ export function createRender(chart, deps) {
         } else if (mode === 'reflow') {
             container.style.height = `${chart.curH}px`;
         }
-        recomputeInner();
+        recomputeInner(chart, dims);
     };
 
     const scene = new SceneGraph();
-
-    // Titles wrap to the chart width from the plot's left edge.
-    const titleWidth = () => Math.max(0, chart.curW - chart.effectiveMargins.left - 4);
-
-    // LAYOUT: reserve the legend, axis-title and chart-title bands, and size the plot
-    // rect.
-    const layoutPass = () => {
-        // Legend bands depend only on scale domains, so one provisional resolve is
-        // enough. Bands from inside out: author margin (axes), legends, titles.
-        chart.effectiveMargins = { ...authorMargins };
-        recomputeInner();
-        let legendBands = { top: 0, right: 0, bottom: 0, left: 0 };
-        // An axis title reserves only what it needs beyond the author's margin.
-        /** @type {Record<string, number>} */
-        const axisBands = { top: 0, right: 0, bottom: 0, left: 0 };
-        if (hasLegends || hasAxisTitles) {
-            const provisional = resolveScales(features, chart.tables, liveSpec, dims);
-            /** @type {any} */ (provisional).theme = theme; // measure reads legend font tokens
-            for (const f of features) {
-                if (!f || !f.isAxis || typeof f.measureTitle !== 'function') continue;
-                const side = f.anchor || (f.channel === 'y' ? 'left' : 'bottom');
-                if (!(side in axisBands)) continue;
-                const need = f.measureTitle(provisional) || 0;
-                const short = need - /** @type {any} */ (authorMargins)[side];
-                if (short > axisBands[side]) axisBands[side] = short;
-            }
-            if (hasLegends) {
-                // A legend sits past the axis's own room, and wraps at the plot that leaves.
-                const past = {
-                    top: authorMargins.top + axisBands.top, right: authorMargins.right + axisBands.right,
-                    bottom: authorMargins.bottom + axisBands.bottom, left: authorMargins.left + axisBands.left,
-                };
-                const plot = { width: Math.max(0, dims.width - axisBands.left - axisBands.right), height: Math.max(0, dims.height - axisBands.top - axisBands.bottom) };
-                legendBands = reserveLegends(features, provisional, past, 8, plot);
-            }
-        }
-        chart.effectiveMargins = {
-            top: authorMargins.top + axisBands.top + legendBands.top,
-            right: authorMargins.right + axisBands.right + legendBands.right,
-            bottom: authorMargins.bottom + axisBands.bottom + legendBands.bottom,
-            left: authorMargins.left + axisBands.left + legendBands.left,
-        };
-        // Reserved once the left margin is known, at the width the titles are drawn at.
-        const titleBands = reserveTitles(spec, theme, titleWidth());
-        chart.effectiveMargins.top += titleBands.top;
-        chart.effectiveMargins.bottom += titleBands.bottom;
-        recomputeInner();
-    };
-
-    // SCALES: re-resolve the global scales from the live data, stamp the reserved keys on
-    // the scale map, and settle a hierarchy. Returns whether the settle moved rows.
-    const resolvePass = () => {
-        const view = resolveView(features, chart.tables, liveSpec, dims, seedSchemaSpec, magnifies);
-        chart.scales = view.scales;
-        chart.baseScales = view.base;
-        chart.magnify = view.magnify;
-        // Reserved non-Scale keys on the scale map, shared by build() and edit ctx:
-        // projection (set by resolveScales), theme, selection (first selected
-        // primary row, or null), selectionAll (every selected row per table), and schema.
-        for (const map of new Set([chart.scales, chart.baseScales])) {
-            /** @type {any} */ (map).theme = theme;
-            /** @type {any} */ (map).selection = selectionPrimary();
-            /** @type {any} */ (map).selectionAll = selectionList;
-            /** @type {any} */ (map).schema = schema;
-        }
-        warnProjectionCartesianMix(features, chart.scales);
-        // Settle the hierarchy against the current scales, if this chart's pixels
-        // are the ones its rows are settled in. Another chart's rows are drawn as stored.
-        return settleOwn();
-    };
-
-    // PLANE: whether the interaction plane sits on top, listens to the wheel, and which
-    // cursor it shows.
-    const planeState = () => {
-        // The plane sits on top when an active edit picks from the pointer position
-        // (nearest/sweep/draw/brush). Per render, since the active set changes with the stage.
-        const planeOnTop = features.some(feature => needsPlaneOnTop(activeEdits(feature)));
-        const hasWheel = features.some(feature => activeEdits(feature).some(e => e.gesture === 'wheel'));
-        chart.planeRaised = planeOnTop;
-        // Resting cursor from the plane-picked edits; a hover or session overrides it.
-        let planeCursor = planeOnTop
-            ? planeCursorFor(features.map(feature => ({
-                feature, edits: activeEdits(feature).filter(e => e.pick !== 'direct'),
-            })), chart.scales)
-            : 'pointer';
-        // Over a grabbable mark, show its cursor; else a driver's session cursor hint.
-        const hoveredNode = planeOnTop && ui.hover && ui.hover.node;
-        if (hoveredNode && hoveredNode.editable) planeCursor = hoveredNode.cursor || 'move';
-        else if (planeOnTop && ui.session) {
-            for (const fid of Object.keys(ui.session)) {
-                const cur = ui.session[fid] && ui.session[fid].cursor;
-                if (cur) { planeCursor = cur; break; }
-            }
-        }
-        return { planeOnTop, hasWheel, planeCursor };
-    };
 
     // Motion (core/motion.js): what is drawn eases to where it belongs. Each client
     // opens a track; `update()` starts the frame and keeps rendering until all arrive.
@@ -485,7 +363,7 @@ export function createRender(chart, deps) {
         paintOrder(built).forEach((/** @type {any} */ node) => scene.add(node));
         // The chart's title block and caption, as background chrome.
         if (spec.title || spec.subtitle || spec.caption) {
-            titleNodes(spec, theme, { outerHeight: chart.curH, effectiveMargins: chart.effectiveMargins, maxWidth: titleWidth() })
+            titleNodes(spec, theme, { outerHeight: chart.curH, effectiveMargins: chart.effectiveMargins, maxWidth: titleWidth(chart) })
                 .forEach((/** @type {any} */ node) => scene.add(node));
         }
     };
@@ -505,9 +383,9 @@ export function createRender(chart, deps) {
         measure(); // reflow: pick up the container's current width before drawing
         if (motion) motion.begin();
         scene.clear();
-        layoutPass();
-        const moved = resolvePass();
-        const { planeOnTop, hasWheel, planeCursor } = planeState();
+        layoutPass(ctx);
+        const moved = resolvePass(ctx);
+        const { planeOnTop, hasWheel, planeCursor } = planeState(ctx);
         buildPass();
         ghostPass(ctx);
         pointerPass(ctx);
