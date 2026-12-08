@@ -31,7 +31,7 @@ audit had missed (every attribute of every node written again each frame). A dra
 55 to 59% less script time on four of the five charts and 97% less on the map; the numbers are in
 section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser checks, no warnings.
 
-**Step 6 (consolidation) is done on branch `chore/consolidate`**; the table is at the end of this
+**Step 6 (consolidation) is merged too** (`0699a46`, branch `chore/consolidate`); the table is at the end of this
 block. What is left, in the order of section 8: D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3
 (silent degradation) is untouched.
 The performance items not taken are listed after the table in section 4.
@@ -156,7 +156,7 @@ still separate; the MCP test "lists the charts, reads one, and writes rows that 
 (`packages/mcp/test/charts.test.js`) failed once in eight runs on a busy machine and passed alone
 and in the three runs after it, so it has a timing or ordering dependence (not looked into).
 
-**Consolidation, sections 5 and 7** (branch `chore/consolidate`, 8 December). I did S1, S13 and the
+**Consolidation, sections 5 and 7** (branch `chore/consolidate`, merged in `0699a46`, 8 December). I did S1, S13 and the
 dead code alone, since they touch every area. Seven agents (Opus) then worked in parallel, each on
 its own files, and each confirmed a finding before acting on it. Several findings did not hold, and
 those items are skipped with the reason. The library is 257 lines shorter (3,120 added, 3,377
