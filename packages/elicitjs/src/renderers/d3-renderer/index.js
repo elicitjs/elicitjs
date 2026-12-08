@@ -46,6 +46,11 @@ export class D3Renderer {
     // Every handler reports through this, so `destroy()` silences them all at once.
     /** @type {(e: any) => void} */
     this._emit = (e) => { if (this._onEvent) this._onEvent(e); };
+    // The mark listeners, made once and bound to a node when it is first drawn
+    // (see _wire). What changes by frame is read when one fires.
+    this._hoverOn = true;
+    this._focusOutline = false;
+    this._handlers = this._makeHandlers(this._emit);
     // One pointer-tracking throttle for the renderer's life: a `pointerleave`
     // must be able to cancel a move reported before the last render.
     /** @type {((event: any) => [number, number]) | null} */
@@ -88,6 +93,7 @@ export class D3Renderer {
       g.selectAll(".mark, .mark-hit, path.mark-line")
         .on("click", null).on("dblclick", null).on("keydown", null)
         .on("pointerenter", null).on("pointerleave", null).on(".drag", null)
+        .property("__wired", null)
         .attr("tabindex", null);
     }
     if (svg) svg.on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
@@ -170,26 +176,10 @@ export class D3Renderer {
     // listeners on the mark itself, so a behaviour rebuilt each render would
     // replace them mid-stroke and drop every touch drag.
     if (!this._drag) this._drag = this._makeDrag(this._emit);
-    const drag = this._drag;
-    // Hover and keyboard bind to the same nodes as drag.
-    const hover = this._makeHover(onEvent, effects.hovered);
+    // Read by the mark listeners when they fire.
+    this._hoverOn = !effects.hovered || effects.hovered.enabled !== false;
     // focusOutline gates only the native focus ring.
-    const keys = this._makeKeyboard(onEvent, focusOutline);
-    // A click on a mark. d3.drag suppresses the click after a real drag.
-    /** @param {any} event @param {any} d */
-    const markClick = (event, d) => {
-      const [px, py] = pointer(event);
-      onEvent({ type: "click", x: px, y: py, node: d, rawEvent: event });
-    };
-    // A double click on a mark. stopPropagation keeps it off the plane, where a
-    // create edit would add a row.
-    /** @param {any} event @param {any} d */
-    const markDblClick = (event, d) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const [px, py] = pointer(event);
-      onEvent({ type: "dblclick", x: px, y: py, node: d, rawEvent: event });
-    };
+    this._focusOutline = focusOutline;
 
     // Role layers are fixed; within the mark layer, scene order is z-order.
     const parts = partitionScene(scene.children, { clip: !!context.clip });
@@ -211,22 +201,21 @@ export class D3Renderer {
     this._drawGuideRegions(this._subLayer(layers.guideBack, "guides-chrome"), guideRegionsChrome);
 
     // Join by shape type, then reorder to scene order.
-    const io = { drag, markClick, markDblClick, keys, hover };
-    this._drawPaths(layers.marks, ofType(marks, "path"), io);
-    this._drawMarks(layers.marks, ofType(marks, "rect"), ofType(marks, "circle"), io);
-    this._drawEllipses(layers.marks, ofType(marks, "ellipse"), io);
-    this._drawLines(layers.marks, ofType(marks, "line"), io);
-    this._drawTextMarks(layers.marks, ofType(marks, "text"), io);
-    this._drawTouchTargets(layers.marks, marks, io);
+    this._drawPaths(layers.marks, ofType(marks, "path"));
+    this._drawMarks(layers.marks, ofType(marks, "rect"), ofType(marks, "circle"));
+    this._drawEllipses(layers.marks, ofType(marks, "ellipse"));
+    this._drawLines(layers.marks, ofType(marks, "line"));
+    this._drawTextMarks(layers.marks, ofType(marks, "text"));
+    this._drawTouchTargets(layers.marks, marks);
     this._orderMarkLayer(layers.marks, marks);
 
     // Unclipped chrome (axis handles, interactive legends); empty without `clip`.
-    this._drawPaths(layers.chrome, ofType(chrome, "path"), io);
-    this._drawMarks(layers.chrome, ofType(chrome, "rect"), ofType(chrome, "circle"), io);
-    this._drawEllipses(layers.chrome, ofType(chrome, "ellipse"), io);
-    this._drawLines(layers.chrome, ofType(chrome, "line"), io);
-    this._drawTextMarks(layers.chrome, ofType(chrome, "text"), io);
-    this._drawTouchTargets(layers.chrome, chrome, io);
+    this._drawPaths(layers.chrome, ofType(chrome, "path"));
+    this._drawMarks(layers.chrome, ofType(chrome, "rect"), ofType(chrome, "circle"));
+    this._drawEllipses(layers.chrome, ofType(chrome, "ellipse"));
+    this._drawLines(layers.chrome, ofType(chrome, "line"));
+    this._drawTextMarks(layers.chrome, ofType(chrome, "text"));
+    this._drawTouchTargets(layers.chrome, chrome);
     this._orderMarkLayer(layers.chrome, chrome);
 
     // Rules / constraint ticks / guide labels — in front of marks.
@@ -873,15 +862,18 @@ export class D3Renderer {
   }
 
   /**
-   * Keyboard access to a mark, attached wherever `drag` is. Arrow keys emit a
-   * `nudge` (one step, not a pixel delta); the engine sizes the step from the scale.
-   * Enter and Space press the node as a button: a `click` at its centre.
-   * Only `editable` and `focusable` nodes take focus. `focusOutline` shows the native focus ring.
+   * The listeners every interactive mark shares, made once for the renderer's
+   * life. Each reads the node's datum when it fires.
+   * - click, and dblclick: the inline editor when the node has `editText`, else
+   *   a `dblclick` kept off the plane, where a create edit would add a row.
+   * - keydown: arrow keys emit a `nudge` (one step, not a pixel delta; the engine
+   *   sizes it from the scale). Enter and Space press the node as a button: a
+   *   `click` at its centre. Only `editable` and `focusable` nodes answer.
+   * - enter and leave report hover. They do not paint: the engine resolves the
+   *   `hovered` effect and returns it as `node.effectStyle`.
    * @param {(e: any) => void} onEvent
-   * @param {boolean} [focusOutline]
-   * @returns {(sel: any) => void}
    */
-  _makeKeyboard(onEvent, focusOutline = false) {
+  _makeHandlers(onEvent) {
     /** @type {Record<string, [-1 | 0 | 1, -1 | 0 | 1]>} */
     const ARROWS = {
       // [dx, dy] in pixel space: ArrowUp is negative y.
@@ -890,58 +882,90 @@ export class D3Renderer {
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
     };
-    return (/** @type {any} */ sel) => {
-      sel
-        .attr("tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
-        .attr("role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
-        // Hide the browser focus ring unless `focusOutline`.
-        .style("outline", focusOutline ? null : "none")
-        .on("keydown", (/** @type {any} */ event, /** @type {any} */ d) => {
-          if (!d || !(d.editable || d.focusable)) return;
-          if (event.key === "Enter" || event.key === " ") {
-            // A held key repeats; one press is one click.
-            if (event.repeat) return;
-            event.preventDefault(); // Space would scroll the page
-            const c = markCenter(d);
-            if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
-            return;
-          }
-          const arrow = ARROWS[event.key];
-          if (!arrow) return;
-          event.preventDefault(); // don't scroll the page out from under it
-          const [dx, dy] = arrow;
-          onEvent({
-            type: "nudge",
-            node: d,
-            dx,
-            dy,
-            coarse: !!event.shiftKey,
-            rawEvent: event,
-          });
+    /** @param {any} event */
+    const pointer = (event) => d3.pointer(event, this._sceneG.node());
+    /** @param {any} d */
+    const hovers = (d) => this._hoverOn && d && (d.editable || d.hoverable);
+    return {
+      // d3.drag suppresses the click after a real drag.
+      click: (/** @type {any} */ event, /** @type {any} */ d) => {
+        const [px, py] = pointer(event);
+        onEvent({ type: "click", x: px, y: py, node: d, rawEvent: event });
+      },
+      dblclick: (/** @type {any} */ event, /** @type {any} */ d) => {
+        // Also keeps dblclick from racing a dragstart on the same mark.
+        event.preventDefault();
+        event.stopPropagation();
+        if (d && d.editText) {
+          this._editText(event, d);
+          return;
+        }
+        const [px, py] = pointer(event);
+        onEvent({ type: "dblclick", x: px, y: py, node: d, rawEvent: event });
+      },
+      keydown: (/** @type {any} */ event, /** @type {any} */ d) => {
+        if (!d || !(d.editable || d.focusable)) return;
+        if (event.key === "Enter" || event.key === " ") {
+          // A held key repeats; one press is one click.
+          if (event.repeat) return;
+          event.preventDefault(); // Space would scroll the page
+          const c = markCenter(d);
+          if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
+          return;
+        }
+        const arrow = ARROWS[event.key];
+        if (!arrow) return;
+        event.preventDefault(); // don't scroll the page out from under it
+        const [dx, dy] = arrow;
+        onEvent({
+          type: "nudge",
+          node: d,
+          dx,
+          dy,
+          coarse: !!event.shiftKey,
+          rawEvent: event,
         });
+      },
+      enter: (/** @type {any} */ _event, /** @type {any} */ d) => {
+        if (hovers(d)) onEvent({ type: "pointerover", node: d });
+      },
+      leave: (/** @type {any} */ _event, /** @type {any} */ d) => {
+        if (hovers(d)) onEvent({ type: "pointerout", node: d });
+      },
     };
   }
 
   /**
-   * Report hover on a mark (same nodes as _makeDrag). It does not paint: the
-   * engine resolves the `hovered` effect and returns it as `node.effectStyle`.
-   * @param {(e: any) => void} onEvent
-   * @param {any} hovered the resolved `hovered` effect config
-   * @returns {(sel: any) => void}
+   * Wire marks to the engine: click, double click, drag, hover and, with
+   * `keys`, the keyboard. A node gets its listeners once, when it is first
+   * drawn: binding them again every frame was a large share of a redraw.
+   * The focus attributes follow the datum, so they are written each frame.
+   * @param {any} sel
+   * @param {boolean} [keys]
+   * @returns {any} sel
    */
-  _makeHover(onEvent, hovered) {
-    const enabled = !hovered || hovered.enabled !== false;
-    return (sel) => {
+  _wire(sel, keys = true) {
+    const fresh = sel.filter((/** @type {any} */ _d, /** @type {number} */ i, /** @type {any} */ nodes) => nodes[i].__wired !== this);
+    if (!fresh.empty()) {
+      const h = this._handlers;
+      fresh
+        // The owner, so a second renderer on the same svg wires its own.
+        .property("__wired", this)
+        .on("click", h.click)
+        .on("dblclick", h.dblclick)
+        .on("pointerenter", h.enter)
+        .on("pointerleave", h.leave)
+        .call(this._drag);
+      if (keys) fresh.on("keydown", h.keydown);
+    }
+    if (keys) {
       sel
-        .on("pointerenter", /** @type {any} */ (/** @type {any} */ _event, /** @type {any} */ d) => {
-          if (!enabled || !d || !(d.editable || d.hoverable)) return;
-          onEvent({ type: "pointerover", node: d });
-        })
-        .on("pointerleave", /** @type {any} */ (/** @type {any} */ _event, /** @type {any} */ d) => {
-          if (!enabled || !d || !(d.editable || d.hoverable)) return;
-          onEvent({ type: "pointerout", node: d });
-        });
-    };
+        .attr("tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
+        .attr("role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
+        // Hide the browser focus ring unless `focusOutline`.
+        .style("outline", this._focusOutline ? null : "none");
+    }
+    return sel;
   }
 
   /**
@@ -1441,33 +1465,13 @@ export class D3Renderer {
   }
 
   /**
-   * The dblclick handler for a mark: the inline editor when the node has
-   * `editText` (any shape), else the caller's handler.
-   * @param {((e: any, d: any) => void) | undefined} markDblClick
-   * @returns {(e: any, d: any) => void}
-   */
-  _dblClick(markDblClick) {
-    return (/** @type {any} */ event, /** @type {any} */ d) => {
-      if (d && d.editText) {
-        // Keep dblclick from racing a dragstart on the same mark.
-        event.preventDefault();
-        event.stopPropagation();
-        this._editText(event, d);
-        return;
-      }
-      if (markDblClick) markDblClick(event, d);
-    };
-  }
-
-  /**
    * Interactive rects and circles. Only `editable` nodes show a drag cursor;
    * z-order is fixed later by `_orderMarkLayer`.
    * @param {any} layer
    * @param {any[]} markRects
    * @param {any[]} markCircles
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawMarks(layer, markRects, markCircles, { drag, markClick, markDblClick, keys, hover }) {
+  _drawMarks(layer, markRects, markCircles) {
     // Honour `pointerEvents: 'none'` so inert nodes don't swallow plane gestures.
     const rectSel = layer
       .selectAll("rect.mark")
@@ -1478,11 +1482,7 @@ export class D3Renderer {
         "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomRect(rectSel);
     this._applyStyle(rectSel, { fill: "black" });
     this._applyEffectStyle(rectSel, "move");
@@ -1512,10 +1512,7 @@ export class D3Renderer {
       .attr("height", (/** @type {any} */ d) => rectHitBox(d, minGrab).h)
       // rectHitBox is unrotated; follow the bar's rotation.
       .attr("transform", (/** @type {any} */ d) => this._angleTransform(d))
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover);
+      .call((/** @type {any} */ s) => this._wire(s, false));
     // Keep the hit rect at the bottom: it is a fallback and must not cover real
     // nodes (e.g. stack boundary handles). Never raise() it.
     hitSel.lower();
@@ -1529,11 +1526,7 @@ export class D3Renderer {
         "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, { fill: "black" });
     this._applyEffectStyle(circleSel, "move");
@@ -1546,9 +1539,8 @@ export class D3Renderer {
    * `_drawMarks`. Same shapes as `hitTestTouch` (canvas). Kept beneath the marks.
    * @param {any} layer
    * @param {any[]} nodes
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, hover: (sel: any) => void }} io
    */
-  _drawTouchTargets(layer, nodes, io) {
+  _drawTouchTargets(layer, nodes) {
     const reach = hasTouch() ? this._touchReach : 0;
     const takes = (/** @type {any} */ d) =>
       reach > 0 && d.editable && !d.locked && d.pointerEvents !== "none";
@@ -1566,10 +1558,7 @@ export class D3Renderer {
     const wire = (sel) => sel
       .attr("class", "mark-hit")
       .style("cursor", (/** @type {any} */ d) => d.cursor || "move")
-      .on("click", io.markClick)
-      .on("dblclick", this._dblClick(io.markDblClick))
-      .call(io.drag)
-      .call(io.hover)
+      .call((/** @type {any} */ s) => this._wire(s, false))
       .lower();
 
     layer.selectAll("circle.mark-hit").data(dots).join("circle")
@@ -1604,9 +1593,8 @@ export class D3Renderer {
    * whatever their fill, as the canvas hit test takes them.
    * @param {any} layer
    * @param {any[]} ellipses
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawEllipses(layer, ellipses, { drag, markClick, markDblClick, keys, hover }) {
+  _drawEllipses(layer, ellipses) {
     const sel = layer
       .selectAll("ellipse.mark")
       .data(ellipses)
@@ -1616,11 +1604,7 @@ export class D3Renderer {
         "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomEllipse(sel);
     this._applyStyle(sel, { fill: "black" });
     this._applyEffectStyle(sel, "move");
@@ -1630,9 +1614,8 @@ export class D3Renderer {
    * Line marks, interactive or not. Only `editable` nodes show a drag cursor.
    * @param {any} layer
    * @param {any[]} lines
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawLines(layer, lines, { drag, markClick, markDblClick, keys, hover }) {
+  _drawLines(layer, lines) {
     const sel = layer
       .selectAll("line.mark")
       .data(lines)
@@ -1642,11 +1625,7 @@ export class D3Renderer {
         "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "auto",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomLine(sel);
     this._applyStyle(sel, { stroke: "black", strokeWidth: 1, opacity: 1 });
     this._applyEffectStyle(sel, "move");
@@ -1656,9 +1635,8 @@ export class D3Renderer {
    * Path marks: points + curve, or an SVG `d` string. Inert unless `editable`.
    * @param {any} layer
    * @param {any[]} paths
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawPaths(layer, paths, io) {
+  _drawPaths(layer, paths) {
     const sel = layer
       .selectAll("path.mark-line")
       .data(paths)
@@ -1680,21 +1658,15 @@ export class D3Renderer {
       opacity: 1,
     });
     this._applyEffectStyle(sel, "pointer");
-    sel
-      .on("click", io.markClick)
-      .on("dblclick", this._dblClick(io.markDblClick))
-      .call(io.drag)
-      .call(io.hover)
-      .call(io.keys);
+    this._wire(sel);
   }
 
   /**
    * Text marks. Same wiring as _drawMarks; dblclick may open _editText.
    * @param {any} layer
    * @param {any[]} texts
-   * @param {{ drag: any, markClick: (e: any, d: any) => void, markDblClick?: (e: any, d: any) => void, keys: (sel: any) => void, hover: (sel: any) => void }} io
    */
-  _drawTextMarks(layer, texts, { drag, markClick, markDblClick, keys, hover }) {
+  _drawTextMarks(layer, texts) {
     const sel = layer
       .selectAll("text.mark")
       .data(texts)
@@ -1704,11 +1676,7 @@ export class D3Renderer {
         "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "auto",
       )
-      .on("click", markClick)
-      .on("dblclick", this._dblClick(markDblClick))
-      .call(drag)
-      .call(hover)
-      .call(keys);
+      .call((/** @type {any} */ s) => this._wire(s));
     this._geomText(sel, "middle");
     this._applyStyle(sel, { fill: "black", opacity: 1 });
     this._applyEffectStyle(sel, "move");
