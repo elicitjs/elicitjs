@@ -29,6 +29,7 @@ import {
 } from '../guards.js';
 import { drawsRows, requestFrame, cancelFrame } from '../util.js';
 import { pointerPass, guidePass } from './render/guides.js';
+import { statePass } from './render/state.js';
 
 /**
  * Dim a ghost-preview node in place: scale its opacity by theme.ghost's and apply
@@ -152,6 +153,7 @@ function mergedBadges(nodes, counts, theme) {
  * @typedef {RenderDeps & {
  *   chart: import('./state.js').ChartState,
  *   scene: SceneGraph,
+ *   fade: ReturnType<typeof createFade> | null,
  * }} PassContext
  */
 
@@ -164,7 +166,7 @@ function mergedBadges(nodes, counts, theme) {
  */
 export function createRender(chart, deps) {
     const {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, fold, selectionIn, selectionList, selectionPrimary, hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, motionDuration, rendered,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHostsOf, tableOf, targetTableOf, isLockedIn, nodeBoxRule, nodePortsRule, settleOwn, layoutMoved, settledNodes, heldStill, inFlight, activeEdits, fold, selectionList, selectionPrimary, hoverWide, handleKey, clipNow, motionDuration, rendered,
     } = deps;
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
@@ -342,17 +344,6 @@ export function createRender(chart, deps) {
         + `|${chart.innerWidth}|${chart.innerHeight}`;
     // A third: how far each row is into each effect state (engine/fade.js).
     const fade = motion ? createFade(motion) : null;
-    // Do the effects fade this frame? `effects.motion` says; unset, they do when a
-    // highlight changes other rows too: a mute, neighbours, or a linked hover.
-    const effectsFade = () => {
-        if (!fade) return false;
-        if (effects.motion != null) return effects.motion === true;
-        if (hoverLink() !== false) return true;
-        return EFFECT_STATES.some((s) => {
-            const st = effects[s];
-            return !!st && st.enabled !== false && (!!st.others || !!st.neighbours);
-        });
-    };
     // The other client: a mark with `motion: true` eases its built nodes (engine/carry.js).
     const nodeMotion = createNodeMotion(chart, {
         motion, features, featureById, ui, featureNodes, activeEdits, handleKey, schemaSpec,
@@ -413,7 +404,7 @@ export function createRender(chart, deps) {
     };
 
     /** @type {PassContext} */
-    const ctx = { ...deps, chart, scene };
+    const ctx = { ...deps, chart, scene, fade };
 
     // The tables as drawn. While a row of a layout table is dragged, its rows are
     // drawn as a release would leave them: a nest proposal's layout (`live`) when a
@@ -662,296 +653,6 @@ export function createRender(chart, deps) {
         }
     };
 
-    // STATE: decide every interaction effect (hovered / selected / target / grabbed) and
-    // port visibility.
-    const statePass = () => {
-        // The one place that decides every effect, as a node restyle
-        // (`effectStyle`) or an outline overlay. Hover comes from a proximity
-        // driver's session or from ui.hover. A selected row is not also hovered;
-        // grabbed stacks with selected (effectStyleFor merges them). Keyed by datum
-        // index per feature, and selection per table.
-        /** @type {Record<string, Set<number>>} */
-        const selectedByTable = {};
-
-        // Rows lit by hover or grab, per table: an `onHover` node (a port) shows
-        // while any feature over its table lights its row.
-        /** @type {Record<string, Set<number>>} */
-        const litByTable = {};
-        const light = (/** @type {any} */ ref) => {
-            if (!ref || ref.index == null) return;
-            const f = featureById.get(ref.featureId);
-            if (!f || f.table == null) return;
-            (litByTable[f.table] || (litByTable[f.table] = new Set())).add(ref.index);
-        };
-        light(ui.hover);
-        light(ui.grab);
-        chart.sceneHasOnHover = false;
-
-        /** @param {Record<string, Set<number>>} byTable @param {string} table @param {number} index */
-        const addRow = (byTable, table, index) => { (byTable[table] || (byTable[table] = new Set())).add(index); };
-        // A state's rows plus, under `neighbours`, the rows linked to them.
-        /** @param {any} state @param {Record<string, Set<number>>} byTable */
-        const withNeighbours = (state, byTable) => {
-            if (!state || state.enabled === false || !state.neighbours) return byTable;
-            for (const [table, rows] of Object.entries(byTable).map(([t, set]) => /** @type {[string, number[]]} */ ([t, [...set]]))) {
-                for (const i of rows) {
-                    for (const n of neighboursOf(schemaSpec, chart.tables, table, i)) addRow(byTable, n.table, n.index);
-                }
-            }
-            return byTable;
-        };
-
-        // Rows hovered per table: the dataset's hover when this chart shows it,
-        // and this chart's own when its hover is row-wide.
-        const showsHover = hoverLink() !== false;
-        /** @type {Record<string, Set<number>>} */
-        const hoveredByTable = {};
-        const shared = showsHover ? hoverRow() : null;
-        if (shared) addRow(hoveredByTable, shared.table, shared.index);
-        if (hoverWide()) {
-            for (const f of features) {
-                if (f.table == null || !drawsRows(f)) continue;
-                const s = ui.session && ui.session[f.id];
-                const near = s ? (s.activeIndex != null ? s.activeIndex : s.hoverIndex) : null;
-                if (near != null) addRow(hoveredByTable, f.table, near);
-                if (ui.hover && ui.hover.featureId === f.id && ui.hover.index != null) addRow(hoveredByTable, f.table, ui.hover.index);
-            }
-        }
-        withNeighbours(effects.hovered, hoveredByTable);
-
-        // Neighbours of the selected and the grabbed rows, per table.
-        /** @type {Record<string, Set<number>>} */
-        const selectedNear = {};
-        if (effects.selected && effects.selected.enabled !== false && effects.selected.neighbours) {
-            for (const table of Object.keys(schemaSpec.tables)) {
-                for (const i of selectionIn(table)) addRow(selectedNear, table, i);
-            }
-            withNeighbours(effects.selected, selectedNear);
-        }
-        /** @type {Record<string, Set<number>>} */
-        const grabbedNear = {};
-        const grabbedFeature = ui.grab ? featureById.get(ui.grab.featureId) : null;
-        if (effects.grabbed && effects.grabbed.enabled !== false && effects.grabbed.neighbours
-            && grabbedFeature && grabbedFeature.table != null && ui.grab.index != null) {
-            addRow(grabbedNear, grabbedFeature.table, ui.grab.index);
-            withNeighbours(effects.grabbed, grabbedNear);
-        }
-        // During a connect/rewire drag, the ports a release could land on
-        // (`session.targets`), across features.
-        /** @type {Set<string> | null} */
-        let dropTargets = null;
-        for (const s of Object.values(ui.session || {})) {
-            if (s && Array.isArray(s.targets)) {
-                dropTargets = dropTargets || new Set();
-                for (const k of s.targets) dropTargets.add(k);
-            }
-        }
-
-        /** @type {Set<number>} */
-        const dropInto = new Set();
-        for (const p of Object.values(ui.preview || {})) {
-            if (p && p.dropInto != null) dropInto.add(p.dropInto);
-        }
-        const flyingRoots = inFlight();
-        const flyTree = flyingRoots && flyingRoots.length ? treeOf(schemaSpec, chart.tables) : null;
-        const flying = flyingRoots
-            ? new Set(flyingRoots.flatMap((i) => [i, .../** @type {any} */ (flyTree).descendantsOf(i)]))
-            : null;
-
-        for (const feature of features) {
-            if (!drawsRows(feature)) continue;
-            const selected = selectedByTable[feature.table]
-                || (selectedByTable[feature.table] = new Set([
-                    ...selectionIn(feature.table), ...(selectedNear[feature.table] || []),
-                ]));
-            const marks = featureNodes[feature.id] || [];
-
-            /** @type {Set<number>} */
-            const hovered = new Set();
-            const session = ui.session && ui.session[feature.id];
-            const viaProximity = session
-                ? (session.activeIndex != null ? session.activeIndex : session.hoverIndex)
-                : null;
-            if (viaProximity != null) hovered.add(viaProximity);
-            if (ui.hover && ui.hover.featureId === feature.id && ui.hover.index != null) {
-                hovered.add(ui.hover.index);
-            }
-            for (const i of hoveredByTable[feature.table] || []) hovered.add(i);
-            for (const i of selected) hovered.delete(i);
-
-            /** @type {Set<number>} */
-            const grabbed = new Set();
-            if (ui.grab && ui.grab.featureId === feature.id && ui.grab.index != null) {
-                grabbed.add(ui.grab.index);
-            }
-            // A node in flight carries its descendants.
-            if (flying && feature.table === hierarchyNodes) {
-                for (const i of flying) grabbed.add(i);
-            }
-            for (const i of grabbedNear[feature.table] || []) grabbed.add(i);
-            // The container a parked nesting proposal would drop into, lit on box hosts only.
-            /** @type {Set<number>} */
-            const target = boxHosts.includes(feature) ? dropInto : new Set();
-
-            /** @type {[Set<number>, any][]} */
-            const byState = [
-                [hovered, effects.hovered],
-                [selected, effects.selected],
-                [target, effects.target],
-                [grabbed, effects.grabbed],
-            ];
-
-            // The hovered handle when a row draws several (a band's y1 and y2), named by
-            // ui.hover.node or the session's `channel`. Matched by handleKey, not
-            // identity, since nodes are freshly built.
-            const hoverRef = ui.hover && ui.hover.featureId === feature.id && ui.hover.node
-                && ui.hover.node.channel != null
-                ? ui.hover.node
-                : (viaProximity != null && session && session.channel != null
-                    ? { index: viaProximity, channel: session.channel }
-                    : null);
-            const hoverHandle = hoverRef
-                ? marks.find((m) => m && !m.ghost && handleKey(m) === handleKey(hoverRef)) || null
-                : null;
-            /** A sibling handle of the hovered one: same row, a different channel. */
-            const isOtherHandle = (/** @type {any} */ node) => !!hoverHandle && node.channel != null
-                && node.index === hoverHandle.index && node.channel !== hoverHandle.channel;
-
-            // Restyle: merge every state a datum is in onto its nodes' `effectStyle`.
-            /** @type {Map<number, any[]>} */
-            const statesByIndex = new Map();
-            for (const [indices, state] of byState) {
-                for (const i of indices) {
-                    const list = statesByIndex.get(i) || [];
-                    list.push(state);
-                    statesByIndex.set(i, list);
-                }
-            }
-            // The mute: while a state has a row here, rows in no state take its `others`.
-            const rowCount = tableOf(feature).length;
-            const othersBy = byState.map(([, state]) => othersOf(state, state === effects.hovered && showsHover));
-            const muting = byState.map(([indices], s) => !!othersBy[s] && [...indices].some((i) => i >= 0 && i < rowCount));
-
-            // Eased: every (state, row) and (mute, row) the row is in now goes to 1,
-            // the rest fade to 0. Unset, each weight is 1 or 0 at once.
-            // Is an `onHover` node shown now? A port shows at rest only if a link can
-            // start there, and during a drag only as a drop target.
-            const lit = litByTable[feature.table];
-            /** @type {Map<any, boolean>} */
-            const shown = new Map();
-            const showsNow = (/** @type {any} */ node) => {
-                if (shown.has(node)) return /** @type {boolean} */ (shown.get(node));
-                const i = node.index;
-                const rowOn = (lit && lit.has(i)) || hovered.has(i) || selected.has(i) || grabbed.has(i)
-                    || viaProximity === i;
-                let on = rowOn;
-                if (node.portRole) {
-                    if (dropTargets) {
-                        const source = !!session && session.fromIndex === i && session.fromSide === node.side;
-                        on = source || dropTargets.has(portKey(feature.table, i, node.side));
-                    } else {
-                        on = rowOn && node.portRole !== 'in' && portAvailable(feature, node);
-                    }
-                }
-                shown.set(node, on);
-                return on;
-            };
-
-            /** @type {Map<string, number> | null} */
-            let weights = null;
-            if (fade && effectsFade()) {
-                /** @type {Set<string>} */
-                const on = new Set();
-                byState.forEach(([indices, state], s) => {
-                    if (!state || state.enabled === false) return;
-                    for (const i of indices) on.add(`${s}:${i}`);
-                });
-                for (const node of marks) {
-                    if (!node || node.ghost || node.index == null || statesByIndex.has(node.index)) continue;
-                    byState.forEach((_, s) => { if (muting[s]) on.add(`${s}~:${node.index}`); });
-                }
-                for (const node of marks) {
-                    if (node && !node.ghost && node.onHover && node.index != null && showsNow(node)) on.add(`show:${handleKey(node)}`);
-                }
-                weights = fade.step(feature.id, on, rowCount);
-            }
-            /** How far `node`'s row is into a state (`s:i`) or a mute (`s~:i`). */
-            const weightOf = (/** @type {string} */ key) => (weights ? weights.get(key) || 0 : 0);
-
-            for (const node of marks) {
-                if (!node || node.ghost || node.index == null) continue;
-                let states = statesByIndex.get(node.index) || [];
-                // A sibling of the hovered handle is not hovered.
-                if (isOtherHandle(node)) states = states.filter((s) => s !== effects.hovered);
-                if (weights) {
-                    /** @type {{ props: Record<string, any>, w: number }[]} */
-                    const layers = [];
-                    byState.forEach((_, s) => {
-                        const w = weightOf(`${s}~:${node.index}`);
-                        if (w && othersBy[s]) layers.push({ props: /** @type {any} */ (othersBy[s]), w });
-                    });
-                    byState.forEach(([, state], s) => {
-                        if (s === 0 && isOtherHandle(node)) return;
-                        const props = elementEffectOf(state);
-                        const w = weightOf(`${s}:${node.index}`);
-                        if (w && props) layers.push({ props, w });
-                    });
-                    const now = effectStyleFor(states);
-                    const style = blendStyle(node, layers, now && now.cursor);
-                    if (style) node.effectStyle = style;
-                    continue;
-                }
-                const mutes = byState.flatMap((_, s) => (muting[s] ? [othersBy[s]] : []));
-                if (mutes.length && !statesByIndex.has(node.index)) {
-                    node.effectStyle = Object.assign({}, ...mutes);
-                    continue;
-                }
-                const style = effectStyleFor(states);
-                if (style) node.effectStyle = style;
-            }
-
-            // Visibility: an `onHover` node is hidden until its row is lit (`showsNow`).
-            // Hidden means opacity 0 and no pointer events; eased, it fades.
-            for (const node of marks) {
-                if (!node || node.ghost || !node.onHover || node.index == null) continue;
-                chart.sceneHasOnHover = true;
-                const on = showsNow(node);
-                const w = weights ? weightOf(`show:${handleKey(node)}`) : (on ? 1 : 0);
-                if (w < 1) {
-                    const base = node.effectStyle && node.effectStyle.opacity != null
-                        ? node.effectStyle.opacity : (node.opacity != null ? node.opacity : 1);
-                    node.effectStyle = { ...(node.effectStyle || {}), opacity: base * w };
-                }
-                if (!on) node.pointerEvents = 'none';
-            }
-
-            // Overlay: the outline. A hovered handle is outlined itself; otherwise the
-            // row's first node. Eased, a row fading out of a state keeps a fading outline.
-            byState.forEach(([indices, state], s) => {
-                /** @type {Set<number>} */
-                let rows = indices;
-                if (weights) {
-                    rows = new Set();
-                    for (const key of weights.keys()) {
-                        const m = /^(\d+):(-?\d+)$/.exec(key);
-                        if (m && Number(m[1]) === s) rows.add(Number(m[2]));
-                    }
-                }
-                if (!rows.size) return;
-                for (const i of rows) {
-                    const handle = state === effects.hovered && hoverHandle && hoverHandle.index === i ? hoverHandle : null;
-                    const overlays = handle ? outlineNodes(handle, state) : stateEffectNodes(marks, [i], state);
-                    const w = weights ? weightOf(`${s}:${i}`) : 1;
-                    overlays.forEach((/** @type {any} */ node) => {
-                        if (w < 1) node.opacity = (node.opacity != null ? node.opacity : 1) * w;
-                        node.guide = true;
-                        scene.add(node);
-                    });
-                }
-            });
-        }
-    };
-
     // 2g. Look pass - a geometry look redraws the finished scene. It runs last and
     // only on what the renderer is handed: `featureNodes`, which picking, guides and
     // edits read, keep the true geometry.
@@ -974,7 +675,7 @@ export function createRender(chart, deps) {
         ghostPass();
         pointerPass(ctx);
         guidePass(ctx);
-        statePass();
+        statePass(ctx);
         lookPass();
 
         renderer.render({
