@@ -43,6 +43,7 @@ export class D3Renderer {
     // (0 for a mouse), which plane events carry to the engine.
     this._touchReach = 0;
     this._pressReach = 0;
+    this._sceneWidth = 0;
     // Every handler reports through this, so `destroy()` silences them all at once.
     /** @type {(e: any) => void} */
     this._emit = (e) => { if (this._onEvent) this._onEvent(e); };
@@ -168,9 +169,10 @@ export class D3Renderer {
     this._bindPointerTracking(d3.select(container).select("svg"), pointer, onEvent, !!context.tracksPointer);
     this._bindWheel(d3.select(container).select("svg"), pointer, onEvent, !!context.hasWheel);
     this._bindTouch(d3.select(container).select("svg"));
-    // TOUCH_REACH screen px in scene px: a 'scale' chart may be drawn smaller.
-    const svgBox = /** @type {any} */ (d3.select(container).select("svg").node()).getBoundingClientRect();
-    this._touchReach = TOUCH_REACH * (svgBox && svgBox.width ? width / svgBox.width : 1);
+    // Only a touch screen draws touch targets. Measuring forces a layout, so a
+    // device without one skips it; a touch press measures for itself.
+    this._sceneWidth = width;
+    if (hasTouch()) this._touchReach = this._measureReach();
 
     // One drag behaviour for the renderer's life. d3.drag follows a touch with
     // listeners on the mark itself, so a behaviour rebuilt each render would
@@ -746,6 +748,16 @@ export class D3Renderer {
   }
 
   /**
+   * TOUCH_REACH screen px in scene px: a 'scale' chart may be drawn smaller.
+   * @returns {number}
+   */
+  _measureReach() {
+    const svg = this._sceneG && this._sceneG.node() && this._sceneG.node().ownerSVGElement;
+    const box = svg && svg.getBoundingClientRect();
+    return TOUCH_REACH * (box && box.width ? this._sceneWidth / box.width : 1);
+  }
+
+  /**
    * Bound once per svg, before any touch starts.
    * - A plane gesture runs on pointer events, which don't stop the browser from
    *   panning, so cancel the touchmove while one is open. Every other touch over
@@ -760,7 +772,7 @@ export class D3Renderer {
       if (this._planeGesture && event.cancelable) event.preventDefault();
     };
     this._pressHandler = (/** @type {any} */ event) => {
-      this._pressReach = event.pointerType === "touch" ? this._touchReach : 0;
+      this._pressReach = event.pointerType === "touch" ? this._measureReach() : 0;
     };
     this._touchNode = node;
     node.addEventListener("touchmove", this._touchHandler, { passive: false });
