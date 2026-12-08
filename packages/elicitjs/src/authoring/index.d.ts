@@ -208,7 +208,8 @@ export function markCommon(opts: any): {
 /**
  * Desugar top-level style shorthands (`fill: 'steelblue'`, `size: 9`) into
  * `channels`, and return new options with the shorthands stripped. An explicit
- * channel wins; a function becomes `{ fn }`, any other value `{ value }`.
+ * channel wins; a function becomes `{ fn }`, any other value `{ value }`. A
+ * `width` / `height` field with no `scale` becomes `scale: null` (pixels).
  *
  * `except` keeps named shorthands as top-level options, for a mark where the name
  * is chrome rather than per-datum style (an axis's `stroke` paints its spine).

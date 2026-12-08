@@ -875,6 +875,7 @@ export class D3Renderer {
   /**
    * Keyboard access to a mark, attached wherever `drag` is. Arrow keys emit a
    * `nudge` (one step, not a pixel delta); the engine sizes the step from the scale.
+   * Enter and Space press the node as a button: a `click` at its centre.
    * Only `editable` and `focusable` nodes take focus. `focusOutline` shows the native focus ring.
    * @param {(e: any) => void} onEvent
    * @param {boolean} [focusOutline]
@@ -897,6 +898,14 @@ export class D3Renderer {
         .style("outline", focusOutline ? null : "none")
         .on("keydown", (/** @type {any} */ event, /** @type {any} */ d) => {
           if (!d || !(d.editable || d.focusable)) return;
+          if (event.key === "Enter" || event.key === " ") {
+            // A held key repeats; one press is one click.
+            if (event.repeat) return;
+            event.preventDefault(); // Space would scroll the page
+            const c = markCenter(d);
+            if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
+            return;
+          }
           const arrow = ARROWS[event.key];
           if (!arrow) return;
           event.preventDefault(); // don't scroll the page out from under it

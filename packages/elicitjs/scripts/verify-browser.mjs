@@ -6712,6 +6712,51 @@ async function main() {
                     check('ui handles: dragging the move grip moves the note as far as the pointer went', Math.abs(c1.x - c0.x - 40) <= 2 && Math.abs(c1.y - c0.y + 20) <= 2, `${JSON.stringify(c0)} -> ${JSON.stringify(c1)}`);
                     await call((e) => e.__chart.undo());
                 }
+
+                // The selected note keeps its grips with no pointer near, and the keyboard reaches them.
+                const centreAt = (i) => call((e, i) => { const c = e.__chart; return c.toClient(c.scene({ mark: 'note/body', index: i })[0].center); }, i);
+                // The rotate grip now, or null when none is shown (no waiting for one).
+                const gripNow = async () => {
+                    const g = turnChart.locator('..').locator('.elicit-ui-handle[data-kind=rotate]:not([hidden])');
+                    return (await g.count()) ? gripOf('rotate') : null;
+                };
+                const gripNear = async (p) => { const g = await gripNow(); return !!g && Math.hypot(g.x - p.x, g.y - p.y) < 90; };
+                const away = async () => { const b = await turnChart.boundingBox(); await page.mouse.move(b.x + b.width + 60, b.y - 40); await settled(); };
+                const n0 = await centreAt(0);
+                const n1 = await centreAt(1);
+                await away();
+                check('ui handles: no grips with no pointer and no selection', (await gripNow()) === null);
+                await page.mouse.click(n1.x, n1.y);
+                await away();
+                check('ui handles: a click selects the note', (await call((e) => e.__chart.getSelection())) === 1);
+                check('ui handles: the selected note keeps its grips with the pointer away', await gripNear(n1));
+                await near(n0, { dx: 0, dy: 10 });
+                check('ui handles: hover on another note takes the grips', await gripNear(n0));
+                await away();
+                check('ui handles: and they return to the selected note', await gripNear(n1));
+                // Enter on a focused note selects it; Tab then reaches its grips.
+                await turnChart.locator('svg [tabindex="0"]').first().focus();
+                await page.keyboard.press('Enter');
+                await settled();
+                const picked = await call((e) => e.__chart.getSelection());
+                check('ui handles: Enter on a focused note selects it', picked === 0 || picked === 1, String(picked));
+                let onGrip = false;
+                for (let i = 0; i < 8 && !onGrip; i++) {
+                    await page.keyboard.press('Tab');
+                    onGrip = await page.evaluate(() => document.activeElement?.matches('.elicit-ui-handle[data-kind=rotate]') || false);
+                }
+                check('ui handles: Tab reaches the rotate grip of the selected note', onGrip);
+                if (onGrip) {
+                    const before = (await tData())[picked].tilt;
+                    await page.keyboard.press('ArrowLeft');
+                    await settled();
+                    const after = (await tData())[picked].tilt;
+                    check('ui handles: an arrow key on the focused grip turns the note', after !== before, `${before} -> ${after}`);
+                    await near(picked === 0 ? n1 : n0, { dx: 0, dy: 10 });
+                    check('ui handles: keyboard focus holds the grips while the pointer is elsewhere', await gripNear(picked === 0 ? await centreAt(0) : await centreAt(1)));
+                    await call((e) => { e.__chart.undo(); e.__chart.clearSelection(); });
+                    await page.evaluate(() => document.activeElement?.blur());
+                }
             }
 
             await page.locator('#custom .chart').scrollIntoViewIfNeeded();
