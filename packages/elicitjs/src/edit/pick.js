@@ -147,6 +147,17 @@ function segDist(px, py, ax, ay, bx, by) {
 }
 
 /**
+ * May a proximity search take this node? Only a node that carries a row, and
+ * not a locked one (spec.lock). `series` restricts it to one line's nodes.
+ * @param {any} mark @param {any} [series]
+ * @returns {boolean}
+ */
+function targetable(mark, series) {
+    return !!mark && mark.index != null && !mark.locked
+        && (series === undefined || mark.series === series);
+}
+
+/**
  * The datum index of the nearest mark within `threshold`, or null. `series`
  * restricts the search to one line's handles.
  * @param {any[]} marks
@@ -202,9 +213,8 @@ export function nearestNode(marks, px, py, threshold, series) {
     let best = null;
     let bestDist = Infinity;
     (marks || []).forEach((mark) => {
-        // Datum-bearing nodes only (skip a line's path); a locked row is not a target.
-        if (mark.index == null || mark.locked) return;
-        if (series !== undefined && mark.series !== series) return;
+        // Not a line's path, which carries no row.
+        if (!targetable(mark, series)) return;
         const d = distanceToMark(mark, px, py);
         if (d < bestDist) { bestDist = d; best = mark; }
     });
@@ -224,11 +234,9 @@ export function nearestNode(marks, px, py, threshold, series) {
  * @returns {any | null}
  */
 export function nearestTarget(marks, px, py, threshold, edits, series) {
-    // Datum-bearing nodes only; a locked row is not a target (spec.lock). Under a
-    // raised plane the nodes take no pointer, so `pointerEvents` is not read.
-    const list = (marks || []).filter((m) => m && m.index != null && !m.locked && !m.ghost
-        && !m.guide && !m.background
-        && (series === undefined || m.series === series)
+    // Under a raised plane the nodes take no pointer, so `pointerEvents` is not read.
+    const list = (marks || []).filter((m) => targetable(m, series)
+        && !m.ghost && !m.guide && !m.background
         && edits.some((e) => grabsNode(e, m)));
     for (let i = list.length - 1; i >= 0; i--) {
         if (containsPoint(list[i], px, py)) return list[i];
@@ -285,9 +293,7 @@ export function nearestMarkOnAxis(marks, px, py, threshold, axis, series, accept
     let best = null;
     let bestDist = Infinity;
     (marks || []).forEach((mark) => {
-        if (mark.locked) return;        // a read-only row is not a target (spec.lock)
-        if (series !== undefined && mark.series !== series) return;
-        if (mark.index == null) return; // datum-bearing marks only (skip a line's path)
+        if (!targetable(mark, series)) return;
         if (accept && !accept(mark)) return;
         const c = markCenter(mark);
         if (!c) return;
@@ -301,7 +307,8 @@ export function nearestMarkOnAxis(marks, px, py, threshold, axis, series, accept
 
 /**
  * The topmost rect node whose bounds (grown by `inset`) contain the pointer, by
- * datum index, or null. The last match wins: it is drawn on top.
+ * datum index, or null. The last match wins: it is drawn on top. A locked rect is
+ * passed over, so a free one beneath it can still be grabbed.
  * @param {any[]} marks
  * @param {number} px @param {number} py
  * @param {number} inset
@@ -311,7 +318,7 @@ export function rectAt(marks, px, py, inset) {
     /** @type {number | null} */
     let hit = null;
     for (const m of marks || []) {
-        if (m.type !== 'rect' || m.index == null) continue;
+        if (!targetable(m) || m.type !== 'rect') continue;
         if (m.x == null || m.y == null || m.width == null || m.height == null) continue;
         if (px >= m.x - inset && px <= m.x + m.width + inset
             && py >= m.y - inset && py <= m.y + m.height + inset) hit = m.index;
