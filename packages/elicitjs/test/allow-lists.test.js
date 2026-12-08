@@ -155,9 +155,9 @@ const WIDGET_FILE = {
 };
 
 /** Option names a widget reads off `opts` (its own `options` option is not the bag).
- *  `defineWidget` reads `theme` for every widget built with it. */
+ *  `defineWidget` reads `theme` for every widget. */
 function widgetReadsOf(src) {
-    const keys = new Set(/\bdefineWidget\(/.test(src) ? ['theme'] : []);
+    const keys = new Set(['theme']);
     for (const m of src.matchAll(/const \{([\s\S]*?)\} = opts;/g)) {
         // Drop comments and array / object defaults, whose commas are not keys.
         const body = m[1].replace(/(^|\s)\/\/[^\n]*/g, '$1').replace(/\[[^\]]*\]/g, '').replace(/\{[^}]*\}/g, '');
@@ -183,7 +183,7 @@ describe('widget option vocabularies match the widget bodies', () => {
             const unread = known.filter((k) => !reads.has(k));
             expect({ undeclared, unread }).toEqual({ undeclared: [], unread: [] });
             // defineWidget calls warnUnknownWidgetOptions(name, opts) first.
-            expect(src).toMatch(new RegExp(`(warnUnknownWidgetOptions|defineWidget)\\('${name}'`));
+            expect(src).toContain(`defineWidget('${name}'`);
         });
     }
 });

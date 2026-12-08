@@ -1,9 +1,9 @@
 // @ts-check
 // shared.js: the look and the layout every widget shares.
 //
-// A widget resolves `opts.theme` once with `widgetLook`, asks the design it names
-// for its parts, and pins the resolved tokens on `spec.theme`, so its marks and
-// its guides are drawn from one look:
+// A widget is `defineWidget(name, build)`. It resolves `opts.theme` once with
+// `widgetLook`, asks the design it names for its parts, and pins the resolved
+// tokens on `spec.theme`, so its marks and its guides are drawn from one look:
 //
 //   Elicit(likert({ question, options, theme: 'survey' }))
 
@@ -30,7 +30,7 @@ export function warnUnknownWidgetOptions(widget, opts) {
  * reads the theme each frame) and a mark (which took its paint when the widget
  * was built) cannot disagree.
  * @param {import('../types').ThemeSpec | undefined} [theme]
- * @returns {WidgetLook}
+ * @returns {{ t: import('../types').WidgetTokens, design: import('../types').ResolvedWidgetDesign, theme: import('../types').ThemeSpec }}
  */
 export function widgetLook(theme) {
     const t = { ...resolveTheme(theme).widget };

@@ -5,15 +5,11 @@
 import { toggle } from '../edit/index.js';
 import { unique, count } from '../constraints/index.js';
 import { options as optionsGuide, prompt } from './theme.js';
-import { widgetLook, tileLayout, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget, tileLayout } from './shared.js';
 import { answerMark } from './parts.js';
 
-/**
- * @param {import('../types').MultipleChoiceOptions} [opts]
- * @returns {import('../types').ElicitSpec}
- */
-export function multipleChoice(opts = {}) {
-    warnUnknownWidgetOptions('multipleChoice', opts);
+/** @type {(opts?: import('../types').MultipleChoiceOptions) => import('../types').ElicitSpec} */
+export const multipleChoice = defineWidget('multipleChoice', (opts, look) => {
     const {
         question,
         options = [],
@@ -22,10 +18,8 @@ export function multipleChoice(opts = {}) {
         onChange,
         width = 560,
         height,
-        stage,
-        theme
+        stage
     } = opts;
-    const look = widgetLook(theme);
     const { t, design } = look;
 
     /** @type {any[]} */
@@ -65,4 +59,4 @@ export function multipleChoice(opts = {}) {
             })
         ]
     };
-}
+});

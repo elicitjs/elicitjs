@@ -6,14 +6,10 @@ import { text } from '../plot/index.js';
 import { move, editText } from '../edit/index.js';
 import { clamp } from '../constraints/index.js';
 import { prompt } from './theme.js';
-import { widgetLook, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget } from './shared.js';
 
-/**
- * @param {import('../types').LabeledValueOptions} [opts]
- * @returns {import('../types').ElicitSpec}
- */
-export function labeledValue(opts = {}) {
-    warnUnknownWidgetOptions('labeledValue', opts);
+/** @type {(opts?: import('../types').LabeledValueOptions) => import('../types').ElicitSpec} */
+export const labeledValue = defineWidget('labeledValue', /** @returns {import('../types').ElicitSpec} */ (opts, look) => {
     const {
         question = 'Set the value',
         input = 'number',
@@ -23,10 +19,8 @@ export function labeledValue(opts = {}) {
         onChange,
         width = 360,
         height = 200,
-        stage,
-        theme
+        stage
     } = opts;
-    const look = widgetLook(theme);
     const { t } = look;
 
     if (input === 'text') {
@@ -88,4 +82,4 @@ export function labeledValue(opts = {}) {
             })
         ]
     };
-}
+});

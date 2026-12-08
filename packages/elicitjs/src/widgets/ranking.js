@@ -6,25 +6,19 @@
 import { rank } from '../edit/index.js';
 import { measureBlock } from '../core/measure.js';
 import { prompt, rankSlots } from './theme.js';
-import { widgetLook, tileLayout, warnUnknownWidgetOptions } from './shared.js';
+import { defineWidget, tileLayout } from './shared.js';
 import { card } from './parts.js';
 
-/**
- * @param {import('../types').RankingOptions} [opts]
- * @returns {import('../types').ElicitSpec}
- */
-export function ranking(opts = {}) {
-    warnUnknownWidgetOptions('ranking', opts);
+/** @type {(opts?: import('../types').RankingOptions) => import('../types').ElicitSpec} */
+export const ranking = defineWidget('ranking', (opts, look) => {
     const {
         question = 'Rank these items',
         items = ['A', 'B', 'C', 'D'],
         onChange,
         width = 420,
         height,
-        stage,
-        theme
+        stage
     } = opts;
-    const look = widgetLook(theme);
     const { t, design } = look;
 
     const ranks = items.map((_, i) => i + 1);
@@ -63,4 +57,4 @@ export function ranking(opts = {}) {
         guides: [prompt(question, { y: tiled.promptY }), rankSlots()],
         marks: [cards.marks]
     };
-}
+});
