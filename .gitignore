@@ -30,6 +30,8 @@ dist/
 # --- Testing & Coverage ---
 coverage/
 .nyc_output/
+# Playwright Test output of the browser gate (traces, the last run's failures).
+/packages/elicitjs/browser/test-results/
 .playwright/
 .cypress/
 

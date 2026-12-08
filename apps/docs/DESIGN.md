@@ -83,7 +83,7 @@ and so do colours an example hardcodes.
 
 ## Load-bearing DOM (don't break)
 
-`packages/elicitjs/scripts/verify-browser.mjs` selects on section ids and descendant
+The browser gate (`packages/elicitjs/browser/*.spec.mjs`) selects on section ids and descendant
 selectors: `#id .chart svg`, `.data-body`, `.live-error`, `.result`, `.grid`,
 and the playground's `.sp-editor .cm-content`, `.sp-chart`, `.sp-stale`, `.sp-chip`,
 `.sp-picker input` and `.sp-panel-tabs`. It also takes a section's

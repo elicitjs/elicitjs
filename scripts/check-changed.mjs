@@ -13,11 +13,14 @@
 //
 //   library source   typecheck, check:exports and every unit test (nearly all of them
 //                    import the whole library, so there is no smaller sound set).
-//                    The browser gates only on the docs routes that show that part of the
-//                    library; a change to the engine core runs them in full.
-//   docs page        check:warnings and verify:browser on that page's route.
-//   docs shell       (components, lib, styles, config) check:warnings everywhere and the
-//                    route sweep of verify:browser.
+//                    The browser gates on the spec files for that part of the library
+//                    (AREAS below); the core, the marks, the edits and the renderers
+//                    run them in full.
+//   docs page        check:warnings on that page's route, and the browser tests that open it.
+//   docs shell       (components, lib, styles, config) both browser gates in full: every
+//                    example is built by it.
+//   the browser gate (browser/, its scripts) both gates in full; a changed spec file
+//                    alone runs that file.
 //   MCP code         (packages/mcp, but not its *.md) its unit tests.
 //   dependencies     (the root package.json, the lockfile) the full chain and the MCP's tests.
 //   library config   (its package.json, tsconfig, vite and vitest configs, spec.schema.json)
@@ -26,7 +29,7 @@
 //
 // The browser gates share one docs server, stopped at the end if started here:
 //
-//   every route      (--full, --browser, an engine core or docs shell change) a production build
+//   every route      (--full, --browser, a core or docs shell change, or more than a dozen routes) a production build
 //                    of the docs, in apps/docs/.next-gate, served with `next start`.
 //                    About 4x faster than `next dev`, which compiles each route on its
 //                    first visit. The build keeps [elicit] warnings on
@@ -47,6 +50,7 @@ const libDir = path.join(root, 'packages/elicitjs');
 const docsDir = path.join(root, 'apps/docs');
 const mcpDir = path.join(root, 'packages/mcp');
 const { routes } = await import(path.join(libDir, 'scripts/docs-routes.mjs'));
+const { browserTests, specNames } = await import(path.join(libDir, 'scripts/browser-tests.mjs'));
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const DRY = process.argv.includes('--dry');
@@ -82,32 +86,33 @@ const mcpFiles = changed.filter((f) => f.startsWith('packages/mcp/') && !f.endsW
 const deps = changed.some((f) => f === 'package.json' || f === 'package-lock.json');
 const libConfig = changed.filter((f) => /^packages\/elicitjs\/(package\.json|tsconfig\.json|vite\.lib\.config\.js|vitest\.config\.js|spec\.schema\.json)$/.test(f));
 const FULL = process.argv.includes('--full') || deps;
-const gateScripts = changed.filter((f) => /^packages\/elicitjs\/scripts\/(verify-browser|check-warnings|docs-routes)\.mjs$/.test(f));
+// The browser gate itself. A spec file covers only its own tests; the rest covers them all.
+const gateSpecs = changed.map((f) => f.match(/^packages\/elicitjs\/browser\/(\w+)\.spec\.mjs$/)?.[1]).filter((s) => s && specNames().includes(s));
+const gateScripts = changed.filter((f) => /^packages\/elicitjs\/(scripts\/(verify-browser|browser-tests|check-warnings|docs-routes)\.mjs|browser\/(kit|playwright\.config|checks-reporter)\.mjs)$/.test(f));
 
-// ---- Which docs routes show the change -----------------------------------------
-const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
-// A library area and the routes that exercise it. null: the whole library depends on it.
-/** @param {string} f a path under packages/elicitjs */
-function libRoutes(f) {
-    if (/\.d\.ts$/.test(f)) return [];                       // types only: typecheck covers it
-    const [, area, file] = f.match(/^src\/([^/]+)\/?(.*)$/) || [];
-    const name = kebab(path.basename(file || '', '.js'));
-    switch (area) {
-        case 'plot': {
-            const route = `/marks/${name}`;
-            return routes.includes(route) ? [route] : null;  // mark.js, shared.js, … reach every mark
-        }
-        case 'edit': return ['/editing'];
-        case 'elements': return ['/marks/axes', '/marks/legend', '/marks/axis-radial', '/editing/legend', '/editing/axis'];
-        case 'guides': return ['/guides'];
-        case 'constraints': return ['/constraints'];
-        case 'layout': return ['/layout'];
-        case 'looks': return ['/looks'];
-        case 'ui': return ['/ui'];
-        case 'widgets': return ['/widgets'];
-        case 'json': return ['/json'];
-        default: return null;                                // core, index.js, vocabulary.js
-    }
+// ---- Which browser tests cover the change ----------------------------------------
+// A library area, the spec files of the browser gate that exercise it
+// (packages/elicitjs/browser/<name>.spec.mjs) and docs routes on top of the ones those
+// files open, for check:warnings. First match wins. A file that matches nothing (the
+// core, the marks, the edits, the constraints, the renderers, index.js, vocabulary.js)
+// can break any chart, so every test runs.
+/** @type {[RegExp, string[], string[]?][]} */
+const AREAS = [
+    [/^src\/widgets\//, ['widgets', 'edits']],
+    [/^src\/ui\//, ['ui', 'hierarchy', 'edits']],
+    [/^src\/looks\//, ['renderers']],
+    [/^src\/layout\//, ['hierarchy', 'marks']],
+    [/^src\/guides\//, ['guides', 'marks', 'glyphs']],
+    [/^src\/elements\//, ['legends', 'marks', 'renderers', 'edits'], ['/marks/axis-radial', '/editing/legend']],
+    // compile() runs only where a chart is built from JSON: the playground, and
+    // check:warnings' second pass over every route.
+    [/^src\/json\//, ['site', 'routes']],
+];
+/** @param {string} f a path under packages/elicitjs. null: every test. */
+function libArea(f) {
+    if (/\.d\.ts$/.test(f)) return { specs: [], routes: [] };   // types only: typecheck covers it
+    const area = AREAS.find(([re]) => re.test(f));
+    return area ? { specs: area[1], routes: area[2] || [] } : null;
 }
 /** @param {string} f a path under apps/docs. null: every route. */
 function docsRoute(f) {
@@ -119,18 +124,23 @@ function docsRoute(f) {
 // Prose files the build does not read change nothing a gate can see.
 const docsCode = docsFiles.filter((f) => !/\.(md)$/.test(f) && !f.startsWith('apps/docs/explorations/'));
 
-let everyRoute = FULL || BROWSER;
-let shellOnly = false;
+let everyRoute = FULL || BROWSER || gateScripts.length > 0;
+let shell = false;
+// A change under src/json can break any example's JSON form.
+const warnEverywhere = libSrc.some((f) => f.startsWith('src/json/') && !f.endsWith('.d.ts'));
 const pickRoutes = new Set();
+const pickSpecs = new Set();
 for (const f of libSrc) {
-    const r = libRoutes(f);
-    if (r === null) everyRoute = true; else r.forEach((x) => pickRoutes.add(x));
+    const a = libArea(f);
+    if (a === null) { everyRoute = true; continue; }
+    a.specs.forEach((x) => pickSpecs.add(x));
+    a.routes.forEach((x) => pickRoutes.add(x));
 }
 // The playground's editor reads the schema for its hints and checks.
 if (libConfig.includes(LIB + 'spec.schema.json')) pickRoutes.add('/playground');
 for (const f of docsCode) {
     const r = docsRoute(f);
-    if (r === null) shellOnly = true; else r.forEach((x) => pickRoutes.add(x));
+    if (r === null) shell = true; else r.forEach((x) => pickRoutes.add(x));
 }
 
 // ---- The plan --------------------------------------------------------------------
@@ -170,40 +180,43 @@ if (BROWSER) {
     }
 }
 if (!BROWSER && (mcpFiles.length || deps)) steps.push({ why: `${deps ? 'dependencies' : 'MCP'} changed: its unit tests`, cmd: ['npm', 'test'], cwd: mcpDir });
-const only = [...pickRoutes].sort();
+if (shell) everyRoute = true;
+// check:warnings visits the changed pages and every route the area's spec files open.
+const warnRoutes = [...new Set([...pickRoutes, ...browserTests().filter((t) => pickSpecs.has(t.spec)).flatMap((t) => t.routes)])].sort();
+// A changed spec file runs too, but changes no warning.
+const specs = [...new Set([...pickSpecs, ...gateSpecs])].sort();
+const only = [...[...pickRoutes].sort(), ...specs];
 if (everyRoute) {
-    const why = BROWSER ? 'every route' : FULL ? fullWhy : 'engine core changed: every route';
+    const why = BROWSER ? 'every route' : FULL ? fullWhy : gateScripts.length ? 'the browser gate changed: every route'
+        : shell ? 'docs shell changed: every route' : 'the core, a mark, an edit or a renderer changed: every route';
     steps.push({ why, cmd: ['node', 'scripts/check-warnings.mjs'], cwd: libDir, browser: true });
     steps.push({ why, cmd: ['node', 'scripts/verify-browser.mjs'], cwd: libDir, browser: true });
-} else {
-    if (shellOnly) {
-        steps.push({ why: 'docs shell changed: every route', cmd: ['node', 'scripts/check-warnings.mjs'], cwd: libDir, browser: true });
-        steps.push({ why: 'docs shell changed: the route sweep', cmd: ['node', 'scripts/verify-browser.mjs', '--only=Every documented route'], cwd: libDir, browser: true });
+} else if (only.length) {
+    const why = [pickRoutes.size ? `routes ${[...pickRoutes].sort().join(' ')}` : '', specs.length ? `spec files ${specs.join(' ')}` : ''].filter(Boolean).join('; ');
+    if (warnEverywhere) {
+        steps.push({ why: 'src/json changed: every route', cmd: ['node', 'scripts/check-warnings.mjs'], cwd: libDir, browser: true });
+    } else if (warnRoutes.length) {
+        steps.push({ why, cmd: ['node', 'scripts/check-warnings.mjs', `--only=${warnRoutes.join(',')}`], cwd: libDir, browser: true });
     }
-    if (only.length) {
-        const why = `routes ${only.join(' ')}`;
-        if (!shellOnly) steps.push({ why, cmd: ['node', 'scripts/check-warnings.mjs', `--only=${only.join(',')}`], cwd: libDir, browser: true });
-        steps.push({ why, cmd: ['node', 'scripts/verify-browser.mjs', `--only=${only.join(',')}`], cwd: libDir, browser: true });
-    }
+    steps.push({ why, cmd: ['node', 'scripts/verify-browser.mjs', `--only=${only.join(',')}`], cwd: libDir, browser: true });
 }
 
 if (!BROWSER) {
     console.log(`${FILES ? 'Given' : `Changed since ${since} (${base.slice(0, 8)}):`} ${changed.length} file(s)` +
         ` — library source ${libSrc.length}, library tests ${libTests.length}, docs ${docsFiles.length}, MCP ${mcpFiles.length}`);
 }
-if (gateScripts.length) {
-    console.log(`\nNote: ${gateScripts.map((f) => path.basename(f)).join(', ')} changed. Run the part you changed,` +
-        ` e.g. node scripts/verify-browser.mjs --only=<title or route> (see --list).`);
-}
 if (!steps.length) {
     console.log('\n✓ Nothing to check: no library, docs or MCP code changed.');
     process.exit(0);
 }
+// The gates that visit many routes run on a production build: no compile per route.
+const wide = everyRoute || warnEverywhere
+    || new Set([...warnRoutes, ...browserTests().filter((t) => specs.includes(t.spec)).flatMap((t) => t.routes)]).size > 12;
 console.log('\nPlan:');
 const shown = (cmd) => (cmd.length > 8 ? [...cmd.slice(0, 7), `… ${cmd.length - 7} more`] : cmd).join(' ');
 for (const s of steps) console.log(`  ${shown(s.cmd)}\n      ↳ ${s.why}`);
 if (steps.some((s) => s.browser)) {
-    console.log(everyRoute || shellOnly
+    console.log(wide
         ? '  The browser gates run on a production build of the docs (next build, then next start).'
         : '  The browser gates run on your docs dev server, or a next dev started here.');
 }
@@ -237,8 +250,6 @@ async function waitFor(url, ms = 180000) {
     throw new Error(`docs server never answered at ${url}`);
 }
 
-// The gates that visit every route run on a production build: no compile per route.
-const wide = everyRoute || shellOnly;
 // `next build` rewrites the tracked next-env.d.ts to point at .next-gate; put it back.
 const envDts = path.join(docsDir, 'next-env.d.ts');
 const envDtsText = fs.readFileSync(envDts, 'utf8');

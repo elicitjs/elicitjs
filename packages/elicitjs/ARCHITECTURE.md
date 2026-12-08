@@ -301,8 +301,12 @@ elicitjs/
 │   ├── types.d.ts          # Type contracts for the whole API
 │   ├── index.d.ts          # Public type entry
 │   └── index.js            # Public API aggregator
+├── browser/                # Regression gate: Playwright Test over apps/docs
+│   ├── *.spec.mjs          # The tests, one file for each area
+│   ├── kit.mjs             # test, open, check and the gesture helpers
+│   └── playwright.config.mjs
 ├── scripts/
-│   ├── verify-browser.mjs  # Regression gate: Chromium over apps/docs
+│   ├── verify-browser.mjs  # Starts the browser gate (--only, --base, --json)
 │   ├── check-warnings.mjs  # Regression gate: zero [elicit] warnings on docs routes
 │   ├── check-exports.mjs   # Gate: exports ↔ index.d.ts ↔ vocabulary.js ↔ JSON grammar
 │   ├── check-bundle.mjs    # Gate: the bundle keeps its diagnostics and ships in the tarball

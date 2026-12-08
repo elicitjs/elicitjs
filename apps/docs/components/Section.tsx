@@ -4,8 +4,8 @@ import type { CodeMode } from '../lib/types';
 
 type Props = {
   /**
-   * The section's anchor. LOAD-BEARING: scripts/verify-browser.mjs — the repo's
-   * only regression gate — roots assertions at these ids with DESCENDANT
+   * The section's anchor. LOAD-BEARING: the browser gate (packages/elicitjs/browser)
+   * roots assertions at these ids with DESCENDANT
    * selectors (`#band .chart > div`, `#seed .chart svg circle`), so the id must
    * stay on an element that CONTAINS the examples. Don't move it to the <h2>.
    */
