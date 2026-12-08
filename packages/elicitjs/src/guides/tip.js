@@ -85,13 +85,14 @@ export function tip(options = {}) {
                 {
                     type: 'rect', x, y, width: boxW, height: boxH, rx: 3,
                     fill: inkFill, stroke: inkStroke, strokeWidth: 1, opacity: 0.96,
-                    pointerEvents: 'none', guide: true, front: true,
+                    // A tip floats over the chart; a clipping chart does not cut it.
+                    pointerEvents: 'none', guide: true, front: true, unclipped: true,
                 },
                 {
                     type: 'text', x: x + pad, y: y + pad + fontSize * 0.85,
                     text: lines.join('\n'), lines, lineHeight, lineAnchor: 'top',
                     fill: labelFill, fontSize, textAnchor: 'start',
-                    pointerEvents: 'none', guide: true,
+                    pointerEvents: 'none', guide: true, unclipped: true,
                 },
             ];
         },

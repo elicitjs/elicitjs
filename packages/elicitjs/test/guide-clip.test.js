@@ -134,3 +134,25 @@ describe('the canvas renderer clips guides', () => {
         expect(calls.find((c) => c.op === 'stroke').clipped).toBe(false);
     });
 });
+
+describe('guides that float', () => {
+    const ctx = (more) => ({ ui: { pointer: { x: 50, y: 40 } }, features: [], tableOf: () => [], ...more });
+
+    it('a tip is unclipped', () => {
+        const hit = { featureId: 'm', index: null, node: { data: { v: 3 } } };
+        const nodes = guides.tip().build([], {}, 280, 180, ctx({ ui: { pointer: { x: 50, y: 40 }, hit } }));
+        expect(nodes.length).toBeGreaterThan(0);
+        expect(nodes.every((n) => n.unclipped === true)).toBe(true);
+    });
+
+    it('a crosshair clips its lines, not its readouts', async () => {
+        const el = await mount({ clip: true });
+        const scales = { x: el.scale('x'), y: el.scale('y') };
+        const nodes = guides.crosshair().build([], scales, 280, 180, ctx());
+        const lines = nodes.filter((n) => n.type === 'line');
+        const labels = nodes.filter((n) => n.type !== 'line');
+        expect(lines.length).toBeGreaterThan(0);
+        expect(lines.every((n) => !n.unclipped)).toBe(true);
+        expect(labels.every((n) => n.unclipped === true)).toBe(true);
+    });
+});
