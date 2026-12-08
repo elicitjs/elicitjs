@@ -83,7 +83,9 @@ export function brush(options = {}) {
  * @returns {[number, number]}
  */
 function within(ch, lo, hi) {
-    const domain = ch.scale && typeof ch.scale.domain === 'function' ? ch.scale.domain().map(Number) : [];
+    // The declared domain under a zoom (`limit`), not the window.
+    const bound = ch.scale && (ch.scale.limit || (typeof ch.scale.domain === 'function' ? ch.scale.domain() : null));
+    const domain = Array.isArray(bound) ? bound.map(Number) : [];
     if (domain.length < 2 || domain.some((v) => !Number.isFinite(v))) return [lo, hi];
     const min = Math.min(...domain), max = Math.max(...domain);
     const by = lo < min ? min - lo : hi > max ? max - hi : 0;

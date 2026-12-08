@@ -97,14 +97,15 @@ describe('D10: guide options are read each frame', () => {
 });
 
 describe('D10: one fallback label size for every guide', () => {
-    it('is the theme font size + 1', () => {
+    it('is the theme font size + 1, or the theme\'s font.labelSize', () => {
         expect(guideLabelSize(resolveTheme())).toBe(11);
-        expect(guideLabelSize(resolveTheme('survey'))).toBe(12);
+        expect(guideLabelSize(resolveTheme('survey'))).toBe(13);
+        expect(guideLabelSize(resolveTheme({ font: { size: 14 } }))).toBe(15);
         expect(guideLabelSize(undefined)).toBe(11);
     });
 
     // survey sets font.size 11 and font.labelSize 13.
-    for (const [theme, size] of [[undefined, 11], ['survey', 12]]) {
+    for (const [theme, size] of [[undefined, 11], ['survey', 13]]) {
         it(`rule, region, remaining, tip and crosshair labels draw at ${size}px under ${theme || 'the default theme'}`, async () => {
             const el = await mountChart({
                 ...(theme ? { theme } : {}),

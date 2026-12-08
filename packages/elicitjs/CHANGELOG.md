@@ -4,13 +4,24 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 ## Unreleased
 
+**Added**
+- `legend({ tickValues })`: a continuous legend's exact tick values, read as on an axis (Dates or timestamps on a temporal scale).
+
 **Changed**
+- `ticks` on `axis`, `grid`, `axisRadial` and `legend` (and in the spec's `axes` / `legends` config) is a tick count only; the exact values go in `tickValues`. `ticks: [array]` → `tickValues: [array]`. An array on `ticks` warns `invalid-value` and draws the default count; it used to be read as the tick values. A legend given `tickValues` formats its labels for the `ticks` count, as an axis does.
+- `widgets.ranking`: the list to put in order is `options`. `items` → `options`.
+- `widgets.allocation`: the list the total is split between is `options`. `categories` → `options`.
+- `widgets.lineCone`: the axis titles are `xTitle` and `yTitle`. `x` → `xTitle`, `y` → `yTitle`.
+- The row columns of those three widgets are unchanged: `ranking` `item` / `rank`, `allocation` `cat` / `share`, `lineCone` `r` / `spread`. An old option name warns with the new one and is not read.
+- Every widget's `question` defaults to `''`, which draws no prompt. `allocation`, `interval`, `histogram`, `labeledValue`, `region`, `ranking`, `probabilityTokens` and `thermometer` used to draw a default sentence: 'Allocate the budget', 'Set your interval', 'How often?', 'Set the value', 'Drag the region', 'Rank these items', 'Place tokens to express probability' and 'Set the value'.
+- A zoom or pan changes what is drawn, not which values are valid. The limit on a quantitative or temporal value is the field's declared domain, or the current one where it reaches further. It used to be the current domain, so on `[0, 100]` zoomed to `[40, 60]` a drag, `ds.set`, `set()`, `editText()`, a `clamp` constraint and a map pin all stopped at 40 and 60. A field declared with no domain has no limit under a zoom. An arrow key steps a value past the window's edge, and `control().accepts().domain` reports the limit. `getSchema()` still gives the current domain, and `setDomain(field, null)` still restores the declared one.
+- `theme.font.labelSize` and `theme.font.titleSize` are read: a guide's label takes `labelSize` and an axis title takes `titleSize` (after the axis's own `titleFontSize` option and the theme's `axis.titleFontSize`). Both are `null` in the default theme, which means one px above the base size, so the default theme draws as before. They used to be 12 and 13 and read by nothing. The `survey` theme sets them: its guide labels are now 13 px (were 12) and its axis titles 15 px (were 12).
 - A quantitative or temporal domain written high to low (`[10, 0]`) reverses its axis when several fields share it too. It used to be flipped back to low-to-high. Fields on one axis that disagree take the first field's direction and warn `invalid-value`.
 - `edit.view.zoom`, `edit.view.pan` and `edit.axis.scale` keep a reversed axis reversed. They used to write the domain low-to-high, which flipped the axis.
 - `constraints.maintainSum` leaves context rows (`spec.context`) out of the total, so the total is the sum of the answers, and it never changes a context row. It used to count them in the total, as locked rows. Its cap guide and `guides.remaining` agree.
 - `constraints.monotonic` without `along` orders the rows by their position in the table. It used to order them by a column named `x`.
 - `guides.crosshair`, `guides.tip`, `guides.proximity` and `guides.image` read their options each frame, so an option given as a function of the chart context follows the data, and a JSON spec may give it as `{ "fn" }` or `{ "expr" }`. They used to read them once, when the guide was made. Still fixed: `mark`, a crosshair's `x` and `y`, `format`, a tip's `text`.
-- Every guide label falls back to `theme.font.size + 1`. It used to be `font.labelSize` for `rule`, 11 for `region` and `remaining`, and `font.size` for `crosshair`. Under the default theme a rule's label is now 11 px (was 12) and a crosshair's readout 11 px (was 10).
+- Every guide label falls back to `theme.font.labelSize`, else `theme.font.size + 1`. It used to be `font.labelSize` for `rule`, 11 for `region` and `remaining`, and `font.size` for `crosshair`. Under the default theme a rule's label is now 11 px (was 12) and a crosshair's readout 11 px (was 10).
 - `cornerRadius` is a channel on `bar`, as on `rect`. The `cornerRadius` option is its constant, or a function of the row. Bar used to ignore `channels: { cornerRadius }` and did not call a function. In a JSON spec the option takes `{ "fn" }` or `{ "expr" }` on both marks.
 - A `cornerRadius` field with no `scale` on `rect` or `bar` is read as pixels, like `width` and `height`. It used to be scaled into `[3, 18]` px.
 - `node`'s `dy` is a label channel, like `dx`. A field or `{ fn }` sets it per row, and the top-level `dy` is still its constant (default -16). It used to be an option, and `channels.dy` went to the dot, which ignored it.

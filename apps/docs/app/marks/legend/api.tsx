@@ -70,10 +70,26 @@ export const api: ApiEntry[] = [
         desc: "Discrete swatch geometry. labelWidth defaults to a per-label estimate.",
       },
       {
-        name: "rampLength / rampThickness / ticks",
+        name: "rampLength / rampThickness",
         type: "number",
-        default: "140 / 12 / 4",
-        desc: "Continuous ramp geometry and its approximate tick count.",
+        default: "140 / 12",
+        desc: "Continuous ramp geometry.",
+      },
+      {
+        name: "ticks",
+        type: "number",
+        default: "4",
+        desc: "A continuous legend's approximate tick count.",
+      },
+      {
+        name: "tickValues",
+        type: "any[]",
+        default: "—",
+        desc: (
+          <>
+            A continuous legend&rsquo;s exact tick values (overrides <code className="inline">ticks</code>). On a temporal scale, Dates or timestamps.
+          </>
+        ),
       },
       {
         name: "tickFormat",

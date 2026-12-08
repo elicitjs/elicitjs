@@ -13,10 +13,11 @@ import { warn, joinPath } from '../dev.js';
  * from `state.tables` at call time.
  *
  * @param {import('../dataset.js').DataState} state
- * @param {{ spec: import('../dataset.js').DatasetSpec, schemaSpec: import('../../types').SchemaSpec }} deps
+ * @param {{ spec: import('../dataset.js').DatasetSpec, schemaSpec: import('../../types').SchemaSpec, seedSchemaSpec?: import('../../types').SchemaSpec }} deps
+ *   `seedSchemaSpec`: the schema as declared, which bounds a value under a zoom
  */
 export function createTables(state, deps) {
-    const { spec, schemaSpec } = deps;
+    const { spec, schemaSpec, seedSchemaSpec } = deps;
 
     // The one table a feature draws.
     /** @param {any} feature @returns {any[]} */
@@ -221,6 +222,8 @@ export function createTables(state, deps) {
             fields: context.fields,
             tables: state.tables, table,
             schema: fieldsOf(schemaSpec, table),
+            // The table as declared: with `schema`, the limit on a value (`valueDomain`).
+            seedSchema: seedSchemaSpec ? fieldsOf(seedSchemaSpec, table) : undefined,
             schemaSpec,
             locked: isLockedIn(table),
             isContext: (/** @type {any} */ d) => isContextRow(table, d),

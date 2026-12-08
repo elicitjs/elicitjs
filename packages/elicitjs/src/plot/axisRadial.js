@@ -14,7 +14,7 @@ import { ELEMENT_OPTIONS } from '../vocabulary.js';
 import { positionOnScale, isDiscrete } from '../core/scales.js';
 import { DEFAULT_PALETTE } from '../core/encoding.js';
 import { encodeChannel, warnUnknownElementOptions } from './mark.js';
-import { tickData, chromeOf } from './axis.js';
+import { tickData, tickCountOf, chromeOf } from './axis.js';
 import { encodeOn } from './legend.js';
 import { warn } from '../core/dev.js';
 import {
@@ -58,7 +58,7 @@ export function axisRadial(options = {}) {
         outerRadius: outerRadiusOpt,
         innerRadius = 0,
         bandWidth = 18,
-        ticks = 5,
+        ticks: ticksOpt,
         tickValues,
         tickFormat,
         tickSize: tickSizeOpt,
@@ -72,6 +72,7 @@ export function axisRadial(options = {}) {
         fontSize: fontSizeOpt,
     } = options;
 
+    const ticks = tickCountOf(ticksOpt, 5);
     const xField = channels.x && channels.x.field;
     const yField = channels.y && channels.y.field;
 

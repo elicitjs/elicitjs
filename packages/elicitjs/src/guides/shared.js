@@ -39,12 +39,13 @@ export function resolveGuideOptions(options, ctx, keep) {
 
 /**
  * The size of a guide's label text when the guide's own `fontSize` is unset:
- * one px above the theme's base font size, for every guide.
+ * the theme's `font.labelSize`, else one px above its base font size.
  * @param {any} theme the resolved theme (`ctx.theme`)
  * @returns {number}
  */
 export function guideLabelSize(theme) {
-    return ((theme && theme.font && theme.font.size) || 10) + 1;
+    const font = (theme && theme.font) || {};
+    return font.labelSize ?? ((font.size || 10) + 1);
 }
 
 /**

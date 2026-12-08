@@ -311,6 +311,10 @@ export interface CustomScaleProperties {
   // The domain holds Dates, so encode() coerces values before positioning.
   temporal: boolean;
   domainConfig?: any[];
+  // What bounds a value written through this scale, once a domain edit (a zoom)
+  // has moved the domain off the declared one: the hull of the declared and
+  // current domains. Absent, the domain bounds a value.
+  limit?: any[];
   invertible: boolean;
   // A colour RAMP: a continuous domain interpolated to a paint (sequential /
   // diverging). Not invertible — a colour can't be driven backwards — but its domain
@@ -994,7 +998,10 @@ export interface LegendOptions {
   /** Continuous ramp geometry. */
   rampLength?: number;
   rampThickness?: number;
-  ticks?: number | any[];
+  /** A continuous legend's tick count (a hint, as on an axis). */
+  ticks?: number;
+  /** A continuous legend's exact tick values (overrides `ticks`). */
+  tickValues?: any[];
   tickFormat?: string | ((v: any) => string);
   /** Chrome, defaulting to the theme's legend tokens. */
   stroke?: string;
@@ -1676,8 +1683,8 @@ export interface AxisOptions extends ElementOptionsBase {
   /** Base side; default x->'bottom', y->'left'. Drives tick side + label placement. */
   anchor?: 'bottom' | 'top' | 'left' | 'right';
   transform?: AxisTransform;
-  /** Tick count hint (linear); ignored for band/point. */
-  ticks?: number | any[];
+  /** Tick count hint (linear); ignored for band/point. The exact values go in `tickValues`. */
+  ticks?: number;
   tickValues?: any[];
   /** A label per tick. A `\n` in the formatted label breaks it onto a second
    *  line (a year under its January). */
@@ -1738,7 +1745,7 @@ export type AxisTickFn<T> = (value: any, index: number) => T | undefined;
 /** `elements.grid` / `gridX` / `gridY`. Paint defaults to the theme's `grid` tokens. */
 export interface GridOptions extends ElementOptionsBase {
   channel?: 'x' | 'y';
-  ticks?: number | any[];
+  ticks?: number;
   tickValues?: any[];
   /** Line colour, or per line `(value, index) => colour`. */
   stroke?: string | AxisTickFn<string>;
@@ -1778,7 +1785,7 @@ export interface AxisRadialOptions {
   outerRadius?: number;
   innerRadius?: number;
   bandWidth?: number;
-  ticks?: number | any[];
+  ticks?: number;
   tickValues?: any[];
   tickFormat?: Format;
   /** Tick length in px, inward. Default: the theme's `axis.tickSize` (6). */
@@ -2654,7 +2661,7 @@ export interface Theme {
   diverging: string[];
   // Typography. `family` null => inherit the host page's font (the default look);
   // a non-null family is emitted on the root svg / used by the canvas renderer.
-  font: { family: string | null; size: number; labelSize: number; titleSize: number };
+  font: { family: string | null; size: number; labelSize: number | null; titleSize: number | null };
   // Chart chrome.
   // Chart titles (spec.title / subtitle / caption). A null fill takes the axis label ink.
   title: TitleTokens;
@@ -3032,7 +3039,7 @@ export type ElicitSpec = DatasetSpec & ChartSpec;
 // widget resolves it once, draws its parts in the design `theme.widget.design`
 // names, and pins the resolved tokens on `spec.theme` (see widgets/shared.js).
 export interface WidgetOptions {
-  // The question prompt, drawn into the top margin.
+  // The question prompt, drawn into the top margin. Default '': no prompt.
   question?: string;
   // Called with the committed dataset after each answer.
   onChange?: (data: Datum[]) => void;
@@ -4199,18 +4206,18 @@ export interface MultipleChoiceOptions extends WidgetOptions { options?: string[
 export interface SliderOptions extends WidgetOptions { domain?: [number, number]; step?: number; value?: number; format?: (v: any) => string }
 export interface MatrixOptions extends WidgetOptions { questions?: string[]; options?: string[]; value?: any[] }
 export interface LineConeOptions extends Omit<WidgetOptions, 'stage'> {
-  /** The two axis field names. */
-  x?: string;
-  y?: string;
+  /** The two axis titles. Default 'x' and 'y'. */
+  xTitle?: string;
+  yTitle?: string;
   /** The seed correlation and spread. Each defaults to 0. */
   value?: { r?: number; spread?: number };
   samples?: number;
   seed?: number;
   render?: 'region' | 'gradient' | 'samples';
 }
-export interface RankingOptions extends WidgetOptions { items?: string[] }
-/** `value`: one share per category, in order. A missing one starts at an equal share. */
-export interface AllocationOptions extends WidgetOptions { categories?: string[]; total?: number; value?: number[] }
+export interface RankingOptions extends WidgetOptions { options?: string[] }
+/** `value`: one share per option, in order. A missing one starts at an equal share. */
+export interface AllocationOptions extends WidgetOptions { options?: string[]; total?: number; value?: number[] }
 export interface ProbabilityTokensOptions extends WidgetOptions { bins?: string[]; maxTokens?: number }
 export interface IntervalOptions extends WidgetOptions {
   category?: string;

@@ -11,7 +11,7 @@ import { answerMark } from './parts.js';
 /** @type {(opts?: import('../types').MultipleChoiceOptions) => import('../types').ElicitSpec} */
 export const multipleChoice = defineWidget('multipleChoice', (opts, look) => {
     const {
-        question,
+        question = '',
         options = [],
         maxChoices = Infinity,
         value = [],
@@ -49,7 +49,7 @@ export const multipleChoice = defineWidget('multipleChoice', (opts, look) => {
         constraints,
         onChange,
         axes: false,
-        guides: [prompt(question || '', tiled ? { y: tiled.promptY } : {}), optionsGuide({ control: 'check' })],
+        guides: [prompt(question, tiled ? { y: tiled.promptY } : {}), optionsGuide({ control: 'check' })],
         marks: [
             answerMark({
                 id: 'choice', t, design, layout, control: 'check',

@@ -33,7 +33,7 @@ const GRID_OPTIONS = ELEMENT_OPTIONS.grid;
 
 /**
  * An editable category label on a discrete axis, carrying its `category` for
- * edit.scale.categories(). `index: 0` is a sentinel so direct-pick dispatch accepts it.
+ * edit.scale.categories(). `index: 0` names no row: direct dispatch needs an index to take the node.
  * @param {{ x: number, y: number, textAnchor: string, v: any, format: (v: any) => string, fill: string, fontSize: number }} o
  * @returns {import('../types').FeatureNode}
  */
@@ -84,7 +84,7 @@ function baseTranslate(anchor, width, height) {
  * @param {any} tickFormat
  * @returns {((v: any) => string) | null}
  */
-export function tickFormatter(scale, tickFormat) {
+function tickFormatter(scale, tickFormat) {
     if (typeof tickFormat === 'function') return tickFormat;
     if (typeof tickFormat !== 'string') return null;
     if (!(scale && scale.temporal)) return resolveFormat(tickFormat);
@@ -98,19 +98,38 @@ export function tickFormatter(scale, tickFormat) {
 }
 
 /**
+ * The tick count `ticks` asks for: a number (or a d3 time interval), else `fallback`.
+ * An array is not a count: it warns and gives `fallback`. The values go in `tickValues`.
+ * The factories call it too, so the warning carries the spec's path.
+ * @param {any} ticks
+ * @param {number} fallback
+ * @param {string} [path] the warning's spec path; unset, `ticks` under the current scope
+ * @returns {any}
+ */
+export function tickCountOf(ticks, fallback, path) {
+    if (ticks == null) return fallback;
+    if (!Array.isArray(ticks)) return ticks;
+    warn(
+        'invalid-value', `ticks:array:${ticks.map(String).join(',')}`,
+        '`ticks` is a tick count, so the array given is ignored and the default count is drawn.',
+        { path, at: 'ticks', hint: `Put the exact values in \`tickValues: […]\`, or write a count (\`ticks: ${ticks.length}\`).` }
+    );
+    return fallback;
+}
+
+/**
  * Tick values + a formatter for a scale.
  *   continuous -> scale.ticks(count) (+ scale.tickFormat), unless `tickValues` given
  *   band/point/ordinal -> the domain (every category), formatter = identity
- * An array for `ticks` is read as `tickValues`.
+ * `ticks` is the count (an array warns); `tickValues` are the exact values.
  * @param {any} scale
- * @param {{ ticks?: number | any[], tickValues?: any[], tickFormat?: any }} opts
+ * @param {{ ticks?: number, tickValues?: any[], tickFormat?: any }} opts
+ * @param {number} [defaultCount] the count when `ticks` is unset
  * @returns {{ values: any[], format: (v: any) => string }}
  */
-export function tickData(scale, opts = {}) {
-    const { tickFormat } = opts;
-    const listed = Array.isArray(opts.ticks) ? opts.ticks : null;
-    const tickValues = opts.tickValues || listed;
-    const ticks = listed || opts.ticks == null ? 5 : opts.ticks;
+export function tickData(scale, opts = {}, defaultCount = 5) {
+    const { tickFormat, tickValues } = opts;
+    const ticks = tickCountOf(opts.ticks, defaultCount);
     // Every non-continuous kind labels one tick per domain entry.
     const categorical = scale.kind !== 'continuous';
 
@@ -178,7 +197,7 @@ export function chromeOf(o, scales, scale) {
         fontFamily: o.fontFamily ?? tok('fontFamily') ?? null,
         fontWeight: o.fontWeight ?? tok('fontWeight') ?? null,
         titleFill: o.titleFill ?? tok('titleFill') ?? (typeof fill === 'function' ? tok('labelFill') : fill),
-        titleFontSize: o.titleFontSize ?? tok('titleFontSize') ?? fontSize + 1,
+        titleFontSize: o.titleFontSize ?? tok('titleFontSize') ?? thm?.font?.titleSize ?? fontSize + 1,
         titleFontWeight: o.titleFontWeight ?? tok('titleFontWeight') ?? null,
         titlePadding: o.titlePadding ?? tok('titlePadding') ?? 0,
         titleAnchor: o.titleAnchor ?? tok('titleAnchor') ?? 'middle',
@@ -255,7 +274,7 @@ export function axis(options = {}) {
         channel = 'x',
         anchor = channel === 'x' ? 'bottom' : 'left',
         transform,
-        ticks = 5,
+        ticks: ticksOpt,
         tickValues,
         tickFormat,
         title,
@@ -297,6 +316,7 @@ export function axis(options = {}) {
         handleSize: handleSizeOpt,
         id,
     } = options;
+    const ticks = tickCountOf(ticksOpt, 5);
     const chromeOpts = {
         tickSize, tickPadding, stroke, strokeWidth, line, fill, fontSize, fontFamily,
         fontWeight, labelAngle, titleFill, titleFontSize, titleFontWeight, titlePadding,
@@ -579,7 +599,7 @@ export function grid(options = {}) {
     warnUnknownElementOptions('grid', options, GRID_OPTIONS);
     const {
         channel = 'x',
-        ticks = 5,
+        ticks: ticksOpt,
         tickValues,
         // Defaults to the theme's grid tokens; these also take `(value, index) => …`.
         stroke: strokeOpt,
@@ -594,6 +614,7 @@ export function grid(options = {}) {
         id,
     } = options;
 
+    const ticks = tickCountOf(ticksOpt, 5);
     // A grid has no anchor — it spans the plot — so its direction is the channel's.
     const isX = channel === 'x';
 

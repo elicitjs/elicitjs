@@ -40,8 +40,10 @@ describe('a temporal domain written as ISO strings', () => {
         const ds = mk([new Date('2020-01-01'), new Date('2021-01-01')]);
         expect(ds.setDomain('t', ['2020-01-01', '2020-03-01'])).toBe(true);
         expect(ds.getSchema().t.domain.every((v) => v instanceof Date)).toBe(true);
+        expect(ds.getSchema().t.domain.map((v) => v.getTime())).toEqual([at('2020-01-01'), at('2020-03-01')]);
+        // A narrower domain is a zoom: the declared domain still bounds a value.
         ds.set('t', new Date('2030-01-01'), { index: 0 });
-        expect(ds.getData()[0].t.getTime()).toBe(at('2020-03-01'));
+        expect(ds.getData()[0].t.getTime()).toBe(at('2021-01-01'));
         expect(seen.filter((w) => w.code === 'bad-call')).toEqual([]);
     });
 

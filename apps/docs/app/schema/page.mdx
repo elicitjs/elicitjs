@@ -53,6 +53,8 @@ Leave one end of a numeric or temporal domain open with `null`: `domain: [0, nul
 
 Write a numeric or temporal domain high to low, `domain: [10, 0]`, to reverse its axis. Fields on one axis share it, and the axis spans all their domains. It runs the way they are written. When they disagree, the first field's direction wins and a warning names the fields.
 
+A declared numeric or temporal domain is the limit on the field's values. A [zoom](/editing/axis#wheel) changes what is drawn and leaves that limit.
+
 `structure: "network"` gives a `nodes` table and a `links` table under `tables`. Each has its own columns, so a node and a link both carry their own attributes. The column types `source` and `target` name the two ends of a link. Each is a reference to a node.
 
 ```js

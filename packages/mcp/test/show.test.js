@@ -54,7 +54,7 @@ describe('ask_with_visual', () => {
     });
 
     it('asks no words of a widget, which brings its own', async () => {
-        const { result, text } = await call(client, 'ask_with_visual', { spec: { widget: { type: 'allocation', question: 'Split 100 points', categories: ['a', 'b', 'c'] } } });
+        const { result, text } = await call(client, 'ask_with_visual', { spec: { widget: { type: 'allocation', question: 'Split 100 points', options: ['a', 'b', 'c'] } } });
         expect(result.isError).toBeFalsy();
         expect(text).not.toMatch(/Noted|Fix/);
     });

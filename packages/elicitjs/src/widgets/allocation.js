@@ -10,8 +10,8 @@ import { barWidget } from './bar.js';
 /** @type {(opts?: import('../types').AllocationOptions) => import('../types').ElicitSpec} */
 export const allocation = defineWidget('allocation', (opts, look) => {
     const {
-        question = 'Allocate the budget',
-        categories = ['A', 'B', 'C', 'D'],
+        question = '',
+        options = ['A', 'B', 'C', 'D'],
         total = 100,
         value,
         onChange,
@@ -20,12 +20,13 @@ export const allocation = defineWidget('allocation', (opts, look) => {
         stage
     } = opts;
 
-    const equal = total / categories.length;
+    const equal = total / options.length;
     return barWidget({
         look, id: 'alloc', opacity: 0.75, question, width, height, onChange,
         margins: { top: 40, right: 24, bottom: 36, left: 48 },
-        x: 'cat', categories, y: 'share', domain: [0, total],
-        data: categories.map((cat, i) => ({ cat, share: value && value[i] != null ? value[i] : equal })),
+        // The columns stay `cat` and `share`: stored answers name them.
+        x: 'cat', categories: options, y: 'share', domain: [0, total],
+        data: options.map((cat, i) => ({ cat, share: value && value[i] != null ? value[i] : equal })),
         constraints: [
             clamp({ min: 0, max: total, field: 'share' }),
             maintainSum({ total, field: 'share', strategy: 'redistribute' })

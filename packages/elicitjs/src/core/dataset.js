@@ -1,5 +1,5 @@
 // @ts-check
-import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, domainProblem, readDomain } from './schema.js';
+import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, valueField, domainProblem, readDomain } from './schema.js';
 import { nestingOf, enforceTree } from './hierarchy.js';
 import { warn } from './dev.js';
 import { createTables } from './engine/tables.js';
@@ -88,7 +88,7 @@ export function createDataset(spec, makeChart) {
     // A temporal column holds Dates, whatever the seed spelled them as.
     coerceTables(schemaSpec, state.tables);
 
-    const accessors = createTables(state, { spec, schemaSpec });
+    const accessors = createTables(state, { spec, schemaSpec, seedSchemaSpec });
     const {
         seedContext, isContextRow, recountSeed, shapeData, primaryRows, reportedRows,
         rowIndexOf, reportedIndexOf, isLockedIn, checkRows, auditRows,
@@ -347,12 +347,15 @@ export function createDataset(spec, makeChart) {
             return false;
         }
         // Outside the declared domain: a closed list refuses it, a range clamps it.
-        const fit = fitToDomain(coerced, t.fields[field]);
+        // A zoom narrows the drawn domain, not the limit (`valueField`).
+        const seedTable = seedSchemaSpec.tables[table];
+        const limited = valueField(t.fields[field], seedTable && seedTable.fields[field]);
+        const fit = fitToDomain(coerced, limited);
         if (!fit.ok) {
             warn(
                 'out-of-domain', `set:domain:${table}.${field}`,
                 `set("${field}", ${JSON.stringify(value)}): the value is not in the field's domain ` +
-                `${JSON.stringify(t.fields[field].domain)}, so nothing is written. Add it to the domain, ` +
+                `${JSON.stringify(limited && limited.domain)}, so nothing is written. Add it to the domain, ` +
                 `or declare the field open: true.`
             );
             return false;

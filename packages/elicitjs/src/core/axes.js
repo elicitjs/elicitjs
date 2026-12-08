@@ -1,7 +1,7 @@
 // @ts-check
 // axes.js — the implicit `axes` layer: turns the global `axes` option into axis/grid marks.
 
-import { axis, axisX, axisY, gridX, gridY } from '../plot/axis.js';
+import { axis, axisX, axisY, gridX, gridY, tickCountOf } from '../plot/axis.js';
 import { warn } from './dev.js';
 
 /**
@@ -88,6 +88,7 @@ export function autoAxes(features, axesOpt, theme) {
         if (counter) {
             // `grid` is read here, never by the axis; a count axis has none.
             const { grid: _grid, ...cfg } = axesOpt.count === true ? {} : axesOpt.count;
+            tickCountOf(cfg.ticks, 5, 'axes.count.ticks');
             // Built through `axis`: axisX/axisY set `channel` after the spread and
             // would overwrite 'count'.
             injected.push(axis({
@@ -108,6 +109,9 @@ export function autoAxes(features, axesOpt, theme) {
         }
         // `grid` is read here, never by the axis (where it would do nothing).
         const { grid: gridOpt, ...axisOpts } = opts;
+        // An array on `ticks` warns here, where its path is known.
+        tickCountOf(opts.ticks, 5, `axes.${ch}.ticks`);
+        if (gridOpt && typeof gridOpt === 'object') tickCountOf(gridOpt.ticks, 5, `axes.${ch}.grid.ticks`);
         injected.push(builders[ch].axis(axisOpts));
         // A composed grid on this channel stands in for the implicit one.
         if (hasGrid(ch)) {

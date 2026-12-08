@@ -40,7 +40,9 @@ export const DEFAULT_THEME = {
 
     // Typography. A non-null `family` is set on the root svg (and the canvas) so
     // every label inherits it; null inherits the host page's font.
-    font: { family: null, size: 10, labelSize: 12, titleSize: 13 },
+    // `labelSize` is a guide label's size and `titleSize` an axis title's; null
+    // is one px above the base size (the axis's own, for a title).
+    font: { family: null, size: 10, labelSize: null, titleSize: null },
 
     // Chart titles (core/titles.js). A null fill takes the axis label ink; a null
     // fontFamily inherits `font.family`.

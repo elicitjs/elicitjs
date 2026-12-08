@@ -63,7 +63,7 @@ For globe or regional projections such as `"orthographic"` or `"conic-conformal"
 
 A map zooms and pans with the same view edits as any chart: `view: { edits: [edit.view.zoom(), edit.view.pan()] }`. The wheel zooms about the place under the pointer. A drag on open map pans; a drag on a pin, vertex or study box still edits that mark.
 
-On a map the view edits write the `lon` and `lat` domains, and the projection moves to show that window. So a map view is undoable, and `chart.setDomain("lon", [west, east])` with `chart.setDomain("lat", [south, north])` sets it from a button. `chart.setDomain("lon", null)` restores the declared domain, or the view the projection framed when none is declared.
+On a map the view edits write the `lon` and `lat` domains, and the projection moves to show that window. So a map view is undoable, and `chart.setDomain("lon", [west, east])` with `chart.setDomain("lat", [south, north])` sets it from a button. `chart.setDomain("lon", null)` restores the declared domain, or the view the projection framed when none is declared. A zoom changes only the view: a pin can still be dragged anywhere in the declared `lon` and `lat` domains, or anywhere at all when none is declared.
 
 - **Limits:** `min` and `max` are zoom levels, as multiples of the view the projection frames. A declared `lon` or `lat` domain is the widest window the view reaches; `limit: false` lifts it.
 - **Both axes:** a projection places longitude and latitude together, so a map moves both. `channels` and `minSpan` have no effect.

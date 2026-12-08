@@ -16,7 +16,7 @@ const OPTIONS = {
     multipleChoice: { options: ['a', 'b', 'c'], value: ['a'], maxChoices: 2, question: 'Q' },
     slider: { domain: [0, 100], value: 40 },
     matrix: { questions: ['q1', 'q2'], options: ['x', 'y', 'z'], value: [{ question: 'q1', option: 'y' }] },
-    ranking: { items: ['Cost', 'Speed', 'Quality'] },
+    ranking: { options: ['Cost', 'Speed', 'Quality'] },
     allocation: {}, probabilityTokens: {}, interval: {}, histogram: {}, region: {}, thermometer: {},
     labeledValue: {}, lineCone: {},
 };
@@ -63,7 +63,7 @@ describe('every widget in every design', () => {
             expect(made.theme).toBe('surveyBlocks');
         }
         // The widget's own `theme` option is plain data too.
-        const made = compile({ widget: { type: 'ranking', items: ['a', 'b'], theme: 'surveyLines' } });
+        const made = compile({ widget: { type: 'ranking', options: ['a', 'b'], theme: 'surveyLines' } });
         expect(made.theme.widget.design).toBe('line');
     });
 });
@@ -194,12 +194,12 @@ describe('an answer in each design', () => {
 });
 
 describe('the ranking card', () => {
-    const items = ['Cost', 'Speed', 'Quality'];
+    const options = ['Cost', 'Speed', 'Quality'];
     const labelY = (el) => Object.fromEntries(all(el, 'text')
-        .filter((t) => items.includes(t.textContent)).map((t) => [t.textContent, num(t, 'y')]));
+        .filter((t) => options.includes(t.textContent)).map((t) => [t.textContent, num(t, 'y')]));
     for (const theme of DESIGN_THEMES) {
         it(`puts rank 1 at the top and reorders on a drag of the body in ${theme || 'the default theme'}`, () => {
-            const el = mount(widgets.ranking({ items, theme }));
+            const el = mount(widgets.ranking({ options, theme }));
             const y = labelY(el);
             expect(y.Cost).toBeLessThan(y.Speed);
             expect(y.Speed).toBeLessThan(y.Quality);
@@ -212,7 +212,7 @@ describe('the ranking card', () => {
         });
     }
     it('is one glyph whose body alone takes the drag, and every part eases', () => {
-        const marks = widgets.ranking({ items }).marks.flat();
+        const marks = widgets.ranking({ options }).marks.flat();
         expect(marks.map((m) => m.id)).toEqual(['rank/body', 'rank/badge', 'rank/rank', 'rank/label', 'rank/grip']);
         expect(marks.every((m) => m.motion === true)).toBe(true);
         expect(new Set(marks.map((m) => m.glyph)).size).toBe(1);
@@ -222,7 +222,7 @@ describe('the ranking card', () => {
     it('carries the whole card with the pointer and eases the others', () => {
         vi.useRealTimers();
         vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'Date'] });
-        const el = mount(widgets.ranking({ items, theme: 'survey' }));
+        const el = mount(widgets.ranking({ options, theme: 'survey' }));
         const y = labelY(el);
         const node = { index: 0, featureId: 'rank/body' };
         el.emit({ type: 'dragstart', node, x: 100, y: y.Cost });

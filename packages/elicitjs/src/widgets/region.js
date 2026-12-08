@@ -11,7 +11,7 @@ import { defineWidget } from './shared.js';
 /** @type {(opts?: import('../types').RegionWidgetOptions) => import('../types').ElicitSpec} */
 export const region = defineWidget('region', (opts, look) => {
     const {
-        question = 'Drag the region',
+        question = '',
         domain = {},
         value = {},
         onChange,

@@ -12,11 +12,13 @@
 // `(newData, oldData, ctx) => rows | boolean` also works.
 
 import { scaleFor } from '../core/scales.js';
+import { valueDomain } from '../core/schema.js';
 import { warnUnknownKeys } from '../core/dev.js';
 import { CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 
 /**
- * The declared data range of a field, from the scale of the channel that encodes it.
+ * The limit on a field's values, from the scale of the channel that encodes it:
+ * its `limit` under a zoom (the declared domain), else its domain.
  * @param {string | undefined} field
  * @param {any} scales
  * @param {any} markChannels
@@ -29,6 +31,7 @@ function domainOfField(field, scales, markChannels) {
     if (!spec || spec.field !== field) continue;
     const s = scaleFor(scales, key, field);
     if (!s) continue;
+    if (s.limit) return s.limit;
     if (s.domainConfig) return s.domainConfig;
     if (typeof s.domain === "function") return s.domain();
   }
@@ -172,10 +175,14 @@ export function applyConstraint(constraint, newData, oldData, context) {
   /** @type {Record<string, number[] | undefined>} */
   const domains = {};
   // A column's range: the scale's when the dispatching mark encodes it, else the
-  // schema's, so a field only another mark draws is still bounded.
+  // schema's, so a field only another mark draws is still bounded. A zoom narrows
+  // neither: both give the limit on values, not the drawn window.
   for (const f of fields) {
+    const limit = context.schema && context.schema[f]
+      ? valueDomain(context.schema[f], context.seedSchema ? context.seedSchema[f] : undefined)
+      : undefined;
     domains[f] = domainOfField(f, context.scales, context.markChannels)
-      || (context.schema && context.schema[f] && Array.isArray(context.schema[f].domain) ? context.schema[f].domain : undefined);
+      || (Array.isArray(limit) ? limit : undefined);
   }
   /** @type {import('../types').ConstraintContext} */
   const ctx = {

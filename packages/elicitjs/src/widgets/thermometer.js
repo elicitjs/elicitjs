@@ -10,7 +10,7 @@ import { barWidget } from './bar.js';
 /** @type {(opts?: import('../types').ThermometerOptions) => import('../types').ElicitSpec} */
 export const thermometer = defineWidget('thermometer', (opts, look) => {
     const {
-        question = 'Set the value',
+        question = '',
         domain = [0, 100],
         step,
         value,

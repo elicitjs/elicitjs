@@ -83,7 +83,7 @@ export const ELEMENT_OPTIONS = {
     grid: ['channel', 'ticks', 'tickValues', 'stroke', 'strokeWidth', 'strokeDash', 'opacity', 'zero', 'bandPosition'],
     legend: [
         'channel', 'anchor', 'orientation', 'swatchSize', 'gap', 'labelWidth', 'rampLength',
-        'rampThickness', 'ticks', 'tickFormat', 'title', 'row', 'stroke', 'fill',
+        'rampThickness', 'ticks', 'tickValues', 'tickFormat', 'title', 'row', 'stroke', 'fill',
         'fontSize', 'handleColor', 'handleSize',
     ],
     axisRadial: [
@@ -124,9 +124,9 @@ export const WIDGET_OPTIONS = {
     multipleChoice: ['options', 'maxChoices', 'value', 'stage'],
     slider: ['domain', 'step', 'value', 'format', 'stage'],
     matrix: ['questions', 'options', 'value', 'stage'],
-    lineCone: ['x', 'y', 'value', 'samples', 'seed', 'render'],
-    ranking: ['items', 'stage'],
-    allocation: ['categories', 'total', 'value', 'stage'],
+    lineCone: ['xTitle', 'yTitle', 'value', 'samples', 'seed', 'render'],
+    ranking: ['options', 'stage'],
+    allocation: ['options', 'total', 'value', 'stage'],
     probabilityTokens: ['bins', 'maxTokens', 'stage'],
     interval: ['category', 'value', 'domain', 'symmetric', 'stage'],
     histogram: ['bins', 'domain', 'value', 'stage'],

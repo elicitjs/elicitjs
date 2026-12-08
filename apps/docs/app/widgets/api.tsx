@@ -15,21 +15,21 @@ export const api: ApiEntry[] = [
       "slider({ question, domain, step, value, format, onChange }) → ElicitSpec",
       "thermometer({ question, domain, step, value, onChange }) → ElicitSpec",
       "matrix({ question, questions, options, value, onChange }) → ElicitSpec",
-      "ranking({ question, items, onChange }) → ElicitSpec",
-      "allocation({ question, categories, total, value, onChange }) → ElicitSpec",
+      "ranking({ question, options, onChange }) → ElicitSpec",
+      "allocation({ question, options, total, value, onChange }) → ElicitSpec",
       "histogram({ question, bins, domain, value, onChange }) → ElicitSpec",
       "probabilityTokens({ question, bins, maxTokens, onChange }) → ElicitSpec",
       "interval({ question, category, value: { mean, lo, hi }, domain, symmetric, onChange }) → ElicitSpec",
       "region({ question, domain: { x, y }, value: { x1, x2, y1, y2 }, onChange }) → ElicitSpec",
-      "lineCone({ question, x, y, value: { r, spread }, render, samples, seed, onChange }) → ElicitSpec",
+      "lineCone({ question, xTitle, yTitle, value: { r, spread }, render, samples, seed, onChange }) → ElicitSpec",
       "labeledValue({ question, input, value, domain, label, onChange }) → ElicitSpec",
     ],
     options: [
       {
         name: "question",
         type: "string",
-        default: "per widget",
-        desc: "The prompt, drawn into the top margin so it travels with the chart.",
+        default: "''",
+        desc: "The prompt, drawn into the top margin so it travels with the chart. Left empty, no prompt is drawn.",
       },
       {
         name: "onChange",
@@ -50,10 +50,10 @@ export const api: ApiEntry[] = [
       {
         name: "options",
         type: "any[]",
-        default: "[]",
+        default: "[] / ['A','B','C','D']",
         desc: (
           <>
-            The response choices, on a band scale — <code className="inline">likert</code>, <code className="inline">multipleChoice</code>, <code className="inline">matrix</code>.
+            The choices, on a band scale. <code className="inline">likert</code>, <code className="inline">multipleChoice</code> and <code className="inline">matrix</code> answer with one of them (default none). <code className="inline">ranking</code> puts them in order, and <code className="inline">allocation</code> splits its budget between them (default <code className="inline">['A','B','C','D']</code>).
           </>
         ),
       },
@@ -63,7 +63,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The starting answer, on every widget that takes one. One value for <code className="inline">likert</code>, <code className="inline">slider</code>, <code className="inline">thermometer</code> and <code className="inline">labeledValue</code>. A list for <code className="inline">multipleChoice</code> and <code className="inline">matrix</code>, and one number per category for <code className="inline">allocation</code> and <code className="inline">histogram</code>. An object for <code className="inline">interval</code> (<code className="inline">{"{ mean, lo, hi }"}</code>), <code className="inline">region</code> (<code className="inline">{"{ x1, x2, y1, y2 }"}</code>) and <code className="inline">lineCone</code> (<code className="inline">{"{ r, spread }"}</code>); a key you leave out keeps its default. <code className="inline">ranking</code> and <code className="inline">probabilityTokens</code> take none.
+            The starting answer, on every widget that takes one. One value for <code className="inline">likert</code>, <code className="inline">slider</code>, <code className="inline">thermometer</code> and <code className="inline">labeledValue</code>. A list for <code className="inline">multipleChoice</code> and <code className="inline">matrix</code>, and one number per option for <code className="inline">allocation</code> and one per bin for <code className="inline">histogram</code>. An object for <code className="inline">interval</code> (<code className="inline">{"{ mean, lo, hi }"}</code>), <code className="inline">region</code> (<code className="inline">{"{ x1, x2, y1, y2 }"}</code>) and <code className="inline">lineCone</code> (<code className="inline">{"{ r, spread }"}</code>); a key you leave out keeps its default. <code className="inline">ranking</code> and <code className="inline">probabilityTokens</code> take none.
           </>
         ),
       },
@@ -108,22 +108,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "items",
-        type: "any[]",
-        default: "['A','B','C','D']",
+        name: "total",
+        type: "number",
+        default: "100",
         desc: (
           <>
-            <code className="inline">ranking</code>: what is being put in order.
-          </>
-        ),
-      },
-      {
-        name: "categories / total",
-        type: "any[] / number",
-        default: "['A','B','C','D'] / 100",
-        desc: (
-          <>
-            <code className="inline">allocation</code>: what the budget is split between, and how much there is. Drag one bar and the others give way to keep the total.
+            <code className="inline">allocation</code>: how much there is to split between its <code className="inline">options</code>. Drag one bar and the others give way to keep the total.
           </>
         ),
       },
@@ -158,12 +148,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "x / y",
+        name: "xTitle / yTitle",
         type: "string",
         default: "'x' / 'y'",
         desc: (
           <>
-            <code className="inline">lineCone</code>: the two variable names labelled on the quadrant frame. The starting correlation and its width are <code className="inline">value</code>, 0 and 0 by default.
+            <code className="inline">lineCone</code>: the two axis titles, labelled on the quadrant frame. The starting correlation and its width are <code className="inline">value</code>, 0 and 0 by default.
           </>
         ),
       },

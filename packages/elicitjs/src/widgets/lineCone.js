@@ -7,7 +7,7 @@
 // inner plot is kept square so the line's screen angle reads as r.
 //
 // getData() gives [{ r, spread }]; on('stage') reports the question (2 = done).
-// Returns an ElicitSpec: Elicit(lineCone({ x: 'Exercise', y: 'Body weight' })).
+// Returns an ElicitSpec: Elicit(lineCone({ xTitle: 'Exercise', yTitle: 'Body weight' })).
 
 import { composite, trend, trendBand } from '../plot/index.js';
 import { trend as editTrend } from '../edit/index.js';
@@ -46,9 +46,9 @@ function squareMargins(width, height) {
  */
 export const lineCone = defineWidget('lineCone', (opts, look) => {
     const {
-        question,
-        x = 'x',
-        y = 'y',
+        question = '',
+        xTitle = 'x',
+        yTitle = 'y',
         value = {},
         samples = 60,
         seed = 7,
@@ -81,7 +81,7 @@ export const lineCone = defineWidget('lineCone', (opts, look) => {
         ],
         onChange,
         axes: false,
-        guides: [prompt(question || '', { y: -32 }), quadrants({ x, y })],
+        guides: [prompt(question, { y: -32 }), quadrants({ x: xTitle, y: yTitle })],
         marks: [
             composite({
                 id: 'lineCone',

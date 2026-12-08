@@ -29,7 +29,7 @@ import { createViewProjection } from "./projection.js";
 
 // Scales re-resolve every render; `warn` dedups once per key.
 import { warn as warnOnce } from "./dev.js";
-import { refDomain, fieldsOf, isRefType } from "./schema.js";
+import { refDomain, fieldsOf, isRefType, valueDomain, hullOf } from "./schema.js";
 
 /**
  * An open discrete domain is a starting set: the declared list, then every other
@@ -140,6 +140,35 @@ function mapWindowOf(acc, bucketChannel, seed) {
 }
 
 /**
+ * The limit on the values of an axis's fields, once a domain edit has moved one of
+ * them off its declared domain: the hull of each field's declared and current
+ * domain (`valueDomain`), with no limit for a field declared without one. Null
+ * while every field is as declared, so the drawn domain bounds a value as before.
+ * A zoom narrows the drawn domain; this keeps a value free to leave the window.
+ * @param {{ fieldRefs: { table: string, field: string }[] }} a the bucket
+ * @param {import('../types').SchemaSpec | null} schemaSpec
+ * @param {import('../types').SchemaSpec | null | undefined} seed the schema as declared
+ * @param {boolean} temporal
+ * @param {any[]} like the drawn domain, for the direction
+ * @returns {any[] | null}
+ */
+function limitOf(a, schemaSpec, seed, temporal, like) {
+  if (!schemaSpec || !seed || !Array.isArray(like) || like.length < 2) return null;
+  const ends = (/** @type {any} */ d) => (Array.isArray(d) ? d.map((v) => +v).join(",") : "");
+  let moved = false;
+  /** @type {any[][]} */
+  const limits = [];
+  for (const r of a.fieldRefs) {
+    const now = schemaSpec.tables[r.table] && schemaSpec.tables[r.table].fields[r.field];
+    const was = seed.tables[r.table] && seed.tables[r.table].fields[r.field];
+    if (!now || !was || (now.type !== "quantitative" && now.type !== "temporal")) continue;
+    if (ends(now.domain) !== ends(was.domain)) moved = true;
+    limits.push(valueDomain(now, was) || [-Infinity, Infinity]);
+  }
+  return moved && limits.length ? hullOf(limits, temporal, like) : null;
+}
+
+/**
  * Resolves global scales across features.
  * @param {any[]} features
  * @param {Record<string, any[]>} tables the chart's dataset, one rows array per table name
@@ -156,6 +185,8 @@ export function resolveScales(features, tables, spec, dims) {
   const schemaSpec = spec.schemaSpec || null;
   /** @type {Record<string, import('../types').ScaleSpec>} */
   const chartScales = spec.scales || {};
+  /** @type {import('../types').SchemaSpec | null | undefined} */
+  const seedSpec = /** @type {any} */ (spec).seedSchemaSpec;
 
   // A feature's rows and its own table's field map: each field is looked up in the
   // table it came from.
@@ -334,7 +365,9 @@ export function resolveScales(features, tables, spec, dims) {
       if (!projection) continue; // the geo marks report a missing projection
       const declared = [];
       for (const e of entries) if (e.domain) declared.push(e.domain);
-      const paired = createPairedScale(projection, pair, unionDomains("quantitative", declared) || null, dims);
+      const current = unionDomains("quantitative", declared) || null;
+      const paired = createPairedScale(projection, pair, current, dims,
+        limitOf(a, schemaSpec, seedSpec, false, current || [-Infinity, Infinity]));
       paired.fields = a.fields;
       paired.fieldRefs = a.fieldRefs;
       scales[bucket] = paired;
@@ -468,6 +501,9 @@ export function resolveScales(features, tables, spec, dims) {
       // a domain edit back to them. `fieldRefs` is the same list qualified by table.
       scale.fields = a.fields;
       scale.fieldRefs = a.fieldRefs;
+      // Under a zoom, what bounds a value: the declared domain, not the window.
+      const limit = isDiscreteMeasure(measure) ? null : limitOf(a, schemaSpec, seedSpec, measure === "temporal", domain);
+      if (limit) scale.limit = limit;
       // Always publish under the bucket key ('x', or 'fill\0group'): axis-keyed
       // lookups expect scales.x whenever any x-axis channel is in play.
       scales[bucket] = scale;

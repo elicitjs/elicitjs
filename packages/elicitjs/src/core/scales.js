@@ -11,6 +11,9 @@
 //   invertible: a gesture on this channel can be inverted back to data
 //   paired:     it places only with a partner axis (lon with lat, through the
 //               projection); see createPairedScale
+//   limit:      set once a domain edit (a zoom) has moved the domain off the
+//               declared one: what bounds a value, where the domain is what is
+//               drawn. Absent, the domain bounds both
 // A new scale type is a case here and nowhere else.
 import * as d3 from 'd3';
 
@@ -203,14 +206,17 @@ export function adoptScale(scale, { range, positional, domain, declared } = {}) 
  * Alone it has no pixel, so `invertValue(pixel)` answers nothing.
  * @param {import('../types').ProjectionContext} projection
  * @param {{ partner: 'lon' | 'lat', component: 0 | 1 }} pair
- * @param {any[] | null} domain the schema's declared domain, or null
+ * @param {any[] | null} domain the schema's domain, or null
  * @param {{ width: number, height: number }} dims
+ * @param {any[] | null} [limit] what bounds a value when it is not `domain`: the
+ *   declared domain under a zoom (`limit` on the scale)
  * @returns {import('../types').Scale}
  */
-export function createPairedScale(projection, pair, domain, dims) {
+export function createPairedScale(projection, pair, domain, dims, limit = null) {
     const { partner, component } = pair;
-    const lo = domain ? Math.min(...domain.map(Number)) : -Infinity;
-    const hi = domain ? Math.max(...domain.map(Number)) : Infinity;
+    const bound = limit || domain;
+    const lo = bound ? Math.min(...bound.map(Number)) : -Infinity;
+    const hi = bound ? Math.max(...bound.map(Number)) : Infinity;
     /** @param {any} value @param {any} other @returns {[number, number]} */
     const ordered = (value, other) => (component === 0 ? [+value, +other] : [+other, +value]);
 
@@ -221,9 +227,10 @@ export function createPairedScale(projection, pair, domain, dims) {
     scale.invertible = projection.invertible;
     scale.paired = partner;
     scale.domainConfig = domain || [];
+    if (limit) scale.limit = limit;
     scale.domain = () => (domain ? domain.slice() : []);
     scale.range = () => (component === 0 ? [0, dims.width] : [dims.height, 0]);
-    scale.copy = () => createPairedScale(projection, pair, domain, dims);
+    scale.copy = () => createPairedScale(projection, pair, domain, dims, limit);
     scale.encode = (/** @type {any} */ value, /** @type {any} */ fallback, /** @type {any} */ other) => {
         if (value == null || other == null) return fallback;
         const p = projection.apply(ordered(value, other));
@@ -611,10 +618,11 @@ function invertOnScale(scale, pixel) {
         return nearest;
     }
 
-    // Continuous: invert, then clamp into the domain. A temporal scale clamps on
-    // epoch ms and returns a Date.
+    // Continuous: invert, then clamp into the domain, or into the declared domain
+    // when a zoom has narrowed it (`limit`). A temporal scale clamps on epoch ms
+    // and returns a Date.
     const value = scale.invert(pixel);
-    const domain = scale.domain();
+    const domain = scale.limit || scale.domain();
     if (scale.temporal) {
         const lo = Math.min(...domain.map(Number));
         const hi = Math.max(...domain.map(Number));

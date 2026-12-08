@@ -11,7 +11,7 @@ import { defineWidget } from './shared.js';
 /** @type {(opts?: import('../types').SliderOptions) => import('../types').ElicitSpec} */
 export const slider = defineWidget('slider', (opts, look) => {
     const {
-        question,
+        question = '',
         domain = [0, 100],
         step,
         value,
@@ -38,7 +38,7 @@ export const slider = defineWidget('slider', (opts, look) => {
         constraints,
         onChange,
         axes: false,
-        guides: [prompt(question || ''), sliderTrack(format ? { format } : {})],
+        guides: [prompt(question), sliderTrack(format ? { format } : {})],
         marks: [
             point({
                 id: 'slider',

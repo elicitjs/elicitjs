@@ -4,8 +4,9 @@
 // `_place` is stamped with where its band landed.
 
 import { legend } from '../plot/legend.js';
+import { tickCountOf } from '../plot/axis.js';
 import { elementEdits } from '../plot/mark.js';
-import { warn } from './dev.js';
+import { warn, joinPath } from './dev.js';
 import { frameSpecOf, LEGENDABLE_CHANNELS } from './encoding.js';
 import { scaleFor } from './scales.js';
 import { flattenFeatures } from './axes.js';
@@ -142,6 +143,10 @@ export function legendsFromChannels(features, legendsOpt) {
             );
             continue;
         }
+        // An array on `ticks` warns here, where its path is known.
+        tickCountOf(cfg.ticks, 4, asked !== undefined
+            ? joinPath(enc.feature && enc.feature.specPath, `channels.${channel}.legend.ticks`)
+            : `legends.${channel}.ticks`);
 
         // Strip the edit from the channel, or the mark's nodes go pointer-active and
         // eat clicks the edit cannot apply.

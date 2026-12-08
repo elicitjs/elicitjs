@@ -11,7 +11,7 @@ import { defineWidget } from './shared.js';
 /** @type {(opts?: import('../types').ProbabilityTokensOptions) => import('../types').ElicitSpec} */
 export const probabilityTokens = defineWidget('probabilityTokens', (opts, look) => {
     const {
-        question = 'Place tokens to express probability',
+        question = '',
         bins = ['Low', 'Med', 'High'],
         maxTokens = 20,
         onChange,
