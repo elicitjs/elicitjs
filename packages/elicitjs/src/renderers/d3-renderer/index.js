@@ -72,6 +72,25 @@ const EFFECT_CSS = ELEMENT_EFFECT_PROPS.filter((k) => k !== "cursor").map((k) =>
 
 const { background: BG, marks: MARKS, guide: GUIDE, effect: EFFECT } = LAYER_PAINT;
 
+/** A path node's `d`: its own, else its points through its curve. */
+const pathD = (/** @type {any} */ d) => d.d || lineGenerator(d.curve, d.closed)(d.points || []);
+
+/**
+ * The joins of an inert layer, in join order: `[node type, class]`, where a
+ * null class selects by tag alone. `all` selects every element they make.
+ * @param {[string, string | null][]} list
+ */
+function inertJoins(list) {
+  /** @type {[string, string | null, string][]} */
+  const rows = list.map(([type, cls]) => [type, cls, cls ? `${type}.${cls}` : type]);
+  return { rows, all: rows.map((r) => r[2]).join(", ") };
+}
+const BG_JOINS = inertJoins([["rect", "bg-rect"], ["circle", "bg-circle"], ["line", null], ["text", null], ["path", "bg-path"]]);
+const REGION_JOINS = inertJoins([["rect", "guide-region"]]);
+const GUIDE_JOINS = inertJoins([["rect", "guide-rect"], ["line", "guide-line"], ["circle", "guide-circle"], ["path", "guide-path"], ["text", "guide-label"]]);
+// Every shape `outlineNodes` can emit.
+const EFFECT_JOINS = inertJoins(["circle", "rect", "ellipse", "line", "path"].map((t) => [t, "effect"]));
+
 export class D3Renderer {
   constructor() {
     // node field -> SVG attribute, read by `_applyStyle`.
@@ -251,8 +270,8 @@ export class D3Renderer {
     this._drawBackground(layers.bg, background);
 
     // Guides: clipped with the marks, and `unclipped` ones above them, free of it.
-    this._drawGuideRegions(this._subLayer(layers.guideBack, "guides-data"), guideRegions);
-    this._drawGuideRegions(this._subLayer(layers.guideBack, "guides-chrome"), guideRegionsChrome);
+    this._drawInert(this._subLayer(layers.guideBack, "guides-data"), guideRegions, REGION_JOINS, GUIDE);
+    this._drawInert(this._subLayer(layers.guideBack, "guides-chrome"), guideRegionsChrome, REGION_JOINS, GUIDE);
 
     // Join by shape type, then reorder to scene order.
     this._drawPaths(layers.marks, ofType(marks, "path"));
@@ -273,13 +292,13 @@ export class D3Renderer {
     this._orderMarkLayer(layers.chrome, chrome);
 
     // Rules / constraint ticks / guide labels — in front of marks.
-    this._drawGuideFront(this._subLayer(layers.guideFront, "guides-data"), guideFront);
-    this._drawGuideFront(this._subLayer(layers.guideFront, "guides-chrome"), guideFrontChrome);
+    this._drawInert(this._subLayer(layers.guideFront, "guides-data"), guideFront, GUIDE_JOINS, GUIDE);
+    this._drawInert(this._subLayer(layers.guideFront, "guides-chrome"), guideFrontChrome, GUIDE_JOINS, GUIDE);
 
     // Effect overlays: clipped data effects and unclipped chrome effects, as two
     // groups in the one topmost effects layer.
-    this._drawEffects(this._subLayer(layers.effects, "effects-data"), effectNodes);
-    this._drawEffects(this._subLayer(layers.effects, "effects-chrome"), effectsChrome);
+    this._drawInert(this._subLayer(layers.effects, "effects-data"), effectNodes, EFFECT_JOINS, EFFECT);
+    this._drawInert(this._subLayer(layers.effects, "effects-chrome"), effectsChrome, EFFECT_JOINS, EFFECT);
     this._writeImageFills();
 
     // Plane-on-top (proximity) mode: the plane sits above the marks and owns
@@ -1273,6 +1292,23 @@ export class D3Renderer {
     });
   }
 
+  /**
+   * Write a join's geometry by its node type.
+   * @param {any} sel
+   * @param {string} type
+   * @param {Record<string, any>} paint the type's LAYER_PAINT row
+   */
+  _geom(sel, type, paint) {
+    switch (type) {
+      case "rect": this._geomRect(sel); break;
+      case "circle": this._geomCircle(sel); break;
+      case "ellipse": this._geomEllipse(sel); break;
+      case "line": this._geomLine(sel); break;
+      case "text": this._geomText(sel, paint.textAnchor); break;
+      case "path": sel.call(putAttr, "d", pathD); break;
+    }
+  }
+
   // -- semantic draws ------------------------------------------------------
 
   /**
@@ -1283,13 +1319,9 @@ export class D3Renderer {
    * @param {any[]} nodes the background nodes, in scene order
    */
   _drawBackground(bgLayer, nodes) {
-    /** @param {string} t */
-    const ofType = (t) =>
-      nodes.filter((/** @type {any} */ n) => n.type === t);
-
     const imgSel = bgLayer
       .selectAll("image")
-      .data(ofType("image"), (/** @type {any} */ d) => d.key)
+      .data(nodes.filter((/** @type {any} */ n) => n.type === "image"), (/** @type {any} */ d) => d.key)
       .join("image")
       .call(putStyle, "pointer-events", "none")
       .call(putAttr, "x", (/** @type {any} */ d) => d.x)
@@ -1303,204 +1335,31 @@ export class D3Renderer {
         d.opacity != null ? d.opacity : null,
       );
     imgSel.lower();
-
-    // Legend chips / ramp slices.
-    const rectSel = bgLayer
-      .selectAll("rect.bg-rect")
-      .data(ofType("rect"))
-      .join("rect")
-      .call(putAttr, "class", "bg-rect")
-      .call(putStyle, "pointer-events", "none");
-    this._geomRect(rectSel);
-    this._applyStyle(rectSel, BG.rect);
-
-    // Legend size dots.
-    const circleSel = bgLayer
-      .selectAll("circle.bg-circle")
-      .data(ofType("circle"))
-      .join("circle")
-      .call(putAttr, "class", "bg-circle")
-      .call(putStyle, "pointer-events", "none");
-    this._geomCircle(circleSel);
-    this._applyStyle(circleSel, BG.circle);
-
-    const lineSel = bgLayer
-      .selectAll("line")
-      .data(ofType("line"))
-      .join("line")
-      .call(putStyle, "pointer-events", "none");
-    this._geomLine(lineSel);
-    this._applyStyle(lineSel, BG.line);
-
-    const textSel = bgLayer
-      .selectAll("text")
-      .data(ofType("text"))
-      .join("text")
-      .call(putStyle, "pointer-events", "none");
-    this._geomText(textSel, BG.text.textAnchor);
-    this._applyStyle(textSel, BG.text);
-
-    const pathSel = bgLayer
-      .selectAll("path.bg-path")
-      .data(ofType("path"))
-      .join("path")
-      .call(putAttr, "class", "bg-path")
-      .call(putStyle, "pointer-events", "none")
-      .call(putAttr, "d", (/** @type {any} */ d) => {
-        if (d.d) return d.d;
-        return lineGenerator(d.curve, d.closed)(d.points || []);
-      });
-    this._applyStyle(pathSel, BG.path);
-
-    // Joins append by type; restore scene order (images stay at the back).
-    this._sceneOrder(bgLayer.selectAll("rect.bg-rect, circle.bg-circle, line, text, path.bg-path"), nodes);
+    // Legend chips and ramp slices, size dots, axes, labels, basemap paths.
+    this._drawInert(bgLayer, nodes, BG_JOINS, BG);
   }
 
   /**
-   * Non-interactive guide regions (shaded bands / outlines), drawn behind marks.
+   * Draw a layer's non-interactive nodes: one join per `[type, class]` row,
+   * then the elements sorted to scene order.
    * @param {any} layer
-   * @param {any[]} guideRects
+   * @param {any[]} nodes the layer's nodes, in scene order
+   * @param {ReturnType<typeof inertJoins>} joins
+   * @param {Record<string, Record<string, any>>} paint the layer's LAYER_PAINT row
    */
-  _drawGuideRegions(layer, guideRects) {
-    const rectSel = layer
-      .selectAll("rect.guide-region")
-      .data(guideRects)
-      .join("rect")
-      .call(putAttr, "class", "guide-region")
-      .call(putStyle, "pointer-events", "none");
-    this._geomRect(rectSel);
-    this._applyStyle(rectSel, GUIDE.rect);
-  }
-
-  /**
-   * Non-interactive guide nodes in front of marks, in scene order.
-   * @param {any} layer
-   * @param {any[]} nodes
-   */
-  _drawGuideFront(layer, nodes) {
-    /** @param {string} t */
-    const ofType = (t) =>
-      nodes.filter((/** @type {any} */ n) => n.type === t);
-
-    // Boxes above the marks (a tip's background).
-    const rectSel = layer
-      .selectAll("rect.guide-rect")
-      .data(ofType("rect"))
-      .join("rect")
-      .call(putAttr, "class", "guide-rect")
-      .call(putStyle, "pointer-events", "none");
-    this._geomRect(rectSel);
-    this._applyStyle(rectSel, GUIDE.rect);
-
-    const lineSel = layer
-      .selectAll("line.guide-line")
-      .data(ofType("line"))
-      .join("line")
-      .call(putAttr, "class", "guide-line")
-      .call(putStyle, "pointer-events", "none");
-    this._geomLine(lineSel);
-    this._applyStyle(lineSel, GUIDE.line);
-
-    const circleSel = layer
-      .selectAll("circle.guide-circle")
-      .data(ofType("circle"))
-      .join("circle")
-      .call(putAttr, "class", "guide-circle")
-      .call(putStyle, "pointer-events", "none");
-    this._geomCircle(circleSel);
-    this._applyStyle(circleSel, GUIDE.circle);
-
-    const pathSel = layer
-      .selectAll("path.guide-path")
-      .data(ofType("path"))
-      .join("path")
-      .call(putAttr, "class", "guide-path")
-      .call(putStyle, "pointer-events", "none")
-      .call(putAttr, "d", (/** @type {any} */ d) => {
-        if (d.d) return d.d;
-        return lineGenerator(d.curve, d.closed)(d.points || []);
-      });
-    this._applyStyle(pathSel, GUIDE.path);
-
-    const textSel = layer
-      .selectAll("text.guide-label")
-      .data(ofType("text"))
-      .join("text")
-      .call(putAttr, "class", "guide-label")
-      .call(putStyle, "pointer-events", "none");
-    this._geomText(textSel, GUIDE.text.textAnchor);
-    this._applyStyle(textSel, GUIDE.text);
-
-    // Joins append by type; restore scene order.
-    this._sceneOrder(
-      layer.selectAll("rect.guide-rect, line.guide-line, circle.guide-circle, path.guide-path, text.guide-label"),
-      nodes,
-    );
-  }
-
-  /**
-   * Effect overlays (proximity ring, state outlines), topmost and pointer-transparent.
-   * Joins every shape `outlineNodes` can emit; rotation follows the overlay's `angle`.
-   * @param {any} layer
-   * @param {any[]} nodes
-   */
-  _drawEffects(layer, nodes) {
-    /** @param {string} t */
-    const ofType = (t) =>
-      nodes.filter((/** @type {any} */ n) => n.type === t);
-
-    const circleSel = layer
-      .selectAll("circle.effect")
-      .data(ofType("circle"))
-      .join("circle")
-      .call(putAttr, "class", "effect")
-      .call(putStyle, "pointer-events", "none");
-    this._geomCircle(circleSel);
-    this._applyStyle(circleSel, EFFECT.circle);
-
-    const rectSel = layer
-      .selectAll("rect.effect")
-      .data(ofType("rect"))
-      .join("rect")
-      .call(putAttr, "class", "effect")
-      .call(putStyle, "pointer-events", "none");
-    this._geomRect(rectSel);
-    this._applyStyle(rectSel, EFFECT.rect);
-
-    const ellipseSel = layer
-      .selectAll("ellipse.effect")
-      .data(ofType("ellipse"))
-      .join("ellipse")
-      .call(putAttr, "class", "effect")
-      .call(putStyle, "pointer-events", "none");
-    this._geomEllipse(ellipseSel);
-    this._applyStyle(ellipseSel, EFFECT.ellipse);
-
-    const lineSel = layer
-      .selectAll("line.effect")
-      .data(ofType("line"))
-      .join("line")
-      .call(putAttr, "class", "effect")
-      .call(putStyle, "pointer-events", "none");
-    this._geomLine(lineSel);
-    this._applyStyle(lineSel, EFFECT.line);
-
-    const pathSel = layer
-      .selectAll("path.effect")
-      .data(ofType("path"))
-      .join("path")
-      .call(putAttr, "class", "effect")
-      .call(putStyle, "pointer-events", "none")
-      .call(putAttr, "d", (/** @type {any} */ d) =>
-        d.d ? d.d : lineGenerator(d.curve, d.closed)(d.points || []),
-      );
-    this._applyStyle(pathSel, EFFECT.path);
-
-    // Joins append by type; restore scene order.
-    this._sceneOrder(
-      layer.selectAll("circle.effect, rect.effect, ellipse.effect, line.effect, path.effect"),
-      nodes,
-    );
+  _drawInert(layer, nodes, joins, paint) {
+    for (const [type, cls, selector] of joins.rows) {
+      const sel = layer
+        .selectAll(selector)
+        .data(nodes.filter((/** @type {any} */ n) => n.type === type))
+        .join(type);
+      if (cls) sel.call(putAttr, "class", cls);
+      sel.call(putStyle, "pointer-events", "none");
+      this._geom(sel, type, paint[type]);
+      this._applyStyle(sel, paint[type]);
+    }
+    // Joins append by type; restore scene order. One join is in order already.
+    if (joins.rows.length > 1) this._sceneOrder(layer.selectAll(joins.all), nodes);
   }
 
   /**
