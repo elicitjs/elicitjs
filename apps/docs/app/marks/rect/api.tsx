@@ -117,7 +117,7 @@ export const api: ApiEntry[] = [
         type: "px",
         desc: (
           <>
-            Explicit pixel extent — the rect becomes a fixed-size box centred on its <code className="inline">x</code>/<code className="inline">y</code> anchor. Overrides band and baseline→value. Bound to a field, it needs <code className="inline">scale: null</code> (the field is read as pixels) or a <code className="inline">scale: {'{'} range {'}'}</code>; with neither it warns.
+            Explicit pixel extent — the rect becomes a fixed-size box centred on its <code className="inline">x</code>/<code className="inline">y</code> anchor. Overrides band and baseline→value. Bound to a field, it reads the field as pixels. To scale the field instead, give it a <code className="inline">scale: {'{'} range {'}'}</code> in pixels.
           </>
         ),
       },

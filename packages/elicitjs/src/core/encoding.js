@@ -549,13 +549,14 @@ export function channelRange(channelName, type, dims, theme, opts = {}) {
         case 'count': return opts.countAxis === 'x' ? [0, dims.width] : [dims.height, 0];
         // Radial position: px between the mark's inner and outer radius (`radiusExtent`).
         case 'radius': { const r = radiusExtent(opts.radiusRange, dims); return [r.inner, r.outer]; }
-        // A rect's px size has no default range that fits every field, so the
+        // A box's px size with no scale reads its field as pixels (normalizeMarkOptions).
+        // A stated scale with no range has no default that fits every field, so the
         // [0, 1] fallback stays and the author is told how to give it one.
         case 'width':
         case 'height':
             warn('degraded-drawing', `range:${channelName}`,
-                `A "${channelName}" channel read through a scale has no pixel range of its own: the default maps it onto [0, 1] px, so each box is at most 1 px ${channelName === 'width' ? 'wide' : 'tall'}.`,
-                { hint: `Add scale: null to read the field as pixels, or scale: { range: [min, max] } in pixels.` });
+                `A "${channelName}" channel's scale states no range: it maps onto [0, 1] px, so each box is at most 1 px ${channelName === 'width' ? 'wide' : 'tall'}.`,
+                { hint: `Give the scale a range in pixels, scale: { range: [min, max] }, or drop the scale to read the field as pixels.` });
             return [0, 1];
     }
     // Opacity and colour families share their base channel's range.

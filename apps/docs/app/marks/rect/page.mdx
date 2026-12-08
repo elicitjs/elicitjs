@@ -55,7 +55,7 @@ Put a category on both axes and each row draws one cell at that (`x`, `y`) inter
 
 <Section id="fixed-size" title="Fixed-size boxes (width/height)">
 
-Give an axis a pixel extent with `width` (x) or `height` (y) and the rect becomes a fixed-size box centred on its `x`/`y` anchor. An explicit size overrides the band interval and the baseline→value length. The anchor is a positional channel, so a `move()` on `x` and `y` moves the whole box.
+Give an axis a pixel extent with `width` (x) or `height` (y) and the rect becomes a fixed-size box centred on its `x`/`y` anchor. An explicit size overrides the band interval and the baseline→value length. A size bound to a field reads the field as pixels. Give it `scale: { range: [min, max] }` to scale it instead. The anchor is a positional channel, so a `move()` on `x` and `y` moves the whole box.
 
 <Example
   code={fixedSizeBoxes}

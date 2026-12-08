@@ -122,8 +122,8 @@ export function sticker(options = {}) {
     // The body carries `text` without drawing it, so `editText` on the body has a
     // column to write; without it the typed string would be dropped.
     if (channels.text) bodyChannels.text = withoutEdit(channels.text);
-    // Auto-size unpinned axes. `{ fn }` (pixels, no scale), not `{ field }`, which
-    // would build a [0, 1] scale and draw a one-pixel box.
+    // Auto-size unpinned axes from the measured text, in pixels. A pinned `width` /
+    // `height` field is pixels too, unless it states a scale.
     for (const ch of SIZE_CHANNELS) {
         if (bodyChannels[ch]) continue;
         const pick = ch === 'width'
