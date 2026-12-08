@@ -6,19 +6,11 @@ import { Elicit, plot, edit, looks, compile, recorder, setWarnings } from '../sr
 import { LOOK_OPTIONS, LOOK_UNIVERSAL_OPTIONS } from '../src/vocabulary.js';
 import { hitTest } from '../src/edit/pick.js';
 import { shaderSource, cleanUniforms, resolveLooks } from '../src/core/looks.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 /** Run `fn` with warnings on and return what was warned. */
-function warningsOf(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; setWarnings(false); }
-    return seen;
-}
 
 const GLSL = 'vec4 look(vec2 uv) { return texture2D(u_frame, uv); }';
 const make = { rough: looks.rough, sketch: looks.sketch, cartoon: looks.cartoon, halftone: looks.halftone, custom: (o) => looks.custom(GLSL, o) };
@@ -42,25 +34,25 @@ describe('look factories', () => {
             const options = Object.fromEntries([...LOOK_UNIVERSAL_OPTIONS, ...list].map((k) => [k, k in values ? values[k] : 1]));
             // `levels` and `size` start at 2.
             for (const k of ['levels', 'size']) if (k in options) options[k] = 4;
-            expect(warningsOf(() => make[type](options)), type).toEqual([]);
-            const seen = warningsOf(() => make[type]({ nope: 1 }));
+            expect(captureWarnings(() => make[type](options)), type).toEqual([]);
+            const seen = captureWarnings(() => make[type]({ nope: 1 }));
             expect(seen, type).toHaveLength(1);
             expect(seen[0]).toMatch(new RegExp(`looks\\.${type}\\(\\{ nope`));
         }
     });
 
     it('clamp a number past its range and say so', () => {
-        const seen = warningsOf(() => expect(looks.sketch({ amount: 9 }).uniforms.amount).toBe(2));
+        const seen = captureWarnings(() => expect(looks.sketch({ amount: 9 }).uniforms.amount).toBe(2));
         expect(seen[0]).toMatch(/amount runs from 0 to 2/);
     });
 
     it('refuse a scope that is neither', () => {
-        const seen = warningsOf(() => expect(looks.halftone({ scope: 'axes' }).scope).toBe('marks'));
+        const seen = captureWarnings(() => expect(looks.halftone({ scope: 'axes' }).scope).toBe('marks'));
         expect(seen[0]).toMatch(/scope is "marks" or "frame"/);
     });
 
     it('skip a custom fragment with no look()', () => {
-        const seen = warningsOf(() => expect(looks.custom('void main() {}').fragment).toBe(null));
+        const seen = captureWarnings(() => expect(looks.custom('void main() {}').fragment).toBe(null));
         expect(seen[0]).toMatch(/defines `vec4 look\(vec2 uv\)`/);
     });
 });
@@ -76,7 +68,7 @@ describe('shader source', () => {
     });
 
     it('drops a uniform GLSL cannot declare', () => {
-        const seen = warningsOf(() => {
+        const seen = captureWarnings(() => {
             expect(cleanUniforms('custom', { u_frame: 1, 'a-b': 1, many: [1, 2, 3, 4, 5], text: 'x', ok: 2 })).toEqual({ ok: 2 });
         });
         expect(seen).toHaveLength(4);
@@ -166,7 +158,7 @@ describe('a chart with looks', () => {
 
     it('draws rough in SVG and still edits the point it hides', async () => {
         const chart = Elicit(spec({ looks: [looks.rough()] }));
-        document.body.appendChild(chart.dom());
+        attach(chart);
         await tick();
         const circle = chart.dom().querySelector('circle.mark');
         expect(circle.getAttribute('fill')).toBe('transparent');
@@ -180,14 +172,14 @@ describe('a chart with looks', () => {
     });
 
     it('warns when its renderer cannot run a shader, and not for geometry', () => {
-        const seen = warningsOf(() => Elicit(spec({ looks: [looks.rough(), looks.halftone()] })).destroy());
+        const seen = captureWarnings(() => Elicit(spec({ looks: [looks.rough(), looks.halftone()] })).destroy());
         expect(seen).toHaveLength(1);
         expect(seen[0]).toMatch(/looks\.halftone\(\) is a shader, which this renderer cannot run/);
     });
 
     it('does not warn on a renderer that supports shaders', () => {
         const renderer = { render() {}, supports: { shaders: true, filter: true } };
-        expect(warningsOf(() => Elicit(spec({ renderer, looks: [looks.cartoon()] })).destroy())).toEqual([]);
+        expect(captureWarnings(() => Elicit(spec({ renderer, looks: [looks.cartoon()] })).destroy())).toEqual([]);
     });
 
     it('hands the renderer its looks', async () => {
@@ -200,7 +192,7 @@ describe('a chart with looks', () => {
     });
 
     it('drops what is not a look', () => {
-        const seen = warningsOf(() => expect(resolveLooks([looks.rough(), 'sketch', { type: 'rough' }])).toHaveLength(1));
+        const seen = captureWarnings(() => expect(resolveLooks([looks.rough(), 'sketch', { type: 'rough' }])).toHaveLength(1));
         expect(seen).toHaveLength(2);
     });
 });

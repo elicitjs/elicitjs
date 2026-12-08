@@ -8,6 +8,7 @@ import { anchorOn, perimeterPort, facingSide, boxBounds, fromBox, toBox, sideNor
 import { boxAt } from '../src/plot/nodeBox.js';
 import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
 import { anchorPoint, distanceToView } from '../src/ui/place.js';
+import { attach } from './helpers.js';
 
 const near = (p, x, y) => {
     expect(p.x).toBeCloseTo(x, 6);
@@ -98,7 +99,7 @@ describe('a turned rect drawing nodes', () => {
                 }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const [port] = el.scene({ channel: 'port' });
         expect(port.side).toBe('right');
@@ -148,7 +149,7 @@ describe('a turned sticker', () => {
                 },
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const [body] = el.scene({ mark: 'note/body', index: 0 });
         const [label] = el.scene({ mark: 'note/label', index: 0 });

@@ -3,10 +3,9 @@
 // select a row, or run any other click edit, without a pointer.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 async function chart() {
     const el = Elicit({
@@ -15,8 +14,7 @@ async function chart() {
         data: [{ x: 2, y: 5 }, { x: 8, y: 5 }],
         marks: [plot.point({ edits: [edit.select()], channels: { x: { field: 'x' }, y: { field: 'y' } } })],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     return el;
 }

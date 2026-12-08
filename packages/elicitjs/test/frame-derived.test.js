@@ -8,8 +8,8 @@
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { createFrameScale } from '../src/core/scales.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 describe('createFrameScale over a discrete domain', () => {
@@ -51,7 +51,7 @@ function arm(schema, data, extra = {}) {
             ],
         })],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 

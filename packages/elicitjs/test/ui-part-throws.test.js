@@ -3,19 +3,10 @@
 // drawing, and a `function-threw` warning names the part.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, ui, setWarnings, onWarning } from '../src/index.js';
-import { flowSpec, tick } from './ui-fixtures.js';
+import { flowSpec } from './ui-fixtures.js';
+import { tick, attach, mount } from './helpers.js';
 
-const mounted = [];
-afterEach(() => {
-    mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); });
-    setWarnings(true);
-});
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
+afterEach(() => { setWarnings(true); });
 function collect() {
     const out = [];
     const off = onWarning((w) => out.push(w));
@@ -53,12 +44,11 @@ describe('a part that throws', () => {
 
     it('is caught when it mounts on a later frame, too', async () => {
         const el = Elicit(flowSpec());
-        mounted.push(el);
         setWarnings(true);
         const { out, off } = collect();
         const seen = [];
         ui.attach(el, [{ type: 'boom', mount() { throw new Error('late'); } }, ui.custom(() => { seen.push('b'); })]);
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         off();
         expect(seen).toEqual(['b']);

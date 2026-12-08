@@ -4,9 +4,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
 import { applyConstraint } from '../src/constraints/define.js';
+import { tick, attach } from './helpers.js';
 
 const { ordering, follow, symmetric, maintainSum } = constraints;
-const tick = () => new Promise((r) => setTimeout(r, 0));
 const whole = (field) => ({ activeIndex: null, field, fields: [field] });
 
 afterEach(() => setWarnings(true));
@@ -92,7 +92,7 @@ describe('a line.draw over an ordered band', () => {
             constraints: [ordering({ field: ['lo', 'mean', 'hi'] })],
             marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'mean' } }, edits: [edit.line.draw()] })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'dragstart', x: 0, y: 10 });
         for (let x = 0; x <= 200; x += 10) el.emit({ type: 'drag', x, y: 10 });

@@ -5,8 +5,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, constraints, setWarnings, onWarning } from '../src/index.js';
 import { applyConstraint } from '../src/constraints/define.js';
 import { lockConstraint } from '../src/core/lock.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { tick, attach } from './helpers.js';
 
 // The order checkRows runs them in: the table's constraints, then the lock.
 function commit(max, proposed, oldData, isLocked, strategy) {
@@ -57,7 +56,7 @@ describe('count + lock', () => {
             constraints: [constraints.count({ max: 2 })],
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits: [edit.create({ name: 'add' })] })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'click', x: 200, y: 100 });
         const data = el.getData();

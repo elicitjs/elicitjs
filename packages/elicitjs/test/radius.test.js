@@ -5,8 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, elements, setWarnings } from '../src/index.js';
 import { axisOf, radiusExtent } from '../src/core/encoding.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function rose(extra = {}) {
@@ -20,7 +20,7 @@ function rose(extra = {}) {
         } })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 

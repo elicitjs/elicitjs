@@ -3,11 +3,10 @@
 // an edit reaches, a trend follows its scales, and its default colours follow the theme.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); }); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 // Inner plot 300x200: value v sits at y = 200 - 2v; column x sits at x = 100·x.
 const frame = { width: 320, height: 220, axes: false, motion: false, margins: { top: 10, right: 10, bottom: 10, left: 10 } };
@@ -15,8 +14,7 @@ const xy = { x: { type: 'quantitative', domain: [0, 3] }, y: { type: 'quantitati
 
 async function mount(spec) {
     const c = Elicit({ ...frame, ...spec });
-    document.body.appendChild(c.dom());
-    mounted.push(c);
+    attach(c);
     await tick();
     return c;
 }

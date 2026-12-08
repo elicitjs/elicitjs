@@ -2,8 +2,7 @@
 // The cursor over an editable mark is read from its edits, not from its shape.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { tick, attach } from './helpers.js';
 
 const schema = {
     cat: { type: 'nominal', domain: ['a', 'b'] },
@@ -14,7 +13,7 @@ const data = [{ cat: 'a', x: 5, y: 5 }, { cat: 'b', x: 2, y: 8 }];
 
 async function mount(marks) {
     const el = Elicit({ width: 200, height: 100, schema, data, marks });
-    document.body.appendChild(el.dom());
+    attach(el);
     await tick();
     return el;
 }

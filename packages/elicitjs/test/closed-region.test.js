@@ -2,14 +2,14 @@
 // A closed path: the last vertex joins the first, the inside fills and is the
 // hit area. `polygon` is `path({ closed: true })`; on a map it is a geoPolygon
 // with lon/lat channels. `line.moveSeries` drags the whole region.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { lineGenerator } from '../src/core/curves.js';
 import { ringPolygon } from '../src/core/projection.js';
 import { distanceToMark } from '../src/edit/pick.js';
 import * as d3 from 'd3';
+import { tick, attach, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const frame = { width: 400, height: 300, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 } };
@@ -19,17 +19,12 @@ const channels = { x: { field: 'x' }, y: { field: 'y' } };
 
 async function mount(spec) {
     const el = Elicit({ ...frame, ...spec });
-    document.body.appendChild(el.dom());
+    attach(el);
     await tick();
     return el;
 }
 const nodesOf = (el, selector) => [...el.dom().querySelectorAll(selector)].map((n) => n.__data__).filter(Boolean);
 const region = (el) => nodesOf(el, 'path').find((n) => n.points);
-async function warningsOf(fn) {
-    setWarnings(true);
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try { await fn(); return spy.mock.calls.map((c) => String(c[0])); } finally { spy.mockRestore(); setWarnings(false); }
-}
 function stroke(el, from, to) {
     el.emit({ type: 'dragstart', x: from.x, y: from.y });
     el.emit({ type: 'drag', x: to.x, y: to.y });
@@ -74,7 +69,7 @@ describe('a closed path', () => {
     });
 
     it('says when a curve cannot close', async () => {
-        const seen = await warningsOf(() => mount({ schema: xy, data: square(), marks: [plot.polygon({ curve: 'step', channels })] }));
+        const seen = await captureWarnings(() => mount({ schema: xy, data: square(), marks: [plot.polygon({ curve: 'step', channels })] }));
         expect(seen.some((m) => /closed path cannot run the "step" curve/.test(m))).toBe(true);
     });
 });

@@ -4,8 +4,8 @@
 // on the node and is painted through <defs>.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function chart(extra = {}) {
@@ -16,7 +16,7 @@ function chart(extra = {}) {
         marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' } } })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 const sceneTransform = (el) => el.dom().querySelector('g.scene-container').getAttribute('transform');

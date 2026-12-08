@@ -4,10 +4,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.js';
 import { placeNetwork } from '../src/core/graph/index.js';
+import { attach } from './helpers.js';
 
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 /** A connected graph of `n` nodes: a random tree plus `n / 5` more links, the same every run. */
 function graph(n, w, h) {
@@ -60,8 +60,7 @@ describe('layout.network.force settles for good', () => {
             ],
             layout: [layout.network.force({ place: 'all' })],
         });
-        document.body.appendChild(el.dom());
-        mounted.push(el);
+        attach(el);
         const rows = el.getData().nodes;
         off();
         return { rows, codes };

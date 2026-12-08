@@ -6,8 +6,8 @@ import { Elicit, plot, edit, D3Renderer, CanvasRenderer, setWarnings } from '../
 import { hitTest } from '../src/edit/pick.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
 import { bindPointerEvents } from '../src/renderers/pointer.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const base = {
@@ -28,7 +28,7 @@ async function warningsOf(spec) {
     setWarnings(true);
     try {
         const chart = Elicit({ ...base, marks: [point()], ...spec });
-        document.body.appendChild(chart.dom());
+        attach(chart);
         await tick();
         chart.destroy();
     } finally { console.warn = orig; setWarnings(false); }

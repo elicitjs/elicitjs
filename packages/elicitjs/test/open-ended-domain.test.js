@@ -5,6 +5,7 @@
 // null, so a spec survives JS -> JSON -> compile.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, elements, compile, recorder, onWarning } from '../src/index.js';
+import { attach } from './helpers.js';
 
 /** @type {any[]} */
 let seen = [];
@@ -89,7 +90,7 @@ describe('the axis', () => {
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
             elements: [elements.axis({ channel: 'x' })],
         });
-        document.body.appendChild(chart.dom());
+        attach(chart);
         const html = chart.dom().innerHTML;
         chart.destroy();
         return html;
@@ -106,7 +107,7 @@ describe('the axis', () => {
             data: xs.map((x) => ({ x, y: 2 })),
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(chart.dom());
+        attach(chart);
         const scale = chart.scale('x');
         const out = { domain: scale.domain.map(Number), at: xs.map((x) => scale.encode(x)) };
         chart.destroy();

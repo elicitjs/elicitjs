@@ -3,6 +3,7 @@
 // `mark.contains` sugar across tables, networks and hierarchies.
 import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, edit, constraints, layout, setWarnings } from '../src/index.js';
+import { attach } from './helpers.js';
 
 setWarnings(false);
 
@@ -53,7 +54,7 @@ describe('constraints.contain (pure-data nesting invariant)', () => {
                 edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         // Drop c2 directly on top of c1 (which sits inside L1): skips c1 and lands in L1.
         drag(el, 'boxes', 3, { x: 200, y: 250 }, { x: 100, y: 120 });
         expect(el.getData().nesting).toContainEqual({ child: 'c2', parent: 'L1' });
@@ -76,7 +77,7 @@ describe('constraints.contain (pure-data nesting invariant)', () => {
                 edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         // L1 already has 1 child (c1), so dropping c2 into L1 is rejected.
         drag(el, 'boxes', 3, { x: 200, y: 250 }, { x: 100, y: 150 });
         expect(ds.getData().nesting).toEqual([{ child: 'c1', parent: 'L1' }]);
@@ -118,7 +119,7 @@ describe('multi-level Kanban composition (layout.row + layout.column + layout.co
                 layout.row({ in: 'roots', gap: 16 }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         const d = byId(el);
         // Lanes keep fixed width 120 (fit: 'y') and auto-fit height to their cards + padding.
         expect(d.L1.w).toBe(120);
@@ -175,7 +176,7 @@ describe('mark.contains sugar on multiple marks', () => {
                 }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         // Dropping p2 onto p1 (a dot, no `contains`) does NOT nest.
         drag(el, 'dots', 2, { x: 350, y: 150 }, { x: 280, y: 150 });
         expect(el.getData().nesting).toEqual([]);
@@ -209,7 +210,7 @@ describe('non-hierarchy structures (flat table and network)', () => {
             })],
             layout: [layout.dodge({ gap: 10 })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         // Drag a onto b: mid-drag b stays at 250 in data; on release b dodges clear by 10px.
         const node = { index: 0, featureId: 'dots' };
         el.emit({ type: 'dragstart', node, x: 100, y: 150 });
@@ -237,7 +238,7 @@ describe('non-hierarchy structures (flat table and network)', () => {
             })],
             layout: [layout.pack({ gap: 4 })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         const d = el.getData();
         for (let i = 0; i < d.length; i++) {
             for (let j = i + 1; j < d.length; j++) {
@@ -262,7 +263,7 @@ describe('non-hierarchy structures (flat table and network)', () => {
             })],
             layout: [layout.grid({ columns: 2, gap: 10 })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         const d = el.getData();
         expect(new Set(d.map((r) => Math.round(r.x))).size).toBe(2);
         expect(new Set(d.map((r) => Math.round(r.y))).size).toBe(2);
@@ -291,7 +292,7 @@ describe('non-hierarchy structures (flat table and network)', () => {
             ],
             layout: [layout.dodge({ gap: 12 })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         const [a, b] = el.getData().nodes;
         expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(52 - 0.05);
     });
@@ -308,7 +309,7 @@ describe('layout.custom and diagnostics', () => {
                 rows.forEach((_, i) => write(i, { x: 100 + i * 100 }));
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         expect(el.getData().map((d) => d.x)).toEqual([100, 200]);
     });
 

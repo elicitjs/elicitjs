@@ -6,8 +6,8 @@ import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { parsePath, unitShape, placeShape, flatten } from '../src/plot/shapes.js';
 import { pointInPolygon, hitTest } from '../src/edit/pick.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 describe('shapes.js', () => {
@@ -56,7 +56,7 @@ describe('plot.shape', () => {
             marks: [plot.shape({ channels: { x: { field: 'x', edit: edit.move({ name: 'm' }) }, y: { field: 'y' }, symbol: { field: 'kind' }, size: { field: 'n' } } })],
             ...extra,
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     }
     it('draws one baked path per row with a polygon and a centre', async () => {

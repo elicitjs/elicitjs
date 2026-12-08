@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Elicit, widgets, compile, themes, resolveTheme, DEFAULT_THEME, setWarnings, authoring } from '../src/index.js';
 import { designOf } from '../src/widgets/designs.js';
+import { attach } from './helpers.js';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -23,7 +24,7 @@ const OPTIONS = {
 /** Mount a spec and draw it once. */
 const mount = (spec) => {
     const el = Elicit(spec);
-    document.body.appendChild(el.dom());
+    attach(el);
     vi.advanceTimersByTime(20);
     return el;
 };

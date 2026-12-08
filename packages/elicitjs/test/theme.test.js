@@ -4,8 +4,8 @@
 // that reaches a text node. Named themes after Flint (microsoft/flint-chart).
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, elements, themes, resolveTheme, setTheme, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 afterEach(() => setTheme(null));
 
@@ -22,7 +22,7 @@ function bars(extra = {}, markOpts = {}) {
         marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' } }, ...markOpts })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 /** Every scene node the renderer bound, by element selector. */
@@ -74,7 +74,7 @@ describe('named themes', () => {
                     data: [{ x: 0, y: 1, s: 'p' }, { x: 2, y: 5, s: 'p' }, { x: 0, y: 3, s: 'q' }, { x: 2, y: 9, s: 'q' }],
                     marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y' }, stroke: { field: 's' } } })],
                 });
-                document.body.appendChild(el.dom());
+                attach(el);
             }
             await tick();
         } finally {
@@ -183,7 +183,7 @@ describe('the space-saving axis', () => {
             },
             marks: [plot.barX({ channels: { y: { field: 'k', scale: { padding: 0 } }, x: { field: 'v' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
 
@@ -266,7 +266,7 @@ describe('grid, panel, legend and text', () => {
             data: [{ x: 0.5 }],
             marks: [plot.text({ text: 'hi', fontWeight: 'bold', fontStyle: 'italic', fontFamily: 'Georgia', channels: { x: { field: 'x' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const t = [...el.dom().querySelectorAll('text')].find((n) => n.textContent === 'hi');
         expect(t.getAttribute('font-weight')).toBe('bold');

@@ -3,10 +3,10 @@
 // An array it returns is refused, so it can never drop a row, a column or a lock.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.js';
+import { attach } from './helpers.js';
 
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 const data = () => [
     { id: 'a', x: 50, y: 60, v: 1 }, { id: 'b', x: 200, y: 250, v: 2 }, { id: 'c', x: 300, y: 140, v: 3 },
@@ -23,8 +23,7 @@ function chart(fn, extra = {}) {
         layout: [layout.custom(fn)],
         ...extra,
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     const rows = el.getData();
     off();
     return { rows, codes };

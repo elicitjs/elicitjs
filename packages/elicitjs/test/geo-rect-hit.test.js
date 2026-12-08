@@ -6,11 +6,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, onWarning, setWarnings } from '../src/index.js';
 import { parsePath, flatten } from '../src/plot/shapes.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); }); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 const frame = { width: 600, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 } };
 
@@ -19,8 +18,7 @@ async function map(spec) {
     const seen = [];
     const off = onWarning((w) => seen.push(w));
     const el = Elicit({ ...frame, projection: 'mercator', ...spec });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     off();
     return { el, seen };

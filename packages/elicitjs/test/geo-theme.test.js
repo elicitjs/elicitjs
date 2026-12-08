@@ -4,11 +4,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
 import { resolveTheme } from '../src/core/theme.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); }); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 const box = { type: 'LineString', coordinates: [[-10, -10], [10, 10]] };
 const land = { type: 'Polygon', coordinates: [[[-8, -8], [8, -8], [8, 8], [-8, 8], [-8, -8]]] };
@@ -28,8 +27,7 @@ async function map(theme, rectOptions = {}) {
             plot.geoRect({ id: 'box', channels: sides, ...rectOptions }),
         ],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     // The drawn node of the first path each mark draws.
     const path = (mark) => [...el.dom().querySelectorAll('path')].map((n) => /** @type {any} */ (n).__data__)

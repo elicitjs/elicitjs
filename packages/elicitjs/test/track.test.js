@@ -4,8 +4,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings, compile } from '../src/index.js';
 import { routeOf, alongRoute, trackFraction, walkOfTrack, followWalk, lengthAtWalk } from '../src/plot/trackGeometry.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 afterEach(() => setWarnings(false));
 
@@ -97,7 +97,7 @@ describe('plot.track', () => {
             })],
             ...extra,
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     }
     const nodes = (el) => [...el.dom().querySelectorAll('path')].map((p) => p.__data__).filter((n) => n && n.track);
@@ -203,7 +203,7 @@ describe('plot.track', () => {
             data: [{ v: 1 }],
             marks: [plot.track({ path: 'M-1,0 L1,0', channels: { length: { field: 'v' }, x: { value: 100 }, y: { value: 40 }, size: { value: 50 } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const bar = nodes(el)[1];
         expect(bar.d).toBe('M50,40L150,40');
@@ -217,7 +217,7 @@ describe('plot.track', () => {
             marks: [{ type: 'track', path: TWO_LANES, join: 'straight', channels: { length: { field: 'v', edit: { type: 'move' } } } }],
         });
         const el = Elicit(spec);
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(nodes(el).length).toBe(2);
     });
@@ -234,7 +234,7 @@ describe('plot.track', () => {
                 data: [{ v: 5 }],
                 marks: [plot.shape({ channels: { x: { value: 100 }, y: { value: 100 }, length: { field: 'v', edit: edit.move() } } })],
             });
-            document.body.appendChild(el.dom());
+            attach(el);
             await tick();
             const node = el.dom().querySelector('path').__data__;
             el.emit({ type: 'dragstart', node, x: 100, y: 100 });

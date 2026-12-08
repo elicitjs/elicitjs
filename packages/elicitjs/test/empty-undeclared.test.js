@@ -5,8 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
 import { resolveScales } from '../src/core/resolve.js';
 import { normalizeSchema } from '../src/core/schema.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { tick, attach } from './helpers.js';
 
 async function warningsDuring(fn) {
     const seen = [];
@@ -42,7 +41,7 @@ describe('a chart whose last row is deleted', () => {
             data: [{ x: 1, y: 1, group: 'a' }],
             marks: [plot.point({ size: 8, channels: { x: 'x', y: 'y', fill: { field: 'group' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(el.dom().querySelectorAll('circle.mark').length).toBe(1);
         expect(() => el.setData([])).not.toThrow();

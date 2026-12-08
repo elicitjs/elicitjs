@@ -4,16 +4,14 @@
 // dotStack and waffle under a dark theme.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, onWarning, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); }); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 function mount(spec) {
     const c = Elicit({ width: 400, height: 300, axes: false, motion: false, ...spec });
-    document.body.appendChild(c.dom());
-    mounted.push(c);
+    attach(c);
     return c;
 }
 const all = (c, sel) => [...c.dom().querySelectorAll(sel)];

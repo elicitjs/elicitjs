@@ -7,8 +7,7 @@
 // `clear()` nulls only the keys it declared (`sessionKeys`).
 import { describe, it, expect, beforeAll } from 'vitest';
 import { Elicit, plot, edit, authoring, setWarnings } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { tick, attach } from './helpers.js';
 
 const calls = { byName: 0, byWantsFirst: 0, byWantsSecond: 0, owner: 0, tenant: 0 };
 let seenSession = null;
@@ -57,7 +56,7 @@ function mount(edits) {
         data: [{ x: 5, y: 5 }],
         marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits })],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 

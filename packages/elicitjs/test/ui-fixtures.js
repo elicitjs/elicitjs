@@ -77,7 +77,6 @@ export function flowSpec(o = {}) {
     };
 }
 
-export const tick = () => new Promise((r) => setTimeout(r, 0));
 // Long enough for a frame-throttled pointer move to be delivered.
 export const frame = () => new Promise((r) => setTimeout(r, 40));
 
@@ -91,11 +90,3 @@ export function fire(el, type, at = {}, init = {}) {
     return e;
 }
 
-export function captureWarnings(setWarnings, fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; }
-    return seen;
-}

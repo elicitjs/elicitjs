@@ -9,31 +9,12 @@ import { resolveScales } from '../src/core/resolve.js';
 import { createScale, baselineOf } from '../src/core/scales.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { createDataset } from '../src/core/dataset.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => {
-    mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); });
-    setWarnings(false);
-});
+afterEach(() => { setWarnings(false); });
 setWarnings(false);
 
-function mount(spec) {
-    const chart = Elicit(spec);
-    document.body.appendChild(chart.dom());
-    mounted.push(chart);
-    return chart;
-}
-
 // The [elicit] warnings `fn` raises. `setWarnings(true)` clears the dedup store.
-function captureWarnings(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; setWarnings(false); }
-    return seen;
-}
 
 const xy = { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 100] } };
 const sum = (rows, f) => rows.reduce((s, d) => s + (d[f] || 0), 0);

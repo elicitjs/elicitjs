@@ -3,11 +3,10 @@
 // one, and says why.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, onWarning, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const mounted = [];
-const tick = () => new Promise((r) => setTimeout(r, 0));
 const offs = [];
-afterEach(() => { offs.splice(0).forEach((off) => off()); mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { offs.splice(0).forEach((off) => off()); setWarnings(true); });
 
 function chart(width, height, margins) {
     const codes = [];
@@ -18,8 +17,7 @@ function chart(width, height, margins) {
         data: [{ x: 2, y: 3 }, { x: 8, y: 7 }],
         marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     offs.push(off);
     return { el, codes };
 }

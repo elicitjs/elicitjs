@@ -1,27 +1,9 @@
 // @vitest-environment jsdom
 // The public surface of a dataset and its chart: `Elicit.dataset(spec).chart(spec)`,
 // and `Elicit(spec)` as the one-call form of the same thing.
-import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); }); });
-
-function mount(chart) {
-    document.body.appendChild(chart.dom());
-    mounted.push(chart);
-    return chart;
-}
-
-function captureWarnings(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; }
-    return seen;
-}
+import { describe, it, expect } from 'vitest';
+import { Elicit, plot, edit, constraints } from '../src/index.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 const data = () => ({
     schema: { x: { type: 'quantitative', domain: [0, 4] }, y: { type: 'quantitative', domain: [0, 100] } },
@@ -41,7 +23,7 @@ const DATASET_METHODS = [
 describe('Elicit.dataset(spec).chart(spec)', () => {
     it('renders and edits', async () => {
         const ds = Elicit.dataset(data());
-        const chart = mount(ds.chart(view()));
+        const chart = attach(ds.chart(view()));
         await tick();
         expect(chart.dom().querySelectorAll('circle').length).toBe(3);
         chart.control('drag', 1).set(80);
@@ -68,7 +50,7 @@ describe('Elicit.dataset(spec).chart(spec)', () => {
 
     it('forwards change and select to the dataset, keeps stage on the chart', async () => {
         const ds = Elicit.dataset(data());
-        const chart = mount(ds.chart(view()));
+        const chart = attach(ds.chart(view()));
         await tick();
         const seen = [];
         chart.on('change', () => seen.push('change'));
@@ -86,7 +68,7 @@ describe('Elicit.dataset(spec).chart(spec)', () => {
 
     it('setData re-renders the chart and clears history', async () => {
         const ds = Elicit.dataset(data());
-        const chart = mount(ds.chart(view()));
+        const chart = attach(ds.chart(view()));
         await tick();
         chart.control('drag', 0).set(80);
         ds.setData([{ x: 0, y: 10 }, { x: 4, y: 90 }]);
@@ -115,7 +97,7 @@ describe('Elicit.dataset(spec).chart(spec)', () => {
     it('destroy() detaches the chart from its dataset', async () => {
         const ds = Elicit.dataset(data());
         const chart = ds.chart(view());
-        document.body.appendChild(chart.dom());
+        attach(chart);
         await tick();
         chart.destroy();
         const before = chart.dom().innerHTML;
@@ -144,8 +126,8 @@ const pointView = (y = {}, extra = {}) => ({
 
 async function pair(spec = {}, a = pointView({ edit: edit.move({ name: 'drag' }) }), b = pointView({ edit: edit.move({ name: 'drag' }) }, { height: 400 })) {
     const ds = Elicit.dataset({ ...data(), ...spec });
-    const A = mount(ds.chart(a));
-    const B = mount(ds.chart(b));
+    const A = attach(ds.chart(a));
+    const B = attach(ds.chart(b));
     await tick();
     return { ds, A, B };
 }
@@ -285,10 +267,10 @@ describe('several charts on one dataset', () => {
 
     it('a chart attached after a snapshot redraws on undo', async () => {
         const ds = Elicit.dataset(data());
-        const A = mount(ds.chart(pointView({ edit: edit.move({ name: 'drag' }) })));
+        const A = attach(ds.chart(pointView({ edit: edit.move({ name: 'drag' }) })));
         await tick();
         A.control('drag', 0).set(70);
-        const B = mount(ds.chart(pointView({}, { height: 400 })));
+        const B = attach(ds.chart(pointView({}, { height: 400 })));
         await tick();
         const moved = cyOf(B, 0);
         expect(ds.undo()).toBe(true);

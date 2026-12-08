@@ -5,8 +5,8 @@ import { Elicit, plot, elements, guides, edit, constraints, setWarnings } from '
 import { resolveTheme } from '../src/core/theme.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
 import { bindPointerEvents } from '../src/renderers/pointer.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 const wait = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 setWarnings(false);
 
@@ -21,7 +21,7 @@ const bar = (more = {}) => plot.barY({ channels: { x: { field: 'k' }, y: { field
 
 function mount(spec) {
     const c = Elicit({ width: 400, height: 300, schema, data, ...spec });
-    document.body.appendChild(c.dom());
+    attach(c);
     return c;
 }
 /** The plot's offset in the svg. */
@@ -89,7 +89,7 @@ describe('legend bands and the axis', () => {
             data: [{ k: 'a', v: 40, g: cats[0], h: sides[0] }, { k: 'b', v: 80, g: cats[1], h: sides[1] }],
             marks: [bar({ fill: { field: 'g', legend: { anchor: 'bottom' } }, stroke: { field: 'h', legend: { anchor: 'right' } } })],
         });
-        document.body.appendChild(c.dom());
+        attach(c);
         await tick();
         const { top } = origin(c);
         const swatches = [...c.dom().querySelectorAll('rect.bg-rect')];
@@ -112,7 +112,7 @@ describe('D3Renderer.destroy()', () => {
             onChange: () => { changes++; },
             marks: [plot.point({ tip: true, channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } }, edits: [edit.create()] })],
         });
-        document.body.appendChild(c.dom());
+        attach(c);
         await tick();
         c.on('render', () => { renders++; });
         const mark = c.dom().querySelector('circle.mark');
@@ -138,7 +138,7 @@ describe('pointer tracking (SVG)', () => {
             data: [{ x: 5, y: 5 }],
             marks: [plot.point({ tip: true, size: 40, channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(c.dom());
+        attach(c);
         await wait(30);
         const svg = c.dom().querySelector('svg');
         const move = () => svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
@@ -171,7 +171,7 @@ describe('guides.remaining', () => {
         let texts = [];
         const seen = await warned(async () => {
             const c = Elicit(alloc(guide, cons));
-            document.body.appendChild(c.dom());
+            attach(c);
             await tick();
             texts = [...c.dom().querySelectorAll('text.guide-label')].map((t) => t.textContent);
         });
@@ -352,7 +352,7 @@ describe('dark themes', () => {
             data: [{ x: 5, y: 5, s: 'p' }],
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, symbol: { field: 's', scale: { range: ['●', '▲'] }, legend: true } } })],
         });
-        document.body.appendChild(c.dom());
+        attach(c);
         await tick();
         const chips = bgTexts(c).filter((t) => ['●', '▲'].includes(t.textContent));
         expect(chips).toHaveLength(2);
@@ -519,7 +519,7 @@ describe('axisRadial', () => {
             ],
             ...spec,
         });
-        document.body.appendChild(c.dom());
+        attach(c);
         return c;
     };
     const label = (c, text) => [...c.dom().querySelectorAll('text')].find((t) => t.textContent === text);

@@ -5,8 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
 import { magnifyPath } from '../src/core/magnify.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const nodes = (el, sel) => [...el.dom().querySelectorAll(sel)].map((n) => n.__data__);
@@ -29,7 +29,7 @@ function points(extra = {}, channels = {}, mode = 'magnify') {
         })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 
@@ -131,7 +131,7 @@ describe('magnify on a board of notes', () => {
             ],
             ...(layouts ? { layout: layouts } : {}),
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
 

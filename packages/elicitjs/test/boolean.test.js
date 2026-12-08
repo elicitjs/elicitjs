@@ -1,19 +1,12 @@
 // @vitest-environment jsdom
 // The boolean data type: a discrete field whose domain is [false, true], always.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings, onWarning } from '../src/index.js';
+import { plot, edit, setWarnings, onWarning } from '../src/index.js';
 import { normalizeSchema, coerceToType, fitToDomain, domainProblem, schemaDefaults, validateDataset } from '../src/core/schema.js';
 import { inferMeasureType, scaleTypeFor } from '../src/core/encoding.js';
+import { tick, mount } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); setWarnings(false); });
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
+afterEach(() => { setWarnings(false); });
 /** The warnings `fn` raises. */
 function warningsOf(fn) {
     setWarnings(true);

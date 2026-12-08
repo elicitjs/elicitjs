@@ -3,27 +3,9 @@
 // followed by every other value the rows hold, in order of first appearance. It
 // holds on every path that puts rows in the table (seed, ds.set, setData, undo),
 // in every chart on the dataset. A closed domain stays the declared list.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); }); });
-
-function mount(chart) {
-    document.body.appendChild(chart.dom());
-    mounted.push(chart);
-    return chart;
-}
-
-function captureWarnings(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; setWarnings(false); }
-    return seen;
-}
+import { tick, attach, captureWarnings } from './helpers.js';
 
 const fruitSchema = (extra = {}) => ({
     fruit: { type: 'categorical', domain: ['apple', 'pear'], ...extra },
@@ -40,7 +22,7 @@ describe('an open domain takes the values found in the rows', () => {
     setWarnings(false);
 
     it('gives a seeded category outside the list its own band', async () => {
-        const chart = mount(Elicit({ ...bars(), schema: fruitSchema({ open: true }), data: seed() }));
+        const chart = attach(Elicit({ ...bars(), schema: fruitSchema({ open: true }), data: seed() }));
         await tick();
         expect(xDomain(chart)).toEqual(['apple', 'pear', 'kiwi']);
         const x = chart.scale('x').encode;
@@ -50,7 +32,7 @@ describe('an open domain takes the values found in the rows', () => {
 
     it('grows on ds.set, setData and redo, and shrinks when no row holds the value', async () => {
         const ds = Elicit.dataset({ schema: fruitSchema({ open: true }), data: seed() });
-        const chart = mount(ds.chart(bars()));
+        const chart = attach(ds.chart(bars()));
         await tick();
         expect(ds.set('fruit', 'fig', { index: 1 })).toBe(true);
         await tick();
@@ -69,8 +51,8 @@ describe('an open domain takes the values found in the rows', () => {
 
     it('is the same domain in every chart on the dataset', async () => {
         const ds = Elicit.dataset({ schema: fruitSchema({ open: true }), data: seed() });
-        const a = mount(ds.chart(bars()));
-        const b = mount(ds.chart({
+        const a = attach(ds.chart(bars()));
+        const b = attach(ds.chart({
             width: 300, height: 200,
             marks: [plot.point({ channels: { x: { field: 'n' }, y: { field: 'fruit' } } })],
         }));
@@ -82,7 +64,7 @@ describe('an open domain takes the values found in the rows', () => {
     });
 
     it('counts context rows, which every mark draws', async () => {
-        const chart = mount(Elicit({
+        const chart = attach(Elicit({
             ...bars(), schema: fruitSchema({ open: true }), data: seed(),
             context: (d) => d.fruit === 'kiwi',
         }));
@@ -91,7 +73,7 @@ describe('an open domain takes the values found in the rows', () => {
     });
 
     it('reads the rows of the table the field belongs to', async () => {
-        const chart = mount(Elicit({
+        const chart = attach(Elicit({
             width: 300, height: 200,
             schema: {
                 structure: 'table',
@@ -110,7 +92,7 @@ describe('an open domain takes the values found in the rows', () => {
     it('leaves a closed domain as declared, with the out-of-domain warning', async () => {
         let chart;
         const w = captureWarnings(() => {
-            chart = mount(Elicit({ ...bars(), schema: fruitSchema(), data: seed() }));
+            chart = attach(Elicit({ ...bars(), schema: fruitSchema(), data: seed() }));
         });
         await tick();
         expect(xDomain(chart)).toEqual(['apple', 'pear']);

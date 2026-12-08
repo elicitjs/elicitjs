@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
 import { portRolesOf } from '../src/plot/port.js';
 import { normalizeSchema } from '../src/core/schema.js';
+import { attach } from './helpers.js';
 
 describe('portRolesOf', () => {
     it('reads every value form', () => {
@@ -208,7 +209,7 @@ describe('a ports channel', () => {
                 }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const dots = [...el.dom().querySelectorAll('circle')].filter((c) => c.getAttribute('r') === '12');
         const ports = [...el.dom().querySelectorAll('circle')].filter((c) => c.getAttribute('r') === '5');
@@ -260,7 +261,7 @@ describe('ports on a glyph', () => {
                 }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const ports = [...el.dom().querySelectorAll('circle[data-channel="port"]')]
             .map((c) => Math.round(+c.getAttribute('cx'))).sort((p, q) => p - q);
@@ -298,7 +299,7 @@ describe('any mark that draws a shape is a node', () => {
             data: { nodes, links: [{ source: 'a', target: 'b' }] },
             marks: [plot.link({ arrow: false }), ...marks],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const body = [...el.dom().querySelectorAll('path')].find((p) => p.getAttribute('stroke')
             && p.getAttribute('stroke') !== 'none' && p.getAttribute('stroke') !== 'transparent');

@@ -4,6 +4,7 @@
 // `…X`/`…Y` variants are sugar that pin the option.
 import { describe, it, expect } from 'vitest';
 import { authoring, plot } from '../src/index.js';
+import { tick } from './helpers.js';
 
 const band = { kind: 'band' }, lin = { kind: 'continuous' };
 const { resolveValueAxis } = authoring;

@@ -6,8 +6,8 @@ import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
 import * as d3 from 'd3';
 import { Elicit, plot, edit, D3Renderer, setWarnings } from '../src/index.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 afterEach(() => setWarnings(false));
 // jsdom has no Path2D; the recorder only needs one to pass along.
@@ -83,7 +83,7 @@ describe('what a press can hit', () => {
             data: [{ x: 5, y: 5 }],
             marks: [plot.ellipse({ fill: 'none', stroke: 'black', size: 20, channels: { x: { field: 'x', edit: edit.move() }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(chart.dom());
+        attach(chart);
         await tick();
         const el = chart.dom().querySelector('ellipse.mark');
         expect(el).not.toBe(null);

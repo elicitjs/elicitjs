@@ -7,8 +7,8 @@ import { normalizeSchema } from '../src/core/schema.js';
 import { resolveTheme } from '../src/core/theme.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
 import { bindPointerEvents } from '../src/renderers/pointer.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 // Inner plot 300x200: value v sits at y = 200 - 2v; column x sits at x = 100·x.
@@ -19,7 +19,7 @@ const xy = { x: { type: 'quantitative', domain: [0, 3] }, y: { type: 'quantitati
 /** Mount a chart and wait for its first render. */
 async function mount(spec) {
     const el = Elicit({ ...frame, ...spec });
-    document.body.appendChild(el.dom());
+    attach(el);
     await tick();
     return el;
 }
@@ -47,14 +47,6 @@ describe('area span edits', () => {
 });
 
 /** Run `fn` with warnings on and return what was warned. */
-function warningsOf(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; setWarnings(false); }
-    return seen;
-}
 
 describe('trend handles', () => {
     it('take handleColor', async () => {
@@ -203,7 +195,7 @@ describe('link without a node key', () => {
             },
         });
         const links = [{ source: 'a', target: 'b' }];
-        const seen = warningsOf(() => plot.link().build(links, {}, 400, 300, { tables: { nodes: [], links }, schema, table: 'links' }));
+        const seen = captureWarnings(() => plot.link().build(links, {}, 400, 300, { tables: { nodes: [], links }, schema, table: 'links' }));
         const msg = seen.find((m) => /identifies a node/.test(m));
         expect(msg).toBeTruthy();
         expect(msg).not.toMatch(/link\(\{ key/);

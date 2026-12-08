@@ -5,8 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { coerceToType } from '../src/core/schema.js';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 describe('coerceToType', () => {
@@ -44,7 +44,7 @@ describe('editText / set on a quantitative field', () => {
             data: [{ k: 'a', n: 10 }],
             marks: [plot.text({ channels: { x: { field: 'k' }, y: { field: 'n' }, text: { field: 'n', edit: edit.editText({ name: 'type' }) } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     }
     it('stores the typed number as a number', async () => {

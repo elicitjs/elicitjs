@@ -4,16 +4,9 @@
 // events do nothing until the next press, and its release never commits.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
-
-function mount(el) {
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
+afterEach(() => { setWarnings(true); });
 
 const pointSpec = {
     width: 300, height: 200, margins: { top: 10, right: 10, bottom: 10, left: 10 }, axes: false,
@@ -24,7 +17,7 @@ const nearestMark = () => plot.point({ channels: { x: { field: 'x' }, y: { field
 describe('undo or redo mid-stroke', () => {
     it('undo aborts the stroke: its later drags write nothing and redo survives', async () => {
         setWarnings(false);
-        const el = mount(Elicit({ ...pointSpec, data: [{ x: 50, y: 50 }], marks: [nearestMark()] }));
+        const el = attach(Elicit({ ...pointSpec, data: [{ x: 50, y: 50 }], marks: [nearestMark()] }));
         await tick();
         el.emit({ type: 'dragstart', x: 140, y: 90 });
         el.emit({ type: 'drag', x: 140, y: 60 });
@@ -43,7 +36,7 @@ describe('undo or redo mid-stroke', () => {
     it('undo aborts a direct drag on a mark, and its trailing click', async () => {
         setWarnings(false);
         let clicks = 0;
-        const el = mount(Elicit({
+        const el = attach(Elicit({
             ...pointSpec, data: [{ x: 50, y: 50 }],
             marks: [plot.point({
                 channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } },
@@ -65,7 +58,7 @@ describe('undo or redo mid-stroke', () => {
 
     it('the next press is a stroke again', async () => {
         setWarnings(false);
-        const el = mount(Elicit({ ...pointSpec, data: [{ x: 50, y: 50 }], marks: [nearestMark()] }));
+        const el = attach(Elicit({ ...pointSpec, data: [{ x: 50, y: 50 }], marks: [nearestMark()] }));
         await tick();
         el.emit({ type: 'dragstart', x: 140, y: 90 });
         el.emit({ type: 'drag', x: 140, y: 60 });
@@ -81,8 +74,8 @@ describe('undo or redo mid-stroke', () => {
     it('an undo on another chart of the dataset aborts this chart\'s stroke', async () => {
         setWarnings(false);
         const ds = Elicit.dataset({ schema: pointSpec.schema, data: [{ x: 50, y: 50 }] });
-        const a = mount(ds.chart({ ...pointSpec, schema: undefined, marks: [nearestMark()] }));
-        const b = mount(ds.chart({ ...pointSpec, schema: undefined, marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })] }));
+        const a = attach(ds.chart({ ...pointSpec, schema: undefined, marks: [nearestMark()] }));
+        const b = attach(ds.chart({ ...pointSpec, schema: undefined, marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })] }));
         await tick();
         a.emit({ type: 'dragstart', x: 140, y: 90 });
         a.emit({ type: 'drag', x: 140, y: 60 });
@@ -95,7 +88,7 @@ describe('undo or redo mid-stroke', () => {
 
     it('setData mid-stroke aborts it', async () => {
         setWarnings(false);
-        const el = mount(Elicit({ ...pointSpec, data: [{ x: 50, y: 50 }], marks: [nearestMark()] }));
+        const el = attach(Elicit({ ...pointSpec, data: [{ x: 50, y: 50 }], marks: [nearestMark()] }));
         await tick();
         el.emit({ type: 'dragstart', x: 140, y: 90 });
         el.emit({ type: 'drag', x: 140, y: 60 });
@@ -137,7 +130,7 @@ describe('a cancelled pointer', () => {
     it('a rewire released off every node removes the link; cancelled, it keeps it', async () => {
         setWarnings(false);
         for (const raw of ['pointerup', 'pointercancel', 'touchcancel']) {
-            const el = mount(Elicit(flowSpec()));
+            const el = attach(Elicit(flowSpec()));
             await tick();
             const end = el.scene().find((v) => v.table === 'flows' && v.channel === 'target');
             expect(end).toBeTruthy();
@@ -151,7 +144,7 @@ describe('a cancelled pointer', () => {
 
     it('drops the preview and leaves nothing latched for the next stroke', async () => {
         setWarnings(false);
-        const el = mount(Elicit(flowSpec()));
+        const el = attach(Elicit(flowSpec()));
         await tick();
         const end = el.scene().find((v) => v.table === 'flows' && v.channel === 'target');
         el.emit({ type: 'dragstart', node: end, x: 300, y: 120 });

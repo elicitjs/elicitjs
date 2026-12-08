@@ -4,9 +4,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { distanceToMark } from '../src/edit/pick.js';
+import { attach } from './helpers.js';
 
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 describe('distance to a rect', () => {
     it('counts y when the rect has no band axis', () => {
@@ -37,8 +37,7 @@ describe('nearest pick on squares', () => {
                 edits: [edit.move({ channels: ['x', 'y'], pick: 'nearest', threshold: 100 })],
             })],
         });
-        document.body.appendChild(el.dom());
-        mounted.push(el);
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const box = (i) => el.scene().find((v) => v.index === i).box;
         const a = box(0);

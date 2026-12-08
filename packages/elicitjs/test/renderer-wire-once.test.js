@@ -4,10 +4,9 @@
 // still answers for the row it shows now.
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); });
 
 async function chart(data = [{ x: 2, y: 5 }, { x: 8, y: 5 }]) {
     const el = Elicit({
@@ -16,8 +15,7 @@ async function chart(data = [{ x: 2, y: 5 }, { x: 8, y: 5 }]) {
         data,
         marks: [plot.point({ edits: [edit.select(), edit.move({ channels: ['x', 'y'] })], channels: { x: { field: 'x' }, y: { field: 'y' } } })],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     return el;
 }
@@ -60,7 +58,6 @@ describe('mark listeners are bound once', () => {
         const el = await chart();
         const dot = dots(el)[0];
         el.destroy();
-        mounted.length = 0;
         expect(dot.__wired).toBeUndefined();
         expect(dot.getAttribute('tabindex')).toBe(null);
     });

@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { MARK_OPTIONS, MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, GUIDE_OPTIONS, GUIDE_UNIVERSAL_OPTIONS, UI_OPTIONS, CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS, WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../src/vocabulary.js';
+import { tick, attach } from './helpers.js';
 
 const FILE = {
     arc: 'arc', area: 'area', bar: 'bar', composite: 'composite', curve: 'curve', dotStack: 'dotStack',

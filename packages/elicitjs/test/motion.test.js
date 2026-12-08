@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
 import { createMotion, easeRows, easeNodes, resolveMotion } from '../src/core/motion.js';
+import { attach } from './helpers.js';
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'Date'] });
@@ -134,7 +135,7 @@ describe('a hierarchy drag with motion', () => {
             })],
             layout: [layout.dodge()],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         vi.advanceTimersByTime(1); // the first render
         return el;
     };
@@ -297,7 +298,7 @@ describe('a ranked list with motion', () => {
             ],
             ...extra,
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         vi.advanceTimersByTime(1);
         return el;
     };
@@ -451,7 +452,7 @@ describe('motion on a continuous drag', () => {
                 edits: [edit.move({ channels: ['x', 'y'] })],
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         vi.advanceTimersByTime(1);
         const node = { index: 0, featureId: 'dots' };
         el.emit({ type: 'dragstart', node, x: 50, y: 150 });
@@ -477,7 +478,7 @@ describe('a track with motion', () => {
                 channels: { length: { field: 'v', edit: edit.move({ mode: 'absolute' }) }, strokeWidth: { value: 6 } },
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         vi.advanceTimersByTime(1);
         return el;
     };

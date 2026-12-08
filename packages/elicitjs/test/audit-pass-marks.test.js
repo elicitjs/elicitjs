@@ -4,8 +4,8 @@ import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { isNodeLocked } from '../src/core/lock.js';
 import { rawChannel } from '../src/plot/mark.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 // Inner plot 300x200.
@@ -17,7 +17,7 @@ const cats = { c: { type: 'categorical', domain: ['a', 'b'] }, v: { type: 'quant
 /** Mount a chart and wait for its first render. */
 async function mount(spec) {
     const el = Elicit({ ...frame, ...spec });
-    document.body.appendChild(el.dom());
+    attach(el);
     await tick();
     return el;
 }
@@ -36,14 +36,6 @@ async function mountWarned(spec) {
     }
 }
 /** Run `fn` with warnings on and return what was warned. */
-function warningsOf(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; setWarnings(false); }
-    return seen;
-}
 /** The scene nodes bound to the drawn elements matching `selector`. */
 const nodesOf = (el, selector) => [...el.dom().querySelectorAll(selector)].map((n) => n.__data__).filter(Boolean);
 
@@ -275,23 +267,23 @@ describe('a stacked bar with a negative value', () => {
 
 describe('an unknown shape', () => {
     it('warns on point', () => {
-        expect(warningsOf(() => plot.point({ shape: 'rect' })).some((w) => /point\(\{ shape: "rect" \}\)/.test(w))).toBe(true);
-        expect(warningsOf(() => { plot.point({ shape: 'square' }); plot.point({ shape: 'circle' }); plot.point(); })).toEqual([]);
+        expect(captureWarnings(() => plot.point({ shape: 'rect' })).some((w) => /point\(\{ shape: "rect" \}\)/.test(w))).toBe(true);
+        expect(captureWarnings(() => { plot.point({ shape: 'square' }); plot.point({ shape: 'circle' }); plot.point(); })).toEqual([]);
     });
     it('warns on waffle', () => {
-        expect(warningsOf(() => plot.waffle({ shape: 'triangle' })).some((w) => /waffle\(\{ shape: "triangle" \}\)/.test(w))).toBe(true);
-        expect(warningsOf(() => { for (const shape of ['square', 'circle']) plot.waffle({ shape }); plot.waffle(); })).toEqual([]);
+        expect(captureWarnings(() => plot.waffle({ shape: 'triangle' })).some((w) => /waffle\(\{ shape: "triangle" \}\)/.test(w))).toBe(true);
+        expect(captureWarnings(() => { for (const shape of ['square', 'circle']) plot.waffle({ shape }); plot.waffle(); })).toEqual([]);
     });
     it('names the replacement for a waffle\'s old values', () => {
-        expect(warningsOf(() => plot.waffle({ shape: 'rect' })).some((w) => /'square'/.test(w))).toBe(true);
-        expect(warningsOf(() => plot.waffle({ shape: 'symbol' })).some((w) => /`symbol` channel/.test(w))).toBe(true);
+        expect(captureWarnings(() => plot.waffle({ shape: 'rect' })).some((w) => /'square'/.test(w))).toBe(true);
+        expect(captureWarnings(() => plot.waffle({ shape: 'symbol' })).some((w) => /`symbol` channel/.test(w))).toBe(true);
     });
 });
 
 describe('sizes', () => {
     it('dotStack warns when size is not a constant', () => {
-        expect(warningsOf(() => plot.dotStack({ channels: { x: { field: 'b' }, size: { field: 's' } } })).some((w) => /dotStack\(\): `size`/.test(w))).toBe(true);
-        expect(warningsOf(() => { plot.dotStack({ size: 9, channels: { x: { field: 'b' } } }); plot.dotStack({ channels: { x: { field: 'b' } } }); })).toEqual([]);
+        expect(captureWarnings(() => plot.dotStack({ channels: { x: { field: 'b' }, size: { field: 's' } } })).some((w) => /dotStack\(\): `size`/.test(w))).toBe(true);
+        expect(captureWarnings(() => { plot.dotStack({ size: 9, channels: { x: { field: 'b' } } }); plot.dotStack({ channels: { x: { field: 'b' } } }); })).toEqual([]);
     });
     it('a point never paints a negative radius', async () => {
         const el = await mount({
@@ -326,7 +318,7 @@ describe('a Date series', () => {
 
 describe('the raw-channel warning', () => {
     it('does not call every mark a text mark', () => {
-        const seen = warningsOf(() => rawChannel({ curve: { datum: 'step' } }, 'curve', {}, 'linear'));
+        const seen = captureWarnings(() => rawChannel({ curve: { datum: 'step' } }, 'curve', {}, 'linear'));
         expect(seen.length).toBe(1);
         expect(seen[0]).not.toMatch(/text mark/);
     });
@@ -352,10 +344,10 @@ describe('a corner radius is cornerRadius', () => {
         expect(nodesOf(el, 'rect').every((n) => n.rx === 9)).toBe(true);
     });
     it('the old names warn', async () => {
-        expect(warningsOf(() => plot.barY({ rx: 3 })).some((w) => /rx/.test(w))).toBe(true);
-        expect(warningsOf(() => plot.rect({ rx: 3 })).some((w) => /rx/.test(w))).toBe(true);
-        expect(warningsOf(() => plot.sticker({ radius: 3 })).some((w) => /radius/.test(w))).toBe(true);
-        expect(warningsOf(() => plot.rect({ channels: { rx: { value: 3 } } })).some((w) => /`cornerRadius`/.test(w))).toBe(true);
+        expect(captureWarnings(() => plot.barY({ rx: 3 })).some((w) => /rx/.test(w))).toBe(true);
+        expect(captureWarnings(() => plot.rect({ rx: 3 })).some((w) => /rx/.test(w))).toBe(true);
+        expect(captureWarnings(() => plot.sticker({ radius: 3 })).some((w) => /radius/.test(w))).toBe(true);
+        expect(captureWarnings(() => plot.rect({ channels: { rx: { value: 3 } } })).some((w) => /`cornerRadius`/.test(w))).toBe(true);
         const { seen } = await mountWarned({ ...cat, theme: { marks: { bar: { rx: 3 } } }, marks: [plot.barY({ channels: bars })] });
         expect(seen.some((w) => /marks\.bar\.cornerRadius/.test(w))).toBe(true);
     });
@@ -368,7 +360,7 @@ describe('shape takes its shape from symbol', () => {
         expect(node.points.length).toBe(3);
     });
     it('a path option warns as unknown', () => {
-        expect(warningsOf(() => plot.shape({ path: 'star' })).some((w) => /path/.test(w))).toBe(true);
+        expect(captureWarnings(() => plot.shape({ path: 'star' })).some((w) => /path/.test(w))).toBe(true);
     });
 });
 

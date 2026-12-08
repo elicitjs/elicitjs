@@ -2,7 +2,7 @@
 // Regression tests for the core/engine audit fixes.
 import { describe, it, expect, afterEach } from 'vitest';
 import * as d3 from 'd3';
-import { Elicit, plot, edit, elements, setWarnings } from '../src/index.js';
+import { plot, edit, elements, setWarnings } from '../src/index.js';
 import { resolveScales } from '../src/core/resolve.js';
 import { inferDomainFromValues, unionDomains } from '../src/core/encoding.js';
 import { resolveLock } from '../src/core/lock.js';
@@ -10,27 +10,10 @@ import { warnDeadEditChannels } from '../src/core/guards.js';
 import { reserveTitles } from '../src/core/titles.js';
 import { resolveTheme } from '../src/core/theme.js';
 import { normalizeSchema } from '../src/core/schema.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); setWarnings(false); });
+afterEach(() => { setWarnings(false); });
 setWarnings(false);
-
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
-
-function captureWarnings(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; setWarnings(false); }
-    return seen;
-}
 
 const dims = { width: 200, height: 100 };
 const point = (channels, extra = {}) => ({ channels, table: 'data', ...extra });

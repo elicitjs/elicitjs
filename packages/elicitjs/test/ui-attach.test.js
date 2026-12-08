@@ -1,17 +1,9 @@
 // @vitest-environment jsdom
 // `ui.attach`: the layer over a chart, the part context, and teardown.
-import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, ui, authoring, setWarnings } from '../src/index.js';
-import { flowSpec, tick, fire, captureWarnings } from './ui-fixtures.js';
-
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); }); });
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
+import { describe, it, expect } from 'vitest';
+import { ui, authoring } from '../src/index.js';
+import { flowSpec, fire } from './ui-fixtures.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
 describe('ui.attach', () => {
     it('adds the layer after the drawing, once the chart has drawn', async () => {
@@ -85,7 +77,7 @@ describe('ui.attach', () => {
     it('warns for a part with no mount', async () => {
         const el = mount(flowSpec());
         await tick();
-        const w = captureWarnings(setWarnings, () => ui.attach(el, [{ type: 'nope' }]));
+        const w = captureWarnings(() => ui.attach(el, [{ type: 'nope' }]));
         expect(w.some((m) => m.includes('mount(ctx)'))).toBe(true);
     });
 });
@@ -128,7 +120,7 @@ describe('the part context', () => {
         expect(b.getAttribute('aria-label')).toBe('Dot');
         expect(b.dataset.tone).toBe('danger');
         expect(b.querySelector('path').getAttribute('d')).toBe('M8 8h.01');
-        const w = captureWarnings(setWarnings, () => ctx.icon('no-such-icon'));
+        const w = captureWarnings(() => ctx.icon('no-such-icon'));
         expect(w.some((m) => m.includes('no icon is named'))).toBe(true);
     });
 
@@ -206,7 +198,7 @@ describe('ui.attach motion', () => {
     it('warns on an unknown option and a bad motion', async () => {
         const el = mount(flowSpec());
         await tick();
-        const seen = captureWarnings(setWarnings, () => {
+        const seen = captureWarnings(() => {
             ui.attach(el, [], { motoin: true });
             ui.attach(el, [], { motion: 'slow' });
         });

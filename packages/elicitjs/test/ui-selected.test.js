@@ -5,17 +5,13 @@
 // pointer event with a button down and `pointerType: 'touch'`.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Elicit, ui, edit, plot, setWarnings } from '../src/index.js';
-import { flowSpec, px, steps, tick, frame, linger, fire } from './ui-fixtures.js';
+import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
+import { tick, attach } from './helpers.js';
 
-const mounted = [];
-afterEach(() => {
-    mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); });
-    setWarnings(true);
-});
+afterEach(() => { setWarnings(true); });
 async function mount(spec, parts) {
     const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     ui.attach(el, parts);
     return el;

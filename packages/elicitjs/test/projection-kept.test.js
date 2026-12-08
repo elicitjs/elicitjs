@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 // A declared projection is made once per plot size and map window, and the
 // basemap projects its shapes once per projection, not on every frame.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as d3 from 'd3';
 import { Elicit, plot, edit } from '../src/index.js';
 import { createViewProjection } from '../src/core/projection.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); });
+import { tick, attach } from './helpers.js';
 
 const square = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]].reverse()] } };
 const dims = { width: 300, height: 200 };
@@ -60,8 +57,7 @@ describe('the basemap projects once per projection', () => {
                 plot.geoPoint({ channels: { lon: { field: 'lon' }, lat: { field: 'lat' } }, edits: [edit.geo.move()] }),
             ],
         });
-        document.body.appendChild(el.dom());
-        mounted.push(el);
+        attach(el);
         await tick();
         return { el, calls: () => calls };
     }

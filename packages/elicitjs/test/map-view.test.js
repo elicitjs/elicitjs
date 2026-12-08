@@ -3,8 +3,8 @@
 // lat domains, and the projection moves to show that window.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const W = 400, H = 300;
@@ -22,7 +22,7 @@ function map(extra = {}, zoom = {}, schema = {}) {
         marks: [plot.geoPoint({ size: 6, channels: { lon: { field: 'lon' }, lat: { field: 'lat' } }, edits: [edit.geo.move()] })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 const pins = (el) => [...el.dom().querySelectorAll('circle.mark')].map((n) => n.__data__);

@@ -2,8 +2,7 @@
 // Papercuts every gallery author hit (§4) and the false-positive warnings (§5).
 import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, edit, elements, setWarnings } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { tick, attach } from './helpers.js';
 
 const quiet = () => setWarnings(false);
 /** Collect [elicit] warnings emitted while `fn` runs. */
@@ -23,7 +22,7 @@ describe('slide on x', () => {
             data: [{ k: 'a', v: 50 }],
             marks: [plot.point({ size: 10, channels: { x: { value: 140 }, y: { field: 'k' }, size: { field: 'v', edit: edit.slide({ axis: 'x', extent: 100, name: 's' }) } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const c = el.dom().querySelector('circle.mark');
         const x = +c.getAttribute('cx'), y = +c.getAttribute('cy');
@@ -46,11 +45,11 @@ describe('line and area handles', () => {
             data: [{ x: 0, y: 2 }, { x: 1, y: 4 }, { x: 2, y: 3 }],
         };
         const plain = Elicit({ ...base, marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y' } } }), plot.areaY({ channels: { x: { field: 'x' }, y: { field: 'y' } } })] });
-        document.body.appendChild(plain.dom());
+        attach(plain);
         await tick();
         expect(plain.dom().querySelectorAll('circle.mark').length).toBe(0);
         const live = Elicit({ ...base, marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })] });
-        document.body.appendChild(live.dom());
+        attach(live);
         await tick();
         expect(live.dom().querySelectorAll('circle.mark').length).toBe(3);
     });
@@ -63,7 +62,7 @@ describe('line and area handles', () => {
             data: [{ x: 0, y: 2, s: 'a' }, { x: 1, y: 4, s: 'a' }, { x: 0, y: 6, s: 'b' }, { x: 1, y: 8, s: 'b' }],
             marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() }, stroke: { field: 's' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const lines = [...el.dom().querySelectorAll('path.mark-line')].map((p) => p.getAttribute('stroke'));
         const fills = [...el.dom().querySelectorAll('circle.mark')].map((c) => c.getAttribute('fill'));
@@ -81,12 +80,12 @@ describe('y-axis title', () => {
             marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' } } })],
         };
         const el = Elicit({ ...spec, axes: { x: {}, y: { title: 'value' } } });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const t = [...el.dom().querySelectorAll('text')].find((n) => n.textContent === 'value');
         expect(t.getAttribute('transform')).toMatch(/rotate/);
         const flat = Elicit({ ...spec, axes: false, elements: [elements.axisY({ title: 'value', titleAngle: 0 })] });
-        document.body.appendChild(flat.dom());
+        attach(flat);
         await tick();
         const f = [...flat.dom().querySelectorAll('text')].find((n) => n.textContent === 'value');
         expect(f.getAttribute('transform') || '').not.toMatch(/rotate/);
@@ -102,7 +101,7 @@ describe('false-positive warnings', () => {
                 data: [{ k: 'a', n: 30 }],
                 marks: [plot.point({ channels: { x: { field: 'k' }, y: { value: 50 }, fill: { field: 'n', scale: { scheme: 'blues' }, edit: edit.slide({ axis: 'x' }) } } })],
             });
-            document.body.appendChild(el.dom());
+            attach(el);
             await tick();
         });
         expect(seen.some((w) => /cannot be inverted/.test(w))).toBe(false);
@@ -116,7 +115,7 @@ describe('false-positive warnings', () => {
                 axes: { x: { edit: edit.axis.scale() }, y: {} },
                 marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move({ pick: 'nearest' }) } } })],
             });
-            document.body.appendChild(el.dom());
+            attach(el);
             await tick();
         });
         expect(seen.some((w) => /plane-pick edit over the same rows/.test(w))).toBe(false);
@@ -131,7 +130,7 @@ describe('false-positive warnings', () => {
                 data: [{ geometry: square }],
                 marks: [plot.geoPolygon({ channels: { geometry: { field: 'geometry', scale: null } } })],
             });
-            document.body.appendChild(el.dom());
+            attach(el);
             await tick();
         });
         expect(seen.some((w) => /ring winding/.test(w))).toBe(false);
@@ -148,7 +147,7 @@ describe('axis titles reserve their room', () => {
             axes: { x: {}, y: { title: 'population' } },
             marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const m = el.dom().querySelector('g.scene-container').getAttribute('transform').match(/translate\(([\d.]+),/);
         expect(+m[1]).toBeGreaterThan(30);

@@ -3,28 +3,9 @@
 // chooses the row its edit runs on, so a control that names the row drives it
 // directly. A plane edit that needs a pointer path (a draw) can't be driven by a
 // row index, and says so instead of doing nothing in silence.
-import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); });
-
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
-
-function captureWarnings(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; }
-    return seen;
-}
+import { describe, it, expect } from 'vitest';
+import { plot, edit } from '../src/index.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
 const lineSpec = (yEdit) => ({
     width: 300, height: 200,

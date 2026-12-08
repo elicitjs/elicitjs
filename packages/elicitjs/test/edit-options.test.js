@@ -5,8 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { UNVERIFIED } from '../src/edit/shared.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 let warned;
 beforeEach(() => { setWarnings(true); warned = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => { warned.mockRestore(); setWarnings(false); });
@@ -20,7 +20,7 @@ async function mount(edits) {
         data: [{ x: 5, y: 5 }],
         marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits })],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     await tick();
     return el;
 }

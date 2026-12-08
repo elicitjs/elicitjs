@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
 import { createMotion } from '../src/core/motion.js';
 import { blendStyle } from '../src/core/engine/fade.js';
+import { attach } from './helpers.js';
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout', 'Date'] });
@@ -12,9 +13,6 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 const frames = (n) => { for (let k = 0; k < n; k++) vi.advanceTimersByTime(16); };
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); }); });
-const mount = (chart) => { document.body.appendChild(chart.dom()); mounted.push(chart); return chart; };
 
 const circles = (chart) => [...chart.dom().querySelectorAll('g.mark-layer circle')];
 const circleOf = (chart, i) => circles(chart).find((c) => c.__data__ && c.__data__.index === i);
@@ -65,7 +63,7 @@ describe('blendStyle', () => {
 
 describe('effects.motion', () => {
     it('fades a mute and its outline in, then out, by default', () => {
-        const chart = mount(Elicit(spec(undefined)));
+        const chart = attach(Elicit(spec(undefined)));
         frames(2);
         over(chart, 0);
         const early = opacityOf(chart, 1);
@@ -88,22 +86,22 @@ describe('effects.motion', () => {
     });
 
     it('switches a plain hover at once by default, and fades it with motion: true', () => {
-        const plain = mount(Elicit(spec(undefined, {})));
+        const plain = attach(Elicit(spec(undefined, {})));
         frames(2);
         over(plain, 0);
         expect(outlineOpacity(plain)).toBe(1);
-        const eased = mount(Elicit(spec(undefined, { motion: true })));
+        const eased = attach(Elicit(spec(undefined, { motion: true })));
         frames(2);
         over(eased, 0);
         expect(outlineOpacity(eased)).toBeLessThan(1);
     });
 
     it('motion: false switches a mute at once, and so does spec.motion: false', () => {
-        const off = mount(Elicit(spec(undefined, { motion: false, hovered: { others: { opacity: 0.2 } } })));
+        const off = attach(Elicit(spec(undefined, { motion: false, hovered: { others: { opacity: 0.2 } } })));
         frames(2);
         over(off, 0);
         expect(opacityOf(off, 1)).toBe(0.2);
-        const still = mount(Elicit(spec(false)));
+        const still = attach(Elicit(spec(false)));
         frames(2);
         over(still, 0);
         expect(opacityOf(still, 1)).toBe(0.2);
@@ -115,8 +113,8 @@ describe('effects.motion', () => {
             data: [0, 1, 2].map((x) => ({ x, y: 50 })),
         });
         const view = { width: 300, height: 200, marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })] };
-        const A = mount(ds.chart(view));
-        const B = mount(ds.chart(view));
+        const A = attach(ds.chart(view));
+        const B = attach(ds.chart(view));
         frames(2);
         over(A, 0);
         const b = opacityOf(B, 2);

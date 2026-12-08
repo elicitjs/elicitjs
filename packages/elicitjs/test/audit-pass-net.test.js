@@ -1,31 +1,19 @@
 // @vitest-environment jsdom
 // Regressions from the network / geo / layout audit pass. One test per fix.
-import { describe, it, expect, afterEach, vi } from 'vitest';
-import { Elicit, plot, edit, layout, constraints, setWarnings } from '../src/index.js';
+import { describe, it, expect, afterEach } from 'vitest';
+import { plot, edit, layout, constraints, setWarnings } from '../src/index.js';
 import { scopeTakes } from '../src/core/fit.js';
 import { tidyTree } from '../src/core/graph/tree.js';
 import { stress } from '../src/core/graph/stress.js';
 import { tileUrl } from '../src/core/tiles.js';
 import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
 import { hitTest, hitTestAny } from '../src/edit/pick.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); setWarnings(false); });
+afterEach(() => { setWarnings(false); });
 setWarnings(false);
 
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
 /** The `[elicit]` warnings logged while `fn` runs. */
-async function warningsOf(fn) {
-    setWarnings(true);
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try { await fn(); return spy.mock.calls.map((c) => String(c[0])); } finally { spy.mockRestore(); setWarnings(false); }
-}
 const nodesOf = (el, selector) => [...el.dom().querySelectorAll(selector)].map((n) => n.__data__).filter(Boolean);
 const frame = { width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false };
 
@@ -130,7 +118,7 @@ describe('layout.custom', () => {
     it('a function that throws warns and leaves the rows alone', async () => {
         const data = [{ x: 10, y: 10 }, { x: 60, y: 60 }];
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = mount({
                 ...frame,
                 schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] } },
@@ -156,7 +144,7 @@ describe('a layout on a category axis', () => {
     });
 
     it('says it cannot move the rows', async () => {
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             chart({ g: { type: 'categorical', domain: ['a', 'b'] }, k: { type: 'categorical', domain: ['p', 'q'] } }, [{ g: 'a', k: 'p' }, { g: 'a', k: 'p' }]);
             await tick();
         });
@@ -165,7 +153,7 @@ describe('a layout on a category axis', () => {
 
     it('says nothing on quantitative axes', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = chart({ g: { type: 'quantitative', domain: [0, 100] }, k: { type: 'quantitative', domain: [0, 100] } }, [{ g: 50, k: 50 }, { g: 50, k: 50 }]);
             await tick();
         });
@@ -227,7 +215,7 @@ describe('link shapes', () => {
 
     it('curve: "loop" on a link between two nodes warns and draws a line', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = mount({
                 ...frame, schema: networkSchema(),
                 data: { nodes: [{ id: 'a', x: 100, y: 100 }, { id: 'b', x: 300, y: 200 }], links: pairs([['a', 'b']]) },
@@ -328,7 +316,7 @@ describe('map regions and lines can be picked', () => {
 
 describe('geoRect', () => {
     it('says when it reads its sides off undeclared channels', async () => {
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             mount({ ...map, schema: sides(), data: [{ west: -5, east: 5, south: -5, north: 5 }], marks: [plot.geoRect({ edits: [edit.geo.brush()] })] });
             await tick();
         });
@@ -339,7 +327,7 @@ describe('geoRect', () => {
 
     it('says nothing with its channels declared, and takes a constant side', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = mount({
                 ...map, schema: sides(), data: [{ west: -5, east: 5, south: -5 }],
                 marks: [plot.geoRect({ channels: { ...sideChannels, north: { datum: 5 } } })],
@@ -417,9 +405,9 @@ describe('a drawn line takes the edit\'s defaults', () => {
 describe('geoTile', () => {
     it('says when a {s} url has no subdomains', async () => {
         const tile = { z: 1, x: 0, y: 0 };
-        const seen = await warningsOf(() => { tileUrl('https://{s}.tile.example/{z}/{x}/{y}.png', tile, []); });
+        const seen = await captureWarnings(() => { tileUrl('https://{s}.tile.example/{z}/{x}/{y}.png', tile, []); });
         expect(seen.some((m) => /\{s\}.*subdomains/.test(m))).toBe(true);
-        const quiet = await warningsOf(() => {
+        const quiet = await captureWarnings(() => {
             expect(tileUrl('https://{s}.tile.example/{z}/{x}/{y}.png', tile, ['a'])).toBe('https://a.tile.example/1/0/0.png');
             expect(tileUrl('https://tile.example/{z}/{x}/{y}.png', tile, [])).toBe('https://tile.example/1/0/0.png');
         });
@@ -434,13 +422,13 @@ describe('geoLine takes no connect or curve', () => {
     const schema = { lon: { type: 'quantitative' }, lat: { type: 'quantitative' }, coordinates: { type: 'categorical' } };
 
     it('warns on connect and curve as unknown options', async () => {
-        const seen = await warningsOf(async () => { plot.geoLine({ connect: 'domain', curve: 'basis', channels: lonLat }); });
+        const seen = await captureWarnings(async () => { plot.geoLine({ connect: 'domain', curve: 'basis', channels: lonLat }); });
         expect(seen.some((m) => /geoLine\(\{ connect: … \}\) is not an option/.test(m))).toBe(true);
         expect(seen.some((m) => /geoLine\(\{ curve: … \}\) is not an option/.test(m))).toBe(true);
     });
     it('warns on a curve channel and draws a plain path', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = mount({ ...map, schema, data: trail, marks: [plot.geoLine({ channels: { ...lonLat, curve: { value: 'basis' } } })] });
             await tick();
         });
@@ -448,7 +436,7 @@ describe('geoLine takes no connect or curve', () => {
         expect(nodesOf(el, 'path').every((n) => n.curve === undefined)).toBe(true);
     });
     it('closed on the coordinates form warns', async () => {
-        const seen = await warningsOf(async () => { plot.geoLine({ closed: true, channels: { coordinates: { field: 'coordinates' } } }); });
+        const seen = await captureWarnings(async () => { plot.geoLine({ closed: true, channels: { coordinates: { field: 'coordinates' } } }); });
         expect(seen.some((m) => /closed.*applies to the lon\/lat form/.test(m))).toBe(true);
     });
 });
@@ -475,7 +463,7 @@ describe('geoLine and geoPolygon vertex handles follow line', () => {
         expect(hit.every((n) => n.fill === 'transparent')).toBe(true);
     });
     it('showVertices is gone, and handle options on a geometry geoPolygon warn', async () => {
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             plot.geoLine({ showVertices: true, channels: lonLat });
             plot.geoPolygon({ handles: true, handleSize: 4, channels: { geometry: { field: 'g' } } });
         });
@@ -486,7 +474,7 @@ describe('geoLine and geoPolygon vertex handles follow line', () => {
 
 describe('link curve names', () => {
     it('"smooth" is gone: it meets the unknown-curve warning', async () => {
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             mount(network([{ id: 'a', x: 50, y: 50 }, { id: 'b', x: 250, y: 150 }], pairs([['a', 'b']]), [], {
                 marks: [plot.link({ id: 'links', curve: 'smooth' }), boxMark()],
             }));
@@ -508,16 +496,16 @@ describe('layout `in`, `where` and `gap`', () => {
     });
 
     it('takes "all" on every layout that has `in`, and warns on any other word the same way', async () => {
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             for (const f of [layout.row, layout.column, layout.grid, layout.pack, layout.dodge, layout.tidy]) f({ in: 'all' });
         });
         expect(seen).toEqual([]);
-        const bad = await warningsOf(async () => { layout.row({ in: 'lanes' }); layout.tidy({ in: 'lanes' }); });
+        const bad = await captureWarnings(async () => { layout.row({ in: 'lanes' }); layout.tidy({ in: 'lanes' }); });
         expect(bad.filter((m) => /is not a valid scope/.test(m)).length).toBe(2);
     });
     it('on a flat table, "containers" and a predicate warn the same way for every layout and do nothing', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = mount(flat([layout.dodge({ in: 'containers' }), layout.tidy({ in: () => true }), layout.row({ in: 'containers' })]));
             await tick();
         });
@@ -536,13 +524,13 @@ describe('layout `in`, `where` and `gap`', () => {
         expect(scopeTakes(layout.row(), null, rows, false)).toBe(true);
     });
     it('validates `where` on dodge and hierarchy.contain', async () => {
-        const seen = await warningsOf(async () => { layout.dodge({ where: 'big' }); layout.hierarchy.contain({ where: 3 }); });
+        const seen = await captureWarnings(async () => { layout.dodge({ where: 'big' }); layout.hierarchy.contain({ where: 3 }); });
         expect(seen.filter((m) => /takes a function \(d, i, rows\) => boolean/.test(m)).length).toBe(2);
         expect(layout.dodge({ where: 'big' }).options.where).toBeUndefined();
     });
     it('coerces `gap` in one place, with a warning', async () => {
         let made;
-        const seen = await warningsOf(async () => { made = [layout.dodge({ gap: -4 }), layout.row({ gap: '6' }), layout.network.force({ gap: NaN })]; });
+        const seen = await captureWarnings(async () => { made = [layout.dodge({ gap: -4 }), layout.row({ gap: '6' }), layout.network.force({ gap: NaN })]; });
         expect(made.map((l) => l.options.gap)).toEqual([8, 8, 8]);
         expect(seen.filter((m) => /takes a number of px/.test(m)).length).toBe(3);
     });
@@ -610,7 +598,7 @@ describe('a layout keeps the dataset\'s constraints', () => {
     });
     it('a rule that rejects them leaves the layout\'s rows, with one warning', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = mount(spec([constraints.custom((ctx) => (ctx.data.some((d, i) => d !== ctx.oldData[i]) ? false : undefined))]));
             await tick();
         });

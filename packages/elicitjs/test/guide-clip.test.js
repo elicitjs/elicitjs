@@ -6,8 +6,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, guides, edit, setWarnings } from '../src/index.js';
 import { partitionScene } from '../src/renderers/shared.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 afterEach(() => setWarnings(false));
 
@@ -22,7 +22,7 @@ const spec = (more = {}) => ({
 
 async function mount(more) {
     const el = Elicit(spec(more));
-    document.body.appendChild(el.dom());
+    attach(el);
     await tick();
     return el;
 }
