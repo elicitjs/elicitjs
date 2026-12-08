@@ -5,6 +5,16 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Changed**
+- A quantitative or temporal domain written high to low (`[10, 0]`) reverses its axis when several fields share it too. It used to be flipped back to low-to-high. Fields on one axis that disagree take the first field's direction and warn `invalid-value`.
+- `edit.view.zoom`, `edit.view.pan` and `edit.axis.scale` keep a reversed axis reversed. They used to write the domain low-to-high, which flipped the axis.
+- `constraints.maintainSum` leaves context rows (`spec.context`) out of the total, so the total is the sum of the answers, and it never changes a context row. It used to count them in the total, as locked rows. Its cap guide and `guides.remaining` agree.
+- `constraints.monotonic` without `along` orders the rows by their position in the table. It used to order them by a column named `x`.
+- `guides.crosshair`, `guides.tip`, `guides.proximity` and `guides.image` read their options each frame, so an option given as a function of the chart context follows the data, and a JSON spec may give it as `{ "fn" }` or `{ "expr" }`. They used to read them once, when the guide was made. Still fixed: `mark`, a crosshair's `x` and `y`, `format`, a tip's `text`.
+- Every guide label falls back to `theme.font.size + 1`. It used to be `font.labelSize` for `rule`, 11 for `region` and `remaining`, and `font.size` for `crosshair`. Under the default theme a rule's label is now 11 px (was 12) and a crosshair's readout 11 px (was 10).
+- `cornerRadius` is a channel on `bar`, as on `rect`. The `cornerRadius` option is its constant, or a function of the row. Bar used to ignore `channels: { cornerRadius }` and did not call a function. In a JSON spec the option takes `{ "fn" }` or `{ "expr" }` on both marks.
+- A `cornerRadius` field with no `scale` on `rect` or `bar` is read as pixels, like `width` and `height`. It used to be scaled into `[3, 18]` px.
+- `node`'s `dy` is a label channel, like `dx`. A field or `{ fn }` sets it per row, and the top-level `dy` is still its constant (default -16). It used to be an option, and `channels.dy` went to the dot, which ignored it.
+- Removed from `authoring`, where nothing used them: `invertPoint`, `AXIS_CHROME`, `isWebMercator`, `DEFAULT_PICK_THRESHOLD`, `STANDARD_STYLE_CHANNELS`, `degToRad`, `paramChannels`.
 - `layout.custom(fn)` returning an array of rows → `write(i, patch)` and `shift(i, dx, dy)`. A layout places rows and can no longer replace them: the array form could delete rows, drop columns and undo a lock. A function that returns an array gets a `write-refused` warning and the array is ignored.
 - A chart whose mark names a field with no schema entry, on a table with no rows, warns `unknown-column` and draws empty. It used to throw when the chart was made, and when the last row was deleted.
 - An axis handle (`edit.axis.scale`) stops before its opposite end. It used to flip the axis when dragged past it.

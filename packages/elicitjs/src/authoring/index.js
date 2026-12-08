@@ -35,12 +35,8 @@ export {
     positionalKeys, resolveValueAxis, orientationOf,
     // which field groups rows into a series (the line family).
     seriesFieldOf,
-    // the style channels resolveStyle sweeps onto every node.
-    STANDARD_STYLE_CHANNELS,
     // a chart element's unknown-option check.
     warnUnknownElementOptions,
-    // the style names an axis treats as chrome rather than per-datum channels.
-    AXIS_CHROME,
 } from '../plot/mark.js';
 
 // Band geometry on a discrete scale.
@@ -54,11 +50,10 @@ export {
 export {
     polarToXY, arcPath, arcSpine, arcSpan, angularBand, needleTriangle,
 } from '../plot/polar.js';
-export { degToRad } from '../core/util.js';
 
 // Parametric-line geometry shared by `trend` and `trendBand`.
 export {
-    paramChannels, readParams, anchorsOf, valueAt, lineSegment,
+    readParams, anchorsOf, valueAt, lineSegment,
     envelopePolygon, nestedEnvelopes, sampleLines,
 } from '../plot/trendGeometry.js';
 
@@ -130,7 +125,7 @@ export { schemaDefaults } from '../core/schema.js';
 // Target selection. `pickThreshold`/`edgeInsetOf` give a driver its grab radius.
 export {
     nearestMark, nearestSeries, nearestMarkOnAxis, distanceToMark, hitTest,
-    pickThreshold, edgeInsetOf, DEFAULT_PICK_THRESHOLD,
+    pickThreshold, edgeInsetOf,
 } from '../edit/pick.js';
 
 // Register a driver for a multi-event lifecycle (hover/dragstart/drag/dragend).
@@ -151,8 +146,8 @@ export { registerDesign, designNames, labelNode, checkNode, controlNodes } from 
 
 // ── Chart-level services a custom mark may need ─────────────────────────────
 // A geographic projection: apply / invert, and the tile arithmetic a basemap uses.
-export { createProjection, projectPoint, invertPoint, projectBounds } from '../core/projection.js';
-export { tileCover, tileUrl, isWebMercator } from '../core/tiles.js';
+export { createProjection, projectPoint, projectBounds } from '../core/projection.js';
+export { tileCover, tileUrl } from '../core/tiles.js';
 // The theme a mark reads its default ink from.
 export { themeOf, markDefaults } from '../core/theme.js';
 // The one way the library talks to a spec author. Never `console.warn` directly.

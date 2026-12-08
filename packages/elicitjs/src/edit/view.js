@@ -7,7 +7,7 @@
 // `viewport: true`, which turns on clipping.
 
 import { makeEdit, numOf, acceptPick } from './shared.js';
-import { targetFields, domainsFor } from './axis.js';
+import { targetFields, domainsFor, orientedDomain } from './axis.js';
 import { warn } from '../core/dev.js';
 
 /** The axes a view edit can move. */
@@ -218,7 +218,7 @@ export function zoom(options = {}) {
                 [nlo, nhi] = fitWithin(nlo, nhi, ceilingOf(limit, ctx, fields));
                 if (!Number.isFinite(nlo) || !Number.isFinite(nhi) || nhi <= nlo) continue;
                 if (nlo === Math.min(lo, hi) && nhi === Math.max(lo, hi)) continue;
-                Object.assign(domains, domainsFor(fields, temporal ? [new Date(nlo), new Date(nhi)] : [nlo, nhi]));
+                Object.assign(domains, domainsFor(fields, orientedDomain(nlo, nhi, [lo, hi], temporal)));
             }
             return Object.keys(domains).length ? { domains } : undefined;
         }
@@ -276,7 +276,7 @@ export function pan(options = {}) {
                 const [nlo, nhi] = fitWithin(Math.min(a, b), Math.max(a, b), ceilingOf(limit, ctx, fields));
                 if (!Number.isFinite(nlo) || !Number.isFinite(nhi) || nhi <= nlo) continue;
                 if (nlo === Math.min(lo, hi) && nhi === Math.max(lo, hi)) continue;
-                Object.assign(domains, domainsFor(fields, temporal ? [new Date(nlo), new Date(nhi)] : [nlo, nhi]));
+                Object.assign(domains, domainsFor(fields, orientedDomain(nlo, nhi, [lo, hi], temporal)));
             }
             return Object.keys(domains).length ? { domains } : undefined;
         }

@@ -209,7 +209,7 @@ export function markCommon(opts: any): {
  * Desugar top-level style shorthands (`fill: 'steelblue'`, `size: 9`) into
  * `channels`, and return new options with the shorthands stripped. An explicit
  * channel wins; a function becomes `{ fn }`, any other value `{ value }`. A
- * `width` / `height` field with no `scale` becomes `scale: null` (pixels).
+ * `width` / `height` / `cornerRadius` field with no `scale` becomes `scale: null` (pixels).
  *
  * `except` keeps named shorthands as top-level options, for a mark where the name
  * is chrome rather than per-datum style (an axis's `stroke` paints its spine).
@@ -233,8 +233,6 @@ export function normalizeMarkOptions(options?: any, { except, mark, allow }?: {
  * @returns {void}
  */
 export function warnUnknownElementOptions(element: string, options: any, allow: string[]): void;
-/** @type {string[]} */
-export const STANDARD_STYLE_CHANNELS: string[];
 /**
  * The default handle radius. A mark's `handles` option is one of:
  *   unset   drawn where an edit reaches the row (the default)
@@ -248,12 +246,6 @@ export const HANDLE_DEFAULTS: {
     size: number;
 };
 export function orientationOf(axis: "x" | "y"): "horizontal" | "vertical";
-/**
- * The style names an axis treats as chrome, not per-datum channels. Pass to
- * normalizeMarkOptions's `except`.
- * @type {string[]}
- */
-export const AXIS_CHROME: string[];
 // ── from src/core/scales.js ─────────────────────────────────────────────────
 /**
  * @param {any} scale
@@ -424,21 +416,7 @@ export function angularBand(scale: any, value: any): [number, number] | null;
  * @returns {[number, number][]}
  */
 export function needleTriangle(cx: number, cy: number, length: number, deg: number, baseWidth?: number): [number, number][];
-// ── from src/core/util.js ───────────────────────────────────────────────────
-/**
- * @param {number} deg
- * @returns {number}
- */
-export function degToRad(deg: number): number;
 // ── from src/plot/trendGeometry.js ──────────────────────────────────────────
-/**
- * Merge author channels over the defaults and stamp `scale: null` on every
- * parameter channel. `x` / `y` are left scaled.
- * @param {Record<string, any>} rawChannels
- * @param {Record<string, any>} [defaults] parameter defaults, e.g. { intercept: { field: 'intercept' } }
- * @returns {Record<string, any>}
- */
-export function paramChannels(rawChannels: Record<string, any>, defaults?: Record<string, any>): Record<string, any>;
 /**
  * Read one row's line (`a`, `b`) and the bounds on each. With no uncertainty
  * declared the bounds equal the line (a zero-width band).
@@ -1274,7 +1252,6 @@ export function pickThreshold(edit: import("../types.js").Edit | null | undefine
  * @returns {number}
  */
 export function edgeInsetOf(edit: import("../types.js").Edit): number;
-export const DEFAULT_PICK_THRESHOLD: 40;
 // ── from src/edit/drivers/index.js ──────────────────────────────────────────
 export type DriverSession = {
     get: () => any;
@@ -1482,19 +1459,6 @@ export function projectPoint(projection: ProjectionContext | null | undefined, l
     y: number;
 } | null;
 /**
- * Invert a plot-pixel pointer to lon/lat. Returns null outside the projection.
- * @param {ProjectionContext | null | undefined} projection
- * @param {{ x: number, y: number }} pointer
- * @returns {{ lon: number, lat: number } | null}
- */
-export function invertPoint(projection: ProjectionContext | null | undefined, pointer: {
-    x: number;
-    y: number;
-}): {
-    lon: number;
-    lat: number;
-} | null;
-/**
  * Geographic AABB → screen rectangle: the pixel bounding box of the four projected
  * corners. Exact on a cylindrical projection, where a lon/lat box is a rectangle;
  * elsewhere the box's edges can bow past it.
@@ -1521,20 +1485,6 @@ export type Tile = {
     size: number;
     key: string;
 };
-/**
- * Does this projection place lon/lat the way the tile pyramid does? Checked by
- * behaviour: probe points must land where the Web Mercator formula puts them:
- *
- *   x = ox + worldPx · (lon + 180) / 360
- *   y = oy + worldPx · (0.5 − ln(tan(π/4 + φ/2)) / 2π)
- *
- * The latitude probes reject equirectangular, which agrees on the equator. A pure
- * longitude rotation passes: tiles and data pan together.
- *
- * @param {ProjectionContext | null | undefined} projection
- * @returns {boolean}
- */
-export function isWebMercator(projection: ProjectionContext | null | undefined): boolean;
 /**
  * @typedef {{ z: number, x: number, y: number, px: number, py: number, size: number, key: string }} Tile
  */

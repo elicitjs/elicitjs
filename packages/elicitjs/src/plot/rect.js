@@ -1,6 +1,6 @@
 // @ts-check
 import { isBand, baselineOf, rangeExtent } from '../core/scales.js';
-import { encodeChannel, categorySlot, encodeAngle, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
+import { encodeChannel, categorySlot, encodeAngle, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, missingValue, hasSpan, spanEnds, oriented, optionChannel, cornerRadiusOf } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 
@@ -77,13 +77,10 @@ export function rect(options = {}) {
         : opts.orientation === 'horizontal' ? 'x' : null;
     const { channels = {}, width: widthOpt, height: heightOpt, cornerRadius: cornerOpt, gradient } = opts;
     // `width` / `height` / `cornerRadius` options are px constants for those channels. They
-    // are rect-only, so they live in `allow`, not the shared SHORTHANDS.
-    // A function is a derived channel, as with the shared shorthands.
-    /** @param {any} v */
-    const constant = (v) => (typeof v === 'function' ? { fn: v } : { value: v });
-    if (widthOpt !== undefined && !channels.width) channels.width = constant(widthOpt);
-    if (heightOpt !== undefined && !channels.height) channels.height = constant(heightOpt);
-    if (cornerOpt !== undefined && !channels.cornerRadius) channels.cornerRadius = constant(cornerOpt);
+    // are box-mark options, so they live in `allow`, not the shared SHORTHANDS.
+    optionChannel(channels, 'width', widthOpt);
+    optionChannel(channels, 'height', heightOpt);
+    optionChannel(channels, 'cornerRadius', cornerOpt);
     if (channels.rx) {
         warn('ignored-channel', 'rect:rx', 'rect(): the corner radius channel is `cornerRadius`; `rx` is not read.', { at: 'channels.rx', hint: 'Write `cornerRadius`.' });
     }
@@ -165,9 +162,7 @@ export function rect(options = {}) {
 
                 const angle = encodeAngle(scales, channels, 'angle', d, 0, i, currentData);
                 // Corner radius, in px.
-                const rx = channels.cornerRadius
-                    ? encodeChannel(scales, channels, 'cornerRadius', d, 0, i, currentData)
-                    : rectDefaults.cornerRadius;
+                const rx = cornerRadiusOf(scales, channels, d, i, currentData, rectDefaults.cornerRadius);
 
                 return {
                     type: 'rect',

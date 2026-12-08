@@ -55,7 +55,7 @@ export const api: ApiEntry[] = [
         name: "maintainSum.field",
         type: "string",
         default: "the edited column",
-        desc: "The column whose rows must sum to the total.",
+        desc: "The column whose rows must sum to the total. Context rows are left out of the sum and never changed.",
       },
       {
         name: "maintainSum.strategy",
@@ -126,10 +126,10 @@ export const api: ApiEntry[] = [
       {
         name: "monotonic.field / along",
         type: "string",
-        default: "the edited column / 'x'",
+        default: "the edited column / row order",
         desc: (
           <>
-            The value that may never reverse, and the axis it runs along. Where <code className="inline">ordering</code> keeps <b>fields</b> of one row in order, this keeps <b>rows</b> in order along an axis. Rows are sorted by <code className="inline">along</code>, not by array position, so an appended anchor lands in the right place.
+            The value that may never reverse, and the axis it runs along. Where <code className="inline">ordering</code> keeps <b>fields</b> of one row in order, this keeps <b>rows</b> in order along an axis. Rows are sorted by <code className="inline">along</code>, so an appended anchor lands in the right place. Without <code className="inline">along</code>, rows keep their order in the table.
           </>
         ),
       },

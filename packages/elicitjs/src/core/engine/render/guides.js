@@ -53,6 +53,9 @@ export function guidePass(ctx) {
         // The primary table's rows; a guide about a mark reads its table via tableOf.
         data: primaryRows(),
         tableOf,
+        // Is a row a context row (`spec.context`)? A sum leaves those out.
+        isContext: (/** @type {any} */ d) =>
+            !!d && typeof d === 'object' && Object.values(chart.contextRows || {}).some((set) => set.has(d)),
         constraintsIn,
         constraints: datasetConstraints,
         features,

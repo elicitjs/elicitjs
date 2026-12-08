@@ -7,22 +7,23 @@ import { warn } from '../core/dev.js';
 //
 //   monotonic({ field: 'p', along: 'x' })              // non-decreasing in x
 //   monotonic({ field: 'p', along: 'x', direction: 'down' }) // non-increasing
+//   monotonic({ field: 'p' })                          // in row order
 //
 // Repairs by pushing the rows the moved point crossed. Rows are ordered by
-// `along`, not array position.
+// `along`; with no `along`, by their position in the table.
 
 /**
  * @param {{ field?: string, along?: string, direction?: 'up' | 'down',
  *   series?: string | null, table?: string }} [options]
  *   field   the value that must not reverse (default: the column the edit writes).
- *   along   the axis it runs along (default 'x').
+ *   along   the column the rows are ordered by (default: row order).
  *   direction  'up' = non-decreasing (default), 'down' = non-increasing.
  *   series  group rows by this field first, so each line is judged on its own.
  *   table   the table the rule is about, by name or role (default: the primary table).
  * @returns {import('../types').Constraint}
  */
 export function monotonic(options = {}) {
-    const { field: named, along = 'x', direction = 'up', series = null, table } = constraintOptions('monotonic', options);
+    const { field: named, along, direction = 'up', series = null, table } = constraintOptions('monotonic', options);
     const field = oneField('monotonic', named);
     if (direction !== 'up' && direction !== 'down') {
         warn(
@@ -37,7 +38,7 @@ export function monotonic(options = {}) {
             if (!data || data.length < 2 || field == null) return undefined;
             // No such column: every row would sort as equal, and the rule would
             // judge array order instead.
-            if (!(schema && schema[along]) && !data.some((d) => d && d[along] !== undefined)) {
+            if (along != null && !(schema && schema[along]) && !data.some((d) => d && d[along] !== undefined)) {
                 warn(
                     'unknown-column', `monotonic:along:${along}`,
                     `monotonic({ along: "${along}" }): no row has a "${along}" column, so the rows ` +
@@ -46,8 +47,9 @@ export function monotonic(options = {}) {
                 );
             }
 
-            // One run per series, ordered by `along`, not array position.
-            return eachSeriesRun(data, series, field, (d) => numOf(d[along]), (run, next) => {
+            // One run per series, ordered by `along`, else by row order.
+            const orderOf = along != null ? (/** @type {any} */ d) => numOf(d[along]) : (/** @type {any} */ _d, /** @type {number} */ i) => i;
+            return eachSeriesRun(data, series, field, orderOf, (run, next) => {
                 // Sweep out from the moved point so it keeps its value; with no
                 // moved point in this series, sweep from the start.
                 const at = run.indexOf(/** @type {number} */(activeIndex));

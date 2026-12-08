@@ -44,12 +44,12 @@ export function repairCells(ctx, fix) {
 
 /**
  * Run `eachRun` over every series of a copy of the rows: a run is the series' rows
- * whose `field` is a number, ordered by `orderOf`. A series with fewer than two is
- * skipped. `eachRun` changes the copy and says whether it did.
+ * whose `field` is a number, ordered by `orderOf` (given the row and its index). A
+ * series with fewer than two is skipped. `eachRun` changes the copy and says whether it did.
  * @param {any[]} data
  * @param {string | null} series the column rows are grouped by, or none
  * @param {string} field
- * @param {(row: any) => number} orderOf
+ * @param {(row: any, i: number) => number} orderOf
  * @param {(run: number[], next: any[]) => boolean} eachRun
  * @returns {any[] | undefined} the copy, when any run changed it
  */
@@ -60,7 +60,7 @@ export function eachSeriesRun(data, series, field, orderOf, eachRun) {
     for (const indices of groups.values()) {
         const run = indices
             .filter((i) => Number.isFinite(Number(next[i][field])))
-            .sort((a, b) => orderOf(next[a]) - orderOf(next[b]));
+            .sort((a, b) => orderOf(next[a], a) - orderOf(next[b], b));
         if (run.length < 2) continue;
         if (eachRun(run, next)) touched = true;
     }

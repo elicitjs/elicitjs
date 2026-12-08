@@ -14,7 +14,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      'bar({ channels, orientation, edits, id }) → Mark',
+      'bar({ channels, orientation, cornerRadius, gradient, edits, id }) → Mark',
       'barY(options) → Mark   // orientation: "vertical"',
       'barX(options) → Mark   // orientation: "horizontal"',
     ],
@@ -77,11 +77,12 @@ export const api: ApiEntry[] = [
       },
       {
         name: 'cornerRadius',
-        type: 'number',
+        type: 'number | (d) => number',
         default: 'theme (0)',
         desc: (
           <>
-            Corner radius in px. Defaults to the theme&rsquo;s{' '}
+            Corner radius in px. Also available per datum as a{' '}
+            <code className="inline">cornerRadius</code> channel. Defaults to the theme&rsquo;s{' '}
             <code className="inline">marks.bar.cornerRadius</code>.
           </>
         ),
@@ -158,6 +159,17 @@ export const api: ApiEntry[] = [
             their order (its schema domain, else first appearance).{' '}
             <code className="inline">edit.stack.cut()</code> writes a new segment&rsquo;s
             category into it. Declare a schema domain covering the stacked total.
+          </>
+        ),
+      },
+      {
+        name: 'cornerRadius',
+        type: 'px',
+        desc: (
+          <>
+            Corner radius per bar. Bound to a field, it reads the field as pixels. To scale
+            the field instead, give it a <code className="inline">scale: {'{'} range {'}'}</code>{' '}
+            in pixels.
           </>
         ),
       },

@@ -1,7 +1,10 @@
 // @ts-check
 // guides/: the guide vocabulary. A guide views chart state (`views: 'state'`),
 // has no table, channel map or row, and writes nothing. Every option may be a
-// literal or a function of the chart context.
+// literal or a function of the chart context, read each frame
+// (`resolveGuideOptions`), except one that says what the guide is (a tip's or
+// proximity's `mark`, a crosshair's `x` / `y`) or is itself a function of
+// something else (`format`, a tip's `text`, remaining's `label`).
 
 // Reference geometry: a line or a band, positioned in data space.
 export { rule } from './rule.js';

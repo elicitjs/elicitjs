@@ -16,33 +16,35 @@ import { GUIDE_UNIVERSAL_OPTIONS } from '../vocabulary.js';
 import { isDiscrete } from '../core/scales.js';
 
 /**
- * Call a guide option with the chart context if it's a function, else return it.
- * @template T
- * @param {T | ((ctx: any) => T)} value
+ * A guide's options for this frame: each one given as a function is called with
+ * the chart context. Guides call it in `build`, so it runs every frame of a drag:
+ * with no function among the options it returns `options` itself, no copy.
+ * @param {Record<string, any>} options
  * @param {any} ctx
- * @returns {T}
+ * @param {string[]} [keep] options left as given: a function there is the value
+ *   itself (a formatter, a builder), not a function of the chart context
+ * @returns {Record<string, any>}
  */
-function resolveGuideOption(value, ctx) {
-    return typeof value === 'function'
-        ? /** @type {(ctx: any) => T} */ (value)(ctx)
-        : value;
+export function resolveGuideOptions(options, ctx, keep) {
+    /** @type {Record<string, any> | null} */
+    let out = null;
+    for (const key in options) {
+        const value = options[key];
+        if (typeof value !== 'function' || (keep && keep.includes(key))) continue;
+        if (!out) out = { ...options };
+        out[key] = value(ctx);
+    }
+    return out || options;
 }
 
 /**
- * Resolve every value of an options object with resolveGuideOption.
- * @param {Record<string, any>} options
- * @param {any} ctx
- * @param {{ keep?: string[] }} [config] `keep` names options left as given: a
- *   function there takes the value, not the chart context
- * @returns {Record<string, any>}
+ * The size of a guide's label text when the guide's own `fontSize` is unset:
+ * one px above the theme's base font size, for every guide.
+ * @param {any} theme the resolved theme (`ctx.theme`)
+ * @returns {number}
  */
-export function resolveGuideOptions(options, ctx, { keep = [] } = {}) {
-    /** @type {Record<string, any>} */
-    const out = {};
-    for (const [key, value] of Object.entries(options)) {
-        out[key] = keep.includes(key) ? value : resolveGuideOption(value, ctx);
-    }
-    return out;
+export function guideLabelSize(theme) {
+    return ((theme && theme.font && theme.font.size) || 10) + 1;
 }
 
 /**

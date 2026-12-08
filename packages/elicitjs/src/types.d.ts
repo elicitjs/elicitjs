@@ -3635,8 +3635,9 @@ export interface AreaOptions extends MarkOptions, HandleOptions {
 export interface BarOptions extends MarkOptions, HandleOptions {
   orientation?: Orientation;
   gradient?: GradientSpec;
-  /** Corner radius, px. Default: the theme's `marks.bar.cornerRadius` (none). */
-  cornerRadius?: number;
+  /** Corner radius, in px. A per-row radius is the `cornerRadius` channel.
+   *  Default: the theme's `marks.bar.cornerRadius` (none). */
+  cornerRadius?: number | ChannelFn;
 }
 export interface CurveOptions extends MarkOptions {
   orientation?: Orientation;
@@ -3700,9 +3701,9 @@ export interface NeedleOptions extends MarkOptions, HandleOptions {
   /** Width of the needle's tip, in px. 0 (the default) tapers to a point; equal to `baseWidth` draws a bar of even width. */
   tipWidth?: number;
 }
+/** `plot.node`. The label channels (`text`, the font channels, the anchors, `dx`,
+ *  `dy`) go to the label, the rest to the dot. `dy` defaults to -16 px. */
 export interface NodeOptions extends MarkOptions {
-  /** The LABEL's vertical offset from the dot, in px. */
-  dy?: number;
   shape?: 'circle' | 'square';
   format?: Format;
 }
@@ -3735,7 +3736,7 @@ export interface RectOptions extends MarkOptions {
   width?: number | ChannelFn;
   height?: number | ChannelFn;
   /** Corner radius, in px. A per-row radius is the `cornerRadius` channel. */
-  cornerRadius?: number;
+  cornerRadius?: number | ChannelFn;
 }
 export interface RuleOptions extends MarkOptions {
   orientation?: Orientation;
@@ -3900,7 +3901,7 @@ export interface SymmetricOptions extends ConstraintUniversalOptions {
 export interface MonotonicOptions extends ConstraintUniversalOptions {
   /** The column the rule is about. Omitted: the column the dispatching edit writes. */
   field?: string;
-  /** The axis field the run is ordered along. */
+  /** The column the rows are ordered by. Omitted: their order in the table. */
   along?: string;
   /** 'up' (default) is non-decreasing, 'down' non-increasing. */
   direction?: 'up' | 'down';
@@ -4104,11 +4105,11 @@ export interface ImageGuideOptions {
   x?: GuideOption<[any, any]>;
   y?: GuideOption<[any, any]>;
   /** As CSS object-fit. Default 'fill', so data positions line up with the picture. */
-  fit?: ImageFit;
+  fit?: GuideOption<ImageFit>;
   /** As CSS background-position. Default 'center'. */
-  position?: string;
+  position?: GuideOption<string>;
   /** As CSS background-repeat. Default 'no-repeat'. */
-  repeat?: ImageRepeat;
+  repeat?: GuideOption<ImageRepeat>;
   opacity?: GuideOption<number>;
 }
 export interface RemainingGuideOptions {
@@ -4125,16 +4126,17 @@ export interface RemainingGuideOptions {
   /** Overrides the whole string. Takes the numbers, not the chart context. */
   label?: (remaining: number, used: number, total: number) => string;
   fill?: GuideOption<string>;
+  /** Default: the theme's `font.size` + 1, as every guide label. */
   fontSize?: GuideOption<number>;
 }
 export interface ProximityGuideOptions {
   id?: string;
   /** The mark (its `id`) whose proximity catchment the guide draws. */
   mark?: string;
-  stroke?: string;
-  strokeDash?: string;
-  strokeWidth?: number;
-  opacity?: number;
+  stroke?: GuideOption<string>;
+  strokeDash?: GuideOption<string>;
+  strokeWidth?: GuideOption<number>;
+  opacity?: GuideOption<number>;
 }
 export interface PromptGuideOptions { id?: string; y?: number }
 export interface OptionsGuideOptions {
@@ -4161,29 +4163,33 @@ export interface TipGuideOptions {
   /** The columns to show, or a function of the row returning a string or lines. Default: every column. */
   text?: string[] | ((row: Datum, ctx: any) => string | string[]);
   /** Beside the pointer (default) or at the mark's centre. */
-  anchor?: 'pointer' | 'mark';
-  dx?: number;
-  dy?: number;
-  fill?: string;
-  stroke?: string;
-  fontSize?: number;
-  /** How a number prints: a d3 format specifier or a function. */
+  anchor?: GuideOption<'pointer' | 'mark'>;
+  dx?: GuideOption<number>;
+  dy?: GuideOption<number>;
+  fill?: GuideOption<string>;
+  stroke?: GuideOption<string>;
+  /** Default: the theme's `font.size` + 1, as every guide label. */
+  fontSize?: GuideOption<number>;
+  /** How a number prints: a d3 format specifier or a function. Takes the value, not the chart context. */
   format?: string | ((v: any) => string);
   /** Show for a finger, while it is on the chart (default `true`). */
-  touch?: boolean;
+  touch?: GuideOption<boolean>;
 }
 /** `guides.crosshair`: rules that follow the pointer, with the axis value read out at the plot edge. */
 export interface CrosshairGuideOptions {
   id?: string;
+  /** Which rules to draw. Read once, when the guide is made. */
   x?: boolean;
   y?: boolean;
-  readout?: boolean;
-  stroke?: string;
-  strokeDash?: string;
-  fontSize?: number;
+  readout?: GuideOption<boolean>;
+  stroke?: GuideOption<string>;
+  strokeDash?: GuideOption<string>;
+  /** Default: the theme's `font.size` + 1, as every guide label. */
+  fontSize?: GuideOption<number>;
+  /** Takes the value, not the chart context. */
   format?: string | ((v: any) => string);
   /** Show for a finger, while it is on the chart (default `true`). */
-  touch?: boolean;
+  touch?: GuideOption<boolean>;
 }
 
 // ── Widgets ────────────────────────────────────────────────────────────────

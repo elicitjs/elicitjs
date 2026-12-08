@@ -263,7 +263,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "node({ channels, dy, shape, size, format, table, edits, id }) → Mark[]",
+      "node({ channels, dx, dy, shape, size, format, table, edits, id }) → Mark[]",
     ],
     options: [
       {
@@ -275,18 +275,18 @@ export const api: ApiEntry[] = [
             <code className="inline">x</code>/<code className="inline">y</code> are stated
             once for both parts. A <code className="inline">text</code> channel draws the
             label. Label channels (<code className="inline">fontSize</code>,{" "}
-            <code className="inline">textAnchor</code>, <code className="inline">dx</code>)
-            go to the text; every other channel (<code className="inline">fill</code>,{" "}
+            <code className="inline">textAnchor</code>, <code className="inline">dx</code>,{" "}
+            <code className="inline">dy</code>) go to the text; every other channel (<code className="inline">fill</code>,{" "}
             <code className="inline">stroke</code>, <code className="inline">size</code>,{" "}
             <code className="inline">symbol</code>) goes to the dot.
           </>
         ),
       },
       {
-        name: "dy",
-        type: "number",
-        default: "-16",
-        desc: <>Label offset in px, positive downwards.</>,
+        name: "dx / dy",
+        type: "number | (d) => number",
+        default: "0 / -16",
+        desc: <>The label&rsquo;s offset from the dot in px, positive right and down. Both are label channels, so a field or a function sets them per row.</>,
       },
       {
         name: "shape",

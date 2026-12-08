@@ -14,6 +14,7 @@ import {
   inferMeasureType,
   inferDomainFromValues,
   unionDomains,
+  domainDirection,
   scaleTypeFor,
   channelRange,
   schemeRange,
@@ -383,6 +384,19 @@ export function resolveScales(features, tables, spec, dims) {
     /** @type {any[][]} */
     const declaredDomains = [];
     for (const e of entries) if (e.domain) declaredDomains.push(e.domain);
+    // Fields sharing an axis that declare it in opposite directions: the first wins.
+    if (!isDiscreteMeasure(measure)) {
+      const dirs = declaredDomains.map(domainDirection).filter((d) => d !== 0);
+      if (new Set(dirs).size > 1) {
+        warnOnce(
+          'invalid-value', `domain:direction:${channel}`,
+          `fields ${a.fields.map((f) => `"${f}"`).join(", ")} share channel "${channel}" but ` +
+            `declare their domains in opposite directions, one reversed (high to low) and one not. ` +
+            `Using the first: ${dirs[0] === -1 ? "reversed" : "low to high"}.`,
+          { hint: `Write every domain on the axis the same way round.` },
+        );
+      }
+    }
     const unioned = unionDomains(measure, declaredDomains);
     const domain = unioned && !isDiscreteMeasure(measure)
       ? closeOpenEnds(unioned, type, measure === "temporal", a.values)

@@ -20,7 +20,7 @@ import { text } from './text.js';
  * Channels that belong to the label. Everything else (fill, size, …) is the dot's.
  * @type {string[]}
  */
-const LABEL_CHANNELS = ['text', 'fontSize', 'fontWeight', 'fontStyle', 'fontFamily', 'textAnchor', 'lineAnchor', 'dx'];
+const LABEL_CHANNELS = ['text', 'fontSize', 'fontWeight', 'fontStyle', 'fontFamily', 'textAnchor', 'lineAnchor', 'dx', 'dy'];
 
 /**
  * Channels stated once on the composite so both parts get them.
@@ -34,13 +34,8 @@ const SHARED_CHANNELS = ['x', 'y'];
  * @returns {any} the parts, flattened by Elicit like any composite
  */
 export function node(options = {}) {
-    // `dy` stays a raw option: it is the label's offset and must not reach the dot.
-    const opts = normalizeMarkOptions(options, {
-        mark: 'node',
-        except: ['dy'],
-        allow: MARK_OPTIONS.node,
-    });
-    const { channels = {}, dy = -16, shape, format } = opts;
+    const opts = normalizeMarkOptions(options, { mark: 'node', allow: MARK_OPTIONS.node });
+    const { channels = {}, shape, format } = opts;
     const common = markCommon(opts);
     const name = common.id || 'node';
 
@@ -60,11 +55,11 @@ export function node(options = {}) {
     const parts = [];
     // No `text` channel, no label.
     if (channels.text) {
+        // The label sits 16 px above the dot unless `dy` says otherwise.
         parts.push(text({
             id: `${name}/label`,
-            dy,
             ...(format !== undefined ? { format } : {}),
-            channels: { textAnchor: { value: 'middle' }, ...label },
+            channels: { textAnchor: { value: 'middle' }, dy: { value: -16 }, ...label },
         }));
     }
     // Last: takes the composite's channel edits and draws on top.

@@ -65,6 +65,26 @@ export function isRampType(type) {
 }
 
 /**
+ * What a requested scale type will be, for code that runs before the scale
+ * exists. Once it is built, read the scale's own flags instead.
+ *   categories  its domain is a list of values (band, point, ordinal)
+ *   temporal    its domain holds dates (time)
+ *   ramp        a colour ramp over an interval (sequential, diverging)
+ *   pivot       a ramp with a middle value (diverging)
+ * @param {any} type
+ * @returns {{ categories: boolean, temporal: boolean, ramp: boolean, pivot: boolean }}
+ */
+export function flagsOfType(type) {
+    const t = String(type);
+    return {
+        categories: t === 'band' || t === 'point' || t === 'ordinal',
+        temporal: t === 'time',
+        ramp: RAMP_TYPES.has(t),
+        pivot: t === 'diverging',
+    };
+}
+
+/**
  * Coerce a domain value to a Date for a temporal scale. Accepts Dates, epoch
  * numbers, and ISO/parseable date strings; leaves an already-Date untouched.
  * @param {any} v

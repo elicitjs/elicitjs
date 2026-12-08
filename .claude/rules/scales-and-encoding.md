@@ -15,6 +15,7 @@ paths:
 
 - Control flow reads the flags `createScale`/`adoptScale` stamp: `kind` (`band` | `point` | `continuous` | `discrete`), `temporal`, `invertible`. A user-supplied `d3.scaleBand()` has no `type`, so a type allowlist marks it non-invertible and every edit on that channel silently dies.
 - `resolveScales` picks a scale via `scaleTypeFor(channel, measure, discretePref)`.
+- Before a scale exists, ask `flagsOfType(type)` (`core/scales.js`) what a requested type will be (`categories`, `temporal`, `ramp`, `pivot`); never compare the type string elsewhere.
 - Positional channels union by axis (`axisOf`). Non-positional channels get one scale per encoding: `bucketOf` = `axisOf(ch) || scaleKey(ch, field)`, and `scaleKey` is the one place that key is spelled. Two marks stating the same encoding share one scale.
 - Lookup is `scaleFor(scales, ch, field)` (`core/scales.js`), i.e. `scales[scaleKey(ch, field)] || scales[ch]`. Use it everywhere a channel's scale is read. The bare-channel alias is a deliberate, first-wins safety net (`tsc` can't see a missed key) — don't remove it or make it last-wins. `frameScales` (`plot/composite.js`) must publish under both keys.
 - Never use `scale.fields[0]` to disambiguate.
@@ -49,7 +50,7 @@ paths:
 - Value axis: `encodeChannel` (`plot/mark.js`). Category axis: `categoryOf`, then the band helpers in `core/scales.js` (`bandwidthOf`, `bandStartOf`, `baselineOf`, `isBand`, `isDiscrete`). Never call `scale(d[key])` or read `datum[key]` raw in a mark.
 - `xKey`/`yKey` come from `positionalKeys(channels)` only. `categoryOf` owns the "column named after the channel" fallback and warns when it's used.
 - Pass `index` and `data` to every `encodeChannel`/`resolveStyle`/`resolveSymbol` call — a `{ fn }` channel takes `(d, i, data)`.
-- A `width` / `height` field with no `scale` is pixels: `normalizeMarkOptions` gives it `scale: null`, so no reader special-cases it. A stated scale is scaled (no `range` warns); a `frame` form is the composite's.
+- A `width` / `height` / `cornerRadius` field with no `scale` is pixels: `normalizeMarkOptions` gives it `scale: null`, so no reader special-cases it. A stated scale is scaled (on `width` / `height`, no `range` warns); a `frame` form is the composite's.
 - `{ value }` is visual space (skips the scale); `{ datum }` is data space (goes through it). Constant shorthands (`fill: 'red'`) desugar to `{ value }` via `normalizeMarkOptions`. `SHORTHANDS` (what desugars) ≠ `STANDARD_STYLE_CHANNELS` (what `resolveStyle` sweeps): `size` is only in the first.
 - Three tiers: a channel is scaled (`encodeChannel`); a raw channel is per-row and unscaled (`rawChannel`, and must be listed in `Mark.rawChannels` or a needless global scale is built); an option is constant. One name has one tier on every mark (`curve` is a raw channel everywhere, with the constant as fallback). On a line-family mark a raw channel resolves per series against its first row.
 - A missing value (null/NaN) breaks a line or band and draws no handle (`core/curves.js`, `defined`). No option for it.
