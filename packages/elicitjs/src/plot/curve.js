@@ -31,6 +31,7 @@ import {
     themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { HIT_WIDTH, sampleQuadratic } from './hitpath.js';
+import { degToRad } from '../core/util.js';
 
 /**
  * A point rotated about a pivot by `deg` math degrees (CCW, y-up), the same
@@ -42,7 +43,7 @@ import { HIT_WIDTH, sampleQuadratic } from './hitpath.js';
  */
 function rotatePoint(p, pivot, deg) {
     if (!deg) return p;
-    const rad = (-deg * Math.PI) / 180;
+    const rad = degToRad(-deg);
     const cos = Math.cos(rad);
     const sin = Math.sin(rad);
     const dx = p[0] - pivot.cx;

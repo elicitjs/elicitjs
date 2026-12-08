@@ -20,6 +20,7 @@ import { warn } from '../core/dev.js';
 import { unitShape, placeShape } from './shapes.js';
 import { routeOf, alongRoute, pathOfLines } from './trackGeometry.js';
 import { HIT_WIDTH } from './hitpath.js';
+import { clamp } from '../core/util.js';
 
 const JOINS = ['round', 'straight', 'none'];
 
@@ -111,7 +112,7 @@ export function track(options = {}) {
                 const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
                 const grab = Math.max(HIT_WIDTH, +style.strokeWidth || 0);
                 const trackData = { lanes: route.lanes.map((l) => l.pts), total: route.total, slack: grab, join };
-                const reach = (Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : 0) * route.total;
+                const reach = (Number.isFinite(fraction) ? clamp(fraction, 0, 1) : 0) * route.total;
 
                 rows.push([
                     {

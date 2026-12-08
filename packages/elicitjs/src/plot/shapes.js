@@ -4,6 +4,7 @@
 // into a positioned, scaled, rotated path with a hit polygon. No DOM.
 import * as d3 from 'd3';
 import { sampleQuadratic, sampleCubic } from './hitpath.js';
+import { clamp, degToRad } from '../core/util.js';
 
 /** The named shapes a `symbol` range may use (d3's symbol set). */
 export const DEFAULT_SHAPES = ['circle', 'square', 'triangle', 'diamond', 'star', 'cross', 'wye'];
@@ -60,7 +61,7 @@ function arcToCubics(x1, y1, rx, ry, phiDeg, fa, fs, x2, y2) {
     if (x1 === x2 && y1 === y2) return [];
     rx = Math.abs(rx); ry = Math.abs(ry);
     if (rx === 0 || ry === 0) return [[x1, y1, x2, y2, x2, y2]];
-    const phi = (phiDeg * Math.PI) / 180;
+    const phi = degToRad(phiDeg);
     const cos = Math.cos(phi), sin = Math.sin(phi);
     const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
     const x1p = cos * dx + sin * dy, y1p = -sin * dx + cos * dy;
@@ -77,7 +78,7 @@ function arcToCubics(x1, y1, rx, ry, phiDeg, fa, fs, x2, y2) {
     const angle = (ux, uy, vx, vy) => {
         const dot = ux * vx + uy * vy;
         const len = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-        let a = Math.acos(Math.max(-1, Math.min(1, dot / len)));
+        let a = Math.acos(clamp(dot / len, -1, 1));
         if (ux * vy - uy * vx < 0) a = -a;
         return a;
     };
@@ -266,7 +267,7 @@ export function unitShape(spec) {
  * @returns {{ d: string, points: [number, number][] }}
  */
 export function placeShape(unit, cx, cy, r, angle = 0) {
-    const rad = (angle * Math.PI) / 180;
+    const rad = degToRad(angle);
     const cos = Math.cos(rad), sin = Math.sin(rad);
     /** @param {number} ux @param {number} uy @returns {[number, number]} */
     const place = (ux, uy) => [cx + r * (ux * cos + uy * sin), cy + r * (-ux * sin + uy * cos)];
