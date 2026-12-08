@@ -19,8 +19,8 @@ Line numbers are for commit `ef0817a`.
 
 **Status, end of 7 December.** Steps 1 and 2 of section 8 are done and merged into `main`
 (`10af66c` for the gates, `2010a69` for the bugs). T7, C3 and all of section 3.2 (B14 to B40) are
-done on branch `fix/drawing-bugs`, not merged yet. The full chain passes there: 1,845 unit tests,
-103 MCP tests, 850 browser checks, no warnings, in about 3 minutes.
+done on branch `fix/drawing-bugs`, not merged yet. The full chain passes there: 1,871 unit tests,
+103 MCP tests, 859 browser checks, no warnings, in about 3 minutes.
 
 **Tests, section 2** (branch `chore/fast-gates`, commits `2f1c0fb` and `1cc20fb`).
 
@@ -96,46 +96,41 @@ crossed agents' files, and ran the full chain on the result.
 | B25 | A `nearest` pick measures a rect with no band axis on both axes. |
 | B26 | Unnamed glyphs are numbered per chart by the engine: the first keeps `sticker/…`, the second is `sticker#2/…`. Covers `face`. |
 | B27 | A box-mode part's `{ fn }` gets `(d, i, data)`, `this` and `ctx`. |
-| B28 | **Warns only.** A field-bound `width` / `height` with the default scale warns `degraded-drawing`. The default range needs a decision (below). |
+| B28 | A field on `width` / `height` with no `scale` is read as pixels. A stated scale with no range warns `degraded-drawing`. |
 | B29 | A waffle value below the minimum fills no cells. |
 | B30 | `trend` follows the data-space line on bent scales (96 samples); grips sit on it. |
 | B31 | A clipping chart clips rules, regions and edit guides with their labels. Tips, crosshair readouts and the guides of an axis or a `clip: false` mark stay outside. |
 | B32 | `geoRect` edges follow parallels and its hit rect is the drawn box; a `geoLine` from rows is picked along the drawn line. West east of east by more than 180° warns. |
-| B33 | text, needle, arc, trend, dotStack, waffle, geoLine, geoRect and the basemap outline take their default colour from the theme. Not exact on the default theme (below). |
+| B33 | text, needle, arc, trend, dotStack, waffle, geoLine, geoRect and the basemap outline take their default colour from the theme. Near matches on the default theme (below). |
 | B34 | Inner size never goes below zero; a chart smaller than its margins warns. |
 | B35 | A view asks for at most 512 tiles, then steps out to the deepest zoom that fits and warns. |
 | B36 | An untitled axis reserves room for its longest tick label. |
 | B37 | Canvas: miter limit 4, `middle` baseline as SVG, `strokeLinejoin` painted by both; an SVG outline ellipse is hit inside. |
 | B38 | Canvas: destroy cancels the pending frame, a remount replaces the old canvas, a pixel-ratio change repaints, the image cache keeps 512. |
-| B39 | A throwing `ui` part is caught and named; overlays keep their place under a CSS scale. **Keyboard and touch reach of the grips is not built** (below). |
+| B39 | A throwing `ui` part is caught and named; overlays keep their place under a CSS scale; controls show on the selected row and hold under keyboard focus. |
 | B40 | An `expr` that reads a name its context lacks warns `unknown-name`. |
 
-Needs your decision:
+Decided on 7 December ("go for the best option"):
 
-1. **B33 changes the default look slightly.** The theme rule says a new default reproduces the old
-   look exactly. No existing token equals the old literals: text `#111` → `#1f2937`, needle `#1e293b` →
-   `#1f2937`, arc `#4f46e5` → `#2563eb` (indigo to blue, the visible one), trend `#333` → `#374151`,
-   dotStack `#bbb` → `#9ca3af` and `#555` → `#6b7280`, waffle empty cells `#eee` → `#e2e8f0`, geoLine and
-   geoRect `#1d4ed8` → `#2563eb`, basemap outline `#94a3b8` → `#9ca3af`. Keeping the exact colours needs
-   new theme tokens. Left hard-coded: the basemap fill, geoPolygon's geometry-form fill and stroke.
-2. **B28: what a field on `width` / `height` should mean by default.** Pixels (as `scale: null`), a
-   fixed range such as `[6, 36]`, or `[0, plot size]`. Today it warns and draws 1 px.
-3. **B39(c): `ui` grips are hover-only.** They cannot be reached by keyboard or touch. Options: show
-   them on the selected row as well (recommended), add a focus path (a new interaction), or document
-   the limit.
-4. **B36** widens a margin the author set smaller than the tick labels. This is what a titled axis
-   already did.
-5. **B32:** `west: 170, east: -170` warns; the antimeridian box is written `east: 190`. The edits rely
-   on west < east, so reading it the other way would flip a box after a drag.
-6. **B21:** a drawing inside the settled tolerance is left alone, so a very small drag in a large
-   graph may not re-relax its neighbours. At 300 nodes some overlaps remain (the removal is capped).
-7. **B22:** `{ fn }` on a stacked bar is not stacked (it returns pixels); it warns.
+1. **B33:** the near-match theme tokens stay; no new tokens. The default look shifts slightly (the
+   visible one is `arc`, `#4f46e5` → `#2563eb`); the changelog lists every colour. Left hard-coded:
+   the basemap fill, geoPolygon's geometry-form fill and stroke.
+2. **B28:** a field on `width` / `height` with no `scale` is read as pixels, as `scale: null` is
+   (`normalizeMarkOptions`). A stated scale with no range still warns.
+3. **B39(c):** `ui` controls show on the selected row as well as the hovered one, and stay while a
+   grip or button has keyboard focus. Enter or Space on a focused mark is a click (SVG renderer), so
+   the keyboard can select a row. Nine browser checks on `/ui` hold this. Still open: port icons of
+   `ui.network` are hover-only; the canvas renderer has no keyboard; touch is proven in jsdom only.
+4. **B36, B32, B21, B22** stay as built: an untitled axis widens a margin smaller than its labels;
+   `west: 170, east: -170` warns and the antimeridian box is `east: 190`; a force drawing inside the
+   settled tolerance is left alone; `{ fn }` on a stacked bar warns and is not stacked.
 
 Found on the way, not fixed: `trendBand`'s centre line and envelope are still straight on bent
 scales; `brushRect.classifyAt` reads a row's first rect, so a press on the second piece of a box cut
 at the antimeridian is classified against the first; `translatePaired` and `within` clamp a box with
-east past 180 to a `[-180, 180]` lon domain; the B28 warning also fires for an author's own d3 scale
-on `width` (the check belongs in `resolve.js`, which can see the instance); `editReaches`
+east past 180 to a `[-180, 180]` lon domain; a `cornerRadius` bound to a field was not checked for
+the B28 problem; the B28 warning may also fire for an author's own d3 scale instance on `width`
+(not re-checked); `spec.scales.width` no longer reaches a `width` field that states no scale; `editReaches`
 (`trendGeometry.js`) belongs beside `handleRule` in `mark.js`; the two overlap removers of S9 are
 still separate.
 

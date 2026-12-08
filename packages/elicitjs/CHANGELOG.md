@@ -20,6 +20,9 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - A `{ fn }` channel on a part placed in a composite's box is called as `fn(d, i, data)` with the row's index and the whole table, and the part keeps `this` and its context. It used to be called as `(d, 0, [d])`.
 - A handle on `area` (`y1` / `y2`) and a grip on `trend` (intercept, slope) is drawn only when an edit can grab it. Set `handles: true` to draw them all.
 - `geoRect` edges follow their parallels, so a box is a true rectangle under Mercator. `west` east of `east` by more than half the globe warns `invalid-value`; write a box across the antimeridian with `east` past 180.
+- `width` / `height` bound to a field with no `scale` reads the field as pixels, as `scale: null` does. It used to map onto `[0, 1]` px, so each box drew at most 1 px. A stated scale with no `range` still maps onto `[0, 1]` and now warns `degraded-drawing`.
+- `ui.handles`, `ui.actions` and `ui.network` show their controls on the selected row as well as the hovered one, and keep them while a grip or button has keyboard focus. They showed on hover only, so a finger or the keyboard could not reach them.
+- Enter or Space on a focused mark is a click on it (SVG renderer), so the keyboard runs click edits such as `select()` and `cycle()`. Only the arrow keys did anything before.
 - `layout.network.force` keeps a settled drawing exactly where it is, and `layout.dodge` packs any number of rows. Rows or nodes that cannot fit in the plot warn `degraded-drawing`.
 
 **Fixed**
@@ -46,7 +49,6 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `ruleY` / `ruleX` with a `{ fn }` position drew nothing. They draw the line at the value the function returns.
 - A `nearest` pick ignored y on a rect with no band axis and could take a square 300 px away. It measures the rect's box on both axes.
 - Two unnamed `node`, `sticker`, `face` or `composite` marks in one chart shared part ids, so picking and hover on one went to the other.
-- A rect `width` / `height` bound to a field with no `scale: null` and no range drew 1 px boxes silently. It warns `degraded-drawing` and names both ways out.
 - A waffle value below its domain minimum filled cells as if it were above the minimum. It fills none.
 - `trend` drew a straight pixel line on log, pow and other bent scales. It follows `y = intercept + slope·x` through the scales.
 - `geoRect`'s grab area was the bounding box of its corners, not the box it draws. A `geoLine` drawn from rows was grabbed along straight segments between its vertices, not the line it draws.
@@ -55,6 +57,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - Canvas: text halos spiked at sharp corners, text set to `dominant-baseline: middle` sat higher than in SVG, and a widget design's rounded line joins were drawn square. Canvas strokes match SVG, and rounded joins draw in both renderers. An outline ellipse in SVG is grabbed anywhere inside, as a circle is.
 - Canvas: a pointer move just before `chart.destroy()` threw, a renderer mounted again kept its old canvas and listeners, a move to a screen with another pixel density left the chart blurry, and loaded pictures were never released. Destroy is clean, a new mount replaces the old canvas, a pixel-ratio change repaints, and the 512 most recently drawn pictures are kept.
 - `ui.attach`: a part that threw while mounting, or a placement anchor or `ctx.onRender` callback that threw on a frame, stopped the parts after it and broke the render. It is caught, a `function-threw` warning names it, and the other parts still draw.
+- `ui.actions`: a press that slid a pixel on an icon button hid the icons, which ended a drag from the button before it began. A press on the group's own buttons keeps it.
 - `ui`: overlay controls sat at the wrong spot when the chart was inside a CSS-scaled element. They stay on their anchor.
 - An `expr` that read a name its context lacks (`{ "expr": "meen" }`) returned nothing silently. It warns `unknown-name` and lists the names the context has.
 
