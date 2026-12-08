@@ -7,7 +7,7 @@
 import { layered } from './layered.js';
 import { tidyTree } from './tree.js';
 import { stress } from './stress.js';
-import { removeOverlaps, middleOf } from './shared.js';
+import { removeOverlaps, middleOf, roomFor } from './shared.js';
 import { warn } from '../dev.js';
 
 export { tidy } from './tidy.js';
@@ -62,13 +62,18 @@ export function placeNetwork(layout, input) {
     if (layout.algorithm === 'force') {
         const fixed = new Set(ids.filter((i) => keep(i) || (all && held.has(i))).map((i) => /** @type {number} */ (local.get(i))));
         const start = ids.map((i) => (unplaced.has(i) ? null : { x: /** @type {Box} */ (boxes[i]).cx, y: /** @type {Box} */ (boxes[i]).cy }));
-        const { points, fresh } = stress(start, subEdges, { length: opt.length, fixed });
-        if (fresh) {
-            const mid = middleOf(sub, points);
-            if (mid) for (const p of points) { p.x += middle.x - mid.x; p.y += middle.y - mid.y; }
+        // The nodes it moves stay inside the plot, and clear of each other when they fit.
+        const walls = { width, height };
+        const apart = roomFor(sub, opt.gap, walls, (k) => !fixed.has(k));
+        if (!apart) {
+            warn(
+                'degraded-drawing', `layout:${layout.type}:room`,
+                `layout.${layout.type}(): the nodes it places do not fit in the ${Math.round(width)} x ${Math.round(height)} px plot ` +
+                'with `gap` between them, so some overlap.',
+                { hint: 'Make the chart bigger, or lower `gap`.' }
+            );
         }
-        // The nodes it moves stay inside the plot, and clear of each other.
-        removeOverlaps(sub, points, opt.gap, (k) => (fixed.has(k) ? 0 : 1), { width, height });
+        const { points } = stress(start, subEdges, { length: opt.length, fixed, boxes: sub, gap: opt.gap, walls, apart, middle });
         points.forEach((p, k) => { if (!fixed.has(k)) out.set(ids[k], p); });
         return out;
     }

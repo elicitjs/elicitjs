@@ -2,12 +2,30 @@
 // stress.js: stress majorization (SMACOF, as in Gansner, Koren and North). Each
 // pair of nodes is drawn as far apart as `length` times the number of links between
 // them, by weighted least squares. Deterministic, and fixed nodes stay where they are.
+//
+// The engine runs a layout again on every commit, so a drawing this returns must
+// count as settled when it comes back: the solver starts from the drawing it is
+// given and first asks whether that drawing is already settled, by the same test
+// that ended the run which made it. A settled drawing comes back unchanged.
 
-/** Most rounds of the solver. */
+import { removeOverlaps, middleOf } from './shared.js';
+
+/** Most rounds of the free solve (nodes may overlap). */
 const ROUNDS = 300;
-/** The solver stops once no node moves further than this in a round, in px.
- *  Below fit.js's EPSILON, so a settled drawing run again writes nothing. */
-const SETTLED = 0.005;
+/** Most rounds once nodes are kept clear of each other. */
+const APART_ROUNDS = 60;
+/** How many rounds a drawing is judged over. */
+const WINDOW = 5;
+/** A drawing has settled when its stress falls by less than this share per round... */
+const GAIN = 1e-4;
+/** ...and no node moves further than this in a round, in px: free, and kept apart. */
+const STILL = 0.5;
+const STILL_APART = 3;
+/** A drawing handed in is judged with this much more room, so one this function
+ *  returned passes again after its round trip through the data. */
+const SLACK = 2;
+/** Most passes of overlap removal in a round. */
+const APART_PASSES = 100;
 /** The golden angle, which spreads new nodes evenly around a start. */
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
@@ -81,15 +99,19 @@ function classicalMDS(D, length) {
 
 /**
  * Lay out a graph by stress. `start` gives each node's current centre, or null for
- * a node with none yet.
+ * a node with none yet. With `boxes`, nodes stay inside `walls` and, when `apart`,
+ * clear of each other by `gap`; a drawing that starts from nothing is centred on
+ * `middle`.
  * @param {(import('./shared.js').Point | null)[]} start
  * @param {[number, number][]} edges
- * @param {{ length?: number, fixed?: Set<number> }} [options]
+ * @param {{ length?: number, fixed?: Set<number>, boxes?: import('./shared.js').Box[], gap?: number,
+ *   walls?: { width: number, height: number } | null, apart?: boolean, middle?: import('./shared.js').Point | null }} [options]
  * @returns {{ points: import('./shared.js').Point[], fresh: boolean }} the centres;
  *   `fresh` when the drawing started from nothing (so it may go anywhere)
  */
 export function stress(start, edges, options = {}) {
-    const { length = 100, fixed = new Set() } = options;
+    const { length = 100, fixed = new Set(), boxes = null, gap = 0, walls = null, middle = null } = options;
+    const apart = !!(boxes && options.apart);
     const N = start.length;
     if (!N) return { points: [], fresh: false };
     const D = hops(N, edges);
@@ -112,6 +134,9 @@ export function stress(start, edges, options = {}) {
             if (corr < 0) for (const m of M) m[axis] = -m[axis];
         }
         M.forEach((m, i) => { if (!fixed.has(i)) P[i] = { x: mx + m.x, y: my + m.y }; });
+        // It may go anywhere, so it goes to the middle.
+        const mid = boxes && middle ? middleOf(boxes, P) : null;
+        if (mid && middle) for (const p of P) if (p) { p.x += middle.x - mid.x; p.y += middle.y - mid.y; }
     } else {
         // A node with no position starts beside the placed nodes it links to.
         let k = 0;
@@ -127,37 +152,109 @@ export function stress(start, edges, options = {}) {
     }
     const pts = /** @type {import('./shared.js').Point[]} */ (P);
     // Two nodes on one spot have no direction to part in: nudge them apart.
+    let nudged = false;
     for (let i = 0; i < N; i++) {
         for (let j = i + 1; j < N; j++) {
             if (fixed.has(j)) continue;
             if (Math.abs(pts[i].x - pts[j].x) < 0.5 && Math.abs(pts[i].y - pts[j].y) < 0.5) {
                 pts[j] = { x: pts[j].x + Math.cos(j * GOLDEN) * 2, y: pts[j].y + Math.sin(j * GOLDEN) * 2 };
+                nudged = true;
             }
         }
     }
 
-    for (let round = 0; round < ROUNDS; round++) {
-        let most = 0;
+    // The pair weights and wanted distances, flat.
+    const W = new Float64Array(N * N), L = new Float64Array(N * N);
+    for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+            if (i === j) continue;
+            W[i * N + j] = 1 / (D[i][j] * D[i][j]);
+            L[i * N + j] = D[i][j] * length;
+        }
+    }
+    const still = (/** @type {number} */ i) => (fixed.has(i) ? 0 : 1);
+    /**
+     * @typedef {{ x: Float64Array, y: Float64Array, stress: number }} State
+     * One round from `at`: each free node moves to where its pairs want it, inside
+     * the walls, and, `apart`, the overlaps are pushed out. Notes the stress of `at`.
+     * @param {State} at @param {boolean} clear
+     * @returns {State}
+     */
+    const step = (at, clear) => {
+        const X = Float64Array.from(at.x), Y = Float64Array.from(at.y);
+        let total = 0;
         for (let i = 0; i < N; i++) {
-            if (fixed.has(i)) continue;
+            const fixedNode = fixed.has(i);
             let nx = 0, ny = 0, ws = 0;
+            const xi = X[i], yi = Y[i], row = i * N;
             for (let j = 0; j < N; j++) {
                 if (j === i) continue;
-                const dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
-                const dist = Math.hypot(dx, dy) || 1e-3;
-                const want = D[i][j] * length;
-                const w = 1 / (D[i][j] * D[i][j]);
-                nx += w * (pts[j].x + (want * dx) / dist);
-                ny += w * (pts[j].y + (want * dy) / dist);
+                const dx = xi - X[j], dy = yi - Y[j];
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1e-3;
+                const w = W[row + j], want = L[row + j];
+                total += w * (dist - want) * (dist - want);
+                if (fixedNode) continue;
+                nx += w * (X[j] + (want * dx) / dist);
+                ny += w * (Y[j] + (want * dy) / dist);
                 ws += w;
             }
             // A node alone has nothing to sit against: it stays where it is.
-            if (!ws) continue;
-            const next = { x: nx / ws, y: ny / ws };
-            most = Math.max(most, Math.abs(next.x - pts[i].x), Math.abs(next.y - pts[i].y));
-            pts[i] = next;
+            if (fixedNode || !ws) continue;
+            X[i] = nx / ws;
+            Y[i] = ny / ws;
+            if (walls && boxes) {
+                const b = boxes[i];
+                X[i] = Math.min(Math.max(X[i], b.hw), Math.max(b.hw, walls.width - b.hw));
+                Y[i] = Math.min(Math.max(Y[i], b.hh), Math.max(b.hh, walls.height - b.hh));
+            }
         }
-        if (most < SETTLED) break;
+        at.stress = total;
+        const next = { x: X, y: Y, stress: NaN };
+        if (clear) pushApart(next, APART_PASSES);
+        return next;
+    };
+    /** Push the overlaps out of a state. @param {State} at @param {number} [passes] */
+    const pushApart = (at, passes) => {
+        if (!boxes) return;
+        const p = Array.from(at.x, (x, i) => ({ x, y: at.y[i] }));
+        removeOverlaps(boxes, p, gap, still, walls, passes);
+        p.forEach((q, i) => { at.x[i] = q.x; at.y[i] = q.y; });
+    };
+    /**
+     * Run rounds from `from` until a state has settled: over the next `WINDOW`
+     * rounds its stress falls by less than `GAIN` a round and the first round moves
+     * no node further than the still distance (`slack` times that for `from`
+     * itself). Returns that state, or the last one when the rounds run out.
+     * @param {State} from @param {boolean} clear @param {number} cap @param {number} slack
+     */
+    const settle = (from, clear, cap, slack) => {
+        const room = clear ? STILL_APART : STILL;
+        /** @type {State[]} */
+        const run = [from];
+        let n = 0;
+        for (let k = 0; ; k++) {
+            while (run.length < WINDOW + 2 && n < cap) { run.push(step(run[run.length - 1], clear)); n++; }
+            if (run.length < WINDOW + 2) return { at: run[run.length - 1], settled: false, k };
+            const a = run[0], b = run[WINDOW], h = k === 0 ? slack : 1;
+            let moved = 0;
+            for (let i = 0; i < N; i++) moved = Math.max(moved, Math.abs(run[1].x[i] - a.x[i]), Math.abs(run[1].y[i] - a.y[i]));
+            if (a.stress - b.stress <= WINDOW * GAIN * h * b.stress && moved < room * h) return { at: a, settled: true, k };
+            run.shift();
+        }
+    };
+    const begin = { x: Float64Array.from(pts, (p) => p.x), y: Float64Array.from(pts, (p) => p.y), stress: NaN };
+    /** @param {State} at */
+    const done = (at) => ({ points: Array.from(at.x, (x, i) => ({ x, y: at.y[i] })), fresh });
+
+    // A drawing that is already settled comes back as it was.
+    if (known === N && !fresh && !nudged) {
+        const quick = settle({ ...begin }, apart, WINDOW + 1, SLACK);
+        if (quick.settled && quick.k === 0) return { points: start.map((p) => ({ x: /** @type {any} */ (p).x, y: /** @type {any} */ (p).y })), fresh };
     }
-    return { points: pts, fresh };
+    // Free first, which is cheap; then with the nodes kept apart.
+    const free = settle({ ...begin }, false, ROUNDS, 1).at;
+    if (!apart) return done(free);
+    const kept = { x: Float64Array.from(free.x), y: Float64Array.from(free.y), stress: NaN };
+    pushApart(kept);
+    return done(settle(kept, true, APART_ROUNDS, 1).at);
 }
