@@ -59,7 +59,8 @@
     "gen:warnings": "node scripts/gen-warnings.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "bench": "node scripts/bench.mjs"
   },
   "keywords": [
     "visualization",
