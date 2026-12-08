@@ -18,10 +18,9 @@
 //   node scripts/gen-spec-schema.mjs --check   fail when it is stale
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { ROOT, readDeclarations } from './declarations.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'spec.schema.json');
 
 /** Build the schema. */
@@ -39,17 +38,7 @@ export async function specSchema() {
         .map(([ns, m]) => [ns, new Map([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))]));
 
     // ── The TypeScript side: option types ────────────────────────────────────
-    const indexDts = path.join(ROOT, 'src/index.d.ts');
-    const program = ts.createProgram([indexDts], {
-        strict: true, noEmit: true, skipLibCheck: true,
-        target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-        lib: ['lib.esnext.d.ts', 'lib.dom.d.ts'],
-    });
-    const checker = program.getTypeChecker();
-    const sf = program.getSourceFile(indexDts);
-    const moduleSymbol = checker.getSymbolAtLocation(sf);
-    const exported = new Map(checker.getExportsOfModule(moduleSymbol).map((s) => [s.name, s]));
+    const { checker, exported } = readDeclarations();
     const typeOf = (sym) => checker.getTypeOfSymbol(sym);
 
     /** A factory parameter's type: `edit.line.draw`'s `options` -> DrawOptions. */

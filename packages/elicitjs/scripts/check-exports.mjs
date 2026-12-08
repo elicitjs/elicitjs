@@ -17,10 +17,7 @@
 // Run: npm run check:exports
 import ts from 'typescript';
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dtsPath = path.join(root, 'src/index.d.ts');
+import { ROOT as root, readDeclarations } from './declarations.mjs';
 
 // Namespaces whose MEMBERS are checked one by one, not just the namespace itself.
 // A namespace object is the grammar's vocabulary, so a missing member is a missing
@@ -42,34 +39,15 @@ const fail = (msg) => { failures.push(msg); };
 const failures = [];
 
 // ── What the declarations say ───────────────────────────────────────────────
-// `allowJs` matters: the authoring kit is declared as
-// `typeof import('./authoring/index.js')`, so its members come from the JSDoc on
-// the JS itself — one declaration that cannot drift from the barrel. Without
-// allowJs that type resolves to nothing and every member reads as missing.
-const program = ts.createProgram([dtsPath], {
-    noEmit: true,
-    strict: true,
-    allowJs: true,
-    checkJs: false,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    target: ts.ScriptTarget.ESNext,
-});
-const checker = program.getTypeChecker();
-const source = program.getSourceFile(dtsPath);
-if (!source) {
-    console.error(`check-exports: cannot read ${dtsPath}`);
+let declarations;
+try { declarations = readDeclarations({ allowJs: true }); } catch (err) {
+    console.error(`check-exports: ${err.message}`);
     process.exit(1);
 }
-const moduleSymbol = checker.getSymbolAtLocation(source);
-if (!moduleSymbol) {
-    console.error('check-exports: src/index.d.ts declares no module exports.');
-    process.exit(1);
-}
+const { checker, source, exported } = declarations;
 
 /** @type {Set<string>} */
-const declaredTop = new Set(
-    checker.getExportsOfModule(moduleSymbol).map((s) => s.getName()),
-);
+const declaredTop = new Set(exported.keys());
 
 /**
  * The member names of a declared namespace object, read off its TYPE so that
@@ -78,7 +56,7 @@ const declaredTop = new Set(
  * @returns {Set<string> | null} null when the namespace is declared but opaque
  */
 function declaredMembers(name) {
-    const symbol = checker.getExportsOfModule(moduleSymbol).find((s) => s.getName() === name);
+    const symbol = exported.get(name);
     if (!symbol) return new Set();
     const decl = symbol.valueDeclaration || symbol.declarations?.[0];
     if (!decl) return new Set();
@@ -103,7 +81,7 @@ for (const name of Object.keys(runtime)) {
 }
 for (const name of declaredTop) {
     // Type-only exports (interfaces, type aliases) have no runtime counterpart.
-    const symbol = checker.getExportsOfModule(moduleSymbol).find((s) => s.getName() === name);
+    const symbol = exported.get(name);
     const isValue = !!(symbol && symbol.flags & (ts.SymbolFlags.Variable | ts.SymbolFlags.Function | ts.SymbolFlags.Class));
     if (!isValue) continue;
     if (!(name in runtime)) {
@@ -210,7 +188,7 @@ function* members(nsSymbol, prefix = '') {
 
 let signaturesChecked = 0;
 for (const ns of Object.keys(VOCAB)) {
-    const nsSymbol = checker.getExportsOfModule(moduleSymbol).find((s) => s.getName() === ns);
+    const nsSymbol = exported.get(ns);
     if (!nsSymbol) continue;
     const { universal, of } = VOCAB[ns];
     for (const [member, symbol] of members(nsSymbol)) {
@@ -323,7 +301,7 @@ function checkOptionGrammar(label, optionsType, owners) {
 
 let grammarChecked = 0;
 for (const ns of ['plot', 'elements', 'guides', 'looks', 'layout', 'constraints', 'edit', 'widgets', 'format']) {
-    const nsSymbol = checker.getExportsOfModule(moduleSymbol).find((sym) => sym.getName() === ns);
+    const nsSymbol = exported.get(ns);
     if (!nsSymbol) continue;
     for (const [member, symbol] of members(nsSymbol)) {
         const sig = typeOf(symbol).getCallSignatures()[0];
@@ -356,7 +334,7 @@ for (const key of Object.keys(vocab.SPEC_POSITIONAL)) {
     if (typeof live !== 'function') fail(`SPEC_POSITIONAL names \`${key}\`, which is not an exported factory.`);
 }
 // The spec's own keys (`lock`, `context`, `onChange`).
-const specSymbol = checker.getExportsOfModule(moduleSymbol).find((sym) => sym.getName() === 'ElicitSpec');
+const specSymbol = exported.get('ElicitSpec');
 if (specSymbol) checkOptionGrammar('ElicitSpec', checker.getDeclaredTypeOfSymbol(specSymbol), ['spec']);
 
 if (failures.length) {
