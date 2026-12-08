@@ -5,7 +5,7 @@
 // picture sits in a square of side `2 * size`. Drawn as a rect whose fill is the
 // picture, so it picks, outlines and eases like any rect.
 
-import { encodeChannel, encodeAngle, resolveStyle, resolveImage, normalizeMarkOptions, markDefaults, positionalKeys, markCommon, missingValue } from './mark.js';
+import { resolveStyle, resolveImage, normalizeMarkOptions, markDefaults, positionalKeys, markCommon, placeRow } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 
@@ -36,22 +36,13 @@ export function image(options = {}) {
         ...positionalKeys(channels),
 
         /**
-         * The square the picture sits in.
+         * The square the picture sits in. None for a row with no position.
          * @param {any} d @param {number} i @param {any[]} rows
          * @param {import('../types').ScaleMap} scales @param {number} width @param {number} height
-         * @returns {import('../types').NodeBox}
+         * @returns {import('../types').NodeBox | null}
          */
-        nodeBox: (d, i, rows, scales, width, height) => {
-            const r = Math.max(0, +encodeChannel(scales, channels, 'size', d, sizeDefault(scales), i, rows) || 0);
-            return {
-                cx: encodeChannel(scales, channels, 'x', d, width / 2, i, rows),
-                cy: encodeChannel(scales, channels, 'y', d, height / 2, i, rows),
-                hw: r,
-                hh: r,
-                round: false,
-                angle: encodeAngle(scales, channels, 'angle', d, 0, i, rows) || 0,
-            };
-        },
+        nodeBox: (d, i, rows, scales, width, height) => placeRow(
+            { cx: 0, cy: 0, hw: 0, hh: 0, round: false, angle: 0 }, scales, channels, d, i, rows, width, height, sizeDefault(scales)),
 
         /**
          * @param {any[]} currentData
@@ -63,16 +54,15 @@ export function image(options = {}) {
         build: (currentData, scales, width, height) => {
             // No fill of its own: the picture is the fill.
             const defaults = markDefaults(scales, 'image', { fill: 'none' });
+            const size0 = sizeDefault(scales);
+            const at = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
             return currentData.flatMap((d, i) => {
-                if (missingValue(channels, 'x', d) || missingValue(channels, 'y', d)) return [];
+                if (!placeRow(at, scales, channels, d, i, currentData, width, height, size0)) return [];
+                const { cx, cy, hw: size, angle } = at;
                 const picture = resolveImage(channels, 'src', d, i, currentData);
                 // A row with no URL has nothing to draw.
                 if (!picture.fillImage) return [];
                 const style = resolveStyle(scales, channels, d, defaults, i, currentData);
-                const cx = encodeChannel(scales, channels, 'x', d, width / 2, i, currentData);
-                const cy = encodeChannel(scales, channels, 'y', d, height / 2, i, currentData);
-                const size = Math.max(0, +encodeChannel(scales, channels, 'size', d, sizeDefault(scales), i, currentData) || 0);
-                const angle = encodeAngle(scales, channels, 'angle', d, 0, i, currentData);
                 return {
                     type: 'rect',
                     x: cx - size,

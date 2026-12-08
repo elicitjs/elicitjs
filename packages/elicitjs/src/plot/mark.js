@@ -269,6 +269,30 @@ export function missingValue(channels, name, datum) {
 }
 
 /**
+ * Where a mark drawn at (x, y) puts a row: the one reading of `x`, `y`, `size` and
+ * `angle` that its build() and nodeBox() share. Writes `cx`, `cy`, `angle` and,
+ * when `size` is a number, `hw = hh = size` (the radius, never negative) into
+ * `out`, and returns it. A row with no x or y value has no place: null.
+ * @template {Record<string, any>} T
+ * @param {T} out the node box, or a scratch object build() reads at once
+ * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} channels
+ * @param {any} d @param {number} i @param {any[]} rows
+ * @param {number} width @param {number} height
+ * @param {number | null} size the default radius, or null when the mark sizes its own box
+ * @returns {T | null}
+ */
+export function placeRow(out, scales, channels, d, i, rows, width, height, size) {
+    if (missingValue(channels, 'x', d) || missingValue(channels, 'y', d)) return null;
+    const o = /** @type {any} */ (out);
+    o.cx = encodeChannel(scales, channels, 'x', d, width / 2, i, rows);
+    o.cy = encodeChannel(scales, channels, 'y', d, height / 2, i, rows);
+    if (size !== null) o.hw = o.hh = Math.max(0, +encodeChannel(scales, channels, 'size', d, size, i, rows) || 0);
+    o.angle = encodeAngle(scales, channels, 'angle', d, 0, i, rows) || 0;
+    return out;
+}
+
+/**
  * Does a mark's options carry any edit, on a channel or in `edits`? Marks use it
  * to draw no handles when nothing can grab them.
  * @param {any} opts normalized mark options
