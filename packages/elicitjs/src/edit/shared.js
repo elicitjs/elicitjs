@@ -6,7 +6,7 @@ import { visualForChannel, pointerForChannel, axisOf, screenAxisOf } from '../co
 import { rangeExtent, isDiscrete } from '../core/scales.js';
 import { schemaDefaults, keyFieldOf } from '../core/schema.js';
 import { warn } from '../core/dev.js';
-import { numOf, seriesKeyOf } from '../core/util.js';
+import { numOf, seriesKeyOf, clamp } from '../core/util.js';
 
 export { numOf, seriesKeyOf };
 import { trackFraction, lengthAtWalk } from '../plot/trackGeometry.js';
@@ -442,7 +442,7 @@ export function nudgeTarget(scale, at, dir, coarse = false) {
 
     const [lo, hi] = rangeExtent(scale);
     const step = (hi - lo) * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
-    return Math.max(lo, Math.min(hi, at + dir * step));
+    return clamp(at + dir * step, lo, hi);
 }
 
 /**
@@ -697,7 +697,7 @@ export function walkedAlongTrack(ch, anchor) {
     const from = anchor.startValue != null ? ch.scale.encode(anchor.startValue) : 0;
     const walked = lengthAtWalk(anchor.walk, anchor.at) - lengthAtWalk(anchor.walk, anchor.grabAt);
     const f = (typeof from === 'number' && Number.isFinite(from) ? from : 0) + walked / anchor.walk.total;
-    return ch.scale.invertValue(Math.max(0, Math.min(1, f)));
+    return ch.scale.invertValue(clamp(f, 0, 1));
 }
 
 /**

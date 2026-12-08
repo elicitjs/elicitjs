@@ -6,6 +6,7 @@
 
 import { markCenter, grabsNode } from './shared.js';
 import { textBox } from '../core/measure.js';
+import { clamp, degToRad } from '../core/util.js';
 
 /**
  * Distance from pointer to a mark, per mark type:
@@ -91,7 +92,7 @@ function sectorDistance(s, px, py) {
     if (from <= Math.abs(sweep)) return Math.max(0, inner - d, d - r1);
     // Outside the angle: the nearer of the two straight sides.
     const side = (/** @type {number} */ a) => {
-        const rad = a * Math.PI / 180;
+        const rad = degToRad(a);
         const cos = Math.cos(rad), sin = Math.sin(rad);
         return segDist(px, py, cx + inner * cos, cy - inner * sin, cx + r1 * cos, cy - r1 * sin);
     };
@@ -109,7 +110,7 @@ function unrotate(mark, px, py) {
     const c = markCenter(mark);
     if (!c) return { x: px, y: py };
     // The renderer draws with rotate(-angle); undoing it rotates by +angle.
-    const rad = (-mark.angle * Math.PI) / 180;
+    const rad = degToRad(-mark.angle);
     const dx = px - c.cx;
     const dy = py - c.cy;
     const cos = Math.cos(rad);
@@ -142,7 +143,7 @@ function segDist(px, py, ax, ay, bx, by) {
     const dx = bx - ax;
     const dy = by - ay;
     const len2 = dx * dx + dy * dy;
-    const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+    const t = len2 ? clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0, 1) : 0;
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 

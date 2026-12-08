@@ -7,6 +7,7 @@
 //   elements.legend({ channel: 'fill', edit: edit.legend.value() })
 
 import { makeEdit, acceptPick, lerpOnScale } from './shared.js';
+import { clamp } from '../core/util.js';
 
 const ELEMENT = 'a legend edit acts on the swatch or handle you press';
 
@@ -76,7 +77,7 @@ export function value(options = {}) {
             const span = node.rampEnd - node.rampStart;
             if (!span) return undefined;
             const pos = node.along === 'y' ? ctx.pointer.y : ctx.pointer.x;
-            const t = Math.max(0, Math.min(1, (pos - node.rampStart) / span));
+            const t = clamp((pos - node.rampStart) / span, 0, 1);
             const v = lerpOnScale(ctx.channels[0].scale, node.loValue, node.hiValue, t);
             return writeCategory(ctx, field, v);
         }
