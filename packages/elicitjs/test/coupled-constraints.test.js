@@ -4,8 +4,8 @@
 // and widgets.interval is built on them.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, constraints, widgets, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function glyph(extraConstraints = []) {
@@ -21,7 +21,7 @@ function glyph(extraConstraints = []) {
             plot.tickY({ channels: { x: { field: 'k' }, y: { field: 'hi', edit: edit.move({ name: 'hi' }) } } }),
         ],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 
@@ -78,7 +78,7 @@ describe('symmetric', () => {
 describe('widgets.interval', () => {
     it('moves both caps with the mean, and mirrors with symmetric: true', async () => {
         const el = Elicit(widgets.interval({ mean: 50, lo: 30, hi: 70 }));
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // Find the mean's edit through the composite: the point part carries it.
         const circle = el.dom().querySelector('circle.mark');
@@ -92,7 +92,7 @@ describe('widgets.interval', () => {
         expect(r.mean).toBeGreaterThan(50);
         expect(r.hi - r.lo).toBeCloseTo(40, 6);
         const sym = Elicit(widgets.interval({ mean: 50, lo: 30, hi: 70, symmetric: true }));
-        document.body.appendChild(sym.dom());
+        attach(sym);
         await tick();
         const spec = widgets.interval({ symmetric: true });
         expect(spec.constraints.some((c) => c.type === 'symmetric')).toBe(true);

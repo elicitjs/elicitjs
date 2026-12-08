@@ -6,8 +6,8 @@ import { createCompute } from '../src/core/engine/compute.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { sameRows, UNVERIFIED } from '../src/edit/shared.js';
 import { driverFor } from '../src/edit/drivers/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const nodeOf = (el, sel, i = 0) => ({ ...el.dom().querySelectorAll(sel)[i].__data__ });
@@ -39,7 +39,7 @@ function scatter(edits, extra = {}, channels = {}, data) {
         onChange: (d) => changes.push(JSON.parse(JSON.stringify(d))),
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return { el, changes };
 }
 
@@ -175,7 +175,7 @@ describe('a click edit does not take a press from the plane', () => {
                 edits: [edit.select()],
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'dragstart', x: 200, y: 200 });
         el.emit({ type: 'drag', x: 200, y: 300 });
@@ -214,7 +214,7 @@ describe('a commit that changes nothing', () => {
             marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v', edit: edit.move() } } })],
             onChange: (d) => changes.push(d),
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const node = nodeOf(el, 'rect.mark', 0);
         el.emit({ type: 'dragstart', node, x: 50, y: 0 });
@@ -233,7 +233,7 @@ describe('a commit that changes nothing', () => {
             marks: [plot.point({ channels: { x: { field: 'k', edit: edit.move() }, y: { field: 'v' } } })],
             onChange: (d) => changes.push(d),
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const node = nodeOf(el, 'circle.mark', 0);
         el.emit({ type: 'dragstart', node, x: 50, y: 100 });
@@ -264,7 +264,7 @@ describe('a commit that changes nothing', () => {
             marks: [plot.point({ channels: { x: { field: 'd', edit: edit.move() }, y: { value: 50 } } })],
             onChange: (d) => changes.push(d),
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const node = nodeOf(el, 'circle.mark', 0);
         el.emit({ type: 'dragstart', node, x: 400, y: 50 });
@@ -312,7 +312,7 @@ describe('a sweep over a band that runs along y', () => {
                 x2: { field: 'hi', edit: edit.line.sweep() },
             } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // t = 3 is y = 100; hi = 80 is x = 320. Pull that edge in to 60.
         el.emit({ type: 'dragstart', x: 310, y: 100 });
@@ -340,7 +340,7 @@ describe('a probe click that settles two marks', () => {
                 plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 's', edit: edit.resize({ pick: 'probe', stage: 1 }) } } }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         el.on('stage', (s) => stages.push(s));
         await tick();
         el.emit({ type: 'hover', x: 120, y: 120 });
@@ -407,7 +407,7 @@ describe('cycle() on a channel with no list of values', () => {
             data: [{ x: 50, y: 50, g: 'p' }],
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, fill: { field: 'g', edit: edit.cycle() } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const out = warnings(() => {
             el.emit({ type: 'click', node: nodeOf(el, 'circle.mark', 0), x: 200, y: 200 });
@@ -425,7 +425,7 @@ describe('toggle on a temporal slot', () => {
             data: [],
             marks: [plot.point({ channels: { x: { field: 'd' }, y: { value: 50 } }, edits: [edit.toggle({ channels: ['x'] })] })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'click', x: 200, y: 50 });
         expect(el.getData().length).toBe(1);
@@ -443,7 +443,7 @@ describe('edit.view.zoom', () => {
             view: { edits: [edit.view.zoom({ channels: ['x'], minSpan: 20 })] },
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // Zoom in hard about the left edge.
         for (let i = 0; i < 12; i++) el.emit({ type: 'wheel', x: 0, y: 100, deltaY: -100 });
@@ -466,7 +466,7 @@ describe('edit.trend.slope', () => {
             data: [{ a: 2, b: 0 }],
             marks: [plot.trend({ id: 'line', anchor: 5, channels })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
 
@@ -621,7 +621,7 @@ describe('one arrow key is one step of the edit', () => {
             data: [{ k: 'a', v: 50 }],
             marks: [plot.point({ channels: { x: { field: 'k', edit: edit.move() }, y: { field: 'v' } } })],
         });
-        document.body.appendChild(band.dom());
+        attach(band);
         await tick();
         key(band, 1, 0);
         expect(band.getData()[0].k).toBe('b');
@@ -751,7 +751,7 @@ describe('a selected row is named by one shape', () => {
                 plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     it('a primary row is a bare index, another table\'s is { table, index }', async () => {
@@ -807,7 +807,7 @@ describe('rotate writes the row it targeted', () => {
             data: [{ a: 0, x: 2 }, { a: 0, x: 8 }],
             marks: [plot.point({ channels: { x: { field: 'x' }, angle: { field: 'a', scale: { range: [-90, 90] } } }, edits: [edit.rotate({ channels: ['angle'], pick, name: 'turn' })] })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     it('a row-targeted gesture turns one row', async () => {

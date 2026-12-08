@@ -31,7 +31,7 @@ audit had missed (every attribute of every node written again each frame). A dra
 55 to 59% less script time on four of the five charts and 97% less on the map; the numbers are in
 section 4. The full chain passes on that tree: 1,885 unit tests, 859 browser checks, no warnings.
 
-What is left, in the order of section 8: T5, T6, U3, U4, U5 (step 4); S1 to S16 and the dead code
+What is left, in the order of section 8: T5 and T6 (step 4); S1 to S16 and the dead code
 (step 6); D1 to D11 (step 7); U2 and T8 (step 8). Section 3.3 (silent degradation) is untouched.
 The performance items not taken are listed after the table in section 4.
 
@@ -43,14 +43,20 @@ The performance items not taken are listed after the table in section 4.
 | T2 | `onDemandEntries` in `next.config.mjs`. Turbopack for the gates not tried further. | |
 | T3 | Cards carry `data-ready`, the shell `data-hydrated`; gesture helpers wait two frames. 315 of 346 pauses gone. Motion left on: outside the motion sections it costs about 1 s, so emulating reduced motion would only lose coverage. Routes are also visited on four pages at once (`--workers`). | `check:warnings` 75 s → 14 s; `verify:browser` 251 s → 100 s; **full chain 3 min**, 850 checks green |
 | C1, C2, U1 | `check:changed` on `main` compares with what is pushed, counts deleted files, and runs every unit test for a library change. | |
-| U10 | The stale comment in `verify-browser.mjs` (the one in `vitest.config.js` is still there). | |
+| U10 | The stale comments in `verify-browser.mjs` and `vitest.config.js`. | |
+| U3 | `test/helpers.js` (`mount`, `attach`, `tick`, `captureWarnings`) and `test/setup.js`, which empties the page and destroys mounted charts after every test. 103 test files moved onto them; 260 lines fewer. Branch `chore/test-helpers`. | |
+| U4 | `isolate: false`: the files of a worker share one jsdom page and one copy of the library. Two things leaked between files: the list of warnings already given (the setup file empties it before each file) and the drivers `drivers.test.js` registers (it takes them out again). Run in one worker in 15 shuffled file orders, all green. | unit suite 22 s → 7 s |
 | T7 | CI has a `browser` job: `npm run check:changed -- --browser` runs both gates on every route, on the production build. No shards and no retry yet: one job takes about 2.5 minutes locally, and the build has not shown the hydration flake. Add a retry only if CI proves flaky. | commit `1cfd2cb`; not yet seen running on GitHub |
 | C3 | `check:changed` runs the full chain and the MCP tests when the root `package.json` or the lockfile changed, and the library chain for the library's config files and `spec.schema.json`. | |
 
 Also done with T7: the MCP test "the docs index matches the docs" compares a hash of the pages and
 examples, not file times, and now runs in CI too. A docs change without `npm run build:mcp` fails it.
 
-Open from section 2: T4 (now worth about 6 s, so not worth doing alone), T5, T6, T8, U2 to U9, C4 to
+U5 was measured and left: with the library loaded once per worker, "is current" takes 0.6 s, and
+its file (1.5 s) is no longer the longest; the `ui-*` files are, at about 2 s each, from the real
+waits in U6. A hash of the generator's inputs would be a weaker test for no gain in wall time.
+
+Open from section 2: T4 (now worth about 6 s, so not worth doing alone), T5, T6, T8, U2, U6 to U9, C4 to
 C6, and the docs-shell hydration error, which still shows on `next dev` runs only.
 
 **Bugs, section 3.1** (branch `fix/data-bugs`). Each has
@@ -555,7 +561,7 @@ The day counts are my estimates.
 3. **Done.** **A benchmark, then the per-frame costs: P0,
    then P1, P12, P7 and two costs the benchmark found.** P2, P3, P5 and P8 were measured and left
    (section 4.1). Splitting `render.js` into its passes moves to step 6.
-4. **T7 done.** **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,
+4. **T7, U3 and U4 done; U5 measured and left.** **Tests, structure (3 to 4 days): T5, T6, T7, U3, U4, U5.** Parallel browser specs by area,
    a CI job, an 8 s unit suite. Target: everything in about a minute.
 5. **Done.** **Drawing bugs (about a week, can be spread out): B14 to B40,** by area. The matching
    simplifications (S12, S9, S7) were not taken with them and stay in step 6.

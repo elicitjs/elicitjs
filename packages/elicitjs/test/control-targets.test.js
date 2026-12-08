@@ -1,28 +1,10 @@
 // @vitest-environment jsdom
 // `chart.control(name, i)` aims at the node the edit acts on (a stack's edge
 // handle, an area's y2 handle), and warns instead of doing nothing in silence.
-import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { describe, it, expect } from 'vitest';
+import { plot, edit } from '../src/index.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); });
-
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
-
-function captureWarnings(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; }
-    return seen;
-}
 
 const stackSpec = (edits) => ({
     width: 300, height: 100,

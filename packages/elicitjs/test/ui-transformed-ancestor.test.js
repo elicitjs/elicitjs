@@ -2,18 +2,15 @@
 // `ctx.place` inside a CSS-transformed ancestor. jsdom does no layout, so the boxes are
 // stubbed the way a browser reports them under `transform: scale(k)`: client rects are
 // k times the layout size, `offsetWidth` is the layout size.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, ui } from '../src/index.js';
-import { flowSpec, tick } from './ui-fixtures.js';
-
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); }); });
+import { flowSpec } from './ui-fixtures.js';
+import { tick, attach } from './helpers.js';
 
 // A chart whose container and svg are laid out 400 x 300 at (left, top) on the page, then scaled.
 async function mountScaled({ left = 100, top = 50, kx = 1, ky = kx } = {}) {
     const el = Elicit(flowSpec());
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     const host = el.dom();
     const rect = { left, top, width: 400 * kx, height: 300 * ky, right: left + 400 * kx, bottom: top + 300 * ky, x: left, y: top };

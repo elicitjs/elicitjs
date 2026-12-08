@@ -4,10 +4,10 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, compile, onWarning, setWarnings } from '../src/index.js';
 import { compileExpr } from '../src/json/expr.js';
+import { attach } from './helpers.js';
 
-const mounted = [];
 const offs = [];
-afterEach(() => { offs.splice(0).forEach((off) => off()); mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { offs.splice(0).forEach((off) => off()); setWarnings(true); });
 
 const listen = () => {
     const seen = [];
@@ -48,8 +48,7 @@ describe('a context expr with an unknown name', () => {
             marks: [{ type: 'point', channels: { x: { field: 'x' }, y: { field: 'y' } } }],
             guides: [{ type: 'rule', y: { expr: 'meen' } }, { type: 'rule', x: { expr: 'width / 2' } }],
         }));
-        document.body.appendChild(el.dom());
-        mounted.push(el);
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const names = seen.filter((r) => r.code === 'unknown-name').map((r) => r.message);
         expect(names.length).toBe(1);

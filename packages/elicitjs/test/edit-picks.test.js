@@ -6,8 +6,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings, onWarning } from '../src/index.js';
 import { drivers } from '../src/edit/drivers/index.js';
 import { BUILTIN_PICKS } from '../src/edit/shared.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 afterEach(() => setWarnings(false));
 
 /** Run `fn` with warnings on and return the records' codes and messages. */
@@ -35,7 +35,7 @@ function stackedBar(e) {
         ...box, schema: stackSchema, data: stackRows(),
         marks: [plot.barY({ channels: { x: { field: 'c' }, y: { field: 'v' }, stack: { field: 'k' } }, edits: [e] })],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 /** @param {any} el */
@@ -96,7 +96,7 @@ describe('stack edits under a proximity pick', () => {
             ...box, schema: stackSchema, data: stackRows(),
             marks: [plot.arc({ outerRadius: 80, channels: { theta: { field: 'v' }, stack: { field: 'k' } }, edits: [edit.stack.edge({ pick: 'nearest' })] })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const [first] = boundaries(el);
         // Press beside the handle and swing a little around the centre.
@@ -131,7 +131,7 @@ describe('a proximity drag edit takes the arrow keys', () => {
             ...box, schema, data: [{ x: 2, y: 50 }, { x: 8, y: 50 }],
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits: [edit.move({ channels: ['y'], pick: 'nearest' })] })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const circles = [...el.dom().querySelectorAll('circle.mark')];
         expect(circles.every((c) => c.getAttribute('tabindex') === '0')).toBe(true);
@@ -219,7 +219,7 @@ describe('a probe keeps the row its press took', () => {
             ...box, schema, data: [{ x: 2, y: 50 }, { x: 8, y: 50 }],
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits: [edit.move({ channels: ['y'], pick: 'probe' })] })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const c = nodesOf(el, 'circle.mark')[1];
         drag(el, { x: c.cx, y: c.cy }, { x: c.cx + 60, y: c.cy - 60 });

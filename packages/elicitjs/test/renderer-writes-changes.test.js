@@ -1,17 +1,13 @@
 // @vitest-environment jsdom
 // The SVG renderer writes an attribute, a style or a label's text only when it
 // differs from what the node has, so a redraw touches the nodes that changed.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); });
+import { tick, attach } from './helpers.js';
 
 async function mount(spec) {
     const el = Elicit({ width: 300, height: 200, motion: false, ...spec });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     return el;
 }

@@ -7,8 +7,8 @@
 //     move — a row handle draws only where a live edit can reach the row.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 // Inner plot 300x200: value v sits at y = 200 - 2v; column x sits at x = 100·x.
@@ -31,7 +31,7 @@ function band() {
             y2: { field: 'hi', edit: edit.line.sweep() },
         } })],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 
@@ -59,7 +59,7 @@ function line(extra) {
         marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.line.sweep() } } })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 
@@ -86,7 +86,7 @@ describe('row handles', () => {
             context: (d) => d.x < 2,
             marks: [plot.lineY({ handles: true, channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(handles(el).length).toBe(4);
     });
@@ -96,7 +96,7 @@ describe('row handles', () => {
             data: [0, 1, 2, 3].map((x) => ({ x, y: 50 })),
             marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.line.sweep({ stage: 1 }) } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(handles(el).length).toBe(0);
         el.setStage(1);

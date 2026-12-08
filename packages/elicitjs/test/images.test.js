@@ -7,8 +7,8 @@ import { Elicit, plot, guides, elements, compile, setWarnings } from '../src/ind
 import { paintScene } from '../src/renderers/canvas/draw.js';
 import { imageLayout, imageTiles } from '../src/renderers/shared.js';
 import { parsePosition } from '../src/plot/mark.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const schema = {
@@ -101,7 +101,7 @@ describe('the image channel', () => {
 
     it('draws as an SVG pattern holding the picture', async () => {
         const chart = Elicit({ width: 300, height: 200, axes: false, schema, data, marks: [bars({ image: 'icon.png' })] });
-        document.body.appendChild(chart.dom());
+        attach(chart);
         await tick();
         const rect = chart.dom().querySelector('rect.mark');
         const id = /url\(#(.+)\)/.exec(rect.getAttribute('fill'))[1];

@@ -1,24 +1,11 @@
 // @vitest-environment jsdom
 // Linked hover: the `hovered` state shared by the charts of a dataset, and the
 // `others` (mute) and `neighbours` treatments of any state.
-import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { describe, it, expect } from 'vitest';
+import { Elicit, plot, edit } from '../src/index.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { neighboursOf } from '../src/core/neighbours.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); }); });
-const mount = (chart) => { document.body.appendChild(chart.dom()); mounted.push(chart); return chart; };
-
-function captureWarnings(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { fn(); } finally { console.warn = orig; }
-    return seen;
-}
+import { tick, attach, captureWarnings } from './helpers.js';
 
 // Every chart here sets `motion: false`: the tests read which rows are lit, not when.
 const data = () => ({
@@ -41,8 +28,8 @@ const out = (chart, i) => chart.emit({ type: 'pointerout', node: circleOf(chart,
 
 async function pair(a = view(), b = view({ height: 400 })) {
     const ds = Elicit.dataset(data());
-    const A = mount(ds.chart(a));
-    const B = mount(ds.chart(b));
+    const A = attach(ds.chart(a));
+    const B = attach(ds.chart(b));
     await tick();
     await tick();
     return { ds, A, B };
@@ -50,14 +37,14 @@ async function pair(a = view(), b = view({ height: 400 })) {
 
 describe('a lone chart', () => {
     it('keeps hover as it was: inert marks do not hover, nothing fades', async () => {
-        const chart = mount(Elicit({ ...data(), ...view() }));
+        const chart = attach(Elicit({ ...data(), ...view() }));
         await tick();
         expect(circles(chart).some((c) => c.__data__.hoverable)).toBe(false);
         expect(chart.getHover()).toBe(null);
     });
 
     it('does not send its hover to the dataset', async () => {
-        const chart = mount(Elicit({
+        const chart = attach(Elicit({
             ...data(), width: 300, height: 200, motion: false,
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
         }));
@@ -69,7 +56,7 @@ describe('a lone chart', () => {
     });
 
     it('highlights and mutes by the same path once link is on', async () => {
-        const chart = mount(Elicit({ ...data(), ...view({ effects: { hovered: { link: true } } }) }));
+        const chart = attach(Elicit({ ...data(), ...view({ effects: { hovered: { link: true } } }) }));
         await tick();
         over(chart, 1);
         expect(chart.getHover()).toBe(1);
@@ -78,7 +65,7 @@ describe('a lone chart', () => {
     });
 
     it('paints a hover set from outside when it shows the hover', async () => {
-        const chart = mount(Elicit({ ...data(), ...view({ effects: { hovered: { link: 'receive' } } }) }));
+        const chart = attach(Elicit({ ...data(), ...view({ effects: { hovered: { link: 'receive' } } }) }));
         await tick();
         expect(chart.hover(2)).toBe(true);
         expect(outlines(chart)).toBe(1);
@@ -89,7 +76,7 @@ describe('a lone chart', () => {
     });
 
     it('selected.others mutes the unselected rows, but not a hovered one', async () => {
-        const chart = mount(Elicit({
+        const chart = attach(Elicit({
             ...data(), width: 300, height: 200, motion: false,
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
             effects: { selected: { others: { opacity: 0.2 } } },
@@ -238,7 +225,7 @@ describe('neighbours', () => {
     });
 
     it('lights the links of a hovered node and mutes the other links', async () => {
-        const chart = mount(Elicit({
+        const chart = attach(Elicit({
             width: 300, height: 200, motion: false,
             schema: {
                 structure: 'network',
@@ -274,7 +261,7 @@ describe('map chrome', () => {
     it('a basemap shape is not a row: no state reaches it', async () => {
         const square = (x) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[x, 0], [x + 1, 0], [x + 1, 1], [x, 1], [x, 0]]] } });
         const shapes = { type: 'FeatureCollection', features: [square(0), square(1), square(2)] };
-        const chart = mount(Elicit({
+        const chart = attach(Elicit({
             width: 300, height: 200, motion: false,
             schema: { lon: { type: 'quantitative', domain: [0, 3] }, lat: { type: 'quantitative', domain: [0, 1] } },
             data: [{ lon: 0.5, lat: 0.5 }, { lon: 1.5, lat: 0.5 }],

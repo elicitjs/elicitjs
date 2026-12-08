@@ -8,8 +8,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { scaleTypeFor, offsetParentOf, axisOf } from '../src/core/encoding.js';
 import { createScale, slotOf, slotWidthOf } from '../src/core/scales.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const cats = ['A', 'B', 'C'];
@@ -27,7 +27,7 @@ function chart(marks, extra = {}) {
         width: 320, height: 220, axes: false, margins: { top: 10, right: 10, bottom: 10, left: 10 },
         schema, data: rows(), marks, ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 const nodes = (el, sel) => [...el.dom().querySelectorAll(sel)].map((n) => n.__data__).filter((d) => d && d.data);

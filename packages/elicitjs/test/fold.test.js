@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { normalizeSchema } from '../src/core/schema.js';
 import { foldOf, foldLinks } from '../src/core/fold.js';
 import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
 setWarnings(false);
 
@@ -92,12 +93,11 @@ const chartOf = (data, fold, { edits = [], layouts = [] } = {}) => {
         width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
         schema, data, layout: layouts, marks: [boxes(fold, edits), plot.link({ id: 'links', table: 'links' })],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 };
 const byId = (el) => Object.fromEntries(el.getData().nodes.map((d) => [d.id, d]));
 const drawnBox = (el, index) => el.scene({ mark: 'boxes', index }).find((v) => v.type === 'rect');
-const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe('the fold channel', () => {
     const seed = () => ({
@@ -287,7 +287,7 @@ describe('a chart that draws the nesting as links', () => {
                 }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     const seed = () => ({

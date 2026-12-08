@@ -3,8 +3,8 @@
 // and no mark becomes pointer-active to show one.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, guides, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function chart(extra = {}) {
@@ -15,7 +15,7 @@ function chart(extra = {}) {
         marks: [plot.barY({ tip: true, channels: { x: { field: 'k' }, y: { field: 'v', edit: edit.move() } } })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 const guideTexts = (el) => [...el.dom().querySelectorAll('.guide-front-layer text')].map((t) => t.textContent);
@@ -75,7 +75,7 @@ describe('guides.crosshair', () => {
             guides: [guides.crosshair()],
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'pointermove', x: 140, y: 90 });
         const lines = el.dom().querySelectorAll('.guide-front-layer line');
@@ -98,7 +98,7 @@ describe('tip layering and options', () => {
             data: [{ k: 'a', v: 42.1234 }],
             marks: [plot.barY({ tip: { text: ['v'], format: '.1f' }, channels: { x: { field: 'k' }, y: { field: 'v' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'pointermove', x: 140, y: 150 });
         expect(el.dom().querySelectorAll('.guide-front-layer rect.guide-rect').length).toBe(1);
@@ -118,7 +118,7 @@ describe('a bound tip under an inert label', () => {
                 plot.text({ fontSize: 40, channels: { x: { field: 'k' }, y: { value: 100 }, text: { field: 'k' } } }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // Over the label's anchor, which sits on bar b.
         el.emit({ type: 'pointermove', x: 210, y: 100 });
@@ -134,7 +134,7 @@ describe('a tip over a line or an area', () => {
             data: [{ x: 0, y: 10 }, { x: 1, y: 50 }, { x: 2, y: 90 }],
             marks: [plot.areaY({ tip: ['x', 'y'], channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // Inside the band near x = 1 (pixel 140), below the top edge.
         el.emit({ type: 'pointermove', x: 140, y: 150 });
@@ -153,7 +153,7 @@ describe('a tip over a geo region', () => {
             data: regions,
             marks: [plot.geoPolygon({ tip: ['name'], channels: { geometry: { field: 'geometry', scale: null } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'pointermove', x: 225, y: 100 });
         expect(guideTexts(el).some((t) => /name: east/.test(t))).toBe(true);
@@ -172,7 +172,7 @@ describe('a tip over a geo region under an identity projection', () => {
             data: regions,
             marks: [plot.geoPolygon({ tip: ['name'], channels: { geometry: { field: 'geometry', scale: null } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const right = [...el.dom().querySelectorAll('path')].find((p) => p.__data__ && p.__data__.data && p.__data__.data.name === 'right');
         const pts = right.__data__.d.match(/-?[\d.]+/g).map(Number);

@@ -4,11 +4,10 @@
 // to the other.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
+import { tick, attach, mount } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 // Inner size 400 x 100 (no margins): x 2 -> 80px, x 8 -> 320px, y 5 -> 50px.
 function chart(marks) {
@@ -22,8 +21,7 @@ function chart(marks) {
         data: [{ x: 2, x2: 8, y: 5 }],
         marks,
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     return el;
 }
 

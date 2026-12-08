@@ -3,12 +3,13 @@
 // its links, `layout.tidy` lines up any table, and `layout.hierarchy.contain` is
 // the hierarchy's. Pure algorithms first (core/graph/), then the engine.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
+import { plot, edit, layout, setWarnings } from '../src/index.js';
 import { compile } from '../src/json/index.js';
 import { layered } from '../src/core/graph/layered.js';
 import { tidyTree } from '../src/core/graph/tree.js';
 import { stress } from '../src/core/graph/stress.js';
 import { tidy } from '../src/core/graph/tidy.js';
+import { mount } from './helpers.js';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 const box = (cx, cy, hw = 30, hh = 15) => ({ cx, cy, hw, hh });
@@ -165,16 +166,8 @@ describe('tidy (pure)', () => {
 });
 
 // ── the engine ───────────────────────────────────────────────────────────────
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); setWarnings(false); });
+afterEach(() => { setWarnings(false); });
 setWarnings(false);
-
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
 
 // Inner size 400 x 300 with identity scales, so a row's x and y are its pixel centre.
 const networkSchema = {

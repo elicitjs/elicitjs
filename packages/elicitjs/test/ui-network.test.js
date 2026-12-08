@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
 // `ui.network`: the icons beside a port and on a link, the menu and the grips,
 // each backed by a named edit of the spec.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, ui, setWarnings } from '../src/index.js';
-import { flowSpec, px, steps, tick, frame, linger, fire } from './ui-fixtures.js';
+import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
+import { tick, attach } from './helpers.js';
 
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); }); });
 async function mount(spec, options) {
     const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     ui.attach(el, [ui.network(options)]);
     return el;
@@ -335,8 +333,7 @@ describe('ui.network: what the spec does not name', () => {
         setWarnings(true);
         try {
             const el = Elicit({ width: 200, height: 100, schema: { x: { type: 'quantitative', domain: [0, 1] } }, data: [{ x: 0 }], marks: [] });
-            document.body.appendChild(el.dom());
-            mounted.push(el);
+            attach(el);
             await tick();
             ui.attach(el, [ui.network()]);
         } finally { console.warn = orig; }

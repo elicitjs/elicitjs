@@ -6,8 +6,8 @@
 // Shift-gated sweep (or a vertex drag beside a geo draw) is reachable at all.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function mount(sweepWhen) {
@@ -21,7 +21,7 @@ function mount(sweepWhen) {
             plot.barY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move({ when: edit.when.noShift }) } } }),
         ],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 
@@ -85,7 +85,7 @@ describe('a press on a direct mark beside an ungated sweep', () => {
                 plot.barY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const { x, y } = barTop(el, 2);
         el.emit({ type: 'dragstart', x, y });

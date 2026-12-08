@@ -4,10 +4,10 @@
 // scaled; a stated scale with no range maps onto [0, 1] px and warns.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, compile, recorder, onWarning, setWarnings } from '../src/index.js';
+import { attach } from './helpers.js';
 
-const mounted = [];
 const offs = [];
-afterEach(() => { offs.splice(0).forEach((off) => off()); mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { offs.splice(0).forEach((off) => off()); setWarnings(true); });
 
 const SCHEMA = {
     x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] },
@@ -27,8 +27,7 @@ async function mount(spec) {
         width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
         schema: SCHEMA, data: ROWS(), ...spec,
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await new Promise((r) => setTimeout(r, 0));
     return el;
 }

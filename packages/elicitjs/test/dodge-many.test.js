@@ -4,10 +4,10 @@
 // in the room they have warn.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.js';
+import { attach } from './helpers.js';
 
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 /** `n` rows scattered over a `w` x `h` plot, the same every run. */
 function scattered(n, w, h) {
@@ -27,8 +27,7 @@ function chart(data, w, h) {
         marks: [plot.rect({ channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { value: 30, scale: null }, height: { value: 20, scale: null } } })],
         layout: [layout.dodge({ gap: 8 })],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     const rows = el.getData();
     off();
     return { rows, codes };

@@ -5,11 +5,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, onWarning, setWarnings } from '../src/index.js';
 import { createProjection } from '../src/core/projection.js';
 import { tileCover } from '../src/core/tiles.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); }); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 /** A world map with one geoTile, its image nodes and the warning records it raised. */
 async function world(tileOptions, size = { width: 800, height: 600 }) {
@@ -21,8 +20,7 @@ async function world(tileOptions, size = { width: 800, height: 600 }) {
         data: [],
         marks: [plot.geoTile({ attribution: null, ...tileOptions })],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     off();
     // Each tile's zoom, read off its url (`…/{z}/{x}/{y}.png`).

@@ -5,8 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { stackOrder } from '../src/plot/stack.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const schema = {
@@ -21,20 +21,12 @@ function chart(marks, extra = {}) {
         width: 320, height: 220, axes: false, margins: { top: 10, right: 10, bottom: 10, left: 10 },
         schema, marks, ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 const nodes = (el, sel) => [...el.dom().querySelectorAll(sel)].map((n) => n.__data__).filter((d) => d && d.data);
 
 /** Run `fn` with warnings on and return what was warned. */
-async function warningsOf(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { await fn(); } finally { console.warn = orig; setWarnings(false); }
-    return seen;
-}
 
 describe('bar: the stack channel', () => {
     it('stacks in the schema domain order, whatever the data order', async () => {
@@ -56,7 +48,7 @@ describe('bar: the stack channel', () => {
 
     it('without a stack channel, rows sharing a band warn that they overlap', async () => {
         const data = [{ band: 'A', part: 'p', value: 20 }, { band: 'A', part: 'q', value: 30 }];
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             chart([plot.barY({ channels: { x: { field: 'band' }, y: { field: 'value' }, fill: { field: 'part' } } })], { data });
             await tick();
         });
@@ -71,7 +63,7 @@ describe('bar: the stack channel', () => {
             { data: [{ band: 'A', value: 20 }, { band: 'A', value: 30 }], opts: { opacity: 0.6 } },
         ];
         for (const { data, opts } of cases) {
-            const seen = await warningsOf(async () => {
+            const seen = await captureWarnings(async () => {
                 chart([plot.barY({ ...opts, channels: { x: { field: 'band' }, y: { field: 'value' } } })], { data, schema: schemaSigned });
                 await tick();
             });
@@ -81,7 +73,7 @@ describe('bar: the stack channel', () => {
 
     it('a dodged bar does not warn', async () => {
         const data = [{ band: 'A', part: 'p', value: 20 }, { band: 'A', part: 'q', value: 30 }];
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             chart([plot.barY({ channels: { x: { field: 'band' }, xOffset: { field: 'part' }, y: { field: 'value' } } })], { data });
             await tick();
         });
@@ -90,7 +82,7 @@ describe('bar: the stack channel', () => {
 
     it('warns when the stack field is not categorical or ordinal', async () => {
         const data = [{ band: 'A', part: 'p', value: 20 }];
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             chart([plot.barY({ channels: { x: { field: 'band' }, y: { field: 'value' }, stack: { field: 'value' } } })], { data });
             await tick();
         });
@@ -130,7 +122,7 @@ describe('edit.stack.cut: the stack field', () => {
     it('refuses and warns with no stack channel', async () => {
         const data = [{ band: 'A', part: 'p', value: 50 }];
         let out;
-        const seen = await warningsOf(() => {
+        const seen = await captureWarnings(() => {
             out = cutAt(data, [0], 0, 20, { channels: { x: { field: 'band' }, y: { field: 'value' } } });
         });
         expect(out).toBeUndefined();

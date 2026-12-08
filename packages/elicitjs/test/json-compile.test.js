@@ -7,11 +7,11 @@ import { Elicit, compile, registerFunction, setWarnings, plot, elements, guides,
 import { SPEC_POSITIONAL } from '../src/vocabulary.js';
 import { keywordTables } from '../src/json/keywords.js';
 import { NAMESPACES } from '../src/json/index.js';
+import { tick, attach } from './helpers.js';
 
 beforeAll(() => setWarnings(false));
 afterAll(() => setWarnings(true));
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 const json = (value) => JSON.parse(JSON.stringify(value));
 
 describe('every exported factory is a keyword', () => {
@@ -221,7 +221,7 @@ describe('a compiled spec draws and edits like one written in JavaScript', () =>
             guides: [{ type: 'rule', y: { expr: "mean(data, 'y')" } }],
             axes: { y: { tickFormat: { expr: "value + '%'" } } },
         }), { functions: { changed: (d) => changes.push(d) } }));
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(el.dom().querySelector('svg')).not.toBeNull();
         expect(el.dom().textContent).toContain('%');

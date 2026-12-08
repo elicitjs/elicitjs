@@ -6,8 +6,8 @@
 // the ring stayed lit until the pointer left the chart.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function chart() {
@@ -20,7 +20,7 @@ function chart() {
             y: { field: 'b' }, size: { value: 20 },
         } })],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 

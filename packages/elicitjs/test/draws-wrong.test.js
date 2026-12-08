@@ -3,15 +3,15 @@
 // adopted scales take the schema domain, a constant stroke takes no palette slot,
 // a missing value breaks a line, an area orders an ordinal x by its domain, a
 // clockwise arc draws, and guides honour their declared options.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as d3 from 'd3';
 import { Elicit, plot, edit, guides, setWarnings } from '../src/index.js';
 import { createScale, adoptScale } from '../src/core/scales.js';
 import { schemeRange } from '../src/core/encoding.js';
 import { lineGenerator, areaGenerator } from '../src/core/curves.js';
 import { waffleLayout } from '../src/plot/waffle.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 describe('continuous colour schemes', () => {
@@ -60,7 +60,7 @@ describe('palette rotation', () => {
                 plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y' }, stroke: { field: 's' } } }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const paths = [...el.dom().querySelectorAll('path.mark-line')];
         const strokes = new Set(paths.map((p) => p.getAttribute('stroke')).filter((c) => c && c !== 'white'));
@@ -86,7 +86,7 @@ describe('missing values', () => {
             data: [{ x: 0, y: 2 }, { x: 1, y: 4 }, { x: 2, y: null }, { x: 3, y: 4 }, { x: 4, y: 2 }],
             marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const path = el.dom().querySelector('path.mark-line');
         expect((path.getAttribute('d').match(/M/g) || []).length).toBe(2);
@@ -102,7 +102,7 @@ describe('area over an ordinal x', () => {
             data: [{ k: 'mid', v: 5 }, { k: 'alpha', v: 2 }, { k: 'zeta', v: 8 }],
             marks: [plot.areaY({ handles: false, channels: { x: { field: 'k' }, y: { field: 'v' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const d = el.dom().querySelector('path.mark-line').getAttribute('d');
         const xs = [...d.matchAll(/([ML])([\d.]+),/g)].slice(0, 3).map((m) => +m[2]);
@@ -119,7 +119,7 @@ describe('a clockwise arc', () => {
             data: [{ k: 'a', v: 10 }, { k: 'b', v: 20 }, { k: 'c', v: 30 }],
             marks: [plot.arc({ start: 90, end: -270, channels: { theta: { field: 'v' }, fill: { field: 'k' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(el.dom().querySelectorAll('path.mark-line').length).toBe(3);
     });
@@ -133,7 +133,7 @@ describe('geo coordinates read raw', () => {
             data: [{ lon: 10, name: 'x' }],
             marks: [plot.geoPoint({ channels: { lon: { field: 'lon' }, lat: { value: 49 } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(el.dom().querySelectorAll('circle.mark').length).toBe(1);
     });
@@ -159,7 +159,7 @@ describe('guides', () => {
             ],
             marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const texts = [...el.dom().querySelectorAll('text')].map((t) => t.textContent);
         expect(texts).toContain('target');
@@ -180,7 +180,7 @@ describe('missing values on dot-like marks', () => {
             data: [{ k: 'a', v: 4 }, { k: 'b', v: null }],
             marks: [plot.tickY({ channels: { x: { field: 'k' }, y: { field: 'v' } } }), plot.point({ channels: { x: { field: 'k' }, y: { field: 'v' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         expect(el.dom().querySelectorAll('line.mark-line, line').length).toBeGreaterThanOrEqual(1);
         expect(el.dom().querySelectorAll('circle.mark').length).toBe(1);
@@ -194,7 +194,7 @@ describe('missing values on dot-like marks', () => {
             data: [{ x: 0, y: 2 }, { x: 1, y: 5 }],
             marks: [plot.areaY({ stroke: 'none', fill: '#0a0', channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const fills = [...el.dom().querySelectorAll('circle.mark')].map((c) => c.getAttribute('fill'));
         expect(fills.length).toBe(2);

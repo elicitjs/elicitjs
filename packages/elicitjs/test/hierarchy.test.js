@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { normalizeSchema, denormalizeSchema } from '../src/core/schema.js';
 import { nestingOf, treeOf, treeProblems, enforceTree } from '../src/core/hierarchy.js';
 import { Elicit, plot, edit, layout, constraints, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
 setWarnings(false);
 
@@ -187,7 +188,7 @@ describe('tree rules', () => {
 describe('the engine holds the tree', () => {
     const chart = (data, marks) => {
         const el = Elicit({ width: 300, height: 200, schema: schema(), data, marks: marks || [plot.point({ x: { field: 'x' }, y: { field: 'y' } })] });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
 
@@ -246,7 +247,7 @@ const boxChart = (data, edits) => {
         width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
         schema: boxSchema, data, marks: [boxes(edits)],
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 };
 const byId = (el) => Object.fromEntries(el.getData().nodes.map((d) => [d.id, d]));
@@ -359,7 +360,7 @@ describe('paint order of a node and its label', () => {
             data: { nodes: [{ ...box('a', 100, 100), label: 'A' }, { ...box('b', 110, 105), label: 'B' }], nesting: [] },
             marks: [boxes(), plot.text({ channels: { x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         const drawn = [...el.dom().querySelectorAll('rect, text')]
             .filter((n) => n.tagName === 'text' || Math.round(+n.getAttribute('width')) === 40)
@@ -387,7 +388,7 @@ describe('nested and linked', () => {
             },
             marks: [boxes(), plot.link({ table: 'links' })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         setWarnings(false);
         console.warn = original;
@@ -414,7 +415,7 @@ describe('nested and linked', () => {
             },
             marks: [boxes(), plot.link({ id: 'l' })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await new Promise((r) => setTimeout(r, 0));
         setWarnings(false);
         console.warn = original;
@@ -544,7 +545,7 @@ describe('edit.hierarchy.nest', () => {
                 edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         drag(el, 2, px(el.getData().nodes[0]));
         expect(el.getData().nesting).toEqual([]);
         drag(el, 2, px(el.getData().nodes[1]));
@@ -619,7 +620,7 @@ describe('a nesting table declared like any other table', () => {
                 edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         const drop = (index, from, to) => {
             const node = { index, featureId: 'b' };
             el.emit({ type: 'dragstart', node, ...from });
@@ -649,7 +650,7 @@ describe('container padding', () => {
             })],
             layout: lay,
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
 
@@ -692,7 +693,7 @@ describe('containment is the chart\'s to declare', () => {
             })],
             ...extra,
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     const seed = () => ({ nodes: [box('g', 200, 150, 100, 60), box('a', 20, 20), box('b', 380, 280)], nesting: [nest('a', 'g'), nest('b', 'g')] });
@@ -750,7 +751,7 @@ describe('dodge', () => {
             })],
             layout: lay,
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     const clear = (a, b, gap = 0) => Math.abs(a.x - b.x) >= (a.w + b.w) / 2 + gap - 0.02
@@ -914,7 +915,7 @@ describe('dodge', () => {
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 'r', scale: null } } })],
             layout: [layout.dodge()],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         const n = el.getData().nodes;
         const gaps = [[0, 1], [0, 2], [1, 2]].map(([i, j]) => Math.hypot(n[i].x - n[j].x, n[i].y - n[j].y) - n[i].r - n[j].r);
         expect(Math.min(...gaps)).toBeGreaterThan(8 - 0.05);
@@ -933,7 +934,7 @@ describe('dodge', () => {
             })],
             layout: [layout.dodge()],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         const [a, b] = el.getData().nodes;
         expect(Math.abs(a.x - b.x) >= 88 - 0.05 || Math.abs(a.y - b.y) >= 18 - 0.05).toBe(true);
     });
@@ -991,7 +992,7 @@ describe('an emptied container', () => {
                 edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
             })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     const dragOut = (el) => {
@@ -1051,7 +1052,7 @@ describe('arranged contents', () => {
             schema: boxSchema, data, marks: [laneMark()], layout: lay,
             constraints: [constraints.contain({ parent: (d) => d.id.startsWith('L') })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     // pixel y of each card, top first
@@ -1183,7 +1184,7 @@ describe('arranged contents', () => {
                 layout.pack({ gap: 4 }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         return el;
     };
     const packedApart = (kids, gap) => kids.every((a, i) => kids.slice(i + 1).every((b) =>
@@ -1292,7 +1293,6 @@ describe('Dataset.set on a hierarchy', () => {
 // the rows were last settled in (a commit, or the first to take outside data)
 // settles at render time; every other chart draws the stored boxes.
 describe('a hierarchy drawn by several charts', () => {
-    const tick = () => new Promise((r) => setTimeout(r, 0));
     const seed = () => ({
         nodes: [box('g', 0, 0, 5, 5), box('a', 100, 100), box('b', 200, 140), box('h', 0, 0), box('c', 300, 220), box('d', 60, 40)],
         nesting: [nest('a', 'g'), nest('b', 'g'), nest('c', 'h')],
@@ -1304,16 +1304,15 @@ describe('a hierarchy drawn by several charts', () => {
         width, height, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
         marks: [boxes(editsOf())],
     });
-    const mount = (chart) => { document.body.appendChild(chart.dom()); return chart; };
     // A at the domain's size (pixel == data on x), B at half of it.
     const pair = async (data = seed()) => {
         const ds = Elicit.dataset({ schema: boxSchema, data });
-        const A = mount(ds.chart(view(400, 300)));
-        const B = mount(ds.chart(view(200, 150)));
+        const A = attach(ds.chart(view(400, 300)));
+        const B = attach(ds.chart(view(200, 150)));
         await tick();
         return { ds, A, B };
     };
-    const solo = (width, height, data = seed()) => mount(Elicit({ schema: boxSchema, data, ...view(width, height) }));
+    const solo = (width, height, data = seed()) => attach(Elicit({ schema: boxSchema, data, ...view(width, height) }));
     // Data -> a chart's pixels, for a chart `k` times the domain's size.
     const pxIn = (k) => (d) => ({ x: d.x * k, y: (300 - d.y) * k });
     const rim = (k, d) => ({ x: (d.x - d.w / 2) * k + 4, y: (300 - d.y) * k });
@@ -1423,10 +1422,10 @@ describe('a hierarchy drawn by several charts', () => {
 
     it('a chart attached after the first has rendered moves no node', async () => {
         const ds = Elicit.dataset({ schema: boxSchema, data: seed() });
-        const A = mount(ds.chart(view(400, 300)));
+        const A = attach(ds.chart(view(400, 300)));
         await tick();
         const before = ds.getData();
-        const B = mount(ds.chart(view(200, 150)));
+        const B = attach(ds.chart(view(200, 150)));
         expect(ds.getData()).toEqual(before);
         await tick();
         idle(ds, B, A);
@@ -1436,11 +1435,11 @@ describe('a hierarchy drawn by several charts', () => {
 
     it('a chart that draws no boxes leaves the settling to the chart that does', async () => {
         const ds = Elicit.dataset({ schema: boxSchema, data: seed() });
-        const list = mount(ds.chart({
+        const list = attach(ds.chart({
             width: 300, height: 200, axes: false, motion: false,
             marks: [plot.bar({ channels: { x: { field: 'id' }, y: { field: 'x', edit: edit.move({ name: 'move' }) } } })],
         }));
-        const A = mount(ds.chart(view(400, 300)));
+        const A = attach(ds.chart(view(400, 300)));
         await tick();
         expect(ds.getData()).toEqual(solo(400, 300).getData());
         list.control('move', 1).set(300);

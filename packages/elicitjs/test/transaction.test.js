@@ -1,19 +1,9 @@
 // @vitest-environment jsdom
 // `transaction()` holds one undo entry open across any number of commits, whoever
 // makes them: `set`, a control, a gesture.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); });
-
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
+import { tick, mount } from './helpers.js';
 
 const spec = () => ({
     width: 300, height: 200,

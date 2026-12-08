@@ -6,8 +6,8 @@ import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { clipRect, clipProblem } from '../src/core/scene.js';
 import { clipVisible } from '../src/edit/pick.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function chart(extra = {}) {
@@ -22,7 +22,7 @@ function chart(extra = {}) {
         marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return { el, changes };
 }
 
@@ -100,7 +100,7 @@ describe('zoom on a log axis', () => {
             view: { edits: [edit.view.zoom({ channels: ['x'] })] },
             marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // Pointer at x ≈ 11.5k on [100, 1e6] over 280 px: log10 position 0.515 → 144 px.
         const px = 280 * (Math.log10(11500) - 2) / 4;
@@ -376,7 +376,7 @@ describe('the view in a JSON spec', () => {
         expect(spec.view.edits[0].magnifies).toBe(true);
         expect(spec.view.edits[1].channels).toEqual(['x']);
         const el = Elicit(spec);
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         el.emit({ type: 'wheel', x: 140, y: 90, deltaY: -100, rawEvent: {} });
         expect(el.getSchema().x.domain[1] - el.getSchema().x.domain[0]).toBeLessThan(100);

@@ -5,8 +5,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { lockConstraint } from '../src/core/lock.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { tick, attach } from './helpers.js';
 
 const HISTORY = [{ year: 2000, value: 20 }, { year: 2010, value: 30 }, { year: 2020, value: 40 }];
 const FORECAST = [{ year: 2025, value: 50 }, { year: 2030, value: 50 }];
@@ -27,7 +26,7 @@ function chart(extra = {}) {
         ],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return { el, changes };
 }
 
@@ -160,7 +159,7 @@ describe('a row missing a mark\'s columns draws nothing for it', () => {
             },
             data: rows, marks: [mark],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         return el;
     };
@@ -196,7 +195,7 @@ describe('a span rule over a row missing its columns draws nothing', () => {
                 plot.ruleX({ channels: { x: { field: 'hp' }, y1: { field: 'lo' }, y2: { field: 'hi' } } }),
             ],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // One horizontal rule for the answer row; no vertical rule (no hp on it,
         // and the car row has no lo/hi).
@@ -235,7 +234,7 @@ describe('every mark ignores a row with none of its columns', () => {
             () => plot.areaY({ channels: { x: { field: 'x' }, y: { field: 'y' } } })]) {
             const el = Elicit({ width: 300, height: 200, axes: false, schema, context: (d) => d.other != null,
                 data: [{ x: 1, y: 1 }, { other: 1 }, { x: 9, y: 9 }], marks: [make()] });
-            document.body.appendChild(el.dom());
+            attach(el);
             await tick();
             const paths = [...el.dom().querySelectorAll('svg path')].filter((p) => !p.hasAttribute('data-hit'));
             expect(paths.length).toBe(1);
@@ -244,7 +243,7 @@ describe('every mark ignores a row with none of its columns', () => {
     });
     const count = async (mark, data) => {
         const el = Elicit({ width: 300, height: 200, axes: false, schema, data, context: true, marks: [mark] });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         return el.dom().querySelectorAll('svg .mark:not([data-hit])').length;
     };

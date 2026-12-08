@@ -5,12 +5,11 @@
 // the feature as `this` and the engine's context.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 const data = () => [{ id: 'a', v: 1 }, { id: 'b', v: 2 }, { id: 'c', v: 3 }];
 
 /** A chart with one composite of the given parts. */
@@ -21,8 +20,7 @@ function chart(parts) {
         data: data(),
         marks: [plot.composite({ id: 'g', channels: { size: { value: 20 } }, parts })],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     return el;
 }
 

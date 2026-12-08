@@ -5,8 +5,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings, onWarning } from '../src/index.js';
 import { createHistory } from '../src/core/engine/history.js';
+import { tick } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 afterEach(() => setWarnings(true));
 
 const schema = { v: { type: 'quantitative', domain: [0, 10] } };

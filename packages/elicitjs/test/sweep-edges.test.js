@@ -4,8 +4,8 @@
 // still works.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 function band(extra = {}) {
@@ -20,7 +20,7 @@ function band(extra = {}) {
         } })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return el;
 }
 // Inner plot 300x200: value v sits at y = 200 - 2v; column x sits at x = 100·x.
@@ -79,7 +79,7 @@ describe('a fast sweep', () => {
             data: Array.from({ length: 11 }, (_, x) => ({ x, y: 20 })),
             marks: [plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.line.sweep() } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // One jump from column 0 to column 10 at value 80 (y = 200 - 160 = 40).
         el.emit({ type: 'dragstart', x: 0, y: 160 });

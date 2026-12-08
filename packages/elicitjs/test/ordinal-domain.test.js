@@ -3,27 +3,18 @@
 // to its domain when asked for it; here a value outside a closed domain gets the
 // channel's fallback (a colour: theme.muted), and the legend lists exactly the
 // scale's domain.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as d3 from 'd3';
 import { Elicit, plot, elements, setWarnings } from '../src/index.js';
 import { DEFAULT_THEME } from '../src/core/theme.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((c) => { c.destroy(); c.dom().remove(); }); });
-
-function mount(chart) {
-    document.body.appendChild(chart.dom());
-    mounted.push(chart);
-    return chart;
-}
+import { tick, attach } from './helpers.js';
 
 const schema = {
     fruit: { type: 'categorical', domain: ['apple', 'pear'] },
     n: { type: 'quantitative', domain: [0, 10] },
 };
 const rows = () => [{ fruit: 'apple', n: 3 }, { fruit: 'pear', n: 5 }, { fruit: 'kiwi', n: 7 }, { fruit: 'fig', n: 2 }];
-const chartOf = (data, fill = { field: 'fruit' }, extra = {}) => mount(Elicit({
+const chartOf = (data, fill = { field: 'fruit' }, extra = {}) => attach(Elicit({
     width: 300, height: 200, schema, data,
     marks: [plot.bar({ channels: { x: { field: 'fruit' }, y: { field: 'n' }, fill } })],
     elements: [elements.legend({ channel: 'fill' })],

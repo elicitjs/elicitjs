@@ -1,19 +1,9 @@
 // @vitest-environment jsdom
 // The chart's read surface (engine/view.js): what is drawn and where, the scales,
 // the declared edits, the pixel spaces, and the `render` / `destroy` events.
-import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.dom().remove()); });
-
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
+import { describe, it, expect } from 'vitest';
+import { plot, edit } from '../src/index.js';
+import { tick, mount } from './helpers.js';
 
 // Inner size 400 x 300 (no margins): a node's pixel is (x * 4, 300 - y * 3).
 const flowSpec = (extra = {}) => ({

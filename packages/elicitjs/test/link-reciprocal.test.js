@@ -4,11 +4,10 @@
 // on an undirected table or a directed one.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
-const mounted = [];
 // setWarnings also forgets which warnings were already printed.
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 /** A chart with two nodes and the given links; returns the centre of each link's path. */
 async function linkCenters(links, facts = {}) {
@@ -34,8 +33,7 @@ async function linkCenters(links, facts = {}) {
             plot.point({ id: 'dot', channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null } } }),
         ],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     return links.map((_, i) => {
         const line = el.scene({ mark: 'flow', index: i }).find((v) => v.type === 'path' && !v.channel);

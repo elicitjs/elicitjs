@@ -5,8 +5,7 @@
 // events), so this pins dispatch -> computeEdit -> constraints -> commit -> notify.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, constraints } from '../src/index.js';
-
-const tick = () => new Promise((r) => setTimeout(r, 0));
+import { tick, attach, mount } from './helpers.js';
 
 function chart(extra = {}) {
     const changes = [];
@@ -19,7 +18,7 @@ function chart(extra = {}) {
         marks: [plot.barY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move({ name: 'pos' }) } } })],
         ...extra,
     });
-    document.body.appendChild(el.dom());
+    attach(el);
     return { el, changes };
 }
 
@@ -67,7 +66,7 @@ describe('chart elements in spec.elements', () => {
             elements: [elements.axisX({ ticks: 3, title: 'category' }), elements.axisY({ ticks: 4, title: 'n' }), elements.gridY()],
             marks: [plot.barY({ channels: { x: { field: 'cat' }, y: { field: 'n', edit: edit.move() } } })],
         });
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         const svg = el.dom().querySelector('svg');
         expect(svg).not.toBeNull();

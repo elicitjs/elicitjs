@@ -1,15 +1,13 @@
 // @vitest-environment jsdom
 // The general `ui` parts: the context menu, proximity actions and resize handles.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, ui, edit, plot, setWarnings } from '../src/index.js';
-import { flowSpec, px, steps, tick, frame, linger, fire, captureWarnings } from './ui-fixtures.js';
+import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); }); });
 async function mount(spec, parts) {
     const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     await tick();
     ui.attach(el, parts);
     return el;
@@ -85,7 +83,7 @@ describe('ui.contextMenu', () => {
     it('leaves a channel entry with no mark off a mark that does not bind it, quietly', async () => {
         const el = await mount(flowSpec(), [ui.contextMenu({ items: [{ channel: 'fill' }, { edit: 'unlink' }] })]);
         const link = el.scene({ table: 'flows' }).find((v) => v.center && !v.channel);
-        const w = captureWarnings(setWarnings, () => fire(el.dom(), 'contextmenu', link.center));
+        const w = captureWarnings(() => fire(el.dom(), 'contextmenu', link.center));
         expect(labels(el)).toEqual(['Remove']);
         expect(w).toEqual([]);
     });
@@ -100,13 +98,13 @@ describe('ui.contextMenu', () => {
 
     it('warns for an edit name the spec does not have', async () => {
         const el = await mount(flowSpec(), [ui.contextMenu({ items: [{ edit: 'nope' }] })]);
-        const w = captureWarnings(setWarnings, () => fire(el.dom(), 'contextmenu', px(S[0])));
+        const w = captureWarnings(() => fire(el.dom(), 'contextmenu', px(S[0])));
         expect(w.some((m) => m.includes('no edit is named "nope"'))).toBe(true);
         expect(menuOf(el)).toBeNull();
     });
 
     it('warns about an unknown option', () => {
-        const w = captureWarnings(setWarnings, () => ui.contextMenu({ itmes: [] }));
+        const w = captureWarnings(() => ui.contextMenu({ itmes: [] }));
         expect(w.some((m) => m.includes('unknown option "itmes"'))).toBe(true);
     });
 });

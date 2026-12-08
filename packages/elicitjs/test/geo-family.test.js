@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // Longitude and latitude are a paired axis: they place through the projection
 // together, and the map edits are the universal edits with those channels named.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { createPairedScale } from '../src/core/scales.js';
 import { createProjection } from '../src/core/projection.js';
 import { pairOf, axisOf, screenAxisOf } from '../src/core/encoding.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
 setWarnings(false);
 
 const dims = { width: 400, height: 300 };
@@ -20,17 +20,12 @@ const lonLat = {
 
 async function mount(spec) {
     const el = Elicit({ ...frame, ...spec });
-    document.body.appendChild(el.dom());
+    attach(el);
     await tick();
     return el;
 }
 const nodesOf = (el, selector) => [...el.dom().querySelectorAll(selector)].map((n) => n.__data__).filter(Boolean);
 /** The `[elicit]` warnings logged while `fn` runs. */
-async function warningsOf(fn) {
-    setWarnings(true);
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try { await fn(); return spy.mock.calls.map((c) => String(c[0])); } finally { spy.mockRestore(); setWarnings(false); }
-}
 /** Press at one point and release at another, on a node or on the plane. */
 function drag(el, from, to, node) {
     el.emit({ type: 'dragstart', node, x: from.x, y: from.y });
@@ -169,7 +164,7 @@ describe('map edits are the universal edits', () => {
     });
 
     it('geo.move warns about relative mode and stays absolute', async () => {
-        const seen = await warningsOf(() => { expect(edit.geo.move({ mode: 'relative' }).mode).toBe('absolute'); });
+        const seen = await captureWarnings(() => { expect(edit.geo.move({ mode: 'relative' }).mode).toBe('absolute'); });
         expect(seen.some((m) => /geo\.move.*relative/.test(m))).toBe(true);
     });
 });
@@ -292,7 +287,7 @@ describe('what a geographic channel accepts', () => {
 
     it('a { datum } constant places in degrees, without a warning', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = await mount({ ...base, marks: [plot.geoPoint({ channels: { lon: { field: 'lon' }, lat: { datum: 49 } } })] });
         });
         expect(nodesOf(el, 'circle').length).toBe(1);
@@ -301,7 +296,7 @@ describe('what a geographic channel accepts', () => {
 
     it('a { value } constant still places, and says to write { datum }', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = await mount({ ...base, marks: [plot.geoPoint({ channels: { lon: { field: 'lon' }, lat: { value: 49 } } })] });
         });
         expect(nodesOf(el, 'circle').length).toBe(1);
@@ -310,7 +305,7 @@ describe('what a geographic channel accepts', () => {
 
     it('an undeclared channel reads the column of its name, says so, and no edit writes it', async () => {
         let el;
-        const seen = await warningsOf(async () => {
+        const seen = await captureWarnings(async () => {
             el = await mount({ ...base, marks: [plot.geoPoint({ channels: { lat: { field: 'lat' } }, edits: [edit.geo.move()] })] });
         });
         expect(seen.some((m) => /declares no lon channel/.test(m))).toBe(true);

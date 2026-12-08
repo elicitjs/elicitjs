@@ -3,9 +3,9 @@
 // the hover a small move reports does not close the burst's transaction.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { attach } from './helpers.js';
 
-const mounted = [];
-afterEach(() => { mounted.splice(0).forEach((el) => el.destroy()); setWarnings(true); });
+afterEach(() => { setWarnings(true); });
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
@@ -17,8 +17,7 @@ function chart() {
         view: { edits: [edit.view.zoom({ channels: ['x'] })] },
         marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
     });
-    document.body.appendChild(el.dom());
-    mounted.push(el);
+    attach(el);
     return el;
 }
 

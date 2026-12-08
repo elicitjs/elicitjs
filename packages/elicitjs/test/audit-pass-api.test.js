@@ -2,32 +2,13 @@
 // Regressions from the audit pass over the public surface: the chart object,
 // the JSON layer, the `ui` layer and the widgets.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import {
-    Elicit, plot, edit, elements, ui, widgets, format, compile, recorder, setWarnings,
-} from '../src/index.js';
+import { Elicit, plot, edit, elements, ui, widgets, format, compile, recorder } from '../src/index.js';
 import { compileExpr, liftExpr } from '../src/json/expr.js';
-import { flowSpec, px, steps, tick, frame, fire } from './ui-fixtures.js';
+import { flowSpec, px, steps, frame, fire } from './ui-fixtures.js';
+import { tick, attach, mount, captureWarnings } from './helpers.js';
 
-const mounted = [];
-afterEach(() => {
-    mounted.splice(0).forEach((el) => { el.destroy(); el.dom().remove(); });
-    vi.unstubAllGlobals();
-});
-function mount(spec) {
-    const el = Elicit(spec);
-    document.body.appendChild(el.dom());
-    mounted.push(el);
-    return el;
-}
+afterEach(() => { vi.unstubAllGlobals(); });
 /** The warnings `fn` logs. Resets the dedup store first. */
-async function warningsOf(fn) {
-    const seen = [];
-    const orig = console.warn;
-    console.warn = (...a) => seen.push(a.join(' '));
-    setWarnings(true);
-    try { await fn(); } finally { console.warn = orig; }
-    return seen;
-}
 
 const barSpec = (extra = {}) => ({
     width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false,
@@ -63,7 +44,7 @@ describe('margins', () => {
 describe('a destroyed chart is inert', () => {
     it('destroy() before the first frame cancels it', async () => {
         const el = Elicit(barSpec());
-        document.body.appendChild(el.dom());
+        attach(el);
         el.destroy();
         await tick();
         expect(el.dom().querySelector('svg')).toBeNull();
@@ -78,7 +59,7 @@ describe('a destroyed chart is inert', () => {
         el.on('stage', () => { stages++; });
         el.destroy();
         el.on('render', () => { renders++; });
-        const w = await warningsOf(() => {
+        const w = await captureWarnings(() => {
             el.setStage(1);
             el.nextStage();
             el.control('drag', 0).set(77);
@@ -99,7 +80,7 @@ describe('a destroyed chart is inert', () => {
     it('a live chart warns for none of it', async () => {
         const el = mount(barSpec());
         await tick();
-        const w = await warningsOf(() => {
+        const w = await captureWarnings(() => {
             el.setStage(1);
             el.control('drag', 0).set(77);
             el.emit({ type: 'click', x: 10, y: 10 });
@@ -120,7 +101,7 @@ describe('a destroyed chart is inert', () => {
         vi.stubGlobal('requestAnimationFrame', () => { asked.push(asked.length + 100); return asked[asked.length - 1]; });
         vi.stubGlobal('cancelAnimationFrame', (id) => { cancelled.push(id); });
         const el = Elicit(barSpec({ responsive: 'reflow' }));
-        document.body.appendChild(el.dom());
+        attach(el);
         await tick();
         // The frame the resize asks for, told apart from any the motion clock asked for.
         const before = asked.length;
@@ -136,7 +117,7 @@ describe('a destroyed chart is inert', () => {
         await tick();
         el.destroy();
         let built = 0;
-        const w = await warningsOf(() => { ui.attach(el, [ui.custom(() => { built++; })]); });
+        const w = await captureWarnings(() => { ui.attach(el, [ui.custom(() => { built++; })]); });
         expect(built).toBe(0);
         expect(el.dom().querySelector('.elicit-ui')).toBeNull();
         expect(w.some((m) => m.includes('ui.attach') && m.includes('destroyed'))).toBe(true);
@@ -149,7 +130,7 @@ describe('chart.setStage', () => {
         await tick();
         let fired = 0;
         el.on('stage', () => { fired++; });
-        const w = await warningsOf(() => { el.setStage('1'); el.setStage(NaN); el.setStage(-3); el.setStage(1.5); });
+        const w = await captureWarnings(() => { el.setStage('1'); el.setStage(NaN); el.setStage(-3); el.setStage(1.5); });
         expect(el.getStage()).toBe(0);
         expect(fired).toBe(0);
         expect(w.some((m) => m.includes('setStage("1")') && m.includes('whole number'))).toBe(true);
@@ -176,7 +157,7 @@ describe('chart.emit', () => {
     it('warns for an event with no type, and does not throw', async () => {
         const el = mount(barSpec());
         await tick();
-        const w = await warningsOf(() => {
+        const w = await captureWarnings(() => {
             expect(() => el.emit(undefined)).not.toThrow();
             el.emit({});
             el.control('drag', 0).emit(null);
@@ -188,7 +169,7 @@ describe('chart.emit', () => {
         const el = mount(barSpec());
         await tick();
         const view = el.scene({ mark: 'bars', index: 1 })[0];
-        const w = await warningsOf(() => { el.emit({ type: 'click', node: view }); });
+        const w = await captureWarnings(() => { el.emit({ type: 'click', node: view }); });
         expect(w).toEqual([]);
         expect(el.getSelectionAll()).toEqual([1]);
     });
@@ -199,7 +180,7 @@ describe('chart.emit', () => {
         const view = el.scene({ mark: 'bars', index: 2 })[0];
         el.setData([{ cat: 'a', n: 10, g: 'p' }]);
         await tick();
-        const w = await warningsOf(() => { el.emit({ type: 'click', node: view }); });
+        const w = await captureWarnings(() => { el.emit({ type: 'click', node: view }); });
         expect(w.some((m) => m.includes('drawn in this frame'))).toBe(true);
         expect(el.getSelectionAll()).toEqual([]);
     });
@@ -209,7 +190,7 @@ describe('chart.control warnings name the cause', () => {
     it('a click edit takes no value: .set() says to .fire()', async () => {
         const el = mount(barSpec());
         await tick();
-        const w = await warningsOf(() => { el.control('cyc', 0).set('r'); el.control('sel', 1).set(1); });
+        const w = await captureWarnings(() => { el.control('cyc', 0).set('r'); el.control('sel', 1).set(1); });
         expect(el.getData()[0].g).toBe('p');
         expect(w.filter((m) => m.includes('.fire()') && m.includes('takes no value'))).toHaveLength(2);
         expect(w.some((m) => m.includes('begin()'))).toBe(false);
@@ -219,16 +200,16 @@ describe('chart.control warnings name the cause', () => {
         const el = mount(barSpec());
         await tick();
         for (const bad of ['abc', NaN, null]) {
-            const w = await warningsOf(() => { el.control('drag', 2).set(bad); });
+            const w = await captureWarnings(() => { el.control('drag', 2).set(bad); });
             expect(el.getData()[2].n).toBe(30);
             expect(w).toHaveLength(1);
             expect(w[0]).toContain('has no place for');
             expect(w[0]).toContain('[0, 100]');
         }
-        const none = await warningsOf(() => { el.control('drag', 2).set(); });
+        const none = await captureWarnings(() => { el.control('drag', 2).set(); });
         expect(none[0]).toContain('no value was given');
         // A good value still writes, and one past the domain still clamps.
-        const ok = await warningsOf(() => { el.control('drag', 2).set(55); el.control('drag', 1).set(500); });
+        const ok = await captureWarnings(() => { el.control('drag', 2).set(55); el.control('drag', 1).set(500); });
         expect(ok).toEqual([]);
         const n = el.getData().map((d) => d.n);
         expect(n[1]).toBe(100);
@@ -238,7 +219,7 @@ describe('chart.control warnings name the cause', () => {
     it('a string index is called a string, not a missing row', async () => {
         const el = mount(barSpec());
         await tick();
-        const w = await warningsOf(() => { el.control('drag', '1').set(5); });
+        const w = await captureWarnings(() => { el.control('drag', '1').set(5); });
         expect(el.getData()[1].n).toBe(20);
         expect(w).toHaveLength(1);
         expect(w[0]).toContain('the string "1"');
@@ -344,7 +325,7 @@ describe('ui.handles', () => {
     });
 
     it('reads every key of its `on` query without a warning', async () => {
-        expect(await warningsOf(() => { ui.handles({ on: { mark: 'note', index: 1 } }); ui.handles({ on: { mark: 'note' } }); ui.handles(); })).toEqual([]);
+        expect(await captureWarnings(() => { ui.handles({ on: { mark: 'note', index: 1 } }); ui.handles({ on: { mark: 'note' } }); ui.handles(); })).toEqual([]);
     });
 });
 
@@ -353,14 +334,14 @@ describe('ui.actions', () => {
         const el = mount(flowSpec());
         await tick();
         const item = { icon: 'trash', label: 'Remove', edit: 'delete' };
-        const w = await warningsOf(() => { ui.attach(el, [ui.actions({ on: { mark: 'note' }, placement: 'topright', items: [item] })]); });
+        const w = await captureWarnings(() => { ui.attach(el, [ui.actions({ on: { mark: 'note' }, placement: 'topright', items: [item] })]); });
         expect(w).toHaveLength(1);
         expect(w[0]).toContain('"topright"');
         fire(el.dom(), 'pointermove', px(steps()[0]));
         await frame();
         // Off the top-right corner, not centred on the mark.
         expect(el.dom().querySelector('.elicit-ui-group').style.transform).toContain('translate(0, -100%)');
-        expect(await warningsOf(() => { ui.actions({ placement: 'bottom-left' }); ui.actions(); })).toEqual([]);
+        expect(await captureWarnings(() => { ui.actions({ placement: 'bottom-left' }); ui.actions(); })).toEqual([]);
     });
 });
 
@@ -395,7 +376,7 @@ describe('widgets', () => {
     it('interval and region seed inside the domain they are given', async () => {
         expect(widgets.interval().data).toEqual([{ cat: 'estimate', mean: 50, lo: 30, hi: 70 }]);
         expect(widgets.region().data).toEqual([{ x1: 3, x2: 7, y1: 3, y2: 7 }]);
-        const w = await warningsOf(async () => {
+        const w = await captureWarnings(async () => {
             const a = mount(widgets.interval({ domain: [0, 1] }));
             const b = mount(widgets.region({ domain: { x: [0, 1], y: [100, 200] } }));
             await tick();
@@ -434,7 +415,7 @@ describe('widgets take one vocabulary', () => {
     });
 
     it('warns once for an option a widget does not read, naming the ones it does', async () => {
-        const w = await warningsOf(() => {
+        const w = await captureWarnings(() => {
             widgets.multipleChoice({ max: 2 });
             widgets.histogram({ values: [1], max: 10 });
             widgets.region({ xDomain: [0, 1] });
@@ -444,7 +425,7 @@ describe('widgets take one vocabulary', () => {
         expect(w[0]).toContain('widgets.multipleChoice({ max: … })');
         expect(w[0]).toContain('maxChoices');
         expect(w.some((m) => m.includes('widgets.lineCone({ stage: … })'))).toBe(true);
-        expect(await warningsOf(() => { widgets.likert({ options: ['a'], value: 'a', stage: 0 }); })).toEqual([]);
+        expect(await captureWarnings(() => { widgets.likert({ options: ['a'], value: 'a', stage: 0 }); })).toEqual([]);
     });
 
     it('probabilityTokens removes a token on Alt-click only', () => {
@@ -463,7 +444,7 @@ describe('renderer by name', () => {
         const el = mount({ ...barSpec(), renderer: 'canvas' });
         await tick();
         expect(el.dom().querySelector('canvas')).not.toBeNull();
-        const w = await warningsOf(() => { mount({ ...barSpec(), renderer: 'webgl' }); });
+        const w = await captureWarnings(() => { mount({ ...barSpec(), renderer: 'webgl' }); });
         expect(w.some((m) => m.includes('"webgl"') && m.includes('"svg", "canvas"'))).toBe(true);
     });
     it('records a name as the same name', () => {
@@ -485,7 +466,7 @@ describe('hover names a row as the selection does', () => {
         expect(el.hover({ table: 'steps', index: 2 })).toBe(true);
         expect(el.getHover()).toBe(2);
         expect(heard).toEqual([1, { table: 'flows', index: 0 }, 2]);
-        const w = await warningsOf(() => { el.hover({ table: 'nope', index: 0 }); });
+        const w = await captureWarnings(() => { el.hover({ table: 'nope', index: 0 }); });
         expect(el.getHover()).toBe(null);
         expect(w.some((m) => m.includes('no table "nope"'))).toBe(true);
     });
@@ -563,7 +544,7 @@ describe('ui `on` is a SceneQuery everywhere', () => {
         ] })]);
         fire(el.dom(), 'contextmenu', px(S[0]));
         expect(menuLabels(el)).toEqual(['On any note']);
-        const w = await warningsOf(() => {
+        const w = await captureWarnings(() => {
             const items = [{ label: 'Old', on: 'note', onSelect: () => {} }];
             const b = mount(flowSpec());
             ui.attach(b, [ui.contextMenu({ items })]);
