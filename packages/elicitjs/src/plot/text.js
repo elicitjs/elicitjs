@@ -19,7 +19,7 @@
 //   textX — value on x, y parked at the vertical centre (a 1-D label along x)
 //   textY — value on y, x parked at the horizontal centre (a 1-D label along y)
 
-import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, rawChannel, markDefaults, positionalKeys, markCommon, themeOf, missingValue } from './mark.js';
+import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, rawChannel, markDefaults, positionalKeys, markCommon, themeOf, missingValue, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { measureBlock } from '../core/measure.js';
 import { turn } from './linkRouter.js';
@@ -215,20 +215,8 @@ export function text(options = {}) {
     }
 }
 
-/**
- * A 1-D label along x: value on x, parked at the vertical centre.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function textX(options = {}) {
-    return text({ ...options, orientation: 'horizontal' });
-}
+/** A 1-D label along x: value on x, parked at the vertical centre. */
+export const textX = oriented(text, 'horizontal');
 
-/**
- * A 1-D label along y: value on y, parked at the horizontal centre.
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function textY(options = {}) {
-    return text({ ...options, orientation: 'vertical' });
-}
+/** A 1-D label along y: value on y, parked at the horizontal centre. */
+export const textY = oriented(text, 'vertical');

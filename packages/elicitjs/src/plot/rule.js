@@ -10,7 +10,7 @@
 // No `pointerEvents` here on purpose: the engine silences a rule with no edit.
 
 import { isBand } from '../core/scales.js';
-import { encodeChannel, categorySlot, resolveStyle, normalizeMarkOptions, positionalKeys, markCommon, markDefaults, themeOf, resolveValueAxis, missingValue, hasSpan, spanEnds } from './mark.js';
+import { encodeChannel, categorySlot, resolveStyle, normalizeMarkOptions, positionalKeys, markCommon, markDefaults, themeOf, resolveValueAxis, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 
 /**
@@ -119,20 +119,8 @@ export function rule(options = {}) {
     };
 }
 
-/**
- * A horizontal reference line at a y value (spans the full width).
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function ruleY(options = {}) {
-    return rule({ ...options, orientation: 'vertical' });
-}
+/** A horizontal reference line at a y value (spans the full width). */
+export const ruleY = oriented(rule, 'vertical');
 
-/**
- * A vertical reference line at an x value (spans the full height).
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function ruleX(options = {}) {
-    return rule({ ...options, orientation: 'horizontal' });
-}
+/** A vertical reference line at an x value (spans the full height). */
+export const ruleX = oriented(rule, 'horizontal');

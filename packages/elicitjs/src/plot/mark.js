@@ -449,14 +449,24 @@ export function spanEnds(scales, channels, axis, datum, index, data, { base, mis
     return [end(`${axis}1`), end(`${axis}2`)];
 }
 
-/** @param {any} scale */
-
 /**
  * The `orientation` word for a value axis (the inverse of `resolveValueAxis`).
  * @param {'x' | 'y'} axis
  * @returns {'horizontal' | 'vertical'}
  */
 export const orientationOf = (axis) => (axis === 'x' ? 'horizontal' : 'vertical');
+
+/**
+ * A `…X` / `…Y` variant keyword: `factory` with `orientation` pinned, so
+ * `oriented(bar, 'vertical')(o)` is `bar({ ...o, orientation: 'vertical' })`.
+ * A function declaration, so it is hoisted for the marks that call it at load.
+ * @param {(options?: any) => import('../types').Mark} factory
+ * @param {'horizontal' | 'vertical'} orientation
+ * @returns {(options?: any) => import('../types').Mark}
+ */
+export function oriented(factory, orientation) {
+    return (options = {}) => factory({ ...options, orientation });
+}
 
 /**
  * Resolve a datum's category key on a band/point axis: the discrete counterpart to

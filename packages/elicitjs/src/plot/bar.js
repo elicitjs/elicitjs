@@ -1,6 +1,6 @@
 // @ts-check
 import { baselineOf, isBand } from '../core/scales.js';
-import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, resolveValueAxis, orientationOf, missingValue, hasSpan, spanEnds } from './mark.js';
+import { encodeChannel, encodeValue, categorySlot, resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, resolveValueAxis, orientationOf, missingValue, hasSpan, spanEnds, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
 import { groupByPosition, stackLayout, stackDescriptor, stackFieldOf, stackFieldSchema, stackOrder, orderMembers, checkStackChannel } from './stack.js';
@@ -319,18 +319,5 @@ export function bar(options = {}) {
     };
 }
 
-/**
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function barY(options = {}) {
-    return bar({ ...options, orientation: 'vertical' });
-}
-
-/**
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function barX(options = {}) {
-    return bar({ ...options, orientation: 'horizontal' });
-}
+export const barY = oriented(bar, 'vertical');
+export const barX = oriented(bar, 'horizontal');

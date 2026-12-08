@@ -20,7 +20,7 @@
 
 import { baselineOf } from '../core/scales.js';
 import { warn } from '../core/dev.js';
-import { encodeChannel, categorySlot, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, orientationOf, missingValue } from './mark.js';
+import { encodeChannel, categorySlot, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, orientationOf, missingValue, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 
 /**
@@ -293,18 +293,5 @@ export function waffle(options = {}) {
     };
 }
 
-/**
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function waffleY(options = {}) {
-    return waffle({ ...options, orientation: 'vertical' });
-}
-
-/**
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function waffleX(options = {}) {
-    return waffle({ ...options, orientation: 'horizontal' });
-}
+export const waffleY = oriented(waffle, 'vertical');
+export const waffleX = oriented(waffle, 'horizontal');

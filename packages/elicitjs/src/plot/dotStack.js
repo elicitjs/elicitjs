@@ -11,7 +11,7 @@
 // The stack axis is a count: each token takes 2r + gap px. `dotStackY` stacks
 // upward (category on x), `dotStackX` rightward (category on y).
 
-import { encodeChannel, categoryOf, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue } from './mark.js';
+import { encodeChannel, categoryOf, resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveValueAxis, missingValue, oriented } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { offsetScaleOf } from '../core/scales.js';
 import { warn } from '../core/dev.js';
@@ -199,20 +199,8 @@ export function dotStack(options = {}) {
     };
 }
 
-/**
- * Stack tokens upward (category on x).
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function dotStackY(options = {}) {
-    return dotStack({ ...options, orientation: 'vertical' });
-}
+/** Stack tokens upward (category on x). */
+export const dotStackY = oriented(dotStack, 'vertical');
 
-/**
- * Stack tokens rightward (category on y).
- * @param {any} [options]
- * @returns {import('../types').Mark}
- */
-export function dotStackX(options = {}) {
-    return dotStack({ ...options, orientation: 'horizontal' });
-}
+/** Stack tokens rightward (category on y). */
+export const dotStackX = oriented(dotStack, 'horizontal');
