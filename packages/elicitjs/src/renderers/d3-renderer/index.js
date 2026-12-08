@@ -16,6 +16,48 @@ import { measureText, textBox } from "../../core/measure.js";
 const cssProp = (/** @type {string} */ k) =>
   k.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
 
+// Most of a frame's nodes are as they were, and writing an attribute costs even
+// when it is given the value it has. These two write only a difference; the
+// result is what d3's `attr` and `style` leave. Use them with
+// `sel.call(putAttr, name, value)`.
+
+/**
+ * @param {any} sel
+ * @param {string} name
+ * @param {any} value a value, or a function of the datum; null removes
+ */
+function putAttr(sel, name, value) {
+  const fn = typeof value === "function" ? value : null;
+  sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
+    const el = nodes[i];
+    const v = fn ? fn.call(el, d, i, nodes) : value;
+    if (v == null) {
+      if (el.hasAttribute(name)) el.removeAttribute(name);
+    } else if (el.getAttribute(name) !== String(v)) {
+      el.setAttribute(name, v);
+    }
+  });
+}
+
+/**
+ * @param {any} sel
+ * @param {string} name a CSS property
+ * @param {any} value a value, or a function of the datum; null removes
+ */
+function putStyle(sel, name, value) {
+  const fn = typeof value === "function" ? value : null;
+  sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
+    const el = nodes[i];
+    const v = fn ? fn.call(el, d, i, nodes) : value;
+    const now = el.style.getPropertyValue(name);
+    if (v == null) {
+      if (now !== "") el.style.removeProperty(name);
+    } else if (now !== String(v)) {
+      el.style.setProperty(name, v);
+    }
+  });
+}
+
 export class D3Renderer {
   constructor() {
     // node field -> [SVG attribute, base default], read by `_applyStyle`.
@@ -428,47 +470,47 @@ export class D3Renderer {
     // 'scale' uses a viewBox at 100% width; other modes size in pixels.
     if (responsive === "scale") {
       svg
-        .attr("viewBox", `0 0 ${width} ${height}`)
-        .attr("preserveAspectRatio", "xMidYMid meet")
-        .attr("width", null)
-        .attr("height", null)
-        .style("width", "100%")
-        .style("height", "auto");
+        .call(putAttr, "viewBox", `0 0 ${width} ${height}`)
+        .call(putAttr, "preserveAspectRatio", "xMidYMid meet")
+        .call(putAttr, "width", null)
+        .call(putAttr, "height", null)
+        .call(putStyle, "width", "100%")
+        .call(putStyle, "height", "auto");
     } else {
       svg
-        .attr("viewBox", null)
-        .attr("width", width)
-        .attr("height", height)
-        .style("width", null)
-        .style("height", null);
+        .call(putAttr, "viewBox", null)
+        .call(putAttr, "width", width)
+        .call(putAttr, "height", height)
+        .call(putStyle, "width", null)
+        .call(putStyle, "height", null);
     }
 
-    svg.style("overflow", overflow === "visible" ? "visible" : null);
+    svg.call(putStyle, "overflow", overflow === "visible" ? "visible" : null);
     // `clip` confines the marks, guides and effects (not chrome) to its rect.
     if (clip) {
       let defs = svg.select("defs");
       if (defs.empty()) defs = /** @type {any} */ (svg).insert("defs", ":first-child");
       if (!this._clipId) this._clipId = `ec${Math.random().toString(36).slice(2, 8)}`;
       let cp = defs.select(`#${this._clipId}`);
-      if (cp.empty()) cp = defs.append("clipPath").attr("id", this._clipId);
+      if (cp.empty()) cp = defs.append("clipPath").call(putAttr, "id", this._clipId);
       let r = cp.select("rect");
       if (r.empty()) r = cp.append("rect");
-      r.attr("x", clip.x).attr("y", clip.y).attr("width", clip.width).attr("height", clip.height);
+      r.call(putAttr, "x", clip.x).call(putAttr, "y", clip.y).call(putAttr, "width", clip.width).call(putAttr, "height", clip.height);
     }
     // Applied to the mark layer, guides and data effects; chrome stays unclipped.
     this._clipUrl = clip ? `url(#${this._clipId})` : null;
 
     const g = svg
       .select(".scene-container")
-      .attr("transform", `translate(${margins.left},${margins.top})`);
+      .call(putAttr, "transform", `translate(${margins.left},${margins.top})`);
     g.select("rect.plane")
-      .attr("width", innerWidth)
-      .attr("height", innerHeight);
+      .call(putAttr, "width", innerWidth)
+      .call(putAttr, "height", innerHeight);
     const layers = this._sceneLayers(g);
-    layers.marks.attr("clip-path", this._clipUrl);
-    this._subLayer(layers.guideBack, "guides-data").attr("clip-path", this._clipUrl);
-    this._subLayer(layers.guideFront, "guides-data").attr("clip-path", this._clipUrl);
-    this._subLayer(layers.effects, "effects-data").attr("clip-path", this._clipUrl);
+    layers.marks.call(putAttr, "clip-path", this._clipUrl);
+    this._subLayer(layers.guideBack, "guides-data").call(putAttr, "clip-path", this._clipUrl);
+    this._subLayer(layers.guideFront, "guides-data").call(putAttr, "clip-path", this._clipUrl);
+    this._subLayer(layers.effects, "effects-data").call(putAttr, "clip-path", this._clipUrl);
     return { g, plane: g.select("rect.plane") };
   }
 
@@ -972,10 +1014,10 @@ export class D3Renderer {
     }
     if (keys) {
       sel
-        .attr("tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
-        .attr("role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
+        .call(putAttr, "tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
+        .call(putAttr, "role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
         // Hide the browser focus ring unless `focusOutline`.
-        .style("outline", this._focusOutline ? null : "none");
+        .call(putStyle, "outline", this._focusOutline ? null : "none");
     }
     return sel;
   }
@@ -1057,20 +1099,20 @@ export class D3Renderer {
   _applyStyle(sel, defaults = {}) {
     for (const [field, attr, base] of this.STYLE_ATTRS) {
       const def = field in defaults ? defaults[field] : base;
-      sel.attr(attr, (/** @type {any} */ d) =>
+      sel.call(putAttr, attr, (/** @type {any} */ d) =>
         d[field] != null ? d[field] : def,
       );
     }
     // Gradient fill via url(); an effect restyle still wins.
     sel.filter((/** @type {any} */ d) => !!(d && d.fillGradient))
-      .attr("fill", (/** @type {any} */ d) => `url(#${this._gradientId(d.fillGradient)})`);
+      .call(putAttr, "fill", (/** @type {any} */ d) => `url(#${this._gradientId(d.fillGradient)})`);
     // A picture fill, the same way: a <pattern> over the node's box.
     sel.filter((/** @type {any} */ d) => !!(d && d.fillImage))
-      .attr("fill", (/** @type {any} */ d) => this._imageFillPaint(d));
+      .call(putAttr, "fill", (/** @type {any} */ d) => this._imageFillPaint(d));
     // DOM tags for tests and stylesheets: ghost preview, hit-only node, handle channel.
-    sel.attr("data-ghost", (/** @type {any} */ d) => (d.ghost ? "" : null));
-    sel.attr("data-hit", (/** @type {any} */ d) => (d.hit ? "" : null));
-    sel.attr("data-channel", (/** @type {any} */ d) => (d.channel != null ? d.channel : null));
+    sel.call(putAttr, "data-ghost", (/** @type {any} */ d) => (d.ghost ? "" : null));
+    sel.call(putAttr, "data-hit", (/** @type {any} */ d) => (d.hit ? "" : null));
+    sel.call(putAttr, "data-channel", (/** @type {any} */ d) => (d.channel != null ? d.channel : null));
     return sel;
   }
 
@@ -1085,11 +1127,11 @@ export class D3Renderer {
   _applyEffectStyle(sel, cursorDefault = "move") {
     for (const key of ELEMENT_EFFECT_PROPS) {
       if (key === "cursor") continue;
-      sel.style(cssProp(key), (/** @type {any} */ d) =>
+      sel.call(putStyle, cssProp(key), (/** @type {any} */ d) =>
         d.effectStyle && d.effectStyle[key] != null ? d.effectStyle[key] : null,
       );
     }
-    sel.style("cursor", (/** @type {any} */ d) => {
+    sel.call(putStyle, "cursor", (/** @type {any} */ d) => {
       if (d.effectStyle && d.effectStyle.cursor != null) return d.effectStyle.cursor;
       return d.editable ? d.cursor || cursorDefault : "default";
     });
@@ -1112,46 +1154,46 @@ export class D3Renderer {
   /** @param {any} sel */
   _geomRect(sel) {
     sel
-      .attr("x", (/** @type {any} */ d) => d.x)
-      .attr("y", (/** @type {any} */ d) => d.y)
-      .attr("width", (/** @type {any} */ d) => d.width)
-      .attr("height", (/** @type {any} */ d) => Math.max(0, d.height)) // no negative height
+      .call(putAttr, "x", (/** @type {any} */ d) => d.x)
+      .call(putAttr, "y", (/** @type {any} */ d) => d.y)
+      .call(putAttr, "width", (/** @type {any} */ d) => d.width)
+      .call(putAttr, "height", (/** @type {any} */ d) => Math.max(0, d.height)) // no negative height
       // Corner radius; `ry` defaults to `rx`.
-      .attr("rx", (/** @type {any} */ d) => (d.rx != null ? d.rx : null))
-      .attr("ry", (/** @type {any} */ d) =>
+      .call(putAttr, "rx", (/** @type {any} */ d) => (d.rx != null ? d.rx : null))
+      .call(putAttr, "ry", (/** @type {any} */ d) =>
         d.ry != null ? d.ry : d.rx != null ? d.rx : null,
       )
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /** @param {any} sel */
   _geomCircle(sel) {
     sel
-      .attr("cx", (/** @type {any} */ d) => d.cx)
-      .attr("cy", (/** @type {any} */ d) => d.cy)
-      .attr("r", (/** @type {any} */ d) => Math.max(0, d.r != null ? d.r : 5))
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "cx", (/** @type {any} */ d) => d.cx)
+      .call(putAttr, "cy", (/** @type {any} */ d) => d.cy)
+      .call(putAttr, "r", (/** @type {any} */ d) => Math.max(0, d.r != null ? d.r : 5))
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /** @param {any} sel */
   _geomEllipse(sel) {
     sel
-      .attr("cx", (/** @type {any} */ d) => d.cx)
-      .attr("cy", (/** @type {any} */ d) => d.cy)
-      .attr("rx", (/** @type {any} */ d) => Math.max(0, d.rx != null ? d.rx : 5))
-      .attr("ry", (/** @type {any} */ d) => Math.max(0, d.ry != null ? d.ry : 5))
+      .call(putAttr, "cx", (/** @type {any} */ d) => d.cx)
+      .call(putAttr, "cy", (/** @type {any} */ d) => d.cy)
+      .call(putAttr, "rx", (/** @type {any} */ d) => Math.max(0, d.rx != null ? d.rx : 5))
+      .call(putAttr, "ry", (/** @type {any} */ d) => Math.max(0, d.ry != null ? d.ry : 5))
       // markCenter reads cx/cy first, so an ellipse rotates about its own centre.
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /** @param {any} sel */
   _geomLine(sel) {
     sel
-      .attr("x1", (/** @type {any} */ d) => d.x1)
-      .attr("x2", (/** @type {any} */ d) => d.x2)
-      .attr("y1", (/** @type {any} */ d) => d.y1)
-      .attr("y2", (/** @type {any} */ d) => d.y2)
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "x1", (/** @type {any} */ d) => d.x1)
+      .call(putAttr, "x2", (/** @type {any} */ d) => d.x2)
+      .call(putAttr, "y1", (/** @type {any} */ d) => d.y1)
+      .call(putAttr, "y2", (/** @type {any} */ d) => d.y2)
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
   }
 
   /**
@@ -1160,36 +1202,36 @@ export class D3Renderer {
    */
   _geomText(sel, anchorDefault = "start") {
     // A stroke on text is a halo behind the glyphs.
-    sel.style("paint-order", "stroke");
+    sel.call(putStyle, "paint-order", "stroke");
     sel
-      .attr("x", (/** @type {any} */ d) => d.x)
-      .attr("y", (/** @type {any} */ d) => d.y)
-      .attr(
-        "text-anchor",
+      .call(putAttr, "x", (/** @type {any} */ d) => d.x)
+      .call(putAttr, "y", (/** @type {any} */ d) => d.y)
+      .call(putAttr, "text-anchor",
         (/** @type {any} */ d) => d.textAnchor || anchorDefault,
       )
       // Vertical anchor (`lineAnchor` → dominant-baseline).
-      .attr(
-        "dominant-baseline",
+      .call(putAttr, "dominant-baseline",
         (/** @type {any} */ d) => d.dominantBaseline || null,
       )
-      .attr("font-size", (/** @type {any} */ d) =>
+      .call(putAttr, "font-size", (/** @type {any} */ d) =>
         d.fontSize != null ? d.fontSize : this._themeFontSize(),
       )
-      .attr("font-weight", (/** @type {any} */ d) => (d.fontWeight != null ? d.fontWeight : null))
+      .call(putAttr, "font-weight", (/** @type {any} */ d) => (d.fontWeight != null ? d.fontWeight : null))
       // Unset inherits the root svg's theme family.
-      .attr("font-family", (/** @type {any} */ d) => (d.fontFamily != null ? d.fontFamily : null))
-      .attr("font-style", (/** @type {any} */ d) => (d.fontStyle != null ? d.fontStyle : null))
+      .call(putAttr, "font-family", (/** @type {any} */ d) => (d.fontFamily != null ? d.fontFamily : null))
+      .call(putAttr, "font-style", (/** @type {any} */ d) => (d.fontStyle != null ? d.fontStyle : null))
       // Math degrees on the node; _angleTransform converts to SVG rotate.
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d));
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d));
 
     // A wrapped label paints `lines` as tspans; `text` stays the whole string.
     sel.each(/** @this {SVGTextElement} */ function (/** @type {any} */ d) {
       const node = d3.select(this);
       const lines = Array.isArray(d.lines) ? d.lines : null;
       if (!lines || lines.length <= 1) {
-        node.selectAll("tspan").remove();
-        node.text(lines ? lines[0] || "" : d.text);
+        const text = lines ? lines[0] || "" : d.text;
+        // Setting the text also drops any tspans. Equal text is left alone:
+        // writing it makes a new text node, which is laid out again.
+        if (this.firstElementChild || this.textContent !== (text == null ? "" : String(text))) node.text(text);
         return;
       }
       const size = d.fontSize != null ? d.fontSize : 12;
@@ -1199,16 +1241,19 @@ export class D3Renderer {
       const first = d.lineAnchor === "top" ? 0
         : d.lineAnchor === "bottom" ? -(lines.length - 1) * step
         : (-(lines.length - 1) * step) / 2;
-      node.text(null);
+      // Plain text from a one-line frame goes; tspans stay for the join.
+      if (!this.firstElementChild) node.text(null);
       node
         .selectAll("tspan")
         .data(lines)
         .join("tspan")
-        .attr("x", d.x)
-        .attr("dy", (/** @type {any} */ _l, /** @type {number} */ i) =>
+        .call(putAttr, "x", d.x)
+        .call(putAttr, "dy", (/** @type {any} */ _l, /** @type {number} */ i) =>
           i === 0 ? first : step,
         )
-        .text((/** @type {any} */ l) => l);
+        .each((/** @type {any} */ l, /** @type {number} */ i, /** @type {any} */ spans) => {
+          if (spans[i].textContent !== String(l)) spans[i].textContent = l;
+        });
     });
   }
 
@@ -1230,15 +1275,15 @@ export class D3Renderer {
       .selectAll("image")
       .data(ofType("image"), (/** @type {any} */ d) => d.key)
       .join("image")
-      .style("pointer-events", "none")
-      .attr("x", (/** @type {any} */ d) => d.x)
-      .attr("y", (/** @type {any} */ d) => d.y)
-      .attr("width", (/** @type {any} */ d) => d.width)
-      .attr("height", (/** @type {any} */ d) => d.height)
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d))
-      .attr("preserveAspectRatio", "none")
-      .attr("href", (/** @type {any} */ d) => d.href)
-      .attr("opacity", (/** @type {any} */ d) =>
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "x", (/** @type {any} */ d) => d.x)
+      .call(putAttr, "y", (/** @type {any} */ d) => d.y)
+      .call(putAttr, "width", (/** @type {any} */ d) => d.width)
+      .call(putAttr, "height", (/** @type {any} */ d) => d.height)
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d))
+      .call(putAttr, "preserveAspectRatio", "none")
+      .call(putAttr, "href", (/** @type {any} */ d) => d.href)
+      .call(putAttr, "opacity", (/** @type {any} */ d) =>
         d.opacity != null ? d.opacity : null,
       );
     imgSel.lower();
@@ -1248,8 +1293,8 @@ export class D3Renderer {
       .selectAll("rect.bg-rect")
       .data(ofType("rect"))
       .join("rect")
-      .attr("class", "bg-rect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "bg-rect")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
 
@@ -1258,8 +1303,8 @@ export class D3Renderer {
       .selectAll("circle.bg-circle")
       .data(ofType("circle"))
       .join("circle")
-      .attr("class", "bg-circle")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "bg-circle")
+      .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
 
@@ -1267,7 +1312,7 @@ export class D3Renderer {
       .selectAll("line")
       .data(ofType("line"))
       .join("line")
-      .style("pointer-events", "none");
+      .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
     this._applyStyle(lineSel, {
       stroke: "#6b7280",
@@ -1279,7 +1324,7 @@ export class D3Renderer {
       .selectAll("text")
       .data(ofType("text"))
       .join("text")
-      .style("pointer-events", "none");
+      .call(putStyle, "pointer-events", "none");
     this._geomText(textSel, "middle");
     this._applyStyle(textSel, { fill: "#374151", opacity: 1 });
 
@@ -1287,9 +1332,9 @@ export class D3Renderer {
       .selectAll("path.bg-path")
       .data(ofType("path"))
       .join("path")
-      .attr("class", "bg-path")
-      .style("pointer-events", "none")
-      .attr("d", (/** @type {any} */ d) => {
+      .call(putAttr, "class", "bg-path")
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
@@ -1314,8 +1359,8 @@ export class D3Renderer {
       .selectAll("rect.guide-region")
       .data(guideRects)
       .join("rect")
-      .attr("class", "guide-region")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-region")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, {
       fill: "none",
@@ -1340,8 +1385,8 @@ export class D3Renderer {
       .selectAll("rect.guide-rect")
       .data(ofType("rect"))
       .join("rect")
-      .attr("class", "guide-rect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-rect")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, { fill: "none", stroke: "none", strokeWidth: 1, opacity: 1 });
 
@@ -1349,8 +1394,8 @@ export class D3Renderer {
       .selectAll("line.guide-line")
       .data(ofType("line"))
       .join("line")
-      .attr("class", "guide-line")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-line")
+      .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
     this._applyStyle(lineSel, {
       stroke: "black",
@@ -1362,8 +1407,8 @@ export class D3Renderer {
       .selectAll("circle.guide-circle")
       .data(ofType("circle"))
       .join("circle")
-      .attr("class", "guide-circle")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-circle")
+      .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, {
       fill: "none",
@@ -1376,9 +1421,9 @@ export class D3Renderer {
       .selectAll("path.guide-path")
       .data(ofType("path"))
       .join("path")
-      .attr("class", "guide-path")
-      .style("pointer-events", "none")
-      .attr("d", (/** @type {any} */ d) => {
+      .call(putAttr, "class", "guide-path")
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
@@ -1393,8 +1438,8 @@ export class D3Renderer {
       .selectAll("text.guide-label")
       .data(ofType("text"))
       .join("text")
-      .attr("class", "guide-label")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "guide-label")
+      .call(putStyle, "pointer-events", "none");
     this._geomText(textSel, "start");
     this._applyStyle(textSel, { fill: "black", opacity: 1 });
 
@@ -1426,8 +1471,8 @@ export class D3Renderer {
       .selectAll("circle.effect")
       .data(ofType("circle"))
       .join("circle")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomCircle(circleSel);
     this._applyStyle(circleSel, effectPaint);
 
@@ -1435,8 +1480,8 @@ export class D3Renderer {
       .selectAll("rect.effect")
       .data(ofType("rect"))
       .join("rect")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomRect(rectSel);
     this._applyStyle(rectSel, effectPaint);
 
@@ -1444,8 +1489,8 @@ export class D3Renderer {
       .selectAll("ellipse.effect")
       .data(ofType("ellipse"))
       .join("ellipse")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomEllipse(ellipseSel);
     this._applyStyle(ellipseSel, effectPaint);
 
@@ -1453,8 +1498,8 @@ export class D3Renderer {
       .selectAll("line.effect")
       .data(ofType("line"))
       .join("line")
-      .attr("class", "effect")
-      .style("pointer-events", "none");
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none");
     this._geomLine(lineSel);
     this._applyStyle(lineSel, effectPaint);
 
@@ -1462,9 +1507,9 @@ export class D3Renderer {
       .selectAll("path.effect")
       .data(ofType("path"))
       .join("path")
-      .attr("class", "effect")
-      .style("pointer-events", "none")
-      .attr("d", (/** @type {any} */ d) =>
+      .call(putAttr, "class", "effect")
+      .call(putStyle, "pointer-events", "none")
+      .call(putAttr, "d", (/** @type {any} */ d) =>
         d.d ? d.d : lineGenerator(d.curve, d.closed)(d.points || []),
       );
     this._applyStyle(pathSel, effectPaint);
@@ -1489,9 +1534,8 @@ export class D3Renderer {
       .selectAll("rect.mark")
       .data(markRects)
       .join("rect")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
       .call((/** @type {any} */ s) => this._wire(s));
@@ -1514,16 +1558,16 @@ export class D3Renderer {
       .selectAll("rect.mark-hit")
       .data(hitRects)
       .join("rect")
-      .attr("class", "mark-hit")
-      .style("pointer-events", "all")
-      .style("fill", "transparent")
-      .style("cursor", (/** @type {any} */ d) => d.cursor || "move")
-      .attr("x", (/** @type {any} */ d) => rectHitBox(d, minGrab).x)
-      .attr("y", (/** @type {any} */ d) => rectHitBox(d, minGrab).y)
-      .attr("width", (/** @type {any} */ d) => rectHitBox(d, minGrab).w)
-      .attr("height", (/** @type {any} */ d) => rectHitBox(d, minGrab).h)
+      .call(putAttr, "class", "mark-hit")
+      .call(putStyle, "pointer-events", "all")
+      .call(putStyle, "fill", "transparent")
+      .call(putStyle, "cursor", (/** @type {any} */ d) => d.cursor || "move")
+      .call(putAttr, "x", (/** @type {any} */ d) => rectHitBox(d, minGrab).x)
+      .call(putAttr, "y", (/** @type {any} */ d) => rectHitBox(d, minGrab).y)
+      .call(putAttr, "width", (/** @type {any} */ d) => rectHitBox(d, minGrab).w)
+      .call(putAttr, "height", (/** @type {any} */ d) => rectHitBox(d, minGrab).h)
       // rectHitBox is unrotated; follow the bar's rotation.
-      .attr("transform", (/** @type {any} */ d) => this._angleTransform(d))
+      .call(putAttr, "transform", (/** @type {any} */ d) => this._angleTransform(d))
       .call((/** @type {any} */ s) => this._wire(s, false));
     // Keep the hit rect at the bottom: it is a fallback and must not cover real
     // nodes (e.g. stack boundary handles). Never raise() it.
@@ -1533,9 +1577,8 @@ export class D3Renderer {
       .selectAll("circle.mark")
       .data(markCircles)
       .join("circle")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
       .call((/** @type {any} */ s) => this._wire(s));
@@ -1568,35 +1611,35 @@ export class D3Renderer {
 
     /** @param {any} sel */
     const wire = (sel) => sel
-      .attr("class", "mark-hit")
-      .style("cursor", (/** @type {any} */ d) => d.cursor || "move")
+      .call(putAttr, "class", "mark-hit")
+      .call(putStyle, "cursor", (/** @type {any} */ d) => d.cursor || "move")
       .call((/** @type {any} */ s) => this._wire(s, false))
       .lower();
 
     layer.selectAll("circle.mark-hit").data(dots).join("circle")
-      .attr("cx", (/** @type {any} */ d) => d.cx)
-      .attr("cy", (/** @type {any} */ d) => d.cy)
-      .attr("r", reach)
-      .style("fill", "transparent")
-      .style("pointer-events", "all")
+      .call(putAttr, "cx", (/** @type {any} */ d) => d.cx)
+      .call(putAttr, "cy", (/** @type {any} */ d) => d.cy)
+      .call(putAttr, "r", reach)
+      .call(putStyle, "fill", "transparent")
+      .call(putStyle, "pointer-events", "all")
       .call(wire);
 
     layer.selectAll("line.mark-hit").data(strokes.filter((d) => d.type === "line")).join("line")
       .call((/** @type {any} */ sel) => this._geomLine(sel))
-      .style("stroke", "transparent")
-      .style("stroke-width", 2 * reach)
-      .style("stroke-linecap", "round")
-      .style("pointer-events", "stroke")
+      .call(putStyle, "stroke", "transparent")
+      .call(putStyle, "stroke-width", 2 * reach)
+      .call(putStyle, "stroke-linecap", "round")
+      .call(putStyle, "pointer-events", "stroke")
       .call(wire);
 
     layer.selectAll("path.mark-hit").data(strokes.filter((d) => d.type === "path")).join("path")
-      .attr("d", (/** @type {any} */ d) => d.d || lineGenerator(d.curve, d.closed)(d.points || []))
-      .style("fill", "none")
-      .style("stroke", "transparent")
-      .style("stroke-width", 2 * reach)
-      .style("stroke-linecap", "round")
-      .style("stroke-linejoin", "round")
-      .style("pointer-events", "stroke")
+      .call(putAttr, "d", (/** @type {any} */ d) => d.d || lineGenerator(d.curve, d.closed)(d.points || []))
+      .call(putStyle, "fill", "none")
+      .call(putStyle, "stroke", "transparent")
+      .call(putStyle, "stroke-width", 2 * reach)
+      .call(putStyle, "stroke-linecap", "round")
+      .call(putStyle, "stroke-linejoin", "round")
+      .call(putStyle, "pointer-events", "stroke")
       .call(wire);
   }
 
@@ -1611,9 +1654,8 @@ export class D3Renderer {
       .selectAll("ellipse.mark")
       .data(ellipses)
       .join("ellipse")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "visible",
       )
       .call((/** @type {any} */ s) => this._wire(s));
@@ -1632,9 +1674,8 @@ export class D3Renderer {
       .selectAll("line.mark")
       .data(lines)
       .join("line")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "auto",
       )
       .call((/** @type {any} */ s) => this._wire(s));
@@ -1653,13 +1694,12 @@ export class D3Renderer {
       .selectAll("path.mark-line")
       .data(paths)
       .join("path")
-      .attr("class", "mark-line")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark-line")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) =>
           d.pointerEvents || (d.editable || d.hoverable ? "auto" : "none"),
       )
-      .attr("d", (/** @type {any} */ d) => {
+      .call(putAttr, "d", (/** @type {any} */ d) => {
         if (d.d) return d.d;
         return lineGenerator(d.curve, d.closed)(d.points || []);
       });
@@ -1683,9 +1723,8 @@ export class D3Renderer {
       .selectAll("text.mark")
       .data(texts)
       .join("text")
-      .attr("class", "mark")
-      .style(
-        "pointer-events",
+      .call(putAttr, "class", "mark")
+      .call(putStyle, "pointer-events",
         (/** @type {any} */ d) => d.pointerEvents || "auto",
       )
       .call((/** @type {any} */ s) => this._wire(s));

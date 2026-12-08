@@ -168,11 +168,12 @@ const quantile = (xs, q) => { const s = [...xs].sort((a, b) => a - b); return s[
 /**
  * Mount each scenario, drag across it, and time every drag event.
  * @param {any} E @param {any} d3
- * @param {{ events?: number, rounds?: number, only?: string }} [opts]
+ * @param {{ events?: number, rounds?: number, only?: string, layout?: boolean }} [opts]
+ *   `layout` reads the page's size after each event, so the browser's style and layout are timed too
  * @returns {Promise<{ name: string, mountMs: number, eventMs: number, p95Ms: number, rendersPerEvent: number, changed: boolean }[]>}
  */
 export async function run(E, d3, opts = {}) {
-    const { events = 100, rounds = 5, only } = opts;
+    const { events = 100, rounds = 5, only, layout = false } = opts;
     const out = [];
     for (const scenario of scenarios(E, d3)) {
         if (only && !scenario.name.includes(only)) continue;
@@ -209,6 +210,7 @@ export async function run(E, d3, opts = {}) {
                 const x = from[0] + (to[0] - from[0]) * k, y = from[1] + (to[1] - from[1]) * k;
                 const t = performance.now();
                 driven.emit({ type: 'drag', x, y, ...node });
+                if (layout) void host.offsetHeight;
                 if (round > 0) times.push(performance.now() - t);
             }
             if (round > 0) strokeMs += performance.now() - s0;

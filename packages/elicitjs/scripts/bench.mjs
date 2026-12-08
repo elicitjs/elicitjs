@@ -6,11 +6,13 @@
 //   npm run bench -w elicitjs -- --save=before    keep the numbers in .bench/before.json
 //   npm run bench -w elicitjs -- --against=before print the change since that run
 //   npm run bench -w elicitjs -- --only=network --events=200 --rounds=10
+//   npm run bench -w elicitjs -- --layout         add the browser's style and layout after each event
 //
 // Each scenario is mounted, then dragged out and back `rounds` times with `events`
 // drag events per stroke (default 5 x 100). The number that matters is the mean
-// time of one drag event: dispatch, constraints and a full render, in script only
-// (the browser's own style, layout and paint come after and are not counted).
+// time of one drag event: dispatch, constraints and a full render, in script only.
+// The browser's own style, layout and paint come after; `--layout` counts the
+// first two. A `--layout` run is saved and compared apart from a plain one.
 // Times move a few percent from run to run; compare runs made on a quiet machine.
 //
 // To see where the time goes:
@@ -26,6 +28,7 @@ const opts = {
     events: Number(arg('events')) || 100,
     rounds: Number(arg('rounds')) || 5,
     only: arg('only'),
+    layout: process.argv.includes('--layout'),
 };
 const JSDOM_MODE = process.argv.includes('--jsdom');
 const PROFILE = process.argv.includes('--profile');
@@ -116,13 +119,13 @@ function printProfile(profile) {
 const results = await (JSDOM_MODE ? inJsdom() : inChromium());
 
 const dir = path.join(root, '.bench');
-const file = (name) => path.join(dir, `${name}${JSDOM_MODE ? '.jsdom' : ''}.json`);
+const file = (name) => path.join(dir, `${name}${JSDOM_MODE ? '.jsdom' : ''}${opts.layout ? '.layout' : ''}.json`);
 const against = arg('against');
 const base = against && fs.existsSync(file(against)) ? JSON.parse(fs.readFileSync(file(against), 'utf8')) : null;
 if (against && !base) console.log(`No saved run "${against}" for this mode (${file(against)}).`);
 
 const ms = (n) => (n < 10 ? n.toFixed(2) : n.toFixed(1)).padStart(7);
-console.log(`\n${JSDOM_MODE ? 'jsdom' : 'Chromium'}, ${opts.rounds} strokes of ${opts.events} drag events\n`);
+console.log(`\n${JSDOM_MODE ? 'jsdom' : 'Chromium'}, ${opts.rounds} strokes of ${opts.events} drag events${opts.layout ? ', with style and layout' : ''}\n`);
 console.log(`${'scenario'.padEnd(38)} ${'mount'.padStart(7)} ${'event'.padStart(7)} ${'p95'.padStart(7)}  renders${base ? '   event vs ' + against : ''}`);
 for (const r of results) {
     const was = base?.find((b) => b.name === r.name);
