@@ -5,6 +5,7 @@ import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.js';
 import { axisOf } from '../encoding.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
 import { fitChannelsOf } from '../fit.js';
+import { containerAt, nestedRows } from '../../edit/hierarchy.js';
 import { warn } from '../dev.js';
 
 /**
@@ -25,6 +26,7 @@ import { warn } from '../dev.js';
  *   boxHosts: any[],
  *   fitAxesAt: (table: string, row: any, i: number, rows: any[]) => { x: boolean, y: boolean },
  *   markContainsGate: ((nestRows: any[], nodeRows: any[]) => boolean) | null,
+ *   contained: boolean,
  *   tableOf: (feature: any) => any[],
  *   targetTableOf: (feature: any, edit: import('../../types').Edit) => string,
  *   isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
@@ -48,7 +50,7 @@ import { warn } from '../dev.js';
 export function createCompute(chart, deps) {
     const {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, layoutTableFor, boxHosts,
-        fitAxesAt, markContainsGate,
+        fitAxesAt, markContainsGate, contained,
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
@@ -58,6 +60,8 @@ export function createCompute(chart, deps) {
     // The tree table whose rows say which node is inside which.
     const nesting = hierarchyNodes ? nestingOf(schemaSpec) : null;
     const nestingTable = nesting ? nesting.table : null;
+    /** A box with every part a number. @param {any} b */
+    const finiteBox = (b) => !!b && [b.cx, b.cy, b.hw, b.hh].every(Number.isFinite);
     /** The node box rule as the fold draws it. @param {import('../../types').NodeBoxRule | null} rule */
     const foldedBoxes = (rule) => (fold ? fold.boxRule(rule) : rule);
 
@@ -108,9 +112,14 @@ export function createCompute(chart, deps) {
         if (hierarchyNodes && feature.table === hierarchyNodes && index != null && resolved.length
             && treeOf(schemaSpec, chart.tables).hasChildren(index)) {
             const fitAxes = fitAxesAt(hierarchyNodes, sourceRows[index], index, sourceRows);
-            // The size is the host's: a fold button or a port draws on it and binds none.
-            const host = feature.foldHost || feature.portHost || feature;
-            const derived = fitChannelsOf(host.channels || {}, fitAxes).filter((ch) => axisOf(ch) !== 'x' && axisOf(ch) !== 'y');
+            // The size is the mark's that draws the container's box: a title, a fold
+            // button or a port on it binds none.
+            const own = feature.foldHost || feature.portHost || feature;
+            const host = [own, ...boxHosts].find((h) => h && !h.labelBox && typeof h.nodeBox === 'function'
+                && finiteBox(h.nodeBox(sourceRows[index], index, sourceRows, chart.scales, chart.innerWidth, chart.innerHeight)));
+            const derived = host
+                ? fitChannelsOf(host.channels || {}, fitAxes).filter((ch) => axisOf(ch) !== 'x' && axisOf(ch) !== 'y')
+                : [];
             const free = resolved.filter((ch) => !derived.includes(ch.name));
             derivedOnly = !free.length;
             resolved = free;
@@ -296,6 +305,36 @@ export function createCompute(chart, deps) {
         return { kind: 'rows', rows };
     };
 
+    // A node row an edit just appended, at a point inside a container: the nesting
+    // rows that put it in that container, as `nest` would drop it there (the same
+    // landing, the nesting table's rules). Null when the chart draws no containers,
+    // the point is over none, or those rules refuse it: the row stays loose.
+    /**
+     * @param {import('../../types').Edit} edit
+     * @param {any} event
+     * @param {string} table the table the edit wrote
+     * @param {any[]} rows its rows, the new one last
+     * @returns {any[] | null}
+     */
+    const joinedNesting = (edit, event, table, rows) => {
+        if (!contained || !nesting || table !== hierarchyNodes || edit.cardinality !== 'append') return null;
+        if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return null;
+        const nodeBox = foldedBoxes(nodeBoxRule());
+        const child = rows.length - 1;
+        const childId = rows[child] ? rows[child][nesting.key] : null;
+        if (!nodeBox || childId === undefined || childId === null) return null;
+        const point = { x: event.x, y: event.y };
+        const into = containerAt(point, rows, nodeBox, treeOf(schemaSpec, chart.tables), containsRule, new Set([child]));
+        if (into === null) return null;
+        const next = nestedRows({
+            data: chart.tables[nesting.table] || [], schema: fieldsOf(schemaSpec, nesting.table), channels: [], pointer: point,
+        }, nesting, childId, rows[into][nesting.key]);
+        if (!next) return null;
+        const checked = checkRows(nesting.table, next, { activeIndex: next.length - 1 });
+        if (!checked || (markContainsGate && !markContainsGate(checked, rows))) return null;
+        return checked;
+    };
+
     // Commits an edit's proposal and notifies. Returns whether data changed.
     /**
      * @param {any} feature
@@ -328,10 +367,13 @@ export function createCompute(chart, deps) {
         const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
         const tablesBefore = { ...chart.tables };
         chart.tables[targetTable] = proposed.rows;
+        // A node row made inside a container joins it, in this same step.
+        const joined = joinedNesting(edit, event, targetTable, proposed.rows);
+        if (joined && nestingTable) chart.tables[nestingTable] = joined;
         // Drop rows whose `ref` no longer resolves.
         enforceRefs(schemaSpec, chart.tables);
         // A folded node that took a new child opens (`fold: { drop: 'open' }`).
-        if (fold && targetTable === nestingTable) fold.openOnDrop(tablesBefore);
+        if (fold && (targetTable === nestingTable || joined)) fold.openOnDrop(tablesBefore);
         // Settle layout geometry (carry, arrange, dodge, fit, custom).
         if (settleTarget) {
             settleNodes(nodesBefore, heldStill(), {

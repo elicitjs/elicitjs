@@ -1,7 +1,7 @@
 // @ts-check
 import { resolveLock, resolveContext, lockConstraint } from '../lock.js';
 import { isBareForm, fieldsOf, linksIn, tableNamed as namedTable } from '../schema.js';
-import { treeProblems } from '../hierarchy.js';
+import { treeProblems, removedInside, nestingOf } from '../hierarchy.js';
 import { applyConstraint } from '../../constraints/define.js';
 import { constraintLabel, describe } from '../guards.js';
 import { warn, joinPath } from '../dev.js';
@@ -211,6 +211,24 @@ export function createTables(state, deps) {
      * @returns {any[] | null} the repaired rows, or null if rejected
      */
     const checkRows = (table, rows, context = {}, extra = []) => {
+        // A node removed from a tree takes every row inside it, so the rules below
+        // judge the whole removal. A locked row inside refuses it.
+        const inside = removedInside(schemaSpec, state.tables, table, rows);
+        if (inside.length) {
+            const committed = state.tables[table] || [];
+            const locked = isLockedIn(table);
+            if (locked && inside.some((i) => locked(committed[i], i))) {
+                warn(
+                    'write-refused', `remove:inside:locked:${table}`,
+                    `removing a row of "${table}" removes the rows inside it too, and one of them is ` +
+                    `locked, so nothing is removed.`
+                );
+                return null;
+            }
+            const key = /** @type {import('../hierarchy.js').NestingSpec} */ (nestingOf(schemaSpec)).key;
+            const gone = new Set(inside.map((i) => committed[i][key]));
+            rows = rows.filter((r) => !r || !gone.has(r[key]));
+        }
         const lockRows = lockRowsIn(table);
         const invariants = [...constraintsIn(table), ...extra, ...(lockRows ? [lockRows] : [])];
         const cctx = {

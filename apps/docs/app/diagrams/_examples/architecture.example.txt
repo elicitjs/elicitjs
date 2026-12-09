@@ -94,9 +94,8 @@ const chart = Elicit({
           edits: [
             move2d,
             // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
-            // Both creates sit on this mark, as each adds a row to the one nodes table.
             create({ name: "addGroup", gesture: "commit", defaults: { kind: "group", title: "Group", sub: "" } }),
-            create({ name: "addService", gesture: "commit", defaults: { kind: "service", title: "Service", sub: "What it does", w: 124, h: 44 } }),
+            // Removing a group removes its services, and their calls.
             remove({ name: "removeGroup", gesture: "commit" }),
           ],
           channels: {
@@ -132,8 +131,10 @@ const chart = Elicit({
           stroke: "#94A3B8",
           edits: [
             move2d,
-            edit.hierarchy.nest({ name: "nest" }),
+            edit.hierarchy.nest(),
             editText(),
+            // A service made inside a group joins it.
+            create({ name: "addService", gesture: "commit", defaults: { kind: "service", title: "Service", sub: "What it does", w: 124, h: 44 } }),
             remove({ name: "removeService", gesture: "commit" }),
           ],
           channels: {
@@ -169,39 +170,21 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// A new service: made just under the group, then dropped into it, so it takes
-// the last place. One undo step.
-const addService = (group) => {
-  const x = group.box.x + group.box.width / 2;
-  const foot = group.box.y + group.box.height;
-  const end = chart.transaction();
-  chart.control("addService").emit({ type: "commit", x, y: foot + 30 });
-  const nest = chart.control("nest", chart.getData().nodes.length - 1);
-  nest.begin({ x, y: foot - 6 });
-  nest.end();
-  end();
-};
-
-// A group goes with its services: they are removed first, last row first.
-const removeGroup = (group) => {
-  const { nodes, nesting } = chart.getData();
-  const inside = new Set(nesting.filter((r) => r.parent === nodes[group.index].id).map((r) => r.child));
-  const end = chart.transaction();
-  for (let i = nodes.length - 1; i >= 0; i--) if (inside.has(nodes[i].id)) chart.control("removeService", i).fire();
-  chart.control("removeGroup", group.index).fire();
-  end();
-};
+// A new service, made just inside the foot of the group: it joins the group
+// in the last place.
+const addService = (group) => chart.control("addService").emit({ type: "commit", x: group.center.x, y: group.box.y + group.box.height - 6 });
 
 ui.attach(chart, [
   // Beside a group: + at its foot adds a service; the bin removes the group.
   ui.actions({ on: { mark: "group/box" }, placement: "bottom", items: [{ icon: "plus", label: "Add a service", onClick: addService }] }),
-  ui.actions({ on: { mark: "group/box" }, items: [{ icon: "trash", label: "Remove group", tone: "danger", onClick: removeGroup }] }),
+  ui.actions({ on: { mark: "group/box" }, items: [{ edit: "removeGroup", icon: "trash", label: "Remove group", tone: "danger" }] }),
   // Beside a call: remove it.
   ui.actions({ on: { mark: "call" }, items: [{ edit: "unlink", icon: "trash", label: "Remove call" }] }),
   ui.contextMenu({
     items: [
       { edit: "addGroup", label: "Add a group" },
-      { label: "Add a service", icon: "plus", on: { mark: "group" }, onSelect: ({ view }) => addService(view) },
+      // On a group: a service where you clicked, inside the group.
+      { label: "Add a service", icon: "plus", on: { mark: "group" }, onSelect: ({ point }) => chart.control("addService").emit({ type: "commit", ...point }) },
       { edit: "removeService", label: "Remove service" },
       { edit: "unlink", label: "Remove call" },
     ],

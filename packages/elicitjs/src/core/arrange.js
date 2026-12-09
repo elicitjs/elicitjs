@@ -353,6 +353,32 @@ export function nearestSlot(others, item, options) {
 }
 
 /**
+ * The index a new item takes among the others: after each one whose middle comes
+ * before the point it was made at, along the flow (in lines, line by line). It
+ * has no slot yet, so it goes between the others as they sit.
+ * @param {Item[]} others  in order
+ * @param {Item & { cx: number, cy: number }} item
+ * @param {string} arrange
+ * @param {boolean} wraps  whether a row or column breaks into lines
+ * @returns {number}
+ */
+export function insertSlot(others, item, arrange, wraps) {
+    const main = arrange === 'column' ? 'y' : 'x';
+    const cross = main === 'x' ? 'y' : 'x';
+    const at = (/** @type {any} */ o, /** @type {'x' | 'y'} */ a) => (a === 'x' ? o.cx : o.cy);
+    const half = (/** @type {any} */ o, /** @type {'x' | 'y'} */ a) => (a === 'x' ? o.hw : o.hh);
+    const lines = arrange === 'grid' || wraps;
+    let k = 0;
+    for (const o of others) {
+        const before = !lines ? at(o, main) < at(item, main)
+            : at(o, cross) + half(o, cross) < at(item, cross)
+                || (Math.abs(at(o, cross) - at(item, cross)) <= half(o, cross) && at(o, main) < at(item, main));
+        if (before) k++;
+    }
+    return k;
+}
+
+/**
  * The order of children that did not move: as they sit, read along the
  * arrangement's flow.
  * @param {string} arrange

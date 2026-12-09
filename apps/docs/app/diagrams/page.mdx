@@ -20,7 +20,7 @@ export default function Layout({ children }) {
 
 All six share one look: 1.5 px strokes, one accent colour, and dark text on light boxes in both themes. Node positions are columns you seed, so each diagram opens as drawn and keeps what a person moves. To place nodes by their links instead, see [Network layouts](/marks/network/layouts).
 
-Each diagram grows from icons beside its boxes and a right-click menu, both from the [UI layer](/ui). An icon or a menu row fires an edit the spec declares and names. An edit with `gesture: "commit"` answers no pointer, so only the UI fires it. A new row inside a box takes two edits: a `create` makes it where it should land, then the row&rsquo;s `edit.hierarchy.nest` drops it in. A few lines fire both through [`chart.control`](/editing/external-controls#how) in one [`chart.transaction()`](/editing/external-controls#transaction), so one undo takes the row back.
+Each diagram grows from icons beside its boxes and a right-click menu, both from the [UI layer](/ui). An icon or a menu row fires an edit the spec declares and names. An edit with `gesture: "commit"` answers no pointer, so only the UI fires it. A row made inside a box joins it: a `create` fired at a point inside a container nests the new row there, and `remove` on a box removes the rows inside it. Each is one undo step. See [Adding and removing nodes](/marks/hierarchy/editing#add-remove).
 
 <Section id="flowchart" title="A flowchart">
 
@@ -68,8 +68,8 @@ Each field has ports on its left and right with `edit.network.connect`, so a rel
 
 How it is made:
 
-- The **+** under a table is [`ui.actions`](/ui#actions) with `placement: "bottom"`. It fires `create` (`"addField"`) below the table, then the new row&rsquo;s `edit.hierarchy.nest` drops it in. `constraints.contain({ parent: entity, child: field })` lets only a table take it.
-- The bin beside a table fires the `remove` on each field, then the table&rsquo;s. A relationship goes with its field.
+- The **+** under a table is [`ui.actions`](/ui#actions) with `placement: "bottom"`. It fires `create` (`"addField"`) through [`chart.control`](/editing/external-controls#how) at a point just inside the table&rsquo;s foot, so the field joins the table as its last row. `constraints.contain({ parent: entity, child: field })` lets only a table take it.
+- The bin beside a table names the table&rsquo;s `remove`, which removes its fields too. A relationship goes with its field.
 - The menu is [`ui.contextMenu`](/ui#menu-rows). `"addTable"` adds a table. A row naming the `sourceArrow` or `targetArrow` channel lists the marker names to pick from.
 - Each name and type is a `text` part with `editText()`. See [Editing labels](/marks/text#editing).
 
@@ -96,8 +96,8 @@ A link joins two services or two groups: here the clients call the backend as a 
 How it is made:
 
 - The group is a `composite` of its box and its title, so the icons and the menu on either belong to the group. [`ui.actions`](/ui#actions) on the box part, `"group/box"`, draws **+** under it and a bin beside it.
-- **+** fires `create` (`"addService"`), then the new service&rsquo;s `edit.hierarchy.nest`. The bin removes the services first, then the group.
-- The menu is [`ui.contextMenu`](/ui#menu-rows), with `"addGroup"`, an `onSelect` row that adds a service to the group under the pointer, and the `remove` edits.
+- **+** fires `create` (`"addService"`) just inside the group&rsquo;s foot, so the service joins the group. The bin names the group&rsquo;s `remove`, which removes its services and their calls.
+- The menu is [`ui.contextMenu`](/ui#menu-rows), with `"addGroup"`, an `onSelect` row that fires `"addService"` at the point you clicked in a group, and the `remove` edits.
 
 </Section>
 
@@ -121,9 +121,9 @@ Each node lists its inputs, outputs and settings as rows nested in it, and a wir
 
 How it is made:
 
-- Each kind of row has its own `create` and `edit.hierarchy.nest`, on the node&rsquo;s card. **+** and the menu fire the pair, as in the data model.
+- Each kind of row has its own `create`, on the mark that draws it. **+** and the menu fire it at a point inside the node: under the title for an input, at the foot for an output or a setting.
 - The palette is two `onSelect` rows of [`ui.contextMenu`](/ui#menu-rows) with `on: "plane"`. Each fires the node&rsquo;s `create`, then adds its starting rows, in one transaction.
-- The bin is [`ui.actions`](/ui#actions): it removes the rows, then the node.
+- The bin is [`ui.actions`](/ui#actions) naming the node&rsquo;s `remove`, which removes its rows and their wires.
 
 </Section>
 
@@ -131,7 +131,7 @@ How it is made:
 
 States nest in a composite state, drawn as a container. A transition&rsquo;s `event` column is its label. A link from the container, `stop`, leaves every state inside it.
 
-The links table has `selfLoops: true`, so a state may lead back to itself. `curve: "bezier"` with `dock: "side"` keeps the two transitions between a pair apart. A loop&rsquo;s `fromSide` and `toSide` pin it below its state, clear of the container&rsquo;s title. See [Curves](/marks/network/links#curves).
+The links table has `selfLoops: true`, so a state may lead back to itself. `curve: "bezier"` with `dock: "side"` keeps the two transitions between a pair apart. A loop takes the side of its state with the most room, here below it and clear of the container&rsquo;s title. See [Curves](/marks/network/links#curves).
 
 <Example
   code={statechart}
@@ -148,7 +148,7 @@ The links table has `selfLoops: true`, so a state may lead back to itself. `curv
 How it is made:
 
 - [`ui.network`](/marks/network/ui) draws the icons at a state&rsquo;s ports and on a transition, from the named `connect`, `create`, `rewire`, `reverse` and `remove` edits.
-- **+** under the container and the bin beside it are [`ui.actions`](/ui#actions) on `"group/box"`. **+** fires `"addState"`, then the new state&rsquo;s `edit.hierarchy.nest`.
+- **+** under the container and the bin beside it are [`ui.actions`](/ui#actions) on `"group/box"`. **+** fires `"addState"` at a point inside the container, so the state joins it. The bin names the container&rsquo;s `remove`, which removes the states inside it.
 - The menu is [`ui.contextMenu`](/ui#menu).
 
 </Section>
@@ -173,7 +173,7 @@ A link crosses only the walls of the containers that hold its two ends, so a flo
 
 How it is made:
 
-- **+** is [`ui.actions`](/ui#actions) on the lane with `placement: "left"`. It fires `create` (`"addStep"`) inside the lane, then the new step&rsquo;s `edit.hierarchy.nest`.
+- **+** is [`ui.actions`](/ui#actions) on the lane with `placement: "left"`. It fires `create` (`"addStep"`) at a point inside the lane, so the step joins it.
 - The menu is [`ui.contextMenu`](/ui#menu-rows). Its _Add a step here_ row is an `onSelect` that adds the step at the point you clicked.
 
 </Section>

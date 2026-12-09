@@ -286,6 +286,11 @@ test('Diagrams: a data model', async ({ page }) => {
         && Math.abs(row.x - users1.x) < 1 && Math.abs(row.width - users1.width) < 1,
         JSON.stringify({ users0, users1, row }));
     await tidy(page, 'data-model', ' after adding a field');
+    // One undo takes the field and its nesting row back; redo puts them again.
+    await page.$eval(chartOf('data-model'), (e) => e.__chart.undo());
+    check('data model: one undo takes the new field back exactly', JSON.stringify(await data('data-model')) === JSON.stringify(d0));
+    await page.$eval(chartOf('data-model'), (e) => e.__chart.redo());
+    await settled();
     // -- Remove it from the menu: the table takes its old height
     await menuPick(page, 'data-model', await centre('data-model', 'nodes', d1.nodes.length - 1), 'Remove field');
     const d2 = await data('data-model');
@@ -303,6 +308,9 @@ test('Diagrams: a data model', async ({ page }) => {
         && !d3.links.some((l) => l.source.startsWith('products.') || l.target.startsWith('products.')),
         JSON.stringify({ nodes: d3.nodes.map((r) => r.id), links: d3.links }));
     await tidy(page, 'data-model', ' after removing a table');
+    await page.$eval(chartOf('data-model'), (e) => e.__chart.undo());
+    check('data model: one undo brings the table back with its fields and relationships',
+        JSON.stringify(await data('data-model')) === JSON.stringify(d2));
 });
 
 test('Diagrams: an architecture diagram', async ({ page }) => {
@@ -343,6 +351,17 @@ test('Diagrams: an architecture diagram', async ({ page }) => {
     const g2 = await sizeOf(page, 'architecture', 'nodes', clients);
     check('architecture: Remove service takes it out, and the group its height',
         a2.nodes.length === a0.nodes.length && Math.abs(g2.height - g0.height) < 1, JSON.stringify({ g0, g2 }));
+    // -- The bin beside a group removes it with its services and their calls, as one undo step
+    const inside = a2.nesting.filter((r) => r.parent === 'backend').map((r) => r.child);
+    const backendBox = await boxOf(page, 'architecture', 'nodes', rowOf(a2, 'backend'));
+    await clickIcon(page, 'architecture', { x: backendBox.left + 30, y: backendBox.top + 10 }, 'Remove group');
+    const a3 = await data('architecture');
+    check('architecture: the bin removes a group with its services and their calls',
+        rowOf(a3, 'backend') < 0 && inside.length > 0 && inside.every((k) => rowOf(a3, k) < 0)
+        && !a3.links.some((l) => [...inside, 'backend'].includes(l.source) || [...inside, 'backend'].includes(l.target)),
+        JSON.stringify({ inside, nodes: a3.nodes.map((r) => r.id), links: a3.links }));
+    await page.$eval(chartOf('architecture'), (e) => e.__chart.undo());
+    check('architecture: one undo brings the group back with its services', JSON.stringify(await data('architecture')) === JSON.stringify(a2));
 });
 
 test('Diagrams: a node editor', async ({ page }) => {

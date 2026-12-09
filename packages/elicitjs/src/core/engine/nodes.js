@@ -701,7 +701,7 @@ export function createNodes(chart, deps) {
 
     return {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
-        nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
+        nodeBoxRule, nodePortsRule, containsRule, markContainsGate, contained,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     };
 }

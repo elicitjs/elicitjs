@@ -237,7 +237,7 @@ function createChart(dataset, spec) {
     // (`spec.layout` + `mark.contains`), read once at chart assembly (engine/nodes.js).
     const {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
-        nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
+        nodeBoxRule, nodePortsRule, containsRule, markContainsGate, contained,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     } = createNodes(chart, {
         features, schemaSpec, ui, specLayout: spec.layout || [], markContains, constraintsIn, checkRows,
@@ -330,7 +330,7 @@ function createChart(dataset, spec) {
         previewEdit, reachableKeys, portAvailable,
     } = createCompute(chart, {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, layoutTables, layoutTableFor, boxHosts,
-        fitAxesAt, markContainsGate,
+        fitAxesAt, markContainsGate, contained,
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,

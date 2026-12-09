@@ -7,8 +7,6 @@ const chart = Elicit({
   width: 600, height: 560,
   margins: { top: 16, right: 16, bottom: 16, left: 16 },
   axes: false,
-  // Dark text in every box: the boxes are light on a light or a dark page.
-  theme: { marks: { text: { fill: "#1E293B" } } },
   schema: {
     structure: "network",
     tables: {
@@ -116,9 +114,7 @@ const chart = Elicit({
       maxWidth: 150,
       edits: [
         editText({ multiline: true }),
-        // Both creates sit on this mark, as each adds a row to the one steps table.
         create({ name: "addStep", gesture: "commit", defaults: { label: "New step", kind: "step" } }),
-        create({ name: "addDecision", gesture: "commit", defaults: { label: "Yes or no?", kind: "decision" } }),
         remove({ name: "removeStep", gesture: "commit" }),
       ],
       channels: {
@@ -141,7 +137,11 @@ const chart = Elicit({
           stroke: "#B45309",
           strokeWidth: 1.5,
           // Its question is typed on the diamond, so a drag on the text still moves it.
-          edits: [editText(), remove({ name: "removeDecision", gesture: "commit" })],
+          edits: [
+            editText(),
+            create({ name: "addDecision", gesture: "commit", defaults: { label: "Yes or no?", kind: "decision" } }),
+            remove({ name: "removeDecision", gesture: "commit" }),
+          ],
           channels: {
             x: { field: "x", edit: move2d },
             text: { field: "label" },
