@@ -9,6 +9,7 @@ import architecture from './_examples/architecture.example.txt';
 import nodeEditor from './_examples/node-editor.example.txt';
 import statechart from './_examples/statechart.example.txt';
 import swimlanes from './_examples/swimlanes.example.txt';
+import swimlanesBand from './_examples/swimlanes-band.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -16,9 +17,9 @@ export default function Layout({ children }) {
 
 # Diagrams
 
-<Lead>Six diagrams to start from. Each is a [network](/structure): a nodes table and a links table, plus a nesting table where boxes hold other boxes. Every gesture, icon and menu row writes those rows, so `getData()` returns the diagram as data. Copy one, then change its rows, colours and edits.</Lead>
+<Lead>Seven diagrams to start from. Each is a [network](/structure): a nodes table and a links table, plus a nesting table where boxes hold other boxes. Every gesture, icon and menu row writes those rows, so `getData()` returns the diagram as data. Copy one, then change its rows, colours and edits.</Lead>
 
-All six share one look: 1.5 px strokes, one accent colour, and dark text on light boxes in both themes. Node positions are columns you seed, so each diagram opens as drawn and keeps what a person moves. To place nodes by their links instead, see [Network layouts](/marks/network/layouts).
+All seven share one look: 1.5 px strokes, one accent colour, and dark text on light boxes in both themes. Node positions are columns you seed, so each diagram opens as drawn and keeps what a person moves. To place nodes by their links instead, see [Network layouts](/marks/network/layouts).
 
 Each diagram grows from icons beside its boxes and a right-click menu, both from the [UI layer](/ui). An icon or a menu row fires an edit the spec declares and names. An edit with `gesture: "commit"` answers no pointer, so only the UI fires it. A row made inside a box joins it: a `create` fired at a point inside a container nests the new row there, and `remove` on a box removes the rows inside it. Each is one undo step. See [Adding and removing nodes](/marks/hierarchy/editing#add-remove).
 
@@ -157,7 +158,9 @@ How it is made:
 
 Each lane is a container row, and each step nests in the lane of the team that does it. `constraints.contain({ parent: lane, child: step })` lets only a lane hold a step. The dataset&rsquo;s `lock` keeps the lanes and their headers in place. `layout.dodge({ in: "containers" })` moves a step off any step it lands on in its lane.
 
-A link crosses only the walls of the containers that hold its two ends, so a flow joins two steps in neighbouring lanes. Order the lanes by who hands work to whom.
+A link crosses the walls of the containers that hold its two ends, so a flow joins two steps in neighbouring lanes. A flow between two lanes further apart crosses the lanes between them, and keeps off the steps they hold. Order the lanes by who hands work to whom.
+
+A step here is free in x and y inside its lane, and a lane can hold steps one above another. To keep every step on its lane&rsquo;s line, see [Swimlanes on a band scale](#swimlanes-band).
 
 <Example
   code={swimlanes}
@@ -175,5 +178,32 @@ How it is made:
 
 - **+** is [`ui.actions`](/ui#actions) on the lane with `placement: "left"`. It fires `create` (`"addStep"`) at a point inside the lane, so the step joins it.
 - The menu is [`ui.contextMenu`](/ui#menu-rows). Its _Add a step here_ row is an `onSelect` that adds the step at the point you clicked.
+
+</Section>
+
+<Section id="swimlanes-band" title="Swimlanes on a band scale">
+
+Here the lane is a column. Each step row has a `lane`, and `y: { field: "lane" }` puts it on a band scale, so a step sits on its lane&rsquo;s centre line. `move` inverts a drag through that scale: drop a step in another lane and its `lane` changes. `create` inverts a point the same way, so a new step takes the lane under the pointer. See [Notes on a scale](/marks/sticker#lanes).
+
+The lanes are the column&rsquo;s domain. On the `y` channel, `scale: { padding: 0, reverse: true }` makes the bands fill the plot and puts the first lane at the top. The y axis names the lanes, and `grid({ channel: "y", bandPosition: 0 })` draws a line at the edge of each band. `constraints.spacing({ field: "x", min: 20, series: "lane" })` keeps the steps of one lane apart, with `min` in the units of `x`.
+
+Choose between the two by what `getData()` should return. With lanes as containers, the nodes table holds the lanes and headers beside the steps, and a nesting row names each step&rsquo;s lane. On a band scale the nodes table holds only steps, and each row names its lane.
+
+<Example
+  code={swimlanesBand}
+  title="Swimlanes on a band scale"
+  blurb="The lane is a column on a band scale. Drag a step across a line to hand it to that team."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a step into another lane. <b>Right-click</b> a lane to add a step there. <b>Drag</b> from a port to link two steps. <b>Double-click</b> a step to type. <b>Right-click</b> a step or a flow to remove it.
+    </>
+  )}
+/>
+
+How it is made:
+
+- The menu is [`ui.contextMenu`](/ui#menu-rows). Its _Add a step here_ row has `on: "plane"` and an `onSelect` that fires `create` (`"addStep"`) at the point you clicked.
+- The bin beside a flow is [`ui.actions`](/ui#actions) on the flow. It names the flow&rsquo;s `remove` (`"unlink"`).
 
 </Section>

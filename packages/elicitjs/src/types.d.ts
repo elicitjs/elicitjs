@@ -1940,6 +1940,10 @@ export interface MarkBuildContext {
   // enter by (from a node mark's `ports` channel), or null when no node has ports.
   // An end on a node with ports meets it at a port.
   nodePorts?: ((row: Datum, index: number, rows: Datum[]) => Record<string, 'out' | 'in' | 'both'> | null) | null;
+  // Which node rows may hold others, in a chart that draws containers (`constraints.contain`,
+  // a mark's `contains`), or null when nothing says. `link` routes across such a row
+  // while it is empty, as it does across one that holds rows.
+  contains?: ((row: Datum, index: number, rows: Datum[]) => boolean) | null;
   // The hierarchy's fold: the shown rows that are folded, the rows inside them,
   // and how many each folded row holds. Absent or null when nothing is folded; the
   // engine leaves the hidden rows' nodes out of the scene.

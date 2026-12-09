@@ -47,6 +47,9 @@ const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
  *   router can pull two facing ends into line
  * @property {number} [bow] how far a chord kind bows (its control point sits `bow` × the chord,
  *   turned a quarter, off the middle): ends sharing a side are ordered by where the curve heads
+ * @property {number | null} [room] the space a route's two ends keep off their outlines, in px
+ *   (inset and markers). Two boxes with less than that between them have no room for the
+ *   link there, so it goes round them (`sidesFacing`). Null: not a route
  */
 
 /**
@@ -121,14 +124,19 @@ export function flowAxes(links) {
  * space between them; overlapping on both, the wider too.
  * Then the facing side on the other axis, then the two that face away.
  *
+ * With `room` (a route): two boxes closer on that axis than the link's ends need, or
+ * overlapping a little, have no room for it between them. Both ends then take the side
+ * they share on the other axis, and the link goes round the pair.
+ *
  * The space between the boxes, not their centres, decides, so the choice changes
  * only where one box stops overlapping the other on an axis, not on a diagonal
  * through the centres.
  * @param {import('./linkDock.js').DockBox} self @param {import('./linkDock.js').DockBox} other
  * @param {'x' | 'y' | null} [flow]
+ * @param {number | null} [room]
  * @returns {string[]}
  */
-export function sidesFacing(self, other, flow = null) {
+export function sidesFacing(self, other, flow = null, room = null) {
     const { dx, dy, gx, gy } = separation(self, other);
     /** @type {boolean} */
     let horizontal;
@@ -137,6 +145,12 @@ export function sidesFacing(self, other, flow = null) {
     else if (gx > 0 && gy > 0 && flow && !self.angle && (flow === 'x' ? gx : gy) >= FLOW_ROOM) horizontal = flow === 'x';
     else horizontal = gx >= gy;
     const o = boxBounds(other);
+    // No room between them on that axis, and side by side on the other: go round.
+    // Not where one holds the other's centre (a container and what it holds).
+    if (room != null && (horizontal ? gx : gy) < room && (horizontal ? gy : gx) <= 0) {
+        const within = (/** @type {number} */ hw, /** @type {number} */ hh) => Math.abs(dx) < hw && Math.abs(dy) < hh;
+        if (!within(self.hw, self.hh) && !within(o.hw, o.hh)) horizontal = !horizontal;
+    }
     const xSide = gx > 0 ? (dx >= 0 ? 'right' : 'left') : sharedSide(self.hw, o.hw, dx, 'right', 'left');
     const ySide = gy > 0 ? (dy >= 0 ? 'bottom' : 'top') : sharedSide(self.hh, o.hh, dy, 'bottom', 'top');
     const first = horizontal ? xSide : ySide;
@@ -164,22 +178,24 @@ function sharedSide(h, oh, d, hi, lo) {
  * @param {import('./linkDock.js').DockBox} self @param {import('./linkDock.js').DockBox} other
  * @param {string[]} allowed at least one
  * @param {'x' | 'y' | null} [flow]
+ * @param {number | null} [room]
  * @returns {string}
  */
-export function chooseSide(self, other, allowed, flow = null) {
-    return sidesFacing(self, other, flow).find((s) => allowed.includes(s)) || allowed[0];
+export function chooseSide(self, other, allowed, flow = null, room = null) {
+    return sidesFacing(self, other, flow, room).find((s) => allowed.includes(s)) || allowed[0];
 }
 
 /**
  * What an end will do: its side (null slides) and its explicit offset.
  * @param {EndInput} end @param {EndInput} other @param {'x' | 'y' | null} flow
+ * @param {number | null} room
  * @returns {{ side: string | null, offset: number | null, mode: 'pin' | 'port' | 'side' | 'slide', along?: number, alone?: boolean }}
  */
-function planEnd(end, other, flow) {
+function planEnd(end, other, flow, room) {
     const offset = end.offset == null ? null : +end.offset;
     if (end.side) return { side: end.side, offset, mode: 'pin' };
-    if (end.ports && end.ports.length) return { side: chooseSide(end.box, other.box, end.ports, flow), offset, mode: 'port' };
-    if (end.dock === 'side') return { side: chooseSide(end.box, other.box, LINK_SIDES, flow), offset, mode: 'side' };
+    if (end.ports && end.ports.length) return { side: chooseSide(end.box, other.box, end.ports, flow, room), offset, mode: 'port' };
+    if (end.dock === 'side') return { side: chooseSide(end.box, other.box, LINK_SIDES, flow, room), offset, mode: 'side' };
     return { side: null, offset, mode: 'slide' };
 }
 
@@ -275,9 +291,12 @@ function slackOf(box, anchor) {
  */
 export function resolveLinkEnds(links, { gap = DEFAULT_GAP } = {}) {
     const flows = flowAxes(links);
-    const plans = links.map((link, i) => (link
-        ? { a: planEnd(link.source, link.target, flows[i]), b: planEnd(link.target, link.source, flows[i]) }
-        : null));
+    const plans = links.map((link, i) => {
+        if (!link) return null;
+        // A free end (the pointer) is a point: nothing to go round.
+        const room = link.room != null && link.source.node != null && link.target.node != null ? +link.room : null;
+        return { a: planEnd(link.source, link.target, flows[i], room), b: planEnd(link.target, link.source, flows[i], room) };
+    });
 
     /** @type {Map<string, any[]>} */
     const groups = new Map();

@@ -70,7 +70,7 @@ function mergedBadges(nodes, counts, theme) {
  * @param {PassContext} ctx
  */
 export function buildPass(ctx) {
-    const { chart, scene, spec, theme, renderer, features, featureNodes, schemaSpec, hierarchyNodes, fold, fade, nodeMotion, activeEdits, targetTableOf, tableOf, isLockedIn, nodeBoxRule, nodePortsRule, inFlight, hoverWide } = ctx;
+    const { chart, scene, spec, theme, renderer, features, featureNodes, schemaSpec, hierarchyNodes, fold, fade, nodeMotion, activeEdits, targetTableOf, tableOf, isLockedIn, nodeBoxRule, nodePortsRule, mayHold, inFlight, hoverWide } = ctx;
     warnDuplicatePlaneEdits(features, activeEdits, targetTableOf);
     warnUnreachableLegendRow(features, activeEdits, tableOf);
 
@@ -100,7 +100,7 @@ export function buildPass(ctx) {
         const hasLiveEdit = activeEdits(feature).length > 0;
         const nodes = warnScope(feature.specPath, () => feature.build(currentData, chart.scales, chart.innerWidth, chart.innerHeight, {
             tables: drawn, schema: schemaSpec, table: feature.table,
-            nodeBox: nodeBoxRule(), nodePorts: nodePortsRule,
+            nodeBox: nodeBoxRule(), nodePorts: nodePortsRule, contains: mayHold,
             fold: folding ? folding.state : null,
         })).filter((/** @type {any} */ node) => !(node && node.rowHandle && (!hasLiveEdit
             || (isLocked && isNodeLocked(node, feature, currentData, isLocked))))

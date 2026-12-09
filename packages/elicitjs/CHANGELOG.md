@@ -117,6 +117,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - While you type a node's name, `layout.network.*` waits for the commit: the node grows in place and the others stay put. It used to re-lay the network on every keystroke.
 
 **Fixed**
+- `curve: 'orthogonal'`: a link crosses an empty container that holds neither of its ends, as it crosses one that holds rows, where `constraints.contain` or a mark's `contains` says the row may hold others. It used to take an empty one for a plain node and go round it, out of the plot when the container spans it (an empty swimlane).
+- `curve: 'orthogonal'`: two nodes with less room between them than the link's ends need (its `inset`s and markers), or overlapping a little, are joined by a link that leaves both by the side they share and goes round. Its ends used to cross, and the route looped round both nodes.
 - `connect` on a network drawn in pixels (`scale: null` on x and y) warned that there was no invertible scale. It reads the node mark's channels now.
 - A link between two nodes with the same centre draws nothing and warns `degraded-drawing`. It used to draw nothing without a word.
 - A drop near a concave outline (a star's notch) lands on the nearest place an end can dock. It could land up to 2 px off.

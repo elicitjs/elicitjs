@@ -1,14 +1,19 @@
 // @vitest-environment jsdom
 // Swimlanes: a link from a step in the first lane to a step in the third crosses the
 // lane between them, which holds neither end, keeping off the step in it and inside
-// the plot. No lane spans less than the plot, so there is no way round.
+// the plot. No lane spans less than the plot, so there is no way round. An empty lane
+// is crossed too, where the chart says which rows may hold others.
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit } from '../src/index.js';
+import { plot, layout, edit, constraints } from '../src/index.js';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const lane = (d) => d.kind === 'lane';
 const step = (d) => d.kind === 'step';
-const spec = () => ({
+const spec = (extra = {}) => ({
+    ...base(),
+    ...extra,
+});
+const base = () => ({
     width: 600, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
     schema: {
         structure: 'network',
@@ -52,6 +57,15 @@ const through = (route, b) => route.slice(1).some((q, i) => {
         && Math.min(p[1], q[1]) < b.y + b.height && Math.max(p[1], q[1]) > b.y;
 });
 
+const inPlot = (route) => {
+    for (const [x, y] of route) {
+        expect(x).toBeGreaterThanOrEqual(-0.01);
+        expect(x).toBeLessThanOrEqual(600.01);
+        expect(y).toBeGreaterThanOrEqual(-0.01);
+        expect(y).toBeLessThanOrEqual(300.01);
+    }
+};
+
 describe('a link across a lane that holds neither end', () => {
     it('crosses it, keeps off the step in it, stays in the plot, and says nothing', async () => {
         let el;
@@ -64,11 +78,22 @@ describe('a link across a lane that holds neither end', () => {
             .find((v) => v.box && v.type === 'rect').box;
         expect(through(line.route, box('l2'))).toBe(true);
         expect(through(line.route, box('b'))).toBe(false);
-        for (const [x, y] of line.route) {
-            expect(x).toBeGreaterThanOrEqual(-0.01);
-            expect(x).toBeLessThanOrEqual(600.01);
-            expect(y).toBeGreaterThanOrEqual(-0.01);
-            expect(y).toBeLessThanOrEqual(300.01);
-        }
+        inPlot(line.route);
+    });
+
+    it('crosses it when it is empty, where the chart says a lane may hold steps', async () => {
+        const emptied = base();
+        emptied.data.nodes = emptied.data.nodes.filter((d) => d.id !== 'b');
+        emptied.data.nesting = emptied.data.nesting.filter((r) => r.child !== 'b');
+        let el;
+        const warnings = captureWarnings(() => {
+            el = mount({ ...emptied, constraints: [constraints.contain({ parent: lane, child: step })] });
+        });
+        await tick();
+        expect(warnings).toEqual([]);
+        const line = el.scene({ mark: 'flow', index: 0 }).find((v) => v.route);
+        const l2 = el.scene({ table: 'nodes', index: 1 }).find((v) => v.box && v.type === 'rect').box;
+        expect(through(line.route, l2)).toBe(true);
+        inPlot(line.route);
     });
 });
