@@ -81,7 +81,7 @@ export const lineCone = defineWidget('lineCone', (opts, look) => {
         ],
         onChange,
         axes: false,
-        guides: [prompt(question, { y: -32 }), quadrants({ x: xTitle, y: yTitle })],
+        guides: [prompt(question, { y: -32 }), quadrants({ xTitle, yTitle })],
         marks: [
             composite({
                 id: 'lineCone',

@@ -193,14 +193,20 @@ export function prompt(text, options = {}) {
     }));
 }
 
+/** Old option names, and what to write instead. */
+const QUADRANTS_RENAMED = {
+    x: 'the x axis title is now `xTitle`. The old name is not read.',
+    y: 'the y axis title is now `yTitle`. The old name is not read.',
+};
+
 /**
  * A correlation plot's quadrant frame: axes through the centre and a high/low
  * label at each of the four ends.
- * @param {{ x?: string, y?: string }} [labels]
+ * @param {{ xTitle?: string, yTitle?: string }} [labels]
  */
 export function quadrants(labels = {}) {
-    warnUnknownGuideOptions('quadrants', labels, GUIDE_OPTIONS.quadrants);
-    const { x = 'x', y = 'y' } = labels;
+    warnUnknownGuideOptions('quadrants', labels, GUIDE_OPTIONS.quadrants, QUADRANTS_RENAMED);
+    const { xTitle = 'x', yTitle = 'y' } = labels;
     return typed('quadrants', custom((/** @type {any} */ ctx) => {
         const { width, height } = ctx;
         const { t: tw } = lookOf(ctx);
@@ -214,7 +220,7 @@ export function quadrants(labels = {}) {
         // A side label stacks one word per line, plus its extreme, so it fits the margin.
         const lineH = Math.round(tw.labelSize * 1.17);
         const side = (/** @type {number} */ px, /** @type {string} */ extreme, /** @type {string} */ anchor) => {
-            const lines = [...String(x).split(/\s+/), `(${extreme})`];
+            const lines = [...String(xTitle).split(/\s+/), `(${extreme})`];
             const top = cy - ((lines.length - 1) * lineH) / 2;
             return lines.map((word, i) => t(px, top + i * lineH + 4, word, anchor));
         };
@@ -224,8 +230,8 @@ export function quadrants(labels = {}) {
             { type: 'line', x1: cx, y1: 0, x2: cx, y2: height, stroke: tw.ring, strokeWidth: 1, background: true },
             ...side(width + 10, 'high', 'start'),
             ...side(-10, 'low', 'end'),
-            t(cx, -8, `${y} (high)`, 'middle'),
-            t(cx, height + 20, `${y} (low)`, 'middle')
+            t(cx, -8, `${yTitle} (high)`, 'middle'),
+            t(cx, height + 20, `${yTitle} (low)`, 'middle')
         ];
     }));
 }

@@ -67,11 +67,13 @@ const MISTAKEN_GUIDE_OPTIONS = {
  * @param {string} guide the factory name, for the message
  * @param {any} options
  * @param {string[]} allow the guide's own option vocabulary
+ * @param {Record<string, string>} [renamed] old option names, and what to write instead
  * @returns {void}
  */
-export function warnUnknownGuideOptions(guide, options, allow) {
+export function warnUnknownGuideOptions(guide, options, allow, renamed) {
     warnUnknownKeys(options, {
-        call: `guides.${guide}`, id: `guideopt:${guide}`, what: 'guide', subject: guide, mistaken: MISTAKEN_GUIDE_OPTIONS,
+        call: `guides.${guide}`, id: `guideopt:${guide}`, what: 'guide', subject: guide,
+        mistaken: renamed ? { ...MISTAKEN_GUIDE_OPTIONS, ...renamed } : MISTAKEN_GUIDE_OPTIONS,
         known: [...GUIDE_UNIVERSAL_OPTIONS, ...allow],
     });
 }

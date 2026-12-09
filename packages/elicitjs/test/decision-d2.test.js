@@ -2,7 +2,7 @@
 // D2: one name for a widget's list of choices (`options`), `xTitle` / `yTitle` for
 // lineCone's axis titles, and `question` defaults to '' on every widget.
 import { describe, it, expect } from 'vitest';
-import { widgets, setWarnings } from '../src/index.js';
+import { widgets, guides, setWarnings } from '../src/index.js';
 import { mount, tick, captureWarnings } from './helpers.js';
 // Each widget's specs as the old names built them, before the rename (ser, in this environment).
 import before from './decision-d2.before.json';
@@ -124,4 +124,29 @@ describe("D2: question defaults to '' on all 13 widgets", () => {
             expect(withQ.length - without.length).toBe(1);
         });
     }
+});
+
+describe('D2: guides.quadrants names its axis titles as lineCone does', () => {
+    const framed = (guide) => mount({
+        width: 200, height: 200, axes: false,
+        schema: { v: { type: 'quantitative', domain: [0, 1] } }, data: [], marks: [], guides: [guide],
+    });
+
+    it('draws xTitle and yTitle at the ends', async () => {
+        const chart = framed(guides.quadrants({ xTitle: 'Hours', yTitle: 'Grade' }));
+        await tick();
+        const drawn = texts(chart);
+        expect(drawn).toEqual(expect.arrayContaining(['Hours', '(high)', '(low)', 'Grade (high)', 'Grade (low)']));
+    });
+
+    it('the old x and y warn with the new name and are not read', async () => {
+        let guide;
+        const lines = captureWarnings(() => { guide = guides.quadrants({ x: 'Hours', y: 'Grade' }); });
+        expect(lines.some((l) => l.includes('unknown-option') && l.includes('now `xTitle`'))).toBe(true);
+        expect(lines.some((l) => l.includes('now `yTitle`'))).toBe(true);
+        const chart = framed(guide);
+        await tick();
+        expect(texts(chart)).not.toContain('Hours');
+        expect(texts(chart)).toContain('y (high)');
+    });
 });

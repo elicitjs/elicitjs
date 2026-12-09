@@ -7,6 +7,7 @@ import { tip as tipGuide } from '../../guides/tip.js';
 import { warn, joinPath } from '../dev.js';
 import { markLabel } from '../guards.js';
 import { soleLinks, linksProblem } from '../schema.js';
+import { checkPadding } from '../fit.js';
 
 /**
  * Flattens the spec's marks, elements and implicit layers into one ordered
@@ -354,6 +355,10 @@ export function desugarContains(features, hierarchyNodes) {
             }
             if (typeof raw.where === 'function') where = raw.where;
             padding = raw.padding;
+            checkPadding(padding, {
+                key: `${markLabel(f)}:contains`, said: (p) => `mark ${markLabel(f)} \`contains: { ${p} }\``,
+                path: joinPath(f.specPath, 'contains.padding'),
+            });
             if (raw.fit !== undefined) {
                 if (VALID_FIT.includes(raw.fit)) fit = raw.fit;
                 else warn('invalid-value', `${markLabel(f)}:contains:fit`, `mark ${markLabel(f)} \`contains: { fit: ${JSON.stringify(raw.fit)} }\`: use true, false, "x" or "y".`, { path: joinPath(f.specPath, 'contains.fit') });

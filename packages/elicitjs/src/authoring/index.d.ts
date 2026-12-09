@@ -1103,7 +1103,8 @@ export function nudgeTarget(scale: any, at: number, dir: -1 | 0 | 1, coarse?: bo
 export function linearInvert(px: number, pxAt0: number, pxAt1: number, loVal: any, hiVal: any, scale?: any): any;
 /**
  * The domain extremes [lo, hi] of a resolved channel, from its scale's
- * `domainConfig`. Falls back to [0, 1].
+ * `domainConfig`. Under a zoom they are the declared domain's (`limit`), in the
+ * order the drawn domain runs. Falls back to [0, 1].
  * @param {import('../types.js').ResolvedChannel | { scale?: any } | null | undefined} ch
  * @returns {[number, number]}
  */
@@ -1348,6 +1349,14 @@ export function registerDriver(driver: Driver): void;
  */
 export function registerIcon(name: string, path: string): void;
 // ── from src/widgets/shared.js ──────────────────────────────────────────────
+export type Shape = {
+    ok: (v: any) => boolean;
+    takes: string;
+};
+export type Check = Shape & {
+    using: string;
+    use?: any;
+};
 /**
  * A widget's look: its tokens, the design they name, and the theme to put on the
  * spec. The spec's theme carries the resolved widget tokens, so a guide (which
