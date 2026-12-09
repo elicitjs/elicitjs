@@ -4,7 +4,7 @@
 // own box, and what `connect` / `rewire` write — the columns the LINK mark's
 // channels name, and the side a drop takes.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { portRolesOf } from '../src/plot/port.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { attach, mount, tick, captureWarnings } from './helpers.js';
@@ -366,5 +366,31 @@ describe('a network drawn in pixels (`scale: null` on x and y)', () => {
             expect(lines).toEqual([]);
             if (node.channels.ports) expect(chart.scene({ channel: 'port' })).toHaveLength(8);
         }
+    });
+});
+
+describe('a host whose only edit is on its ports', () => {
+    it('keeps the host hoverable, so its ports can light on hover', async () => {
+        setWarnings(false);
+        const el = Elicit({
+            width: 300, height: 200, axes: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
+                },
+            },
+            data: { nodes: [{ id: 'a', x: 2, y: 5 }, { id: 'b', x: 8, y: 5 }], links: [] },
+            marks: [
+                plot.point({ size: 12, channels: { x: { field: 'x' }, y: { field: 'y' }, ports: { value: true, edit: edit.network.connect() } } }),
+                plot.link(),
+            ],
+        });
+        attach(el);
+        await tick();
+        const circles = [...el.dom().querySelectorAll('circle.mark')].filter((c) => c.getAttribute('r') === '12');
+        expect(circles.length).toBe(2);
+        expect(circles[0].style.pointerEvents).not.toBe('none');
     });
 });

@@ -48,6 +48,8 @@ Running `check:warnings` or `verify:browser` directly still starts `next dev`.
   - The files of a worker share one jsdom page and one copy of the library (`isolate: false`). `test/setup.js` empties the page and destroys mounted charts after every test.
   - Use `mount(spec)`, `attach(chart)`, `tick()` and `captureWarnings(fn)` from `test/helpers.js`. Never `document.body.appendChild(chart.dom())`: that chart is not destroyed.
   - A file that registers a driver takes it out again in `afterAll` (`test/drivers.test.js`). A design, icon or JSON function cannot be taken out: give it a name no other test uses.
+  - A test goes in the file named for the feature it tests (`bar.test.js`, `edit-move.test.js`, `constraint-maintainSum.test.js`, `legend.test.js`); make one if there is none. Never a file named for a review round, a bug list or a decision.
+- `npm run test:coverage` — the unit tests with line and branch coverage, written to `coverage/` (`index.html`). Run it before deleting a test or moving one, and compare.
 - `npm run check:exports` — runtime exports ↔ `src/index.d.ts`, both directions; option interfaces ↔ `vocabulary.js`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
 - `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc. Never hand-edit that file.
 - `npm run gen:schema` — regenerates `spec.schema.json` (the JSON spec's JSON Schema) from the vocabulary, the `SPEC_*` tables, the drivers and the `.d.ts` files. `npm run gen:warnings` regenerates `skills/elicit/references/warnings.md` from `WARNINGS` in `src/core/dev.js`. `npm test` fails when either is stale; never hand-edit them.

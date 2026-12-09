@@ -3,8 +3,8 @@
 // by string, by `extends`), the axis/grid/panel/legend tokens, and the typography
 // that reaches a text node. Named themes after Flint (microsoft/flint-chart).
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, elements, themes, resolveTheme, setTheme, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { Elicit, plot, elements, guides, themes, resolveTheme, setTheme, setWarnings } from '../src/index.js';
+import { tick, attach, mount } from './helpers.js';
 
 setWarnings(false);
 afterEach(() => setTheme(null));
@@ -291,5 +291,107 @@ describe('grid, panel, legend and text', () => {
         const el = bars({ theme: { grid: { strokeDash: '2 2' } }, axes: false, elements: [elements.gridY()] });
         await tick();
         expect(bgLines(el).every((d) => d.strokeDasharray === '2 2')).toBe(true);
+    });
+});
+
+describe('dark themes', () => {
+    const schema = {
+        k: { type: 'categorical', domain: ['a', 'b', 'c'] },
+        v: { type: 'quantitative', domain: [0, 100] },
+        g: { type: 'categorical', domain: ['north', 'south', 'east', 'west', 'centre'] },
+    };
+    const data = [{ k: 'a', v: 40, g: 'north' }, { k: 'b', v: 80, g: 'south' }, { k: 'c', v: 20, g: 'east' }];
+    const bar = (more = {}) => plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' }, ...more } });
+    function mount(spec) {
+        const c = Elicit({ width: 400, height: 300, schema, data, ...spec });
+        attach(c);
+        return c;
+    }
+    const bgTexts = (c) => [...c.dom().querySelectorAll('g.bg-layer text')];
+
+    it('the legend picker ring is not the default near-black', () => {
+        for (const name of ['dark', 'powerbi']) {
+            expect(resolveTheme(name).guide.legend.currentStroke).not.toBe('#111827');
+        }
+        // A light theme keeps the default.
+        expect(resolveTheme('nyt').guide.legend.currentStroke).toBe('#111827');
+    });
+
+    it('a dark Flint theme takes the dark widget and ui chrome', () => {
+        const dark = resolveTheme('powerbi');
+        const plain = resolveTheme('default');
+        expect(dark.widget.tint).not.toBe(plain.widget.tint);
+        expect(dark.widget.onAccent).not.toBe(plain.widget.onAccent);
+        expect(dark.ui.surface).toBe('#1b1a19');
+        expect(dark.ui.ink).toBe('#f3f2f1');
+        // A light one is untouched.
+        expect(resolveTheme('nyt').ui).toEqual(plain.ui);
+        expect(resolveTheme('nyt').widget.tint).toBe(plain.widget.tint);
+    });
+
+    it("a region's label takes the axis label ink", async () => {
+        const c = mount({ theme: 'dark', marks: [bar()], guides: [guides.region({ y: [10, 20], label: 'band' })] });
+        await tick();
+        const label = [...c.dom().querySelectorAll('text.guide-label')].find((t) => t.textContent === 'band');
+        expect(label.getAttribute('fill')).toBe(resolveTheme('dark').axis.labelFill);
+    });
+
+    it("a symbol legend's glyph takes the legend ink", async () => {
+        const c = Elicit({
+            width: 300, height: 200, theme: 'dark',
+            schema: { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] }, s: { type: 'categorical', domain: ['p', 'q'] } },
+            data: [{ x: 5, y: 5, s: 'p' }],
+            marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, symbol: { field: 's', scale: { range: ['●', '▲'] }, legend: true } } })],
+        });
+        attach(c);
+        await tick();
+        const chips = bgTexts(c).filter((t) => ['●', '▲'].includes(t.textContent));
+        expect(chips).toHaveLength(2);
+        expect(chips.every((t) => t.getAttribute('fill') === resolveTheme('dark').guide.legend.labelFill)).toBe(true);
+    });
+});
+
+// `theme.font.labelSize` and `theme.font.titleSize`: a guide's label takes `labelSize` and an axis
+// title `titleSize`; unset, each is one px above the base size, so the default theme draws as before.
+describe('the theme\'s font.labelSize and font.titleSize', () => {
+    const chart = async (extra = {}) => {
+        const el = mount({
+            width: 300, height: 200, motion: false,
+            schema: { k: { type: 'categorical' }, v: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ k: 'a', v: 4 }, { k: 'b', v: 7 }],
+            marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' } } })],
+            guides: [guides.rule({ y: 5, label: 'half' })],
+            ...extra,
+        });
+        await tick();
+        return el;
+    };
+    const sizeOf = (el, text) => {
+        const node = [...el.dom().querySelectorAll('text')].find((t) => t.textContent === text);
+        return node ? Number(node.getAttribute('font-size')) : null;
+    };
+    const titled = { axes: { x: { title: 'Kind' }, y: { title: 'Value' } } };
+
+    it('the default theme leaves both unset: one px above the base size', async () => {
+        const el = await chart(titled);
+        expect(sizeOf(el, 'half')).toBe(11);
+        expect(sizeOf(el, 'Kind')).toBe(11);
+    });
+
+    it('a guide label takes font.labelSize and an axis title font.titleSize', async () => {
+        const el = await chart({ ...titled, theme: { font: { labelSize: 14, titleSize: 17 } } });
+        expect(sizeOf(el, 'half')).toBe(14);
+        expect(sizeOf(el, 'Kind')).toBe(17);
+        expect(sizeOf(el, 'Value')).toBe(17);
+    });
+
+    it('the axis token and the option still win over font.titleSize', async () => {
+        const el = await chart({ ...titled, theme: { font: { titleSize: 17 }, axis: { titleFontSize: 12 } } });
+        expect(sizeOf(el, 'Kind')).toBe(12);
+    });
+
+    it('with no titleSize, an axis title follows the axis\'s own font size', async () => {
+        const el = await chart({ ...titled, theme: { axis: { fontSize: 14 } } });
+        expect(sizeOf(el, 'Kind')).toBe(15);
     });
 });

@@ -4,7 +4,7 @@
 // on the node and is painted through <defs>.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
-import { tick, attach, captureWarnings } from './helpers.js';
+import { tick, attach, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -80,5 +80,24 @@ describe('a long caption', () => {
         expect(node.querySelectorAll('tspan').length).toBeGreaterThan(1);
         const top = (el) => +el.dom().querySelector('rect.plane').getAttribute('height');
         expect(top(long)).toBeLessThan(top(short));
+    });
+});
+
+describe('chart title', () => {
+    it('reserves its band at the width it is drawn at, beside a left legend', async () => {
+        const el = mount({
+            width: 300, height: 240, margins: { top: 10, right: 10, bottom: 10, left: 10 }, axes: false,
+            title: 'aaaa bbbb cccc dddd eeee ffff gggg',
+            schema: { k: { type: 'categorical', domain: ['alpha', 'beta'] }, v: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ k: 'alpha', v: 4 }, { k: 'beta', v: 8 }],
+            marks: [plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' }, fill: { field: 'k', legend: { anchor: 'left' } } } })],
+        });
+        await tick();
+        const m = el.dom().querySelector('g.scene-container').getAttribute('transform').match(/translate\(([\d.]+),([\d.]+)\)/);
+        expect(+m[1]).toBeGreaterThan(10); // the legend took room on the left
+        const title = [...el.dom().querySelectorAll('text')].find((t) => t.textContent.startsWith('aaaa'));
+        const drawn = Math.max(1, title.querySelectorAll('tspan').length);
+        expect(drawn).toBeGreaterThan(1);
+        expect(+m[2]).toBeCloseTo(10 + 16 * 1.3 * drawn + 6, 3);
     });
 });

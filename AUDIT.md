@@ -75,6 +75,23 @@ tests, 105 MCP tests, 1,069 browser checks in 174 tests, no warnings.
 | MCP flake | Not seen in 8 runs of `test:mcp`. `charts.test.js` got its own chart store in `d2107f8`, after the audit saw it fail; "the latest chart" being another file's was the likely cause. |
 | U6 | The four `ui` test files, `zoom.test.js` and two tests in `audit-pass-render.test.js` run on fake timers. `test/helpers.js` has `wait(ms)`: it advances the clock when the test faked `setTimeout`, and sleeps otherwise; `tick`, `frame` and `linger` use it. Cutting `linger` short fails three tests, so the waits still count. One worker: 24.2 s → 19.4 s; in parallel about 9 s → 8.5 s, near the noise. |
 
+**U2, unit tests by feature** (branch `chore/tests-by-feature`, 9 December). The 31 files named by
+review round (the twelve grab-bags plus `decision-*`, `silent-*` and `*-bugs`: 7,834 lines, 666
+tests) are gone; their tests are in files named by feature, 58 of them new (`bar`, `line`,
+`constraint-maintainSum`, `domain-limit`, `ticks`, `legend`, `edit-commit`, `selection`, `chart`,
+`guides`, …). Six agents (Opus) each owned the target files of one area and only read the sources;
+each wrote a manifest. Checked: every test title appears exactly once outside the old files (eight
+taken twice were cut back to one), every test body is unchanged but one (`quiet()` written out as
+`setWarnings(false)`), 2,520 tests before and after, three shuffled single-worker runs green.
+`@vitest/coverage-v8` is installed (`npm run test:coverage`): line and branch counts of all 228
+source files are the same, but one branch in `ui/pointer.js`, which an old test reached only by a
+frame that flushed after it ended; a test for it is added (a move waiting for its frame is dropped
+when the pointer leaves). Coverage: 93% of lines, 81% of branches. The agents' notes on weak tests:
+"a built-in rule reaches a non-primary table, by role or by name" loops over `links` only, which is
+both a name and a role; "`grid: true` borrows the ticks" counts `<= 2` lines; two geo vertex checks
+use `.every` and pass on no vertices; "a tick or a dot with a null value" has a first `expect` that
+cannot fail (the later one can). Not changed.
+
 **Bugs, section 3.1** (branch `fix/data-bugs`). Each has
 its own commit and a new test file that failed before the fix.
 

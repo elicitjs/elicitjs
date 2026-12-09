@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+// plot.trend and plot.trendBand: paint, grips, a curve on log scales, and a default
+// colour that follows the theme.
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
+
+// Inner plot 300x200.
+const frame = { width: 320, height: 220, axes: false, margins: { top: 10, right: 10, bottom: 10, left: 10 } };
+
+/** Mount a chart and wait for its first render. */
+async function mount(spec) {
+    const el = Elicit({ ...frame, ...spec });
+    attach(el);
+    await tick();
+    return el;
+}
+/** The scene nodes bound to the drawn elements matching `selector`. */
+const nodesOf = (el, selector) => [...el.dom().querySelectorAll(selector)].map((n) => n.__data__).filter(Boolean);
+
+describe('trend handles', () => {
+    beforeEach(() => { setWarnings(false); });
+    it('take handleColor', async () => {
+        const el = await mount({
+            schema: { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ intercept: 2, slope: 0.5 }],
+            marks: [plot.trend({ handles: true, handleColor: '#ff0000', channels: { intercept: { field: 'intercept' }, slope: { field: 'slope' } } })],
+        });
+        const fills = nodesOf(el, 'circle').map((n) => n.fill);
+        expect(fills.length).toBeGreaterThan(0);
+        expect(new Set(fills)).toEqual(new Set(['#ff0000']));
+    });
+});
+
+describe('trend paint', () => {
+    beforeEach(() => { setWarnings(false); });
+    const schema = { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] }, intercept: { type: 'quantitative' }, slope: { type: 'quantitative' }, s: { type: 'quantitative' } };
+    const data = [{ intercept: 2, slope: 0.5, s: 1 }];
+    const line = { intercept: { field: 'intercept' }, slope: { field: 'slope' } };
+
+    it('the line takes strokeDash, opacity and strokeOpacity', async () => {
+        const el = await mount({ schema, data, marks: [plot.trend({ handles: false, strokeDash: '4 2', opacity: 0.3, strokeOpacity: 0.5, channels: line })] });
+        const [node] = nodesOf(el, 'line');
+        expect(node.strokeDasharray).toBe('4 2');
+        expect(node.opacity).toBe(0.3);
+        expect(node.strokeOpacity).toBe(0.5);
+        expect(node.fill).toBeUndefined();
+    });
+    it('a band takes opacity in every form, and its sampled lines a dash', async () => {
+        const band = (o) => plot.trendBand({ opacity: 0.4, strokeDash: '2 2', ...o, channels: { ...line, interceptSpread: { field: 's' } } });
+        const region = nodesOf(await mount({ schema, data, marks: [band({})] }), 'path');
+        expect(region.map((n) => n.opacity)).toEqual([0.4]);
+        // A filled form keeps no outline: `stroke` paints the sampled fan.
+        expect(region[0].stroke).toBe('none');
+        const rings = nodesOf(await mount({ schema, data, marks: [band({ render: 'gradient', levels: 3 })] }), 'path');
+        expect(rings.length).toBe(3);
+        expect(new Set(rings.map((n) => n.opacity))).toEqual(new Set([0.4]));
+        const fan = nodesOf(await mount({ schema, data, marks: [band({ render: 'samples', samples: 5 })] }), 'line');
+        expect(fan.length).toBe(5);
+        expect(new Set(fan.map((n) => `${n.opacity}|${n.strokeDasharray}`))).toEqual(new Set(['0.4|2 2']));
+    });
+    it('grips carry the theme handle stroke', async () => {
+        const el = await mount({ schema, data, marks: [plot.trend({ channels: { intercept: { field: 'intercept', edit: edit.trend.intercept() }, slope: { field: 'slope' } } })] });
+        const grips = nodesOf(el, 'circle');
+        expect(grips.length).toBeGreaterThan(0);
+        for (const g of grips) {
+            expect(g.stroke).toBe('#fff');
+            expect(g.strokeWidth).toBeGreaterThan(0);
+        }
+    });
+});
+
+// Charts drawn with motion off.
+describe('trend lines and colours', () => {
+    beforeEach(() => { setWarnings(true); });
+    // setWarnings also forgets which warnings were already printed.
+    afterEach(() => { setWarnings(true); });
+
+    const frame = { width: 320, height: 220, axes: false, motion: false, margins: { top: 10, right: 10, bottom: 10, left: 10 } };
+    async function mount(spec) {
+        const c = Elicit({ ...frame, ...spec });
+        attach(c);
+        await tick();
+        return c;
+    }
+    /** Handle circles: not the effect overlays. */
+    const circles = (c) => nodesOf(c, 'circle').filter((n) => n.channel);
+    const trendSchema = {
+        x: { type: 'quantitative', domain: [-10, 10] }, y: { type: 'quantitative', domain: [-10, 10] },
+        intercept: { type: 'quantitative' }, slope: { type: 'quantitative' },
+    };
+
+    describe('a trend on log scales', () => {
+        // Inner plot 300x200; both axes log over [1, 100], so a decade is half the axis.
+        const logSchema = {
+            x: { type: 'quantitative', domain: [1, 100] }, y: { type: 'quantitative', domain: [1, 100] },
+            intercept: { type: 'quantitative' }, slope: { type: 'quantitative' },
+        };
+        const chart = (scale, edits = {}) => mount({
+            schema: logSchema,
+            data: [{ intercept: 5, slope: 0.5 }],
+            marks: [plot.trend({ channels: {
+                x: { field: 'x', scale }, y: { field: 'y', scale },
+                intercept: { field: 'intercept', edit: edit.trend.intercept() },
+                slope: { field: 'slope', edit: edit.trend.slope() },
+                ...edits,
+            } })],
+        });
+        const xAt = (px) => 10 ** (2 * px / 300);
+        const yAt = (py) => 10 ** (2 * (200 - py) / 200);
+
+        it('draws the data-space line as a curve through the scales', async () => {
+            const c = await chart('log');
+            const drawn = nodesOf(c, 'path').find((n) => n.points && n.points.length > 2 && !n.channel);
+            expect(drawn).toBeTruthy();
+            for (const [px, py] of drawn.points) {
+                expect(yAt(py)).toBeCloseTo(5 + 0.5 * xAt(px), 4);
+            }
+            // Not collinear in pixels: the middle bows away from the chord.
+            const pts = drawn.points;
+            const [a, m, b] = [pts[0], pts[Math.floor(pts.length / 2)], pts[pts.length - 1]];
+            const chord = a[1] + (b[1] - a[1]) * (m[0] - a[0]) / (b[0] - a[0]);
+            expect(Math.abs(m[1] - chord)).toBeGreaterThan(2);
+        });
+
+        it('keeps the grips on the drawn line', async () => {
+            const c = await chart('log');
+            const grips = circles(c);
+            expect(grips.map((g) => g.channel).sort()).toEqual(['intercept', 'slope', 'slope']);
+            // A grip pulled in along the curve sits on a sample chord: well under a pixel off.
+            for (const g of grips) expect(yAt(g.cy)).toBeCloseTo(5 + 0.5 * xAt(g.cx), 1);
+        });
+
+        it('keeps the two-point line on linear scales', async () => {
+            const c = await chart(undefined);
+            expect(nodesOf(c, 'line').length).toBeGreaterThan(0);
+            expect(nodesOf(c, 'path').filter((n) => n.points && !n.channel)).toHaveLength(0);
+        });
+    });
+
+    describe('a trend\'s default colour', () => {
+        const chart = (theme) => mount({
+            theme,
+            schema: { ...trendSchema },
+            data: [{ intercept: 0, slope: 1 }],
+            marks: [plot.trend({ channels: { slope: { field: 'slope', edit: edit.trend.slope() } } })],
+        });
+        const lineOf = (c) => nodesOf(c, 'line').find((n) => n.stroke);
+
+        it('follows the theme: light chart ink on dark', async () => {
+            const dark = lineOf(await chart('dark'));
+            expect(dark.stroke).toBe('#cbd5e1');
+            expect(circles(await chart('dark')).every((g) => g.fill !== '#333')).toBe(true);
+        });
+
+        it('stays a dark grey on the default theme', async () => {
+            expect(lineOf(await chart(undefined)).stroke).toBe('#374151');
+        });
+
+        it('still takes a colour the author gives', async () => {
+            const c = await mount({
+                schema: trendSchema, data: [{ intercept: 0, slope: 1 }],
+                marks: [plot.trend({ stroke: 'crimson', channels: { slope: { field: 'slope' } } })],
+            });
+            expect(lineOf(c).stroke).toBe('crimson');
+        });
+    });
+});

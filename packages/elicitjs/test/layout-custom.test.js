@@ -3,7 +3,7 @@
 // An array it returns is refused, so it can never drop a row, a column or a lock.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.js';
-import { attach } from './helpers.js';
+import { attach, mount, tick, captureWarnings } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.
 afterEach(() => { setWarnings(true); });
@@ -56,5 +56,29 @@ describe('layout.custom', () => {
         const { rows, codes } = chart(({ write, shift }) => { write(0, { y: 10 }); shift(2, 5, 0); });
         expect(rows.map((d) => [d.x, d.y, d.v])).toEqual([[50, 10, 1], [200, 250, 2], [305, 140, 3]]);
         expect(codes).toEqual([]);
+    });
+});
+
+describe('a layout.custom function that throws', () => {
+    const frame = { width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false };
+
+    it('a function that throws warns and leaves the rows alone', async () => {
+        const data = [{ x: 10, y: 10 }, { x: 60, y: 60 }];
+        let el;
+        const seen = await captureWarnings(async () => {
+            el = mount({
+                ...frame,
+                schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] } },
+                data,
+                marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
+                layout: [layout.custom(({ write, boxes }) => {
+                    write(0, { x: 99 });
+                    for (const box of boxes) box.cx = 0;
+                })],
+            });
+            await tick();
+        });
+        expect(el.getData()).toEqual(data);
+        expect(seen.some((m) => /layout\.custom\(\).*threw/.test(m))).toBe(true);
     });
 });

@@ -227,3 +227,83 @@ describe('a probe keeps the row its press took', () => {
         expect(el.getData()[0].y).toBe(50);
     });
 });
+
+// A 400 x 400 plot with no margins: a value of v sits at pixel 4v, y flipped.
+function scatter(edits, extra = {}, channels = {}, data) {
+    const changes = [];
+    const el = Elicit({
+        width: 400, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+        schema: {
+            x: { type: 'quantitative', domain: [0, 100] },
+            y: { type: 'quantitative', domain: [0, 100] },
+            s: { type: 'quantitative', domain: [2, 30] },
+        },
+        data: data || [{ x: 50, y: 50, s: 12 }, { x: 10, y: 10, s: 12 }, { x: 90, y: 90, s: 12 }],
+        marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 's' }, ...channels }, edits })],
+        onChange: (d) => changes.push(JSON.parse(JSON.stringify(d))),
+        ...extra,
+    });
+    attach(el);
+    return { el, changes };
+}
+
+describe('a click edit does not take a press from the plane', () => {
+    it('a sweep still starts on a handle that is also selectable', async () => {
+        const el = Elicit({
+            width: 400, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] } },
+            data: [{ x: 0, y: 50 }, { x: 50, y: 50 }, { x: 100, y: 50 }],
+            marks: [plot.line({
+                channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.line.sweep() } },
+                edits: [edit.select()],
+            })],
+        });
+        attach(el);
+        await tick();
+        el.emit({ type: 'dragstart', x: 200, y: 200 });
+        el.emit({ type: 'drag', x: 200, y: 300 });
+        el.emit({ type: 'dragend', x: 200, y: 300 });
+        expect(el.getData()[1].y).toBe(25);
+        // The click that follows a still press reaches the mark as before.
+        el.emit({ type: 'click', x: 200, y: 300 });
+        expect(el.getSelection()).toBe(1);
+    });
+
+    it('a nearest move still starts on a point that is also selectable', async () => {
+        const { el } = scatter([edit.move({ channels: ['x', 'y'], pick: 'nearest' }), edit.select()]);
+        await tick();
+        el.emit({ type: 'dragstart', x: 200, y: 200 });
+        el.emit({ type: 'drag', x: 260, y: 200 });
+        el.emit({ type: 'dragend', x: 260, y: 200 });
+        expect(el.getData()[0].x).toBe(65);
+    });
+});
+
+describe('pick: "nearest"', () => {
+    it('a drag that grabbed nothing at its press picks nothing up on the way', async () => {
+        const { el, changes } = scatter([edit.move({ channels: ['x', 'y'], pick: 'nearest', threshold: 30 })]);
+        await tick();
+        // Row 0 is at (200, 200). Press 150px away, then drag through it.
+        el.emit({ type: 'dragstart', x: 50, y: 200 });
+        el.emit({ type: 'drag', x: 120, y: 200 });
+        el.emit({ type: 'drag', x: 185, y: 200 });
+        el.emit({ type: 'drag', x: 300, y: 300 });
+        el.emit({ type: 'dragend', x: 300, y: 300 });
+        expect(el.getData()[0]).toMatchObject({ x: 50, y: 50 });
+        expect(changes.length).toBe(0);
+    });
+
+    it('a press within the threshold still grabs, and a click still finds the nearest', async () => {
+        const { el } = scatter([
+            edit.move({ channels: ['x', 'y'], pick: 'nearest', threshold: 30 }),
+            edit.remove({ pick: 'nearest', threshold: 30 }),
+        ]);
+        await tick();
+        el.emit({ type: 'dragstart', x: 210, y: 200 });
+        el.emit({ type: 'drag', x: 260, y: 200 });
+        el.emit({ type: 'dragend', x: 260, y: 200 });
+        expect(el.getData()[0].x).toBe(65);
+        el.emit({ type: 'click', x: 45, y: 355 });
+        expect(el.getData().length).toBe(2);
+    });
+});

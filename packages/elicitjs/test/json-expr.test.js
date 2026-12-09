@@ -114,3 +114,27 @@ describe('liftExpr turns an arrow into the expression it states', () => {
     ];
     keeps.forEach((fn, i) => it(`keeps a function it cannot state (${i})`, () => expect(liftExpr(fn, ROW)).toBeNull()));
 });
+
+describe('expressions read own names only', () => {
+    it('refuses a name that lives on Object.prototype', () => {
+        for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+            expect(() => compileExpr(name, ['datum'])).toThrow('unknown variable');
+        }
+        expect(() => compileExpr('constructor', 'ctx')).toThrow('cannot be read');
+        expect(compileExpr('toString', 'ctx')({})).toBeUndefined();
+        expect(compileExpr('true ? null : undefined', ['datum'])()).toBeNull();
+    });
+
+    it('does not lift an arrow that reads such a name from outside', () => {
+        // eslint-disable-next-line no-undef
+        expect(liftExpr((d) => d.x > valueOf, ['datum', 'index', 'data'])).toBeNull();
+        expect(liftExpr((d) => d.x > 1, ['datum', 'index', 'data'])).toBe('datum.x > 1');
+    });
+
+    it('keeps the parentheses of a unary under a member', () => {
+        const text = liftExpr((d) => (-d.a).b, ['datum']);
+        expect(text).toBe('(-datum.a).b');
+        expect(liftExpr((d) => -d.a.b, ['datum'])).toBe('-datum.a.b');
+        expect(liftExpr((d) => - -d.a, ['datum'])).toBe('--datum.a');
+    });
+});

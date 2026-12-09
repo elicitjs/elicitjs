@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Elicit, ui, edit, plot, setWarnings } from '../src/index.js';
 import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
-import { tick, attach, captureWarnings } from './helpers.js';
+import { tick, attach, captureWarnings, mount as mountChart } from './helpers.js';
 
 // The UI's linger and frame throttle run on timers: fake them, so a test waits no real time.
 beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
@@ -134,6 +134,14 @@ describe('ui.actions', () => {
         fire(el.dom(), 'pointermove', px(S[1]));
         await frame();
         fire(el.dom(), 'pointerleave');
+        expect(buttons(el)).toHaveLength(0);
+    });
+
+    it('drops a move still waiting for its frame when the pointer leaves', async () => {
+        const el = await mount(flowSpec(), parts());
+        fire(el.dom(), 'pointermove', px(S[0]));
+        fire(el.dom(), 'pointerleave');
+        await frame();
         expect(buttons(el)).toHaveLength(0);
     });
 
@@ -451,5 +459,56 @@ describe('ui.handles', () => {
         setWarnings(true);
         try { await mount(spec, [ui.handles({ on: { mark: 'flow' } })]); } finally { console.warn = orig; }
         expect(w.some((m) => m.includes('nothing to resize'))).toBe(true);
+    });
+});
+
+describe('ui.contextMenu on a locked row', () => {
+    const rowsOf = (el) => [...el.dom().querySelectorAll('.elicit-ui-menu [role^=menuitem]')];
+
+    it('lists the values, disabled, and a click writes nothing and warns nothing', async () => {
+        const el = Elicit(flowSpec({ extra: { lock: 'seed' } }));
+        attach(el);
+        await tick();
+        ui.attach(el, [ui.contextMenu({ items: [{ channel: 'fill', label: 'Kind' }] })]);
+        fire(el.dom(), 'contextmenu', px(S[0]));
+        expect(rowsOf(el).map((r) => r.textContent)).toEqual(['a', 'b', 'c']);
+        expect(rowsOf(el).every((r) => r.getAttribute('aria-disabled') === 'true')).toBe(true);
+        const w = captureWarnings(() => rowsOf(el).find((r) => r.textContent === 'c').click());
+        expect(w).toEqual([]);
+        expect(el.getData().steps[0].kind).toBe('a');
+    });
+
+    it('leaves them enabled on a row that is not locked', async () => {
+        const el = Elicit(flowSpec());
+        attach(el);
+        await tick();
+        ui.attach(el, [ui.contextMenu({ items: [{ channel: 'fill', label: 'Kind' }] })]);
+        fire(el.dom(), 'contextmenu', px(S[0]));
+        expect(rowsOf(el).some((r) => r.hasAttribute('aria-disabled'))).toBe(false);
+    });
+});
+
+describe('ui.handles and Escape', () => {
+    // These tests mount the chart and attach the parts themselves.
+    const mount = mountChart;
+    const grips = (el) => [...el.dom().querySelectorAll('.elicit-ui-handle:not([hidden])')];
+
+    it('Escape after a stroke that committed nothing leaves earlier edits alone', async () => {
+        const el = mount(flowSpec());
+        await tick();
+        ui.attach(el, [ui.handles({ on: { mark: 'note' } })]);
+        el.set('w', 200, { index: 0, table: 'steps' });   // the top of the width range
+        el.set('label', 'Changed', { index: 2, table: 'steps' });
+        await tick();
+        fire(el.dom(), 'pointermove', px(S[0]));
+        await frame();
+        const right = grips(el)[1];
+        const box = el.scene({ mark: 'note/body', index: 0 })[0].box;
+        const edge = box.x + box.width;
+        fire(right, 'pointerdown', { x: edge, y: 60 });
+        fire(right, 'pointermove', { x: edge + 30, y: 60 });   // nothing left to widen
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(el.getData().steps[2].label).toBe('Changed');
+        expect(el.getData().steps[0].w).toBe(200);
     });
 });

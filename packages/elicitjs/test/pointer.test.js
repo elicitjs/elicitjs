@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // Pointer state is recorded, never dispatched: a tip or a crosshair draws from it
-// and no mark becomes pointer-active to show one.
-import { describe, it, expect } from 'vitest';
+// and no mark becomes pointer-active to show one, under either renderer.
+import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, edit, guides, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { bindPointerEvents } from '../src/renderers/pointer.js';
+import { tick, attach, wait } from './helpers.js';
 
 setWarnings(false);
 
@@ -179,5 +180,52 @@ describe('a tip over a geo region under an identity projection', () => {
         const xs = pts.filter((_, i) => i % 2 === 0), ys = pts.filter((_, i) => i % 2 === 1);
         el.emit({ type: 'pointermove', x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 });
         expect(guideTexts(el).some((t) => /name: right/.test(t))).toBe(true);
+    });
+});
+
+describe('pointer tracking (SVG)', () => {
+    const fakeTime = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] });
+    it('a move still waiting for its frame cannot bring a tip back after the pointer left', async () => {
+        fakeTime();
+        const c = Elicit({
+            width: 300, height: 200, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ x: 5, y: 5 }],
+            marks: [plot.point({ tip: true, size: 40, channels: { x: { field: 'x' }, y: { field: 'y' } } })],
+        });
+        attach(c);
+        await wait(30);
+        const svg = c.dom().querySelector('svg');
+        const move = () => svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 100 }));
+        const tips = () => c.dom().querySelectorAll('g.guide-front-layer text.guide-label').length;
+        move();
+        await wait(40);
+        expect(tips()).toBe(1);
+        svg.dispatchEvent(new MouseEvent('pointerleave'));
+        await wait(40);
+        expect(tips()).toBe(0);
+        // A render from elsewhere lands between the move and its frame.
+        move();
+        c.setData([{ x: 5, y: 5 }]);
+        svg.dispatchEvent(new MouseEvent('pointerleave'));
+        await wait(60);
+        expect(tips()).toBe(0);
+    });
+});
+
+describe('the canvas pointer binding', () => {
+    it('reports hover for a hoverable node', () => {
+        const canvas = document.createElement('canvas');
+        const node = { type: 'circle', cx: 50, cy: 50, r: 10, featureId: 'f', index: 0, hoverable: true };
+        const events = [];
+        const ctx = { scene: { children: [node] }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, onEvent: (e) => events.push(e) };
+        bindPointerEvents(canvas, () => ctx);
+        const move = (x, y) => canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y }));
+        move(50, 50);
+        expect(events.map((e) => e.type)).toEqual(['pointerover']);
+        expect(events[0].node).toBe(node);
+        expect(canvas.style.cursor).toBe('default');
+        move(150, 150);
+        expect(events.map((e) => e.type)).toEqual(['pointerover', 'pointerout']);
     });
 });

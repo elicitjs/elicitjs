@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+// The arrow keys: one key is one step of the edit the focused mark carries.
+import { describe, it, expect } from 'vitest';
+import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
+
+setWarnings(false);
+
+const nodeOf = (el, sel, i = 0) => ({ ...el.dom().querySelectorAll(sel)[i].__data__ });
+
+// A 400 x 400 plot with no margins: a value of v sits at pixel 4v, y flipped.
+function scatter(edits, extra = {}, channels = {}, data) {
+    const changes = [];
+    const el = Elicit({
+        width: 400, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+        schema: {
+            x: { type: 'quantitative', domain: [0, 100] },
+            y: { type: 'quantitative', domain: [0, 100] },
+            s: { type: 'quantitative', domain: [2, 30] },
+        },
+        data: data || [{ x: 50, y: 50, s: 12 }, { x: 10, y: 10, s: 12 }, { x: 90, y: 90, s: 12 }],
+        marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 's' }, ...channels }, edits })],
+        onChange: (d) => changes.push(JSON.parse(JSON.stringify(d))),
+        ...extra,
+    });
+    attach(el);
+    return { el, changes };
+}
+
+describe('one arrow key is one step of the edit', () => {
+    // The plot is 400px wide, so a step is 4px of pointer travel (40 with Shift).
+    const key = (el, dx, dy, extra = {}) =>
+        el.emit({ type: 'nudge', node: nodeOf(el, 'circle.mark', 0), dx, dy, ...extra });
+
+    it('a relative slide moves by the step, and back', async () => {
+        const { el, changes } = scatter([], {}, { size: { field: 's', edit: edit.slide() } });
+        await tick();
+        key(el, 1, 0);
+        // 4px of a 120px track over a domain of 28.
+        expect(el.getData()[0].s).toBeCloseTo(12 + (4 / 120) * 28, 6);
+        expect(changes.length).toBe(1);
+        key(el, -1, 0);
+        expect(el.getData()[0].s).toBeCloseTo(12, 6);
+        // Up and down are not its axis.
+        key(el, 0, -1);
+        expect(changes.length).toBe(2);
+    });
+
+    it('a relative move moves by the step', async () => {
+        const { el } = scatter([edit.move({ channels: ['x', 'y'], mode: 'relative' })]);
+        await tick();
+        key(el, 1, 0);
+        expect(el.getData()[0]).toMatchObject({ x: 51, y: 50 });
+        key(el, 0, -1);
+        expect(el.getData()[0]).toMatchObject({ x: 51, y: 51 });
+        key(el, -1, 0, { coarse: true });
+        expect(el.getData()[0].x).toBeCloseTo(41, 6);
+    });
+
+    it('a resize grows and shrinks by the step instead of collapsing', async () => {
+        const { el } = scatter([], {}, { size: { field: 's', edit: edit.resize() } });
+        await tick();
+        key(el, 1, 0);
+        expect(el.getData()[0].s).toBeCloseTo(12.28, 6);
+        key(el, 0, -1);
+        expect(el.getData()[0].s).toBeCloseTo(12.56, 6);
+        key(el, -1, 0);
+        key(el, 0, 1);
+        expect(el.getData()[0].s).toBeCloseTo(12, 6);
+    });
+
+    it('an absolute slide steps from its value, not the middle of its track', async () => {
+        const { el } = scatter(
+            [], {}, { size: { field: 's', edit: edit.slide({ mode: 'absolute' }) } }, [{ x: 50, y: 50, s: 5 }]
+        );
+        await tick();
+        key(el, 1, 0);
+        // 4px of a 240px track over a domain of 28.
+        expect(el.getData()[0].s).toBeCloseTo(5 + (4 / 240) * 28, 6);
+        key(el, -1, 0);
+        expect(el.getData()[0].s).toBeCloseTo(5, 6);
+    });
+
+    it('each key is one undo entry', async () => {
+        for (const made of [
+            () => scatter([], {}, { size: { field: 's', edit: edit.slide() } }),
+            () => scatter([edit.move({ channels: ['x', 'y'], mode: 'relative' })]),
+            () => scatter([], {}, { size: { field: 's', edit: edit.resize() } }),
+            () => scatter([edit.move({ channels: ['x', 'y'] })], {}, { size: { field: 's', edit: edit.slide() } }),
+        ]) {
+            const { el, changes } = made();
+            await tick();
+            const before = JSON.stringify(el.getData());
+            key(el, 1, 0);
+            key(el, 1, 0);
+            expect(changes.length).toBeGreaterThanOrEqual(2);
+            expect(el.undo()).toBe(true);
+            expect(el.undo()).toBe(true);
+            expect(el.canUndo()).toBe(false);
+            expect(JSON.stringify(el.getData())).toBe(before);
+        }
+    });
+
+    it('an absolute move and a band step are as they were', async () => {
+        const { el, changes } = scatter([edit.move({ channels: ['x', 'y'] })]);
+        await tick();
+        key(el, 1, 0);
+        expect(el.getData()[0]).toMatchObject({ x: 51, y: 50 });
+        key(el, 0, 1, { coarse: true });
+        expect(el.getData()[0]).toMatchObject({ x: 51, y: 40 });
+        expect(changes.length).toBe(2);
+
+        const band = Elicit({
+            width: 400, height: 200, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: { k: { type: 'categorical', domain: ['a', 'b', 'c', 'd'] }, v: { type: 'quantitative', domain: [0, 100] } },
+            data: [{ k: 'a', v: 50 }],
+            marks: [plot.point({ channels: { x: { field: 'k', edit: edit.move() }, y: { field: 'v' } } })],
+        });
+        attach(band);
+        await tick();
+        key(band, 1, 0);
+        expect(band.getData()[0].k).toBe('b');
+        key(band, 1, 0, { coarse: true });
+        expect(band.getData()[0].k).toBe('c');
+        key(band, -1, 0);
+        expect(band.getData()[0].k).toBe('b');
+    });
+
+    it('`when` still chooses between the edits on a mark', async () => {
+        const { el } = scatter([
+            edit.move({ channels: ['x', 'y'], when: edit.when.noShift }),
+            edit.resize({ channels: ['size'], when: edit.when.shift }),
+        ]);
+        await tick();
+        key(el, 1, 0, { rawEvent: { shiftKey: false } });
+        expect(el.getData()[0]).toMatchObject({ x: 51, s: 12 });
+        key(el, 1, 0, { coarse: true, rawEvent: { shiftKey: true } });
+        expect(el.getData()[0].x).toBe(51);
+        expect(el.getData()[0].s).toBeCloseTo(14.8, 6);
+        expect(el.undo()).toBe(true);
+        expect(el.undo()).toBe(true);
+        expect(el.canUndo()).toBe(false);
+    });
+});

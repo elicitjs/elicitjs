@@ -60,3 +60,17 @@ describe('editText / set on a quantitative field', () => {
         expect(el.getData()[0].n).toBe(10);
     });
 });
+
+describe('a temporal column holds Dates', () => {
+    it('coerces seeded strings and setData strings', () => {
+        const ds = Elicit.dataset({
+            schema: { t: { type: 'temporal' }, y: { type: 'quantitative', domain: [0, 1] } },
+            data: [{ t: '2020-01-01', y: 0 }, { t: new Date('2021-01-01'), y: 1 }],
+        });
+        const rows = ds.getData();
+        expect(rows.every((d) => d.t instanceof Date)).toBe(true);
+        expect(rows[0].t.getTime()).toBe(new Date('2020-01-01').getTime());
+        ds.setData([{ t: '2022-06-01', y: 0.5 }]);
+        expect(ds.getData()[0].t).toBeInstanceOf(Date);
+    });
+});

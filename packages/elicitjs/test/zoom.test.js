@@ -61,6 +61,23 @@ describe('edit.view.zoom', () => {
         expect(driverFor(e).name).toBe('plane');
         expect(needsPlaneOnTop([e])).toBe(false);
     });
+
+    it('keeps minSpan inside the limit', async () => {
+        const el = Elicit({
+            width: 430, height: 400, margins: { top: 0, right: 0, bottom: 20, left: 30 },
+            schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] } },
+            data: [{ x: 50, y: 50 }],
+            view: { edits: [edit.view.zoom({ channels: ['x'], minSpan: 20 })] },
+            marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
+        });
+        attach(el);
+        await tick();
+        // Zoom in hard about the left edge.
+        for (let i = 0; i < 12; i++) el.emit({ type: 'wheel', x: 0, y: 100, deltaY: -100 });
+        const [lo, hi] = el.getSchema().x.domain;
+        expect(lo).toBeGreaterThanOrEqual(0);
+        expect(hi - lo).toBeCloseTo(20, 6);
+    });
 });
 
 describe('el.setDomain', () => {

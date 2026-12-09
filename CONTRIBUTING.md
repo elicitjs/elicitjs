@@ -177,12 +177,16 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 
 ### Writing a unit test
 
-Unit tests are `packages/elicitjs/test/*.test.js`. A file that mounts a chart starts
-with `// @vitest-environment jsdom`. `test/helpers.js` has what most files need:
+Unit tests are `packages/elicitjs/test/*.test.js`, one file for each feature:
+`bar.test.js`, `edit-move.test.js`, `constraint-maintainSum.test.js`, `legend.test.js`. Put a
+test in the file for the feature it tests, or start that file; never a file named for a review
+round or a list of bugs. A file that mounts a chart starts with `// @vitest-environment jsdom`.
+`test/helpers.js` has what most files need:
 
 - `mount(spec)` makes a chart and puts it on the page. `attach(chart)` puts a chart you
   made on the page. Either way the chart is destroyed when the test ends.
-- `tick()` waits for the chart's next draw.
+- `tick()` waits for the chart's next draw. `wait(ms)` lets time pass: at once when the test
+  has faked `setTimeout` (`vi.useFakeTimers`), so a linger or a throttle costs nothing.
 - `captureWarnings(fn)` returns the console lines `fn` made. Await it when `fn` is async.
 
 The files of a worker share one jsdom page and one copy of the library
@@ -199,6 +203,10 @@ and not 22. So a test must leave nothing behind:
 
 To check that a new file depends on no other, run the suite in one worker in a
 shuffled order: `npx vitest run --maxWorkers=1 --sequence.shuffle.files`.
+
+`npm run test:coverage -w elicitjs` runs the suite with coverage and writes
+`packages/elicitjs/coverage/index.html`. Before you delete or move a test, run it and compare:
+the line and branch counts of every source file should not go down.
 
 ### The benchmark
 

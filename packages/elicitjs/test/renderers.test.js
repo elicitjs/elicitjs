@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-// The renderer contract beyond `render`: declared capabilities, teardown, and the
-// places the canvas renderer must draw and pick as the SVG renderer does.
+// The renderer contract beyond `render`: choosing one by name, declared capabilities,
+// teardown, a node a layer cannot draw, and the places the canvas renderer must draw
+// and pick as the SVG renderer does.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, D3Renderer, CanvasRenderer, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, guides, recorder, D3Renderer, CanvasRenderer, setWarnings } from '../src/index.js';
 import { hitTest } from '../src/edit/pick.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
 import { bindPointerEvents } from '../src/renderers/pointer.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, wait, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -19,6 +20,26 @@ const point = () => plot.point({ channels: { x: { field: 'x' }, y: { field: 'y',
 
 /** A renderer that draws nothing and declares `supports`. */
 const stub = (supports) => ({ render() {}, ...(supports ? { supports } : {}) });
+
+const barSpec = (extra = {}) => ({
+    width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false,
+    schema: {
+        cat: { type: 'categorical', domain: ['a', 'b', 'c'] },
+        n: { type: 'quantitative', domain: [0, 100] },
+        g: { type: 'categorical', domain: ['p', 'q', 'r'] },
+    },
+    data: [{ cat: 'a', n: 10, g: 'p' }, { cat: 'b', n: 20, g: 'q' }, { cat: 'c', n: 30, g: 'r' }],
+    marks: [plot.barY({
+        id: 'bars',
+        channels: {
+            x: { field: 'cat' },
+            y: { field: 'n', edit: edit.move({ name: 'drag' }) },
+            fill: { field: 'g', edit: edit.cycle({ name: 'cyc' }) },
+        },
+        edits: [edit.select({ name: 'sel' }), edit.remove({ name: 'rm', gesture: 'dblclick', stage: 1 })],
+    })],
+    ...extra,
+});
 
 /** Build a chart with warnings on, wait for its first render, return what was warned. */
 async function warningsOf(spec) {
@@ -82,6 +103,20 @@ describe('renderer capabilities', () => {
     });
 });
 
+describe('renderer by name', () => {
+    it('takes "canvas" in a JavaScript spec and warns for an unknown name', async () => {
+        const el = mount({ ...barSpec(), renderer: 'canvas' });
+        await tick();
+        expect(el.dom().querySelector('canvas')).not.toBeNull();
+        const w = await captureWarnings(() => { mount({ ...barSpec(), renderer: 'webgl' }); });
+        expect(w.some((m) => m.includes('"webgl"') && m.includes('"svg", "canvas"'))).toBe(true);
+    });
+    it('records a name as the same name', () => {
+        const rec = recorder();
+        expect(rec.toJSON({ renderer: 'canvas' }).json.renderer).toBe('canvas');
+    });
+});
+
 describe('renderer teardown', () => {
     it('chart.destroy() releases the renderer', async () => {
         const renderer = { render() {}, destroy: vi.fn() };
@@ -117,6 +152,41 @@ describe('renderer teardown', () => {
         pointer.unbind();
         canvas.dispatchEvent(new MouseEvent('click', { clientX: 5, clientY: 5 }));
         expect(events.map((e) => e.type)).toEqual(['click']);
+    });
+});
+
+describe('D3Renderer.destroy()', () => {
+    const fakeTime = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] });
+    const scatter = (more = {}) => Elicit({
+        width: 300, height: 200, axes: false,
+        schema: { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
+        data: [{ x: 5, y: 5 }],
+        ...more,
+    });
+
+    it('leaves a chart that takes no click, key or pointermove', async () => {
+        fakeTime();
+        let changes = 0;
+        let renders = 0;
+        const c = scatter({
+            onChange: () => { changes++; },
+            marks: [plot.point({ tip: true, channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } }, edits: [edit.create()] })],
+        });
+        attach(c);
+        await tick();
+        c.on('render', () => { renders++; });
+        const mark = c.dom().querySelector('circle.mark');
+        expect(mark.getAttribute('tabindex')).toBe('0');
+        c.destroy();
+
+        c.dom().querySelector('rect.plane').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 50, clientY: 50 }));
+        mark.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+        c.dom().querySelector('svg').dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 20, clientY: 20 }));
+        await wait(50);
+        expect(c.getData()).toEqual([{ x: 5, y: 5 }]);
+        expect(changes).toBe(0);
+        expect(renders).toBe(0);
+        expect(mark.getAttribute('tabindex')).toBe(null);
     });
 });
 
@@ -208,5 +278,74 @@ describe('a text node is hit by its box', () => {
 
     it('not a line above it', () => {
         expect(hitTest([label], 30, 20)).toBe(null);
+    });
+});
+
+describe('a node a layer cannot draw', () => {
+    const schema = {
+        k: { type: 'categorical', domain: ['a', 'b', 'c'] },
+        v: { type: 'quantitative', domain: [0, 100] },
+        g: { type: 'categorical', domain: ['north', 'south', 'east', 'west', 'centre'] },
+    };
+    const data = [{ k: 'a', v: 40, g: 'north' }, { k: 'b', v: 80, g: 'south' }, { k: 'c', v: 20, g: 'east' }];
+    const bar = (more = {}) => plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' }, ...more } });
+    const mount = (spec) => {
+        const c = Elicit({ width: 400, height: 300, schema, data, ...spec });
+        attach(c);
+        return c;
+    };
+    /** Run `fn` with warnings on and return what was warned. */
+    const warned = async (fn) => {
+        const seen = [];
+        const orig = console.warn;
+        console.warn = (...a) => seen.push(a.join(' '));
+        setWarnings(true);
+        try { await fn(); await tick(); } finally { console.warn = orig; setWarnings(false); }
+        return seen;
+    };
+    const odd = () => [
+        { type: 'ellipse', cx: 50, cy: 50, rx: 20, ry: 10, fill: 'red' },
+        { type: 'circle', cx: 50, cy: 50, r: 5, fill: 'red' },
+    ];
+
+    it('warns under the SVG renderer', async () => {
+        const seen = await warned(async () => { mount({ marks: [bar()], guides: [guides.custom(odd)] }); });
+        expect(seen.filter((m) => /type "ellipse" in a guide is not drawn/.test(m))).toHaveLength(1);
+    });
+
+    it('warns under the canvas renderer', async () => {
+        const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
+        const seen = await warned(() => {
+            paintScene(ctx, odd().map((n) => ({ ...n, guide: true })), { images: new Map(), requestRepaint: () => {} });
+        });
+        expect(seen.filter((m) => /type "ellipse" in a guide is not drawn/.test(m))).toHaveLength(1);
+    });
+
+    it('says nothing about a scene every layer can draw', async () => {
+        const seen = await warned(async () => {
+            mount({ title: 'T', marks: [bar({ fill: { field: 'g', legend: true } }), plot.ellipse({ channels: { x: { field: 'k' }, y: { field: 'v' } } })], guides: [guides.rule({ y: 50, label: 'half' }), guides.region({ y: [10, 20] })] });
+        });
+        expect(seen.filter((m) => /is not drawn/.test(m))).toEqual([]);
+    });
+});
+
+describe('canvas background paths', () => {
+    it('paints background paths in scene order', () => {
+        const hadPath2D = 'Path2D' in globalThis;
+        if (!hadPath2D) globalThis.Path2D = class { moveTo() {} lineTo() {} closePath() {} };
+        const strokes = [];
+        const ctx = new Proxy({ strokeStyle: null }, {
+            get: (t, k) => (k in t ? t[k] : (k === 'stroke' ? () => strokes.push(t.strokeStyle) : () => {})),
+            set: (t, k, v) => { t[k] = v; return true; },
+        });
+        try {
+            paintScene(ctx, [
+                { type: 'path', d: 'M0,0L10,10', stroke: 'red', background: true },
+                { type: 'line', x1: 0, y1: 0, x2: 10, y2: 10, stroke: 'blue', background: true },
+            ], { images: new Map(), requestRepaint: () => {} });
+        } finally {
+            if (!hadPath2D) delete globalThis.Path2D;
+        }
+        expect(strokes).toEqual(['red', 'blue']);
     });
 });

@@ -1,8 +1,10 @@
 // The hover / selection outline: traced on the mark's edge, in a darker shade of the
-// mark's own colour, unless a fixed colour is given.
+// mark's own colour, unless a fixed colour is given, and set off by `padding`.
 import { describe, it, expect } from 'vitest';
 import { color } from 'd3';
 import { outlineColor, outlineNodes, resolveEffects, OUTLINE_FALLBACK } from '../src/core/effects.js';
+import { setWarnings } from '../src/index.js';
+import { tick } from './helpers.js';
 
 const hovered = resolveEffects().hovered;
 
@@ -105,5 +107,26 @@ describe('text outline', () => {
         expect(o.type).toBe('path');
         expect(o.angle).toBeUndefined();
         expect(o.d.startsWith('M')).toBe(true);
+    });
+});
+
+/** Run `fn` with warnings on and return what was warned. */
+async function warned(fn) {
+    const seen = [];
+    const orig = console.warn;
+    console.warn = (...a) => seen.push(a.join(' '));
+    setWarnings(true);
+    try { await fn(); await tick(); } finally { console.warn = orig; setWarnings(false); }
+    return seen;
+}
+
+describe('outline padding', () => {
+    it('an effect outline takes `padding`; `pad` warns', async () => {
+        const { outlineNodes, resolveEffects } = await import('../src/core/effects.js');
+        const [o] = outlineNodes({ type: 'circle', cx: 0, cy: 0, r: 5, fill: '#50AEB7' }, { outline: { width: 2, padding: 4, color: 'auto' } });
+        expect(o.r).toBe(9);
+        expect(resolveEffects().target.outline.padding).toBe(3);
+        const seen = await warned(() => { resolveEffects({ hovered: { outline: { pad: 2 } } }); });
+        expect(seen.some((m) => m.includes('outline.pad'))).toBe(true);
     });
 });

@@ -26,3 +26,12 @@ describe("every scoped edit's type is its dotted path", () => {
         expect(edit.custom(() => undefined).type).toBe('custom');
     });
 });
+
+describe('edit.scale.categories reports one type', () => {
+    it('three edits of type scale.categories, told apart by action', () => {
+        const made = edit.scale.categories();
+        expect(made.map((e) => e.type)).toEqual(['scale.categories', 'scale.categories', 'scale.categories']);
+        expect(made.map((e) => e.action)).toEqual(['add', 'rename', 'remove']);
+        expect(made.map((e) => e.gesture)).toEqual(['commit', 'commit', 'click']);
+    });
+});

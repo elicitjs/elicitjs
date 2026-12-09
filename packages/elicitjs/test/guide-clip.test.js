@@ -156,3 +156,32 @@ describe('guides that float', () => {
         expect(labels.every((n) => n.unclipped === true)).toBe(true);
     });
 });
+
+describe('the clip option', () => {
+    const schema = {
+        k: { type: 'categorical', domain: ['a', 'b', 'c'] },
+        v: { type: 'quantitative', domain: [0, 100] },
+        g: { type: 'categorical', domain: ['north', 'south', 'east', 'west', 'centre'] },
+    };
+    const data = [{ k: 'a', v: 40, g: 'north' }, { k: 'b', v: 80, g: 'south' }, { k: 'c', v: 20, g: 'east' }];
+    const bar = (more = {}) => plot.barY({ channels: { x: { field: 'k' }, y: { field: 'v' }, ...more } });
+    const mount = (spec) => {
+        const c = Elicit({ width: 400, height: 300, schema, data, ...spec });
+        attach(c);
+        return c;
+    };
+    /** Run `fn` with warnings on and return what was warned. */
+    const warned = async (fn) => {
+        const seen = [];
+        const orig = console.warn;
+        console.warn = (...a) => seen.push(a.join(' '));
+        setWarnings(true);
+        try { await fn(); await tick(); } finally { console.warn = orig; setWarnings(false); }
+        return seen;
+    };
+
+    it('`clip: { pad }` warns and names `padding`', async () => {
+        const seen = await warned(async () => { mount({ marks: [bar()], clip: { pad: 4 } }); await tick(); });
+        expect(seen.some((m) => m.includes('padding'))).toBe(true);
+    });
+});
