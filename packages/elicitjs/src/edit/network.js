@@ -5,16 +5,23 @@
 //                            into empty space -> the link is removed
 //   edit.network.reverse()   click a link -> its two ends swap
 //
-// Landing is tested against node geometry from `ctx.nodeBox` / `ctx.nodePorts`.
-// A port drop pins that side; a body drop writes `null`. Link columns come from the
-// link mark's channels (`ctx.targetChannels` for connect). See .claude/rules/network.md.
+// Landing is tested against node geometry from `ctx.nodeBox` / `ctx.nodePorts`:
+//
+//   a port dot        pins that side, offset null
+//   a node's edge     pins the nearest side and the offset of the nearest outline
+//                     point, snapped to the side's middle and quarters (only where
+//                     both the side and the offset channel name a field)
+//   a node's body     null side, null offset: the end follows `dock`
+//
+// Link columns come from the link mark's channels (`ctx.targetChannels` for
+// connect). See .claude/rules/network.md.
 
 import { makeEdit, mintDatum, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
 import { HANDLE_DEFAULTS } from '../plot/mark.js';
 import { pickThreshold, HIT_TOLERANCE } from './pick.js';
 import { nodeBoxesOf, boxAt } from '../plot/nodeBox.js';
-import { anchorOn, LINK_SIDES } from '../plot/linkRouter.js';
-import { roleAllows, portKey } from '../plot/port.js';
+import { portSidesFor, portAnchor, portKey } from '../plot/port.js';
+import { undock, insideOutline, sideLength } from '../plot/linkDock.js';
 import { isDirected, linkRulesOf, linksIn } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 
@@ -26,6 +33,24 @@ const DEFAULT_EXTENT = 12;
 
 /** Pointer travel needed before a release on the starting node makes a loop. */
 const LOOP_TRAVEL = 8;
+
+/** How near a node's outline a drop is on its edge, in px, outside it or inside. */
+const EDGE_REACH = 8;
+
+/** Inside, the edge is at most this share of the node's smaller half-size, so a small node keeps a body. */
+const EDGE_DEPTH = 0.3;
+
+/** An edge drop this near the side's middle or a quarter point snaps to it, in px... */
+const SNAP = 6;
+
+/** ...and at most this share of the side, so the marks stay apart on a short side. */
+const SNAP_SHARE = 0.1;
+
+/** The offsets an edge drop snaps to: the middle and the quarter points. */
+const SNAPS = [0, -0.25, 0.25];
+
+/** A rewire released this near its press re-places nothing: a press is not a placement. */
+const PRESS_SLOP = 3;
 
 /**
  * The table the written links join: its name, schema, rows and key column.
@@ -44,17 +69,58 @@ function nodesOf(ctx) {
 
 /**
  * The link columns of the table the edit writes: its two ends, from the schema,
- * and `sourceSide`/`targetSide` (only where a channel names a field).
+ * and the sides and offsets (only where a channel names a field).
+ * @typedef {{ source: string, target: string, sourceSide: string | null, targetSide: string | null, sourceOffset: string | null, targetOffset: string | null }} LinkFields
  * @param {import('../types').EditContext} ctx
  * @param {Record<string, any>} channels the link mark's channel map
- * @returns {{ source: string, target: string, sourceSide: string | null, targetSide: string | null } | null}
+ * @returns {LinkFields | null}
  */
 function linkFieldsOf(ctx, channels) {
     const spec = /** @type {any} */ (ctx).schemaSpec;
     const links = spec ? linksIn(spec, /** @type {any} */ (ctx).table) : null;
     if (!links || !links.source || !links.target) return null;
     const named = (/** @type {string} */ ch) => (channels[ch] && channels[ch].field != null ? channels[ch].field : null);
-    return { source: links.source, target: links.target, sourceSide: named('sourceSide'), targetSide: named('targetSide') };
+    return {
+        source: links.source, target: links.target,
+        sourceSide: named('sourceSide'), targetSide: named('targetSide'),
+        sourceOffset: named('sourceOffset'), targetOffset: named('targetOffset'),
+    };
+}
+
+/**
+ * The columns one end writes: its side and its offset, each null without a field.
+ * An end records where on an edge it was dropped only when both are named.
+ * @param {LinkFields} fields @param {'source' | 'target'} end
+ */
+function endFieldsOf(fields, end) {
+    const side = end === 'source' ? fields.sourceSide : fields.targetSide;
+    const offset = end === 'source' ? fields.sourceOffset : fields.targetOffset;
+    return { side, offset, edges: !!(side && offset) };
+}
+
+/**
+ * What a landing writes to one end's side and offset columns.
+ * @param {{ side: string | null, offset: string | null }} cols
+ * @param {{ side: string | null, offset?: number | null } | null} to
+ * @returns {Record<string, any>}
+ */
+function placeOf(cols, to) {
+    return {
+        ...(cols.side ? { [cols.side]: to ? to.side : null } : {}),
+        ...(cols.offset ? { [cols.offset]: to && to.offset != null ? to.offset : null } : {}),
+    };
+}
+
+/**
+ * An offset snapped to the side's middle or a quarter point when it is near one,
+ * else rounded to a thousandth of the side.
+ * @param {import('../plot/linkDock.js').DockBox} box @param {string} side @param {number} offset
+ */
+export function snapOffset(box, side, offset) {
+    const edge = sideLength(box, side);
+    const reach = Math.min(SNAP, SNAP_SHARE * edge);
+    for (const at of SNAPS) if (Math.abs(offset - at) * edge <= reach) return at;
+    return Math.round(offset * 1000) / 1000;
 }
 
 /** @param {string} edit */
@@ -77,15 +143,25 @@ function warnRefs(edit) {
 function nodeGeometry(ctx, nodes) {
     const rule = /** @type {any} */ (ctx).nodeBox || null;
     const portsRule = /** @type {any} */ (ctx).nodePorts || null;
+    // Which rows a mark gives a box; the others get a stand-in about their position.
+    /** @type {boolean[]} */
+    const declared = [];
+    const noted = rule
+        ? (/** @type {any} */ row, /** @type {number} */ i, /** @type {any[]} */ rows) => {
+            const box = rule(row, i, rows);
+            declared[i] = !!box && [box.cx, box.cy, box.hw, box.hh].every(Number.isFinite);
+            return box;
+        }
+        : null;
     const boxes = nodeBoxesOf(
-        ctx.scales, {}, nodes.table, nodes.rows, rule,
+        ctx.scales, {}, nodes.table, nodes.rows, noted,
         DEFAULT_EXTENT * 2, DEFAULT_EXTENT * 2, ctx.width || 0, ctx.height || 0
     );
     const roles = nodes.rows.map((row, i) => {
         if (!portsRule || !row) return null;
         return portsRule(row, i, nodes.rows) || {};
     });
-    return { boxed: !!rule, ported: !!portsRule, boxes, roles };
+    return { boxed: !!rule, ported: !!portsRule, boxes, declared, roles };
 }
 
 /**
@@ -94,27 +170,29 @@ function nodeGeometry(ctx, nodes) {
  * @param {'source' | 'target'} end
  * @returns {string[] | null}
  */
-function allowedSides(roles, end) {
-    if (!roles) return null;
-    return LINK_SIDES.filter((s) => roleAllows(/** @type {any} */ (roles[s]), end));
-}
+const allowedSides = (roles, end) => portSidesFor(roles, end);
 
 /**
- * The node a link end would land on and its side: an allowed port, else a node's
- * body, else (no box declared) the node whose centre is within `threshold`.
+ * Where a link end would land: an allowed port, else a node's edge (when `edges`),
+ * else a node's body, else (a node no mark gives a box) the node whose centre is
+ * within the edit's `threshold`.
+ * @typedef {{ row: any, index: number, side: string | null, offset: number | null, on: 'port' | 'edge' | 'body' }} Landing
  * @param {import('../types').EditContext} ctx
  * @param {{ name: string, table: any, rows: any[] }} nodes
  * @param {'source' | 'target'} end which end is being placed
  * @param {number | null} exclude a row that may not be chosen (the other end's node, with no self-loops)
  * @param {{ index: number, side: string | null, body: boolean } | null} [self] the node a
  *   loop would return to: its starting port never lands, its body only when `body` is set
- * @returns {{ row: any, index: number, side: string | null } | null}
+ * @param {boolean} [edges] whether a drop on an edge records its place
+ * @returns {Landing | null}
  */
-function landingOf(ctx, nodes, end, exclude, self = null) {
+function landingOf(ctx, nodes, end, exclude, self = null, edges = false) {
     const geo = nodeGeometry(ctx, nodes);
     const p = ctx.pointer;
     const bodyOff = (/** @type {number} */ i) => i === exclude || (!!self && i === self.index && !self.body);
-    /** @type {{ row: any, index: number, side: string | null } | null} */
+    // A node whose ports allow this end nowhere takes nothing.
+    const closed = (/** @type {number} */ i) => { const s = allowedSides(geo.roles[i], end); return !!s && !s.length; };
+    /** @type {Landing | null} */
     let best = null;
     let bestDist = Infinity;
     // A port first, at the radius the ports are drawn with.
@@ -124,34 +202,42 @@ function landingOf(ctx, nodes, end, exclude, self = null) {
             if (!box || i === exclude) return;
             for (const side of allowedSides(geo.roles[i], end) || []) {
                 if (self && i === self.index && side === self.side) continue;
-                const at = anchorOn(box, side, 0, 0);
+                const at = portAnchor(box, side);
                 const d = Math.hypot(at.x - p.x, at.y - p.y);
-                if (d <= reach && d < bestDist) { bestDist = d; best = { row: nodes.rows[i], index: i, side }; }
+                if (d <= reach && d < bestDist) { bestDist = d; best = { row: nodes.rows[i], index: i, side, offset: null, on: 'port' }; }
             }
         });
         if (best) return best;
     }
-    // Then a body. A node whose ports allow this end nowhere is skipped.
-    if (geo.boxed) {
-        const inside = boxAt(p, nodes.rows, (_, i) => geo.boxes[i], {
-            accepts: (i) => {
-                if (bodyOff(i)) return false;
-                const sides = allowedSides(geo.roles[i], end);
-                return !(sides && !sides.length);
-            },
+    // Then an edge: near the outline, on a side the node's ports allow.
+    if (edges && geo.boxed) {
+        geo.boxes.forEach((box, i) => {
+            if (!box || !geo.declared[i] || bodyOff(i) || closed(i)) return;
+            const at = undock(box, p, allowedSides(geo.roles[i], end) || undefined);
+            if (!at) return;
+            const reach = insideOutline(box, p) ? Math.min(EDGE_REACH, EDGE_DEPTH * Math.min(box.hw, box.hh)) : EDGE_REACH;
+            if (at.distance > reach || at.distance >= bestDist) return;
+            bestDist = at.distance;
+            best = { row: nodes.rows[i], index: i, side: at.side, offset: snapOffset(box, at.side, at.offset), on: 'edge' };
         });
-        if (inside !== null) return { row: nodes.rows[inside], index: inside, side: null };
+        if (best) return best;
     }
-    // A dot network with no box: the centre within reach.
+    // Then a body: inside its outline.
+    if (geo.boxed) {
+        const inside = boxAt(p, nodes.rows, (_, i) => (geo.declared[i] ? geo.boxes[i] : null), {
+            outline: true,
+            accepts: (i) => !bodyOff(i) && !closed(i),
+        });
+        if (inside !== null) return { row: nodes.rows[inside], index: inside, side: null, offset: null, on: 'body' };
+    }
+    // A node no mark gives a box (a dot network): its centre within reach.
     const threshold = pickThreshold(ctx.edit, CONNECT_THRESHOLD);
     geo.boxes.forEach((box, i) => {
-        if (!box || bodyOff(i)) return;
-        const sides = allowedSides(geo.roles[i], end);
-        if (sides && !sides.length) return;
+        if (!box || geo.declared[i] || bodyOff(i) || closed(i)) return;
         const d = Math.hypot(box.cx - p.x, box.cy - p.y);
         if (d <= threshold && d < bestDist) {
             bestDist = d;
-            best = { row: nodes.rows[i], index: i, side: null };
+            best = { row: nodes.rows[i], index: i, side: null, offset: null, on: 'body' };
         }
     });
     return best;
@@ -174,7 +260,7 @@ function portTargets(ctx, end) {
     geo.boxes.forEach((box, i) => {
         if (!box) return;
         for (const side of allowedSides(geo.roles[i], end) || []) {
-            const at = anchorOn(box, side, 0, 0);
+            const at = portAnchor(box, side);
             out.push({ x: at.x, y: at.y, key: portKey(nodes.name, i, side) });
         }
     });
@@ -241,10 +327,13 @@ export function connect(options = {}) {
                 const sides = allowedSides(roles, 'source') || [];
                 if (session.fromSide != null ? !sides.includes(session.fromSide) : !sides.length) return undefined;
             }
-            /** @param {string | null} toSide */
-            const sideSeed = (toSide) => ({
-                ...(fields.sourceSide ? { [fields.sourceSide]: session.fromSide != null ? session.fromSide : null } : {}),
-                ...(fields.targetSide ? { [fields.targetSide]: toSide } : {}),
+            // The source leaves by the port pressed (else its side follows `dock`); the
+            // target end records where it landed.
+            const targetCols = endFieldsOf(fields, 'target');
+            /** @param {Landing | null} to */
+            const sideSeed = (to) => ({
+                ...placeOf(endFieldsOf(fields, 'source'), { side: session.fromSide != null ? session.fromSide : null }),
+                ...placeOf(targetCols, to),
             });
             // Preview only: a link with no target yet, its free end at the pointer.
             const dangling = () => {
@@ -260,8 +349,8 @@ export function connect(options = {}) {
             const start = session.fromPoint;
             const travelled = !start || Math.hypot(ctx.pointer.x - start.x, ctx.pointer.y - start.y) >= LOOP_TRAVEL;
             const to = loops
-                ? landingOf(ctx, nodes, 'target', null, { index: session.fromIndex, side: session.fromSide, body: travelled })
-                : landingOf(ctx, nodes, 'target', session.fromIndex);
+                ? landingOf(ctx, nodes, 'target', null, { index: session.fromIndex, side: session.fromSide, body: travelled }, targetCols.edges)
+                : landingOf(ctx, nodes, 'target', session.fromIndex, null, targetCols.edges);
             if (!to) return dangling();
             const toId = to.row[nodes.key];
             if (toId == null) return dangling();
@@ -269,7 +358,7 @@ export function connect(options = {}) {
 
             const datum = mintDatum(ctx, {
                 defaults,
-                seed: { [fields.source]: fromId, [fields.target]: toId, ...sideSeed(to.side) },
+                seed: { [fields.source]: fromId, [fields.target]: toId, ...sideSeed(to) },
             });
             return datum ? [...ctx.data, datum] : undefined;
         },
@@ -281,7 +370,8 @@ export function connect(options = {}) {
  *
  * Goes in a `link` mark's `edits`; each end handle is tagged with its end.
  * `rewire({ channels: ['target'] })` limits it to one end. A port drop pins that
- * side; a body drop writes a null side.
+ * side; an edge drop pins the side and the offset (where both columns are named);
+ * a body drop writes nulls. Released on the same node, the end is re-placed there.
  * @param {any} [options]
  * @returns {import('../types').Edit}
  */
@@ -325,27 +415,28 @@ export function rewire(options = {}) {
             const fields = linkFieldsOf(ctx, ctx.markChannels || {});
             if (!fields) { warnRefs('rewire'); return undefined; }
             const field = end === 'source' ? fields.source : fields.target;
-            const sideField = end === 'source' ? fields.sourceSide : fields.targetSide;
+            const cols = endFieldsOf(fields, end);
             const otherId = ctx.datum[end === 'source' ? fields.target : fields.source];
             const otherIndex = nodes.rows.findIndex((r) => r && r[nodes.key] === otherId);
+            // A press with no travel is not a placement.
+            const start = /** @type {any} */ (ctx).session && /** @type {any} */ (ctx).session.fromPoint;
+            if (start && Math.hypot(ctx.pointer.x - start.x, ctx.pointer.y - start.y) < PRESS_SLOP) return undefined;
 
             const loops = linkRulesOf(/** @type {any} */ (ctx).schemaSpec, /** @type {any} */ (ctx).table).selfLoops;
-            const to = landingOf(ctx, nodes, end, !loops && otherIndex >= 0 ? otherIndex : null);
+            const to = landingOf(ctx, nodes, end, !loops && otherIndex >= 0 ? otherIndex : null, null, cols.edges);
             if (!to || to.row[nodes.key] == null) {
                 // Off every node: preview follows the pointer; commit removes the link.
                 if (ctx.preview) return { ...ctx.datum, [field]: null };
                 return ctx.data.filter((_, i) => i !== ctx.index);
             }
             const toId = to.row[nodes.key];
-            const sameSide = !sideField || ctx.datum[sideField] === to.side;
-            if (ctx.datum[field] === toId && sameSide) return undefined;
+            const placed = placeOf(cols, to);
+            const d = /** @type {any} */ (ctx.datum);
+            const samePlace = Object.keys(placed).every((k) => (d[k] == null ? null : d[k]) === placed[k]);
+            if (d[field] === toId && samePlace) return undefined;
             const pair = end === 'source' ? [toId, otherId] : [otherId, toId];
-            if (ctx.datum[field] !== toId && linked(ctx, fields, pair[0], pair[1], ctx.index)) return undefined;
-            return {
-                ...ctx.datum,
-                [field]: toId,
-                ...(sideField ? { [sideField]: to.side } : {}),
-            };
+            if (d[field] !== toId && linked(ctx, fields, pair[0], pair[1], ctx.index)) return undefined;
+            return { ...d, [field]: toId, ...placed };
         },
     });
 }
@@ -382,10 +473,9 @@ export function reverse(options = {}) {
             const d = ctx.datum;
             // The reversed link must not double one already there (the table's `multi`).
             if (linked(ctx, fields, d[fields.target], d[fields.source], ctx.index ?? null)) return undefined;
-            // Each end keeps its node's port: the side and offset columns swap
-            // with the ends. An end with no column of its own gives the other a null.
-            const channels = /** @type {any} */ (ctx.markChannels || {});
-            const offset = (/** @type {string} */ ch) => (channels[ch] && channels[ch].field != null ? channels[ch].field : null);
+            // Each end keeps its place on its node: the side and offset columns swap
+            // with the ends (an offset is the node's own, clockwise along its side).
+            // An end with no column of its own gives the other a null.
             /** @param {string | null} a @param {string | null} b */
             const swapped = (a, b) => ({
                 ...(a ? { [a]: b ? d[b] : null } : {}),
@@ -396,7 +486,7 @@ export function reverse(options = {}) {
                 [fields.source]: d[fields.target],
                 [fields.target]: d[fields.source],
                 ...swapped(fields.sourceSide, fields.targetSide),
-                ...swapped(offset('sourceOffset'), offset('targetOffset')),
+                ...swapped(fields.sourceOffset, fields.targetOffset),
             };
         },
     });

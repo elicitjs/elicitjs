@@ -489,3 +489,144 @@ test('Layout: flat table dodge + multi-level board (/layout)', async ({ page }) 
     }
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 });
+
+test('A data model: list rows and tables placed by their fields (/marks/hierarchy/arrange #lists)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open('/marks/hierarchy/arrange', '#lists .chart svg rect.mark');
+    await page.locator('#lists .chart').first().scrollIntoViewIfNeeded();
+    // Each row's drawn box, by node id, in client pixels.
+    const boxes = () => page.$eval('#lists .chart > div', (e) => {
+        const c = e.__chart;
+        const nodes = c.getData().nodes;
+        const out = {};
+        for (const v of c.scene()) {
+            if (v.table !== 'nodes' || v.type !== 'rect' || !v.box || v.index == null) continue;
+            const a = c.toClient({ x: v.box.x, y: v.box.y });
+            const b = c.toClient({ x: v.box.x + v.box.width, y: v.box.y + v.box.height });
+            out[nodes[v.index].id] = { left: a.x, top: a.y, right: b.x, bottom: b.y };
+        }
+        return out;
+    });
+    const b0 = await boxes();
+    const fieldsOf = (t, b) => Object.keys(b).filter((k) => k.startsWith(`${t}.`));
+    const spans = ['users', 'orders', 'products'].every((t) => fieldsOf(t, b0).every((f) =>
+        Math.abs(b0[f].left - b0[t].left) < 1 && Math.abs(b0[f].right - b0[t].right) < 1
+        && b0[f].top >= b0[t].top - 0.5 && b0[f].bottom <= b0[t].bottom + 0.5));
+    check('stretch: every field row spans its table', spans, JSON.stringify(b0));
+    check('layered: the tables are placed by the links between their fields, one rank below the other',
+        b0.products.top > b0.users.bottom && b0.orders.top > b0.products.bottom, JSON.stringify({ users: b0.users, products: b0.products, orders: b0.orders }));
+    // -- The relationships: elbows from wall to wall, crow's feet, labels clear of the tables
+    // Each link's route, label and marker count, with the client boxes of its two fields.
+    const erLinks = () => page.$eval('#lists .chart > div', (e) => {
+        const c = e.__chart;
+        const client = (p) => c.toClient({ x: p[0], y: p[1] });
+        return c.getData().links.map((l, i) => {
+            const views = c.scene({ table: 'links', index: i });
+            const line = views.find((v) => v.route);
+            const marks = views.filter((v) => v.type === 'path').length;
+            return {
+                source: l.source, target: l.target,
+                route: line ? line.route.map(client) : [],
+                label: line && line.labelPoint ? c.toClient(line.labelPoint) : null,
+                paths: marks,
+            };
+        });
+    });
+    const tables = ['users', 'products', 'orders'];
+    const crossesTable = (route, b, skip) => tables.filter((t) => !skip.includes(t)).some((t) => route.slice(1).some((q, k) => {
+        const p = route[k];
+        const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), y0 = Math.min(p.y, q.y), y1 = Math.max(p.y, q.y);
+        return x0 < b[t].right - 0.5 && x1 > b[t].left + 0.5 && y0 < b[t].bottom - 0.5 && y1 > b[t].top + 0.5;
+    }));
+    const onWall = (pt, f) => (Math.abs(pt.x - f.left) < 1.5 || Math.abs(pt.x - f.right) < 1.5)
+        && Math.abs(pt.y - (f.top + f.bottom) / 2) < 1;
+    const erTidy = (ls, b) => ls.every((l) => l.route.length > 2
+        && onWall(l.route[0], b[l.source]) && onWall(l.route[l.route.length - 1], b[l.target])
+        && !crossesTable(l.route, b, [l.source.split('.')[0], l.target.split('.')[0]]));
+    const l0 = await erLinks();
+    check('data model: each link leaves its field at the table\'s wall, level with the row, and crosses no other table',
+        l0.length === 3 && erTidy(l0, b0), JSON.stringify(l0.map((l) => [l.source, l.target, l.route[0], l.route[l.route.length - 1]])));
+    // Line, hit path, and a crow's foot of two or more parts at each end.
+    check('data model: each link draws a marker of several parts at both ends', l0.every((l) => l.paths >= 6), JSON.stringify(l0.map((l) => l.paths)));
+    check('data model: no label sits on a table', l0.every((l) => l.label && !tables.some((t) =>
+        l.label.x > b0[t].left && l.label.x < b0[t].right && l.label.y > b0[t].top && l.label.y < b0[t].bottom)), JSON.stringify(l0.map((l) => l.label)));
+    // Users and products are stacked: their link loops round one side.
+    const sells = l0.find((l) => l.target === 'products.seller_id');
+    const sellsSide = (pt, f) => (Math.abs(pt.x - f.right) < 1.5 ? 'right' : 'left');
+    check('data model: a link between stacked tables leaves and enters on one side',
+        sells && sellsSide(sells.route[0], b0['users.id']) === sellsSide(sells.route[sells.route.length - 1], b0['products.seller_id']),
+        JSON.stringify(sells && [sells.route[0], sells.route[sells.route.length - 1]]));
+    // -- Dragging a table carries its rows, and the links stay tidy
+    const from = { x: (b0.orders.left + b0.orders.right) / 2, y: b0.orders.top + 8 };
+    await drag(from, { x: from.x + 40, y: from.y + 30 });
+    const b1 = await boxes();
+    const l1 = await erLinks();
+    check('data model: after a drag, the links still meet their rows at the walls and cross no other table',
+        erTidy(l1, b1), JSON.stringify(l1.map((l) => [l.source, l.target, l.route[0], l.route[l.route.length - 1]])));
+    const moved = (id) => ({ dx: b1[id].left - b0[id].left, dy: b1[id].top - b0[id].top });
+    const m = moved('orders');
+    check('drag: the table moves', Math.abs(m.dx - 40) < 2 && Math.abs(m.dy - 30) < 2, JSON.stringify(m));
+    check('drag: its rows move with it', fieldsOf('orders', b1).every((f) => {
+        const d = moved(f);
+        return Math.abs(d.dx - m.dx) < 0.5 && Math.abs(d.dy - m.dy) < 0.5;
+    }));
+    check('drag: the other tables stay', Math.abs(moved('users').dx) < 0.5 && Math.abs(moved('products').dy) < 0.5);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
+
+test('A group keeps its corner when a card is dropped in it (/diagrams #architecture, /marks/hierarchy/arrange #arrange)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Each node's drawn box by id, in client pixels.
+    const boxes = (id) => page.$eval(`#${id} .chart > div`, (e) => {
+        const c = e.__chart;
+        const out = {};
+        c.getData().nodes.forEach((d, i) => {
+            const v = c.scene({ table: 'nodes', index: i }).filter((s) => s.box && s.type === 'rect')
+                .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
+            if (!v) return;
+            const a = c.toClient({ x: v.box.x, y: v.box.y });
+            out[d.id] = { x: a.x, y: a.y, w: v.box.width, h: v.box.height };
+        });
+        return out;
+    });
+    const parentOf = (id, child) => page.$eval(`#${id} .chart > div`, (e, child) =>
+        (e.__chart.getData().nesting.find((r) => r.child === child) || {}).parent, child);
+    const same = (a, b) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
+    // Press a card's body, and drop it at `to`.
+    const dropCard = async (b, to) => {
+        await page.mouse.move(b.x + 20, b.y + b.h / 2 + 3);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await page.mouse.up();
+        await settled();
+    };
+
+    await open('/diagrams', '#architecture .chart svg');
+    await page.locator('#architecture .chart').first().scrollIntoViewIfNeeded();
+    const a0 = await boxes('architecture');
+    await dropCard(a0.auth, { x: a0.auth.x + 20, y: a0.auth.y + a0.auth.h / 2 + 3 });
+    const a1 = await boxes('architecture');
+    check('architecture: a card dropped where it was moves nothing',
+        Object.keys(a0).every((k) => same(a0[k], a1[k]) && Math.abs(a0[k].h - a1[k].h) < 0.01), JSON.stringify({ a0: a0.backend, a1: a1.backend }));
+    // Into the data group, a little right of its cards and level with its last one.
+    await dropCard(a1.orders, { x: a1.kafka.x + 29, y: a1.kafka.y + a1.kafka.h / 2 + 3 });
+    const a2 = await boxes('architecture');
+    check('architecture: the card joins the group it was dropped in', (await parentOf('architecture', 'orders')) === 'data');
+    check('architecture: the group it joins keeps its top-left and grows down',
+        same(a2.data, a1.data) && a2.data.h > a1.data.h + 40, JSON.stringify({ before: a1.data, after: a2.data }));
+    check('architecture: the group it left keeps its top-left and shrinks',
+        same(a2.backend, a1.backend) && a2.backend.h < a1.backend.h - 40, JSON.stringify({ before: a1.backend, after: a2.backend }));
+    check('architecture: the card snaps into line with the others', Math.abs(a2.orders.x - a2.kafka.x) < 0.01, JSON.stringify([a2.orders, a2.kafka]));
+    check('architecture: no other group moves', same(a2.clients, a1.clients) && Math.abs(a2.clients.h - a1.clients.h) < 0.01);
+
+    // -- A kanban card dropped in another lane
+    await open('/marks/hierarchy/arrange', '#arrange .chart svg');
+    await page.locator('#arrange .chart').first().scrollIntoViewIfNeeded();
+    const k0 = await boxes('arrange');
+    await dropCard(k0.a, { x: k0.doing.x + 30, y: k0.doing.y + k0.doing.h - 6 });
+    const k1 = await boxes('arrange');
+    check('kanban: the card moves to the lane it was dropped in', (await parentOf('arrange', 'a')) === 'doing');
+    check('kanban: every lane keeps its top-left', ['todo', 'doing', 'done'].every((l) => same(k0[l], k1[l])),
+        JSON.stringify(['todo', 'doing', 'done'].map((l) => [k0[l], k1[l]])));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+});

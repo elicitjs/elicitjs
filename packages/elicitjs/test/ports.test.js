@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
 import { portRolesOf } from '../src/plot/port.js';
 import { normalizeSchema } from '../src/core/schema.js';
-import { attach } from './helpers.js';
+import { attach, mount, tick, captureWarnings } from './helpers.js';
 
 describe('portRolesOf', () => {
     it('reads every value form', () => {
@@ -337,5 +337,34 @@ describe('any mark that draws a shape is a node', () => {
             parts: [plot.text({ dy: -20, channels: { text: { field: 'label' } } }), plot.point({ size: 8 })],
         })]);
         expect(out.ports).toEqual([92, 108, 292, 308]);
+    });
+});
+
+describe('a network drawn in pixels (`scale: null` on x and y)', () => {
+    const spec = (node) => ({
+        width: 400, height: 300, axes: false,
+        schema: {
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+                links: { source: { type: 'source' }, target: { type: 'target' } },
+            },
+        },
+        data: { nodes: [{ id: 'a', x: 50, y: 50 }, { id: 'b', x: 250, y: 150 }], links: [{ source: 'a', target: 'b' }] },
+        marks: [plot.link({ id: 'l' }), node],
+    });
+    const unscaled = { x: { field: 'x', scale: null }, y: { field: 'y', scale: null } };
+
+    it('draws a rect node\'s ports, and connect says nothing', async () => {
+        for (const node of [
+            plot.rect({ id: 'n', channels: { ...unscaled, width: { value: 40 }, height: { value: 20 }, ports: { value: true, edit: edit.network.connect() } } }),
+            plot.point({ id: 'n', channels: { ...unscaled, ports: { value: true, edit: edit.network.connect() } } }),
+            plot.rect({ id: 'n', edits: [edit.network.connect()], channels: { ...unscaled, width: { value: 40 }, height: { value: 20 } } }),
+        ]) {
+            let chart;
+            const lines = await captureWarnings(async () => { chart = mount(spec(node)); await tick(); });
+            expect(lines).toEqual([]);
+            if (node.channels.ports) expect(chart.scene({ channel: 'port' })).toHaveLength(8);
+        }
     });
 });

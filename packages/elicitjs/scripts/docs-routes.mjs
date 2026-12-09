@@ -9,7 +9,7 @@ export const routes = [
     '/marks/symbol', '/marks/face', '/marks/text', '/marks/line', '/marks/composite',
     '/marks/dotstack', '/marks/waffle', '/marks/needle',
     '/marks/axis-radial', '/marks/arc', '/marks/geo', '/marks/geo/points', '/marks/geo/shapes',
-    '/marks/network', '/marks/network/types', '/marks/network/drawing', '/marks/network/ports',
+    '/marks/network', '/marks/network/types', '/marks/network/drawing', '/marks/network/links', '/marks/network/ports',
     '/marks/network/editing', '/marks/network/layouts', '/marks/network/ui',
     '/marks/hierarchy', '/marks/hierarchy/containers', '/marks/hierarchy/arrange',
     '/marks/hierarchy/editing', '/marks/hierarchy/fold', '/marks/hierarchy/ui',
@@ -19,7 +19,7 @@ export const routes = [
     '/editing/existence', '/editing/probe', '/editing/axis',
     '/editing/external-controls',
     '/ui',
-    '/editing/history', '/widgets', '/scales', '/schema', '/structure', '/dataset', '/constraints', '/layout',
+    '/editing/history', '/widgets', '/scales', '/schema', '/structure', '/diagrams', '/dataset', '/constraints', '/layout',
     '/effects', '/guides', '/theming', '/theming/themes', '/looks', '/playground',
     '/case-studies/glyphs',
     '/case-studies/du-bois-wrapped', '/case-studies/du-bois-spiral',
@@ -34,7 +34,7 @@ export const routes = [
 export const asJson = (route) => `${route}?spec=json`;
 
 // Charts on a page that are not example cards, which `pageReady` waits for by selector.
-const OWN_CHARTS = { '/': '.walk-chart svg', '/playground': '.sp-chart svg' };
+const OWN_CHARTS = { '/': '.walk-chart svg', '/playground': '.sp-chart svg, .sp-chart canvas' };
 
 /**
  * Wait until a docs page has hydrated and every example on it has finished its

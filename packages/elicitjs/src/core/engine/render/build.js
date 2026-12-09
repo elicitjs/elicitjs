@@ -12,7 +12,7 @@ import { warnScope } from '../../dev.js';
 import { cursorFor } from '../../../edit/cursor.js';
 import {
     markLabel,
-    warnScaleRequirements, warnScopeMismatch, warnImageSupport,
+    warnScaleRequirements, warnScopeMismatch, warnImageSupport, warnOffsetSupport,
     warnDuplicatePlaneEdits, warnUnreachableLegendRow, warnConnectConflict, warnNestAlone,
     warnCreateOnNonMark, warnCreateEmptyExtent, warnDeadEditChannels, warnMissingEditChannels, warnHiddenHandles,
     warnUnclaimedPick, warnUnknownEditOptions, warnNoTextEditor,
@@ -57,6 +57,8 @@ function mergedBadges(nodes, counts, theme) {
             textAnchor: 'middle', fontSize: 10, fill: ui.muted || '#6b7280',
             stroke: theme.background || '#fff', strokeWidth: 3,
             data: body.data, index, pointerEvents: 'none',
+            // On a route that morphs, it moves as the route's label does.
+            ...(body.rides ? { rides: 'label' } : {}),
         });
     }
     return out;
@@ -111,6 +113,7 @@ export function buildPass(ctx) {
         const declaredEdits = collectEdits(feature);
         warnScaleRequirements(feature, chart.scales);
         warnImageSupport(feature);
+        warnOffsetSupport(feature);
         warnScopeMismatch(feature, declaredEdits);
         warnMisplacedEdits(feature, markLabel);
         warnCreateOnNonMark(feature, declaredEdits, chart.scales);
@@ -189,6 +192,7 @@ export function buildPass(ctx) {
             if (inlineEdit && !locked) {
                 node.editText = true;
                 if (inlineEdit.multiline) node.multiline = true;
+                if (inlineEdit.overflow === 'scroll') node.editOverflow = 'scroll';
                 if (inlineField != null && node.data) {
                     const current = node.data[inlineField];
                     if (current != null) node.editValue = String(current);

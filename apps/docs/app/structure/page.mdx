@@ -16,6 +16,8 @@ export default function Layout({ children }) {
 
 <Lead>A dataset&rsquo;s `structure` says which tables it holds. A **network** is a table of nodes and one or more links tables. A **hierarchy** is a network whose links form a tree. The schema states facts about the links, and each chart says how it draws them, so one dataset can be drawn as a network and as a hierarchy.</Lead>
 
+For diagrams built on these tables, such as flowcharts, data models and statecharts, see [Diagrams](/diagrams).
+
 <Section id="tables" title="Tables">
 
 Leave `structure` out and the dataset is one table, whose columns are the schema itself. `structure: "network"` declares several tables under `tables`, each with its own columns:

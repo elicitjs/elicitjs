@@ -38,6 +38,7 @@ const chart = Elicit({
   },
   marks: [
     link({
+      motion: true,
       id: "flow",
       stroke: "#94A5B3",
       strokeWidth: 1.5,
@@ -71,4 +72,4 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-ui.attach(chart, [ui.network()]);
+ui.attach(chart, [ui.network()], { motion: true });

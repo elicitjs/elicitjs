@@ -260,7 +260,8 @@ elicitjs/
 │   │   ├── tiles.js        # Slippy-map tile cover for geoTile (Web Mercator check + {z}/{x}/{y} placement)
 │   │   ├── samples.js      # Domain sampling for line authoring
 │   │   ├── effects.js      # Interaction-feedback layer (grab / select)
-│   │   ├── motion.js       # Eased drawing: tracks of keyed pixel values, stepped once per frame (spec.motion); easeRows, easeNodes
+│   │   ├── motion.js       # Eased drawing: tracks of keyed pixel values, stepped once per frame (spec.motion); easeRows, easeNodes, morphNodes
+│   │   ├── morph.js        # A link easing between two route forms: blend by fraction of length, ends carried by node moves
 │   │   ├── theme.js        # Style layer: DEFAULT_THEME, resolveTheme, setTheme, per-mark defaults
 │   │   ├── themes.js       # Built-in themes (survey, dark, nyt, economist, …)
 │   │   └── scene.js        # Abstract scene graph
@@ -269,7 +270,7 @@ elicitjs/
 │   │   ├── composite.js             # glyphs: a group of marks, optionally a local box
 │   │   ├── geo.js · needle.js · arc.js · polar.js · stack.js
 │   │   ├── dotStack.js · waffle.js · trend.js · trendBand.js · trendGeometry.js
-│   │   ├── node.js · nodeBox.js · link.js · linkGeometry.js · linkRouter.js · port.js · sticker.js  # networks
+│   │   ├── node.js · nodeBox.js · link.js · linkGeometry.js · linkRouter.js · linkEnds.js · linkDock.js · linkRoutes.js · linkLabels.js · linkMarkers.js · port.js · sticker.js  # networks
 │   │   └── axis.js · legend.js · axisRadial.js  # implementations (prefer elements.*)
 │   ├── elements/           # Chart-element public barrel (axis / grid / legend / axisRadial)
 │   ├── edit/               # The edit model
@@ -340,7 +341,9 @@ Three visual statements, three homes (do not collapse them):
 
 An effect has two layers. The **state** is what is happening to a row (`hovered`, `selected`, `target`, `grabbed`). The **treatment** is how rows look because of it: a state's own style is the *highlight* (rows in the state), its `others` is the *mute* (rows in no state while it has one), and `neighbours` extends the highlight to linked rows on network and hierarchy data. Add a treatment, not a state, when the question is how something looks.
 
-**Motion** (`spec.motion`, `core/motion.js`) is a fourth, separate thing: how a drawn value gets to where it belongs. The engine decides it before the scene reaches a renderer, so both renderers, hit-testing and effects see the same eased geometry. There are two clients on one clock. The hierarchy's layout eases rows before `build()`, so links follow. A mark with `motion: true` eases its nodes after `build()` (`core/engine/carry.js`), which is the only way to ease a position on a discrete scale: a `rank` has no value between two slots. A client opens a track and steps keyed pixel values toward goals; `update()` re-renders each frame until every track arrives. The data is never eased. A grabbed row is never eased either: along an edited channel whose scale has slots it is drawn at the pointer, and it eases into its slot on release.
+**Motion** (`spec.motion`, `core/motion.js`) is a fourth, separate thing: how a drawn value gets to where it belongs. The engine decides it before the scene reaches a renderer, so both renderers, hit-testing and effects see the same eased geometry. There are two clients on one clock. The hierarchy's layout eases rows before `build()`, so links follow. A mark with `motion: true` eases its nodes after `build()` (`core/engine/carry.js`), which is the only way to ease a position on a discrete scale: a `rank` has no value between two slots. A client opens a track and steps keyed pixel values toward goals; `update()` re-renders each frame until every track arrives. The data is never eased. A grabbed row is never eased either: along an edited channel whose scale has slots it is drawn at the pointer, and it eases into its slot on release. A `motion` link is morphed by the same node client: when its route changes form (an end takes another side, a node starts blocking it), it eases from the route it last drew to the new one in about 140 ms, with its markers, end handles and label riding the line. The link says which nodes ride where (`rides`, `routeForm`, `routeEnds`), so the engine never reads its `type`. The row in the hand, and the frame after its release, draw at once.
+
+**Paint order.** Within the mark layer, scene order is z-order (`paintOrder`: glyph parts by row, then `raise`d nodes). The effects (a hovered node's outline, a mute) paint above the marks. A node stamped `atop` paints above the effects, in its own top layer in both renderers: port dots, a link's end handles and a marker at a port, so what sits on a node's edge is never covered by that node's outline.
 
 **Handle contract** (`handles` on every mark that draws a grip, one rule in `handleRule`): unset draws a handle where an edit reaches the row, `true` drawn+grabbable (as ink when nothing edits the mark), `false` neither, `'hit'` invisible but grabbable. Axis/legend end-grips go through `resolveHandles` too.
 

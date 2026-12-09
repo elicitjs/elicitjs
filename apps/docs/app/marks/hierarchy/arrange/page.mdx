@@ -8,6 +8,7 @@ import rows from './_examples/rows.example.txt';
 import grid from './_examples/grid.example.txt';
 import pack from './_examples/pack.example.txt';
 import packBoxes from './_examples/pack-boxes.example.txt';
+import dataModel from '../../../diagrams/_examples/data-model.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -24,8 +25,8 @@ Add an arrangement rule to `layout` to place contents in slots or packed cluster
 | Rule | Contents |
 | --- | --- |
 | `layout.dodge({ gap, where, in })` | Where you drop them, pushed apart when they overlap. |
-| `layout.row({ gap, in })` | Left to right from the top-left. A row with a fixed width wraps at it. |
-| `layout.column({ gap, in })` | Top to bottom from the top-left. A column with a fixed height wraps at it. |
+| `layout.row({ gap, stretch, in })` | Left to right from the top-left. A row with a fixed width wraps at it. |
+| `layout.column({ gap, stretch, in })` | Top to bottom from the top-left. A column with a fixed height wraps at it. |
 | `layout.grid({ columns, gap, in })` | Equal cells, the size of the largest node, `columns` to a row. |
 | `layout.pack({ gap, keep, in })` | Drawn together where you drop them, touching. |
 
@@ -53,7 +54,7 @@ layout: [
 ]
 ```
 
-The order is read from the `x` and `y` columns, which hold each node's slot. A fitted container keeps its top-left corner and grows right and down. A pack is fitted round its contents.
+The order is read from the `x` and `y` columns, which hold each node's slot. A fitted container keeps its top-left corner and grows right and down, or shrinks up and left. A node that joins or leaves it, or moves inside it, changes only its size, never where it sits. A pack is fitted round its contents.
 
 <Example
   code={kanban}
@@ -110,6 +111,38 @@ The order is read from the `x` and `y` columns, which hold each node's slot. A f
     <>
       <b>Drag</b> Fuel to the far right of the board. It slides in beside Price on
       that side.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="lists" title="Lists inside nodes">
+
+A row inside a node is a node. A data-model table is a container row, and each of its fields is a row nested in it. `layout.column({ stretch: true })` stacks the fields and makes each one as wide as the table. In a column, `stretch` writes each item&rsquo;s `width` column (or `x1` and `x2`); in a row, its `height` (or `y1` and `y2`). A stretched column never wraps. In a fitted container, the container fits its widest item first, and the others stretch to it.
+
+`where` on a mark picks the rows it draws, so one node table holds tables and fields, each drawn by its own mark. Here a `rect` draws the tables and a `composite` draws each field as a key badge, a name and a type. A link between two fields is a relationship.
+
+`layout.network.layered({ where })` places the tables. A link to a field counts as a link to the table that holds it, and each table moves with its fields. The gap between ranks grows to fit the link labels in it.
+
+```js
+layout: [
+  layout.hierarchy.contain({ where: entity, padding: { top: 28, right: 0, bottom: 0, left: 0 }, fit: true }),
+  layout.column({ gap: 0, stretch: true }),
+  layout.network.layered({ table: "links", where: entity, direction: "down" }),
+]
+```
+
+Each field has ports on its left and right sides, so a relationship leaves a field at its table's wall, level with the row. `curve: "orthogonal"` routes it round the other tables. Two tables stacked one above the other are joined on the same side, so the link loops round beside them. The `sourceArrow` and `targetArrow` channels read each end's crow's foot from a column of [marker names](/marks/network/links#markers).
+
+<Example
+  code={dataModel}
+  title="A data model"
+  blurb="layout.column({ stretch: true }) — each field row spans its table, and the tables are placed by the links between their fields. Each end's crow's foot comes from the sourceEnd and targetEnd columns."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a table by its name: its fields come with it. <b>Drag</b> from a field&rsquo;s port to another field to relate them.
     </>
   )}
 />

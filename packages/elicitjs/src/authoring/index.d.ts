@@ -187,14 +187,14 @@ export function resolveStyle(scales: import("../types.js").ScaleMap, channels: R
  */
 export function seriesFieldOf(channels?: Record<string, any>): string | null;
 /**
- * The options every mark passes through verbatim: id, edits, table, tip, clip, motion, contains.
+ * The options every mark passes through verbatim: id, edits, table, tip, clip, motion, contains, where.
  * Spread first in a factory's returned object; a key stated after it wins.
  *
  * `table:` names the one table a mark draws. Without it the mark takes the table
  * filling its `tableRole` (`link` declares 'links'; other marks get the primary
  * table). Names go in `table:`; roles go in `tableRole` and `Edit.table`.
  * @param {any} opts the result of normalizeMarkOptions
- * @returns {{ id: any, edits: any, table: any, tip: any, clip: any, motion: any, contains: any }}
+ * @returns {{ id: any, edits: any, table: any, tip: any, clip: any, motion: any, contains: any, where: any }}
  */
 export function markCommon(opts: any): {
     id: any;
@@ -204,6 +204,7 @@ export function markCommon(opts: any): {
     clip: any;
     motion: any;
     contains: any;
+    where: any;
 };
 /**
  * Desugar top-level style shorthands (`fill: 'steelblue'`, `size: 9`) into
@@ -590,6 +591,11 @@ export type LinkShape = {
         x: number;
         y: number;
     };
+    /**
+     * where a label may sit, when not on the
+     * drawn line (a loop's label sits past its apex)
+     */
+    labelPath?: [number, number][] | undefined;
 };
 export type LinkSegment = {
     x1: number;
@@ -636,21 +642,12 @@ export type LinkShapeOptions = {
      */
     targetGap?: number | undefined;
     /**
-     * a named edge, or null/'auto' to slide; shorthand for `sourcePort.side`
+     * a self-loop's node: the outline point `along` px clockwise from a side's midpoint
      */
-    sourceSide?: string | null | undefined;
-    /**
-     * a named edge, or null/'auto' to slide
-     */
-    targetSide?: string | null | undefined;
-    /**
-     * where the route leaves the source box
-     */
-    sourcePort?: import("../plot/linkRouter.js").LinkPort | undefined;
-    /**
-     * where it enters the target box
-     */
-    targetPort?: import("../plot/linkRouter.js").LinkPort | undefined;
+    dock?: ((side: string, along: number) => {
+        x: number;
+        y: number;
+    }) | undefined;
     /**
      * a pinned source edge's outward normal, for a curved kind's tangent
      */
@@ -666,9 +663,9 @@ export type LinkShapeOptions = {
         y: number;
     } | undefined;
     /**
-     * every node box in the chart, for a routed kind to avoid
+     * a routed kind's polyline, found over the whole table
      */
-    obstacles?: LinkBox[] | undefined;
+    route?: [number, number][] | null | undefined;
     /**
      * the edge a self-loop leaves by (`loopSides`)
      */
@@ -681,21 +678,24 @@ export type LinkShapeOptions = {
      * how many loops sit inside this one on its edge
      */
     nest?: number | undefined;
-    /**
-     * the chart's routing grid, for detours
-     */
-    grid?: import("../plot/linkRouter.js").RoutingGrid | undefined;
 };
 /**
  * The link shapes, keyed by kind. `loop` is internal: it is used only for a row
  * referencing one node twice, never named by an author.
  *
- * `anchors` says what the `seg` passed to `build` means: `'chord'`, the chord already
- * inset; `'box'`, the two node centres, with the boxes in `opts`.
- * @type {Record<string, { anchors: string, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
+ * `anchors` says what the `seg` passed to `build` means: `'chord'`, the two ends
+ * on the outlines (the link backs them off by its gaps along the shape's own
+ * tangents); `'box'`, the two node centres, with the boxes and resolved ends in
+ * `opts`. `dock` is how an unpinned end meets its node under `dock: 'auto'`:
+ * `'side'`, or (unstated) `'slide'`. `routed`: the link routes every such row of
+ * the table in one pass (`routeLinks`, `linkRoutes.js`) and hands each its
+ * polyline as `opts.route`.
+ * @type {Record<string, { anchors: string, dock?: string, routed?: boolean, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
  */
 export const LINK_SHAPES: Record<string, {
     anchors: string;
+    dock?: string;
+    routed?: boolean;
     build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null;
 }>;
 // ── from src/plot/hitpath.js ────────────────────────────────────────────────

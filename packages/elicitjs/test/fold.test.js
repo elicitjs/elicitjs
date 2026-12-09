@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { normalizeSchema } from '../src/core/schema.js';
 import { foldOf, foldLinks } from '../src/core/fold.js';
 import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -147,6 +147,20 @@ describe('the fold channel', () => {
         expect(new Set(links.map((v) => v.index))).toEqual(new Set([0]));
         expect(el.dom().textContent).toContain('×2');
         expect(el.getData().links).toHaveLength(3);
+    });
+
+    it('a click on the button asks nothing of its fit (the size is the host mark\'s)', async () => {
+        const lines = await captureWarnings(async () => {
+            const el = attach(Elicit({
+                width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+                schema, data: { nodes: [box('g', 0, 0), box('a', 100, 200)], nesting: [nest('a', 'g')], links: [] },
+                marks: [boxes(fold)],
+            }));
+            await tick();
+            el.emit({ type: 'click', node: { index: 0, featureId: 'boxes/fold', holds: true }, x: 0, y: 0 });
+            expect(el.getData().nodes[0].folded).toBe(true);
+        });
+        expect(lines).toEqual([]);
     });
 
     it('opens again on a second click, with its contents where they were', async () => {

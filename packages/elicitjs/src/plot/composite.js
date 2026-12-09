@@ -249,6 +249,8 @@ export function composite(options = {}) {
         motion,
         // Forwarded to the box (box mode) or the first shaped part (plain mode).
         contains,
+        // The rows the glyph draws: stamped on the box and every part that states none.
+        where,
         // A tooltip for the glyph's rows: forwarded to its shaped part in both modes
         // (the box draws only a `hit` node, which a tip never reads).
         tip,
@@ -295,6 +297,8 @@ export function composite(options = {}) {
         // Mutate `channels` in place: build() closes over this object, so a new
         // map would leave build() on the old one.
         const closed = part.channels;
+        // The offsets this part takes from the glyph, not from its own options.
+        const trickled = ['dx', 'dy'].filter((key) => trickle[key] && closed[key] === undefined);
         const merged = mergeChannels(trickle, { ...closed }, i === last);
         for (const key of Object.keys(closed)) delete closed[key];
         Object.assign(closed, merged);
@@ -387,7 +391,24 @@ export function composite(options = {}) {
             build,
             // A local part has no box in scene pixels, so it cannot stand for a node.
             nodeBox: framed.length ? undefined : part.nodeBox,
+            // A local part's box in scene pixels, through this row's frame: the box
+            // asks its body part for the outline links meet.
+            localNodeBox: framed.length && typeof part.nodeBox === 'function' && !part.labelBox
+                ? (/** @type {any} */ d, /** @type {number} */ index, /** @type {any[]} */ rows,
+                    /** @type {any} */ scales, /** @type {number} */ width, /** @type {number} */ height) => {
+                    const box = frameBox(scales, groupChannels, d, index, rows, width, height);
+                    const frame = frameScales(closed, framed, box, scales.schema || {}, { width, height }, themeOf(scales));
+                    row.index = index;
+                    row.data = rows;
+                    try {
+                        return part.nodeBox(d, 0, [d], { ...scales, ...frame }, width, height);
+                    } finally {
+                        row.data = null;
+                    }
+                }
+                : undefined,
             labelBox: part.labelBox,
+            ...(trickled.length ? { trickled } : {}),
             // Paint group: the engine orders it by row, then part, so each glyph
             // paints whole (core/scene.js `paintOrder`).
             glyph,
@@ -399,12 +420,21 @@ export function composite(options = {}) {
             table: part.table || table,
             clip: part.clip != null ? part.clip : clip,
             motion: part.motion != null ? part.motion : motion,
+            where: part.where != null ? part.where : where,
             discreteScale: part.discreteScale || discreteScale,
             // Composite-level edits go on the last part only, so they fire once.
             // In box mode they go on the box instead.
             edits: !boxed && i === last && edits ? [...edits, ...(part.edits || [])] : part.edits,
         };
     });
+
+    // An offset on the glyph moves only the parts that draw text.
+    for (const ch of ['dx', 'dy']) {
+        if (trickle[ch] && !wrapped.some((/** @type {any} */ p) => (p.rawChannels || []).includes(ch))) {
+            warn('ignored-channel', `composite:${name}:${ch}`, `composite "${name}" has \`${ch}\`, but none of its parts reads it, so it is ignored. ` +
+                `\`dx\`/\`dy\` offset text only. To move a shape, change its position channels.`, { at: ch });
+        }
+    }
 
     if (!boxed) return id ? wrapped : defaultNamed(wrapped, name);
 
@@ -436,14 +466,20 @@ export function composite(options = {}) {
         clip,
         motion,
         contains,
+        where,
         discreteScale,
         ...positionalKeys(boxChannels),
         /**
-         * The glyph as a network node: its box. Links and `ports` dock to it.
+         * The glyph as a network node: its body part's box and outline. Links and `ports` dock to it.
          * @param {any} row @param {number} index @param {any[]} rows
          * @param {import('../types').ScaleMap} scales @param {number} width @param {number} height
          */
         nodeBox: (row, index, rows, scales, width, height) => {
+            // The outline of the part that draws the glyph's body (the first local
+            // part declaring a box: a face's head), else the frame's circle.
+            const body = wrapped.find((/** @type {any} */ p) => p.localNodeBox);
+            const own = body && body.localNodeBox(row, index, rows, scales, width, height);
+            if (own && [own.cx, own.cy, own.hw, own.hh].every(Number.isFinite)) return own;
             const b = frameBox(scales, groupChannels, row, index, rows, width, height);
             return { cx: b.cx, cy: b.cy, hw: b.r, hh: b.r, round: true };
         },

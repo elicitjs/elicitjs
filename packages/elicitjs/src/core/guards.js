@@ -119,6 +119,27 @@ export function warnImageSupport(feature) {
 }
 
 /**
+ * `dx`/`dy` offset text: a mark that reads them lists them in `rawChannels`. On any
+ * other mark they would be dropped. A glyph part that only took them from its glyph
+ * is left to the glyph (`composite`), which stamps it `trickled`.
+ * @param {any} feature
+ */
+export function warnOffsetSupport(feature) {
+    if (!feature || !feature.channels) return;
+    const reads = new Set(feature.rawChannels || []);
+    const inherited = new Set(feature.trickled || []);
+    for (const ch of ['dx', 'dy']) {
+        if (!feature.channels[ch] || reads.has(ch) || inherited.has(ch)) continue;
+        warn(
+            'ignored-channel', `${ch}:${markLabel(feature)}`,
+            `mark ${markLabel(feature)} does not read \`${ch}\`, so it is ignored. \`dx\`/\`dy\` offset text ` +
+            `(text, geoText, a sticker's or node's label). To move a shape, change its position channels.`,
+            { path: joinPath(feature.specPath, `channels.${ch}`) }
+        );
+    }
+}
+
+/**
  * @param {any} feature
  * @param {import('../types').Edit[]} edits
  */
@@ -299,8 +320,12 @@ export function warnCreateOnNonMark(feature, edits, scales) {
             continue;
         }
         const names = e.channels && e.channels.length ? e.channels : ['x', 'y'];
+        // A port feature is placed by its host: read the host's channels. A field
+        // drawn with `scale: null` has its own identity scale (core/resolve.js).
+        const channels = ((feature.portHost || feature).channels) || {};
         const anyInvertible = names.some((n) => {
-            const s = /** @type {any} */ (scales)[n];
+            const spec = channels[n];
+            const s = /** @type {any} */ (spec && spec.field != null ? scaleFor(scales, n, spec.field) || scales[n] : scales[n]);
             return s && s.invertible;
         });
         if (!anyInvertible) {
@@ -446,7 +471,25 @@ export function warnDeadEditChannels(feature, edits, scales) {
             // No field means no column to write; warnMisplacedEdits reports that case.
             return spec && spec.field != null ? scaleFor(scales, n, spec.field) : null;
         };
+        // `scale: null` holds the value as drawn. On x or y that is a pixel, read back
+        // through the identity (core/resolve.js); anywhere else there is no inverse.
+        const unscaled = names.filter((n) => {
+            const spec = markChannels[n];
+            const axis = axisOf(n);
+            return spec && spec.field != null && spec.scale === null && axis !== 'x' && axis !== 'y';
+        });
+        if (unscaled.length) {
+            warn(
+                'edit-never-fires', `${markLabel(feature)}:unscaled:${e.type}:${unscaled.join(',')}`,
+                `${e.type}() on ${markLabel(feature)} edits channel${unscaled.length > 1 ? 's' : ''} ` +
+                `${unscaled.map((n) => `"${n}"`).join(', ')} with scale: null, which holds the value as ` +
+                `drawn, so there is no scale to read a gesture back through and the edit does nothing. ` +
+                `Give the channel a continuous scale, or edit x or y, where scale: null reads pixels.`,
+                { path: feature.specPath }
+            );
+        }
         const dead = names.filter((n) => {
+            if (unscaled.includes(n)) return false;
             const s = tested(n);
             return s && !s.invertible;
         });

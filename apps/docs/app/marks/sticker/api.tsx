@@ -32,7 +32,10 @@ export const api: ApiEntry[] = [
             goes to the box. <code className="inline">width</code> and{" "}
             <code className="inline">height</code> pin a dimension and turn auto-sizing off
             for that axis; a pinned <code className="inline">width</code> is also the width
-            the text wraps at, so a note resized narrower re-flows and grows taller.
+            the text wraps at, so a note resized narrower re-flows and grows taller. A pinned{" "}
+            <code className="inline">height</code> is the shortest the box gets, so the text
+            fits; with <code className="inline">editText({"{"} overflow: "scroll" {"}"})</code> it
+            stays as pinned and the text is clipped to it.
           </>
         ),
       },
@@ -130,10 +133,10 @@ export const api: ApiEntry[] = [
       <>
         Write a typed string back into the <code className="inline">text</code> channel’s
         field. Double-click opens an editor over the mark; Enter or clicking away commits,
-        Escape cancels.
+        Escape cancels. The click away does nothing else.
       </>
     ),
-    signatures: ["editText({ multiline, channels, when, stage }) → Edit"],
+    signatures: ["editText({ multiline, overflow, channels, when, stage }) → Edit"],
     options: [
       {
         name: "multiline",
@@ -141,8 +144,21 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Use a textarea, in which Enter inserts a newline and Cmd/Ctrl+Enter commits.
-            Pair it with <code className="inline">sticker</code>, whose text wraps.
+            Enter inserts a newline and Cmd/Ctrl+Enter commits. Without it, Enter commits.
+            Text in a box wraps either way.
+          </>
+        ),
+      },
+      {
+        name: "overflow",
+        type: '"grow" | "scroll"',
+        default: '"grow"',
+        desc: (
+          <>
+            When the text outgrows its box. <code className="inline">"grow"</code> makes the
+            box taller; a pinned <code className="inline">height</code> is the least it gets.{" "}
+            <code className="inline">"scroll"</code> keeps the box&rsquo;s size: the text scrolls
+            while you type, and at rest it is clipped to the box with an ellipsis.
           </>
         ),
       },

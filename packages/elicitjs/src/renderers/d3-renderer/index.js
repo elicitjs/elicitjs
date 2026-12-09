@@ -68,8 +68,13 @@ export class D3Renderer extends SvgGestures {
     this.STYLE_ATTRS = STYLE_FIELDS.map(({ field, svgAttr }) => [field, svgAttr]);
     this._defs = new SvgDefs(() => (this._sceneG ? d3.select(this._sceneG.node().ownerSVGElement) : null));
     // The open text editor (editor.js), if any.
-    /** @type {{ hideLabel: () => void, close: () => void } | null} */
+    /** @type {{ refresh: () => void, dispose: () => void } | null} */
     this._editor = null;
+    // While a press that closed the editor is still going: releases it.
+    /** @type {(() => void) | null} */
+    this._typingGuard = null;
+    /** @type {any} the chart's container, which a press closing the editor must stay out of */
+    this._host = null;
   }
 
   /**
@@ -88,11 +93,11 @@ export class D3Renderer extends SvgGestures {
   destroy() {
     // First, so nothing below (an editor's blur, a late frame) reaches the engine.
     this._onEvent = null;
+    // An open editor goes without a commit.
+    if (this._editor) this._editor.dispose();
+    if (this._typingGuard) this._typingGuard();
     const g = this._sceneG;
-    if (g) {
-      g.selectAll("foreignObject.text-editor").remove();
-      this._editor = null;
-    }
+    if (g) g.selectAll("foreignObject.text-editor").remove();
     this._unbindGestures(g);
   }
 
@@ -143,6 +148,7 @@ export class D3Renderer extends SvgGestures {
     // The svg's own width in scene pixels: the editor stays inside it.
     this._sceneSpan = { x0: -margins.left, x1: width - margins.left };
     this._onEvent = context.onEvent;
+    this._host = container;
     const onEvent = this._emit;
     // The theme's font family goes on the root svg; null keeps the host page's font.
     this._theme = context.theme || null;
@@ -176,7 +182,7 @@ export class D3Renderer extends SvgGestures {
     // Role layers are fixed; within the mark layer, scene order is z-order.
     const parts = partitionScene(scene.children, { clip: !!context.clip });
     warnUndrawn(parts);
-    const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects: effectNodes, effectsChrome } = parts;
+    const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects: effectNodes, effectsChrome, top, topChrome } = parts;
 
     const layers = this._sceneLayers(g);
     // Picture fills claim pattern slots as they are styled; written after the draw.
@@ -200,6 +206,9 @@ export class D3Renderer extends SvgGestures {
     // groups in the one topmost effects layer.
     this._drawInert(this._subLayer(layers.effects, "effects-data"), effectNodes, EFFECT_JOINS, EFFECT);
     this._drawInert(this._subLayer(layers.effects, "effects-chrome"), effectsChrome, EFFECT_JOINS, EFFECT);
+    // Above the overlays: what sits on a node's outline (ports, a link's end handles).
+    this._drawMarkLayer(layers.top, top);
+    this._drawMarkLayer(layers.topChrome, topChrome);
     this._defs.writeImageFills();
 
     // Plane-on-top (proximity) mode: the plane sits above the marks and owns
@@ -229,10 +238,15 @@ export class D3Renderer extends SvgGestures {
       const planeNode = plane.node();
       const parent = planeNode && planeNode.parentNode;
       if (parent && parent.firstElementChild !== planeNode) plane.lower();
+      // Plane-on-top moved the effects above the top layer: put them back beneath it.
+      const effectsNode = layers.effects.node();
+      const topNode = layers.top.node();
+      if (parent && topNode && topNode.previousElementSibling !== effectsNode) parent.insertBefore(effectsNode, topNode);
       plane.style("cursor", null);
     }
-    // A frame drawn while the editor is open repaints the text it covers.
-    if (this._editor) this._editor.hideLabel();
+    // A frame drawn while the editor is open repaints the text it covers, and
+    // may resize the box it types in (a draft).
+    if (this._editor) this._editor.refresh();
   }
 
   // -- setup ---------------------------------------------------------------
@@ -307,6 +321,7 @@ export class D3Renderer extends SvgGestures {
       .call(putAttr, "height", innerHeight);
     const layers = this._sceneLayers(g);
     layers.marks.call(putAttr, "clip-path", this._clipUrl);
+    layers.top.call(putAttr, "clip-path", this._clipUrl);
     this._subLayer(layers.guideBack, "guides-data").call(putAttr, "clip-path", this._clipUrl);
     this._subLayer(layers.guideFront, "guides-data").call(putAttr, "clip-path", this._clipUrl);
     this._subLayer(layers.effects, "effects-data").call(putAttr, "clip-path", this._clipUrl);
@@ -315,10 +330,10 @@ export class D3Renderer extends SvgGestures {
 
   /**
    * Role-layer groups, in paint order:
-   * plane → bg → guide-back → marks → chrome → guide-front → effects → editor.
+   * plane → bg → guide-back → marks → chrome → guide-front → effects → top → top-chrome → editor.
    * Reorders only when a group is created; re-appending would blur a focused mark.
    * @param {any} g scene container
-   * @returns {{ bg: any, guideBack: any, marks: any, chrome: any, guideFront: any, effects: any, editor: any }}
+   * @returns {{ bg: any, guideBack: any, marks: any, chrome: any, guideFront: any, effects: any, top: any, topChrome: any, editor: any }}
    */
   _sceneLayers(g) {
     const hadMarkLayer = !g.select("g.mark-layer").empty();
@@ -339,6 +354,9 @@ export class D3Renderer extends SvgGestures {
     const chrome = ensure("chrome-layer");
     const guideFront = ensure("guide-front-layer");
     const effects = ensure("effects-layer");
+    // Marks that sit on a node's outline, above the effect overlays.
+    const top = ensure("top-layer");
+    const topChrome = ensure("top-chrome-layer");
     // The inline text editor: always on top, so a raised plane never covers it.
     const editor = ensure("editor-layer");
     // Drop marks joined directly under `g` before the mark layer existed.
@@ -359,12 +377,14 @@ export class D3Renderer extends SvgGestures {
         chrome.node(),
         guideFront.node(),
         effects.node(),
+        top.node(),
+        topChrome.node(),
         editor.node(),
       ]) {
         if (el) root.appendChild(/** @type {Node} */ (el));
       }
     }
-    return { bg, guideBack, marks, chrome, guideFront, effects, editor };
+    return { bg, guideBack, marks, chrome, guideFront, effects, top, topChrome, editor };
   }
 
   /**
@@ -693,6 +713,8 @@ export class D3Renderer extends SvgGestures {
    * @param {any[]} nodes the layer's nodes, in scene order
    */
   _drawMarkLayer(layer, nodes) {
+    // Nothing to draw and nothing drawn: skip the joins (the chrome and top layers are mostly empty).
+    if (!nodes.length && !layer.node().firstChild) return;
     /** @param {string} t */
     const ofType = (t) => nodes.filter((/** @type {any} */ n) => n.type === t);
     const rects = ofType("rect");

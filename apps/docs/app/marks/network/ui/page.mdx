@@ -19,7 +19,7 @@ export default function Layout({ children }) {
 
 <Section id="board" title="A flowchart with its UI">
 
-The spec below is an ordinary [network](/marks/network) of [stickers](/marks/sticker) with [ports](/marks/network/ports#ports). Every edit the UI drives has a `name`. `ui.attach(chart, [ui.network()])` finds them by what they do.
+The spec below is an ordinary [network](/marks/network) of [stickers](/marks/sticker) with [ports](/marks/network/ports#ports). Every edit the UI drives has a `name`. `ui.attach(chart, [ui.network()], { motion: true })` finds them by what they do, and fades its icons in and out.
 
 <Example
   code={flowchart}
@@ -36,7 +36,7 @@ The spec below is an ordinary [network](/marks/network) of [stickers](/marks/sti
 
 <Section id="ports" title="Add, link and detach at a port">
 
-Bring the pointer to a port and up to three icons appear outside the node, on that side. The port they belong to is lit, with the rest of the node's ports.
+Bring the pointer to a port and up to three icons appear outside the node, in line from its centre through the port, so on a round or slanted node they follow the outline. The port they belong to is lit, with the rest of the node's ports.
 
 **+** adds a node on that side and links this port to it. The new node takes this node's category and size, and sits one gap out from the side. Where another node is in the way, or the plot ends, it steps along the side to the nearest free spot. The node and its link are one undo step. Drag the **+** to draw the link yourself: drop it on a node to link to that node, or on empty space to make the new node there.
 
@@ -68,7 +68,7 @@ Right-click empty space to add a node there. When the node mark binds `fill` to 
 
 <Section id="resize" title="Resize a node">
 
-A node mark that binds `width` or `height` to a field gets [resize grips](/ui#handles). A port sits in the middle of each side, so the grips take the corners below it.
+A node mark that binds `width` or `height` to a field gets [resize grips](/ui#handles). A port sits in the middle of each side, so the grips take the corners, clear of the ports. With both `width` and `height` as data, there is one on each corner and it moves both sides; with only `width`, the two bottom corners move the left and right sides.
 
 </Section>
 

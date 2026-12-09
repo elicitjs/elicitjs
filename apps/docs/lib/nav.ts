@@ -58,7 +58,8 @@ export const SITE: NavGroup[] = [
     pages: [
       { href: "/marks/network", title: "Network (nodes & links)", chip: "Overview" },
       { href: "/marks/network/types", title: "Network types", chip: "Types" },
-      { href: "/marks/network/drawing", title: "Drawing nodes and links", chip: "Drawing" },
+      { href: "/marks/network/drawing", title: "Drawing nodes", chip: "Nodes" },
+      { href: "/marks/network/links", title: "Drawing links", chip: "Links" },
       { href: "/marks/network/ports", title: "Ports and routing", chip: "Ports" },
       { href: "/marks/network/editing", title: "Editing a network", chip: "Editing" },
       { href: "/marks/network/layouts", title: "Network layouts", chip: "Layouts" },
@@ -90,6 +91,7 @@ export const SITE: NavGroup[] = [
     group: "Walkthroughs",
     chips: true,
     pages: [
+      { href: "/diagrams", title: "Diagrams: flowcharts, data models and more", chip: "Diagrams" },
       { href: "/case-studies/glyphs", title: "Face, plant, hourglass", chip: "Glyphs" },
       { href: "/case-studies/du-bois-wrapped", title: "Du Bois's wrapped bars", chip: "Du Bois wrapped" },
       { href: "/case-studies/du-bois-spiral", title: "Du Bois's coil and spiral", chip: "Du Bois spiral" },

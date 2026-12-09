@@ -351,6 +351,15 @@ function mountIcons(ctx, found) {
 
     /** @typedef {{ kind: 'port', view: import('../types').SceneView } | { kind: 'link', view: import('../types').SceneView, at: import('../types').Point }} Target */
 
+    // The way out of a node at a port: from the node's middle through the port,
+    // else the side's own normal, turned with the node.
+    /** @param {import('../types').SceneView} port @returns {import('../types').Point} */
+    const awayFrom = (port) => {
+        const c = port.index != null ? centreOf(chart, nodes, port.index) : null;
+        const p = port.center;
+        const len = c && p ? Math.hypot(p.x - c.x, p.y - c.y) : 0;
+        return c && p && len > 1e-6 ? { x: (p.x - c.x) / len, y: (p.y - c.y) / len } : outwardOf(port);
+    };
     const samePort = (/** @type {any} */ a, /** @type {any} */ b) => !!a && !!b && a.mark === b.mark && a.index === b.index && a.side === b.side;
     const portsNow = () => chart.scene({ table: nodes, channel: 'port' }).filter((p) => p.index != null && p.center);
     // The link ends docked at a port: those it is the nearest port to.
@@ -501,12 +510,13 @@ function mountIcons(ctx, found) {
         placement(t) {
             if (t.kind === 'port') {
                 const off = gap + 6;
-                if (!t.view.angle) return { at: /** @type {any} */ (t.view.side), offset: off };
-                // A turned port: out along its normal, from the screen side nearest it.
-                const n = outwardOf(t.view);
+                // Out from the node through the port (on a round or turned node, the
+                // outline's way out there), from the screen side nearest that way.
+                const n = awayFrom(t.view);
                 const at = Math.abs(n.x) >= Math.abs(n.y) ? (n.x > 0 ? 'right' : 'left') : (n.y > 0 ? 'bottom' : 'top');
                 const s = OUTWARD[at];
-                return { at, offset: off, dx: Math.round((n.x - s.x) * off), dy: Math.round((n.y - s.y) * off) };
+                const dx = Math.round((n.x - s.x) * off), dy = Math.round((n.y - s.y) * off);
+                return dx || dy ? { at, offset: off, dx, dy } : { at, offset: off };
             }
             // Off the link's line: out along its normal, on the upper side.
             const far = gap + 6 + size / 2;
@@ -523,27 +533,39 @@ function mountIcons(ctx, found) {
         light(t, lit) {
             const type = lit ? 'pointerover' : 'pointerout';
             if (t.view.index == null) return;
-            if (t.kind === 'port' && connectName) chart.control(connectName, { index: t.view.index, channel: 'port', side: t.view.side }).emit({ type });
+            if (t.kind === 'port') {
+                // Through the port's own connect: another mark's would name a row it does not draw.
+                const side = /** @type {string} */ (t.view.side);
+                const own = chart.edits({ table: nodes, index: t.view.index, channel: 'port', side })
+                    .find((e) => e.type === 'network.connect' && e.name != null);
+                if (own) chart.control(/** @type {string} */ (own.name), { index: t.view.index, channel: 'port', side }).emit({ type });
+            }
             if (t.kind === 'link' && linkLighter) chart.control(linkLighter, t.view.index).emit({ type });
         },
         build(t, add, onClear) {
             const stroke = { onStart: () => group.busy(true), onDone: () => { group.busy(false); group.show(null); } };
+            // A click listener that goes with the buttons: a fading button keeps no write.
+            /** @param {HTMLElement} el @param {(e: Event) => void} fn @param {boolean} [capture] */
+            const onClick = (el, fn, capture = false) => {
+                el.addEventListener('click', fn, capture);
+                onClear(() => el.removeEventListener('click', fn, capture));
+            };
             if (t.kind === 'link') {
                 const index = /** @type {number} */ (t.view.index);
                 if (reverseName) {
                     const btn = ctx.button({ icon: 'swap', label: 'Reverse link' });
-                    btn.addEventListener('click', () => { group.show(null); chart.control(reverseName, index).fire(); });
+                    onClick(btn, () => { group.show(null); chart.control(reverseName, index).fire(); });
                     add(btn);
                 }
                 if (split) {
                     const at = t.at;
                     const btn = ctx.button({ icon: 'plus', label: 'Add a node in between' });
-                    btn.addEventListener('click', () => { group.show(null); split(index, at); });
+                    onClick(btn, () => { group.show(null); split(index, at); });
                     add(btn);
                 }
                 if (unlinkName) {
                     const btn = ctx.button({ icon: 'trash', label: 'Remove link', tone: 'danger' });
-                    btn.addEventListener('click', () => { group.show(null); chart.control(unlinkName, index).fire(); });
+                    onClick(btn, () => { group.show(null); chart.control(unlinkName, index).fire(); });
                     add(btn);
                 }
                 return;
@@ -614,9 +636,9 @@ function mountIcons(ctx, found) {
                 if (rewireName) {
                     onClear(driveStroke(ctx, btn, rewireName, () => ({ index: first.index, channel: first.channel }), stroke));
                     // A click removes when the spec lets a link be removed; else it arms the re-point.
-                    if (unlinkName) btn.addEventListener('click', (e) => { e.stopImmediatePropagation(); click(); }, true);
+                    if (unlinkName) onClick(btn, (e) => { e.stopImmediatePropagation(); click(); }, true);
                 } else {
-                    btn.addEventListener('click', click);
+                    onClick(btn, click);
                 }
                 add(btn);
             }

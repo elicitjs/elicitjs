@@ -78,8 +78,9 @@ describe('ui.handles on the selected row', () => {
         expect(grips(el)).toHaveLength(0);
         el.select(step(1));
         expect(grips(el)).toHaveLength(2);
-        // Row 1's box spans x 240..360: the left grip sits on its left side.
-        expect(at(grips(el)[0]).x).toBeCloseTo(240, 4);
+        // Row 1's box spans x 240..360: the left grip sits on its bottom-left corner,
+        // a little out, clear of the ports.
+        expect(at(grips(el)[0]).x).toBeCloseTo(240, -1);
         el.select(null);
         expect(grips(el)).toHaveLength(0);
     });
@@ -87,7 +88,7 @@ describe('ui.handles on the selected row', () => {
     it('with several rows selected, uses the lowest', async () => {
         const el = await mount(flowSpec(), [ui.handles({ on: { mark: 'note' } })]);
         el.select([step(2), step(1)]);
-        expect(at(grips(el)[0]).x).toBeCloseTo(240, 4);
+        expect(at(grips(el)[0]).x).toBeCloseTo(240, -1);
     });
 
     it('hover wins while it lasts; when it ends the grips go back to the selected row', async () => {
@@ -96,14 +97,14 @@ describe('ui.handles on the selected row', () => {
         fire(el.dom(), 'pointermove', px(S[0]));
         await frame();
         // Row 0's box spans x 30..130.
-        expect(at(grips(el)[0]).x).toBeCloseTo(30, 4);
+        expect(at(grips(el)[0]).x).toBeCloseTo(30, -1);
         fire(el.dom(), 'pointermove', { x: 390, y: 290 });
         await frame();
-        expect(at(grips(el)[0]).x).toBeCloseTo(240, 4);
+        expect(at(grips(el)[0]).x).toBeCloseTo(240, -1);
         fire(el.dom(), 'pointermove', px(S[0]));
         await frame();
         fire(el.dom(), 'pointerleave');
-        expect(at(grips(el)[0]).x).toBeCloseTo(240, 4);
+        expect(at(grips(el)[0]).x).toBeCloseTo(240, -1);
     });
 
     it('a row a click selects gets its grips, and a finger drags them', async () => {

@@ -184,6 +184,23 @@ describe('ui.network: beside a port', () => {
         expect(el.getData().flows).toEqual([expect.objectContaining({ source: 's3', target: 's2' })]);
     });
 
+    it('with motion, the click that ends a detach drag removes nothing', async () => {
+        const el = Elicit(flowSpec());
+        attach(el);
+        await tick();
+        ui.attach(el, [ui.network()], { motion: true });
+        const at = portOf(el, 0, 'right');
+        await near(el, at);
+        const detach = button(el, DETACH);
+        fire(detach, 'pointerdown', at);
+        fire(detach, 'pointermove', { x: 150, y: 150 });
+        fire(detach, 'pointermove', px(S[2]));
+        fire(detach, 'pointerup', px(S[2]));
+        // The button stays to fade out, and the browser's click lands on it.
+        fire(detach, 'click', px(S[2]), { detail: 1 });
+        expect(el.getData().flows).toEqual([expect.objectContaining({ source: 's3', target: 's2' })]);
+    });
+
     it('with several links at one port, detach asks which', async () => {
         const links = [
             { source: 's1', target: 's2', fromSide: 'right', toSide: 'left' },

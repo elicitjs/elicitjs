@@ -1,0 +1,32 @@
+const known = (d) => d.kind === "known";
+const guess = (d) => d.kind === "guess";
+
+const chart = Elicit({
+  width: 380, height: 240,
+  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  data: [
+    { year: 2020, n: 22, kind: "known" }, { year: 2021, n: 30, kind: "known" },
+    { year: 2022, n: 27, kind: "known" }, { year: 2023, n: 36, kind: "known" },
+    { year: 2024, n: 40, kind: "guess" }, { year: 2025, n: 44, kind: "guess" },
+  ],
+  schema: {
+    year: { type: "ordinal", domain: [2020, 2021, 2022, 2023, 2024, 2025] },
+    n:    { type: "quantitative", domain: [0, 60] },
+    kind: { type: "categorical", domain: ["known", "guess"] },
+  },
+  marks: [
+    // The years already measured: drawn, never edited.
+    point({
+      where: known,
+      fill: "#94A3B8", size: 6,
+      channels: { x: { field: "year" }, y: { field: "n" } },
+    }),
+    // The years still to come: the reader places them.
+    point({
+      where: guess,
+      fill: "#50AEB7", size: 7,
+      channels: { x: { field: "year" }, y: { field: "n", edit: move() } },
+    }),
+  ],
+});
+mount(chart.dom());

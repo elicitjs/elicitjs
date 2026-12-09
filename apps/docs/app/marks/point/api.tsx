@@ -70,6 +70,16 @@ export const api: ApiEntry[] = [
         ),
       },
       {
+        name: "where",
+        type: "(d, i, rows) => boolean",
+        default: "—",
+        desc: (
+          <>
+            The rows this mark draws, as on every mark. A row it leaves out is not drawn, hit or measured. See <a href="/concepts#one-dataset">Marks are views over one dataset</a>.
+          </>
+        ),
+      },
+      {
         name: "fill, stroke, size, angle, …",
         type: "style",
         default: "fill: 'steelblue'",

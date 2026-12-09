@@ -407,9 +407,16 @@ Object.assign(ICONS, {
   ),
   '/marks/network/drawing': (
     <>
+      <circle cx="4.5" cy="4.5" r="2.5" {...F} />
+      <rect x="9.2" y="2.2" width="4.6" height="4.6" rx=".8" />
+      <path d="M8 9.2l3 5H5z" {...F} opacity=".5" />
+    </>
+  ),
+  '/marks/network/links': (
+    <>
       <circle cx="3.5" cy="12" r="1.9" {...F} />
-      <circle cx="12.5" cy="4" r="1.9" {...F} />
-      <path d="M5.4 12C10 12 6 4 10.6 4" />
+      <path d="M5.4 12C10 12 6 4 10.2 4" />
+      <path d="M10 1.8l3.6 2.2-3.6 2.2z" {...F} />
     </>
   ),
   '/marks/network/ports': (

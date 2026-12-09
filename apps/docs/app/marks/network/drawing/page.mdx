@@ -5,79 +5,24 @@ import { Example } from '../../../../components/Example';
 import { Lead } from '../../../../components/Lead';
 import { api } from './api';
 
-import curves from './_examples/curves.example.txt';
 import emojiNodes from './_examples/emoji-nodes.example.txt';
 import facesAsNodes from './_examples/faces-as-nodes.example.txt';
-import linkAttributes from './_examples/link-attributes.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
 }
 
-# Drawing nodes and links
+# Drawing nodes
 
-<Lead>`node()` draws the nodes table and `link()` draws a links table. `curve` sets a connector&rsquo;s shape, any mark that draws a shape can draw the nodes, and a link&rsquo;s own columns drive its style and its label.</Lead>
+<Lead>`node()` draws a network&rsquo;s nodes as dots with labels, and any other mark that draws a shape can draw them too, a `face` among them. Links meet the outline the mark draws. For the links themselves, their curves, arrowheads and labels, see [Drawing links](/marks/network/links).</Lead>
 
 <ApiReference entries={api} />
-
-<Section id="curves" title="Connector styles">
-
-`curve` sets a link's shape:
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th><code>curve</code></th><th>shape</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><code>"line"</code></td><td>straight segment (the default)</td></tr>
-      <tr><td><code>"step"</code></td><td>right-angled elbow, turning midway</td></tr>
-      <tr><td><code>"stepBefore"</code> / <code>"stepAfter"</code></td><td>elbow turning at the source / at the target</td></tr>
-      <tr><td><code>"orthogonal"</code></td><td>elbow that leaves each node square out of one of its edges</td></tr>
-      <tr><td><code>"arc"</code></td><td>quadratic bow to one side</td></tr>
-      <tr><td><code>"bezier"</code></td><td>cubic with square tangents</td></tr>
-    </tbody>
-  </table>
-</div>
-
-The `"step"` kinds turn on the straight line between two node positions. `"orthogonal"` leaves and arrives perpendicular to an edge of the node's shape; see [Where a link meets a node](/marks/network/ports#routing). `cornerRadius` rounds its turns (default `8`; `0` is square).
-
-Give `curve` a column to mix shapes in one mark:
-
-```js
-link({ channels: { curve: { field: "kind" } } })
-```
-
-Any column works, or `{ fn: d => … }` to map one. `arrow` reads a column the same way, so one field can drive both shape and arrowheads.
-
-`curvature` sets how far a link bows. The default, `"auto"`, fans out links that share a pair of nodes and keeps a lone link straight. On a directed network every link bows to the same side of its direction, so `a → b` and `b → a` separate. Pass a number to bow every link equally, and `spread` to change the gap `"auto"` leaves between siblings.
-
-Under `"auto"`, a lone `"arc"` draws straight. A `"line"` with curvature draws as an arc, so links sharing a pair fan apart on a plain `link()`.
-
-A link whose source and target are the same node draws a loop; see [Parallel links and loops](/marks/network/types#multi).
-
-A `click` edit such as `reverse` or `remove` responds anywhere along the line.
-
-<Example
-  code={curves}
-  title="Connector shapes"
-  blurb="One link() mark, a kind column driving curve, at a fixed curvature: 0.1."
-  try={(
-    <>
-      <b>Click</b> a connector to step it to the next shape in the{" "}
-      <code>kind</code> domain. The label is the column, so it changes with it — and
-      stepping one to <code>line</code> draws an arc, since this mark sets a curvature.
-    </>
-  )}
-/>
-
-</Section>
 
 <Section id="node-marks" title="What can be a node">
 
 Any mark that draws a shape at an `x` and a `y` can draw the nodes: `point`, `rect`, `text`, a `composite`, and the rest. Point it at the nodes table; channels, scales and edits work as usual. See [Which table a mark draws](/schema#table).
 
-Links meet the shape the mark draws, and a [`ports`](/marks/network/ports#ports) channel puts ports on that shape's edges:
+Links meet the outline the mark draws, and a [`ports`](/marks/network/ports#ports) channel puts ports on that outline, at the middle of each side:
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -87,15 +32,16 @@ Links meet the shape the mark draws, and a [`ports`](/marks/network/ports#ports)
     <tbody>
       <tr><td><code>point</code>, <code>node</code></td><td>the dot's circle, or a square symbol's edges</td></tr>
       <tr><td><code>ellipse</code></td><td>the ellipse, at <code>rx</code> and <code>ry</code></td></tr>
-      <tr><td><code>rect</code>, <code>sticker</code></td><td>the box's edges</td></tr>
+      <tr><td><code>shape</code></td><td>the shape it draws: a triangle's sides, a star's points</td></tr>
+      <tr><td><code>rect</code>, <code>sticker</code></td><td>the box's edges and its rounded corners</td></tr>
       <tr><td><code>text</code></td><td>the box around the measured text, so an emoji or a word works</td></tr>
-      <tr><td><code>face</code>, any <code>composite</code> placing parts in its <a href="/marks/composite#box">box</a></td><td>the box's circle</td></tr>
+      <tr><td><code>face</code>, any <code>composite</code> placing parts in its <a href="/marks/composite#box">box</a></td><td>its first part that draws a shape, such as a face's head; else the box's circle</td></tr>
       <tr><td>any other <code>composite</code></td><td>its first part that draws a shape</td></tr>
     </tbody>
   </table>
 </div>
 
-A glyph puts `ports` on its main shape: the box's circle, or its first shape part. When a glyph draws a shape and a label, links meet the shape, so a `node()`'s links meet its dot.
+A glyph puts `ports` on its main shape: its first shape part, else the box's circle. When a glyph draws a shape and a label, links meet the shape, so a `node()`'s links meet its dot. A mark you write yourself hands its outline over with its box (`nodeBox`): a polygon, `round` for an ellipse, or a `cornerRadius`.
 
 <Example
   code={emojiNodes}
@@ -124,36 +70,6 @@ To draw the nodes with [`face`](/marks/face), give it `x` and `y` columns on the
     <>
       <b>Hover</b> a face and drag from a port to another face to link them.{" "}
       <b>Drag</b> a mouth to change the mood, or a face to move it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="attributes" title="Link attributes">
-
-A link row is a row like any other. Give the links table columns, then encode them on `link()`'s style channels or edit them with `set`, `cycle` and `editText`.
-
-`channels.text` draws a label at the midpoint, and takes `editText()` as a `text` mark does. Double-click anywhere along the connector to open the editor.
-
-`stroke` and `strokeWidth` paint the connector and its arrowhead. `fill` paints the label (default: the theme's ink).
-
-A label sits on its connector. `labelBackground` puts a plate behind it:
-
-```js
-link({ labelBackground: true, channels: { text: { field: "note" } } })
-```
-
-`true` uses the theme's backdrop, which reads as a gap in the line. Pass a colour string for any other plate. `labelOpacity` (default `0.9`) sets how much of the connector shows through. `labelPadding` and `labelRadius` size the plate.
-
-<Example
-  code={linkAttributes}
-  title="Link attributes"
-  blurb="A link's own columns drive its width, its colour and its label."
-  try={(
-    <>
-      <b>Double-click</b> a connector to retype its label. <b>Drag</b> a name to move it —
-      the connectors and their labels follow.
     </>
   )}
 />

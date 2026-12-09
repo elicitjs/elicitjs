@@ -1,0 +1,172 @@
+const terminal = (d) => d.kind === "terminal";
+const step = (d) => d.kind === "step";
+const decision = (d) => d.kind === "decision";
+const move2d = move({ channels: ["x", "y"], mode: "relative" });
+
+const chart = Elicit({
+  width: 600, height: 560,
+  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  // Dark text in every box: the boxes are light on a light or a dark page.
+  theme: { marks: { text: { fill: "#1E293B" } } },
+  schema: {
+    structure: "network",
+    tables: {
+      steps: {
+        role: "nodes",
+        fields: {
+          id: { type: "categorical", key: true, open: true },
+          label: { type: "categorical", open: true },
+          kind: { type: "categorical", domain: ["terminal", "step", "decision"] },
+          x: { type: "quantitative", domain: [0, 100] },
+          y: { type: "quantitative", domain: [0, 100] },
+        },
+      },
+      flows: {
+        role: "links",
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+          label: { type: "categorical", open: true },
+          // The side each end leaves or meets, or null to face the other step.
+          fromSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+          toSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+        },
+      },
+    },
+  },
+  data: {
+    steps: [
+      { id: "start", label: "Order placed", kind: "terminal", x: 30, y: 95 },
+      { id: "stock", label: "In stock?", kind: "decision", x: 30, y: 78 },
+      { id: "supplier", label: "Order from supplier", kind: "step", x: 73, y: 78 },
+      { id: "pack", label: "Pack the order", kind: "step", x: 30, y: 58 },
+      { id: "address", label: "Address valid?", kind: "decision", x: 30, y: 40.5 },
+      { id: "contact", label: "Ask the customer", kind: "step", x: 73, y: 40.5 },
+      { id: "ship", label: "Ship it", kind: "step", x: 30, y: 21 },
+      { id: "end", label: "Delivered", kind: "terminal", x: 30, y: 7 },
+    ],
+    flows: [
+      { source: "start", target: "stock", label: "", fromSide: null, toSide: null },
+      { source: "stock", target: "pack", label: "yes", fromSide: "bottom", toSide: null },
+      { source: "stock", target: "supplier", label: "no", fromSide: "right", toSide: null },
+      { source: "supplier", target: "pack", label: "", fromSide: "bottom", toSide: "right" },
+      { source: "pack", target: "address", label: "", fromSide: null, toSide: null },
+      { source: "address", target: "ship", label: "yes", fromSide: "bottom", toSide: null },
+      { source: "address", target: "contact", label: "no", fromSide: "right", toSide: null },
+      { source: "contact", target: "pack", label: "", fromSide: "top", toSide: "right" },
+      { source: "ship", target: "end", label: "", fromSide: null, toSide: null },
+    ],
+  },
+  marks: [
+    // Right angles round the steps, a label on each branch.
+    link({
+      id: "flow",
+      curve: "orthogonal",
+      cornerRadius: 6,
+      stroke: "#64748B",
+      strokeWidth: 1.5,
+      fill: "#334155",
+      fontSize: 11,
+      labelBackground: "#F1F5F9",
+      labelRadius: 6,
+      labelPadding: 4,
+      labelOpacity: 1,
+      channels: {
+        text: { field: "label" },
+        sourceSide: { field: "fromSide" },
+        targetSide: { field: "toSide" },
+      },
+      edits: [
+        edit.network.rewire({ name: "rewire" }),
+        editText(),
+        // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+        edit.network.reverse({ name: "reverse", gesture: "commit" }),
+        remove({ name: "unlink", gesture: "commit" }),
+      ],
+    }),
+    // Start and end: a pill.
+    sticker({
+      where: terminal,
+      fill: "#CCFBF1",
+      stroke: "#0F766E",
+      fontSize: 12,
+      padding: 10,
+      cornerRadius: 18,
+      minWidth: 120,
+      edits: [editText()],
+      channels: {
+        x: { field: "x", edit: move2d },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: { value: true, edit: edit.network.connect({ name: "linkTerminal", defaults: { label: "" } }) },
+      },
+    }),
+    // A step: a box you type in.
+    sticker({
+      id: "step",
+      where: step,
+      fill: "#FFFFFF",
+      stroke: "#94A3B8",
+      fontSize: 12,
+      padding: 10,
+      cornerRadius: 6,
+      minWidth: 140,
+      maxWidth: 150,
+      edits: [
+        editText({ multiline: true }),
+        // Both creates sit on this mark, as each adds a row to the one steps table.
+        create({ name: "addStep", gesture: "commit", defaults: { label: "New step", kind: "step" } }),
+        create({ name: "addDecision", gesture: "commit", defaults: { label: "Yes or no?", kind: "decision" } }),
+        remove({ name: "removeStep", gesture: "commit" }),
+      ],
+      channels: {
+        x: { field: "x", edit: move2d },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: { value: true, edit: edit.network.connect({ name: "link", defaults: { label: "" } }) },
+      },
+    }),
+    // A decision: a diamond with its question inside. Links meet its points.
+    composite({
+      id: "decision",
+      where: decision,
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        shape({
+          symbol: "M -1 0 L 0 -0.55 L 1 0 L 0 0.55 Z",
+          size: 64,
+          fill: "#FEF3C7",
+          stroke: "#B45309",
+          strokeWidth: 1.5,
+          // Its question is typed on the diamond, so a drag on the text still moves it.
+          edits: [editText(), remove({ name: "removeDecision", gesture: "commit" })],
+          channels: {
+            x: { field: "x", edit: move2d },
+            text: { field: "label" },
+            ports: { value: true, edit: edit.network.connect({ name: "linkDecision", defaults: { label: "yes" } }) },
+          },
+        }),
+        text({ fontSize: 12, fill: "#78350F", channels: { text: { field: "label" } } }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());
+
+ui.attach(chart, [
+  // + at a step's port adds a linked step; the icons on a link reverse it, put
+  // a step on it or remove it.
+  ui.network({ edits: { connect: "link", create: "addStep", remove: "removeStep" }, menu: false }),
+  ui.contextMenu({
+    items: [
+      { edit: "addStep", label: "Add a step" },
+      { edit: "addDecision", label: "Add a decision" },
+      { edit: "reverse", label: "Reverse", icon: "swap" },
+      { edit: "unlink", label: "Remove link" },
+      { edit: "removeStep", label: "Remove step" },
+      { edit: "removeDecision", label: "Remove decision" },
+    ],
+  }),
+], { motion: true });

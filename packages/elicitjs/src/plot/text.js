@@ -102,6 +102,8 @@ export function textNodeAt(scales, channels, d, i, px, py, opts = {}) {
         ...(block && block.lines.length > 1
             ? { lines: block.lines, lineHeight: block.lineHeight }
             : {}),
+        // Where it wraps, so the inline editor wraps there too.
+        ...(typeof wrap === 'number' && Number.isFinite(wrap) && wrap > 0 ? { wrapWidth: wrap } : {}),
         ...style,
         data: d,
         index: i,

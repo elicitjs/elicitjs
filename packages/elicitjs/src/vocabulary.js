@@ -6,7 +6,7 @@
 
 /** Options every mark accepts. (`constraints` belongs on the spec, not a mark.)
  *  @type {string[]} */
-export const MARK_UNIVERSAL_OPTIONS = ['channels', 'id', 'edits', 'table', 'tip', 'clip', 'motion', 'contains'];
+export const MARK_UNIVERSAL_OPTIONS = ['channels', 'id', 'edits', 'table', 'tip', 'clip', 'motion', 'contains', 'where'];
 
 /** Top-level constant shorthands every mark desugars into channels
  *  (`fill: 'red'` -> `channels.fill = { value: 'red' }`). `size` and the text
@@ -48,11 +48,11 @@ export const MARK_OPTIONS = {
     image: [],
     line: ['orientation', 'curve', 'handles', 'handleSize', 'handleColor', 'connect', 'closed'],
     link: [
-        'curve', 'curvature', 'spread', 'arrow', 'arrowSize',
+        'curve', 'curvature', 'spread', 'arrow', 'sourceArrow', 'targetArrow', 'arrowSize',
         'inset', 'sourceInset', 'targetInset', 'loopRadius', 'format',
         'labelBackground', 'labelPadding', 'labelRadius', 'labelOpacity',
         'cornerRadius', 'sourceSide', 'targetSide',
-        'sourceOffset', 'targetOffset',
+        'sourceOffset', 'targetOffset', 'dock', 'gap',
         'handles', 'handleSize', 'handleColor',
     ],
     needle: ['length', 'handles', 'handleSize', 'handleColor', 'baseWidth', 'tipWidth'],
@@ -173,7 +173,7 @@ export const EDIT_OPTIONS = {
     toggle: ['defaults'],
     remove: [],
     set: [],
-    editText: ['inline', 'multiline'],
+    editText: ['inline', 'multiline', 'overflow'],
     rank: [],
     select: ['exclusive', 'toggle', 'multi'],
     // A custom edit declares whatever capabilities it needs.
@@ -244,8 +244,8 @@ export const LAYOUT_UNIVERSAL_OPTIONS = ['table', 'where'];
  *  @type {Record<string, string[]>} */
 export const LAYOUT_OPTIONS = {
     dodge: ['gap', 'in'],
-    row: ['gap', 'in'],
-    column: ['gap', 'in'],
+    row: ['gap', 'in', 'stretch'],
+    column: ['gap', 'in', 'stretch'],
     grid: ['columns', 'gap', 'in'],
     pack: ['gap', 'keep', 'in'],
     tidy: ['snap', 'gap', 'in'],
@@ -335,7 +335,7 @@ export const SPEC_FUNCTIONS = {
     spec: { lock: ROW_IN_TABLE, context: ROW_IN_TABLE, onChange: 'fn', projection: 'fn' },
     scales: { '*': 'fn' },
     channel: { fn: ROW, scale: 'fn' },
-    mark: { ...Object.fromEntries(MARK_SHORTHANDS.map((k) => [k, ROW])), tip: TIP, contains: ROW },
+    mark: { ...Object.fromEntries(MARK_SHORTHANDS.map((k) => [k, ROW])), tip: TIP, contains: ROW, where: ROW },
     'plot.rect': { width: ROW, height: ROW, cornerRadius: ROW },
     'plot.bar': { cornerRadius: ROW },
     'plot.track': { path: ROW },

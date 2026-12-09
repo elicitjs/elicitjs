@@ -15,8 +15,8 @@ export const api: ApiEntry[] = [
     signatures: [
       "layout.hierarchy.contain({ padding?, fit?, where?, table? }) → Layout",
       "layout.dodge({ gap?, in?, where?, table? }) → Layout",
-      "layout.row({ gap?, in?, where?, table? }) → Layout",
-      "layout.column({ gap?, in?, where?, table? }) → Layout",
+      "layout.row({ gap?, stretch?, in?, where?, table? }) → Layout",
+      "layout.column({ gap?, stretch?, in?, where?, table? }) → Layout",
       "layout.grid({ columns?, gap?, in?, where?, table? }) → Layout",
       "layout.pack({ gap?, keep?, in?, where?, table? }) → Layout",
       "layout.tidy({ snap?, gap?, in?, where?, table? }) → Layout",
@@ -100,6 +100,21 @@ export const api: ApiEntry[] = [
         type: "number",
         default: "8",
         desc: <>Space in px between slots in <code className="inline">row</code>, <code className="inline">column</code>, <code className="inline">grid</code> or <code className="inline">pack</code>. A negative or non-number <code className="inline">gap</code> on any layout logs a warning and takes the default.</>,
+      },
+      {
+        name: "row.stretch / column.stretch",
+        type: "boolean",
+        default: "false",
+        desc: (
+          <>
+            Sizes every row in the line to the widest one across it: the width in a{" "}
+            <code className="inline">column</code>, the height in a <code className="inline">row</code>.
+            In a container with <code className="inline">fit</code> the container first fits its widest row, then the others stretch to it.
+            The line no longer wraps. It writes the <code className="inline">width</code> or{" "}
+            <code className="inline">height</code> channel, or the far end of an{" "}
+            <code className="inline">x1</code>/<code className="inline">x2</code> pair, and warns on a mark that has neither.
+          </>
+        ),
       },
       {
         name: "grid.columns",

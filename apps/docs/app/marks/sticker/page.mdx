@@ -9,6 +9,7 @@ import stickyNotes from './_examples/sticky-notes.example.txt';
 import resizeNotes from './_examples/resize-notes.example.txt';
 import lanes from './_examples/lanes.example.txt';
 import flowchart from './_examples/flowchart.example.txt';
+import scrollNotes from './_examples/scroll-notes.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -84,9 +85,28 @@ sticker({
 })
 ```
 
-Double-click a note to open an editor filling the box. `multiline: true` makes it a textarea: Enter inserts a newline, and Cmd/Ctrl+Enter or clicking away commits. Escape cancels either way. Without it you get a single-line field where Enter commits.
+Double-click a note to type into it. The text stays where it was drawn, in the same font, wrap and colour, and a ring marks the box. Drag or double-click anywhere on the box, including the gaps between words.
 
-Drag or double-click anywhere on the box, including the gaps between words.
+- **Keys.** With `multiline: true`, Enter inserts a newline and Cmd/Ctrl+Enter commits. Without it, Enter commits and the text still wraps in the box. Escape cancels and puts the note back as it was.
+- **Clicking away** commits. That click does nothing else: clicking empty space to finish a note adds no new one, and a double-click there does not either.
+- **While you type** the note is drawn as it will be committed. The box follows its sizing rule on every keystroke, and connectors docked to it follow the box. Nothing is written until you commit.
+
+`overflow` sets what happens when the text outgrows the box:
+
+- `"grow"` (default): the box grows taller. A pinned `height` is the shortest it gets, so the text always fits.
+- `"scroll"`: a pinned `height` stays as it is. The text scrolls inside the box while you type, and at rest it shows the lines that fit, the last one ending in an ellipsis.
+
+<Example
+  code={scrollNotes}
+  title="Fixed-size cards"
+  blurb="A pinned width and height, and overflow: &quot;scroll&quot; on editText()."
+  try={(
+    <>
+      <b>Double-click</b> a card and keep typing. The card keeps its size and the
+      text scrolls. <b>Click</b> away to commit, or press <b>Esc</b> to cancel.
+    </>
+  )}
+/>
 
 Typing needs the SVG renderer. Under `CanvasRenderer` a sticker draws and drags only.
 
@@ -108,7 +128,7 @@ The universal edits do the rest:
   try={(
     <>
       <b>Drag</b> a note. <b>Double-click</b> one and type — Enter makes a new line,
-      Cmd/Ctrl+Enter commits, and the box resizes. <b>Click</b> a note to recolour it,
+      and the box resizes as you type. Cmd/Ctrl+Enter or a click away commits. <b>Click</b> a note to recolour it,
       <b>click</b> empty space to add one, and <b>Alt-click</b> to delete.
     </>
   )}

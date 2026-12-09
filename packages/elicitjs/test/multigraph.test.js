@@ -158,6 +158,12 @@ describe('loopSides', () => {
     it('keeps a pinned edge', () => {
         expect(loopSides(null, null, 'left', null, 0)).toEqual({ out: 'left', in: 'left', nest: 0 });
     });
+
+    it('takes the edges other links use least first', () => {
+        const used = { top: 2, right: 1, left: 1 };
+        expect(loopSides(null, null, null, null, 0, used)).toEqual({ out: 'bottom', in: 'bottom', nest: 0 });
+        expect(loopSides(null, null, null, null, 1, used)).toEqual({ out: 'right', in: 'right', nest: 0 });
+    });
 });
 
 describe('a loop docks on its node', () => {
@@ -180,6 +186,16 @@ describe('a loop docks on its node', () => {
         const [first, second] = build([{ source: 'a', target: 'a' }, { source: 'a', target: 'a' }]);
         expect(first.d).not.toEqual(second.d);
         expect(+/^M([-\d.]+)/.exec(second.d)[1]).toBe(140);       // a's right edge
+    });
+
+    it('keeps off an edge another link uses', () => {
+        // c sits above a, so the link from c lands on a's top edge.
+        const withC = [...nodes, { id: 'c', x: 100, y: 0 }];
+        const [, loop] = plot.link({ arrow: false })
+            .build([{ source: 'c', target: 'a' }, { source: 'a', target: 'a' }], scales, 400, 300,
+                { tables: { nodes: withC, links: [] }, schema: spec, table: 'links', nodeBox })
+            .filter((n) => n.type === 'path' && !n.hit);
+        expect(+/^M([-\d.]+)/.exec(loop.d)[1]).toBe(140);         // a's right edge, not its top
     });
 
     it('goes round the node from an out port to an in port', () => {

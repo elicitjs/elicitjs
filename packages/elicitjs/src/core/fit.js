@@ -388,6 +388,9 @@ const FIT_OF = {
     y2: (b, p) => b.cy + b.hh + p.bottom,
 };
 
+/** The arrangements that lay their items out from the container's top-left. */
+const LAID_FROM_CORNER = ['row', 'column', 'grid'];
+
 /** The channels that state a box's extent; a fitted one pulls the centre with it. */
 const EXTENT_AXIS = { width: 'x', size: 'xy', rx: 'x', height: 'y', ry: 'y' };
 
@@ -520,7 +523,7 @@ export function layoutIO(scales, hosts) {
  * @property {((row: any, i: number) => boolean) | null} [locked]  read-only rows
  * @property {((row: any, i: number, rows: any[]) => { padding: Sides, fit: FitAxes } | null) | null} [containOf]
  *   container geometry (padding + fitted axes) per row
- * @property {((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance' } | null) | null} [arrangeOf]
+ * @property {((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: any, i: number, rows: any[]) => boolean) | null, stretch?: boolean } | null) | null} [arrangeOf]
  *   slot arrangement for a container's children (`parentIndex >= 0`) or roots (`parentIndex === null`)
  * @property {((row: any, i: number, rows: any[], parentIndex: number | null) => number | null) | null} [dodges]
  *   the gap a row keeps from its siblings, or null for none
@@ -549,9 +552,10 @@ export function layoutIO(scales, hosts) {
  * @property {((i: number, rows: any[]) => any) | null} [spaceBox]  the box a row
  *   is pushed apart by, when it differs from the space it takes (a folded node).
  *   Null for the row's own extent
- * @property {{ layouts: import('../types').LayoutSpec[], edgesOf: ((layout: import('../types').LayoutSpec, tables: Record<string, any[]>, rows: any[]) => [number, number][]) | null } | null} [graph]
- *   the network layouts and tidy passes on this table, and the links between its
- *   rows by index
+ * @property {{ layouts: import('../types').LayoutSpec[], edgesOf: ((layout: import('../types').LayoutSpec, tables: Record<string, any[]>, rows: any[], takes?: ((i: number) => boolean) | null) => [number, number, number][]) | null, labelOf?: ((layout: import('../types').LayoutSpec, link: number, tables: Record<string, any[]>) => { w: number, h: number } | null) | null } | null} [graph]
+ *   the network layouts and tidy passes on this table, the links between its rows
+ *   by index (`[source, target, link row]`, ends lifted to the rows `takes` picks),
+ *   and the size of a link's label
  */
 
 /**
@@ -665,7 +669,8 @@ export function settleLayout({
 
     // ── PLACE (hierarchy) ────────────────────────────────────────────────────
     // Top-down, so a container placed here is somewhere before its own children ask.
-    if (isHierarchy) {
+    const placeNested = () => {
+        if (!isHierarchy) return;
         for (const i of [...tree.bottomUp].reverse()) {
             const parent = tree.parentOf(i);
             if (parent === null || !work[i]) continue;
@@ -692,7 +697,8 @@ export function settleLayout({
                 [ys.field]: ys.invert(into.box.cy + Math.floor(k / 4) * PLACE_STEP),
             });
         }
-    }
+    };
+    placeNested();
 
     // ── CARRY (hierarchy) ────────────────────────────────────────────────────
     // Only a container the commit moved. A mover nested in another mover rides
@@ -746,76 +752,6 @@ export function settleLayout({
         shift(i, dx, dy);
         if (isHierarchy) for (const j of tree.descendantsOf(i)) shift(j, dx, dy);
     };
-
-    // ── GRAPH ────────────────────────────────────────────────────────────────
-    // On a commit or a release, never mid-stroke: a layout that owns every
-    // position would pull the row back from under the pointer.
-    if (graph && graph.layouts.length && spacing && !passing) {
-        const lockedRows = new Set();
-        rows.forEach((row, i) => { if (locked && locked(row, i)) lockedRows.add(i); });
-        /** Move row `i` (and what it holds) so its box is centred on `p`. @param {number} i @param {{ x: number, y: number }} p */
-        const moveTo = (i, p) => {
-            const box = extentOf(i);
-            if (box) shiftTree(i, p.x - box.cx, p.y - box.cy);
-        };
-        for (const l of graph.layouts) during(l.type, () => {
-            if (l.pass === 'tidy') {
-                tidyRows(l, lockedRows, moveTo);
-                return;
-            }
-            // Only the rows `where` picks take part; the others stay where they are.
-            const where = l.options && typeof l.options.where === 'function' ? l.options.where : null;
-            const takesPart = (/** @type {number} */ i) => !!work[i] && (!where || !!where(work[i], i, work));
-            // A row with no position yet starts mid-plot, so its mark can size it.
-            const xs = channelIO(scales, hosts[0].channels, 'x');
-            const ys = channelIO(scales, hosts[0].channels, 'y');
-            /** @type {Set<number>} */
-            const unplaced = new Set();
-            work.forEach((row, i) => {
-                if (!takesPart(i)) return;
-                if (arrivedUnplaced.has(i) || !drawn(i) || (xs && missingValue(row[xs.field])) || (ys && missingValue(row[ys.field]))) unplaced.add(i);
-            });
-            /** @type {Set<number>} */
-            const floating = new Set();
-            if (unplaced.size) {
-                if (!xs || !ys) {
-                    warn(
-                        'scale-mismatch', `layout:${l.type}:position`,
-                        `layout.${l.type}(): the node mark's x and y are not columns with an invertible scale, ` +
-                        `so rows with no position can't be placed. Bind x and y to fields.`
-                    );
-                } else {
-                    for (const i of unplaced) {
-                        if (!drawn(i) || missingValue(work[i][xs.field]) || missingValue(work[i][ys.field])) {
-                            write(i, { [xs.field]: xs.invert(width / 2), [ys.field]: ys.invert(height / 2) });
-                            floating.add(i);
-                        }
-                    }
-                }
-            }
-            // A row its mark can't size (an empty size column) can't be placed: say so.
-            const unsized = work.map((_, i) => i).filter((i) => takesPart(i) && !extentOf(i));
-            if (unsized.length) {
-                warn(
-                    'seed-rows', `layout:${l.type}:unsized`,
-                    `layout.${l.type}(): ${unsized.length} node${unsized.length > 1 ? 's have' : ' has'} no box to place ` +
-                    `(row${unsized.length > 1 ? 's' : ''} ${unsized.slice(0, 5).join(', ')}${unsized.length > 5 ? ', …' : ''}), ` +
-                    'so the layout leaves them out. A schema `default` fills a column only for rows made later: give the seed rows their sizes.'
-                );
-            }
-            const places = placeNetwork(l, {
-                boxes: work.map((_, i) => (takesPart(i) ? extentOf(i) : null)),
-                edges: graph.edgesOf ? graph.edgesOf(l, tables, work) : [],
-                unplaced,
-                floating,
-                locked: lockedRows,
-                held,
-                width,
-                height,
-            });
-            for (const [i, p] of places) moveTo(i, p);
-        });
-    }
 
     /**
      * `layout.tidy`: line up each group of siblings (a flat table is one group).
@@ -972,7 +908,7 @@ export function settleLayout({
      * @param {{ cx: number, cy: number, hw: number, hh: number }} box the enclosing box (or plot)
      * @param {Sides} pad
      * @param {{ x: boolean, y: boolean }} grows the axes along which it fits
-     * @param {{ arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: any, i: number, rows: any[]) => boolean) | null }} arr
+     * @param {{ arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: any, i: number, rows: any[]) => boolean) | null, stretch?: boolean }} arr
      */
     const slot = (kids, box, pad, grows, arr) => {
         /** @type {{ k: number, cx: number, cy: number, hw: number, hh: number, round: boolean, moved: boolean }[]} */
@@ -989,6 +925,20 @@ export function settleLayout({
             x: grows.x ? null : 2 * box.hw - pad.left - pad.right,
             y: grows.y ? null : 2 * box.hh - pad.top - pad.bottom,
         };
+        // `stretch`: each item takes the room across the line. A fitted container's
+        // room is its widest item, so it fits that and the rest stretch to it.
+        const across = arr.stretch ? (arr.arrange === 'column' ? 'x' : arr.arrange === 'row' ? 'y' : null) : null;
+        if (across) {
+            const half = across === 'x' ? 'hw' : 'hh';
+            const room = limit[across] != null ? /** @type {number} */ (limit[across]) : Math.max(...live.map((m) => 2 * m[half]));
+            for (const m of live) {
+                if (Math.abs(2 * m[half] - room) < EPSILON || !resize(m.k, across, 2 * m[half], room)) continue;
+                const b = extentOf(m.k);
+                if (b) Object.assign(m, { cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh });
+            }
+            // A stretched item takes the whole line, so the line never wraps.
+            limit[across === 'x' ? 'y' : 'x'] = null;
+        }
         const options = { arrange: arr.arrange, gap: arr.gap, columns: arr.columns, keep: arr.keep, origin, limit };
         /** @type {typeof live} */
         let order = live;
@@ -1007,6 +957,43 @@ export function settleLayout({
             if (Math.abs(dx) >= EPSILON || Math.abs(dy) >= EPSILON) shiftTree(m.k, dx, dy);
         });
     };
+    /**
+     * Resize row `i` along `axis` by the difference between its extent and `px`,
+     * through the size column its mark binds there (`width`, else `x1`/`x2`).
+     * False, with a warning, when no column takes it.
+     * @param {number} i @param {'x' | 'y'} axis @param {number} extent @param {number} px
+     */
+    const resize = (i, axis, extent, px) => {
+        const at = drawn(i);
+        if (!at) return false;
+        const ch = at.host.channels || {};
+        const delta = px - extent;
+        const size = channelIO(scales, ch, axis === 'x' ? 'width' : 'height');
+        if (size && !size.stepped) {
+            const now = size.encode(work[i][size.field]);
+            if (!Number.isFinite(now)) return false;
+            write(i, { [size.field]: size.invert(Math.max(0, now + delta)) });
+            return true;
+        }
+        const [n0, n1] = axis === 'x' ? ['x1', 'x2'] : ['y1', 'y2'];
+        const lo = channelIO(scales, ch, n0), hi = channelIO(scales, ch, n1);
+        if (lo && hi && !lo.stepped && !hi.stepped) {
+            const a = lo.encode(work[i][lo.field]), b = hi.encode(work[i][hi.field]);
+            if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+            // The end further along moves; the other stays.
+            if (b >= a) write(i, { [hi.field]: hi.invert(b + delta) });
+            else write(i, { [lo.field]: lo.invert(a + delta) });
+            return true;
+        }
+        warn(
+            'ignored-option', `layout:${running}:stretch:${table}`,
+            `layout.${running}({ stretch: true }) cannot resize rows of "${table}": the mark drawing them binds no ` +
+            `${axis === 'x' ? 'width (or x1 and x2)' : 'height (or y1 and y2)'} to a column, so they keep their size. ` +
+            `Bind one, e.g. ${axis === 'x' ? 'width' : 'height'}: { field: "${axis === 'x' ? 'w' : 'h'}" }.`
+        );
+        return false;
+    };
+
     /** Mid-drag, where the row in flight will land: a fitted container is fitted round its slot.
      *  @type {Map<number, { cx: number, cy: number, hw: number, hh: number }>} */
     const inSlot = new Map();
@@ -1054,7 +1041,8 @@ export function settleLayout({
     // Children before parents, each reading the rows as settled so far: a
     // container's contents are spaced, then it is fitted round them, and only then
     // is it spaced against its own siblings one level up.
-    if (isHierarchy) {
+    const containers = () => {
+        if (!isHierarchy) return;
         for (const i of tree.bottomUp) {
             if (frozen && frozen.has(i)) continue;
             if (!tree.hasChildren(i)) {
@@ -1091,6 +1079,12 @@ export function settleLayout({
                 } : null, i));
             }
             if (!names.length || still) continue;
+            // A row, column or grid lays every item out from its top-left. It keeps
+            // that corner and fits only its size, and only in a pass that laid the
+            // items out: a commit mid-stroke or a render leaves it as it is.
+            const corner = !!(at && arr && LAID_FROM_CORNER.includes(arr.arrange)
+                && (!arr.where || tree.childrenOf(i).every((c) => !work[c] || /** @type {Function} */ (arr.where)(work[c], c, work))));
+            if (corner && !spacing) continue;
 
             let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
             for (const c of tree.childrenOf(i)) {
@@ -1103,6 +1097,10 @@ export function settleLayout({
             }
             if (!Number.isFinite(x0) || !Number.isFinite(y0)) continue; // no child draws
             const inner = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hw: (x1 - x0) / 2, hh: (y1 - y0) / 2 };
+            if (corner && at) {
+                inner.cx = at.box.cx - at.box.hw + pad.left + inner.hw;
+                inner.cy = at.box.cy - at.box.hh + pad.top + inner.hh;
+            }
 
             /** @type {Record<string, any>} */
             const patch = {};
@@ -1116,7 +1114,95 @@ export function settleLayout({
             }
             if (Object.keys(patch).length) write(i, patch);
         }
+    };
+
+    // ── GRAPH ────────────────────────────────────────────────────────────────
+    // On a commit or a release, never mid-stroke: a layout that owns every
+    // position would pull the row back from under the pointer.
+    if (graph && graph.layouts.length && spacing && !passing) {
+        const lockedRows = new Set();
+        rows.forEach((row, i) => { if (locked && locked(row, i)) lockedRows.add(i); });
+        /** Move row `i` (and what it holds) so its box is centred on `p`. @param {number} i @param {{ x: number, y: number }} p */
+        const moveTo = (i, p) => {
+            const box = extentOf(i);
+            if (box) shiftTree(i, p.x - box.cx, p.y - box.cy);
+        };
+        let fitted = false;
+        for (const l of graph.layouts) during(l.type, () => {
+            if (l.pass === 'tidy') {
+                tidyRows(l, lockedRows, moveTo);
+                return;
+            }
+            // Only the rows `where` picks take part; the others stay where they are.
+            // In a chart that draws containers, no `where` picks the top-level rows,
+            // each placed as one block with what it holds.
+            const where = l.options && typeof l.options.where === 'function' ? l.options.where : null;
+            const takesPart = (/** @type {number} */ i) => !!work[i]
+                && (where ? !!where(work[i], i, work) : (!isHierarchy || tree.parentOf(i) === null));
+            // A row with no position yet starts mid-plot, so its mark can size it.
+            const xs = channelIO(scales, hosts[0].channels, 'x');
+            const ys = channelIO(scales, hosts[0].channels, 'y');
+            /** @type {Set<number>} */
+            const unplaced = new Set();
+            work.forEach((row, i) => {
+                if (!takesPart(i)) return;
+                if (arrivedUnplaced.has(i) || !drawn(i) || (xs && missingValue(row[xs.field])) || (ys && missingValue(row[ys.field]))) unplaced.add(i);
+            });
+            /** @type {Set<number>} */
+            const floating = new Set();
+            if (unplaced.size) {
+                if (!xs || !ys) {
+                    warn(
+                        'scale-mismatch', `layout:${l.type}:position`,
+                        `layout.${l.type}(): the node mark's x and y are not columns with an invertible scale, ` +
+                        `so rows with no position can't be placed. Bind x and y to fields.`
+                    );
+                } else {
+                    for (const i of unplaced) {
+                        if (!drawn(i) || missingValue(work[i][xs.field]) || missingValue(work[i][ys.field])) {
+                            write(i, { [xs.field]: xs.invert(width / 2), [ys.field]: ys.invert(height / 2) });
+                            floating.add(i);
+                        }
+                    }
+                }
+            }
+            // A container placed as a block is placed at its fitted size, round
+            // contents that have a place in it.
+            if (isHierarchy && !fitted && work.some((_, i) => tree.hasChildren(i) && takesPart(i))) {
+                fitted = true;
+                if (floating.size) placeNested();
+                containers();
+            }
+            // A row its mark can't size (an empty size column) can't be placed: say so.
+            const unsized = work.map((_, i) => i).filter((i) => takesPart(i) && !extentOf(i));
+            if (unsized.length) {
+                warn(
+                    'seed-rows', `layout:${l.type}:unsized`,
+                    `layout.${l.type}(): ${unsized.length} node${unsized.length > 1 ? 's have' : ' has'} no box to place ` +
+                    `(row${unsized.length > 1 ? 's' : ''} ${unsized.slice(0, 5).join(', ')}${unsized.length > 5 ? ', …' : ''}), ` +
+                    'so the layout leaves them out. A schema `default` fills a column only for rows made later: give the seed rows their sizes.'
+                );
+            }
+            // A link to a row inside a placed row counts as a link to that row.
+            const edges = graph.edgesOf ? graph.edgesOf(l, tables, work, takesPart) : [];
+            const places = placeNetwork(l, {
+                boxes: work.map((_, i) => (takesPart(i) ? extentOf(i) : null)),
+                edges,
+                labels: graph.labelOf && l.algorithm === 'layered' ? edges.map((e) => /** @type {any} */ (graph).labelOf(l, e[2], tables)) : null,
+                unplaced,
+                floating,
+                locked: lockedRows,
+                held,
+                width,
+                height,
+            });
+            // Outermost first, so a placed row inside another placed row ends where it was put.
+            const order = [...places].sort((a, b) => tree.depthOf(a[0]) - tree.depthOf(b[0]));
+            for (const [i, p] of order) moveTo(i, p);
+        });
     }
+
+    containers();
 
     // ── TOP LEVEL (hierarchy roots, or every row of a flat table / network) ──
     /** @type {number[]} */

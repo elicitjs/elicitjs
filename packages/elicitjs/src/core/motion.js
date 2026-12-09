@@ -10,9 +10,11 @@
 // A mark with `motion: true` eases its NODES after `build()` (`easeNodes`,
 // engine/carry.js): a discrete scale has nothing between two slots.
 // A third eases how far each row is into each effect state (engine/fade.js), so
-// feedback fades in and out (`effects.motion`).
+// feedback fades in and out (`effects.motion`). The node client also morphs a
+// route that changes form (`morphNodes`, core/morph.js).
 
 import { warn } from './dev.js';
+import { blendRoutes, shiftRoute, fractionNear, easeOut, endMove, moveBy } from './morph.js';
 
 /** How long a change takes to settle, in ms. */
 const DEFAULT_DURATION = 220;
@@ -28,6 +30,12 @@ const MAX_STEP = 64;
 const FIRST_STEP = 16;
 
 const MOTION_KEYS = ['duration'];
+
+/** A route's change of form takes this share of the duration (about 140 ms of 220). */
+const MORPH_SHARE = 0.65;
+
+/** A label that moves further than this share of its route in one frame has jumped. */
+const LABEL_JUMP = 0.2;
 
 /**
  * `spec.motion` as a duration in ms, or 0 for none. Off when the author says so
@@ -90,9 +98,23 @@ function damp(x, v, goal, time, dt) {
  *   A key seen for the first time starts at its goal, or at `start(key)`.
  * @property {(key: any) => boolean} arrived  was this key drawn at its goal on the last step?
  *
+ * @typedef {object} RouteGoal
+ * @property {[number, number][]} points  the route this frame
+ * @property {string[]} form  [source end, the legs, target end]: a change eases
+ * @property {[number, number][] | null} ends  where the two nodes are: what was drawn moves with them
+ * @property {{ x: number, y: number } | null} label  where its label sits, or null
+ *
+ * @typedef {object} Morph
+ * @property {(goals: Map<any, RouteGoal>, options?: { snap?: boolean, fixed?: (key: any) => boolean }) =>
+ *   Map<any, { points: [number, number][], label: { x: number, y: number } | null }>} step
+ *   The routes drawn off their goal this frame. A key whose form changed (or whose
+ *   label jumped) goes from what was drawn to its goal, eased out; the others are
+ *   drawn at their goal and left out.
+ *
  * @typedef {object} Motion
  * @property {() => void} begin  start a frame: every track steps by the same time
  * @property {(name: string) => Track} track  a named group of keyed values, kept between frames
+ * @property {(name: string) => Morph} morph  a named group of routes, kept between frames
  * @property {() => boolean} moving  did any track stop short of its goals this frame?
  */
 
@@ -172,12 +194,86 @@ export function createMotion(duration) {
         };
     };
 
+    const morphTime = duration * MORPH_SHARE;
+    /** @type {Map<string, Morph>} */
+    const morphs = new Map();
+    /** @returns {Morph} */
+    const makeMorph = () => {
+        /** @type {Map<any, any>} */
+        let state = new Map();
+        return {
+            step(goals, { snap = false, fixed } = {}) {
+                /** @type {Map<any, any>} */
+                const next = new Map();
+                /** @type {Map<any, any>} */
+                const out = new Map();
+                for (const [key, goal] of goals) {
+                    const prev = snap ? undefined : state.get(key);
+                    const points = goal.points;
+                    const labelF = goal.label ? fractionNear(points, goal.label) : null;
+                    /** @type {any} */
+                    let run = null;
+                    const held = !!(fixed && fixed(key));
+                    // Held, or just let go: what the pointer placed is drawn at once.
+                    if (prev && !held && !prev.held) {
+                        const formed = prev.form.join('|') !== goal.form.join('|');
+                        const jumped = labelF != null && prev.labelF != null && Math.abs(labelF - prev.labelF) > LABEL_JUMP;
+                        if (formed || jumped) {
+                            // What was drawn, carried by how each end's node moved, so the
+                            // route stays on its nodes while it changes form.
+                            const moved = (/** @type {number} */ k) => (goal.ends && prev.ends
+                                ? { x: goal.ends[k][0] - prev.ends[k][0], y: goal.ends[k][1] - prev.ends[k][1] }
+                                : null);
+                            const s = moved(0), e = moved(1);
+                            const from = shiftRoute(prev.drawn, s, e);
+                            /** @type {{ x: number, y: number } | null} */
+                            let labelFrom = null;
+                            if (prev.labelDrawn && goal.label) {
+                                const f = prev.labelF || 0;
+                                labelFrom = {
+                                    x: prev.labelDrawn.x + (s ? s.x : 0) * (1 - f) + (e ? e.x : 0) * f,
+                                    y: prev.labelDrawn.y + (s ? s.y : 0) * (1 - f) + (e ? e.y : 0) * f,
+                                };
+                            }
+                            run = { from, base: points, labelFrom, labelBase: goal.label, t: 0 };
+                        } else if (prev.run) {
+                            run = prev.run;
+                            run.t += (dt * 1000) / (morphTime || 1);
+                        }
+                    }
+                    let drawn = points;
+                    let labelDrawn = goal.label;
+                    if (run && run.t < 1) {
+                        const k = easeOut(run.t);
+                        drawn = blendRoutes(run.from, run.base, points, k);
+                        if (goal.label && run.labelFrom && run.labelBase) {
+                            labelDrawn = {
+                                x: goal.label.x + (1 - k) * (run.labelFrom.x - run.labelBase.x),
+                                y: goal.label.y + (1 - k) * (run.labelFrom.y - run.labelBase.y),
+                            };
+                        }
+                        moving = true;
+                        out.set(key, { points: drawn, label: labelDrawn });
+                    } else run = null;
+                    next.set(key, { drawn, form: goal.form, ends: goal.ends, labelF, labelDrawn, run, held });
+                }
+                state = next;
+                return out;
+            },
+        };
+    };
+
     return {
         begin,
         track(name) {
             let t = tracks.get(name);
             if (!t) { t = makeTrack(); tracks.set(name, t); }
             return t;
+        },
+        morph(name) {
+            let m = morphs.get(name);
+            if (!m) { m = makeMorph(); morphs.set(name, m); }
+            return m;
         },
         moving: () => moving,
     };
@@ -258,6 +354,8 @@ const PLACED = ['cx', 'cy'];
  */
 export function geometryOf(node) {
     if (!node) return undefined;
+    // A node that rides a route (a link's line, marker, label) moves only with it (`morphNodes`).
+    if (node.rides) return [];
     // A track's bar eases by how far along its route it is drawn.
     if (node.track) return Number.isFinite(node.reach) ? ['reach'] : [];
     return NODE_GEOMETRY[node.type] || (node.placed ? PLACED : undefined);
@@ -345,4 +443,67 @@ export function easeNodes(track, nodes, { keyOf, snap, fixed, shift, redraw }) {
         if (!track.arrived(key)) short.add(node);
     }
     return short;
+}
+
+/**
+ * Morph routes that change form. A mark stamps `rides` on the nodes of a row that
+ * move with its route: `'route'` (the line, and its hit path), `'source'` or
+ * `'target'` (what sits at that end: a marker, a handle), `'label'` (its label and
+ * plate). The route node carrying `routeForm` gives the goal (its `points`) and
+ * `routeEnds` where its two nodes are. While a
+ * row morphs, its route nodes are drawn as the eased polyline, an end's nodes turn
+ * and move with that end, and the label moves with its eased place. Mutates nodes.
+ * @param {Morph} morph
+ * @param {any[]} nodes the nodes one feature built this frame
+ * @param {{ snap?: boolean, fixed?: (index: number) => boolean }} options
+ */
+export function morphNodes(morph, nodes, { snap, fixed }) {
+    /** @type {Map<number, { route: any, label: any, nodes: any[] }>} */
+    const rows = new Map();
+    for (const node of nodes) {
+        if (!node || !node.rides || typeof node.index !== 'number') continue;
+        let row = rows.get(node.index);
+        if (!row) { row = { route: null, label: null, nodes: [] }; rows.set(node.index, row); }
+        if (node.rides === 'route' && node.routeForm && Array.isArray(node.points) && node.points.length > 1) row.route = node;
+        if (node.rides === 'label' && node.type === 'text' && !row.label) row.label = node;
+        row.nodes.push(node);
+    }
+    /** @type {Map<number, RouteGoal>} */
+    const goals = new Map();
+    for (const [index, row] of rows) {
+        if (!row.route) continue;
+        goals.set(index, {
+            points: row.route.points,
+            form: row.route.routeForm,
+            ends: row.route.routeEnds || null,
+            label: row.label && Number.isFinite(row.label.x) && Number.isFinite(row.label.y) ? { x: row.label.x, y: row.label.y } : null,
+        });
+    }
+    if (!goals.size) return;
+    const drawn = morph.step(goals, { snap, fixed });
+    for (const [index, at] of drawn) {
+        const row = /** @type {{ route: any, label: any, nodes: any[] }} */ (rows.get(index));
+        const goal = /** @type {RouteGoal} */ (goals.get(index)).points;
+        const ends = {
+            source: endMove(goal, at.points, 'source'),
+            target: endMove(goal, at.points, 'target'),
+        };
+        const label = /** @type {RouteGoal} */ (goals.get(index)).label;
+        const ldx = label && at.label ? at.label.x - label.x : 0;
+        const ldy = label && at.label ? at.label.y - label.y : 0;
+        for (const node of row.nodes) {
+            if (node.rides === 'route') {
+                node.points = at.points;
+                node.curve = 'linear';
+                delete node.d;
+            } else if (node.rides === 'source' || node.rides === 'target') {
+                const m = ends[/** @type {'source' | 'target'} */ (node.rides)];
+                if (Array.isArray(node.points)) node.points = node.points.map((/** @type {[number, number]} */ p) => moveBy(m, p[0], p[1]));
+                if (Number.isFinite(node.cx)) [node.cx, node.cy] = moveBy(m, node.cx, node.cy);
+            } else if (node.rides === 'label' && (ldx || ldy)) {
+                if (Number.isFinite(node.x)) { node.x += ldx; node.y += ldy; }
+                if (node.editBox) node.editBox = { ...node.editBox, x: node.editBox.x + ldx, y: node.editBox.y + ldy };
+            }
+        }
+    }
 }

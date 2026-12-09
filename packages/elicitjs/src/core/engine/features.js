@@ -134,6 +134,69 @@ export function bindFeatureTables(features, schemaSpec) {
 }
 
 /**
+ * A mark's `where`: the rows it draws. Its build keeps only the nodes of those
+ * rows (as a fold hides rows) and its `nodeBox` is null for the others, so the
+ * box rule falls through to the next mark over the table. Everything else reads
+ * those two (picking, ghosts, effects, ports, layouts, `chart.scene`). A series
+ * mark joins its rows into one path, so `where` there warns and is ignored.
+ * Runs before `ports` and `contains` are desugared, which read the box.
+ *
+ * @param {any[]} features
+ */
+export function applyWhere(features) {
+    for (const f of features) {
+        if (!f || f.where == null || f.views === 'scale') continue;
+        const where = f.where;
+        const at = joinPath(f.specPath, 'where');
+        if (typeof where !== 'function') {
+            warn('invalid-value', `${markLabel(f)}:where`, `mark ${markLabel(f)}: \`where\` takes a function (d, i, rows) => boolean. It draws every row.`, { path: at });
+            delete f.where;
+            continue;
+        }
+        if (f.supportsSeries) {
+            warn(
+                'ignored-option', `${markLabel(f)}:where:series`,
+                `mark ${markLabel(f)} joins its rows into one path, so \`where\` cannot leave a row out of it. ` +
+                'It draws every row. Draw the other rows with a mark of their own, or give them a `series` of their own.', { path: at }
+            );
+            delete f.where;
+            continue;
+        }
+        /** @type {(row: any, i: number, rows: any[]) => boolean} */
+        const takes = (row, i, rows) => {
+            if (!row) return false;
+            try {
+                return !!where(row, i, rows);
+            } catch (err) {
+                warn('function-threw', `${markLabel(f)}:where:throw`, `mark ${markLabel(f)}: \`where\` threw (${err instanceof Error ? err.message : String(err)}), so the row is drawn.`, { path: at });
+                return true;
+            }
+        };
+        f.takesRow = takes;
+        const build = f.build;
+        if (typeof build === 'function') {
+            /** @this {any} @param {any[]} rows @param {...any} rest */
+            f.build = function (rows, ...rest) {
+                const nodes = build.call(this, rows, ...rest) || [];
+                /** @type {Map<number, boolean>} */
+                const memo = new Map();
+                return nodes.filter((/** @type {any} */ n) => {
+                    if (!n || typeof n.index !== 'number') return true;
+                    let ok = memo.get(n.index);
+                    if (ok === undefined) { ok = takes(rows[n.index], n.index, rows); memo.set(n.index, ok); }
+                    return ok;
+                });
+            };
+        }
+        const box = f.nodeBox;
+        if (typeof box === 'function') {
+            /** @param {any} row @param {number} i @param {any[]} rows @param {...any} rest */
+            f.nodeBox = (row, i, rows, ...rest) => (takes(row, i, rows) ? box(row, i, rows, ...rest) : null);
+        }
+    }
+}
+
+/**
  * Desugar a node mark's `ports` channel into a sibling port feature
  * (plot/port.js), spliced in place after the host's glyph so it paints on top.
  * Being a separate feature keeps a port drag off the host's own edits.

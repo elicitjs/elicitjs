@@ -32,7 +32,9 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             How near a node&rsquo;s centre a drop connects, in px, when the nodes draw no
-            shape. With a shape, a drop anywhere on the node connects, and a dot pins its edge.
+            shape. With a shape, a drop on the node or within 8px of its outline connects; a
+            dot or the edge records where the end sits (see{" "}
+            <a href="/marks/network/ports#placing">Placing ends on an edge</a>).
           </>
         ),
       },
@@ -59,9 +61,10 @@ export const api: ApiEntry[] = [
       <>
         Drag a link&rsquo;s end to reconnect it. Put it in a{" "}
         <code className="inline">link</code> mark&rsquo;s <code className="inline">edits</code>.
-        Hover a connector to see a handle at each end. Drop the end on a dot to re-point
-        it and pin that edge, on a node&rsquo;s body to re-point it, or on empty space to
-        remove the link. It follows the links table&rsquo;s{" "}
+        Hover a connector to see a handle at each end. Drop the end on a dot or a
+        node&rsquo;s edge to re-point it and record where it sits, on a node&rsquo;s body to
+        re-point it and let it dock itself, or on empty space to remove the link. Dropped
+        on its own node, the end moves to the new place. It follows the links table&rsquo;s{" "}
         <code className="inline">multi</code> and <code className="inline">selfLoops</code>{" "}
         like <code className="inline">connect</code>.
       </>
@@ -78,7 +81,7 @@ export const api: ApiEntry[] = [
         name: "threshold",
         type: "number",
         default: "28",
-        desc: <>How near the release must land to a node, in px.</>,
+        desc: <>How near a node&rsquo;s centre the release must land, in px, when the nodes draw no shape.</>,
       },
     ],
   },
@@ -88,7 +91,7 @@ export const api: ApiEntry[] = [
     summary: (
       <>
         Swap a link’s two ends. Put it on the <code className="inline">link</code> mark;
-        it fires on a click anywhere along the line. Where the link records its sides in columns, they swap with the ends, so each node keeps its port.
+        it fires on a click anywhere along the line. Where the link records its sides and places in columns, they swap with the ends, so each node keeps its port.
       </>
     ),
     signatures: ["reverse({ when, stage }) → Edit"],

@@ -20,6 +20,7 @@ ElicitJS draws a card from rows, and the person's gestures write back to those r
 | --- | --- |
 | Ask the person something in this chat | [asking.md](references/asking.md), then `ask_with_visual` |
 | Write or change a spec | [spec.md](references/spec.md) |
+| Draw a diagram: nodes, links, nested nodes | [diagrams.md](references/diagrams.md) |
 | Build ElicitJS into a page or an app | [build.md](references/build.md) |
 | Invent a technique or glyph | [principles.md](references/principles.md), then [design.md](references/design.md) |
 | Fix an `[elicit]` warning | [warnings.md](references/warnings.md) |
@@ -52,7 +53,7 @@ Most requests have a mark or an example already. Start from the closest one, kee
 - Cards sorted into buckets: a hierarchy, `example:marks/hierarchy/containers/buckets`.
 - Bars or points dragged to an estimate: `barY` with a `move` edit, and `maintainSum` when they must add up.
 - A line they draw, such as a forecast: `line.draw`, `example:marks/line/draw-then-reshape`.
-- A diagram, mind map or concept map they add to and prune: a network schema, `example:marks/network/from-empty` (see [spec.md](references/spec.md#a-diagram)).
+- A diagram, mind map or concept map they add to and prune: a network schema, `example:marks/network/from-empty` (see [diagrams.md](references/diagrams.md)).
 - A map with pins or a region: `geoTile` under `geoPoint`, `geoLine` or `geoPolygon`, `example:marks/geo/pins-on-openstreetmap`.
 
 A ready-made widget (`slider`, `allocation`, `ranking`, `likert`, …) is one `{ "widget": { "type": … } }` spec; the MCP server's instructions list them with their options.

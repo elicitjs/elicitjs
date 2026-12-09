@@ -97,7 +97,8 @@ export function rect(options = {}) {
         xKey,
         yKey,
         /**
-         * The box this rect draws for one row, from the same extents build() reads.
+         * The box this rect draws for one row, from the same extents and corner
+         * radius build() reads.
          * @param {any} d @param {number} i @param {any[]} rows
          * @param {import('../types').ScaleMap} scales @param {number} width @param {number} height
          * @returns {import('../types').NodeBox | null}
@@ -113,6 +114,8 @@ export function rect(options = {}) {
                 hw: (xExt.hi - xExt.lo) / 2,
                 hh: (yExt.hi - yExt.lo) / 2,
                 angle: encodeAngle(scales, channels, 'angle', d, 0, i, rows) || 0,
+                // Its rounded corners, so a link near one meets the curve.
+                cornerRadius: Number(cornerRadiusOf(scales, channels, d, i, rows, markDefaults(scales, 'rect', {}).cornerRadius) ?? 0) || 0,
             };
         },
         /**

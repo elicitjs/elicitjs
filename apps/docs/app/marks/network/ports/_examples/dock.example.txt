@@ -1,0 +1,66 @@
+const chart = Elicit({
+  width: 520, height: 320,
+  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      stations: {
+        role: "nodes",
+        fields: {
+          id: { type: "categorical", key: true, open: true },
+          kind: { type: "categorical", domain: ["circle", "triangle", "star", "diamond", "square"] },
+          x: { type: "quantitative", domain: [0, 100] },
+          y: { type: "quantitative", domain: [0, 100] },
+        },
+      },
+      feeds: {
+        role: "links",
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+          // How each link's unpinned ends meet their nodes.
+          dock: { type: "categorical", domain: ["slide", "side"] },
+        },
+      },
+    },
+  },
+  data: {
+    stations: [
+      { id: "hub", kind: "circle", x: 12, y: 50 },
+      { id: "north", kind: "triangle", x: 46, y: 70 },
+      { id: "south", kind: "star", x: 46, y: 22 },
+      { id: "sink", kind: "square", x: 88, y: 66 },
+      { id: "east", kind: "diamond", x: 88, y: 26 },
+    ],
+    feeds: [
+      { source: "hub", target: "north", dock: "slide" },
+      { source: "hub", target: "south", dock: "slide" },
+      { source: "north", target: "east", dock: "side" },
+      { source: "north", target: "sink", dock: "side" },
+      { source: "south", target: "sink", dock: "side" },
+      { source: "south", target: "east", dock: "side" },
+    ],
+  },
+  marks: [
+    link({
+      motion: true,
+      stroke: "#7A8B99",
+      strokeWidth: 1.5,
+      // Ends sharing a side sit 8px apart.
+      gap: 8,
+      channels: { dock: { field: "dock" } },
+    }),
+    shape({
+      size: 22,
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        y: { field: "y" },
+        symbol: { field: "kind", scale: { range: ["circle", "triangle", "star", "diamond", "square"] } },
+        fill: { field: "kind", scale: { range: ["#50AEB7", "#7DB86B", "#F2C14E", "#EE7B5E", "#9C8ADE"] } },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

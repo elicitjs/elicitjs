@@ -166,7 +166,7 @@ Undo, redo and `setData` close an open transaction.
 
 UI placed over a chart needs to know where things are. These methods report the drawn chart. Every value is a copy, and pixels are plot pixels: the space inside the margins that an edit's pointer uses.
 
-- `chart.scene(query?)` lists the drawn pieces: each one's `mark`, `table`, row `index`, `box`, `center`, `datum` and state (`hovered`, `selected`, `grabbed`, `visible`). A row usually draws several pieces. `query` narrows them by `mark`, `table`, `index`, `channel` or `side`.
+- `chart.scene(query?)` lists the drawn pieces: each one's `mark`, `table`, row `index`, `box`, `center`, `datum` and state (`hovered`, `selected`, `grabbed`, `visible`). A row usually draws several pieces. `query` narrows them by `mark`, `table`, `index`, `channel` or `side`. Each piece of a link also carries its `route`, the drawn line from end to end as `[x, y]` points, and `labelPoint`, its label's centre; both are `null` on other pieces.
 - `chart.hit(point, { reach })` returns the piece at a point, or with `reach` the nearest within that many pixels.
 - `chart.scale(channel, { mark })` returns `encode`, `invert`, `domain`, `range` and the field behind the channel.
 - `chart.edits(query?)` lists the declared edits with their `name`, `type` and whether each can run now.

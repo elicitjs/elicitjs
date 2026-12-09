@@ -12,6 +12,9 @@ const MIN_SIZE = 12;
 const TAKEN = 8;
 // How far a rotate or move grip sits out from its side, past the grip's own radius, in pixels.
 const OUT = 14;
+// How far a corner grip keeps from another handle (a port), in pixels: past a
+// port's icon reach in ui.network (14) by the grip's own radius.
+const CLEAR = 20;
 // A Shift-drag turns in steps of this many degrees.
 const SNAP = 15;
 
@@ -177,6 +180,112 @@ export function handles(options = {}) {
             };
             const axes = resize ? /** @type {NonNullable<ReturnType<typeof axisOf>>[]} */ ([axisOf('x'), axisOf('y')].filter(Boolean)) : [];
 
+            // The other handles of the active row (a node's ports): the mark's own and
+            // its parts', on the row's table.
+            const othersOf = (/** @type {number} */ index) => {
+                const body = bodyOf(index);
+                return chart.scene({ index }).filter((v) => v.channel != null && v.center && v.table === (body && body.table)
+                    && (v.mark === mark || String(v.mark).startsWith(`${mark}/`)))
+                    .map((v) => /** @type {import('../../types').Point} */ (v.center));
+            };
+            // Grips take the corners where another handle holds the middle of a side.
+            const cornered = (/** @type {import('../../types').SceneView} */ body, /** @type {import('../../types').Point[]} */ others) => ['top', 'right', 'bottom', 'left'].some((side) => {
+                const mid = anchorPoint(body, side);
+                return !!mid && others.some((o) => Math.hypot(o.x - mid.x, o.y - mid.y) < TAKEN);
+            });
+            // A corner, moved out along the diagonal until it is clear of every other handle.
+            /** @param {import('../../types').SceneView} body @param {string} corner @param {import('../../types').Point[]} others */
+            const clearCorner = (body, corner, others) => {
+                const c = anchorPoint(body, corner);
+                const m = body.center;
+                if (!c || !m) return c;
+                const len = Math.hypot(c.x - m.x, c.y - m.y) || 1;
+                const u = { x: (c.x - m.x) / len, y: (c.y - m.y) / len };
+                let out = 0;
+                while (out < CLEAR && others.some((o) => Math.hypot(c.x + u.x * out - o.x, c.y + u.y * out - o.y) < CLEAR)) out += 1;
+                return { x: c.x + u.x * out, y: c.y + u.y * out };
+            };
+
+            // A grip moves the sides it names: `{ axis, dir }` each, one on a side,
+            // one or two on a corner. The opposite sides stay where they are.
+            /** @param {HTMLButtonElement} grip @param {{ a: NonNullable<ReturnType<typeof axisOf>>, dir: number }[]} moves @param {() => import('../../types').Point | null} anchor */
+            const resizeGrip = (grip, moves, anchor) => {
+                // The box's own axis on screen, turned with it.
+                const unit = (/** @type {'x' | 'y'} */ axis, /** @type {number} */ angle) => turnOffset(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, angle);
+                const named = new Set(moves.map((m) => m.a.axis));
+                /** @typedef {{ at: number, centred: boolean }} Placed */
+                addGrip(grip, anchor, {
+                    begin(index, body) {
+                        const box = /** @type {import('../../types').Box} */ (body.box);
+                        const center = /** @type {import('../../types').Point} */ (body.center);
+                        // Where each position channel puts the box: its centre, or its leading edge.
+                        /** @param {'x' | 'y'} k @returns {Placed | null} */
+                        const placedOn = (k) => {
+                            const pos = positions[k];
+                            const at = pos && pos.scale.encode ? Number(pos.scale.encode(pos.read(index))) : NaN;
+                            if (!Number.isFinite(at)) return null;
+                            const lead = k === 'x' ? box.x : box.y;
+                            const centre = k === 'x' ? center.x : center.y;
+                            return { at, centred: !(Math.abs(at - lead) < 1) || Math.abs(at - centre) < 1 };
+                        };
+                        // An upright box moves only along the grip's own axes.
+                        const angle = body.angle || 0;
+                        return {
+                            index,
+                            size0: { x: box.width, y: box.height },
+                            angle,
+                            placed: {
+                                x: angle || named.has('x') ? placedOn('x') : null,
+                                y: angle || named.has('y') ? placedOn('y') : null,
+                            },
+                        };
+                    },
+                    apply(s, m) {
+                        // Each side's growth, from the pointer's travel along the box's own axis.
+                        const local = { x: 0, y: 0 };
+                        const lead = { x: 0, y: 0 };
+                        for (const { a, dir } of moves) {
+                            const u = unit(a.axis, s.angle);
+                            const delta = m.dx * u.x + m.dy * u.y;
+                            const [lo, hi] = (a.size.scale.range || [MIN_SIZE, Infinity]).map(Number).sort((p, q) => p - q);
+                            const size0 = s.size0[a.axis];
+                            // Whole pixels: a pointer's position carries sub-pixel noise.
+                            const next = Math.max(Math.max(MIN_SIZE, lo), Math.min(hi, Math.round(size0 + dir * delta)));
+                            const grew = next - size0;
+                            a.size.write(s.index, /** @type {any} */ (a.size.scale.invert)(next));
+                            local[a.axis] = dir * grew / 2;
+                            // A box placed by its leading edge gives back half the growth on that axis.
+                            const p = s.placed[a.axis];
+                            if (p && !p.centred) lead[a.axis] = grew / 2;
+                        }
+                        // The centre moves half the growth, turned with the box.
+                        const shift = turnOffset(local.x, local.y, s.angle);
+                        for (const k of /** @type {('x' | 'y')[]} */ (['x', 'y'])) {
+                            const pos = positions[k], p = s.placed[k];
+                            if (!pos || !p || !pos.scale.invert) continue;
+                            const by = shift[k] - lead[k];
+                            if (Math.abs(by) > 1e-9) pos.write(s.index, pos.scale.invert(p.at + by));
+                        }
+                    },
+                    // Arrow keys step the sides, Shift for a larger step.
+                    key(s, e) {
+                        const step = /** @type {Record<string, [number, number]>} */ ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] })[e.key];
+                        if (!step) return null;
+                        const d = e.shiftKey ? 16 : 4;
+                        let dx = 0, dy = 0;
+                        for (const { a } of moves) {
+                            const along = a.axis === 'x' ? step[0] : step[1];
+                            if (!along) continue;
+                            const u = unit(a.axis, s.angle);
+                            dx += u.x * along * d;
+                            dy += u.y * along * d;
+                        }
+                        return dx || dy ? { point: { x: 0, y: 0 }, dx, dy, shift: false } : null;
+                    },
+                });
+            };
+
+            // A grip on the middle of each side the mark sizes, while no other handle is there.
             for (const a of axes) {
                 for (const dir of [-1, 1]) {
                     const grip = doc.createElement('button');
@@ -184,79 +293,34 @@ export function handles(options = {}) {
                     grip.dataset.axis = a.axis;
                     const edge = a.axis === 'x' ? (dir < 0 ? 'left' : 'right') : (dir < 0 ? 'top' : 'bottom');
                     grip.setAttribute('aria-label', `Resize from the ${edge}`);
-                    // Centred on the middle of that side of the row's box. Where the
-                    // row already has a handle there (a port), the grip goes to the
-                    // corner after it instead.
-                    const corner = a.axis === 'x' ? `bottom-${edge}` : `${edge}-right`;
-                    const anchor = () => {
+                    resizeGrip(grip, [{ a, dir }], () => {
                         const body = active != null ? bodyOf(active) : null;
-                        if (!body || active == null) return null;
-                        const mid = anchorPoint(body, edge);
-                        const taken = !!mid && chart.scene({ mark, index: active }).some((v) => v.channel != null && v.center
-                            && Math.hypot(v.center.x - mid.x, v.center.y - mid.y) < TAKEN);
-                        if (taken) grip.dataset.corner = ''; else delete grip.dataset.corner;
-                        return taken ? anchorPoint(body, corner) : mid;
-                    };
-                    // The box's own axis on screen, turned with it.
-                    const unit = (/** @type {number} */ angle) => turnOffset(a.axis === 'x' ? 1 : 0, a.axis === 'y' ? 1 : 0, angle);
-                    /** @typedef {{ at: number, centred: boolean }} Placed */
-                    addGrip(grip, anchor, {
-                        begin(index, body) {
-                            const box = /** @type {import('../../types').Box} */ (body.box);
-                            const center = /** @type {import('../../types').Point} */ (body.center);
-                            // Where each position channel puts the box: its centre, or its leading edge.
-                            /** @param {'x' | 'y'} k @returns {Placed | null} */
-                            const placedOn = (k) => {
-                                const pos = positions[k];
-                                const at = pos && pos.scale.encode ? Number(pos.scale.encode(pos.read(index))) : NaN;
-                                if (!Number.isFinite(at)) return null;
-                                const lead = k === 'x' ? box.x : box.y;
-                                const centre = k === 'x' ? center.x : center.y;
-                                return { at, centred: !(Math.abs(at - lead) < 1) || Math.abs(at - centre) < 1 };
-                            };
-                            // An upright box moves only along the grip's own axis.
-                            const angle = body.angle || 0;
-                            return {
-                                index,
-                                size0: a.axis === 'x' ? box.width : box.height,
-                                angle,
-                                placed: {
-                                    x: angle || a.axis === 'x' ? placedOn('x') : null,
-                                    y: angle || a.axis === 'y' ? placedOn('y') : null,
-                                },
-                            };
-                        },
-                        apply(s, m) {
-                            // The pointer's travel along the box's own axis.
-                            const u = unit(s.angle);
-                            const delta = m.dx * u.x + m.dy * u.y;
-                            const [lo, hi] = (a.size.scale.range || [MIN_SIZE, Infinity]).map(Number).sort((p, q) => p - q);
-                            // Whole pixels: a pointer's position carries sub-pixel noise.
-                            const next = Math.max(Math.max(MIN_SIZE, lo), Math.min(hi, Math.round(s.size0 + dir * delta)));
-                            const grew = next - s.size0;
-                            a.size.write(s.index, /** @type {any} */ (a.size.scale.invert)(next));
-                            // Keep the opposite side still. The centre moves half the growth
-                            // along the box's own axis (turned with it); a box placed by its
-                            // leading edge also gives back half the growth on that axis.
-                            const shift = turnOffset(a.axis === 'x' ? dir * grew / 2 : 0, a.axis === 'y' ? dir * grew / 2 : 0, s.angle);
-                            for (const k of /** @type {('x' | 'y')[]} */ (['x', 'y'])) {
-                                const pos = positions[k], p = s.placed[k];
-                                if (!pos || !p || !pos.scale.invert) continue;
-                                const by = shift[k] - (k === a.axis && !p.centred ? grew / 2 : 0);
-                                if (Math.abs(by) > 1e-9) pos.write(s.index, pos.scale.invert(p.at + by));
-                            }
-                        },
-                        // Arrow keys step the side, Shift for a larger step.
-                        key(s, e) {
-                            const along = a.axis === 'x' ? { ArrowLeft: -1, ArrowRight: 1 } : { ArrowUp: -1, ArrowDown: 1 };
-                            const step = /** @type {any} */ (along)[e.key];
-                            if (!step) return null;
-                            const u = unit(s.angle);
-                            const d = step * (e.shiftKey ? 16 : 4);
-                            return { point: { x: 0, y: 0 }, dx: u.x * d, dy: u.y * d, shift: false };
-                        },
+                        if (!body || active == null || cornered(body, othersOf(active))) return null;
+                        return anchorPoint(body, edge);
                     });
                 }
+            }
+            // Where a port holds a side's middle, the grips take the corners instead: all
+            // four, each moving both its sides, when the mark sizes both ways; else the two
+            // on one side of the sizing axis. Each sits clear of every port.
+            const ax = axes.find((a) => a.axis === 'x'), ay = axes.find((a) => a.axis === 'y');
+            /** @type {[string, number, number][]} corner, x way, y way */
+            const corners = ax && ay ? [['top-left', -1, -1], ['top-right', 1, -1], ['bottom-left', -1, 1], ['bottom-right', 1, 1]]
+                : ax ? [['bottom-left', -1, 0], ['bottom-right', 1, 0]]
+                    : ay ? [['top-right', 0, -1], ['bottom-right', 0, 1]] : [];
+            for (const [corner, sx, sy] of corners) {
+                const grip = doc.createElement('button');
+                grip.className = 'elicit-ui-handle';
+                grip.dataset.axis = ax && ay ? 'xy' : ax ? 'x' : 'y';
+                grip.dataset.corner = corner;
+                grip.setAttribute('aria-label', `Resize from the ${corner} corner`);
+                const moves = [...(ax && sx ? [{ a: ax, dir: sx }] : []), ...(ay && sy ? [{ a: ay, dir: sy }] : [])];
+                resizeGrip(grip, moves, () => {
+                    const body = active != null ? bodyOf(active) : null;
+                    if (!body || active == null) return null;
+                    const others = othersOf(active);
+                    return cornered(body, others) ? clearCorner(body, corner, others) : null;
+                });
             }
 
             // ── Rotate ──────────────────────────────────────────────────────────

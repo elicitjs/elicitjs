@@ -78,7 +78,7 @@ const chart = Elicit({
         text({
           id: "topic/label",
           fontSize: 11,
-          fill: "#20555A",
+          fill: "#3F7F87",
           channels: {
             text: { field: "label" },
             dy: { fn: (d) => (d.kind === "theme" && !d.folded ? -d.h / 2 - 8 : 0) },

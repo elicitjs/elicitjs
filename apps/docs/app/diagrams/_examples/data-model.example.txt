@@ -1,0 +1,237 @@
+const entity = (d) => d.kind === "table";
+const field = (d) => d.kind === "field";
+const keyColor = (d) => (d.key === "PK" ? "#B45309" : d.key === "FK" ? "#2563EB" : "#94A3B8");
+const drag = move({ channels: ["x", "y"], mode: "relative" });
+
+const chart = Elicit({
+  width: 600, height: 560,
+  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        kind: { type: "categorical", domain: ["table", "field"] },
+        name: { type: "categorical", open: true },
+        type: { type: "categorical", open: true },
+        key: { type: "categorical", domain: ["PK", "FK", ""] },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        // A table with no fields is 28px tall: its name.
+        w: { type: "quantitative", domain: [0, 600], default: 150 },
+        h: { type: "quantitative", domain: [0, 600], default: 28 },
+      },
+      // Each field row sits inside its table.
+      nesting: {
+        nesting: true,
+        fields: { child: { type: "child" }, parent: { type: "parent" } },
+      },
+      // A relationship joins two field rows. Each end says how many rows
+      // it stands for, as a marker name.
+      links: {
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+          label: { type: "categorical", open: true },
+          sourceEnd: { type: "categorical", domain: ["one", "onlyOne", "zeroOrOne"] },
+          targetEnd: { type: "categorical", domain: ["many", "oneOrMany", "zeroOrMany"] },
+        },
+      },
+    },
+  },
+  // No table has a position: the layered layout places them. Each field row
+  // finds its place in its table.
+  data: {
+    nodes: [
+      { id: "users", kind: "table", name: "users", w: 150, h: 40 },
+      { id: "users.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
+      { id: "users.email", kind: "field", name: "email", type: "text", key: "", w: 150, h: 22 },
+      { id: "users.name", kind: "field", name: "name", type: "text", key: "", w: 150, h: 22 },
+      { id: "orders", kind: "table", name: "orders", w: 150, h: 40 },
+      { id: "orders.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
+      { id: "orders.user_id", kind: "field", name: "user_id", type: "int", key: "FK", w: 150, h: 22 },
+      { id: "orders.product_id", kind: "field", name: "product_id", type: "int", key: "FK", w: 164, h: 22 },
+      { id: "orders.placed", kind: "field", name: "placed", type: "timestamp", key: "", w: 164, h: 22 },
+      { id: "orders.total", kind: "field", name: "total", type: "numeric", key: "", w: 150, h: 22 },
+      { id: "products", kind: "table", name: "products", w: 150, h: 40 },
+      { id: "products.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
+      { id: "products.seller_id", kind: "field", name: "seller_id", type: "int", key: "FK", w: 150, h: 22 },
+      { id: "products.sku", kind: "field", name: "sku", type: "text", key: "", w: 150, h: 22 },
+      { id: "products.price", kind: "field", name: "price", type: "numeric", key: "", w: 150, h: 22 },
+    ],
+    nesting: [
+      "users.id", "users.email", "users.name",
+      "orders.id", "orders.user_id", "orders.product_id", "orders.placed", "orders.total",
+      "products.id", "products.seller_id", "products.sku", "products.price",
+    ].map((child) => ({ child, parent: child.split(".")[0] })),
+    links: [
+      { source: "users.id", target: "orders.user_id", label: "places", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+      { source: "products.id", target: "orders.product_id", label: "appears in", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+      { source: "users.id", target: "products.seller_id", label: "sells", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+    ],
+  },
+  // Only a table holds rows, and only a field goes in one.
+  constraints: [constraints.contain({ parent: entity, child: field })],
+  layout: [
+    // A table fits its rows, with room at the top for its name.
+    layout.hierarchy.contain({ where: entity, padding: { top: 28, right: 0, bottom: 0, left: 0 }, fit: true }),
+    // Its rows stack with no gap, each as wide as the table.
+    layout.column({ gap: 0, stretch: true }),
+    // The tables are placed by the links between their fields.
+    layout.network.layered({ table: "links", where: entity, direction: "down", gap: 32, rankGap: 40 }),
+    // A table that grows pushes the one below it away.
+    layout.dodge({ gap: 24, where: entity, in: "roots" }),
+  ],
+  marks: [
+    // The table: a box you drag by its name. Its rows come with it.
+    rect({
+      id: "table",
+      where: entity,
+      cornerRadius: 6,
+      fill: "#FFFFFF",
+      stroke: "#46596B",
+      edits: [
+        drag,
+        // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+        // Both creates sit on this mark, as each adds a row to the one nodes table.
+        create({ name: "addTable", gesture: "commit", defaults: { kind: "table", name: "table" } }),
+        create({ name: "addField", gesture: "commit", defaults: { kind: "field", name: "field", type: "text", key: "", h: 22 } }),
+        remove({ name: "removeTable", gesture: "commit" }),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    // Its name: drag the table by it, or double-click it to rename the table.
+    text({
+      where: entity,
+      fontSize: 12,
+      fontWeight: 600,
+      fill: "#20414F",
+      dy: (d) => -d.h / 2 + 15,
+      edits: [drag, editText()],
+      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "name" } },
+    }),
+    // A field row: a key badge, its name and its type. Links meet it on its
+    // left or right side, which is its table's wall. Drag from a side to
+    // another field to add a relationship.
+    composite({
+      id: "field",
+      where: field,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        ports: {
+          value: ["left", "right"],
+          edit: edit.network.connect({
+            table: "links",
+            defaults: { label: "", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+          }),
+        },
+      },
+      parts: [
+        rect({
+          id: "field/row",
+          fill: "#F7F9FB",
+          stroke: "#E2E8F0",
+          // Drag a field to reorder it, or into another table.
+          edits: [
+            drag,
+            edit.hierarchy.nest({ name: "nest" }),
+            remove({ name: "removeField", gesture: "commit" }),
+          ],
+          channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
+        }),
+        text({
+          fontSize: 9, fontWeight: 700, fill: keyColor, textAnchor: "middle",
+          dx: (d) => -d.w / 2 + 15,
+          channels: { text: { field: "key" } },
+        }),
+        text({
+          fontSize: 11, fill: "#1E293B", textAnchor: "start",
+          dx: (d) => -d.w / 2 + 30,
+          edits: [editText()],
+          channels: { text: { field: "name" } },
+        }),
+        text({
+          fontSize: 10, fill: "#64748B", textAnchor: "end",
+          dx: (d) => d.w / 2 - 8,
+          edits: [editText()],
+          channels: { text: { field: "type" } },
+        }),
+      ],
+    }),
+    // A relationship: right angles between the two fields. Each end draws the
+    // crow's foot its column names.
+    link({
+      id: "relationship",
+      table: "links",
+      curve: "orthogonal",
+      arrow: "both",
+      stroke: "#7C3AED",
+      strokeWidth: 1.5,
+      fontSize: 10,
+      labelBackground: "#EDE9FE",
+      labelRadius: 8,
+      labelPadding: 4,
+      fill: "#5B21B6",
+      channels: {
+        text: { field: "label" },
+        sourceArrow: { field: "sourceEnd" },
+        targetArrow: { field: "targetEnd" },
+      },
+      edits: [
+        edit.network.rewire(),
+        editText(),
+        remove({ name: "unlink", gesture: "commit" }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());
+
+// A new field: a row added under the table, then dropped into it, so it takes
+// the last slot. One undo step.
+const addField = (table) => {
+  const foot = table.box.y + table.box.height;
+  const end = chart.transaction();
+  chart.control("addField").emit({ type: "commit", x: table.center.x, y: foot + 11 });
+  const row = chart.getData().nodes.length - 1;
+  const nest = chart.control("nest", row);
+  nest.begin({ x: table.center.x, y: foot - 4 });
+  nest.end();
+  end();
+};
+
+// A table goes with its fields: they are removed first, last row first.
+const removeTable = (table) => {
+  const { nodes, nesting } = chart.getData();
+  const inside = new Set(nesting.filter((r) => r.parent === nodes[table.index].id).map((r) => r.child));
+  const end = chart.transaction();
+  for (let i = nodes.length - 1; i >= 0; i--) if (inside.has(nodes[i].id)) chart.control("removeField", i).fire();
+  chart.control("removeTable", table.index).fire();
+  end();
+};
+
+ui.attach(chart, [
+  // Beside a table: + at its foot adds a field; the bin removes the table.
+  ui.actions({ on: { mark: "table" }, placement: "bottom", items: [{ icon: "plus", label: "Add a field", onClick: addField }] }),
+  ui.actions({ on: { mark: "table" }, items: [{ icon: "trash", label: "Remove table", tone: "danger", onClick: removeTable }] }),
+  // Beside a relationship: remove it.
+  ui.actions({ on: { mark: "relationship" }, items: [{ edit: "unlink", icon: "trash", label: "Remove relationship" }] }),
+  ui.contextMenu({
+    items: [
+      { edit: "addTable", label: "Add a table" },
+      // A marker channel has no scale, so the entry lists its values.
+      { channel: "sourceArrow", mark: "relationship", label: "One end", values: ["one", "onlyOne", "zeroOrOne"] },
+      { channel: "targetArrow", mark: "relationship", label: "Many end", values: ["many", "oneOrMany", "zeroOrMany"] },
+      { edit: "removeField", label: "Remove field" },
+      { edit: "unlink", label: "Remove relationship" },
+    ],
+  }),
+], { motion: true });

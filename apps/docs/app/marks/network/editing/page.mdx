@@ -23,9 +23,9 @@ Three edits are specific to networks. The rest is ordinary editing.
 
 `edit.network.connect()` creates a link. Put it on a [`ports`](/marks/network/ports#ports) channel, or in the node mark's `edits` to drag from a node's body. On the body, separate it from `move` with `when`: `connect({ when: when.shift })` beside `move({ when: when.noShift })`. With `selfLoops: true`, release on the starting node to draw a loop. When the nodes draw no shape, a drop within `threshold` px of a node's centre connects.
 
-`edit.network.rewire()` moves a link's ends; see [Recording sides](/marks/network/ports#recording).
+`edit.network.rewire()` moves a link's ends. Drag an end along its own node's edge to move it there, or onto the body to let it dock itself; see [Placing ends on an edge](/marks/network/ports#placing).
 
-`edit.network.reverse()` on the `link` mark swaps the two ends on a click. Columns the link records its sides in swap with the ends, so each node keeps the port the link meets it at. Every other column stays. Give it a `when` if the mark carries another click edit. On `directed: false` it leaves the row unchanged and logs a warning.
+`edit.network.reverse()` on the `link` mark swaps the two ends on a click. Columns the link records its sides and places in swap with the ends, so each node keeps the port the link meets it at. Every other column stays. Give it a `when` if the mark carries another click edit. On `directed: false` it leaves the row unchanged and logs a warning.
 
 `create()` mints a node where you click. The node table's `key` gives it an identity, so you can link it straight away.
 

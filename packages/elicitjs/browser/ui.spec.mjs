@@ -259,6 +259,26 @@ test('The UI layer: menu, icons, grips, a custom part', async ({ page }) => {
     await page.waitForSelector('#board .elicit-ui', { state: 'attached' });
     const flows = async () => (await data('board')).flows.map((f) => `${f.source}>${f.target}`);
 
+    // A hovered note's outline paints beneath its ports: each lit dot is the top element at its centre.
+    {
+        const body = await at('board', { mark: 'note/body', index: 1 });
+        await page.mouse.move(body.x - 30, body.y + 10);
+        await page.mouse.move(body.x, body.y + 8, { steps: 4 });
+        await settled();
+        await page.waitForTimeout(300);
+        const dots = await page.$$eval('#board .chart svg circle[data-channel="port"]', (cs) => cs
+            .filter((c) => +getComputedStyle(c).opacity > 0.5)
+            .map((c) => {
+                const r = c.getBoundingClientRect();
+                // The outline takes no pointer, so also ask that the dot comes after every overlay.
+                const overlays = [...c.ownerSVGElement.querySelectorAll('.effects-layer rect, .effects-layer path, .effects-layer circle')];
+                return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === c
+                    && overlays.length > 0
+                    && overlays.every((o) => o.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }));
+        check('network ui: a hovered note paints beneath its own port dots', dots.length === 4 && dots.every(Boolean), JSON.stringify(dots));
+    }
+
     const labels = async () => (await buttons('board')).map((b) => b.label);
     const btn = async (label) => (await buttons('board')).find((b) => b.label === label);
     const ADD = 'Add a linked node', LINK = 'Link to a node';
@@ -403,6 +423,10 @@ test('The UI layer: menu, icons, grips, a custom part', async ({ page }) => {
         return { label: g.getAttribute('aria-label'), corner: g.dataset.corner != null, x: r.x + r.width / 2, y: r.y + r.height / 2 };
     }));
     check('network ui: resize grips take the corners, clear of the ports', corner.length === 2 && corner.every((g) => g.corner), JSON.stringify(corner));
+    const dots = await page.$eval(chartOf('board'), (e) => e.__chart.scene({ index: 1 })
+        .filter((v) => v.mark.endsWith('/ports') && v.center).map((v) => e.__chart.toClient(v.center)));
+    const gap = Math.min(...corner.flatMap((g) => dots.map((d) => Math.hypot(g.x - d.x, g.y - d.y))));
+    check('network ui: no grip overlaps a port dot', dots.length > 0 && gap >= 16, `${dots.length} dots, nearest ${gap.toFixed(1)}px`);
     const w0 = (await data('board')).steps[1].w;
     const rg = corner.find((g) => /right/.test(g.label));
     await drag(rg, { x: rg.x + 30, y: rg.y });

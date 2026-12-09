@@ -59,6 +59,9 @@ export function dragOn(chart, el, handlers) {
     const doc = el.ownerDocument;
     /** @type {{ id: number, x: number, y: number, moved: boolean, point: import('../types').Point } | null} */
     let press = null;
+    // The browser's click after a drag's release: the drag was not a click, so no
+    // listener on `el` hears it. (A button that stays to fade out would.)
+    let dragged = false;
     const info = (/** @type {any} */ e) => ({
         point: innerOf(chart, e),
         dx: press ? e.clientX - press.x : 0,
@@ -72,6 +75,7 @@ export function dragOn(chart, el, handlers) {
     };
     const onDown = (/** @type {any} */ e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        dragged = false;
         press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, point: innerOf(chart, e) };
         try { el.setPointerCapture(e.pointerId); } catch { /* not fatal */ }
         doc.addEventListener('keydown', onKey, true);
@@ -94,7 +98,7 @@ export function dragOn(chart, el, handlers) {
         const moved = press.moved;
         const at = info(e);
         finish();
-        if (moved) { if (handlers.end) handlers.end(at); }
+        if (moved) { dragged = true; if (handlers.end) handlers.end(at); }
         else if (handlers.click) handlers.click(at);
     };
     const onCancel = () => {
@@ -106,11 +110,18 @@ export function dragOn(chart, el, handlers) {
     const onKey = (/** @type {any} */ e) => { if (e.key === 'Escape') { e.preventDefault(); onCancel(); } };
     // A keyboard or assistive click never presses: it is a click.
     const onClick = (/** @type {any} */ e) => { if (e.detail === 0 && handlers.click) handlers.click(info(e)); };
+    const onDraggedClick = (/** @type {any} */ e) => {
+        if (!dragged || e.detail === 0) return;
+        dragged = false;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+    };
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onCancel);
     el.addEventListener('click', onClick);
+    el.addEventListener('click', onDraggedClick, true);
     return () => {
         onCancel();
         el.removeEventListener('pointerdown', onDown);
@@ -118,6 +129,7 @@ export function dragOn(chart, el, handlers) {
         el.removeEventListener('pointerup', onUp);
         el.removeEventListener('pointercancel', onCancel);
         el.removeEventListener('click', onClick);
+        el.removeEventListener('click', onDraggedClick, true);
     };
 }
 

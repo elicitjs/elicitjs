@@ -108,7 +108,9 @@ export function createCompute(chart, deps) {
         if (hierarchyNodes && feature.table === hierarchyNodes && index != null && resolved.length
             && treeOf(schemaSpec, chart.tables).hasChildren(index)) {
             const fitAxes = fitAxesAt(hierarchyNodes, sourceRows[index], index, sourceRows);
-            const derived = fitChannelsOf(markChannels, fitAxes).filter((ch) => axisOf(ch) !== 'x' && axisOf(ch) !== 'y');
+            // The size is the host's: a fold button or a port draws on it and binds none.
+            const host = feature.foldHost || feature.portHost || feature;
+            const derived = fitChannelsOf(host.channels || {}, fitAxes).filter((ch) => axisOf(ch) !== 'x' && axisOf(ch) !== 'y');
             const free = resolved.filter((ch) => !derived.includes(ch.name));
             derivedOnly = !free.length;
             resolved = free;
@@ -399,9 +401,13 @@ export function createCompute(chart, deps) {
      * @param {import('../../types').Edit} edit
      * @param {any} event
      * @param {number | null} index
+     * @param {boolean} [live] drawn in place of the committed rows, not as a ghost:
+     *   the inline editor's draft. A layout table's rows are settled as the commit
+     *   would settle them, so what surrounds the row follows too; a network layout
+     *   waits for the commit, so the nodes don't jump on every keystroke.
      * @returns {boolean}
      */
-    const previewEdit = (feature, edit, event, index) => {
+    const previewEdit = (feature, edit, event, index, live = false) => {
         const proposed = computeEdit(feature, edit, event, index, true);
         // Only row proposals preview; domain edits commit directly.
         if (!proposed || proposed.kind !== 'rows') return false;
@@ -429,6 +435,21 @@ export function createCompute(chart, deps) {
                 }, hierarchyNodes),
                 pointer,
                 dropInto: index != null ? tree.parentOf(index) : null,
+                live: true,
+            };
+            return true;
+        }
+        if (live) {
+            const settles = layoutTableFor(table) === table;
+            const before = chart.tables[table];
+            ui.preview[feature.id] = {
+                table,
+                rows: settles
+                    ? settledNodes({ ...chart.tables, [table]: newData }, before, heldStill(), {
+                        since: before, yields: index != null ? new Set([index]) : null, draft: true,
+                    }, table)
+                    : newData,
+                pointer,
                 live: true,
             };
             return true;

@@ -41,6 +41,7 @@ paths:
 ## Paint order and hit overlays
 
 - `paintOrder` (`core/scene.js`) orders a glyph's nodes by row then part, and paints `raise`d nodes above everything.
+- A node stamped `atop` (a port dot, a link's end handle, a marker at a port) paints in the top layer: above the effects layer, so a hovered node's outline never covers what sits on its edge. `partitionScene` puts it in `top` / `topChrome`; the SVG renderer draws `top-layer` after `effects-layer`, the canvas renderer paints it last in the `above` band. Within the top layer, `raise` still goes last.
 - Hierarchy nodes are stamped `stack` (`Tree.paintRank`: a node, its contents, then its next sibling). Every mark over the node table sorts by it, so a node's box and label paint together and a label never shows through the node above it.
 - A hit/grab overlay is a fallback: keep it beneath (`hitSel.lower()`), never `raise()` it.
 
@@ -48,6 +49,7 @@ paths:
 
 - Motion is eased drawing (`core/motion.js`), decided in the engine before the scene is handed to a renderer. Renderers never transition; both draw the nodes they are handed.
 - Three clients, one clock. Rows before `build()` when the eased value is a real value of its column: the hierarchy's layout (`easeRows`, `liveTables` in `engine/render/live.js`), so links follow. Nodes after `build()` when it is not: a mark with `motion: true` (`easeNodes`, `engine/carry.js`), because a discrete scale has nothing between two slots. Never put an in-between value in a discrete column.
+- The node client also morphs links (`morphNodes`, `core/morph.js`): a `motion` link whose route changes form eases from the last drawn route to the new one, its markers, handles and label riding the line (`rides`, `routeForm`, `routeEnds` on the nodes). A held row draws at once. See the network rule.
 - The third client is the effects (`effects.motion`, `engine/fade.js`): a weight from 0 to 1 per row and state, mute and shown `onHover` node, stepped in the state pass. The restyle blends from the node's own paint by it (`blendStyle`) and an outline's opacity takes it, so a row leaving a state keeps a fading outline. Which rows are in which state is decided as before; only the drawing fades. Unset, `effects.motion` is decided each frame (`effectsFade` in `engine/render.js`): on when a state has `others` or `neighbours` or hover is linked, since a highlight that changes other rows jumps without it. Tests that read which rows are lit set `motion: false`.
 - A client opens a track (`motion.track(name)`) and steps keyed pixel values toward their goals. `update()` calls `motion.begin()` once and re-renders each frame until `motion.moving()` is false. Add a client, not a second clock.
 - Only the drawing is eased. Never ease a committed value, and never ease what the pointer carries: `fixed` holds a key at its goal, `carried` draws it where the pointer holds it and is where it eases from on release.

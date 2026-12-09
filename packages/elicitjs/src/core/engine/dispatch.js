@@ -34,7 +34,7 @@ import { drawsRows } from '../util.js';
  *   arbitrates: (feature: any, edit: import('../../types').Edit, event: any) => boolean,
  *   frameScalesFor: (feature: any, node: any, index?: number | null) => import('../../types').ScaleMap | null,
  *   runEdit: (feature: any, edit: import('../../types').Edit, event: any, index: number | null) => boolean,
- *   previewEdit: (feature: any, edit: import('../../types').Edit, event: any, index: number | null) => boolean,
+ *   previewEdit: (feature: any, edit: import('../../types').Edit, event: any, index: number | null, live?: boolean) => boolean,
  *   reachableKeys: (feature: any, edit: import('../../types').Edit, index: number | null, node: any, session?: any, editName?: string) => string[] | null,
  *   settledNodes: (from: Record<string, any[]>, before: any[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[],
  *   ownsLayout: () => boolean,
@@ -84,6 +84,31 @@ export function createDispatch(chart, deps) {
     /** @type {Record<string, import('../../types').Edit[]>} */
     let strokeDirect = {};
 
+    // Drop a feature's parked proposal. Returns whether there was one.
+    /** @param {any} feature */
+    const dropDraft = (feature) => {
+        if (!ui.preview || !ui.preview[feature.id]) return false;
+        delete ui.preview[feature.id];
+        if (Object.keys(ui.preview).length === 0) ui.preview = null;
+        return true;
+    };
+
+    // The inline editor's draft: what is typed so far, drawn in place of the row
+    // by the edit its `commit` will run, so a box follows its own size rule as
+    // you type. Nothing is written. `value: null` drops it (Esc).
+    /** @param {any} event @returns {boolean} whether the drawing changed */
+    const draft = (event) => {
+        const node = event.node;
+        const feature = node ? featureById.get(node.featureId) : null;
+        if (!feature) return false;
+        const had = dropDraft(feature);
+        if (event.value == null || node.index == null) return had;
+        const edit = activeEdits(feature).find(e => e.pick === 'direct' && e.inline
+            && e.gesture === 'commit' && grabsNode(e, node));
+        if (!edit) return had;
+        return previewEdit(feature, edit, { ...event, type: 'commit' }, node.index, true) || had;
+    };
+
     // Run every direct edit on the touched mark whose `gesture` matches.
     /**
      * @param {any} feature
@@ -101,8 +126,10 @@ export function createDispatch(chart, deps) {
             && (!event.only || event.only.some((/** @type {any} */ o) => sameEdit(o, e)))
             && (!event.node || grabsNode(e, event.node)));
         // The inline editor's commit carries typed text: only a typed edit takes it.
+        // It ends the draft, written or not.
         if (event.type === 'commit' && !event.editName && direct.some(e => e.inline)) {
             direct = direct.filter(e => e.inline);
+            if (dropDraft(feature)) changed = true;
         }
         // A stroke asks each edit's `when` once, at its press, and keeps the edits
         // that accepted it until the release; its later events carry `latched`, as
@@ -543,6 +570,9 @@ export function createDispatch(chart, deps) {
 
         // A keyboard nudge becomes ordinary drags to the pixel one step away.
         if (event.type === 'nudge') { nudge(event); return; }
+
+        // Typing: a live proposal, outside history.
+        if (event.type === 'draft') { if (draft(event)) update(); return; }
 
         // A node that only answers hover takes no press: route it as a plane gesture,
         // so a mark beneath it, or a plane edit, still gets it.

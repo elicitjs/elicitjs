@@ -881,6 +881,108 @@ test('Text: typing over a label', async ({ page }) => {
         JSON.stringify(await labels()));
 });
 
+test('Sticker: typing grows down, and a press outside only commits', async ({ page }) => {
+    // The editor used to widen a box to its text and let the press that closed it
+    // through, so clicking empty space to finish a note also made a new one.
+    await open('/marks/sticker', '#editing .chart svg rect.mark');
+    const svg = page.locator('#editing .chart svg');
+    await svg.scrollIntoViewIfNeeded();
+    await settled();
+    const rows = () => page.$eval('#editing .chart > div', (el) => el.__chart.getData());
+    const body = (i = 0) => page.$$eval('#editing .chart svg rect.mark', (rs, i) => {
+        const r = rs[i];
+        const b = r.getBoundingClientRect();
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: +r.getAttribute('width'), h: +r.getAttribute('height') };
+    }, i);
+    const editor = () => page.evaluate(() => {
+        const fo = document.querySelector('#editing foreignObject.text-editor');
+        const f = fo && fo.querySelector('textarea, input');
+        return f && { w: f.getBoundingClientRect().width, h: f.getBoundingClientRect().height, fo: +fo.getAttribute('width') };
+    });
+    const empty = async () => {
+        const b = await svg.boundingBox();
+        return { x: b.x + b.width - 12, y: b.y + b.height - 12 };
+    };
+    const before = await rows();
+    const box0 = await body(0);
+    await page.mouse.dblclick(box0.x, box0.y);
+    await settled();
+    const opened = await editor();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and a much longer sentence, with a supercalifragilisticexpialidocious word in it');
+    await settled();
+    const typing = await editor();
+    const box1 = await body(0);
+    check('typing: the box grows taller as you type', box1.h > box0.h + 20, `${box0.h} -> ${box1.h}`);
+    check('typing: the box stays inside its maxWidth (140)', box1.w <= 140.5, `width ${box1.w}`);
+    check('typing: the field grows down, not wider than the box',
+        !!typing && !!opened && typing.h > opened.h && typing.w <= box1.w, JSON.stringify({ opened, typing, box1 }));
+    // (The double-click's own clicks cycle the note's colour: compare the text.)
+    const notes = (rs) => JSON.stringify(rs.map((r) => r.note));
+    check('typing: nothing is written while typing', notes(await rows()) === notes(before));
+    const away = await empty();
+    await page.mouse.click(away.x, away.y);
+    await settled();
+    const after = await rows();
+    check('typing: a click outside closes the editor',
+        !(await page.$('#editing foreignObject.text-editor')));
+    check('typing: a click outside commits the text', after[0].note.endsWith('in it'), JSON.stringify(after[0].note));
+    check('typing: a click outside makes no new note', after.length === before.length, `${before.length} -> ${after.length}`);
+
+    // The double-click that would make a note on empty space only commits.
+    const box2 = await body(1);
+    await page.mouse.dblclick(box2.x, box2.y);
+    await settled();
+    await page.keyboard.type('!');
+    await page.mouse.dblclick(away.x, away.y);
+    await settled();
+    const twice = await rows();
+    check('typing: a double-click outside commits', twice[1].note.endsWith('!'), JSON.stringify(twice[1].note));
+    check('typing: a double-click outside makes no new note', twice.length === before.length, `${before.length} -> ${twice.length}`);
+
+    // Esc puts the drawing back.
+    await page.waitForTimeout(600);
+    const box3 = await body(2);
+    await page.mouse.dblclick(box3.x, box3.y);
+    await settled();
+    await page.keyboard.type(' with plenty of extra words to make the note grow taller');
+    await settled();
+    const grown = await body(2);
+    await page.keyboard.press('Escape');
+    await settled();
+    const back = await body(2);
+    check('typing: Esc restores the box', grown.h > box3.h && back.w === box3.w && back.h === box3.h,
+        `${box3.h} -> ${grown.h} -> ${back.h}`);
+    check('typing: Esc writes nothing', notes(await rows()) === notes(twice));
+
+    // overflow: "scroll" keeps the card's pinned size, and clips the text at rest.
+    const card = page.locator('#typing .chart svg rect.mark').first();
+    await card.scrollIntoViewIfNeeded();
+    await settled();
+    const c0 = await card.evaluate((r) => +r.getAttribute('height'));
+    await card.dblclick();
+    await settled();
+    await page.keyboard.press('ControlOrMeta+ArrowDown');
+    await page.keyboard.type(' And a good deal more text than the card can show at once.');
+    await settled();
+    const scrolls = await page.evaluate(() => {
+        const f = document.querySelector('#typing foreignObject.text-editor textarea');
+        return f && { scroll: f.scrollHeight, client: f.clientHeight };
+    });
+    const c1 = await card.evaluate((r) => +r.getAttribute('height'));
+    check('scroll: the card keeps its height while typing', c1 === c0, `${c0} -> ${c1}`);
+    check('scroll: the text scrolls inside the card', !!scrolls && scrolls.scroll > scrolls.client, JSON.stringify(scrolls));
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await settled();
+    const c2 = await card.evaluate((r) => +r.getAttribute('height'));
+    const last = await page.$$eval('#typing .chart svg text.mark', (ts) => {
+        const spans = ts[0].querySelectorAll('tspan');
+        return spans.length ? spans[spans.length - 1].textContent : ts[0].textContent;
+    });
+    check('scroll: the card keeps its height once committed', c2 === c0, `${c0} -> ${c2}`);
+    check('scroll: at rest the clipped text ends in an ellipsis', last.endsWith('…'), JSON.stringify(last));
+});
+
 test('Sticker: a box sized by its text, typed into', async ({ page }) => {
     // Every check here is invisible to typecheck and check:warnings — the page
     // renders either way. The drag one in particular: with `editText` on the
@@ -1427,4 +1529,26 @@ test('gallery-findings features', async ({ page }) => {
         ttTexts.includes('How will the vote split?') && ttTexts.some((t) => /percent/.test(t)), ttTexts.slice(0, 4).join(' | '));
     check('titles: the chart keeps its declared height',
         (await page.locator('#titles svg').first().getAttribute('height')) === '260');
+});
+
+test('Two marks over parts of the rows: where (/concepts #one-dataset)', async ({ page }) => {
+    await open('/concepts', '#one-dataset .chart svg circle');
+    const chart = page.locator('#one-dataset .chart > div').nth(1);
+    await chart.scrollIntoViewIfNeeded();
+    // Each mark's nodes by row, and a row's centre on the page.
+    const read = () => chart.evaluate((e) => {
+        const c = e.__chart;
+        const marks = {};
+        for (const v of c.scene()) if (v.index != null && v.center) (marks[v.mark] ||= []).push(v.index);
+        const centre = (i) => { const v = c.scene({ index: i }).find((s) => s.center); return c.toClient(v.center); };
+        return { marks: Object.values(marks).map((m) => [...new Set(m)].sort()), rows: c.getData().map((d) => d.n), c3: centre(3), c5: centre(5) };
+    });
+    const r0 = await read();
+    check('where: each mark draws only its rows', JSON.stringify(r0.marks.sort((a, b) => a.length - b.length)) === '[[4,5],[0,1,2,3]]', JSON.stringify(r0.marks));
+    await drag(r0.c5, { x: r0.c5.x, y: r0.c5.y - 40 });
+    const r1 = await read();
+    check('where: a row the edited mark takes moves', r1.rows[5] > r0.rows[5], `${r0.rows[5]} -> ${r1.rows[5]}`);
+    await drag(r1.c3, { x: r1.c3.x, y: r1.c3.y - 40 });
+    const r2 = await read();
+    check('where: a row only the inert mark takes stays', r2.rows[3] === r0.rows[3], `${r0.rows[3]} -> ${r2.rows[3]}`);
 });

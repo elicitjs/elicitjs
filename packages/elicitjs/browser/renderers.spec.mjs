@@ -262,3 +262,54 @@ test('Named themes and chrome tokens reach the pixels', async ({ page }) => {
     check('axis: labelAlign + negative tickPadding put labels inside the plot, above their bars',
         !!thmInside && thmInside.anchor === 'start' && thmInside.inside && thmInside.above, JSON.stringify(thmInside));
 });
+
+test('Renderer parity: a crow\'s foot and a label plate (/playground)', async ({ page }) => {
+    // One link drawn by each renderer from the playground's JSON: a zeroOrMany end
+    // (a hollow ring over the line) and a label on a plate. Canvas must draw what
+    // SVG draws: the plate and the ring's fill hide the line under them.
+    const spec = (renderer) => ({
+        renderer, width: 360, height: 160, axes: false, theme: { background: '#ffffff' },
+        margins: { top: 0, right: 0, bottom: 0, left: 0 },
+        schema: {
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+                links: { fields: { source: { type: 'source' }, target: { type: 'target' }, label: { type: 'categorical', open: true } } },
+            },
+        },
+        data: { nodes: [{ id: 'a', x: 60, y: 80 }, { id: 'b', x: 300, y: 80 }], links: [{ source: 'a', target: 'b', label: 'appears in' }] },
+        marks: [
+            { type: 'link', arrow: 'target', targetArrow: 'zeroOrMany', arrowSize: 12, stroke: '#7C3AED', strokeWidth: 2, labelBackground: '#FDE68A', channels: { text: { field: 'label' } } },
+            { type: 'rect', fill: '#E2E8F0', channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { value: 60 }, height: { value: 40 } } },
+        ],
+    });
+    const encode = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const shots = {};
+    for (const renderer of ['svg', 'canvas']) {
+        const el = renderer === 'svg' ? '.sp-chart svg:not(.lucide)' : '.sp-chart canvas';
+        await open(`/playground?r=${renderer}#spec=${encode(spec(renderer))}`, el);
+        await page.waitForTimeout(500);
+        shots[renderer] = (await page.locator(el).first().screenshot()).toString('base64');
+    }
+    const cmp = await page.evaluate(async ({ a, b }) => {
+        const load = (s) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.src = `data:image/png;base64,${s}`; });
+        const [ia, ib] = await Promise.all([load(a), load(b)]);
+        const read = (im) => { const c = document.createElement('canvas'); c.width = ia.width; c.height = ia.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0, ia.width, ia.height); return g.getImageData(0, 0, c.width, c.height).data; };
+        const pa = read(ia), pb = read(ib);
+        let inked = 0, differ = 0;
+        const count = (p, test) => { let n = 0; for (let i = 0; i < p.length; i += 4) if (test(p[i], p[i + 1], p[i + 2])) n++; return n; };
+        for (let i = 0; i < pa.length; i += 4) {
+            const white = (p) => p[i] > 245 && p[i + 1] > 245 && p[i + 2] > 245;
+            if (white(pa) && white(pb)) continue;
+            inked++;
+            if (Math.abs(pa[i] - pb[i]) + Math.abs(pa[i + 1] - pb[i + 1]) + Math.abs(pa[i + 2] - pb[i + 2]) > 90) differ++;
+        }
+        // The plate's yellow, over white (a plate is drawn a little translucent).
+        const plate = (r, g, b) => r > 240 && g > 215 && g < 242 && b > 120 && b < 175;
+        const line = (r, g, b) => Math.abs(r - 0x7C) < 24 && Math.abs(g - 0x3A) < 24 && Math.abs(b - 0xED) < 24;
+        return { inked, differ, plate: [count(pa, plate), count(pb, plate)], line: [count(pa, line), count(pb, line)] };
+    }, { a: shots.svg, b: shots.canvas });
+    check('parity: both renderers draw the plate', cmp.plate[0] > 200 && cmp.plate[1] > 0.9 * cmp.plate[0], JSON.stringify(cmp));
+    check('parity: both draw the line and the crow\'s foot in its colour', cmp.line[0] > 100 && Math.abs(cmp.line[1] - cmp.line[0]) < 0.25 * cmp.line[0], JSON.stringify(cmp));
+    check('parity: the drawings agree pixel for pixel, within antialiasing', cmp.differ < 0.06 * cmp.inked, JSON.stringify(cmp));
+});

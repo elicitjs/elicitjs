@@ -864,14 +864,14 @@ export function orderFieldOf(channels = {}) {
 }
 
 /**
- * The options every mark passes through verbatim: id, edits, table, tip, clip, motion, contains.
+ * The options every mark passes through verbatim: id, edits, table, tip, clip, motion, contains, where.
  * Spread first in a factory's returned object; a key stated after it wins.
  *
  * `table:` names the one table a mark draws. Without it the mark takes the table
  * filling its `tableRole` (`link` declares 'links'; other marks get the primary
  * table). Names go in `table:`; roles go in `tableRole` and `Edit.table`.
  * @param {any} opts the result of normalizeMarkOptions
- * @returns {{ id: any, edits: any, table: any, tip: any, clip: any, motion: any, contains: any }}
+ * @returns {{ id: any, edits: any, table: any, tip: any, clip: any, motion: any, contains: any, where: any }}
  */
 export function markCommon(opts) {
     return {
@@ -892,6 +892,9 @@ export function markCommon(opts) {
         // Sugar for hierarchy containers: `true`, `(d, i, rows) => boolean`, or
         // `{ where?, padding?, fit? }`. Desugars at chart assembly (engine/features.js).
         contains: opts.contains,
+        // `(d, i, rows) => boolean`: the rows this mark draws. The engine applies it
+        // to the mark's build and nodeBox (engine/features.js `applyWhere`).
+        where: opts.where,
     };
 }
 

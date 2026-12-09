@@ -5,9 +5,43 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Added**
+- `editText({ overflow: 'grow' | 'scroll' })`: what typing does when the text outgrows its box. `'grow'` (default) makes the box taller; `'scroll'` keeps a pinned size and scrolls inside it, and a sticker clips its text to the box at rest, ending in an ellipsis.
+- Typing is drawn live: each keystroke draws the row as the commit will leave it, so a sticker resizes and docked links and containers follow as you type. Nothing is written until the commit, and Esc puts the drawing back.
 - `legend({ tickValues })`: a continuous legend's exact tick values, read as on an axis (Dates or timestamps on a temporal scale).
+- `link({ dock: 'auto' | 'side' | 'slide' })`: how an end moves round its node. `'slide'` glides round the outline toward the other end, `'side'` stays on the side facing it, `'auto'` (default) docks orthogonal links on sides and the other curves by sliding. It reads raw, so it can be a column.
+- `link({ gap })`: ends that share a side are spread this many px apart, ordered by where their other ends lie and squeezed to fit the side (default 10, `0` stacks them).
+- `NodeBox.outline` and `NodeBox.cornerRadius`: a node mark's box can carry the outline it draws. `shape` hands over its shape, `rect` and `sticker` their rounded corners, and a `composite` the part that draws its body, so link ends land on what is drawn. A custom mark's `nodeBox` can give its own `outline`.
+- `where: (d, i, rows) => boolean` on every mark: the rows the mark draws, hits and measures. A node's `index` is still the row's index. A composite (and `node`, `face`) hands it to each part that states none. `line` and `area` warn and draw every row. Ports and a node's box are found per row, so two marks over one nodes table can each draw some of the nodes, and `ports` on two of them warns only where both take a row.
+- `layout.row({ stretch })` and `layout.column({ stretch })`: every item takes the size of the largest across the line (a column's width, a row's height), written through the `width`/`height` channel or the far end of an `x1`/`x2` (`y1`/`y2`) pair. A stretched line does not wrap. In a fitted container the container fits its widest item first.
+
+- Link ends placed by hand: with `sourceOffset` / `targetOffset` as columns, `connect` and `rewire` dropped on a node's edge (within 8px of its outline) write the side and the place along it, snapped to the middle or a quarter within 6px. A drop on a port writes its side; on the body, `null` for both, so the end docks itself. `rewire` dropped on the end's own node places it again. `authoring` gets no new name; `undock` (the inverse of `dock`) is internal.
+- `ui.handles`: where a port holds the middle of a side, the resize grips sit on the corners, 20px clear of every port, and a corner grip moves both sides that meet there.
+- `link({ sourceArrow, targetArrow })`: the marker each end draws, where `arrow` puts one. `'triangle'` (default), `'open'`, `'dot'`, `'circle'`, `'diamond'`, `'bar'`, and the crow's foot ends `'one'`, `'onlyOne'`, `'zeroOrOne'`, `'many'`, `'oneOrMany'`, `'zeroOrMany'`. Both read raw, so a categorical column of marker names can drive them. An unknown name warns `invalid-value` and draws the triangle; a name given for an end no row draws warns `ignored-option`.
+- `chart.scene()`: a link row's views carry `route` (the drawn polyline, a copy) and `labelPoint` (its label's centre, or `null`). Every other view has `null` for both.
 
 **Changed**
+- `connect` and `rewire`: `threshold` (a drop near a node's centre) applies only to nodes that draw no shape. A node with a shape takes a drop on it or within 8px of its outline.
+- `reverse` swaps the offset columns with the side columns.
+- `move` on a channel with `scale: null` writes the drawn value (x and y in pixels); it used to write nothing. On another channel it warns `edit-never-fires`.
+- A fold button's click no longer warns about `fit: 'axis'` channels of the node mark that hosts it.
+- `ui.network`: a port's icons go out in line from the node's centre through the port, so they clear round and slanted nodes. With `motion`, the click that ends a detach drag no longer removes the link.
+- In a chart that draws containers, `layout.network.*` places whole containers: a link from a row inside one counts as a link from the nearest row the layout places, and a link between two rows of one placed row is left out. With no `where` it places the top-level rows (it used to place every row, contents too). A fitted container is placed at its fitted size.
+- `layout.network.layered` widens the gap between two ranks to fit the largest link label it crosses, and keeps labels side by side apart. Drawings whose links have no label are unchanged.
+- Link ends land on the drawn outline of every node mark: a circle on its circle, a shape on its shape (it used to be the circle round the shape), a rounded rect on its corners. A side end on a shape travels in from the side until it meets the outline, and an arrow's tip touches it.
+- `curve: 'orthogonal'` links now choose the sides that face each other (a port the same way), so an end stays on one side as its node moves. They used to slide round the box. Set `dock: 'slide'` for the old behaviour.
+- `sourceSide` / `targetSide` default to `'auto'`, which docks as `dock` says. `null` reads as `'auto'`.
+- `curve: 'orthogonal'` links are routed together, one pass over the table: each one round the nodes in its way, legs of different links on one line `gap` px apart and ordered so they part without crossing. A link may cross only the walls of its own nodes' containers. Two facing ends a few px out of line slide along their sides to join straight. A route changes only when its own ends or the nodes near it move.
+- Where two boxes overlap on an axis, a link that must leave both by sides on that axis (ports, a pinned side) takes the same side at both ends and loops round them. It used to take the side toward the other centre at each end and cross between them.
+- `arrowSize` defaults to `8` (was `6`) and reads per row. Every marker is drawn on it.
+- `labelBackground` defaults to `true`: a link label has the theme's backdrop behind it. `labelBackground: false` draws the text alone, as before.
+- Link labels are placed, not pinned to the middle: on the longest straight stretch (a level one first), clear of nodes, markers, other labels and, where there is room, other links' lines. The inline editor opens on the placed label.
+- `sourceOffset` / `targetOffset` run from -0.5 to 0.5 of the side (they were clamped at ±0.4) and are unset by default, which spreads the ends sharing a side. An offset given pins the end there.
+- `authoring.LINK_SHAPES`: a shape's `build` gets `dock(side, along)` for a self-loop, in place of `sourceSide`, `targetSide`, `sourcePort` and `targetPort`. An entry may declare `dock: 'side'`, as `orthogonal` does, and `routed: true` to get `route`, its polyline from the table's routing pass. A shape may return `labelPath`, where its label may sit.
+- The inline editor: a press outside it commits and does nothing else, so clicking or double-clicking empty space to finish typing makes no node, and no `ui` part reacts. A blur while the window is away no longer commits.
+- The inline editor looks like the text it replaces: same font, colour, alignment and line breaks. Text in a box or with `wrap` wraps at its own width and grows down, and a long word breaks; a single-line editor in a box no longer widens past the box. A sticker's single-line editor is a textarea where Enter commits.
+- A sticker with a pinned `height` grows to fit its text, so text no longer spills out of it (unless `editText({ overflow: 'scroll' })`).
+- `chart.destroy()` with an editor open no longer throws, and commits nothing.
+- A double-click on a label lit by a row-wide hover, or under a raised plane (a pan or wheel zoom), opens the editor on its box. It used to reach the chart as a plain double-click.
 - `guides.quadrants`: the axis titles are `xTitle` and `yTitle`, as on `widgets.lineCone`. `x` → `xTitle`, `y` → `yTitle`. An old name warns with the new one and is not read.
 - Under a zoom, `edit.slide` sweeps the field's declared domain and a moved span stops at its ends. Both used the zoomed window, so a slide could not take a value past it.
 - `samples` given as a count or a time interval (`edit.line.newSeries`, `edit.line.draw`) is laid on the field's declared domain, so a zoom does not move the anchors. It used to be laid on the zoomed window. The default still follows the ticks drawn.
@@ -29,7 +63,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `ds.set` on a locked row warns `write-refused`. It still writes nothing and returns `false`, as before, and used to say nothing.
 - `ui.contextMenu` lists a locked row's values without letting one be picked. They used to be offered, and picking one did nothing.
 - A key that an object inside a `ui` option does not have warns `unknown-option`: `motion`, the `on` queries, `ui.actions` items, `ui.contextMenu` entries, `ui.network`'s `menu` and `edits`, and the arguments of `ctx.button`, `ctx.menu`, `ctx.drag`, `ctx.capture` and `ctx.place`. An unknown `ctx.place` `at` warns `invalid-value` and still centres. Only the top-level keys of a part's options used to be checked.
-- `link({ curve: "orthogonal" })` warns `degraded-drawing` once when the chart is too large (about 125 nodes) for the router to take a link around a node in its way. The link used to be drawn through the node without a word.
+- `link({ curve: "orthogonal" })` warns `degraded-drawing` once when a route stops taking in the nodes in its way before it is clear of them, so a link may be drawn through a node. Charts of any size are routed; there is no node limit.
 - `ticks` on `axis`, `grid`, `axisRadial` and `legend` (and in the spec's `axes` / `legends` config) is a tick count only; the exact values go in `tickValues`. `ticks: [array]` → `tickValues: [array]`. An array on `ticks` warns `invalid-value` and draws the default count; it used to be read as the tick values. A legend given `tickValues` formats its labels for the `ticks` count, as an axis does.
 - `widgets.ranking`: the list to put in order is `options`. `items` → `options`.
 - `widgets.allocation`: the list the total is split between is `options`. `categories` → `options`.
@@ -68,8 +102,19 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - Enter or Space on a focused mark is a click on it (SVG renderer), so the keyboard runs click edits such as `select()` and `cycle()`. Only the arrow keys did anything before.
 - `layout.network.force` keeps a settled drawing exactly where it is, and `layout.dodge` packs any number of rows. Rows or nodes that cannot fit in the plot warn `degraded-drawing`.
 - A declared `projection` (a name or an options object) and a `geoBasemap`'s `geojson` are read once for each plot size and map window, not on every frame. Changing either object in place after the chart is made is no longer seen; a live d3 projection is still read every frame.
+- `link({ motion: true })` eases a change of route form, such as an end moving to another side or a route turning round a node, in about 140 ms, with its markers, end handles and label carried along. The node you drag and the end you drag follow the pointer at once. Off unless the link sets `motion`, as on every other mark.
+- Ports, a link's end handles and a marker at a port paint above the effects, so a hovered node's outline no longer covers them (both renderers).
+- Where two boxes are apart on both axes, an end's side follows the links at the link's own two nodes, not the majority of the chart's links. Dragging one node no longer turns the ends of a link between two others.
+- Ends sharing a side are ordered by where each link heads: a curve's bend, not only its other end. Parallel curves between two nodes take the slots they fan toward, so they no longer cross by the node.
+- A link label keeps 4 px more from a marker along its own line, and on an `orthogonal` link it may sit across a rounded corner's run.
+- `labelBackground: true` and a hollow marker (`circle`, the ring of `zeroOrOne` and `zeroOrMany`) on a theme with a transparent backdrop take the theme's `handleStroke` before white, so they match a dark page.
+- A sticker's label keeps the theme's text colour while it reads on the sticker's fill. Where it does not (contrast below 3:1, such as a dark theme's light text on a light sticker), it takes `#1f2937` on a light fill and `#f9fafb` on a dark one. Light themes are unchanged.
+- While you type a node's name, `layout.network.*` waits for the commit: the node grows in place and the others stay put. It used to re-lay the network on every keystroke.
 
 **Fixed**
+- `connect` on a network drawn in pixels (`scale: null` on x and y) warned that there was no invertible scale. It reads the node mark's channels now.
+- A link between two nodes with the same centre draws nothing and warns `degraded-drawing`. It used to draw nothing without a word.
+- A drop near a concave outline (a star's notch) lands on the nearest place an end can dock. It could land up to 2 px off.
 - A stage change in the middle of a plane gesture ends the gesture. An edit of the old stage (a sweep, for one) used to keep writing on the drags that followed `setStage`.
 - `brushRect` passes over a locked box, so a locked box drawn over a free one no longer hides the free one from the brush.
 - A `point`, `ellipse`, `shape` or `image` row with no x or y value has no box, as it has no drawing. Layouts, ports and links used to place it at the centre of the plot.

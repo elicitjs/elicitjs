@@ -63,12 +63,14 @@ When you drop a mark on top of another, the dropped mark holds its place and the
 
 Arrangement rules place marks into slots or tight clusters:
 
-- `layout.row({ gap, in, where })` arranges left to right, wrapping at the available width.
-- `layout.column({ gap, in, where })` arranges top to bottom, wrapping at the available height.
+- `layout.row({ gap, stretch, in, where })` arranges left to right, wrapping at the available width.
+- `layout.column({ gap, stretch, in, where })` arranges top to bottom, wrapping at the available height.
 - `layout.grid({ columns, gap, in, where })` places equal cells in reading order.
 - `layout.pack({ gap, keep, in, where })` draws marks together until they touch, edge to edge for boxes and circumference to circumference for circles.
 
 On a flat table or a network, every row in the table takes part.
+
+`stretch: true` on a row or column sizes every item to the largest one across the line: the width in a column, the height in a row. It writes the `width` or `height` channel, or moves the far end of an `x1`/`x2` (`y1`/`y2`) pair. A stretched line never wraps. In a container with `fit`, the container fits its widest item first and the others stretch to it, in the same pass. See [Lists inside nodes](/marks/hierarchy/arrange#lists).
 
 <Example
   code={flatPack}
@@ -116,6 +118,8 @@ Combine rules in `layout: [...]` to arrange roots one way and container contents
 Every layout takes `where: (d, i, rows) => boolean`. It picks the rows the layout acts on, and the others stay where they are. On `layout.dodge` the picked rows dodge, on `row`, `column`, `grid` and `pack` they take the slots, on `tidy` they line up, and a network layout places them, leaving links to other nodes out of the layout. On `layout.hierarchy.contain` it picks the containers its `padding` and `fit` apply to, and `layout.custom` can change only the rows it picks. Give two layouts different `where` rules to lay out two parts of one diagram differently.
 
 In a hierarchy, a container with `fit: true` grows round the nodes the layout places inside it. A node the layout moves carries its own contents.
+
+A network layout in a hierarchy places whole containers. A link from a row inside a container counts as a link from the nearest row the layout places, and a link between two rows of one placed container is left out. With no `where`, the layout places the top-level rows, so the links between fields of two tables place the tables.
 
 <Example
   code={networkInHierarchy}

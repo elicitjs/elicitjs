@@ -38,6 +38,7 @@ const chart = Elicit({
   },
   marks: [
     link({
+      motion: true,
       inset: 4,
       stroke: "#50AEB7",
       strokeWidth: 2,
@@ -45,7 +46,6 @@ const chart = Elicit({
       // every one of them flat — including the arc, whose only parameter this is.
       curvature: 0.1,
       fontSize: 11,
-      labelBackground: true,
       channels: {
         curve: { field: "kind" },
         text: { field: "kind" },

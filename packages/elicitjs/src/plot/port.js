@@ -4,13 +4,23 @@
 //   sticker({ channels: { …, ports: { value: { out: ['right'], in: ['left'] },
 //                                     edit: edit.network.connect() } } })
 //
-// `ports` is a channel on the node mark. The engine desugars it into a sibling port
-// feature (`portFeature`) placed on the host's `nodeBox`, so a drag on a port
-// reaches `connect`, never the host's `move`. Port nodes are `onHover`; the
-// engine's state pass decides which ones show.
+// `ports` is a channel on the node mark. Everything ports mean lives here, in two
+// parts, so either can move without the other:
+//
+//   which sides of a node accept a link end, and which way   `portRule`,
+//                                                             `portRolesOf`, `portSidesFor`
+//   the dots that host `connect`                              `portFeature`, `portAnchor`,
+//                                                             `portKey`
+//
+// The engine desugars the channel into a sibling port feature (`portFeature`)
+// placed on the host's `nodeBox`, so a drag on a port reaches `connect`, never the
+// host's `move`. Port nodes are `onHover`; the engine's state pass decides which
+// ones show. `link` and the network edits ask the functions here and never read
+// the channel themselves.
 
 import { rawChannel, resolveHandles } from './mark.js';
-import { anchorOn, LINK_SIDES } from './linkRouter.js';
+import { LINK_SIDES } from './linkRouter.js';
+import { dock } from './linkDock.js';
 import { isDirected, tableNamed } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 
@@ -71,6 +81,40 @@ export function portRolesOf(value, directed) {
         return null;
     }
     return Object.keys(roles).length ? roles : null;
+}
+
+/**
+ * The ports rule of the feature hosting ports: one row's sides and roles, or null
+ * for none. The engine hands it to `link` and the network edits (`nodePorts`).
+ * @param {any} feature the port feature (`portFeature`)
+ * @param {import('../types').SchemaSpec} schema
+ * @returns {(row: any, index: number, rows: any[]) => Record<string, 'out' | 'in' | 'both'> | null}
+ */
+export function portRule(feature, schema) {
+    const directed = portsDirected(feature, schema);
+    return (row, index, rows) => portRolesOf(rawChannel(feature.channels, 'ports', row, false, index, rows), directed);
+}
+
+/**
+ * The sides of one node a link end may use, from its roles: null when the node
+ * declares no ports (any side), else the list (possibly empty).
+ * @param {Record<string, string> | null | undefined} roles
+ * @param {'source' | 'target'} end
+ * @returns {string[] | null}
+ */
+export function portSidesFor(roles, end) {
+    if (!roles) return null;
+    return LINK_SIDES.filter((s) => roleAllows(/** @type {any} */ (roles[s]), end));
+}
+
+/**
+ * Where a port sits on its node: the middle of its side, on the node's outline.
+ * @param {import('./linkDock.js').DockBox} box @param {string} side
+ * @returns {{ x: number, y: number }}
+ */
+export function portAnchor(box, side) {
+    const at = dock(box, { side }, { x: box.cx, y: box.cy });
+    return { x: at.x, y: at.y };
 }
 
 /**
@@ -155,7 +199,7 @@ export function portFeature(host, spec) {
                 for (const side of LINK_SIDES) {
                     const role = roles[side];
                     if (!role) continue;
-                    const at = anchorOn(box, side, 0, 0);
+                    const at = portAnchor(box, side);
                     out.push({
                         type: 'circle',
                         cx: at.x,
@@ -170,6 +214,8 @@ export function portFeature(host, spec) {
                         // The node's turn, so a reader knows which way the port faces.
                         ...(box.angle ? { angle: box.angle } : {}),
                         onHover: true,
+                        // On the host's outline: above the host and its hover outline.
+                        atop: true,
                         data: d,
                         index,
                     });
