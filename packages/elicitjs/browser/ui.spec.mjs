@@ -403,6 +403,10 @@ test('The UI layer: menu, icons, grips, a custom part', async ({ page }) => {
         return { label: g.getAttribute('aria-label'), corner: g.dataset.corner != null, x: r.x + r.width / 2, y: r.y + r.height / 2 };
     }));
     check('network ui: resize grips take the corners, clear of the ports', corner.length === 2 && corner.every((g) => g.corner), JSON.stringify(corner));
+    const dots = await page.$eval(chartOf('board'), (e) => e.__chart.scene({ index: 1 })
+        .filter((v) => v.mark.endsWith('/ports') && v.center).map((v) => e.__chart.toClient(v.center)));
+    const gap = Math.min(...corner.flatMap((g) => dots.map((d) => Math.hypot(g.x - d.x, g.y - d.y))));
+    check('network ui: no grip overlaps a port dot', dots.length > 0 && gap >= 16, `${dots.length} dots, nearest ${gap.toFixed(1)}px`);
     const w0 = (await data('board')).steps[1].w;
     const rg = corner.find((g) => /right/.test(g.label));
     await drag(rg, { x: rg.x + 30, y: rg.y });

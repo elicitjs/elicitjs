@@ -14,11 +14,14 @@
 //
 // "Facing" is one rule (`sidesFacing`): see the comment there.
 
-import { dock, sideLength, sideReach, spreadReach } from './linkDock.js';
-import { LINK_SIDES, SIDE_NORMALS, MIN_STUB, toBox, boxBounds } from './linkRouter.js';
+import { dock, sideLength, spreadReach } from './linkDock.js';
+import { LINK_SIDES, SIDE_NORMALS, toBox, boxBounds } from './linkRouter.js';
 
 /** The space kept between links, in px, where they share a side (`gap` on `link`). */
 export const DEFAULT_GAP = 10;
+
+/** The space a diagonal pair needs between them on the flow axis to follow it, in px: two stubs. */
+const FLOW_ROOM = 32;
 
 /** @type {Record<string, string>} */
 const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
@@ -40,11 +43,17 @@ const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
  * @typedef {object} LinkInput
  * @property {EndInput} source
  * @property {EndInput} target
- * @property {boolean} [align] pull two facing ends into line (a route on the screen's axes)
+ * @property {boolean} [align] a route on the screen's axes: a lone side end gets `slack`, so the
+ *   router can pull two facing ends into line
  */
 
 /**
- * @typedef {{ a: import('./linkDock.js').LinkAnchor, b: import('./linkDock.js').LinkAnchor }} LinkEnds
+ * An end on its outline, with how far it may slide along its side (lone side ends on
+ * a route only).
+ * @typedef {import('./linkDock.js').LinkAnchor & { slack?: [number, number] | null }} EndAnchor
+ */
+/**
+ * @typedef {{ a: EndAnchor, b: EndAnchor }} LinkEnds
  */
 
 /**
@@ -83,8 +92,9 @@ export function flowAxis(links) {
 /**
  * The sides of `self` in the order they face `other`. The first is the side
  * facing it: left/right when the two boxes are apart on x only, top/bottom when
- * apart on y only. Apart on both (a diagonal), the table's flow axis decides, else
- * the axis with the wider space between them; overlapping on both, the wider too.
+ * apart on y only. Apart on both (a diagonal), the table's flow axis decides when
+ * there is room for two stubs along it (FLOW_ROOM), else the axis with the wider
+ * space between them; overlapping on both, the wider too.
  * Then the facing side on the other axis, then the two that face away.
  *
  * The space between the boxes, not their centres, decides, so the choice changes
@@ -100,13 +110,29 @@ export function sidesFacing(self, other, flow = null) {
     let horizontal;
     if (gx > 0 && gy <= 0) horizontal = true;
     else if (gy > 0 && gx <= 0) horizontal = false;
-    else if (gx > 0 && gy > 0 && flow && !self.angle) horizontal = flow === 'x';
+    else if (gx > 0 && gy > 0 && flow && !self.angle && (flow === 'x' ? gx : gy) >= FLOW_ROOM) horizontal = flow === 'x';
     else horizontal = gx >= gy;
-    const xSide = dx >= 0 ? 'right' : 'left';
-    const ySide = dy >= 0 ? 'bottom' : 'top';
+    const o = boxBounds(other);
+    const xSide = gx > 0 ? (dx >= 0 ? 'right' : 'left') : sharedSide(self.hw, o.hw, dx, 'right', 'left');
+    const ySide = gy > 0 ? (dy >= 0 ? 'bottom' : 'top') : sharedSide(self.hh, o.hh, dy, 'bottom', 'top');
     const first = horizontal ? xSide : ySide;
     const second = horizontal ? ySide : xSide;
     return [first, second, OPPOSITE[second], OPPOSITE[first]];
+}
+
+/**
+ * On an axis where two boxes overlap, the side both ends take, so a link that must
+ * use it loops round the pair (a C) instead of crossing between them (an S): the
+ * side where their outer edges are closer, the far one (`hi`) on a tie. The same
+ * answer from either box.
+ * @param {number} h this box's half size @param {number} oh the other's
+ * @param {number} d the other's centre from this one's
+ * @param {string} hi @param {string} lo
+ */
+function sharedSide(h, oh, d, hi, lo) {
+    const atHi = Math.abs(h - d - oh);
+    const atLo = Math.abs(-h - d + oh);
+    return atHi <= atLo + 1e-9 ? hi : lo;
 }
 
 /**
@@ -177,40 +203,23 @@ function spread(members, gap) {
 }
 
 /**
- * Pull two facing side ends into line, closing a small jog. Each may move up to
- * MIN_STUB toward the other, within its side's reach.
- * @param {import('./linkDock.js').DockBox} A @param {import('./linkDock.js').LinkAnchor} a
- * @param {import('./linkDock.js').DockBox} B @param {import('./linkDock.js').LinkAnchor} b
- * @returns {LinkEnds}
+ * How far a side end may slide along its side on the screen axis, as [lo, hi] px
+ * (`RouteAnchor.slack`): within the spread reach and the side's straight part, so
+ * it stays on the outline. None on a round or polygon outline.
+ * @param {import('./linkDock.js').DockBox} box @param {import('./linkDock.js').LinkAnchor} anchor
+ * @returns {[number, number] | null}
  */
-function alignFacing(A, a, B, b) {
-    if (OPPOSITE[a.side] !== b.side || A.angle || B.angle) return { a, b };
-    const nA = SIDE_NORMALS[a.side];
-    if ((b.x - a.x) * nA.x + (b.y - a.y) * nA.y < 0) return { a, b };
-    const horizontal = !!nA.x;
-    const off = horizontal ? b.y - a.y : b.x - a.x;
-    if (Math.abs(off) < 0.01) return { a, b };
-    const s = Math.sign(off);
-    /** How far an end can go along the screen axis in `dir`. */
-    const room = (/** @type {any} */ p, /** @type {any} */ box, /** @type {number} */ dir) => {
-        const [lo, hi] = sideReach(box, p.side);
-        const sign = clockwise(p.side);
-        const wlo = sign > 0 ? lo : -hi;
-        const whi = sign > 0 ? hi : -lo;
-        const at = horizontal ? p.y - box.cy : p.x - box.cx;
-        return Math.max(0, dir > 0 ? whi - at : at - wlo);
-    };
-    const budgetA = Math.min(MIN_STUB, room(a, A, s));
-    const budgetB = Math.min(MIN_STUB, room(b, B, -s));
-    const total = Math.min(Math.abs(off), budgetA + budgetB);
-    if (!total) return { a, b };
-    const dA = ((total * budgetA) / (budgetA + budgetB)) * s;
-    const dB = total * s - dA;
-    const moved = (/** @type {any} */ box, /** @type {any} */ p, /** @type {number} */ d) => {
-        const edge = sideLength(box, p.side) || 1;
-        return dock(box, { side: p.side, offset: p.offset + (clockwise(p.side) * d) / edge }, p);
-    };
-    return { a: moved(A, a, dA), b: moved(B, b, -dB) };
+function slackOf(box, anchor) {
+    if (box.round || box.angle || (Array.isArray(box.outline) && box.outline.length >= 3)) return null;
+    const edge = sideLength(box, anchor.side);
+    const flat = Math.max(0, edge / 2 - Math.max(0, Math.min(+(box.cornerRadius || 0), box.hw, box.hh)));
+    const [lo, hi] = spreadReach(box, anchor.side);
+    const a = Math.max(lo, -flat);
+    const b = Math.min(hi, flat);
+    if (!(a < b)) return null;
+    const sign = clockwise(anchor.side);
+    const at = sign * anchor.offset * edge;
+    return [(sign > 0 ? a : -b) - at, (sign > 0 ? b : -a) - at];
 }
 
 /**
@@ -259,12 +268,14 @@ export function resolveLinkEnds(links, { gap = DEFAULT_GAP } = {}) {
             const base = plan.offset != null ? plan.offset : edge ? (plan.along || 0) / edge : 0;
             return dock(end.box, { side: plan.side, offset: base + (+(end.nudge || 0)) }, { x: end.box.cx, y: end.box.cy });
         };
+        /** @type {EndAnchor | null} */
         let a = onSide(link.source, p.a);
+        /** @type {EndAnchor | null} */
         let b = onSide(link.target, p.b);
-        if (link.align && a && b && p.a.mode === 'side' && p.b.mode === 'side'
-            && p.a.offset == null && p.b.offset == null && p.a.alone && p.b.alone) {
-            ({ a, b } = alignFacing(link.source.box, a, link.target.box, b));
-        }
+        // A lone side end on a route may slide to meet a facing end in line (linkRoutes.js).
+        const loose = (/** @type {any} */ plan) => link.align && plan.mode === 'side' && plan.offset == null && plan.alone;
+        if (a && loose(p.a)) a = { ...a, slack: slackOf(link.source.box, a) };
+        if (b && loose(p.b)) b = { ...b, slack: slackOf(link.target.box, b) };
         const A = link.source.box;
         const B = link.target.box;
         const resolvedA = a || dock(A, { side: null, offset: p.a.offset || 0 }, b || { x: B.cx, y: B.cy });

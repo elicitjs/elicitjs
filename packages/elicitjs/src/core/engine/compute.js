@@ -108,7 +108,9 @@ export function createCompute(chart, deps) {
         if (hierarchyNodes && feature.table === hierarchyNodes && index != null && resolved.length
             && treeOf(schemaSpec, chart.tables).hasChildren(index)) {
             const fitAxes = fitAxesAt(hierarchyNodes, sourceRows[index], index, sourceRows);
-            const derived = fitChannelsOf(markChannels, fitAxes).filter((ch) => axisOf(ch) !== 'x' && axisOf(ch) !== 'y');
+            // The size is the host's: a fold button or a port draws on it and binds none.
+            const host = feature.foldHost || feature.portHost || feature;
+            const derived = fitChannelsOf(host.channels || {}, fitAxes).filter((ch) => axisOf(ch) !== 'x' && axisOf(ch) !== 'y');
             const free = resolved.filter((ch) => !derived.includes(ch.name));
             derivedOnly = !free.length;
             resolved = free;

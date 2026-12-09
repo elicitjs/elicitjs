@@ -387,7 +387,9 @@ test('Diagram board: directed, curved, reversible', async ({ page }) => {
         made.kind === 'orthogonal', JSON.stringify(made));
     check('diagram: no ghost survives the drag that made the connector',
         (await page.$$eval('#diagram .chart svg path',
-            (ps) => ps.filter((p) => getComputedStyle(p).pointerEvents === 'none').length)) === 0,
+            // A marker at a port is inert too; a ghost is the dashed one.
+            (ps) => ps.filter((p) => getComputedStyle(p).pointerEvents === 'none'
+                && p.getAttribute('stroke-dasharray')).length)) === 0,
         'a parked proposal was left on screen');
     // The pinned link leaves the edge it recorded.
     const pinnedEnds = await page.evaluate(() => {
@@ -1136,12 +1138,11 @@ test('Faces as network nodes (/marks/network/drawing#faces)', async ({ page }) =
     // Routing. An orthogonal connector chooses its edges by score and routes
     // around other nodes; a near-aligned pair joins straight. These are geometry
     // facts the page renders either way, so each is measured off the real paths.
-    // The section's second chart; the first is the docking example.
-    await open('/marks/network/ports', '#routing .chart svg');
-    await page.locator('#routing .chart svg').nth(1).scrollIntoViewIfNeeded();
+    await open('/marks/network/ports', '#orthogonal .chart svg');
+    await page.locator('#orthogonal .chart svg').first().scrollIntoViewIfNeeded();
     await settled();
     const routingShapes = () => page.evaluate(() => {
-        const svg = document.querySelectorAll('#routing .chart svg')[1];
+        const svg = document.querySelector('#orthogonal .chart svg');
         const boxes = [...svg.querySelectorAll('rect.mark')].map((r) => {
             const b = r.getBBox();
             return { x: b.x, y: b.y, w: b.width, h: b.height };
@@ -1183,7 +1184,7 @@ test('Faces as network nodes (/marks/network/drawing#faces)', async ({ page }) =
     // Drag the node out of the corridor: the long connector takes a shorter
     // route and still crosses nothing.
     const reviewBox = await page.evaluate(() => {
-        const svg = document.querySelectorAll('#routing .chart svg')[1];
+        const svg = document.querySelector('#orthogonal .chart svg');
         const rects = [...svg.querySelectorAll('rect.mark')]
             .map((r) => r.getBoundingClientRect())
             .sort((a, b) => b.height - a.height);
@@ -1327,4 +1328,51 @@ test('Links meet the outline (/marks/network/ports#routing)', async ({ page }) =
     check('outline: two links into one side of a node end at different points, both on it',
         geo.intoSquare.length === 2 && p.d < 0.75 && q.d < 0.75 && Math.hypot(p.x - q.x, p.y - q.y) > 4,
         JSON.stringify(geo.intoSquare));
+});
+
+test('Placing ends on an edge (/marks/network/ports#placing)', async ({ page }) => {
+    // A link end dropped on a node's edge records the side and the place
+    // along it; on the body it records nothing and docks itself again.
+    await open('/marks/network/ports', '#placing .chart svg');
+    await page.locator('#placing .chart svg').scrollIntoViewIfNeeded();
+    await settled();
+    const hub = () => page.$eval('#placing .chart > div', (e) => {
+        const c = e.__chart;
+        const v = c.scene({ mark: 'sticker/body', index: 1 }).find((s) => s.box);
+        const a = c.toClient({ x: v.box.x, y: v.box.y });
+        const b = c.toClient({ x: v.box.x + v.box.width, y: v.box.y + v.box.height });
+        return { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
+    });
+    const end = () => at('placing', { table: 'wires', index: 0, channel: 'target' });
+    const wire = async () => (await data('placing')).wires[0];
+    const moveEnd = async (to) => {
+        const from = await end();
+        await near(from);
+        await drag(from, to);
+    };
+
+    let h = await hub();
+    await moveEnd({ x: h.x + h.w * 0.62, y: h.y - 3 });
+    let w = await wire();
+    check('placing: an end dropped on an edge records that side and the place along it',
+        w.toSide === 'top' && Math.abs(w.toAt - 0.12) < 0.03, JSON.stringify(w));
+
+    const e0 = await end();
+    await drag({ x: h.x + h.w / 2, y: h.y + h.h / 2 }, { x: h.x + h.w / 2 + 40, y: h.y + h.h / 2 });
+    const e1 = await end();
+    const w1 = await wire();
+    check('placing: the end stays at its place when the node moves',
+        w1.toSide === w.toSide && w1.toAt === w.toAt && Math.abs(e1.x - e0.x - 40) <= 2 && Math.abs(e1.y - e0.y) <= 2,
+        JSON.stringify({ w1, e0, e1 }));
+
+    h = await hub();
+    await moveEnd({ x: h.x + h.w * 0.26, y: h.y + 2 });
+    w = await wire();
+    check('placing: dragging an end along its own node\'s edge places it again, snapped to the quarter',
+        w.toSide === 'top' && w.toAt === -0.25, JSON.stringify(w));
+
+    await moveEnd({ x: h.x + h.w * 0.6, y: h.y + h.h / 2 });
+    w = await wire();
+    check('placing: an end dropped on the body clears its side and place',
+        w.target === 'hub' && w.toSide === null && w.toAt === null, JSON.stringify(w));
 });

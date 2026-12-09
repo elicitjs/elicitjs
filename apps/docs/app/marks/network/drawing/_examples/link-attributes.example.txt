@@ -40,7 +40,6 @@ const chart = Elicit({
     link({
       inset: 3,
       fontSize: 11,
-      labelBackground: true,
       channels: {
         strokeWidth: { field: "trust", scale: { range: [1, 6] } },
         stroke: { field: "trust", scale: { scheme: "ddramp" } },

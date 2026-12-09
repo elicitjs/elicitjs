@@ -269,7 +269,7 @@ elicitjs/
 │   │   ├── composite.js             # glyphs: a group of marks, optionally a local box
 │   │   ├── geo.js · needle.js · arc.js · polar.js · stack.js
 │   │   ├── dotStack.js · waffle.js · trend.js · trendBand.js · trendGeometry.js
-│   │   ├── node.js · nodeBox.js · link.js · linkGeometry.js · linkRouter.js · port.js · sticker.js  # networks
+│   │   ├── node.js · nodeBox.js · link.js · linkGeometry.js · linkRouter.js · linkEnds.js · linkDock.js · linkRoutes.js · linkLabels.js · linkMarkers.js · port.js · sticker.js  # networks
 │   │   └── axis.js · legend.js · axisRadial.js  # implementations (prefer elements.*)
 │   ├── elements/           # Chart-element public barrel (axis / grid / legend / axisRadial)
 │   ├── edit/               # The edit model

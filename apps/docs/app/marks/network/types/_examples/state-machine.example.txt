@@ -49,7 +49,6 @@ const chart = Elicit({
     link({
       stroke: "#46596B",
       strokeWidth: 1.5,
-      labelBackground: true,
       channels: { text: { field: "event" } },
       edits: [edit.network.rewire(), editText()],
     }),

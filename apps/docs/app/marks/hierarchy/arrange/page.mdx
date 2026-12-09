@@ -129,14 +129,16 @@ A row inside a node is a node. A data-model table is a container row, and each o
 layout: [
   layout.hierarchy.contain({ where: entity, padding: { top: 28, right: 0, bottom: 0, left: 0 }, fit: true }),
   layout.column({ gap: 0, stretch: true }),
-  layout.network.layered({ table: "links", where: entity, direction: "right" }),
+  layout.network.layered({ table: "links", where: entity, direction: "down" }),
 ]
 ```
+
+Each field has ports on its left and right sides, so a relationship leaves a field at its table's wall, level with the row. `curve: "orthogonal"` routes it round the other tables. Two tables stacked one above the other are joined on the same side, so the link loops round beside them. The `sourceArrow` and `targetArrow` channels read each end's crow's foot from a column of [marker names](/marks/network/drawing#markers).
 
 <Example
   code={dataModel}
   title="A data model"
-  blurb="layout.column({ stretch: true }) — each field row spans its table, and the tables are placed by the links between their fields."
+  blurb="layout.column({ stretch: true }) — each field row spans its table, and the tables are placed by the links between their fields. Each end's crow's foot comes from the sourceEnd and targetEnd columns."
   tall
   try={(
     <>

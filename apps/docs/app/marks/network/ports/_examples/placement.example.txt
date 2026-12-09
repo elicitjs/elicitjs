@@ -1,0 +1,75 @@
+const chart = Elicit({
+  width: 520, height: 320,
+  margins: { top: 28, right: 28, bottom: 28, left: 28 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      parts: {
+        role: "nodes",
+        fields: {
+          id: { type: "categorical", key: true, open: true },
+          label: { type: "categorical", open: true },
+          x: { type: "quantitative", domain: [0, 100] },
+          y: { type: "quantitative", domain: [0, 100] },
+        },
+      },
+      wires: {
+        role: "links",
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+          fromSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+          toSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+          // Where along the side: -0.5 and 0.5 are its corners.
+          fromAt: { type: "quantitative", domain: [-0.5, 0.5] },
+          toAt: { type: "quantitative", domain: [-0.5, 0.5] },
+        },
+      },
+    },
+  },
+  data: {
+    parts: [
+      { id: "sensor", label: "Sensor", x: 14, y: 72 },
+      { id: "hub", label: "Hub", x: 50, y: 40 },
+      { id: "screen", label: "Screen", x: 86, y: 72 },
+      { id: "log", label: "Log", x: 86, y: 14 },
+    ],
+    wires: [
+      { source: "sensor", target: "hub", fromSide: "right", toSide: "left", fromAt: null, toAt: 0.25 },
+      { source: "hub", target: "screen", fromSide: "bottom", toSide: "top", fromAt: 0.25, toAt: null },
+      { source: "hub", target: "log", fromSide: null, toSide: null, fromAt: null, toAt: null },
+    ],
+  },
+  marks: [
+    link({
+      curve: "orthogonal",
+      cornerRadius: 8,
+      stroke: "#50AEB7",
+      strokeWidth: 2,
+      // A side and a place along it, for each end.
+      channels: {
+        sourceSide: { field: "fromSide" },
+        targetSide: { field: "toSide" },
+        sourceOffset: { field: "fromAt" },
+        targetOffset: { field: "toAt" },
+      },
+      edits: [edit.network.rewire()],
+    }),
+    sticker({
+      fill: "#EDF7F8",
+      stroke: "#37919B",
+      cornerRadius: 6,
+      minWidth: 96,
+      minHeight: 48,
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: { value: true, edit: edit.network.connect() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

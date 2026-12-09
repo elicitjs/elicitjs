@@ -3,7 +3,7 @@ const field = (d) => d.kind === "field";
 const keyColor = (d) => (d.key === "PK" ? "#B45309" : d.key === "FK" ? "#2563EB" : "#94A3B8");
 
 const chart = Elicit({
-  width: 600, height: 340,
+  width: 600, height: 560,
   margins: { top: 16, right: 16, bottom: 16, left: 16 },
   axes: false,
   schema: {
@@ -25,13 +25,16 @@ const chart = Elicit({
         nesting: true,
         fields: { child: { type: "child" }, parent: { type: "parent" } },
       },
-      // A relationship joins two field rows.
+      // A relationship joins two field rows. Each end says how many rows
+      // it stands for, as a marker name.
       links: {
         directed: true,
         fields: {
           source: { type: "source" },
           target: { type: "target" },
           label: { type: "categorical", open: true },
+          sourceEnd: { type: "categorical", domain: ["one", "onlyOne", "zeroOrOne"] },
+          targetEnd: { type: "categorical", domain: ["many", "oneOrMany", "zeroOrMany"] },
         },
       },
     },
@@ -52,17 +55,19 @@ const chart = Elicit({
       { id: "orders.total", kind: "field", name: "total", type: "numeric", key: "", w: 150, h: 22 },
       { id: "products", kind: "table", name: "products", w: 150, h: 40 },
       { id: "products.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
+      { id: "products.seller_id", kind: "field", name: "seller_id", type: "int", key: "FK", w: 150, h: 22 },
       { id: "products.sku", kind: "field", name: "sku", type: "text", key: "", w: 150, h: 22 },
       { id: "products.price", kind: "field", name: "price", type: "numeric", key: "", w: 150, h: 22 },
     ],
     nesting: [
       "users.id", "users.email", "users.name",
       "orders.id", "orders.user_id", "orders.product_id", "orders.placed", "orders.total",
-      "products.id", "products.sku", "products.price",
+      "products.id", "products.seller_id", "products.sku", "products.price",
     ].map((child) => ({ child, parent: child.split(".")[0] })),
     links: [
-      { source: "users.id", target: "orders.user_id", label: "places" },
-      { source: "products.id", target: "orders.product_id", label: "appears in" },
+      { source: "users.id", target: "orders.user_id", label: "places", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+      { source: "products.id", target: "orders.product_id", label: "appears in", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+      { source: "users.id", target: "products.seller_id", label: "sells", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
     ],
   },
   layout: [
@@ -71,7 +76,7 @@ const chart = Elicit({
     // Its rows stack with no gap, each as wide as the table.
     layout.column({ gap: 0, stretch: true }),
     // The tables are placed by the links between their fields.
-    layout.network.layered({ table: "links", where: entity, direction: "right", gap: 32, rankGap: 40 }),
+    layout.network.layered({ table: "links", where: entity, direction: "down", gap: 32, rankGap: 40 }),
   ],
   marks: [
     // The table: a box you drag by its name. Its rows come with it.
@@ -96,11 +101,12 @@ const chart = Elicit({
       dy: (d) => -d.h / 2 + 15,
       channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "name" } },
     }),
-    // A field row: a key badge, its name and its type.
+    // A field row: a key badge, its name and its type. Links meet it on its
+    // left or right side, which is its table's wall.
     composite({
       id: "field",
       where: field,
-      channels: { x: { field: "x" }, y: { field: "y" } },
+      channels: { x: { field: "x" }, y: { field: "y" }, ports: { value: ["left", "right"] } },
       parts: [
         rect({
           fill: "#F7F9FB",
@@ -124,12 +130,24 @@ const chart = Elicit({
         }),
       ],
     }),
+    // A relationship: right angles between the two fields. Each end draws the
+    // crow's foot its column names.
     link({
       table: "links",
-      stroke: "#46596B",
+      curve: "orthogonal",
+      arrow: "both",
+      stroke: "#7C3AED",
+      strokeWidth: 1.5,
       fontSize: 10,
-      labelBackground: true,
-      channels: { text: { field: "label" } },
+      labelBackground: "#EDE9FE",
+      labelRadius: 8,
+      labelPadding: 4,
+      fill: "#5B21B6",
+      channels: {
+        text: { field: "label" },
+        sourceArrow: { field: "sourceEnd" },
+        targetArrow: { field: "targetEnd" },
+      },
     }),
   ],
 });

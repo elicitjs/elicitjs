@@ -164,6 +164,8 @@ An item with `edit` drives that edit on the row. A click edit fires at once. A d
 
 The size channel needs a continuous scale with a pixel `range`, which also sets the smallest and largest size.
 
+Where another handle holds the middle of a side, such as a network node's port, the grips move to the corners instead. Each corner grip moves the two sides that meet there, or one side when the mark sizes only one way. It stays at least 20px from every port.
+
 The grips show on the row the pointer is near and on the selected row, as the icons of `ui.actions` do. While a grip has keyboard focus, the grips stay on its row: press Tab to move to the next grip and the arrow keys to step it.
 
 <Example

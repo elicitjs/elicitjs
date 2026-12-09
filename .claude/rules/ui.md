@@ -41,7 +41,7 @@ paths:
 - A pointer move with a button down hides only the hovered controls, and only when the press is on the chart itself: a press on the layer's own buttons (a finger, or a slow mouse drag under the click distance) keeps them.
 - A line's icons sit beside the point the pointer met it at, and stay there. A box's sit on its side or corner.
 - One set of icons at a time within a preset: `ui.network` gives a port's icons priority over a link's.
-- An overlay control never sits on a scene handle: port icons go outward from the port, and a resize grip moves to the corner where a port holds the middle of a side.
+- An overlay control never sits on a scene handle: port icons go outward from the port (centre → port), and where another handle holds the middle of a side the resize grips move to the corners, pushed out along the diagonal until `CLEAR` (20px) from every handle. A corner grip moves both axes the mark sizes by.
 
 ## Adding a part or an option
 

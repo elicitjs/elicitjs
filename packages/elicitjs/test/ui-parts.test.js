@@ -189,11 +189,65 @@ describe('ui.handles', () => {
         expect(grips(el)).toHaveLength(0);
         fire(el.dom(), 'pointermove', px(S[0]));
         await frame();
-        expect(grips(el).map((g) => g.getAttribute('aria-label'))).toEqual(['Resize from the left', 'Resize from the right']);
-        // Row 0's box spans x 30..130, y 41..79. Its right side's middle holds a
-        // port, so the grip takes the corner below it.
-        expect(grips(el)[1].style.transform).toContain('translate(130px, 79px)');
-        expect(grips(el)[1].dataset.corner).toBe('');
+        expect(grips(el).map((g) => g.getAttribute('aria-label'))).toEqual(['Resize from the bottom-left corner', 'Resize from the bottom-right corner']);
+        // Row 0's box spans x 30..130, y 41..79. A port holds each side's middle, so
+        // the grips take the bottom corners, moved out along the diagonal until they
+        // are 20px from every port.
+        const [, x, y] = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(grips(el)[1].style.transform).map(Number);
+        expect(x).toBeGreaterThanOrEqual(130);
+        expect(y).toBeGreaterThanOrEqual(79);
+        expect(Math.hypot(x - 130, y - 79)).toBeLessThan(6);
+        const ports = el.scene({ mark: 'note', index: 0, channel: 'port' }).map((v) => v.center);
+        expect(ports).toHaveLength(4);
+        for (const p of ports) expect(Math.hypot(p.x - x, p.y - y)).toBeGreaterThanOrEqual(20);
+        expect(grips(el)[1].dataset.corner).toBe('bottom-right');
+    });
+
+    it('with ports and both sizes as data, four corner grips each move two sides, clear of the ports', async () => {
+        const el = await mount({
+            width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] }, w: { type: 'quantitative', domain: [12, 200] }, h: { type: 'quantitative', domain: [12, 200] } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
+                },
+            },
+            // A small node: its corners are within a port's reach.
+            data: { nodes: [{ id: 'a', x: 200, y: 150, w: 32, h: 24 }], links: [] },
+            marks: [plot.link({}), plot.rect({
+                id: 'box',
+                channels: {
+                    // y's domain runs up the page: 150 is the middle either way.
+                    x: { field: 'x' }, y: { field: 'y' },
+                    width: { field: 'w', scale: { range: [12, 200] } }, height: { field: 'h', scale: { range: [12, 200] } },
+                    ports: { value: true, edit: edit.network.connect() },
+                },
+            })],
+        }, [ui.handles({ on: { mark: 'box' } })]);
+        fire(el.dom(), 'pointermove', { x: 200, y: 150 });
+        await frame();
+        const placed = grips(el).map((g) => {
+            const [, x, y] = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(g.style.transform).map(Number);
+            return { corner: g.dataset.corner, x, y };
+        });
+        expect(placed.map((g) => g.corner)).toEqual(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+        const ports = el.scene({ mark: 'box', index: 0, channel: 'port' }).map((v) => v.center);
+        for (const g of placed) for (const p of ports) expect(Math.hypot(p.x - g.x, p.y - g.y)).toBeGreaterThanOrEqual(20);
+        // Bottom-right: out to the right and down from the corner (216, 162).
+        const br = placed[3];
+        expect(br.x).toBeGreaterThan(216);
+        expect(br.y).toBeGreaterThan(162);
+        const grip = grips(el)[3];
+        fire(grip, 'pointerdown', br);
+        fire(grip, 'pointermove', { x: br.x + 10, y: br.y + 6 });
+        fire(grip, 'pointerup', { x: br.x + 10, y: br.y + 6 });
+        // Both sizes grow, and the top-left corner stays where it was: the centre
+        // moves 5px right and 3px down (y's data runs up).
+        const row = el.getData().nodes[0];
+        expect(row).toMatchObject({ w: 42, h: 30 });
+        expect(row.x).toBeCloseTo(205, 6);
+        expect(row.y).toBeCloseTo(147, 6);
     });
 
     it('sits mid-side on a mark with no handle there, on any chart', async () => {

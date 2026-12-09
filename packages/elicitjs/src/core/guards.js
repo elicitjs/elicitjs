@@ -446,7 +446,25 @@ export function warnDeadEditChannels(feature, edits, scales) {
             // No field means no column to write; warnMisplacedEdits reports that case.
             return spec && spec.field != null ? scaleFor(scales, n, spec.field) : null;
         };
+        // `scale: null` holds the value as drawn. On x or y that is a pixel, read back
+        // through the identity (core/resolve.js); anywhere else there is no inverse.
+        const unscaled = names.filter((n) => {
+            const spec = markChannels[n];
+            const axis = axisOf(n);
+            return spec && spec.field != null && spec.scale === null && axis !== 'x' && axis !== 'y';
+        });
+        if (unscaled.length) {
+            warn(
+                'edit-never-fires', `${markLabel(feature)}:unscaled:${e.type}:${unscaled.join(',')}`,
+                `${e.type}() on ${markLabel(feature)} edits channel${unscaled.length > 1 ? 's' : ''} ` +
+                `${unscaled.map((n) => `"${n}"`).join(', ')} with scale: null, which holds the value as ` +
+                `drawn, so there is no scale to read a gesture back through and the edit does nothing. ` +
+                `Give the channel a continuous scale, or edit x or y, where scale: null reads pixels.`,
+                { path: feature.specPath }
+            );
+        }
         const dead = names.filter((n) => {
+            if (unscaled.includes(n)) return false;
             const s = tested(n);
             return s && !s.invertible;
         });

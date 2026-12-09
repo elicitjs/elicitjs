@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { plot } from '../src/index.js';
 import { normalizeSchema } from '../src/core/schema.js';
-import { dock, dockSide, insideOutline, screenBox } from '../src/plot/linkDock.js';
+import { dock, dockSide, insideOutline, screenBox, undock } from '../src/plot/linkDock.js';
 import { resolveLinkEnds, chooseSide, sidesFacing, flowAxis } from '../src/plot/linkEnds.js';
 import { LINK_SIDES, turn } from '../src/plot/linkRouter.js';
 import { boxAt } from '../src/plot/nodeBox.js';
@@ -93,7 +93,7 @@ function harness(marks, drawnId, linkOpts) {
         tables: { nodes, links }, schema, table: 'links', nodeBox,
     });
     const bodies = out.filter((n) => n.type === 'path' && !n.hit && n.points && n.fill === 'none');
-    const tips = out.filter((n) => n.type === 'path' && n.fill !== 'none' && !n.points);
+    const tips = out.filter((n) => n.type === 'path' && n.fill !== 'none' && n.closed);
     return { drawn, starts: bodies.map((b) => ({ x: b.points[0][0], y: b.points[0][1] })), bodies, tips };
 }
 
@@ -140,11 +140,8 @@ describe('every end lies on the drawn outline', () => {
     it('an arrowhead\'s tip lands on the outline', () => {
         const { drawn, tips } = harness(NODES['shape: triangle'](), null, { curve: 'line', curvature: 0, arrow: 'source' });
         expect(tips).toHaveLength(SATELLITES);
-        // The tip is the first point of the arrow's path.
-        const worst = Math.max(...tips.map((t) => {
-            const [x, y] = t.d.slice(1).split('L')[0].split(',').map(Number);
-            return toDrawn(drawn, { x, y });
-        }));
+        // The tip is the triangle's first point.
+        const worst = Math.max(...tips.map((t) => toDrawn(drawn, { x: t.points[0][0], y: t.points[0][1] })));
         expect(worst).toBeLessThan(0.5);
     });
 
@@ -299,5 +296,59 @@ describe('ends sharing a side are spread', () => {
         expect(ends[0].b.side).toBe('left');
         expect(Math.abs(ends[0].b.y - ends[1].b.y)).toBeCloseTo(10, 1);
         for (const e of ends) expect(Math.hypot(e.b.x, e.b.y)).toBeCloseTo(20, 6);
+    });
+});
+
+describe('undock: a point on the outline back to its side and offset', () => {
+    const KINDS = {
+        box: { cx: 50, cy: 40, hw: 60, hh: 30 },
+        rounded: { cx: 50, cy: 40, hw: 60, hh: 30, cornerRadius: 12 },
+        ellipse: { cx: 50, cy: 40, hw: 60, hh: 30, round: true },
+        triangle: { cx: 50, cy: 40, hw: 40, hh: 35, outline: [[0, -35], [40, 35], [-40, 35]] },
+        diamond: { cx: 50, cy: 40, hw: 40, hh: 30, outline: [[0, -30], [40, 0], [0, 30], [-40, 0]] },
+    };
+    const OFFSETS = [-0.45, -0.3, -0.25, -0.1, 0, 0.1, 0.2, 0.25, 0.4];
+
+    for (const [name, base] of Object.entries(KINDS)) {
+        for (const angle of [0, 30]) {
+            const box = angle ? { ...base, angle } : base;
+            it(`${name}${angle ? ', turned' : ''}: dock(undock(p)) is p, and undock(dock(s)) docks at the same point`, () => {
+                for (const side of LINK_SIDES) {
+                    for (const offset of OFFSETS) {
+                        const p = dock(box, { side, offset }, { x: 0, y: 0 });
+                        const u = undock(box, p);
+                        expect(u).not.toBeNull();
+                        expect(u.distance).toBeLessThan(1e-6);
+                        expect(Math.hypot(u.x - p.x, u.y - p.y)).toBeLessThan(1e-6);
+                        const back = dock(box, { side: u.side, offset: u.offset }, { x: 0, y: 0 });
+                        expect(Math.hypot(back.x - p.x, back.y - p.y)).toBeLessThan(1e-6);
+                    }
+                }
+            });
+        }
+    }
+
+    it('keeps the side and offset of a point away from the corners', () => {
+        const box = KINDS.rounded;
+        for (const side of LINK_SIDES) {
+            for (const offset of [-0.2, 0, 0.15]) {
+                const u = undock(box, dock(box, { side, offset }, { x: 0, y: 0 }));
+                expect(u.side).toBe(side);
+                expect(u.offset).toBeCloseTo(offset, 9);
+            }
+        }
+    });
+
+    it('finds the outline from a point just inside or outside it', () => {
+        const box = KINDS.box;
+        const out = undock(box, { x: 50 + 60 + 5, y: 40 + 15 });
+        expect(out).toMatchObject({ side: 'right', x: 110, y: 55 });
+        expect(out.offset).toBeCloseTo(0.25, 9);
+        expect(out.distance).toBeCloseTo(5, 9);
+        const inside = undock(box, { x: 50 - 20, y: 40 - 30 + 3 });
+        expect(inside).toMatchObject({ side: 'top', x: 30, y: 10 });
+        expect(inside.distance).toBeCloseTo(3, 9);
+        // Offered only the left side, a point by the right one still docks on the left.
+        expect(undock(box, { x: 112, y: 40 }, ['left']).side).toBe('left');
     });
 });

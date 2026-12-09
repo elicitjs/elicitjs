@@ -116,6 +116,12 @@ export function createView(chart, deps) {
                 const d = rows && node.index != null ? tableOf(feature)[node.index] : node.data;
                 return d == null ? null : structuredClone(d);
             },
+            // A link's drawn line and where its label sits, on every piece of its row.
+            get route() {
+                const r = node.linkRoute;
+                return Array.isArray(r) ? r.map((/** @type {number[]} */ p) => /** @type {[number, number]} */ ([p[0], p[1]])) : null;
+            },
+            labelPoint: node.linkLabel ? { x: node.linkLabel.x, y: node.linkLabel.y } : null,
             hovered: sameHandle(ui.hover) && handleKey(ui.hover.node) === key,
             selected: rows && node.index != null && selectionIn(feature.table).has(node.index),
             grabbed: sameHandle(ui.grab) && ui.grab.handle === key,

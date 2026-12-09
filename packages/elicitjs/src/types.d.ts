@@ -236,6 +236,15 @@ export type NodeBoxRule = (row: Datum, index: number, rows: Datum[]) => NodeBox 
 // about the DATA reaches the drawing without the mark hard-coding a default.
 export type LinkArrow = 'none' | 'target' | 'source' | 'both' | 'auto';
 
+// The shape at an end that carries a marker (`sourceArrow` / `targetArrow`).
+// 'triangle' is the filled arrowhead; 'open' a V; 'dot' / 'circle' a filled / hollow
+// circle; 'diamond'; 'bar' a tee on the outline. The crow's-foot ends of an
+// entity-relationship diagram: 'one', 'onlyOne', 'zeroOrOne', 'many', 'oneOrMany',
+// 'zeroOrMany' (nearest the node the most, further out the least).
+export type LinkMarker =
+  | 'triangle' | 'open' | 'dot' | 'circle' | 'diamond' | 'bar'
+  | 'one' | 'onlyOne' | 'zeroOrOne' | 'many' | 'oneOrMany' | 'zeroOrMany';
+
 // One table, canonical: what every internal reader sees after normalizeSchema.
 export interface TableSchema {
   // The table's name — its key in `data`, in `getData()`, and in a mark's `table`.
@@ -1332,9 +1341,14 @@ export interface LinkOptions extends MarkOptions, HandleOptions {
   curvature?: number | 'auto';
   // The step between adjacent links of one pair under `curvature: 'auto'`.
   spread?: number;
-  // Which ends carry an arrowhead. Default 'auto' — the target end iff the links
+  // Which ends carry a marker. Default 'auto' — the target end iff the links
   // table declares `directed: true`.
   arrow?: LinkArrow | boolean;
+  // The marker at each end that carries one. Default 'triangle'. Read per row like
+  // `curve` (a `{ value | fn | field }` channel); a field holds marker names.
+  sourceArrow?: LinkMarker;
+  targetArrow?: LinkMarker;
+  // The marker's size in px (a triangle's length and width). Default 8. Read per row.
   arrowSize?: number;
   // Pull the ends in, so a link stops short of a node instead of running under it.
   inset?: number;
@@ -1368,9 +1382,9 @@ export interface LinkOptions extends MarkOptions, HandleOptions {
   // The space kept between links, in px (default 10): ends sharing a node's side
   // are spread this far apart. 0 puts them on one point.
   gap?: number;
-  // A plate behind `channels.text`, so a label sitting on its own connector stays
-  // readable. Off by default. `true` takes the theme's backdrop (white when the
-  // theme leaves it transparent); a colour string sets it outright.
+  // A plate behind `channels.text`, so the connector does not run through the
+  // label. On by default: `true` takes the theme's backdrop (white when the theme
+  // leaves it transparent); a colour string sets it outright; `false` draws none.
   labelBackground?: boolean | string;
   // Space between the label and the plate's edge, in px (default 3).
   labelPadding?: number;
@@ -1413,7 +1427,8 @@ export interface StickerOptions extends MarkOptions {
 export interface HierarchyNestOptions extends Omit<CreateOptions, 'target'> {}
 
 export interface NetworkConnectOptions extends Omit<CreateOptions, 'target'> {
-  // How near the pointer must come to a node for the drag to land on it. Whether a
+  // How near a node's centre, in px, a drop lands on it, for a node that draws no
+  // shape; a node with a shape takes drops on it or within 8px of its outline. Whether a
   // second link between one pair, or a link from a node to itself, may be made is
   // the links table's statement (`multi`, `selfLoops`), not an option here.
   threshold?: number;
@@ -1421,7 +1436,7 @@ export interface NetworkConnectOptions extends Omit<CreateOptions, 'target'> {
 
 // `edit.network.rewire` / `edit.network.reverse`. Both go on a `link` mark and write
 // the columns its channels name. `rewire` takes `channels: ['source']` or
-// `['target']` to move one end only.
+// `['target']` to move one end only. `threshold` is as on `connect`.
 export interface NetworkEndpointOptions extends Omit<EditOptions, 'target'> {
   threshold?: number;
 }
@@ -3512,6 +3527,12 @@ export interface SceneView {
   angle: number;
   // The row (a copy), or null.
   readonly datum: Datum | null;
+  // A link's line as drawn, a polyline in inner pixels from its source end to its
+  // target end (corners and curves sampled), and the centre of its label. Every
+  // piece of a link row carries both; null on anything else, and `labelPoint` is null
+  // for a link with no label.
+  readonly route: Array<[number, number]> | null;
+  labelPoint: Point | null;
   // Interaction state: the pointer is on this piece; its row is selected; a drag
   // holds this piece.
   hovered: boolean;

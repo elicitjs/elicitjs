@@ -41,15 +41,15 @@ const sides = { sourceSide: { field: 'fromSide' }, targetSide: { field: 'toSide'
 describe('link sides', () => {
     it('leaves and enters the edges its side channels name', () => {
         const pts = bodyOf([{ source: 'a', target: 'b', fromSide: 'right', toSide: 'left' }], sides);
-        // The table is directed, so the target end stops the arrowhead (6px) short.
+        // The table is directed, so the target end stops the arrowhead (8px) short.
         expect(pts[0]).toEqual([140, 100]);                      // a's right edge
-        expect(pts[pts.length - 1]).toEqual([54, 250]);          // b's left edge, less the arrow
+        expect(pts[pts.length - 1]).toEqual([52, 250]);          // b's left edge, less the arrow
     });
 
     it('slides an end whose cell is null', () => {
         const pts = bodyOf([{ source: 'a', target: 'b', fromSide: null, toSide: null }], sides);
         expect(pts[0]).toEqual([100, 120]);                      // a's bottom, straight down
-        expect(pts[pts.length - 1]).toEqual([100, 224]);         // b's top, less the arrow
+        expect(pts[pts.length - 1]).toEqual([100, 222]);         // b's top, less the arrow
         expect(pts).toHaveLength(2);
     });
 
@@ -67,8 +67,8 @@ describe('link sides', () => {
         const pts = out.filter((n) => n.type === 'path' && !n.hit && n.points)[0].points;
         // a's right port, with no buffer: a port is where the link connects.
         expect(pts[0]).toEqual([140, 100]);
-        // b's top port faces a (above it); the arrowhead (6px) is the only gap.
-        expect(pts[pts.length - 1]).toEqual([100, 224]);
+        // b's top port faces a (above it); the arrowhead (8px) is the only gap.
+        expect(pts[pts.length - 1]).toEqual([100, 222]);
     });
 });
 

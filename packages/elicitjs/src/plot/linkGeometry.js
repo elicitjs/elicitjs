@@ -7,9 +7,8 @@
 //   { d?, points?, curve?, hit?, start, end, mid, tangentIn, tangentOut }
 //
 //   anchors: 'chord'  `seg` runs between the two ends.
-//   anchors: 'box'    `seg` is the two node centres, with the boxes and the two
-//                     resolved ends (`sourceAnchor` / `targetAnchor`, on the
-//                     outlines) in `opts`; the shape backs off them by its gaps.
+//   anchors: 'box'    `seg` is the two node centres; the route between the two
+//                     resolved ends, found for the whole table, is `opts.route`.
 //
 // `start`/`end` are the shape's own endpoints, where arrowheads and handles go;
 // `mid` is where the label sits; the tangents are unit vectors arrowheads point
@@ -20,7 +19,7 @@
 // 0 is straight.
 
 import { sampleQuadratic, sampleCubic } from './hitpath.js';
-import { routeOrthogonal, SIDE_NORMALS, LINK_SIDES, fromBox, turn } from './linkRouter.js';
+import { SIDE_NORMALS, LINK_SIDES, fromBox, turn } from './linkRouter.js';
 
 // How many segments a rounded corner is sampled into.
 const CORNER_SAMPLES = 6;
@@ -39,6 +38,8 @@ export { LINK_SIDES };
  * @property {{ x: number, y: number }} mid where a label sits
  * @property {{ x: number, y: number }} tangentIn unit vector into the source end
  * @property {{ x: number, y: number }} tangentOut unit vector out of the target end
+ * @property {[number, number][]} [labelPath] where a label may sit, when not on the
+ *   drawn line (a loop's label sits past its apex)
  */
 
 /**
@@ -63,16 +64,13 @@ export { LINK_SIDES };
  * @property {LinkBox} [target] the target node's box
  * @property {number} [sourceGap] clearance from the source edge, in px
  * @property {number} [targetGap] clearance from the target edge, in px
- * @property {import('./linkRouter.js').RouteEnd} [sourceAnchor] where the route leaves the source (`linkEnds.js`)
- * @property {import('./linkRouter.js').RouteEnd} [targetAnchor] where it enters the target
  * @property {(side: string, along: number) => { x: number, y: number }} [dock] a self-loop's node: the outline point `along` px clockwise from a side's midpoint
  * @property {{ x: number, y: number }} [sourceNormal] a pinned source edge's outward normal, for a curved kind's tangent
  * @property {{ x: number, y: number }} [targetNormal] a pinned target edge's outward normal
- * @property {LinkBox[]} [obstacles] every node box in the chart, for a routed kind to avoid
+ * @property {[number, number][] | null} [route] a routed kind's polyline, found over the whole table
  * @property {string} [loopOut] the edge a self-loop leaves by (`loopSides`)
  * @property {string} [loopIn] the edge a self-loop returns by
  * @property {number} [nest] how many loops sit inside this one on its edge
- * @property {import('./linkRouter.js').RoutingGrid} [grid] the chart's routing grid, for detours
  */
 
 /**
@@ -281,6 +279,7 @@ function loopShape(seg, bow, radius, opts = {}) {
             start: { x, y },
             end: { x, y },
             mid: { x, y: y - h * 0.75 },
+            labelPath: [[x, y - h * 0.75]],
             tangentIn: unit(c1[0] - x, c1[1] - y),
             tangentOut: unit(x - c2[0], y - c2[1]),
         };
@@ -326,6 +325,7 @@ function loopShape(seg, bow, radius, opts = {}) {
             end: { x: b[0], y: b[1] },
             // Past the apex, since a label plate on the apex would hide the loop.
             mid: { x: midX, y: midY },
+            labelPath: [[midX, midY]],
             tangentIn: unit(c1[0] - a[0], c1[1] - a[1]),
             tangentOut: unit(b[0] - c2[0], b[1] - c2[1]),
         };
@@ -376,19 +376,21 @@ function loopShape(seg, bow, radius, opts = {}) {
     const points = roundCorners(placed, Number(opts.cornerRadius) || R * 0.4);
     const first = placed[0];
     const last = placed[placed.length - 1];
+    const mid = polylineMid(points);
     return {
         points,
         curve: 'linear',
         start: { x: first[0], y: first[1] },
         end: { x: last[0], y: last[1] },
-        mid: polylineMid(points),
+        mid,
+        labelPath: [[mid.x, mid.y]],
         tangentIn: outA,
         tangentOut: { x: -outB.x || 0, y: -outB.y || 0 },
     };
 }
 
 // ── The routed connector ────────────────────────────────────────────────────
-// linkRouter.js picks the route; this turns its polyline into a shape.
+// linkRoutes.js finds the route; this turns its polyline into a shape.
 
 /**
  * Replace each interior vertex with a sampled quadratic, keeping a polyline. Each
@@ -449,43 +451,28 @@ function polylineMid(points) {
 }
 
 /**
- * The box-anchored orthogonal connector, routed by `routeOrthogonal` from the two
- * resolved ends: it leaves each node perpendicular to a side. Ends sharing a side
- * are spread before it is built (`linkEnds.js`), so it ignores `bow`.
- * @param {LinkSegment} seg the two node centres
+ * The routed orthogonal connector: the polyline `routeLinks` found for it over the
+ * whole table (`opts.route`), corners rounded. Its ends leave square to their
+ * sides, so the tangents are its first and last legs.
+ * @param {LinkSegment} _seg
  * @param {number} _bow
  * @param {LinkShapeOptions} opts
  * @returns {LinkShape | null}
  */
-function orthogonalShape(seg, _bow, opts) {
-    const A = opts.source || { cx: seg.x1, cy: seg.y1, hw: 0, hh: 0 };
-    const B = opts.target || { cx: seg.x2, cy: seg.y2, hw: 0, hh: 0 };
-    const sourceAnchor = opts.sourceAnchor || { side: seg.x2 >= seg.x1 ? 'right' : 'left', x: seg.x1, y: seg.y1 };
-    const targetAnchor = opts.targetAnchor || { side: seg.x2 >= seg.x1 ? 'left' : 'right', x: seg.x2, y: seg.y2 };
-    const route = routeOrthogonal({
-        source: { box: A, anchor: sourceAnchor },
-        target: { box: B, anchor: targetAnchor },
-        sourceGap: opts.sourceGap || 0,
-        targetGap: opts.targetGap || 0,
-        obstacles: opts.obstacles,
-        grid: opts.grid,
-    });
-    if (!route) return null;
-
-    const points = roundCorners(route.points, Number(opts.cornerRadius) || 0);
-    const first = route.points[0];
-    const last = route.points[route.points.length - 1];
-    const nA = SIDE_NORMALS[route.sourceSide];
-    const nB = SIDE_NORMALS[route.targetSide];
+function orthogonalShape(_seg, _bow, opts) {
+    const route = opts.route;
+    if (!route || route.length < 2) return null;
+    const points = roundCorners(route, Number(opts.cornerRadius) || 0);
+    const first = route[0];
+    const last = route[route.length - 1];
     return {
         points,
         curve: 'linear',
         start: { x: first[0], y: first[1] },
         end: { x: last[0], y: last[1] },
         mid: polylineMid(points),
-        // Along the edge normals, so arrowheads sit square on the edges.
-        tangentIn: nA,
-        tangentOut: { x: -nB.x || 0, y: -nB.y || 0 },
+        tangentIn: unit(route[1][0] - first[0], route[1][1] - first[1]),
+        tangentOut: unit(last[0] - route[route.length - 2][0], last[1] - route[route.length - 2][1]),
     };
 }
 
@@ -497,15 +484,17 @@ function orthogonalShape(seg, _bow, opts) {
  * on the outlines (the link backs them off by its gaps along the shape's own
  * tangents); `'box'`, the two node centres, with the boxes and resolved ends in
  * `opts`. `dock` is how an unpinned end meets its node under `dock: 'auto'`:
- * `'side'`, or (unstated) `'slide'`.
- * @type {Record<string, { anchors: string, dock?: string, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
+ * `'side'`, or (unstated) `'slide'`. `routed`: the link routes every such row of
+ * the table in one pass (`routeLinks`, `linkRoutes.js`) and hands each its
+ * polyline as `opts.route`.
+ * @type {Record<string, { anchors: string, dock?: string, routed?: boolean, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
  */
 export const LINK_SHAPES = {
     line: { anchors: 'chord', build: (seg) => lineShape(seg) },
     step: { anchors: 'chord', build: stepShape('step') },
     stepBefore: { anchors: 'chord', build: stepShape('stepBefore') },
     stepAfter: { anchors: 'chord', build: stepShape('stepAfter') },
-    orthogonal: { anchors: 'box', dock: 'side', build: orthogonalShape },
+    orthogonal: { anchors: 'box', dock: 'side', routed: true, build: orthogonalShape },
     arc: { anchors: 'chord', build: (seg, bow) => arcShape(seg, bow) },
     bezier: { anchors: 'chord', build: (seg, bow, opts) => bezierShape(seg, bow, opts) },
     loop: { anchors: 'chord', build: (seg, bow, opts) => loopShape(seg, bow, opts.loopRadius || 0, opts) },

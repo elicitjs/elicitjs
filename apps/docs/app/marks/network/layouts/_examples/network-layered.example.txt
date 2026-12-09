@@ -54,7 +54,7 @@ const chart = Elicit({
     layout.network.layered({ direction: "down", gap: 20, rankGap: 28 }),
   ],
   marks: [
-    link({ arrow: true, stroke: "#7D8B99" }),
+    link({ arrow: true, curve: "orthogonal", stroke: "#7D8B99" }),
     sticker({
       fill: "#ECF3F9",
       stroke: "#1D4467",

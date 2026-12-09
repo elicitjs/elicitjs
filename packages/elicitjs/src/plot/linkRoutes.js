@@ -4,6 +4,7 @@
 // scales or rows.
 //
 // One pipeline for every link, no mode switch:
+//   0. line up two facing ends a little out of line, within their slack (`straighten`)
 //   1. search  A* from stub to stub on a small grid of the link's own: lines at its
 //              two end boxes (± stub), the walls of the containers it may cross
 //              (± margin), and the boxes that got in the way of an earlier try. A turn
@@ -17,13 +18,16 @@
 //
 // A route depends only on its anchors and the boxes near it: a box joins a link's
 // search only once a path hit it. Grid lines snap to 1/1024 px, so two routes of
-// equal cost tie exactly, and a tie always goes the same way: to the route whose
-// legs lie further up and left. No flip-flop as a box moves a pixel.
+// equal cost tie exactly, and a tie goes the same way each time (see `search`).
 
 /**
  * Where a link meets its node. `side` is the edge it leaves by: the first leg runs
  * along that side's outward normal. null is a free end (the pointer): any direction.
- * @typedef {{ x: number, y: number, side: 'top' | 'right' | 'bottom' | 'left' | null }} RouteAnchor
+ * `slack`: how far the end may slide along its side, as [lo, hi] px added to its y on
+ * a left or right side, to its x on a top or bottom one. Two facing ends use it to
+ * meet in a straight line instead of a small jog.
+ * @typedef {{ x: number, y: number, side: 'top' | 'right' | 'bottom' | 'left' | null,
+ *             slack?: [number, number] | null }} RouteAnchor
  */
 /** Upright bounds. @typedef {{ id: number, cx: number, cy: number, hw: number, hh: number }} RouteBox */
 /**
@@ -34,9 +38,11 @@
  *             targetGap?: number, key?: string }} RouteRequest
  */
 /**
- * Axis-aligned and simplified, a → b. `crossings`: legs still through a box the
- * link may not enter (a box not in `through`, or one of its own end nodes).
- * @typedef {{ points: [number, number][], crossings: number }} Route
+ * Axis-aligned and simplified, a → b (an end with slack may have moved along its
+ * side). `crossings`: legs still through a box the link may not enter (a box not in
+ * `through`, or one of its own end nodes). `capped`: the search stopped taking in the
+ * boxes in its way after ROUNDS tries, so a crossing may be one it could have avoided.
+ * @typedef {{ points: [number, number][], crossings: number, capped: boolean }} Route
  */
 /** @typedef {{ gap?: number, stub?: number, margin?: number }} RouteOptions */
 
@@ -52,6 +58,8 @@ const NEAR = 4;
 const HIT = 100000;
 /** How many times a search may take in the boxes its last path hit. */
 const ROUNDS = 6;
+/** A step between two legs heading the same way shorter than this is taken out. */
+const JOG = 6;
 const EPS = 1e-6;
 
 /** @type {Record<string, [number, number]>} outward normal per side */
@@ -145,6 +153,7 @@ export class BoxIndex {
  * @property {string} key
  * @property {number} index
  * @property {[number, number][]} pts
+ * @property {boolean} capped
  */
 
 /**
@@ -200,6 +209,7 @@ function resolve(req, i, ctx) {
         index: i,
         /** @type {[number, number][]} */
         pts: [],
+        capped: false,
     };
     fitStubs(L);
     if (nA) L.stubA = Math.min(L.stubA, roomAhead(L, a, nA, ctx) / 2);
@@ -543,9 +553,12 @@ function search(L, p1, p3, obstacles, ctx) {
     if (L.nA) seed(headingOf(L.nA[0], L.nA[1]));
     else for (let h = 0; h < 4; h++) seed(h);
 
-    // Equal costs tie exactly; the tie goes to the route whose legs lie further up and
-    // left (BIAS: each step's length times where it runs, from the grid's top left), the
-    // same choice every time. BIAS only grows, so a tie that already loses stops there.
+    // Equal costs tie exactly. A state keeps the first path that reached it at its cost
+    // (the heap's order, the same every time); among the paths that reach the goal at
+    // the best cost, the one whose legs lie further up and left wins (BIAS: each step's
+    // length times where it runs, from the grid's top left). BIAS only grows, so a tie
+    // that already loses stops there. Comparing BIAS at every state too would be exact,
+    // but costs a third of the search for about one more flip in an orbit.
     let best = Infinity;
     let bestBias = Infinity;
     let bestK = -1;
@@ -573,7 +586,7 @@ function search(L, p1, p3, obstacles, ctx) {
             const cost = gk + stepCost(i, j, d) + (d === h ? 0 : BEND);
             const bias = bk + (d === 1 || d === 3 ? Math.abs(xs[ni] - xs[i]) * (ys[j] - ys[0]) : Math.abs(ys[nj] - ys[j]) * (xs[i] - xs[0]));
             const nk = (nj * nx + ni) * 4 + d;
-            if (STAMP[nk] !== tag || cost < G[nk] || (cost === G[nk] && bias < BIAS[nk])) {
+            if (STAMP[nk] !== tag || cost < G[nk]) {
                 STAMP[nk] = tag; G[nk] = cost; BIAS[nk] = bias; PARENT[nk] = k;
                 const hd = dist(ni, nj, d);
                 heap.push(q(cost + hd), hd, nk);
@@ -620,9 +633,10 @@ function routePath(L, ctx) {
     const taken = new Set(obstacles);
     /** @type {[number, number][]} */
     let path = [];
+    let added = false;
     for (let round = 0; round < ROUNDS; round++) {
         path = search(L, p1, p3, obstacles, ctx);
-        let added = false;
+        added = false;
         for (let i = 0; i < path.length - 1; i++) {
             const x0 = Math.min(path[i][0], path[i + 1][0]), x1 = Math.max(path[i][0], path[i + 1][0]);
             const y0 = Math.min(path[i][1], path[i + 1][1]), y1 = Math.max(path[i][1], path[i + 1][1]);
@@ -637,9 +651,51 @@ function routePath(L, ctx) {
         }
         if (!added) break;
     }
-    const pts = simplify([[a.x, a.y], ...path, [b.x, b.y]]);
+    // The last path still met a box it had not taken in.
+    L.capped = added;
+    // Take out the search's small jogs first, so settling moves whole legs.
+    const pts = dejog(L, simplify([[a.x, a.y], ...path, [b.x, b.y]]), ctx);
     for (let j = 1; j < pts.length - 2; j++) settleLeg(L, pts, j, ctx);
-    return simplify(pts);
+    return dejog(L, simplify(pts), ctx);
+}
+
+/**
+ * Take out a step shorter than JOG between two legs heading the same way (one leg
+ * kept off a box by its margin, the next lined up with a stub): one of the two moves
+ * onto the other's line, if that crosses nothing new. Stubs never move.
+ * @param {Link} L @param {[number, number][]} pts @param {Ctx} ctx
+ * @returns {[number, number][]}
+ */
+function dejog(L, pts, ctx) {
+    for (let j = 1; j < pts.length - 2; j++) {
+        const P = pts[j];
+        const Q = pts[j + 1];
+        // The step's axis: 0 when it runs along x (the legs either side are vertical).
+        const k = Math.abs(P[1] - Q[1]) < EPS ? 0 : 1;
+        const o = 1 - k;
+        const len = Math.abs(P[k] - Q[k]);
+        if (len < EPS || len >= JOG) continue;
+        const prev = pts[j - 1];
+        const next = pts[j + 2];
+        if (Math.abs(prev[k] - P[k]) > EPS || Math.abs(next[k] - Q[k]) > EPS) continue;
+        if (Math.sign(P[o] - prev[o]) !== Math.sign(next[o] - Q[o])) continue;
+        const before = countCrossings(L, pts, ctx);
+        const close = countNear(L, pts, ctx);
+        // Move the leg before the step onto the leg after it, or the other way.
+        /** @type {[number, number, number][]} [first point, last point, line] */
+        const moves = [];
+        if (j - 1 >= 1) moves.push([j - 1, j, Q[k]]);
+        if (j + 1 <= pts.length - 3) moves.push([j + 1, j + 2, P[k]]);
+        for (const [m0, m1, line] of moves) {
+            /** @type {[number, number][]} */
+            const tried = pts.map((p) => [p[0], p[1]]);
+            tried[m0][k] = line;
+            tried[m1][k] = line;
+            if (countCrossings(L, tried, ctx) > before || countNear(L, tried, ctx) > close) continue;
+            return dejog(L, simplify(tried), ctx);
+        }
+    }
+    return pts;
 }
 
 /**
@@ -695,7 +751,8 @@ function channel(L, ctx, ax, X, s0, s1, w0, w1) {
 /**
  * Where inner leg j may sit, and where it would like to. A leg whose two neighbours
  * leave to opposite sides (a Z's middle) wants the middle of its channel; one whose
- * neighbours leave to the same side (a U's far leg) wants to stay as close as it may.
+ * neighbours leave to the same side (a U's far leg) wants to stay as close as it may,
+ * but a stub off the boxes beside it.
  * @param {Link} L @param {[number, number][]} pts @param {number} j @param {Ctx} ctx
  * @param {number} reach how far past its own turns to look, for a U's far leg
  * @returns {{ ax: 0 | 1, X: number, lo: number, hi: number, want: number } | null}
@@ -741,7 +798,11 @@ function legRoom(L, pts, j, ctx, reach) {
         const l = Math.max(loRaw, free.loRaw);
         const h = Math.min(hiRaw, free.hiRaw);
         want = (l + h) / 2;
-    }
+    } else if (sp > 0) {
+        // A U's far leg passes the boxes it wraps a stub off, where it has room, so
+        // where it crosses another link's stub it is clear of that link's marker.
+        if (Number.isFinite(free.loRaw)) want = Math.max(X, free.loRaw + ctx.stub);
+    } else if (Number.isFinite(free.hiRaw)) want = Math.min(X, free.hiRaw - ctx.stub);
     return { ax, X, lo: flo, hi: fhi, want: Math.min(fhi, Math.max(flo, want)) };
 }
 
@@ -773,6 +834,25 @@ function countCrossings(L, pts, ctx) {
     return n;
 }
 
+/**
+ * How many legs pass within the margin of a box the link may not enter, its own end
+ * nodes left out.
+ * @param {Link} L @param {[number, number][]} pts @param {Ctx} ctx
+ */
+function countNear(L, pts, ctx) {
+    const m = ctx.margin - 0.5;
+    let n = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+        const x0 = Math.min(pts[i][0], pts[i + 1][0]), x1 = Math.max(pts[i][0], pts[i + 1][0]);
+        const y0 = Math.min(pts[i][1], pts[i + 1][1]), y1 = Math.max(pts[i][1], pts[i + 1][1]);
+        ctx.index.query(x0 - m, y0 - m, x1 + m, y1 + m, (o) => {
+            if (!blocks(L, o) || L.ends.includes(o)) return;
+            if (x0 < o.cx + o.hw + m && x1 > o.cx - o.hw - m && y0 < o.cy + o.hh + m && y1 > o.cy - o.hh - m) n++;
+        });
+    }
+    return n;
+}
+
 // ── Spreading legs that share a line ────────────────────────────────────────
 
 /**
@@ -783,9 +863,9 @@ function countCrossings(L, pts, ctx) {
  * @param {[number, number][]} qp @param {number} jq
  * @param {0 | 1} ax the axis the legs sit at
  * @param {1 | -1} dir walk toward the larger (1) or smaller (-1) end
- * @returns {{ order: number, pinned: boolean }} order 1 when P belongs at the larger
- *   coordinate, -1 the smaller, 0 unknown; pinned when a path turns off onto its first
- *   or last leg there, which spreading can't move
+ * @returns {{ order: number, pinned: boolean, reach: number }} order 1 when P belongs at
+ *   the larger coordinate, -1 the smaller, 0 unknown; pinned when a path turns off onto
+ *   its first or last leg there, which spreading can't move; reach, that leg's length
  */
 function walkOrder(pp, jp, qp, jq, ax, dir) {
     let hx = ax === 0 ? 0 : dir;
@@ -806,13 +886,14 @@ function walkOrder(pp, jp, qp, jq, ax, dir) {
         const s = dx * hy - dy * hx;
         return s > EPS ? 1 : s < -EPS ? -1 : 0;
     };
-    // Whether the leg a walker turns onto is a first or last leg.
+    // The length of the leg a walker turns onto when it is a first or last leg, else 0.
     const pinnedNext = (/** @type {[number, number][]} */ pts, /** @type {{ k: number, step: number }} */ w) => {
         const leg = w.step > 0 ? w.k : w.k - 1;
-        return leg === 0 || leg === pts.length - 2;
+        if (leg !== 0 && leg !== pts.length - 2) return 0;
+        return Math.hypot(pts[leg + 1][0] - pts[leg][0], pts[leg + 1][1] - pts[leg][1]) || EPS;
     };
     let left = 0;
-    let pinned = false;
+    let reach = 0;
     for (let guard = 0; guard < 64; guard++) {
         const eP = pp[P.k][0] * hx + pp[P.k][1] * hy;
         const eQ = qp[Q.k][0] * hx + qp[Q.k][1] * hy;
@@ -821,12 +902,14 @@ function walkOrder(pp, jp, qp, jq, ax, dir) {
         if (Math.abs(eP - eQ) > 0.5) {
             // The one that ends its leg first turns off there.
             left = eP < eQ ? tP : -tQ;
-            pinned = eP < eQ ? pinnedNext(pp, P) : pinnedNext(qp, Q);
+            reach = eP < eQ ? pinnedNext(pp, P) : pinnedNext(qp, Q);
             break;
         }
         if (tP !== tQ) {
             left = Math.sign(tP - tQ);
-            pinned = pinnedNext(pp, P) || pinnedNext(qp, Q);
+            const rp = pinnedNext(pp, P);
+            const rq = pinnedNext(qp, Q);
+            reach = rp && rq ? Math.min(rp, rq) : rp || rq;
             break;
         }
         if (!tP) break;
@@ -842,7 +925,7 @@ function walkOrder(pp, jp, qp, jq, ax, dir) {
     }
     // Left of the starting heading, as a coordinate: for a vertical leg walked down
     // (dir 1) left is +x; for a horizontal leg walked right, left is -y.
-    return { order: ax === 0 ? left * dir : -left * dir, pinned };
+    return { order: ax === 0 ? left * dir : -left * dir, pinned: reach > 0, reach };
 }
 
 /**
@@ -920,10 +1003,13 @@ function spreadGroup(group, links, ctx, ax) {
         const pp = links[P.li].pts;
         const qp = links[Q.li].pts;
         // Where the two ends disagree the paths must cross; let them cross at the end
-        // where neither turns onto a stub, since a stub can't be spread.
+        // where neither turns onto a first or last leg, since that leg can't be spread.
+        // Where both do, on the longer one, so the crossing is clear of the node and
+        // its marker. Following `f` crosses at the backward end, `b` at the forward one.
         const f = walkOrder(pp, P.j, qp, Q.j, ax, 1);
         const b = walkOrder(pp, P.j, qp, Q.j, ax, -1);
-        const w = f.order && b.order && f.order !== b.order && b.pinned && !f.pinned ? b.order : f.order || b.order;
+        const crossFront = b.pinned && (!f.pinned || f.reach > b.reach + 0.5);
+        const w = f.order && b.order && f.order !== b.order && crossFront ? b.order : f.order || b.order;
         if (w) return w;
         if (Math.abs(P.c - Q.c) > 0.01) return P.c - Q.c;
         const kp = links[P.li].key;
@@ -1022,12 +1108,44 @@ function contextOf(boxes, options = {}) {
  * @returns {Link | null}
  */
 function routeOne(req, i, ctx) {
-    const { a, b } = req;
-    if (!a || !b || !Number.isFinite(a.x + a.y + b.x + b.y)) return null;
+    if (!req || !req.a || !req.b || !Number.isFinite(req.a.x + req.a.y + req.b.x + req.b.y)) return null;
+    const { a, b } = straighten(req.a, req.b, ctx.stub);
     if (Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01) return null;
-    const L = resolve(req, i, ctx);
+    const L = resolve({ ...req, a, b }, i, ctx);
     L.pts = routePath(L, ctx);
     return L;
+}
+
+/**
+ * Two ends facing each other a little out of line slide toward each other along
+ * their sides, each by up to `stub` within its slack, so they meet straight. Further
+ * out of line, the jog shrinks by the same amount: no jump where it starts.
+ * @param {RouteAnchor} a @param {RouteAnchor} b @param {number} stub
+ * @returns {{ a: RouteAnchor, b: RouteAnchor }}
+ */
+function straighten(a, b, stub) {
+    const nA = a.side && NORMALS[a.side];
+    const nB = b.side && NORMALS[b.side];
+    if (!nA || !nB || nA[0] !== -nB[0] || nA[1] !== -nB[1] || (!a.slack && !b.slack)) return { a, b };
+    if ((b.x - a.x) * nA[0] + (b.y - a.y) * nA[1] <= 0) return { a, b };
+    // The axis the ends slide along: y for left and right sides, x for top and bottom.
+    const k = nA[0] ? 'y' : 'x';
+    const off = b[k] - a[k];
+    if (Math.abs(off) < 0.01) return { a, b };
+    const s = Math.sign(off);
+    const room = (/** @type {RouteAnchor} */ p, /** @type {number} */ dir) => {
+        if (!p.slack) return 0;
+        return Math.max(0, Math.min(stub, dir > 0 ? p.slack[1] : -p.slack[0]));
+    };
+    const ra = room(a, s);
+    const rb = room(b, -s);
+    const total = Math.min(Math.abs(off), ra + rb);
+    if (!total) return { a, b };
+    const da = (total * ra) / (ra + rb);
+    return {
+        a: { ...a, [k]: a[k] + s * da },
+        b: { ...b, [k]: b[k] - s * (total - da) },
+    };
 }
 
 /**
@@ -1045,7 +1163,7 @@ export function routeLinks(requests, boxes, options = {}) {
         spread(live, ctx);
         for (const L of live) L.pts = simplify(L.pts);
     }
-    return links.map((L) => (L ? { points: L.pts, crossings: countCrossings(L, L.pts, ctx) } : null));
+    return links.map((L) => (L ? { points: L.pts, crossings: countCrossings(L, L.pts, ctx), capped: L.capped } : null));
 }
 
 /**
@@ -1056,5 +1174,5 @@ export function routeLinks(requests, boxes, options = {}) {
 export function routeLink(request, boxes, options = {}) {
     const ctx = contextOf(boxes, options);
     const L = routeOne(request, 0, ctx);
-    return L ? { points: L.pts, crossings: countCrossings(L, L.pts, ctx) } : null;
+    return L ? { points: L.pts, crossings: countCrossings(L, L.pts, ctx), capped: L.capped } : null;
 }

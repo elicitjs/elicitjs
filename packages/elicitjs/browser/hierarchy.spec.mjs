@@ -513,18 +513,56 @@ test('A data model: list rows and tables placed by their fields (/marks/hierarch
         Math.abs(b0[f].left - b0[t].left) < 1 && Math.abs(b0[f].right - b0[t].right) < 1
         && b0[f].top >= b0[t].top - 0.5 && b0[f].bottom <= b0[t].bottom + 0.5));
     check('stretch: every field row spans its table', spans, JSON.stringify(b0));
-    check('layered: the tables are placed by the links between their fields',
-        b0.orders.left > b0.users.right && b0.orders.left > b0.products.right, JSON.stringify({ users: b0.users, orders: b0.orders }));
-    // The link labels sit in the gap between the ranks.
-    const labels = await page.$$eval('#lists .chart svg text', (ts) => ts.filter((t) => ['places', 'appears in'].includes(t.textContent))
-        .map((t) => { const r = t.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
-    const gapLeft = Math.max(b0.users.right, b0.products.right);
-    check('layered: the rank gap is wider than each link label', labels.length === 2
-        && labels.every((l) => b0.orders.left - gapLeft > l.right - l.left), `${JSON.stringify(labels)} gap ${b0.orders.left - gapLeft}`);
-    // -- Dragging a table carries its rows
+    check('layered: the tables are placed by the links between their fields, one rank below the other',
+        b0.products.top > b0.users.bottom && b0.orders.top > b0.products.bottom, JSON.stringify({ users: b0.users, products: b0.products, orders: b0.orders }));
+    // -- The relationships: elbows from wall to wall, crow's feet, labels clear of the tables
+    // Each link's route, label and marker count, with the client boxes of its two fields.
+    const erLinks = () => page.$eval('#lists .chart > div', (e) => {
+        const c = e.__chart;
+        const client = (p) => c.toClient({ x: p[0], y: p[1] });
+        return c.getData().links.map((l, i) => {
+            const views = c.scene({ table: 'links', index: i });
+            const line = views.find((v) => v.route);
+            const marks = views.filter((v) => v.type === 'path').length;
+            return {
+                source: l.source, target: l.target,
+                route: line ? line.route.map(client) : [],
+                label: line && line.labelPoint ? c.toClient(line.labelPoint) : null,
+                paths: marks,
+            };
+        });
+    });
+    const tables = ['users', 'products', 'orders'];
+    const crossesTable = (route, b, skip) => tables.filter((t) => !skip.includes(t)).some((t) => route.slice(1).some((q, k) => {
+        const p = route[k];
+        const x0 = Math.min(p.x, q.x), x1 = Math.max(p.x, q.x), y0 = Math.min(p.y, q.y), y1 = Math.max(p.y, q.y);
+        return x0 < b[t].right - 0.5 && x1 > b[t].left + 0.5 && y0 < b[t].bottom - 0.5 && y1 > b[t].top + 0.5;
+    }));
+    const onWall = (pt, f) => (Math.abs(pt.x - f.left) < 1.5 || Math.abs(pt.x - f.right) < 1.5)
+        && Math.abs(pt.y - (f.top + f.bottom) / 2) < 1;
+    const erTidy = (ls, b) => ls.every((l) => l.route.length > 2
+        && onWall(l.route[0], b[l.source]) && onWall(l.route[l.route.length - 1], b[l.target])
+        && !crossesTable(l.route, b, [l.source.split('.')[0], l.target.split('.')[0]]));
+    const l0 = await erLinks();
+    check('data model: each link leaves its field at the table\'s wall, level with the row, and crosses no other table',
+        l0.length === 3 && erTidy(l0, b0), JSON.stringify(l0.map((l) => [l.source, l.target, l.route[0], l.route[l.route.length - 1]])));
+    // Line, hit path, and a crow's foot of two or more parts at each end.
+    check('data model: each link draws a marker of several parts at both ends', l0.every((l) => l.paths >= 6), JSON.stringify(l0.map((l) => l.paths)));
+    check('data model: no label sits on a table', l0.every((l) => l.label && !tables.some((t) =>
+        l.label.x > b0[t].left && l.label.x < b0[t].right && l.label.y > b0[t].top && l.label.y < b0[t].bottom)), JSON.stringify(l0.map((l) => l.label)));
+    // Users and products are stacked: their link loops round one side.
+    const sells = l0.find((l) => l.target === 'products.seller_id');
+    const sellsSide = (pt, f) => (Math.abs(pt.x - f.right) < 1.5 ? 'right' : 'left');
+    check('data model: a link between stacked tables leaves and enters on one side',
+        sells && sellsSide(sells.route[0], b0['users.id']) === sellsSide(sells.route[sells.route.length - 1], b0['products.seller_id']),
+        JSON.stringify(sells && [sells.route[0], sells.route[sells.route.length - 1]]));
+    // -- Dragging a table carries its rows, and the links stay tidy
     const from = { x: (b0.orders.left + b0.orders.right) / 2, y: b0.orders.top + 8 };
     await drag(from, { x: from.x + 40, y: from.y + 30 });
     const b1 = await boxes();
+    const l1 = await erLinks();
+    check('data model: after a drag, the links still meet their rows at the walls and cross no other table',
+        erTidy(l1, b1), JSON.stringify(l1.map((l) => [l.source, l.target, l.route[0], l.route[l.route.length - 1]])));
     const moved = (id) => ({ dx: b1[id].left - b0[id].left, dy: b1[id].top - b0[id].top });
     const m = moved('orders');
     check('drag: the table moves', Math.abs(m.dx - 40) < 2 && Math.abs(m.dy - 30) < 2, JSON.stringify(m));

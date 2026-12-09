@@ -48,7 +48,7 @@ export const MARK_OPTIONS = {
     image: [],
     line: ['orientation', 'curve', 'handles', 'handleSize', 'handleColor', 'connect', 'closed'],
     link: [
-        'curve', 'curvature', 'spread', 'arrow', 'arrowSize',
+        'curve', 'curvature', 'spread', 'arrow', 'sourceArrow', 'targetArrow', 'arrowSize',
         'inset', 'sourceInset', 'targetInset', 'loopRadius', 'format',
         'labelBackground', 'labelPadding', 'labelRadius', 'labelOpacity',
         'cornerRadius', 'sourceSide', 'targetSide',

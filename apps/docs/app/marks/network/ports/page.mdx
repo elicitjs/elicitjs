@@ -12,6 +12,7 @@ import portsRewire from './_examples/ports-rewire.example.txt';
 import portsLimits from './_examples/ports-limits.example.txt';
 import sides from './_examples/sides.example.txt';
 import docking from './_examples/dock.example.txt';
+import placement from './_examples/placement.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -72,9 +73,29 @@ To place a side end, the link starts on that side of the node's box and moves in
 
 `inset` sets how far from a node's outline a link stops, in px (default `0`). `sourceInset` and `targetInset` set each end. An end at a port touches the port. An arrowhead fits in the gap, its tip on the outline. Both back off along the link's own direction at that end.
 
-An `"orthogonal"` connector leaves each end square to its side and joins the two with the fewest turns. Two ends nearly in line join with one straight leg; further apart, they join with a Z. It routes around a node in the way, and overlapping nodes get the plain route. `"line"` and `"bezier"` connectors meet the outline too, and a bezier leaves a side end square-on.
+`"line"` and `"bezier"` connectors meet the outline too, and a bezier leaves a side end square-on. An `"orthogonal"` connector routes between its ends; see [Orthogonal routing](#orthogonal).
 
 A node turned by `angle` turns its sides and ports with it, and a side names the node's own side. An `"orthogonal"` connector runs on the screen's axes, so a side on a turned node is the side of the space it takes on screen, and the end still touches the turned outline.
+
+</Section>
+
+<Section id="orthogonal" title="Orthogonal routing">
+
+An `"orthogonal"` connector leaves each end square to its side, runs a short stub straight out, and joins the two stubs with the fewest turns that keep clear of every node in the way:
+
+- Two facing ends nearly in line, each alone on its side and not at a port, slide along the flat part of their sides to meet in one straight leg.
+- Ends further apart join with a Z, its middle leg halfway between the two nodes.
+- A node in the way sends the link round it. The leg that passes it keeps a stub&rsquo;s length off, so where it crosses another link&rsquo;s stub it misses that link&rsquo;s marker.
+
+A route depends only on its two ends and the nodes near it. Moving a node redraws only the links it was in the way of, and a link changes shape only where an end changes side or a node starts or stops blocking it. Two nodes with the same centre have no side facing each other, and draw no link between them.
+
+`gap` (default `10`) is also the space between parallel links. Legs of different links on one line spread `gap` px apart, in the order that lets them part without crossing. Where two links must cross, they cross away from the nodes.
+
+Where two boxes overlap on one axis and a link must leave both by sides on that axis, as ports on the left and right of field rows in stacked tables do, both ends take the same side, the one where the boxes&rsquo; edges are closer. The link loops round beside them instead of crossing between them.
+
+In a chart that draws [containers](/marks/hierarchy/containers), a link crosses the walls of the containers that hold its two ends and leaves them by the shortest way. Every other container is a node in its way, and so is every row inside a container the link enters. See [A data model](/marks/hierarchy/arrange#lists).
+
+`cornerRadius` rounds the turns (default `8`; `0` is square).
 
 <Example
   code={routing}
@@ -182,13 +203,14 @@ The gestures write those columns, and write the links table's `source` and `targ
     <tbody>
       <tr><td>port to port</td><td>a new row, with both sides</td></tr>
       <tr><td>port to a node&rsquo;s body</td><td>a new row; the target side is <code>null</code></td></tr>
+      <tr><td>a link&rsquo;s end to another place on its own node</td><td>that row, with that end&rsquo;s new side (and offset)</td></tr>
       <tr><td>a link&rsquo;s end to another node</td><td>that row re-pointed, with its new side</td></tr>
       <tr><td>a link&rsquo;s end to empty space</td><td>that row removed</td></tr>
     </tbody>
   </table>
 </div>
 
-A `null` side is unpinned. It meets the facing port, or meets a node that has no ports as [`dock`](#routing) says. With no side channel or [side option](#sides), every end is unpinned.
+A `null` side is unpinned. It meets the facing port, or meets a node that has no ports as [`dock`](#routing) says. With no side channel or [side option](#sides), every end is unpinned. To record where along the edge each end sits too, see [Placing ends on an edge](#placing).
 
 `edit.network.rewire()` in the `link` mark's `edits` puts a handle on each end while you hover the connector. Drag one to another node to reconnect it, or into empty space to disconnect it. `rewire({ channels: ["target"] })` handles one end only.
 
@@ -216,6 +238,44 @@ Constraints decide which ports show. Here each step shows an `out` port until it
       <i>Done</i>: no port either. <b>Drag</b> from <i>Check</i> and only the left-hand
       ports of the other steps appear. Drag the end of <i>Ask</i>&rsquo;s link into
       space and its port comes back.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="placing" title="Placing ends on an edge">
+
+To record where along the edge each end sits, add `sourceOffset` and `targetOffset` channels. Declare them as `quantitative` over `[-0.5, 0.5]`, the fraction of the side from its middle (see [`sourceOffset`](#routing)). With a side and an offset column for an end, where you drop it decides what is written:
+
+<div className="api-table-wrap">
+  <table className="api-table">
+    <thead>
+      <tr><th>drop on</th><th>side</th><th>offset</th><th>the end</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>a port</td><td>that side</td><td><code>null</code></td><td>sits at the port</td></tr>
+      <tr><td>a node&rsquo;s edge</td><td>the nearest side</td><td>the nearest point on it</td><td>stays where you put it</td></tr>
+      <tr><td>a node&rsquo;s body</td><td><code>null</code></td><td><code>null</code></td><td>follows <a href="#routing"><code>dock</code></a></td></tr>
+    </tbody>
+  </table>
+</div>
+
+The **edge** is the band within 8px of the node&rsquo;s outline, outside it or inside it. On a small node it reaches less far in, so the middle stays body. An edge drop snaps to the side&rsquo;s middle and to its quarter points (offsets `0`, `-0.25` and `0.25`) when it comes within 6px of one, or within a tenth of a short side. Anywhere else it keeps the exact place, to a thousandth. While you drag, the dashed link already ends where a release would put it. On a node with ports, an edge drop takes only a side the ports allow. Without an offset column, a drop on the edge inside the outline is a body drop and one outside it lands nowhere.
+
+Dragging an end along its own node&rsquo;s edge re-places it, and dropping it on that node&rsquo;s body makes it automatic again.
+
+<Example
+  code={placement}
+  title="Placing ends by hand"
+  blurb="Stickers with ports on every side; the link records a side and an offset for each end."
+  try={(
+    <>
+      <b>Hover</b> a connector and drag its end along the edge of its note: it stays where
+      you let go, and <code>getData()</code> gains its side and offset. Drop it near a
+      corner, then on a quarter point, and watch it snap. Drop it in the middle of the note
+      and both columns go back to <code>null</code>. <b>Drag</b> <i>Hub</i> about: placed
+      ends keep their place.
     </>
   )}
 />

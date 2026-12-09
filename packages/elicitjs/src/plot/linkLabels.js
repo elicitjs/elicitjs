@@ -4,9 +4,11 @@
 //
 // A label sits centred on its link's best straight run: the longest, with a
 // horizontal run counted double, since a label reads along it and its plate masks
-// the line. If it would overlap a box or a label already placed, it slides along
-// that run, then tries the other runs, then slides along the whole path from its
-// midpoint, and last sits at the midpoint. Labels are placed in index order.
+// the line. If it would overlap a box, a label already placed or another link's
+// line, it slides along that run, then tries the other runs, then slides along the
+// whole path from its midpoint. Where nothing is clear of the other lines, the same
+// search runs again letting them pass under it; last it sits at the midpoint.
+// Labels are placed in index order.
 //
 // So that a label doesn't hop between runs as a node moves a pixel, every run within
 // PREFER of the best counts as tied, and the first of those along the path wins.
@@ -121,8 +123,32 @@ export function placeLabels(paths, sizes, boxes, options = {}) {
         return true;
     };
 
-    const clear = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ hw, /** @type {number} */ hh) => {
+    // Every link's segments, hashed by cell, so a label can keep off the other lines.
+    /** @type {Map<number, { li: number, ax: number, ay: number, bx: number, by: number }[]>} */
+    const lines = new Map();
+    paths.forEach((pts, li) => {
+        if (!pts) return;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const [ax, ay] = pts[i];
+            const [bx, by] = pts[i + 1];
+            const seg = { li, ax, ay, bx, by };
+            cells(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by), (key) => {
+                const list = lines.get(key);
+                if (list) list.push(seg); else lines.set(key, [seg]);
+            });
+        }
+    });
+    const crossesLine = (/** @type {number} */ li, /** @type {number} */ x0, /** @type {number} */ y0,
+        /** @type {number} */ x1, /** @type {number} */ y1) => !cells(x0, y0, x1, y1, (key) => {
+        for (const g of lines.get(key) || []) {
+            if (g.li !== li && segmentHitsBox(g, x0, y0, x1, y1)) return false;
+        }
+    });
+
+    const clear = (/** @type {number} */ li, /** @type {boolean} */ strict,
+        /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ hw, /** @type {number} */ hh) => {
         const x0 = x - hw - pad, x1 = x + hw + pad, y0 = y - hh - pad, y1 = y + hh + pad;
+        if (strict && crossesLine(li, x - hw, y - hh, x + hw, y + hh)) return false;
         let ok = true;
         index.query(x0, y0, x1, y1, (o, i) => {
             if (!ok) return;
@@ -165,21 +191,45 @@ export function placeLabels(paths, sizes, boxes, options = {}) {
         const best = fits.reduce((m, f) => Math.max(m, f.score), 0);
         const near = fits.filter((f) => f.score >= best * (1 - PREFER));
         const rest = fits.filter((f) => f.score < best * (1 - PREFER)).sort((p, r) => r.score - p.score);
-        for (const { r, extent } of [...near, ...rest]) {
-            const reach = (r.len - extent) / 2 - corner;
-            for (const off of slides(reach, step)) {
-                const t = r.len / 2 + off;
-                const x = r.x0 + r.ux * t;
-                const y = r.y0 + r.uy * t;
-                if (clear(x, y, hw, hh)) return put(x, y);
+        for (const strict of [true, false]) {
+            for (const { r, extent } of [...near, ...rest]) {
+                const reach = (r.len - extent) / 2 - corner;
+                for (const off of slides(reach, step)) {
+                    const t = r.len / 2 + off;
+                    const x = r.x0 + r.ux * t;
+                    const y = r.y0 + r.uy * t;
+                    if (clear(li, strict, x, y, hw, hh)) return put(x, y);
+                }
             }
-        }
-        // No run has room: slide along the whole path from its midpoint.
-        for (const off of slides(total / 2, step)) {
-            const [x, y] = along(pts, total / 2 + off);
-            if (clear(x, y, hw, hh)) return put(x, y);
+            // No run has room: slide along the whole path from its midpoint.
+            for (const off of slides(total / 2, step)) {
+                const [x, y] = along(pts, total / 2 + off);
+                if (clear(li, strict, x, y, hw, hh)) return put(x, y);
+            }
         }
         const [x, y] = along(pts, total / 2);
         return put(x, y);
     });
+}
+
+/**
+ * Whether a segment touches a box (Liang–Barsky clipping).
+ * @param {{ ax: number, ay: number, bx: number, by: number }} g
+ * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
+ */
+function segmentHitsBox(g, x0, y0, x1, y1) {
+    const dx = g.bx - g.ax;
+    const dy = g.by - g.ay;
+    let t0 = 0;
+    let t1 = 1;
+    for (const [p, q] of [[-dx, g.ax - x0], [dx, x1 - g.ax], [-dy, g.ay - y0], [dy, y1 - g.ay]]) {
+        if (Math.abs(p) < 1e-12) {
+            if (q < 0) return false;
+            continue;
+        }
+        const t = q / p;
+        if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+        else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
 }

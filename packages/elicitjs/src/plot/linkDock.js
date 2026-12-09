@@ -15,6 +15,9 @@
 //   side    start on that side of the box, at a place along it, and travel inward
 //           along the side's normal until the outline is touched
 //
+// `undock` runs it backward: a point near the outline to the side and offset
+// that dock there, for an edit that records where a link end was dropped.
+//
 // Everything is worked out on the upright box and turned with it (`angle`).
 
 import { SIDE_NORMALS, LINK_SIDES, fromBox, toBox, sideNormal, turn } from './linkRouter.js';
@@ -171,6 +174,15 @@ function enterLocal(box, side, along) {
 }
 
 /**
+ * A place along a side kept just inside the outline's reach there.
+ * @param {number} lo @param {number} hi @param {number} along
+ */
+function clampAlong(lo, hi, along) {
+    const eps = Math.min(0.01, (hi - lo) / 4);
+    return hi - lo < 1e-6 ? (lo + hi) / 2 : Math.min(hi - eps, Math.max(lo + eps, along || 0));
+}
+
+/**
  * Dock on a side: start `along` px clockwise from the side's midpoint and travel
  * inward along its normal to the outline. A place past the outline's reach on
  * that side is clamped to it.
@@ -179,8 +191,7 @@ function enterLocal(box, side, along) {
  */
 export function dockSide(box, side, along) {
     const [lo, hi] = sideReach(box, side);
-    const eps = Math.min(0.01, (hi - lo) / 4);
-    const a = hi - lo < 1e-6 ? (lo + hi) / 2 : Math.min(hi - eps, Math.max(lo + eps, along || 0));
+    const a = clampAlong(lo, hi, along);
     const local = enterLocal(box, side, a) || enterLocal(box, side, (lo + hi) / 2) || { x: 0, y: 0 };
     const p = fromBox(box, { x: box.cx + local.x, y: box.cy + local.y });
     return { x: p.x, y: p.y, along: a };
@@ -243,6 +254,38 @@ export function dock(box, port, toward) {
     }
     const p = fromBox(box, { x: box.cx + out.x, y: box.cy + out.y });
     return { x: p.x, y: p.y, side, offset: edge ? along / edge : 0, normal: sideNormal(box, side), slides: true };
+}
+
+/**
+ * The inverse of `dock`: the place on the outline nearest a point, as the side and
+ * offset that dock there (`dock(box, { side, offset }, …)` lands on `x`, `y`).
+ * Each side offers the outline point straight in from the pointer's place along
+ * it; the nearest wins. `sides` limits the sides offered (a node's ports). Null
+ * when no side reaches the outline.
+ * @param {DockBox} box
+ * @param {{ x: number, y: number }} point
+ * @param {string[]} [sides]
+ * @returns {{ side: string, offset: number, x: number, y: number, distance: number } | null}
+ */
+export function undock(box, point, sides = LINK_SIDES) {
+    const p = toBox(box, point);
+    const qx = p.x - box.cx;
+    const qy = p.y - box.cy;
+    /** @type {{ side: string, along: number, local: { x: number, y: number }, distance: number } | null} */
+    let best = null;
+    for (const side of sides) {
+        const { t } = frameOf(box, side);
+        const [lo, hi] = sideReach(box, side);
+        const along = clampAlong(lo, hi, qx * t.x + qy * t.y);
+        const local = enterLocal(box, side, along);
+        if (!local) continue;
+        const distance = Math.hypot(local.x - qx, local.y - qy);
+        if (!best || distance < best.distance - 1e-9) best = { side, along, local, distance };
+    }
+    if (!best) return null;
+    const edge = sideLength(box, best.side);
+    const at = fromBox(box, { x: box.cx + best.local.x, y: box.cy + best.local.y });
+    return { side: best.side, offset: edge ? best.along / edge : 0, x: at.x, y: at.y, distance: best.distance };
 }
 
 /**

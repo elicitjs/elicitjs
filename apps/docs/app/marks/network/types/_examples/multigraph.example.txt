@@ -41,7 +41,6 @@ const chart = Elicit({
       inset: 3,
       stroke: "#94A5B3",
       strokeWidth: 1.5,
-      labelBackground: true,
       edits: [remove({ when: when.alt })],
       channels: { text: { field: "title", edit: editText() } },
     }),

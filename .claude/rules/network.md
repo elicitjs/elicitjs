@@ -3,6 +3,9 @@ paths:
   - "packages/elicitjs/src/plot/link.js"
   - "packages/elicitjs/src/plot/linkGeometry.js"
   - "packages/elicitjs/src/plot/linkRouter.js"
+  - "packages/elicitjs/src/plot/linkRoutes.js"
+  - "packages/elicitjs/src/plot/linkLabels.js"
+  - "packages/elicitjs/src/plot/linkMarkers.js"
   - "packages/elicitjs/src/plot/linkDock.js"
   - "packages/elicitjs/src/plot/linkEnds.js"
   - "packages/elicitjs/src/plot/port.js"
@@ -23,9 +26,11 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 
 ## Connector shapes
 
-- A shape is a row in `LINK_SHAPES` (`plot/linkGeometry.js`), never a branch in `link.build()`. Each entry is `{ anchors, dock?, build }`; `build` returns `{ d? | points?+curve?, hit?, start, end, mid, tangentIn, tangentOut }`.
-- `anchors: 'chord'` = the segment between the docked ends; `'box'` = the boxes plus the docked anchors (`sourceAnchor`/`targetAnchor`), and the route backs off by its gap along the side normal. `dock: 'side'` makes `dock: 'auto'` dock that shape on sides (orthogonal).
-- Arrowheads and endpoint handles go at the shape's own `start`/`end`; labels at `mid`; arrows point down the tangents.
+- A shape is a row in `LINK_SHAPES` (`plot/linkGeometry.js`), never a branch in `link.build()`. Each entry is `{ anchors, dock?, routed?, build }`; `build` returns `{ d? | points?+curve?, hit?, labelPath?, start, end, mid, tangentIn, tangentOut }`.
+- `anchors: 'chord'` = the segment between the docked ends; `'box'` = the docked anchors on the boxes. `dock: 'side'` makes `dock: 'auto'` dock that shape on sides. `routed: true` (orthogonal) gets `opts.route` from the table's routing pass and draws nothing without one.
+- A marker is a row in `LINK_MARKERS` (`plot/linkMarkers.js`): `build(size, strokeWidth)` → `{ parts, inset, reach }` in a frame where the tip is the origin. `sourceArrow`/`targetArrow` name it (raw per row, default `'triangle'`; an unknown name warns `invalid-value` and draws the triangle); `arrow` says which ends carry one; `arrowSize` (raw per row, default 8) is the one unit every marker is drawn on. The marker's `inset` is the end's gap, so the line stops where a solid marker begins.
+- Markers and endpoint handles go at the shape's own `start`/`end`, along its tangents (tip = end + direction × inset). Labels are placed by `placeLabels` (`plot/linkLabels.js`) on `labelPath || points || hit`, measured by `core/measure.js`; the plate and `editBox` follow the placed centre. A label keeps clear of node boxes, marker boxes, other labels and, when it can, other links' lines; with no room it sits at `mid`. Labels are placed in row order.
+- Each link node carries `linkRoute` (the drawn polyline) and `linkLabel` (the label's centre); `chart.scene()` reads them as `route` and `labelPoint`.
 - Prefer `points` over `d`: only polylines are pickable (`edit/pick.js`) and canvas-drawable. A `d` shape must return a sampled `hit` polyline via `plot/hitpath.js` (rounded corners go through `sampleQuadratic`). `link` emits the hit path first, beneath the paint.
 - Curvature is signed and dimensionless (apex fraction of the chord), so `separationBows` fans pairs apart arithmetically.
 
@@ -44,13 +49,19 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 - An unpinned end is `side` or `slide` by `dock` (read raw per row; `'auto'` asks the shape's `LINK_SHAPES` entry). A port end is always a side.
 - The side rule (`sidesFacing`): if the boxes are apart on x only, the x sides face; on y only, the y sides. Apart on both, the chart's flow axis decides (`flowAxis`: the majority of x-only vs y-only links; not on turned boxes), else the larger gap. Overlapping, the larger gap. It is a function of separation, not angle, so an end holds its side while its node orbits; flips happen only where the boxes stop overlapping on an axis. Ports and pinned sides choose from that preference order (`chooseSide`).
 - Side ends with no offset are grouped by node and side, sorted by where their other end lies (`atan2`, ties by row), and spread `gap` px apart, compressed to fit the side's reach. An explicit offset pins the end and takes no slot.
-- Two facing side ends on box kinds close a small jog (`alignFacing`, up to `MIN_STUB`).
+- On an axis where the two boxes overlap, the cross side is shared (`sharedSide`): both ends take the side where their edges line up closer, so a link forced onto that axis (ports, a pinned side) loops round the pair instead of crossing between them.
+- A diagonal pair follows the flow axis only when the gap along it is at least `FLOW_ROOM` (32 px, two stubs); else the larger gap decides.
+- On a routed shape, a lone side end (no offset, no port) on a flat side gets `slack`: how far it may slide along its side within the outline's flat part, so the router can pull two facing ends into line instead of drawing a small jog.
 - Slide ends resolve last, toward the other end's anchor when it has one, else its centre.
 - `gap`/`inset` and arrowheads back off along the link's own direction at that end (chord kinds build twice to read their tangents); an end at a port takes no inset.
 
-## Routing (`plot/linkRouter.js`)
+## Routing (`plot/linkRoutes.js`)
 
-- `routeOrthogonal` takes the docked anchors and backs each off by its gap along its side's normal. The grid search (`routingGrid` + `searchGrid`) is a repair, run only when the plain Z/C/L route crosses a box, falling back to the plain route if no path exists. `link.build` builds boxes and grid once per build.
+- `link.build` routes every routed row of the table in one `routeLinks(requests, boxes, { gap, stub })` pass, after the ends. `linkRouter.js` keeps only box geometry (sides, normals, `fromBox`/`toBox`, `boxBounds`, `loopSides`).
+- Each request's anchors are the docked ends backed off by their gap (inset plus marker inset) along the side normal. `stub` is at least 16 px and longer than any crow's foot the line runs under.
+- Boxes: every top-level node, plus the rows inside each container some link enters. `through`: the link's two end nodes and all their ancestors (`treeOf`), so a link may cross only its own containers' walls; every other box is an obstacle. Concentric end boxes have no route.
+- Per link: straighten two facing ends within their slack; A* on a small grid of the link's own lines (end boxes ± stub, obstacle boxes ± margin), taking in only boxes a path hit (at most `ROUNDS`, then `capped`, which warns `degraded-drawing`); take out jogs under `JOG`; settle inner legs (a Z's middle to its channel's middle, a U's far leg a stub off the boxes it wraps); take out jogs again. Then legs of different links on one line spread `gap` apart, ordered to part without crossing; where two must cross, at the end with the longer free leg.
+- Equal costs tie exactly (grid lines snap to 1/1024 px); a state keeps the first path that reached it at its cost (chosen with `npm run bench` plus the orbit test, `test/link-continuity.test.js`). A route depends only on its anchors and the boxes near it.
 - The public curves are `LinkCurve` (`LINK_CURVES`). `loop` is an internal kind for a self-loop only; an author's `curve: 'loop'` warns.
 - A `bezier` leaving a side takes its normal as the tangent (arm capped when facing away).
 - Loops dock on their node's outline (`loopSides`, through `dock`). A loop never lands on the port the drag started from, and on the starting body only once the pointer moved (`session.fromPoint`).
@@ -61,7 +72,7 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 - The engine desugars it once into a sibling port feature placed on the host's `nodeBox`, painted after the host, so a port drag reaches `connect` and never the host's `move`. No standalone port mark.
 - On a node with ports, an unpinned end takes the usable side first in the side rule's order (`portSidesFor` + `chooseSide`) — a deliberate choice, like a board tool's magnets. Port dots sit on the outline (`portAnchor`, through `dock`).
 - Visibility is state, decided by the engine's state pass: at rest, the ports a link can leave by (only if it could land somewhere); while dragging, exactly the drop targets. "Could land" is a trial commit: an edit declares `Edit.targets`, `reachableKeys` runs each through `computeEdit` without committing, the connect driver parks them as `session.targets`, and the state pass lights those `portKey`s across features. Hidden = opacity 0 and no pointer events.
-- Link end handles are `onHover` + `raise`. Dragging one re-points that end; dropping it on nothing removes the link (a link can't dangle). Body drops write `null`, never a chosen side.
+- Link end handles are `onHover` + `raise`. Dragging one re-points or re-places that end; dropping it on nothing removes the link (a link can't dangle). Body drops write `null`, never a chosen side.
 
 ### If ports move to the UI layer
 
@@ -73,11 +84,17 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 ## Sides as data
 
 - `sourceSide`/`targetSide` are read raw like `curve`/`arrow`: a mark option or `{ fn }`, and a column only when the link's channel names a `field`. That channel is what `connect` and `rewire` write (`ctx.targetChannels`). Never invent columns from a schema key, and never name a column in an edit option.
+- `sourceOffset`/`targetOffset` work the same way. An edit writes an offset only where that channel names a field, and writes the side with it.
+- Where a drop lands (`landingOf` in `edit/network.js`), in order: a port dot (its side, offset `null`); the edge, within `EDGE_REACH` 8px outside a declared outline or `min(8, 0.3 × the short half side)` inside it (the nearest side and place, through `undock`); the body (both `null`, so the end docks itself). The edge counts only where the link has an offset column, and only on sides the ports allow.
+- `undock(box, point, sides)` in `linkDock.js` is `dock`'s inverse: the nearest point on the outline as `{ side, offset, x, y, distance }`. `dock(box, undock(box, p))` returns the same point on every shape, turned too (`test/linkDock.test.js`).
+- An edge drop snaps the offset to the middle or a quarter (`SNAPS`) within `min(6px, a tenth of the side)`; otherwise it keeps three decimals (`snapOffset`). The preview draws what a release writes.
 
 ## Edits
 
 - `connect` goes on a node mark's `ports` channel (or node mark `edits`) with no `scope`. `rewire`/`reverse` go on `link` with `scope: 'network'`.
 - `connect` beside a plain `move` on the same node fights (`warnConnectConflict`); fix with `when.shift` / `when.noShift`, or better, put `connect` on `ports`.
+- `rewire` dropped on the end's own node places it again (another side, place or `null`); it changes nothing within `PRESS_SLOP` 3px of the press. `reverse` swaps the offset columns with the sides.
+- The centre `threshold` is only for nodes with no declared box; a node that draws a shape lands by its outline.
 
 ## Layouts that place nodes
 

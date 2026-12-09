@@ -249,7 +249,8 @@ describe('routeLink continuity', () => {
         const by = orbit('fixed', true);
         expect(by.crossings).toBe(0);
         expect(by.changes).toBeLessThanOrEqual(10);
-        expect(by.worst).toBeLessThan(134);
+        // A U's far leg keeps a stub (16 px) off the box it wraps, so a flip moves it further.
+        expect(by.worst).toBeLessThan(142);
     });
 
     it('the caller\'s facing sides: a jump only where a side flips', () => {

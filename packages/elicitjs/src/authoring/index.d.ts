@@ -591,6 +591,11 @@ export type LinkShape = {
         x: number;
         y: number;
     };
+    /**
+     * where a label may sit, when not on the
+     * drawn line (a loop's label sits past its apex)
+     */
+    labelPath?: [number, number][] | undefined;
 };
 export type LinkSegment = {
     x1: number;
@@ -637,14 +642,6 @@ export type LinkShapeOptions = {
      */
     targetGap?: number | undefined;
     /**
-     * where the route leaves the source (`linkEnds.js`)
-     */
-    sourceAnchor?: import("../plot/linkRouter.js").RouteEnd | undefined;
-    /**
-     * where it enters the target
-     */
-    targetAnchor?: import("../plot/linkRouter.js").RouteEnd | undefined;
-    /**
      * a self-loop's node: the outline point `along` px clockwise from a side's midpoint
      */
     dock?: ((side: string, along: number) => {
@@ -666,9 +663,9 @@ export type LinkShapeOptions = {
         y: number;
     } | undefined;
     /**
-     * every node box in the chart, for a routed kind to avoid
+     * a routed kind's polyline, found over the whole table
      */
-    obstacles?: LinkBox[] | undefined;
+    route?: [number, number][] | null | undefined;
     /**
      * the edge a self-loop leaves by (`loopSides`)
      */
@@ -681,10 +678,6 @@ export type LinkShapeOptions = {
      * how many loops sit inside this one on its edge
      */
     nest?: number | undefined;
-    /**
-     * the chart's routing grid, for detours
-     */
-    grid?: import("../plot/linkRouter.js").RoutingGrid | undefined;
 };
 /**
  * The link shapes, keyed by kind. `loop` is internal: it is used only for a row
@@ -694,12 +687,15 @@ export type LinkShapeOptions = {
  * on the outlines (the link backs them off by its gaps along the shape's own
  * tangents); `'box'`, the two node centres, with the boxes and resolved ends in
  * `opts`. `dock` is how an unpinned end meets its node under `dock: 'auto'`:
- * `'side'`, or (unstated) `'slide'`.
- * @type {Record<string, { anchors: string, dock?: string, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
+ * `'side'`, or (unstated) `'slide'`. `routed`: the link routes every such row of
+ * the table in one pass (`routeLinks`, `linkRoutes.js`) and hands each its
+ * polyline as `opts.route`.
+ * @type {Record<string, { anchors: string, dock?: string, routed?: boolean, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
  */
 export const LINK_SHAPES: Record<string, {
     anchors: string;
     dock?: string;
+    routed?: boolean;
     build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null;
 }>;
 // ── from src/plot/hitpath.js ────────────────────────────────────────────────

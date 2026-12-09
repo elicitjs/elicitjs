@@ -11,7 +11,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "link({ channels, curve, curvature, spread, arrow, arrowSize, inset, sourceInset, targetInset, loopRadius, cornerRadius, sourceSide, targetSide, sourceOffset, targetOffset, dock, gap, labelBackground, labelPadding, labelRadius, labelOpacity, format, handles, handleSize, handleColor, table, edits, id }) → Mark",
+      "link({ channels, curve, curvature, spread, arrow, sourceArrow, targetArrow, arrowSize, inset, sourceInset, targetInset, loopRadius, cornerRadius, sourceSide, targetSide, sourceOffset, targetOffset, dock, gap, labelBackground, labelPadding, labelRadius, labelOpacity, format, handles, handleSize, handleColor, table, edits, id }) → Mark",
     ],
     options: [
       {
@@ -24,13 +24,16 @@ export const api: ApiEntry[] = [
             <code className="inline">x</code>/<code className="inline">y</code> say how a <em>node</em> is
             positioned (default: the node table’s <code className="inline">x</code> and{" "}
             <code className="inline">y</code>). <code className="inline">text</code> draws a label on the
-            path. <code className="inline">curve</code> and <code className="inline">arrow</code> take a
-            column, so one mark can draw several kinds of connector. Style channels (
+            path. <code className="inline">curve</code>, <code className="inline">arrow</code>,{" "}
+            <code className="inline">sourceArrow</code>, <code className="inline">targetArrow</code> and{" "}
+            <code className="inline">arrowSize</code> take a column, so one mark can draw several kinds
+            of connector. Style channels (
             <code className="inline">stroke</code>, <code className="inline">strokeWidth</code>,{" "}
             <code className="inline">opacity</code>) read the link row.{" "}
             <code className="inline">sourceSide</code>/<code className="inline">targetSide</code>{" "}
+            and <code className="inline">sourceOffset</code>/<code className="inline">targetOffset</code>{" "}
             with a <code className="inline">field</code> name the columns a connection writes
-            its sides to.
+            its sides and places to.
           </>
         ),
       },
@@ -79,7 +82,7 @@ export const api: ApiEntry[] = [
         default: '"auto"',
         desc: (
           <>
-            Which ends carry a filled triangle. <code className="inline">"auto"</code> draws
+            Which ends carry a marker. <code className="inline">"auto"</code> draws
             one at the target end when the links table declares{" "}
             <code className="inline">directed: true</code>, and none otherwise.{" "}
             <code className="inline">true</code> and <code className="inline">false</code>{" "}
@@ -89,10 +92,29 @@ export const api: ApiEntry[] = [
         ),
       },
       {
+        name: "sourceArrow / targetArrow",
+        type: '"triangle" | "open" | "dot" | "circle" | "diamond" | "bar" | "one" | "onlyOne" | "zeroOrOne" | "many" | "oneOrMany" | "zeroOrMany"',
+        default: '"triangle"',
+        desc: (
+          <>
+            The marker an end draws, where <code className="inline">arrow</code> puts one. Reads
+            per row; as a channel, from a categorical column whose values are marker names. An
+            unknown name logs a warning and draws a triangle. See{" "}
+            <a href="#markers">Arrowheads and markers</a>.
+          </>
+        ),
+      },
+      {
         name: "arrowSize",
         type: "number",
-        default: "6",
-        desc: <>Arrowhead length in px. The end it caps is inset by the same amount, so the tip touches the node&rsquo;s outline.</>,
+        default: "8",
+        desc: (
+          <>
+            A marker&rsquo;s size in px: a triangle&rsquo;s length and width. Every marker is drawn
+            on it. Reads per row. The line stops where a solid marker begins, so the tip touches
+            the node&rsquo;s outline.
+          </>
+        ),
       },
       {
         name: "loopRadius",
@@ -179,21 +201,23 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             The space kept between links, in px. Ends sharing a side of a node spread this far
-            apart, ordered so they don&rsquo;t cross by the node. <code className="inline">0</code>{" "}
-            puts them on one point.
+            apart, ordered so they don&rsquo;t cross by the node, and parallel legs of{" "}
+            <code className="inline">"orthogonal"</code> links run this far apart.{" "}
+            <code className="inline">0</code> puts them on one line.
           </>
         ),
       },
       {
         name: "labelBackground",
         type: "boolean | string",
-        default: "off",
+        default: "true",
         desc: (
           <>
             A plate behind <code className="inline">channels.text</code>, so a label
             sitting on its own connector stays readable.{" "}
             <code className="inline">true</code> uses the theme&rsquo;s backdrop, which
-            reads as a gap in the line; a colour string sets it outright.
+            reads as a gap in the line; a colour string sets it outright;{" "}
+            <code className="inline">false</code> draws the text alone.
           </>
         ),
       },

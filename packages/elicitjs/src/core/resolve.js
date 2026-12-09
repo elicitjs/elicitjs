@@ -682,5 +682,20 @@ export function resolveScales(features, tables, spec, dims) {
     }
   }
 
+  // ── Unscaled positions ─────────────────────────────────────────────────────
+  // An x or y channel with `scale: null` holds pixels, so its inverse is the
+  // identity: an edit reads it back through a scale over the plot, kept under the
+  // channel's own key, so it feeds no axis.
+  for (const feature of features) {
+    for (const [ch, chSpec] of Object.entries((feature && feature.channels) || {})) {
+      const axis = axisOf(ch);
+      if (!chSpec || chSpec.scale !== null || chSpec.field == null || (axis !== "x" && axis !== "y")) continue;
+      const key = scaleKey(ch, chSpec.field);
+      if (/** @type {any} */ (scales)[key]) continue;
+      const extent = axis === "x" ? dims.width : dims.height;
+      /** @type {any} */ (scales)[key] = createScale({ type: "linear", domain: [0, extent] }, [0, extent]);
+    }
+  }
+
   return scales;
 }

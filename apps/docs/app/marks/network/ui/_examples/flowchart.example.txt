@@ -71,4 +71,4 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-ui.attach(chart, [ui.network()]);
+ui.attach(chart, [ui.network()], { motion: true });
