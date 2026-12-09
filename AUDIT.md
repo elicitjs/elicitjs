@@ -444,7 +444,8 @@ applies (a bad `domain` used to be read as given and could throw), and `ui.conte
 a locked row's values disabled (it wrote through `ds.set`, which now warns on a locked row).
 Two bad writes found by the sweep are fixed (merged, `d770645`, branch `fix/nan-writes`): `clamp({ min, max })` given
 `null` or a non-number wrote 0 or NaN, and `maintainSum({ total: NaN })` wrote NaN. Left:
-`plot.trendBand`'s `render` and a mark's `contains` padding fall back without a warning;
+a mark's `contains` padding falls back without a warning, and so does `plot.trendBand`'s `render`
+(the owner will rework `trendBand`, so that one waits for the rework);
 `ds.set` refused by a constraint still says nothing (`ui.handles` hits that on every move).
 
 Reported, not re-checked: an invalid `mode`, `axis` or `strategy` on `slide`, `move`, `axis.scale`,
