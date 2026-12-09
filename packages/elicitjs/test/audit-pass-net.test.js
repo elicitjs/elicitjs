@@ -213,6 +213,22 @@ describe('link shapes', () => {
         expect(LINK_SHAPES.step.build(seg, 0, {}).mid).toEqual({ x: 50, y: 30 });
     });
 
+    it('a bezier bows to the side an arc does, as far, so a → b and b → a part', () => {
+        const seg = { x1: 0, y1: 0, x2: 100, y2: 0 };
+        for (const bow of [0.2, -0.2]) {
+            const arc = LINK_SHAPES.arc.build(seg, bow, {}).mid;
+            const bez = LINK_SHAPES.bezier.build(seg, bow, {}).mid;
+            expect(bez.y).toBeCloseTo(arc.y, 6);
+            expect(Math.sign(bez.y)).toBe(Math.sign(bow));
+        }
+        // The pair: the same chord each way, its own bow, on opposite sides.
+        const there = LINK_SHAPES.bezier.build(seg, 0.2, {}).mid;
+        const back = LINK_SHAPES.bezier.build({ x1: 100, y1: 0, x2: 0, y2: 0 }, 0.2, {}).mid;
+        expect(Math.abs(there.y - back.y)).toBeGreaterThan(15);
+        // A lone link (bow 0) is still the S-curve, unmoved.
+        expect(LINK_SHAPES.bezier.build({ x1: 0, y1: 0, x2: 100, y2: 60 }, 0, {}).mid).toEqual({ x: 50, y: 30 });
+    });
+
     it('curve: "loop" on a link between two nodes warns and draws a line', async () => {
         let el;
         const seen = await captureWarnings(async () => {

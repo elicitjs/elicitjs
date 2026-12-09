@@ -215,4 +215,32 @@ describe('layered, pure', () => {
         // The two targets sit at least a label's width (plus gap) apart, so the labels clear.
         expect(Math.abs(pts[2].x - pts[1].x)).toBeGreaterThanOrEqual(110 - 1e-6);
     });
+
+    // The flowchart on /diagrams: a spine with two side branches and a loop back.
+    const ids = ['start', 'stock', 'supplier', 'pack', 'address', 'contact', 'ship', 'end'];
+    const drawn = { start: [0, 0], stock: [0, 90], supplier: [240, 90], pack: [0, 200], address: [0, 300], contact: [240, 300], ship: [0, 400], end: [0, 480] };
+    const flow = [['start', 'stock'], ['stock', 'pack'], ['stock', 'supplier'], ['supplier', 'pack'], ['pack', 'address'],
+        ['address', 'ship'], ['address', 'contact'], ['contact', 'pack'], ['ship', 'end']].map(([a, b]) => [ids.indexOf(a), ids.indexOf(b)]);
+    const flowBoxes = ids.map((id) => ({ cx: drawn[id][0], cy: drawn[id][1], hw: 60, hh: 18 }));
+    it('keeps a spine drawn straight in one line, the branches off to one side', () => {
+        for (const labels of [undefined, flow.map((_, k) => ([1, 2, 5, 6].includes(k) ? { w: 24, h: 14 } : null))]) {
+            const pts = layered(flowBoxes, flow, { labels });
+            const spine = ['start', 'stock', 'pack', 'address', 'ship', 'end'].map((id) => pts[ids.indexOf(id)].x);
+            for (const x of spine) expect(x).toBeCloseTo(spine[0], 6);
+            expect(pts[ids.indexOf('supplier')].x).toBeGreaterThan(spine[0]);
+            expect(pts[ids.indexOf('contact')].x).toBeGreaterThan(spine[0]);
+        }
+    });
+    it('moves nothing when laid out again from its own drawing', () => {
+        const once = layered(flowBoxes, flow);
+        const twice = layered(flowBoxes.map((b, i) => ({ ...b, cx: once[i].x, cy: once[i].y })), flow);
+        twice.forEach((p, i) => { expect(p.x).toBeCloseTo(once[i].x, 6); expect(p.y).toBeCloseTo(once[i].y, 6); });
+    });
+    it('centres a node over a diamond it splits into when nothing is drawn yet', () => {
+        const box = { cx: 0, cy: 0, hw: 30, hh: 10 };
+        const at = [box, { ...box, cx: 7 }, { ...box, cx: 3 }, { ...box, cx: 11 }];
+        const pts = layered(at, [[0, 1], [0, 2], [1, 3], [2, 3]]);
+        expect(pts[0].x).toBeCloseTo((pts[1].x + pts[2].x) / 2, 6);
+        expect(pts[3].x).toBeCloseTo(pts[0].x, 6);
+    });
 });

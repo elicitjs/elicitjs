@@ -3,7 +3,7 @@
 // every link end on its node's outline, no link through a node it does not end at,
 // no two labels on each other. Then one gesture on each.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
-import { test, check, open, settled, data, at, drag, near, chartOf } from './kit.mjs';
+import { test, check, open, settled, data, at, drag, near, chartOf, buttons, menuRows } from './kit.mjs';
 
 const ROUTE = '/diagrams';
 
@@ -177,6 +177,50 @@ async function retype(page, point, value) {
     await settled();
 }
 
+/**
+ * Bring the pointer to `point`, then click the UI icon labelled `label` once it shows.
+ * @param {import('playwright').Page} page @param {string} id @param {{ x: number, y: number }} point @param {string} label
+ */
+async function clickIcon(page, id, point, label) {
+    await near(point);
+    let icon = null;
+    for (let k = 0; k < 20 && !icon; k++) {
+        icon = (await buttons(id)).find((b) => b.label === label) || null;
+        if (!icon) await page.waitForTimeout(50);
+    }
+    check(`${id}: hovering shows the "${label}" icon`, !!icon, JSON.stringify(await buttons(id)));
+    if (!icon) return;
+    await page.mouse.move(icon.x, icon.y, { steps: 4 });
+    await page.mouse.click(icon.x, icon.y);
+    await settled();
+    await page.mouse.move(1, 1);
+}
+
+/**
+ * Right-click `point` and choose the menu row named `label`.
+ * @param {import('playwright').Page} page @param {string} id @param {{ x: number, y: number }} point @param {string} label
+ */
+async function menuPick(page, id, point, label) {
+    await page.mouse.click(point.x, point.y, { button: 'right' });
+    await settled();
+    const rows = await menuRows(id);
+    check(`${id}: the menu offers "${label}"`, rows.includes(label), JSON.stringify(rows));
+    if (!rows.includes(label)) { await page.keyboard.press('Escape'); return; }
+    await page.locator(`#${id} .elicit-ui-menu [role^=menuitem]`, { hasText: label }).first().click();
+    await settled();
+}
+
+/** A node row's drawn box in the chart's own pixels: its largest shape. */
+const sizeOf = (page, id, table, index) => page.$eval(chartOf(id), (e, [table, index]) => {
+    const v = e.__chart.scene({ table, index }).filter((s) => s.box && s.type !== 'text' && s.channel !== 'port')
+        .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
+    return v.box;
+}, [table, index]);
+
+/** The row index of a key, and the parent the nesting table gives it. */
+const rowOf = (rows, key) => rows.nodes.findIndex((r) => r.id === key);
+const parentOf = (rows, key) => (rows.nesting.find((r) => r.child === key) || {}).parent;
+
 test('Diagrams: a flowchart', async ({ page }) => {
     await openDiagram(page, 'flowchart');
     await tidy(page, 'flowchart', '');
@@ -196,6 +240,20 @@ test('Diagrams: a flowchart', async ({ page }) => {
     await retype(page, await centre('flowchart', 'steps', 6), 'Ship the parcel');
     const ship = (await data('flowchart')).steps[6];
     check('flowchart: typing in a step writes its label', ship.label === 'Ship the parcel', JSON.stringify(ship));
+    // -- + at a step's port adds a step linked to it; the menu removes it with its link
+    const f0 = await data('flowchart');
+    await clickIcon(page, 'flowchart', await port('flowchart', 'steps', 6, 'right'), 'Add a linked node');
+    const f1 = await data('flowchart');
+    const added = f1.steps[f1.steps.length - 1];
+    check('flowchart: + at a port adds a step and a flow to it',
+        f1.steps.length === f0.steps.length + 1 && added.kind === 'step'
+        && f1.flows.length === f0.flows.length + 1 && f1.flows.some((l) => l.source === 'ship' && l.target === added.id),
+        JSON.stringify({ added, flows: f1.flows.slice(f0.flows.length) }));
+    await tidy(page, 'flowchart', ' after adding a step');
+    await menuPick(page, 'flowchart', await centre('flowchart', 'steps', f1.steps.length - 1), 'Remove step');
+    const f2 = await data('flowchart');
+    check('flowchart: Remove step takes the step and its flow', f2.steps.length === f0.steps.length
+        && !f2.flows.some((l) => l.source === added.id || l.target === added.id), JSON.stringify(f2.flows.slice(f0.flows.length)));
 });
 
 test('Diagrams: a data model', async ({ page }) => {
@@ -212,6 +270,39 @@ test('Diagrams: a data model', async ({ page }) => {
         links.length === n0 + 1 && links[n0].source === 'users.email' && links[n0].target === 'products.sku',
         JSON.stringify(links.slice(n0)));
     await tidy(page, 'data-model', ' after a connect');
+    // -- + under a table adds a field as its last row; the table grows by one row
+    const d0 = await data('data-model');
+    const users0 = await sizeOf(page, 'data-model', 'nodes', 0);
+    const foot = await boxOf(page, 'data-model', 'nodes', 0);
+    await clickIcon(page, 'data-model', { x: foot.x, y: foot.bottom - 6 }, 'Add a field');
+    const d1 = await data('data-model');
+    const field = d1.nodes[d1.nodes.length - 1];
+    const users1 = await sizeOf(page, 'data-model', 'nodes', 0);
+    const row = await sizeOf(page, 'data-model', 'nodes', d1.nodes.length - 1);
+    check('data model: + adds a field row in that table', d1.nodes.length === d0.nodes.length + 1
+        && field.kind === 'field' && parentOf(d1, field.id) === 'users', JSON.stringify({ field, parent: parentOf(d1, field.id) }));
+    check('data model: the table grows by one row, and the field is its last row',
+        Math.abs(users1.height - users0.height - 22) < 1 && Math.abs(row.y + row.height - (users1.y + users1.height)) < 1
+        && Math.abs(row.x - users1.x) < 1 && Math.abs(row.width - users1.width) < 1,
+        JSON.stringify({ users0, users1, row }));
+    await tidy(page, 'data-model', ' after adding a field');
+    // -- Remove it from the menu: the table takes its old height
+    await menuPick(page, 'data-model', await centre('data-model', 'nodes', d1.nodes.length - 1), 'Remove field');
+    const d2 = await data('data-model');
+    const users2 = await sizeOf(page, 'data-model', 'nodes', 0);
+    check('data model: Remove field takes the row out, and the table its height', d2.nodes.length === d0.nodes.length
+        && !d2.nesting.some((r) => r.child === field.id) && Math.abs(users2.height - users0.height) < 1,
+        JSON.stringify({ users0, users2 }));
+    await tidy(page, 'data-model', ' after removing a field');
+    // -- The bin beside a table removes it, its fields and their relationships
+    const products = await boxOf(page, 'data-model', 'nodes', rowOf(d2, 'products'));
+    await clickIcon(page, 'data-model', { x: products.x, y: products.top + 10 }, 'Remove table');
+    const d3 = await data('data-model');
+    check('data model: the bin removes a table with its fields and relationships',
+        rowOf(d3, 'products') < 0 && !d3.nodes.some((r) => r.id.startsWith('products.'))
+        && !d3.links.some((l) => l.source.startsWith('products.') || l.target.startsWith('products.')),
+        JSON.stringify({ nodes: d3.nodes.map((r) => r.id), links: d3.links }));
+    await tidy(page, 'data-model', ' after removing a table');
 });
 
 test('Diagrams: an architecture diagram', async ({ page }) => {
@@ -233,6 +324,25 @@ test('Diagrams: an architecture diagram', async ({ page }) => {
     const nest = (await data('architecture')).nesting.find((r) => r.child === 'kafka');
     check('architecture: a service dropped in another group moves into it', nest && nest.parent === 'backend', JSON.stringify(nest));
     await tidy(page, 'architecture', ' after a move between groups');
+    // -- + under a group adds a service at its foot; the menu removes it
+    const a0 = await data('architecture');
+    const clients = rowOf(a0, 'clients');
+    const g0 = await sizeOf(page, 'architecture', 'nodes', clients);
+    const gb = await boxOf(page, 'architecture', 'nodes', clients);
+    await clickIcon(page, 'architecture', { x: gb.x, y: gb.bottom - 6 }, 'Add a service');
+    const a1 = await data('architecture');
+    const service = a1.nodes[a1.nodes.length - 1];
+    const g1 = await sizeOf(page, 'architecture', 'nodes', clients);
+    const card = await sizeOf(page, 'architecture', 'nodes', a1.nodes.length - 1);
+    check('architecture: + adds a service in that group, at its foot', a1.nodes.length === a0.nodes.length + 1
+        && parentOf(a1, service.id) === 'clients' && g1.height > g0.height && card.y + card.height <= g1.y + g1.height
+        && card.y > g0.y + g0.height - 30, JSON.stringify({ service, g0, g1, card }));
+    await tidy(page, 'architecture', ' after adding a service');
+    await menuPick(page, 'architecture', await centre('architecture', 'nodes', a1.nodes.length - 1), 'Remove service');
+    const a2 = await data('architecture');
+    const g2 = await sizeOf(page, 'architecture', 'nodes', clients);
+    check('architecture: Remove service takes it out, and the group its height',
+        a2.nodes.length === a0.nodes.length && Math.abs(g2.height - g0.height) < 1, JSON.stringify({ g0, g2 }));
 });
 
 test('Diagrams: a node editor', async ({ page }) => {
@@ -257,6 +367,32 @@ test('Diagrams: a node editor', async ({ page }) => {
     const mean = await boxOf(page, 'node-editor', 'nodes', 7);
     await drag({ x: mean.x, y: mean.top + 10 }, { x: mean.x + 10, y: mean.top + 20 });
     await tidy(page, 'node-editor', ' after a drag');
+    // -- + under a node adds an input above its other rows; the menu removes it
+    const e0 = await data('node-editor');
+    const csv = await boxOf(page, 'node-editor', 'nodes', 0);
+    const c0 = await sizeOf(page, 'node-editor', 'nodes', 0);
+    await clickIcon(page, 'node-editor', { x: csv.x, y: csv.bottom - 6 }, 'Add an input');
+    const e1 = await data('node-editor');
+    const input = e1.nodes[e1.nodes.length - 1];
+    const c1 = await sizeOf(page, 'node-editor', 'nodes', 0);
+    const first = await sizeOf(page, 'node-editor', 'nodes', e1.nodes.length - 1);
+    const file = await sizeOf(page, 'node-editor', 'nodes', 1);
+    check('node editor: + adds an input row in that node, above its other rows', e1.nodes.length === e0.nodes.length + 1
+        && input.kind === 'in' && parentOf(e1, input.id) === 'csv' && Math.abs(c1.height - c0.height - 26) < 1 && first.y < file.y,
+        JSON.stringify({ input, c0, c1, first, file }));
+    await tidy(page, 'node-editor', ' after adding an input');
+    await menuPick(page, 'node-editor', await centre('node-editor', 'nodes', e1.nodes.length - 1), 'Remove input');
+    const e2 = await data('node-editor');
+    check('node editor: Remove input takes the row out, and the node its height', e2.nodes.length === e0.nodes.length
+        && Math.abs((await sizeOf(page, 'node-editor', 'nodes', 0)).height - c0.height) < 1);
+    // -- The palette: a Filter node comes with its three rows
+    const plane = await page.locator('#node-editor .chart > div > svg').boundingBox();
+    await menuPick(page, 'node-editor', { x: plane.x + plane.width * 0.3, y: plane.y + plane.height - 40 }, 'Filter');
+    const e3 = await data('node-editor');
+    const node = e3.nodes[e2.nodes.length];
+    const rows = e3.nesting.filter((r) => r.parent === node.id).map((r) => e3.nodes[rowOf(e3, r.child)].name);
+    check('node editor: Filter from the menu adds a node with its rows', e3.nodes.length === e2.nodes.length + 4
+        && node.name === 'Filter' && JSON.stringify(rows) === '["table","where","rows"]', JSON.stringify({ node, rows }));
 });
 
 test('Diagrams: a statechart', async ({ page }) => {
@@ -271,6 +407,19 @@ test('Diagrams: a statechart', async ({ page }) => {
     check('statechart: dragging from a port to a state adds a transition',
         ts.length === n0 + 1 && ts[n0].source === 'paused' && ts[n0].target === 'buffering', JSON.stringify(ts.slice(n0)));
     await tidy(page, 'statechart', ' after a connect');
+    // -- + under the composite adds a state inside it; the menu removes it
+    const s0 = await data('statechart');
+    const active = rowOf(s0, 'active');
+    const box = await boxOf(page, 'statechart', 'nodes', active);
+    await clickIcon(page, 'statechart', { x: box.x, y: box.bottom - 8 }, 'Add a state inside');
+    const s1 = await data('statechart');
+    const state = s1.nodes[s1.nodes.length - 1];
+    check('statechart: + adds a state inside the composite', s1.nodes.length === s0.nodes.length + 1
+        && state.kind === 'state' && parentOf(s1, state.id) === 'active', JSON.stringify({ state, parent: parentOf(s1, state.id) }));
+    await tidy(page, 'statechart', ' after adding a state');
+    await menuPick(page, 'statechart', await centre('statechart', 'nodes', s1.nodes.length - 1), 'Remove state');
+    const s2 = await data('statechart');
+    check('statechart: Remove state takes it out', s2.nodes.length === s0.nodes.length && !s2.nesting.some((r) => r.child === state.id));
 });
 
 test('Diagrams: swimlanes', async ({ page }) => {
@@ -283,4 +432,16 @@ test('Diagrams: swimlanes', async ({ page }) => {
     const nest = (await data('swimlanes')).nesting.find((r) => r.child === 'fix');
     check('swimlanes: a step dropped in another lane moves into it', nest && nest.parent === 'support', JSON.stringify(nest));
     await tidy(page, 'swimlanes', ' after a move between lanes');
+    // -- + beside a lane adds a step in it; the menu removes it
+    const l0 = await data('swimlanes');
+    const lane = await boxOf(page, 'swimlanes', 'nodes', rowOf(l0, 'customer'));
+    await clickIcon(page, 'swimlanes', { x: lane.left + 30, y: lane.y }, 'Add a step');
+    const l1 = await data('swimlanes');
+    const step = l1.nodes[l1.nodes.length - 1];
+    check('swimlanes: + adds a step in that lane', l1.nodes.length === l0.nodes.length + 1
+        && step.kind === 'step' && parentOf(l1, step.id) === 'customer', JSON.stringify({ step, parent: parentOf(l1, step.id) }));
+    await tidy(page, 'swimlanes', ' after adding a step');
+    await menuPick(page, 'swimlanes', await centre('swimlanes', 'nodes', l1.nodes.length - 1), 'Remove step');
+    const l2 = await data('swimlanes');
+    check('swimlanes: Remove step takes it out', l2.nodes.length === l0.nodes.length && !l2.nesting.some((r) => r.child === step.id));
 });

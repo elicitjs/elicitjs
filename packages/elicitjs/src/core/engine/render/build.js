@@ -12,7 +12,7 @@ import { warnScope } from '../../dev.js';
 import { cursorFor } from '../../../edit/cursor.js';
 import {
     markLabel,
-    warnScaleRequirements, warnScopeMismatch, warnImageSupport,
+    warnScaleRequirements, warnScopeMismatch, warnImageSupport, warnOffsetSupport,
     warnDuplicatePlaneEdits, warnUnreachableLegendRow, warnConnectConflict, warnNestAlone,
     warnCreateOnNonMark, warnCreateEmptyExtent, warnDeadEditChannels, warnMissingEditChannels, warnHiddenHandles,
     warnUnclaimedPick, warnUnknownEditOptions, warnNoTextEditor,
@@ -113,6 +113,7 @@ export function buildPass(ctx) {
         const declaredEdits = collectEdits(feature);
         warnScaleRequirements(feature, chart.scales);
         warnImageSupport(feature);
+        warnOffsetSupport(feature);
         warnScopeMismatch(feature, declaredEdits);
         warnMisplacedEdits(feature, markLabel);
         warnCreateOnNonMark(feature, declaredEdits, chart.scales);

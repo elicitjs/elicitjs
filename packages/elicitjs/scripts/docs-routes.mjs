@@ -9,7 +9,7 @@ export const routes = [
     '/marks/symbol', '/marks/face', '/marks/text', '/marks/line', '/marks/composite',
     '/marks/dotstack', '/marks/waffle', '/marks/needle',
     '/marks/axis-radial', '/marks/arc', '/marks/geo', '/marks/geo/points', '/marks/geo/shapes',
-    '/marks/network', '/marks/network/types', '/marks/network/drawing', '/marks/network/ports',
+    '/marks/network', '/marks/network/types', '/marks/network/drawing', '/marks/network/links', '/marks/network/ports',
     '/marks/network/editing', '/marks/network/layouts', '/marks/network/ui',
     '/marks/hierarchy', '/marks/hierarchy/containers', '/marks/hierarchy/arrange',
     '/marks/hierarchy/editing', '/marks/hierarchy/fold', '/marks/hierarchy/ui',

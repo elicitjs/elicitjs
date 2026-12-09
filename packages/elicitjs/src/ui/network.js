@@ -533,7 +533,13 @@ function mountIcons(ctx, found) {
         light(t, lit) {
             const type = lit ? 'pointerover' : 'pointerout';
             if (t.view.index == null) return;
-            if (t.kind === 'port' && connectName) chart.control(connectName, { index: t.view.index, channel: 'port', side: t.view.side }).emit({ type });
+            if (t.kind === 'port') {
+                // Through the port's own connect: another mark's would name a row it does not draw.
+                const side = /** @type {string} */ (t.view.side);
+                const own = chart.edits({ table: nodes, index: t.view.index, channel: 'port', side })
+                    .find((e) => e.type === 'network.connect' && e.name != null);
+                if (own) chart.control(/** @type {string} */ (own.name), { index: t.view.index, channel: 'port', side }).emit({ type });
+            }
             if (t.kind === 'link' && linkLighter) chart.control(linkLighter, t.view.index).emit({ type });
         },
         build(t, add, onClear) {

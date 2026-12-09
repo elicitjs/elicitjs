@@ -311,6 +311,32 @@ describe('routeLink containers', () => {
         expect(problems(r, req, boxes)).toEqual([]);
     });
 
+    it('goes round a container that holds neither end when the way round is short', () => {
+        const G = { ...box(30, 400, 200, 70, 70), holds: true };
+        const inner = box(31, 400, 200, 50, 12);
+        const req = { a: at(a1, 'right'), b: at(b1, 'left'), through: [11, 21, 10, 20] };
+        const r = routeLink(req, [GA, a1, GB, b1, G, inner], { bounds: { x0: 0, y0: 0, x1: 800, y1: 400 } });
+        expect(legsThrough(r.points, G)).toBe(false);
+        expect(r.crossings).toBe(0);
+    });
+
+    it('crosses a container that spans the way, keeping off what it holds and inside the plot', () => {
+        // Top to bottom of the plot: there is no way round inside it.
+        const lane = { ...box(30, 400, 200, 70, 200), holds: true };
+        const inner = box(31, 400, 200, 50, 12);
+        const req = { a: at(a1, 'right'), b: at(b1, 'left'), through: [11, 21, 10, 20] };
+        const r = routeLink(req, [GA, a1, GB, b1, lane, inner], { bounds: { x0: 0, y0: 0, x1: 800, y1: 400 } });
+        expect(r.crossings).toBe(0);
+        expect(legsThrough(r.points, lane)).toBe(true);
+        expect(legsThrough(r.points, inner)).toBe(false);
+        for (const [x, y] of r.points) {
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(x).toBeLessThanOrEqual(800);
+            expect(y).toBeGreaterThanOrEqual(0);
+            expect(y).toBeLessThanOrEqual(400);
+        }
+    });
+
     it('a link between two rows of one container stays inside it', () => {
         const r = routeLink({ a: at(a1, 'right'), b: at(a2, 'right'), through: [11, 12, 10] }, boxes);
         expect(r.crossings).toBe(0);

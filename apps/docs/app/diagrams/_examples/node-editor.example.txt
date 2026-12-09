@@ -2,12 +2,13 @@ const box = (d) => d.kind === "node";
 const input = (d) => d.kind === "in";
 const output = (d) => d.kind === "out";
 const param = (d) => d.kind === "param";
+const drag = move({ channels: ["x", "y"], mode: "relative" });
 
 // A socket: a dot on the row's edge, where its wires meet it.
 const socket = (dx) => text({ text: "●", fontSize: 11, fill: "#F59E0B", dx });
 
 const chart = Elicit({
-  width: 600, height: 290,
+  width: 600, height: 360,
   margins: { top: 12, right: 12, bottom: 12, left: 12 },
   axes: false,
   schema: {
@@ -38,17 +39,17 @@ const chart = Elicit({
   // Each node is placed by its top-left corner; it grows down to fit its rows.
   data: {
     nodes: [
-      { id: "csv", kind: "node", name: "Read CSV", x: 13, y: 62.4, w: 150, h: 60 },
+      { id: "csv", kind: "node", name: "Read CSV", x: 13, y: 70.23, w: 150, h: 60 },
       { id: "csv.file", kind: "param", name: "file", value: "sales.csv", w: 150, h: 26 },
       { id: "csv.table", kind: "out", name: "table", w: 150, h: 26 },
-      { id: "filter", kind: "node", name: "Filter", x: 50, y: 85, w: 150, h: 60 },
+      { id: "filter", kind: "node", name: "Filter", x: 50, y: 88.13, w: 150, h: 60 },
       { id: "filter.in", kind: "in", name: "table", w: 150, h: 26 },
       { id: "filter.where", kind: "param", name: "where", value: "region = EU", w: 150, h: 26 },
       { id: "filter.out", kind: "out", name: "rows", w: 150, h: 26 },
-      { id: "mean", kind: "node", name: "Mean", x: 50, y: 28.6, w: 150, h: 60 },
+      { id: "mean", kind: "node", name: "Mean", x: 50, y: 43.47, w: 150, h: 60 },
       { id: "mean.in", kind: "in", name: "values", w: 150, h: 26 },
       { id: "mean.out", kind: "out", name: "mean", w: 150, h: 26 },
-      { id: "plot", kind: "node", name: "Plot", x: 87, y: 54.9, w: 150, h: 60 },
+      { id: "plot", kind: "node", name: "Plot", x: 87, y: 64.29, w: 150, h: 60 },
       { id: "plot.data", kind: "in", name: "data", w: 150, h: 26 },
       { id: "plot.rule", kind: "in", name: "rule at", w: 150, h: 26 },
       { id: "plot.mark", kind: "param", name: "mark", value: "bar", w: 150, h: 26 },
@@ -69,6 +70,8 @@ const chart = Elicit({
   constraints: [
     // An input takes one wire.
     constraints.unique({ table: "wires", field: "target" }),
+    // Only a node holds rows.
+    constraints.contain({ parent: box }),
   ],
   layout: [
     // A node fits its rows, with room at the top for its name.
@@ -76,29 +79,43 @@ const chart = Elicit({
     layout.column({ gap: 0, stretch: true }),
   ],
   marks: [
-    // A node: a dark card you drag by its name. Its rows come with it.
-    rect({
+    // A node: a dark card you drag by its name. Its rows come with it. The
+    // card and its name are parts of one glyph, so the icons and the menu on
+    // either are the node's.
+    composite({
+      id: "node",
       where: box,
-      cornerRadius: 8,
-      fill: "#1E293B",
-      stroke: "#334155",
-      edits: [move({ channels: ["x", "y"], mode: "relative" })],
-      channels: {
-        x: { field: "x" },
-        y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
-      },
-    }),
-    text({
-      where: box,
-      fontSize: 12,
-      fontWeight: 600,
-      fill: "#F8FAFC",
-      textAnchor: "start",
-      dx: (d) => -d.w / 2 + 12,
-      dy: (d) => -d.h / 2 + 17,
-      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "name" } },
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        rect({
+          id: "node/card",
+          cornerRadius: 8,
+          fill: "#1E293B",
+          stroke: "#334155",
+          edits: [
+            drag,
+            // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+            // The creates sit on this mark, as each adds a row to the one nodes table.
+            create({ name: "addFilter", gesture: "commit", defaults: { kind: "node", name: "Filter" } }),
+            create({ name: "addMean", gesture: "commit", defaults: { kind: "node", name: "Mean" } }),
+            create({ name: "addInput", gesture: "commit", defaults: { kind: "in", name: "input", h: 26 } }),
+            create({ name: "addOutput", gesture: "commit", defaults: { kind: "out", name: "output", h: 26 } }),
+            create({ name: "addSetting", gesture: "commit", defaults: { kind: "param", name: "where", value: "x > 0", h: 26 } }),
+            remove({ name: "removeNode", gesture: "commit" }),
+          ],
+          channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
+        }),
+        text({
+          fontSize: 12,
+          fontWeight: 600,
+          fill: "#F8FAFC",
+          textAnchor: "start",
+          dx: (d) => -d.w / 2 + 12,
+          dy: (d) => -d.h / 2 + 17,
+          edits: [drag, editText()],
+          channels: { text: { field: "name" } },
+        }),
+      ],
     }),
     // A wire leaves an output's right side and meets an input's left side.
     // gap: 0 keeps every wire of a socket on its dot.
@@ -113,16 +130,20 @@ const chart = Elicit({
       // drag another wire out of it.
       edits: [edit.network.rewire({ channels: ["target"] })],
     }),
-    // An input: a socket on its left edge. Drop a wire on it.
+    // An input: a socket on its left edge. Drop a wire on it. Drag the row to
+    // move it up or down, or to another node; double-click it to rename it.
     composite({
+      id: "input",
       where: input,
       channels: { x: { field: "x" }, y: { field: "y" } },
       parts: [
         rect({
           fill: "transparent",
+          edits: [drag, edit.hierarchy.nest({ name: "nestInput" }), editText(), remove({ name: "removeInput", gesture: "commit" })],
           channels: {
             width: { field: "w", scale: null },
             height: { field: "h", scale: null },
+            text: { field: "name" },
             ports: { value: { in: ["left"] }, edit: edit.network.connect({ table: "wires" }) },
           },
         }),
@@ -132,14 +153,17 @@ const chart = Elicit({
     }),
     // An output: a socket on its right edge. Drag from it to an input.
     composite({
+      id: "output",
       where: output,
       channels: { x: { field: "x" }, y: { field: "y" } },
       parts: [
         rect({
           fill: "transparent",
+          edits: [drag, edit.hierarchy.nest({ name: "nestOutput" }), editText(), remove({ name: "removeOutput", gesture: "commit" })],
           channels: {
             width: { field: "w", scale: null },
             height: { field: "h", scale: null },
+            text: { field: "name" },
             ports: { value: { out: ["right"] }, edit: edit.network.connect({ table: "wires" }) },
           },
         }),
@@ -149,11 +173,13 @@ const chart = Elicit({
     }),
     // A setting: a field with its name, and a value you double-click to type.
     composite({
+      id: "setting",
       where: param,
       channels: { x: { field: "x" }, y: { field: "y" } },
       parts: [
         rect({
           fill: "transparent",
+          edits: [drag, edit.hierarchy.nest({ name: "nestSetting" }), remove({ name: "removeSetting", gesture: "commit" })],
           channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
         }),
         rect({
@@ -176,3 +202,78 @@ const chart = Elicit({
   ],
 });
 mount(chart.dom());
+
+// The edits that add a row of each kind and drop it into a node.
+const ROWS = { in: ["addInput", "nestInput"], out: ["addOutput", "nestOutput"], param: ["addSetting", "nestSetting"] };
+
+// A new row: made at height `y`, then dropped into the node by its title. A
+// node's rows stack top to bottom by their height.
+const addRow = (node, kind, y, name) => {
+  const [create, nest] = ROWS[kind];
+  const title = chart.scene({ mark: "node", index: node }).find((v) => v.type === "text").center;
+  chart.control(create).emit({ type: "commit", x: title.x, y });
+  const row = chart.getData().nodes.length - 1;
+  const drop = chart.control(nest, row);
+  drop.begin(title);
+  drop.end();
+  if (name) chart.set("name", name, { index: row, table: "nodes" });
+};
+
+// One row more: an input above the others, under the title; any other row
+// under them all. One undo step.
+const addRowTo = (node, kind) => {
+  const card = chart.scene({ mark: "node/card", index: node })[0].box;
+  const end = chart.transaction();
+  addRow(node, kind, kind === "in" ? card.y + 33 : card.y + card.height + 13);
+  end();
+};
+
+// The palette: each kind of node and the rows it starts with.
+const PALETTE = {
+  addFilter: [["in", "table"], ["param", "where"], ["out", "rows"]],
+  addMean: [["in", "values"], ["out", "mean"]],
+};
+const addNode = (kind, at) => {
+  const end = chart.transaction();
+  chart.control(kind).emit({ type: "commit", ...at });
+  const node = chart.getData().nodes.length - 1;
+  PALETTE[kind].forEach(([row, name], k) => addRow(node, row, at.y + 40 + 26 * k, name));
+  end();
+};
+
+// A node goes with its rows: they are removed first, last row first.
+const REMOVE = { in: "removeInput", out: "removeOutput", param: "removeSetting" };
+const removeNode = (node) => {
+  const { nodes, nesting } = chart.getData();
+  const inside = new Set(nesting.filter((r) => r.parent === nodes[node.index].id).map((r) => r.child));
+  const end = chart.transaction();
+  for (let i = nodes.length - 1; i >= 0; i--) if (inside.has(nodes[i].id)) chart.control(REMOVE[nodes[i].kind], i).fire();
+  chart.control("removeNode", node.index).fire();
+  end();
+};
+
+ui.attach(chart, [
+  // Beside a node: + at its foot adds an input; the bin removes the node.
+  ui.actions({
+    on: { mark: "node/card" },
+    placement: "bottom",
+    items: [{ icon: "plus", label: "Add an input", onClick: (node) => addRowTo(node.index, "in") }],
+  }),
+  ui.actions({ on: { mark: "node/card" }, items: [{ icon: "trash", label: "Remove node", tone: "danger", onClick: removeNode }] }),
+  ui.contextMenu({
+    items: [
+      // On empty space: the palette.
+      { heading: "Add a node", on: "plane" },
+      { label: "Filter", icon: "plus", on: "plane", onSelect: ({ point }) => addNode("addFilter", point) },
+      { label: "Mean", icon: "plus", on: "plane", onSelect: ({ point }) => addNode("addMean", point) },
+      // On a node: add a row of each kind.
+      { label: "Add an input", icon: "plus", on: { mark: "node" }, onSelect: ({ view }) => addRowTo(view.index, "in") },
+      { label: "Add an output", icon: "plus", on: { mark: "node" }, onSelect: ({ view }) => addRowTo(view.index, "out") },
+      { label: "Add a setting", icon: "plus", on: { mark: "node" }, onSelect: ({ view }) => addRowTo(view.index, "param") },
+      // On a row: remove it.
+      { edit: "removeInput", label: "Remove input" },
+      { edit: "removeOutput", label: "Remove output" },
+      { edit: "removeSetting", label: "Remove setting" },
+    ],
+  }),
+], { motion: true });

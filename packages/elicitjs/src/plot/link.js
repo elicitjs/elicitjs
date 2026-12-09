@@ -40,7 +40,7 @@ import { dockSide, screenBox, MAX_OFFSET } from './linkDock.js';
 import { resolveLinkEnds, DEFAULT_GAP } from './linkEnds.js';
 import { portSidesFor } from './port.js';
 import { nodeChannelsOf, nodeBoxesOf } from './nodeBox.js';
-import { HIT_WIDTH } from './hitpath.js';
+import { HIT_WIDTH, trimPolyline } from './hitpath.js';
 import { isDirected, linksIn } from '../core/schema.js';
 import { resolveFormat } from '../core/format.js';
 import { warn } from '../core/dev.js';
@@ -575,8 +575,6 @@ export function link(options = {}) {
                 const rows = [];
                 /** @type {import('./linkRoutes.js').RouteRequest[]} */
                 const requests = [];
-                /** @type {Set<number>} */
-                const entered = new Set();
                 let reach = 0;
                 reads.forEach((r, index) => {
                     const e = ends[index];
@@ -588,7 +586,7 @@ export function link(options = {}) {
                     for (const node of [r.from, r.to]) {
                         if (!node) continue;
                         through.push(node.index);
-                        for (const up of tree.ancestorsOf(node.index)) { through.push(up); entered.add(up); }
+                        for (const up of tree.ancestorsOf(node.index)) through.push(up);
                     }
                     // A marker the line runs under (a crow's foot) needs a first leg as long as it.
                     for (const m of [r.sourceMarker, r.targetMarker]) if (m) reach = Math.max(reach, m.reach - m.inset);
@@ -607,11 +605,19 @@ export function link(options = {}) {
                     if (seen.has(i)) return;
                     seen.add(i);
                     const box = spaceOf(i);
-                    if (box) obstacles.push(box);
+                    if (box) obstacles.push(tree.hasChildren(i) ? { ...box, holds: true } : box);
                 };
-                join.rows.forEach((/** @type {any} */ _, /** @type {number} */ i) => { if (tree.parentOf(i) == null) add(i); });
-                for (const c of entered) for (const k of tree.childrenOf(c)) add(k);
-                const found = routeLinks(requests, obstacles, { gap: spacing, stub: Math.max(STUB, Math.ceil(reach) + STUB_CLEAR) });
+                // Every row: a link may cross a container that holds neither of its ends
+                // where no way round costs less, and still keeps off what it holds.
+                const addTree = (/** @type {number} */ i) => {
+                    add(i);
+                    for (const k of tree.childrenOf(i)) addTree(k);
+                };
+                join.rows.forEach((/** @type {any} */ _, /** @type {number} */ i) => { if (tree.parentOf(i) == null) addTree(i); });
+                const found = routeLinks(requests, obstacles, {
+                    gap: spacing, stub: Math.max(STUB, Math.ceil(reach) + STUB_CLEAR),
+                    bounds: width > 0 && height > 0 ? { x0: 0, y0: 0, x1: width, y1: height } : null,
+                });
                 found.forEach((route, k) => {
                     if (!route) return;
                     if (route.capped) {
@@ -844,6 +850,21 @@ export function link(options = {}) {
 
             // ── (b) The ends pass: both anchors of every link, on the outlines, spread per side.
             const ends = resolveLinkEnds(reads.map((r) => (r && !r.selfLoop ? r.ends : null)), { gap: spacing });
+            // The sides of each node other links' ends sit on, so a loop takes a free one.
+            /** @type {Map<number, Record<string, number>>} */
+            const sidesUsed = new Map();
+            ends.forEach((e, k) => {
+                const r = reads[k];
+                if (!e || !r) return;
+                const count = (/** @type {{ index: number } | null | undefined} */ node, /** @type {{ side: string }} */ anchor) => {
+                    if (!node || !anchor) return;
+                    const use = sidesUsed.get(node.index) || {};
+                    use[anchor.side] = (use[anchor.side] || 0) + 1;
+                    sidesUsed.set(node.index, use);
+                };
+                count(r.from, e.a);
+                count(r.to, e.b);
+            });
 
             // ── (c) The routes pass: every routed row of the table in one search, so
             // links sharing a line are spread `gap` apart.
@@ -871,7 +892,8 @@ export function link(options = {}) {
                     if (sized) {
                         // `loopSides` picks a loop's edges from the ports and its rank.
                         const sides = loopSides(
-                            r.sourcePorts, r.targetPorts, r.sourceSide, r.targetSide, Math.max(0, loopRank[index])
+                            r.sourcePorts, r.targetPorts, r.sourceSide, r.targetSide, Math.max(0, loopRank[index]),
+                            r.from ? sidesUsed.get(r.from.index) : undefined
                         );
                         const box = /** @type {any} */ (nodeBoxes()[/** @type {any} */ (r.from).index]) || sourceBox;
                         shapeOpts.loopOut = sides.out;
@@ -1003,14 +1025,32 @@ export function link(options = {}) {
                     height: labelSize + EDITOR_PADDING,
                 };
 
-                const hitPoints = shape.hit || shape.points;
+                // An end at a port names it (`onPort`): while the port shows, its dot takes the press.
+                const endsHere = !r.selfLoop ? /** @type {any} */ (ends[index]) : null;
+                const portOf = (/** @type {any} */ node, /** @type {any} */ ports, /** @type {any} */ end) =>
+                    (node && ports && end && end.side ? { table: join.nodesName, index: node.index, side: end.side } : null);
+                const onPort = {
+                    source: portOf(r.from, r.sourcePorts, endsHere && endsHere.a),
+                    target: portOf(r.to, r.targetPorts, endsHere && endsHere.b),
+                };
+                // At a port the hit path's round cap stops at the outline, so it never reaches
+                // over the node: from the node, the pointer comes to the port's dot.
+                const hitWidth = Math.max(HIT_WIDTH, +style.strokeWidth || 0);
+                const hitLine = shape.hit || shape.points;
+                // What the cap would reach past the outline: half the width, less the end's gap.
+                const capPast = (/** @type {'source' | 'target'} */ end) => (onPort[end]
+                    ? Math.max(0, hitWidth / 2 - Math.hypot(tips[end].x - shape[end === 'source' ? 'start' : 'end'].x, tips[end].y - shape[end === 'source' ? 'start' : 'end'].y))
+                    : 0);
+                const hitPoints = hitLine && (onPort.source || onPort.target)
+                    ? trimPolyline(hitLine, capPast('source'), capPast('target'))
+                    : hitLine;
                 if (hitPoints) {
                     out.push({
                         type: 'path',
                         points: hitPoints,
                         curve: shape.hit ? 'linear' : shape.curve,
                         stroke: 'transparent',
-                        strokeWidth: Math.max(HIT_WIDTH, +style.strokeWidth || 0),
+                        strokeWidth: hitWidth,
                         // Round caps, so pointing at an end handle hovers the link.
                         strokeLinecap: 'round',
                         fill: 'none',
@@ -1082,6 +1122,7 @@ export function link(options = {}) {
                         strokeWidth: handle.strokeWidth,
                         channel: name,
                         onHover: true,
+                        ...(onPort[name] ? { onPort: onPort[name] } : {}),
                         atop: true,
                         raise: true,
                         rides: name,

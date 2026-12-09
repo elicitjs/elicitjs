@@ -1,0 +1,64 @@
+const chart = Elicit({
+  width: 460, height: 300,
+  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      steps: {
+        role: "nodes",
+        fields: {
+          id: { type: "categorical", key: true, open: true },
+          x: { type: "quantitative", domain: [0, 100] },
+          y: { type: "quantitative", domain: [0, 100] },
+        },
+      },
+      flows: {
+        role: "links",
+        directed: true,
+        fields: { source: { type: "source" }, target: { type: "target" } },
+      },
+    },
+  },
+  data: {
+    steps: [
+      { id: "Plan", x: 18, y: 50 },
+      { id: "Build", x: 78, y: 86 },
+      { id: "Test", x: 78, y: 50 },
+      { id: "Ship", x: 78, y: 14 },
+    ],
+    flows: [
+      { source: "Plan", target: "Build" },
+      { source: "Plan", target: "Test" },
+      { source: "Plan", target: "Ship" },
+      { source: "Build", target: "Test" },
+    ],
+  },
+  marks: [
+    link({
+      motion: true,
+      curve: "bezier",
+      // Each end sits on the side that faces the other node.
+      dock: "side",
+      // Ends sharing a side sit 14px apart.
+      gap: 14,
+      // Stop 3px short of the outline.
+      inset: 3,
+      stroke: "#7A8B99",
+      strokeWidth: 1.5,
+    }),
+    sticker({
+      fill: "#EDF7F8",
+      stroke: "#37919B",
+      cornerRadius: 6,
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        y: { field: "y" },
+        width: { value: 84 },
+        height: { value: 40 },
+        text: { field: "id" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

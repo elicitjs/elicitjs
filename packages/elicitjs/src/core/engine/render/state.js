@@ -209,6 +209,13 @@ export function statePass(ctx) {
             const rowOn = (lit && lit.has(i)) || hovered.has(i) || selected.has(i) || grabbed.has(i)
                 || viaProximity === i;
             let on = rowOn;
+            // An end handle on a port gives way to the port's dot while its node is lit:
+            // a press there starts a new link. Along the link, with the node unlit, it shows.
+            if (on && node.onPort && !dropTargets) {
+                const p = node.onPort;
+                if ((litByTable[p.table] && litByTable[p.table].has(p.index))
+                    || (hoveredByTable[p.table] && hoveredByTable[p.table].has(p.index))) on = false;
+            }
             if (node.portRole) {
                 if (dropTargets) {
                     const source = !!session && session.fromIndex === i && session.fromSide === node.side;

@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.6.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-09T01:17:09.746Z";
+export const API_GENERATED_AT = "2026-12-09T15:43:01.498Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -162,7 +162,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/arc"
   },
@@ -189,7 +190,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/area"
   },
@@ -208,7 +210,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/area"
   },
@@ -227,7 +230,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/area"
   },
@@ -253,7 +257,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/bar"
   },
@@ -272,7 +277,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/bar"
   },
@@ -291,7 +297,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/bar"
   },
@@ -313,7 +320,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/composite"
   },
@@ -335,7 +343,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/curve"
   },
@@ -354,7 +363,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/curve"
   },
@@ -373,7 +383,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/curve"
   },
@@ -392,7 +403,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/arc"
   },
@@ -416,7 +428,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/dotstack"
   },
@@ -435,7 +448,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/dotstack"
   },
@@ -454,7 +468,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/dotstack"
   },
@@ -473,7 +488,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/ellipse"
   },
@@ -494,7 +510,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/face"
   },
@@ -518,7 +535,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/geo"
   },
@@ -542,7 +560,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/geo/shapes"
   },
@@ -561,7 +580,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/geo/points"
   },
@@ -584,7 +604,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/geo/shapes"
   },
@@ -603,7 +624,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/geo/shapes"
   },
@@ -624,7 +646,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/geo/points"
   },
@@ -653,7 +676,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/geo"
   },
@@ -672,7 +696,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/image"
   },
@@ -699,7 +724,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/line"
   },
@@ -718,7 +744,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/line"
   },
@@ -737,7 +764,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/line"
   },
@@ -752,6 +780,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "curvature",
       "spread",
       "arrow",
+      "sourceArrow",
+      "targetArrow",
       "arrowSize",
       "inset",
       "sourceInset",
@@ -767,6 +797,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "targetSide",
       "sourceOffset",
       "targetOffset",
+      "dock",
+      "gap",
       "handles",
       "handleSize",
       "handleColor"
@@ -779,9 +811,10 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
-    "docs": "/marks/network/drawing"
+    "docs": "/marks/network/links"
   },
   {
     "namespace": "plot",
@@ -805,7 +838,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/needle"
   },
@@ -827,7 +861,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/network/drawing"
   },
@@ -846,7 +881,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/line"
   },
@@ -867,7 +903,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/point"
   },
@@ -886,7 +923,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/line"
   },
@@ -911,7 +949,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/rect"
   },
@@ -930,7 +969,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/rect"
   },
@@ -949,7 +989,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/rect"
   },
@@ -971,7 +1012,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/axes"
   },
@@ -990,7 +1032,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/axes"
   },
@@ -1009,7 +1052,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/axes"
   },
@@ -1028,7 +1072,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/shape"
   },
@@ -1055,7 +1100,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/sticker"
   },
@@ -1079,7 +1125,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/text"
   },
@@ -1098,7 +1145,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/text"
   },
@@ -1117,7 +1165,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/text"
   },
@@ -1140,7 +1189,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/tick"
   },
@@ -1159,7 +1209,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/tick"
   },
@@ -1178,7 +1229,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/tick"
   },
@@ -1200,7 +1252,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/track"
   },
@@ -1226,7 +1279,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/trend"
   },
@@ -1258,7 +1312,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/trend"
   },
@@ -1285,7 +1340,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/waffle"
   },
@@ -1304,7 +1360,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/waffle"
   },
@@ -1323,7 +1380,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "tip",
       "clip",
       "motion",
-      "contains"
+      "contains",
+      "where"
     ],
     "docs": "/marks/waffle"
   },
@@ -1809,7 +1867,8 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "edit.editText(options)",
     "own": [
       "inline",
-      "multiline"
+      "multiline",
+      "overflow"
     ],
     "universal": [
       "type",
@@ -3783,7 +3842,8 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "layout.column(options)",
     "own": [
       "gap",
-      "in"
+      "in",
+      "stretch"
     ],
     "universal": [
       "table",
@@ -3914,7 +3974,8 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "layout.row(options)",
     "own": [
       "gap",
-      "in"
+      "in",
+      "stretch"
     ],
     "universal": [
       "table",

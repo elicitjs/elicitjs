@@ -196,7 +196,7 @@ function arcShape(seg, bow) {
 
 /**
  * A cubic S-curve whose tangents leave both ends along the chord's dominant axis
- * (or a pinned edge's normal). A `bow` of 0 is still a curve.
+ * (or a pinned edge's normal), bent to one side by `bow`. A `bow` of 0 is still a curve.
  * @param {LinkSegment} seg
  * @param {number} bow
  * @param {LinkShapeOptions} [opts] `sourceNormal`/`targetNormal` for a pinned end
@@ -206,8 +206,8 @@ function bezierShape(seg, bow, opts = {}) {
     const dx = seg.x2 - seg.x1;
     const dy = seg.y2 - seg.y1;
     const horizontal = Math.abs(dx) >= Math.abs(dy);
-    // Control-point reach: half the dominant span, stretched by `bow`.
-    const reach = (horizontal ? Math.abs(dx) : Math.abs(dy)) * (0.5 + Math.abs(bow));
+    // Control-point reach: half the dominant span.
+    const reach = (horizontal ? Math.abs(dx) : Math.abs(dy)) * 0.5;
     // A pinned end leaves perpendicular to its edge.
     const nA = opts.sourceNormal;
     const nB = opts.targetNormal;
@@ -217,16 +217,20 @@ function bezierShape(seg, bow, opts = {}) {
         (toward < 0 ? Math.min(reach, Math.max(20, chord * 0.2)) : reach);
     const armA = nA ? armOf(nA.x * dx + nA.y * dy) : reach;
     const armB = nB ? armOf(-(nB.x * dx + nB.y * dy)) : reach;
+    // The bow pushes both control points off the chord, to its left for a positive
+    // bow as an arc does, so its middle sits as far off as an arc's apex: a → b and
+    // b → a part.
+    const sx = -dy * bow * 2 / 3, sy = dx * bow * 2 / 3;
     const c1 = nA
-        ? [seg.x1 + nA.x * armA, seg.y1 + nA.y * armA]
+        ? [seg.x1 + nA.x * armA + sx, seg.y1 + nA.y * armA + sy]
         : horizontal
-            ? [seg.x1 + Math.sign(dx || 1) * reach, seg.y1]
-            : [seg.x1, seg.y1 + Math.sign(dy || 1) * reach];
+            ? [seg.x1 + Math.sign(dx || 1) * reach + sx, seg.y1 + sy]
+            : [seg.x1 + sx, seg.y1 + Math.sign(dy || 1) * reach + sy];
     const c2 = nB
-        ? [seg.x2 + nB.x * armB, seg.y2 + nB.y * armB]
+        ? [seg.x2 + nB.x * armB + sx, seg.y2 + nB.y * armB + sy]
         : horizontal
-            ? [seg.x2 - Math.sign(dx || 1) * reach, seg.y2]
-            : [seg.x2, seg.y2 - Math.sign(dy || 1) * reach];
+            ? [seg.x2 - Math.sign(dx || 1) * reach + sx, seg.y2 + sy]
+            : [seg.x2 + sx, seg.y2 - Math.sign(dy || 1) * reach + sy];
     const p1 = /** @type {[number, number]} */ ([seg.x1, seg.y1]);
     const p2 = /** @type {[number, number]} */ ([seg.x2, seg.y2]);
     const cc1 = /** @type {[number, number]} */ (c1);

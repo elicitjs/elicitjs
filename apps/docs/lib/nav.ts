@@ -58,7 +58,8 @@ export const SITE: NavGroup[] = [
     pages: [
       { href: "/marks/network", title: "Network (nodes & links)", chip: "Overview" },
       { href: "/marks/network/types", title: "Network types", chip: "Types" },
-      { href: "/marks/network/drawing", title: "Drawing nodes and links", chip: "Drawing" },
+      { href: "/marks/network/drawing", title: "Drawing nodes", chip: "Nodes" },
+      { href: "/marks/network/links", title: "Drawing links", chip: "Links" },
       { href: "/marks/network/ports", title: "Ports and routing", chip: "Ports" },
       { href: "/marks/network/editing", title: "Editing a network", chip: "Editing" },
       { href: "/marks/network/layouts", title: "Network layouts", chip: "Layouts" },

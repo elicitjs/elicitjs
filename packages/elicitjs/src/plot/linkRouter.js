@@ -72,7 +72,8 @@ export function boxBounds(box) {
  * The edges a self-loop leaves and returns by, and how far out it nests:
  *
  *   a side both ends may use   a teardrop on it; the k-th loop takes the k-th such
- *                              side, and nests once every side holds one
+ *                              side, the sides other links use least first, and
+ *                              nests once every side holds one
  *   no shared side             out by one edge, back by the nearest other
  *
  * A pinned end keeps its side; an unpinned one takes the pinned one's if allowed, else
@@ -81,9 +82,10 @@ export function boxBounds(box) {
  * @param {string[] | null} ins sides it may return by
  * @param {string | null} pinnedOut @param {string | null} pinnedIn
  * @param {number} rank this loop's place among the loops on its node
+ * @param {Record<string, number>} [used] how many other links' ends sit on each side
  * @returns {{ out: string, in: string, nest: number }}
  */
-export function loopSides(outs, ins, pinnedOut, pinnedIn, rank) {
+export function loopSides(outs, ins, pinnedOut, pinnedIn, rank, used = {}) {
     const outOk = outs || LINK_SIDES;
     const inOk = ins || LINK_SIDES;
     /** @param {string} from @param {string[]} among */
@@ -100,7 +102,9 @@ export function loopSides(outs, ins, pinnedOut, pinnedIn, rank) {
         const out = pinnedOut || nearest(/** @type {string} */ (pinnedIn), outOk);
         return { out, in: pinnedIn || nearest(out, inOk), nest: rank };
     }
-    const both = LINK_SIDES.filter((s) => outOk.includes(s) && inOk.includes(s));
+    // The sides other links use least go first (ties in LINK_SIDES order).
+    const both = LINK_SIDES.filter((s) => outOk.includes(s) && inOk.includes(s))
+        .sort((a, b) => (used[a] || 0) - (used[b] || 0));
     if (both.length) {
         const side = both[rank % both.length];
         return { out: side, in: side, nest: Math.floor(rank / both.length) };

@@ -62,6 +62,7 @@ const chart = Elicit({
   marks: [
     // Right angles round the steps, a label on each branch.
     link({
+      id: "flow",
       curve: "orthogonal",
       cornerRadius: 6,
       stroke: "#64748B",
@@ -77,7 +78,13 @@ const chart = Elicit({
         sourceSide: { field: "fromSide" },
         targetSide: { field: "toSide" },
       },
-      edits: [edit.network.rewire(), editText()],
+      edits: [
+        edit.network.rewire({ name: "rewire" }),
+        editText(),
+        // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+        edit.network.reverse({ name: "reverse", gesture: "commit" }),
+        remove({ name: "unlink", gesture: "commit" }),
+      ],
     }),
     // Start and end: a pill.
     sticker({
@@ -93,11 +100,12 @@ const chart = Elicit({
         x: { field: "x", edit: move2d },
         y: { field: "y" },
         text: { field: "label" },
-        ports: { value: true, edit: edit.network.connect({ defaults: { label: "" } }) },
+        ports: { value: true, edit: edit.network.connect({ name: "linkTerminal", defaults: { label: "" } }) },
       },
     }),
-    // A step: a box you type in. Click the board to add one.
+    // A step: a box you type in.
     sticker({
+      id: "step",
       where: step,
       fill: "#FFFFFF",
       stroke: "#94A3B8",
@@ -108,18 +116,21 @@ const chart = Elicit({
       maxWidth: 150,
       edits: [
         editText({ multiline: true }),
-        create({ defaults: { label: "New step", kind: "step" } }),
-        remove({ when: when.alt }),
+        // Both creates sit on this mark, as each adds a row to the one steps table.
+        create({ name: "addStep", gesture: "commit", defaults: { label: "New step", kind: "step" } }),
+        create({ name: "addDecision", gesture: "commit", defaults: { label: "Yes or no?", kind: "decision" } }),
+        remove({ name: "removeStep", gesture: "commit" }),
       ],
       channels: {
         x: { field: "x", edit: move2d },
         y: { field: "y" },
         text: { field: "label" },
-        ports: { value: true, edit: edit.network.connect({ defaults: { label: "" } }) },
+        ports: { value: true, edit: edit.network.connect({ name: "link", defaults: { label: "" } }) },
       },
     }),
     // A decision: a diamond with its question inside. Links meet its points.
     composite({
+      id: "decision",
       where: decision,
       channels: { x: { field: "x" }, y: { field: "y" } },
       parts: [
@@ -129,9 +140,12 @@ const chart = Elicit({
           fill: "#FEF3C7",
           stroke: "#B45309",
           strokeWidth: 1.5,
+          // Its question is typed on the diamond, so a drag on the text still moves it.
+          edits: [editText(), remove({ name: "removeDecision", gesture: "commit" })],
           channels: {
             x: { field: "x", edit: move2d },
-            ports: { value: true, edit: edit.network.connect({ defaults: { label: "yes" } }) },
+            text: { field: "label" },
+            ports: { value: true, edit: edit.network.connect({ name: "linkDecision", defaults: { label: "yes" } }) },
           },
         }),
         text({ fontSize: 12, fill: "#78350F", channels: { text: { field: "label" } } }),
@@ -140,3 +154,19 @@ const chart = Elicit({
   ],
 });
 mount(chart.dom());
+
+ui.attach(chart, [
+  // + at a step's port adds a linked step; the icons on a link reverse it, put
+  // a step on it or remove it.
+  ui.network({ edits: { connect: "link", create: "addStep", remove: "removeStep" }, menu: false }),
+  ui.contextMenu({
+    items: [
+      { edit: "addStep", label: "Add a step" },
+      { edit: "addDecision", label: "Add a decision" },
+      { edit: "reverse", label: "Reverse", icon: "swap" },
+      { edit: "unlink", label: "Remove link" },
+      { edit: "removeStep", label: "Remove step" },
+      { edit: "removeDecision", label: "Remove decision" },
+    ],
+  }),
+], { motion: true });

@@ -580,7 +580,7 @@ test('Network: the sections that were prose-only', async ({ page }) => {
         JSON.stringify(dirAfter.links));
 
     // A `kind` column driving `curve`, cycled by a click.
-    await open('/marks/network/drawing', '#curves .chart svg');
+    await open('/marks/network/links', '#curves .chart svg');
     await page.locator('#curves .chart svg').scrollIntoViewIfNeeded();
     await settled();
     const curveLabels = await page.$$eval('#curves .chart svg text.mark', (ts) => ts.map((t) => t.textContent));
@@ -1205,7 +1205,7 @@ test('Faces as network nodes (/marks/network/drawing#faces)', async ({ page }) =
         routing1.every((r) => r.inside === 0 && r.square), JSON.stringify(routing1));
 
     // A link's own columns: width, colour, and a label you can retype.
-    await open('/marks/network/drawing', '#attributes .chart svg');
+    await open('/marks/network/links', '#attributes .chart svg');
     await page.locator('#attributes .chart svg').scrollIntoViewIfNeeded();
     await settled();
     const tieWidths = await page.$$eval('#attributes .chart svg path',
@@ -1420,4 +1420,60 @@ test('A link that changes shape eases into it (/marks/network/ports#orthogonal)'
     });
     check('motion: the eased link ends exactly on its route',
         JSON.stringify(final.drawn) === JSON.stringify(final.route), JSON.stringify(final));
+});
+
+test('A press on a port that holds a link end (/marks/network/ports#recording)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const C = '#recording .chart > div';
+    // Client points: node centres, the link's end at c's left port, and a point along it.
+    const read = () => page.$eval(C, (e) => {
+        const c = e.__chart;
+        const cl = (p) => c.toClient(p);
+        const centre = (i) => {
+            const v = c.scene({ table: 'nodes', index: i }).filter((s) => s.box && s.channel == null && s.type !== 'text')
+                .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
+            return cl({ x: v.box.x + v.box.width / 2, y: v.box.y + v.box.height / 2 });
+        };
+        const route = c.scene({ table: 'links', index: 0 }).find((s) => s.route).route;
+        const n = route.length;
+        const [ex, ey] = route[n - 1], [px, py] = route[n - 2];
+        const len = Math.hypot(px - ex, py - ey);
+        return {
+            links: c.getData().links.map((l) => `${l.source}>${l.target}`),
+            nodes: c.getData().nodes.map((d) => [d.x, d.y]),
+            a: centre(0), b: centre(1), c: centre(2),
+            end: cl({ x: ex, y: ey }),
+            along: cl({ x: ex + ((px - ex) / len) * 40, y: ey + ((py - ey) / len) * 40 }),
+        };
+    });
+    const pressTo = async (to) => {
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await page.mouse.up();
+        await settled();
+    };
+    await open('/marks/network/ports', '#recording .chart svg');
+    await page.locator('#recording .chart').first().scrollIntoViewIfNeeded();
+    const r0 = await read();
+    check('ports: the seeded link a>c ends at c', r0.links[0] === 'a>c', JSON.stringify(r0.links));
+    // -- From the node's body, slowly, onto the dot: a new link
+    await page.mouse.move(r0.c.x, r0.c.y);
+    await page.mouse.move(r0.end.x, r0.end.y, { steps: 30 });
+    await settled();
+    await pressTo(r0.a);
+    const r1 = await read();
+    check('ports: from the body, a press on the dot starts a new link and leaves the old one',
+        r1.links.length === r0.links.length + 1 && r1.links[0] === 'a>c' && JSON.stringify(r1.nodes) === JSON.stringify(r0.nodes),
+        JSON.stringify(r1.links));
+    // -- Along the link onto its end: the end moves
+    await page.mouse.move(r1.c.x, r1.c.y + 80);
+    await settled();
+    await page.mouse.move(r1.along.x, r1.along.y);
+    await page.mouse.move(r1.end.x, r1.end.y, { steps: 12 });
+    await settled();
+    await pressTo(r1.b);
+    const r2 = await read();
+    check('ports: along the link, a press on its end re-points that end',
+        r2.links.length === r1.links.length && r2.links[0] === 'a>b', JSON.stringify(r2.links));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
 });

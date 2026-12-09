@@ -5,7 +5,8 @@
 //   2. ranks: longest path, then sources pulled down next to their children
 //   3. a dummy item for each rank a long link passes through
 //   4. order each rank to cut crossings: barycenter sweeps, then neighbour swaps
-//   5. coordinates: each item moves toward its neighbours, order and gaps kept
+//   5. coordinates (Brandes and Köpf): each item lines up with its median neighbour
+//      where no other line crosses, in four sweeps; each item takes their middle
 // The current drawing seeds every choice, so a layout of its own output is stable.
 // With link labels, a label rank sits between every two ranks: each labelled link
 // has an item there as big as its label, so the gap fits the label and labels of
@@ -17,8 +18,6 @@ import { placeInOrder, frameOf } from './shared.js';
 const DUMMY_WIDTH = 4;
 /** Sweeps of the crossing reduction. */
 const SWEEPS = 12;
-/** Rounds of the coordinate pass. */
-const ROUNDS = 24;
 /** Clear line between a box and a label in its rank gap, each side, in px. */
 const LABEL_ARM = 8;
 
@@ -202,25 +201,26 @@ export function layered(boxes0, edges, options = {}) {
     // A bare bend keeps half a gap; a node or a label the whole gap.
     const bare = (/** @type {number} */ a) => items[a].dummy && !items[a].label;
     const sep = (/** @type {number} */ a, /** @type {number} */ b) => (items[a].w + items[b].w) / 2 + (bare(a) || bare(b) ? gap / 2 : gap);
-    for (const layer of L) {
-        let x = 0;
-        layer.forEach((id, k) => { if (k) x += sep(layer[k - 1], id); X[id] = x; });
+    const order0 = L.map((l) => l.slice());
+    /** @type {Record<number, number>[]} */
+    const runs = [];
+    for (const downward of [true, false]) {
+        for (const rightward of [false, true]) runs.push(alignAndCompact(order0, downward ? up : down, downward, rightward, sep, (id) => items[id].dummy, (id) => items[id].x0));
     }
-    for (let round = 0; round < ROUNDS; round++) {
-        const downward = round % 2 === 0;
-        const ranks = [...Array(R + 1).keys()];
-        if (!downward) ranks.reverse();
-        for (const r of ranks) {
-            const layer = L[r];
-            if (!layer.length) continue;
-            const targets = layer.map((id) => {
-                const nb = round >= ROUNDS - 4 ? up[id].concat(down[id]) : (downward ? up[id] : down[id]);
-                return nb.length ? nb.reduce((s, n) => s + X[n], 0) / nb.length : X[id];
-            });
-            const weights = layer.map((id) => (items[id].dummy ? 2 : 1));
-            const seps = layer.slice(1).map((id, k) => sep(layer[k], id));
-            placeInOrder(targets, weights, seps).forEach((x, k) => { X[layer[k]] = x; });
-        }
+    // Line the four up: the narrowest stays, the leftward ones share its left
+    // edge, the rightward ones its right edge. Each item takes the mean of the
+    // two middle values.
+    const span = runs.map((x) => { const v = Object.values(x); return [Math.min(...v), Math.max(...v)]; });
+    let narrow = 0;
+    span.forEach((s, k) => { if (s[1] - s[0] < span[narrow][1] - span[narrow][0]) narrow = k; });
+    runs.forEach((x, k) => {
+        const shift = k % 2 === 0 ? span[narrow][0] - span[k][0] : span[narrow][1] - span[k][1];
+        for (const id in x) x[id] += shift;
+    });
+    for (const layer of L) {
+        const targets = layer.map((id) => { const v = runs.map((x) => x[id]).sort((a, b) => a - b); return (v[1] + v[2]) / 2; });
+        const seps = layer.slice(1).map((id, k) => sep(layer[k], id));
+        placeInOrder(targets, layer.map(() => 1), seps).forEach((x, k) => { X[layer[k]] = x; });
     }
 
     // Rank lines: each rank as tall as its tallest node (or label), `rankGap`
@@ -241,4 +241,116 @@ export function layered(boxes0, edges, options = {}) {
     }
 
     return boxes.map((_, v) => frame.back({ x: X[v], y: Y[rank[v]] }));
+}
+
+/**
+ * One sweep of Brandes and Köpf: line each item up with its median neighbour in
+ * the rank before (`nb`), then pack the blocks as tight as the gaps allow.
+ * A link between two bends wins over a link that would cross it.
+ * @param {number[][]} layers items of each rank, in order
+ * @param {number[][]} nb each item's neighbours in the rank before
+ * @param {boolean} downward sweep the ranks top to bottom
+ * @param {boolean} rightward take the items right to left (the result is mirrored back)
+ * @param {(a: number, b: number) => number} sep least distance between two side by side
+ * @param {(id: number) => boolean} bend is the item a long link's bend
+ * @param {(id: number) => number} seed the item's place across the ranks as drawn
+ * @returns {Record<number, number>} x by item
+ */
+function alignAndCompact(layers, nb, downward, rightward, sep, bend, seed) {
+    const ranks = downward ? layers : layers.slice().reverse();
+    const rows = ranks.map((l) => (rightward ? l.slice().reverse() : l));
+    /** @type {Map<number, number>} */
+    const pos = new Map();
+    rows.forEach((l) => l.forEach((id, k) => pos.set(id, k)));
+    /** @type {Map<number, number>} */
+    const pred = new Map();
+    rows.forEach((l) => l.forEach((id, k) => { if (k) pred.set(id, l[k - 1]); }));
+    const P = (/** @type {number} */ id) => /** @type {number} */ (pos.get(id));
+    // Links that cross a link between two bends give way.
+    /** @type {Set<string>} */
+    const blocked = new Set();
+    const inner = (/** @type {number} */ a, /** @type {number} */ b) => bend(a) && bend(b);
+    for (let r = 1; r < rows.length; r++) {
+        const segs = [];
+        for (const v of rows[r]) for (const u of nb[v]) segs.push([u, v]);
+        for (const [u, v] of segs) {
+            if (!inner(u, v)) continue;
+            for (const [a, b] of segs) {
+                if (inner(a, b)) continue;
+                if ((P(a) - P(u)) * (P(b) - P(v)) < 0) blocked.add(a + ':' + b);
+            }
+        }
+    }
+    /** @type {Map<number, number>} */
+    const root = new Map();
+    /** @type {Map<number, number>} */
+    const align = new Map();
+    for (const l of rows) for (const id of l) { root.set(id, id); align.set(id, id); }
+    // In each rank a line already drawn straight chooses first, then a node before
+    // a bend, then left to right; of two medians, one drawn straight goes first.
+    // Two lines up never cross.
+    for (let r = 1; r < rows.length; r++) {
+        /** @type {[number, number][]} */
+        const taken = [];
+        const free = (/** @type {number} */ u, /** @type {number} */ v) => !blocked.has(u + ':' + v)
+            && taken.every(([a, b]) => a !== u && (P(a) - P(u)) * (P(b) - P(v)) > 0);
+        const claims = rows[r].map((v) => {
+            const ups = nb[v].filter((u) => pos.has(u)).sort((a, b) => P(a) - P(b));
+            const d = ups.length;
+            if (!d) return null;
+            const lo = ups[Math.floor((d - 1) / 2)], hi = ups[Math.ceil((d - 1) / 2)];
+            // Only a line drawn straight (within a pixel) counts, so a drawing with
+            // no places yet keeps the plain alternation of the four sweeps.
+            const off = (/** @type {number} */ u) => (Math.abs(seed(u) - seed(v)) <= 1 ? 0 : 1);
+            return { v, near: off(hi) < off(lo) ? [hi, lo] : [lo, hi], off: Math.min(off(lo), off(hi)) };
+        }).filter((c) => c !== null);
+        claims.sort((a, b) => a.off - b.off || +bend(a.v) - +bend(b.v) || P(a.v) - P(b.v));
+        for (const { v, near } of claims) {
+            const u = near.find((w) => free(w, v));
+            if (u == null) continue;
+            align.set(u, v);
+            root.set(v, /** @type {number} */ (root.get(u)));
+            align.set(v, /** @type {number} */ (root.get(v)));
+            taken.push([u, v]);
+        }
+    }
+    /** @type {Map<number, number>} */
+    const sink = new Map();
+    /** @type {Map<number, number>} */
+    const shift = new Map();
+    /** @type {Map<number, number>} */
+    const x = new Map();
+    for (const id of pos.keys()) { sink.set(id, id); shift.set(id, Infinity); }
+    const place = (/** @type {number} */ v) => {
+        if (x.has(v)) return;
+        x.set(v, 0);
+        let w = v;
+        do {
+            const p = pred.get(w);
+            if (p != null) {
+                const u = /** @type {number} */ (root.get(p));
+                place(u);
+                if (sink.get(v) === v) sink.set(v, /** @type {number} */ (sink.get(u)));
+                const s = rightward ? sep(w, p) : sep(p, w);
+                if (sink.get(v) !== sink.get(u)) {
+                    const su = /** @type {number} */ (sink.get(u));
+                    shift.set(su, Math.min(/** @type {number} */ (shift.get(su)), /** @type {number} */ (x.get(v)) - /** @type {number} */ (x.get(u)) - s));
+                } else {
+                    x.set(v, Math.max(/** @type {number} */ (x.get(v)), /** @type {number} */ (x.get(u)) + s));
+                }
+            }
+            w = /** @type {number} */ (align.get(w));
+        } while (w !== v);
+    };
+    for (const id of pos.keys()) if (root.get(id) === id) place(id);
+    /** @type {Record<number, number>} */
+    const out = {};
+    for (const id of pos.keys()) {
+        const r = /** @type {number} */ (root.get(id));
+        let v = /** @type {number} */ (x.get(r));
+        const s = /** @type {number} */ (shift.get(/** @type {number} */ (sink.get(r))));
+        if (s < Infinity) v += s;
+        out[id] = rightward ? -v : v;
+    }
+    return out;
 }

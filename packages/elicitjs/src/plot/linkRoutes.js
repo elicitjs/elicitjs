@@ -29,7 +29,11 @@
  * @typedef {{ x: number, y: number, side: 'top' | 'right' | 'bottom' | 'left' | null,
  *             slack?: [number, number] | null }} RouteAnchor
  */
-/** Upright bounds. @typedef {{ id: number, cx: number, cy: number, hw: number, hh: number }} RouteBox */
+/**
+ * Upright bounds. `holds`: a container. A link that holds neither end in it may still
+ * cross it where no way round costs less, and then avoids what it holds.
+ * @typedef {{ id: number, cx: number, cy: number, hw: number, hh: number, holds?: boolean }} RouteBox
+ */
 /**
  * One link to route. `through`: ids of the boxes it may enter (its two end nodes and
  * their containers). `sourceGap`/`targetGap`: the clearance already applied to a/b.
@@ -44,7 +48,7 @@
  * boxes in its way after ROUNDS tries, so a crossing may be one it could have avoided.
  * @typedef {{ points: [number, number][], crossings: number, capped: boolean }} Route
  */
-/** @typedef {{ gap?: number, stub?: number, margin?: number }} RouteOptions */
+/** `bounds`: the plot; a step outside it costs OUTSIDE. @typedef {{ gap?: number, stub?: number, margin?: number, bounds?: { x0: number, y0: number, x1: number, y1: number } | null }} RouteOptions */
 
 /** A turn costs as much as this many px of travel. */
 const BEND = 40;
@@ -56,6 +60,10 @@ const INSIDE = 0.25;
 const NEAR = 4;
 /** A step through a box the link may not enter. */
 const HIT = 100000;
+/** A step across the wall of a container that holds neither end: a detour up to twice this goes round it. */
+const CROSS = 200;
+/** A step outside the plot: a way round that leaves it costs more than crossing a container. */
+const OUTSIDE = 1000;
 /** How many times a search may take in the boxes its last path hit. */
 const ROUNDS = 6;
 /** A step between two legs heading the same way shorter than this is taken out. */
@@ -162,6 +170,7 @@ export class BoxIndex {
  * @property {BoxIndex} index
  * @property {Map<number, number>} byId id → index in boxes
  * @property {number} gap @property {number} stub @property {number} margin
+ * @property {RouteOptions['bounds']} bounds
  */
 
 /** @param {{ x: number, y: number }} p @param {RouteBox} b */
@@ -414,12 +423,18 @@ let STEP_TAG = new Int32Array(0);
  * other than its own ends, inside a container it is leaving, across a wall. The step runs from (x0, y0) to (x1, y1), with x0 ≤ x1 and y0 ≤ y1.
  * @param {Link} L @param {RouteBox[]} obstacles @param {number} m
  * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
+ * @param {RouteOptions['bounds']} [bounds]
  */
-function stepPenalty(L, obstacles, m, x0, y0, x1, y1) {
+function stepPenalty(L, obstacles, m, x0, y0, x1, y1, bounds = null) {
     let pen = 0;
+    if (bounds && (x0 < bounds.x0 - 0.5 || x1 > bounds.x1 + 0.5 || y0 < bounds.y0 - 0.5 || y1 > bounds.y1 + 0.5)) pen += OUTSIDE;
     const mm = m - 0.5;
     for (const o of obstacles) {
         const l = o.cx - o.hw, r = o.cx + o.hw, t = o.cy - o.hh, b = o.cy + o.hh;
+        if (o.holds && !L.soft.has(o.id)) {
+            pen += CROSS * wallsCrossed(o, x0, y0, x1, y1);
+            continue;
+        }
         if (x0 < r && x1 > l && y0 < b && y1 > t) pen += HIT;
         else if (x0 < r + mm && x1 > l - mm && y0 < b + mm && y1 > t - mm && !L.ends.includes(o)) {
             // By the length run inside the margin, so a short unavoidable step costs little.
@@ -430,19 +445,27 @@ function stepPenalty(L, obstacles, m, x0, y0, x1, y1) {
         const l = w.cx - w.hw, r = w.cx + w.hw, t = w.cy - w.hh, b = w.cy + w.hh;
         if (x0 < r && x1 > l && y0 < b && y1 > t) pen += INSIDE * (Math.min(x1, r) - Math.max(x0, l) + Math.min(y1, b) - Math.max(y0, t));
     }
-    for (const w of L.walls) {
-        const l = w.cx - w.hw, r = w.cx + w.hw, t = w.cy - w.hh, b = w.cy + w.hh;
-        if (y0 === y1) {
-            if (y0 > t && y0 < b) {
-                if (l > x0 && l < x1) pen += WALL;
-                if (r > x0 && r < x1) pen += WALL;
-            }
-        } else if (x0 > l && x0 < r) {
-            if (t > y0 && t < y1) pen += WALL;
-            if (b > y0 && b < y1) pen += WALL;
-        }
-    }
+    for (const w of L.walls) pen += WALL * wallsCrossed(w, x0, y0, x1, y1);
     return pen;
+}
+
+/**
+ * How many of a box's walls a step crosses.
+ * @param {RouteBox} w @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
+ */
+function wallsCrossed(w, x0, y0, x1, y1) {
+    const l = w.cx - w.hw, r = w.cx + w.hw, t = w.cy - w.hh, b = w.cy + w.hh;
+    let n = 0;
+    if (y0 === y1) {
+        if (y0 > t && y0 < b) {
+            if (l > x0 && l < x1) n++;
+            if (r > x0 && r < x1) n++;
+        }
+    } else if (x0 > l && x0 < r) {
+        if (t > y0 && t < y1) n++;
+        if (b > y0 && b < y1) n++;
+    }
+    return n;
 }
 
 /**
@@ -501,6 +524,11 @@ function search(L, p1, p3, obstacles, ctx) {
         if (L.ends.includes(o)) continue;
         xv.push(o.cx - o.hw - m, o.cx + o.hw + m);
         yv.push(o.cy - o.hh - m, o.cy + o.hh + m);
+        // Inside a container it may cross, along its walls.
+        if (o.holds) {
+            xv.push(o.cx - o.hw + m, o.cx + o.hw - m);
+            yv.push(o.cy - o.hh + m, o.cy + o.hh - m);
+        }
     }
     for (const w of L.walls) {
         xv.push(w.cx - w.hw - m, w.cx - w.hw + m, w.cx + w.hw - m, w.cx + w.hw + m);
@@ -529,7 +557,7 @@ function search(L, p1, p3, obstacles, ctx) {
             const x0 = xs[ri], y0 = ys[rj];
             const x1 = horizontal ? xs[ri + 1] : x0;
             const y1 = horizontal ? y0 : ys[rj + 1];
-            c = (x1 - x0) + (y1 - y0) + q(stepPenalty(L, obstacles, m, x0, y0, x1, y1));
+            c = (x1 - x0) + (y1 - y0) + q(stepPenalty(L, obstacles, m, x0, y0, x1, y1, ctx.bounds));
             STEPS[slot] = c;
             STEP_TAG[slot] = tag;
         }
@@ -653,6 +681,20 @@ function routePath(L, ctx) {
     }
     // The last path still met a box it had not taken in.
     L.capped = added;
+    // A container the path crosses is one of its own from here: settling may move a leg
+    // inside it, never out through what it holds.
+    for (const o of obstacles) {
+        if (!o.holds || L.soft.has(o.id)) continue;
+        for (let i = 0; i < path.length - 1; i++) {
+            const x0 = Math.min(path[i][0], path[i + 1][0]), x1 = Math.max(path[i][0], path[i + 1][0]);
+            const y0 = Math.min(path[i][1], path[i + 1][1]), y1 = Math.max(path[i][1], path[i + 1][1]);
+            if (x0 < o.cx + o.hw && x1 > o.cx - o.hw && y0 < o.cy + o.hh && y1 > o.cy - o.hh) {
+                L.soft.add(o.id);
+                L.walls.push(o);
+                break;
+            }
+        }
+    }
     // Take out the search's small jogs first, so settling moves whole legs.
     const pts = dejog(L, simplify([[a.x, a.y], ...path, [b.x, b.y]]), ctx);
     for (let j = 1; j < pts.length - 2; j++) settleLeg(L, pts, j, ctx);
@@ -1100,6 +1142,7 @@ function contextOf(boxes, options = {}) {
         gap: options.gap ?? 10,
         stub: options.stub ?? 16,
         margin,
+        bounds: options.bounds || null,
     };
 }
 

@@ -5,123 +5,18 @@ import { Example } from '../../../../components/Example';
 import { Lead } from '../../../../components/Lead';
 import { api } from './api';
 
-import curves from './_examples/curves.example.txt';
 import emojiNodes from './_examples/emoji-nodes.example.txt';
 import facesAsNodes from './_examples/faces-as-nodes.example.txt';
-import linkAttributes from './_examples/link-attributes.example.txt';
-import markers from './_examples/markers.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
 }
 
-# Drawing nodes and links
+# Drawing nodes
 
-<Lead>`node()` draws the nodes table and `link()` draws a links table. `curve` sets a connector&rsquo;s shape, `sourceArrow` and `targetArrow` its ends, any mark that draws a shape can draw the nodes, and a link&rsquo;s own columns drive its style and its label.</Lead>
+<Lead>`node()` draws a network&rsquo;s nodes as dots with labels, and any other mark that draws a shape can draw them too, a `face` among them. Links meet the outline the mark draws. For the links themselves, their curves, arrowheads and labels, see [Drawing links](/marks/network/links).</Lead>
 
 <ApiReference entries={api} />
-
-<Section id="curves" title="Connector styles">
-
-`curve` sets a link's shape:
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th><code>curve</code></th><th>shape</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><code>"line"</code></td><td>straight segment (the default)</td></tr>
-      <tr><td><code>"step"</code></td><td>right-angled elbow, turning midway</td></tr>
-      <tr><td><code>"stepBefore"</code> / <code>"stepAfter"</code></td><td>elbow turning at the source / at the target</td></tr>
-      <tr><td><code>"orthogonal"</code></td><td>elbow that leaves each node square out of one of its edges</td></tr>
-      <tr><td><code>"arc"</code></td><td>quadratic bow to one side</td></tr>
-      <tr><td><code>"bezier"</code></td><td>cubic with square tangents</td></tr>
-    </tbody>
-  </table>
-</div>
-
-The `"step"` kinds turn on the straight line between two node positions. `"orthogonal"` leaves and arrives perpendicular to an edge of the node's shape; see [Where a link meets a node](/marks/network/ports#routing). `cornerRadius` rounds its turns (default `8`; `0` is square).
-
-Give `curve` a column to mix shapes in one mark:
-
-```js
-link({ channels: { curve: { field: "kind" } } })
-```
-
-Any column works, or `{ fn: d => … }` to map one. `arrow` reads a column the same way, so one field can drive both shape and arrowheads. Each marker sits on its end along the line's own direction there, on every curve.
-
-`curvature` sets how far a link bows. The default, `"auto"`, fans out links that share a pair of nodes and keeps a lone link straight. On a directed network every link bows to the same side of its direction, so `a → b` and `b → a` separate. Pass a number to bow every link equally, and `spread` to change the gap `"auto"` leaves between siblings.
-
-Under `"auto"`, a lone `"arc"` draws straight. A `"line"` with curvature draws as an arc, so links sharing a pair fan apart on a plain `link()`.
-
-A link whose source and target are the same node draws a loop; see [Parallel links and loops](/marks/network/types#multi).
-
-A `click` edit such as `reverse` or `remove` responds anywhere along the line.
-
-<Example
-  code={curves}
-  title="Connector shapes"
-  blurb="One link() mark, a kind column driving curve, at a fixed curvature: 0.1."
-  try={(
-    <>
-      <b>Click</b> a connector to step it to the next shape in the{" "}
-      <code>kind</code> domain. The label is the column, so it changes with it — and
-      stepping one to <code>line</code> draws an arc, since this mark sets a curvature.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="markers" title="Arrowheads and markers">
-
-`arrow` says which ends carry a marker: `"target"`, `"source"`, `"both"` or `"none"`. `"auto"` (the default) puts one at the target end when the links table is `directed: true`.
-
-`sourceArrow` and `targetArrow` name the marker each end draws (default `"triangle"`):
-
-<div className="api-table-wrap">
-  <table className="api-table">
-    <thead>
-      <tr><th>name</th><th>marker</th></tr>
-    </thead>
-    <tbody>
-      <tr><td><code>"triangle"</code></td><td>a filled arrowhead</td></tr>
-      <tr><td><code>"open"</code></td><td>an open V</td></tr>
-      <tr><td><code>"dot"</code> / <code>"circle"</code></td><td>a filled / a hollow circle</td></tr>
-      <tr><td><code>"diamond"</code></td><td>a filled diamond</td></tr>
-      <tr><td><code>"bar"</code></td><td>a bar across the line, against the node</td></tr>
-      <tr><td><code>"one"</code> / <code>"onlyOne"</code> / <code>"zeroOrOne"</code></td><td>crow&rsquo;s foot ends: one bar, two bars, a ring and a bar</td></tr>
-      <tr><td><code>"many"</code> / <code>"oneOrMany"</code> / <code>"zeroOrMany"</code></td><td>crow&rsquo;s foot ends: a foot, a bar and a foot, a ring and a foot</td></tr>
-    </tbody>
-  </table>
-</div>
-
-A crow&rsquo;s foot reads from the node out: the symbol against the node is the most rows (a bar is one, a foot is many), the one further out the fewest (a ring is zero, a bar is one).
-
-Both read per row, like `curve`. To read them from the data, give the links table a categorical column whose domain is marker names, and name it on the channel with no scale:
-
-```js
-links: { fields: { source: { type: "source" }, target: { type: "target" },
-  end: { type: "categorical", domain: ["one", "many"] } } }
-
-link({ arrow: "target", channels: { targetArrow: { field: "end" } } })
-```
-
-An unknown name logs a warning and draws a triangle. `arrowSize` sets the marker&rsquo;s size in px (default `8`), and reads per row too. Every marker is drawn on that one size, so a triangle and a crow&rsquo;s foot match. The line stops where a solid marker begins and runs on under a crow&rsquo;s foot, and the marker&rsquo;s tip touches the node&rsquo;s outline.
-
-<Example
-  code={markers}
-  title="Markers"
-  blurb="One link() mark, an end column driving targetArrow, at arrowSize: 10."
-  try={(
-    <>
-      <b>Drag</b> a block to turn a link: its marker turns with it.
-    </>
-  )}
-/>
-
-</Section>
 
 <Section id="node-marks" title="What can be a node">
 
@@ -175,38 +70,6 @@ To draw the nodes with [`face`](/marks/face), give it `x` and `y` columns on the
     <>
       <b>Hover</b> a face and drag from a port to another face to link them.{" "}
       <b>Drag</b> a mouth to change the mood, or a face to move it.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="attributes" title="Link attributes">
-
-A link row is a row like any other. Give the links table columns, then encode them on `link()`'s style channels or edit them with `set`, `cycle` and `editText`.
-
-`channels.text` draws a label on the connector, and takes `editText()` as a `text` mark does. Double-click anywhere along the connector to open the editor.
-
-`stroke` and `strokeWidth` paint the connector and its markers. `fill` paints the label (default: the theme's ink).
-
-A label sits on its connector&rsquo;s longest straight stretch, a level one first, since it reads along it. It keeps clear of nodes, markers, other labels and the other links&rsquo; lines, sliding along its connector to find room. Along its own line it keeps a few px more from a marker, so a plate never touches a crow&rsquo;s foot. Where there is none, it sits at the connector&rsquo;s middle.
-
-A plate behind the label masks the line, so the label reads as a gap in it. `labelBackground` sets it: `true` (the default) uses the theme's backdrop, a colour string any other plate, and `false` draws the text alone. On a theme with a transparent backdrop, `true` uses the theme's `handleStroke`, the colour it sets for the page behind a handle. A hollow marker, such as `circle` or the ring of `zeroOrMany`, is filled with the same colour:
-
-```js
-link({ labelBackground: "#EDE9FE", labelRadius: 8, channels: { text: { field: "note" } } })
-```
-
-`labelOpacity` (default `0.9`) sets how much of the connector shows through. `labelPadding` and `labelRadius` size the plate.
-
-<Example
-  code={linkAttributes}
-  title="Link attributes"
-  blurb="A link's own columns drive its width, its colour and its label."
-  try={(
-    <>
-      <b>Double-click</b> a connector to retype its label. <b>Drag</b> a name to move it —
-      the connectors and their labels follow.
     </>
   )}
 />

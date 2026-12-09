@@ -297,6 +297,8 @@ export function composite(options = {}) {
         // Mutate `channels` in place: build() closes over this object, so a new
         // map would leave build() on the old one.
         const closed = part.channels;
+        // The offsets this part takes from the glyph, not from its own options.
+        const trickled = ['dx', 'dy'].filter((key) => trickle[key] && closed[key] === undefined);
         const merged = mergeChannels(trickle, { ...closed }, i === last);
         for (const key of Object.keys(closed)) delete closed[key];
         Object.assign(closed, merged);
@@ -406,6 +408,7 @@ export function composite(options = {}) {
                 }
                 : undefined,
             labelBox: part.labelBox,
+            ...(trickled.length ? { trickled } : {}),
             // Paint group: the engine orders it by row, then part, so each glyph
             // paints whole (core/scene.js `paintOrder`).
             glyph,
@@ -424,6 +427,14 @@ export function composite(options = {}) {
             edits: !boxed && i === last && edits ? [...edits, ...(part.edits || [])] : part.edits,
         };
     });
+
+    // An offset on the glyph moves only the parts that draw text.
+    for (const ch of ['dx', 'dy']) {
+        if (trickle[ch] && !wrapped.some((/** @type {any} */ p) => (p.rawChannels || []).includes(ch))) {
+            warn('ignored-channel', `composite:${name}:${ch}`, `composite "${name}" has \`${ch}\`, but none of its parts reads it, so it is ignored. ` +
+                `\`dx\`/\`dy\` offset text only. To move a shape, change its position channels.`, { at: ch });
+        }
+    }
 
     if (!boxed) return id ? wrapped : defaultNamed(wrapped, name);
 

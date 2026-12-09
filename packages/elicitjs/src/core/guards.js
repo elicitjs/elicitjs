@@ -119,6 +119,27 @@ export function warnImageSupport(feature) {
 }
 
 /**
+ * `dx`/`dy` offset text: a mark that reads them lists them in `rawChannels`. On any
+ * other mark they would be dropped. A glyph part that only took them from its glyph
+ * is left to the glyph (`composite`), which stamps it `trickled`.
+ * @param {any} feature
+ */
+export function warnOffsetSupport(feature) {
+    if (!feature || !feature.channels) return;
+    const reads = new Set(feature.rawChannels || []);
+    const inherited = new Set(feature.trickled || []);
+    for (const ch of ['dx', 'dy']) {
+        if (!feature.channels[ch] || reads.has(ch) || inherited.has(ch)) continue;
+        warn(
+            'ignored-channel', `${ch}:${markLabel(feature)}`,
+            `mark ${markLabel(feature)} does not read \`${ch}\`, so it is ignored. \`dx\`/\`dy\` offset text ` +
+            `(text, geoText, a sticker's or node's label). To move a shape, change its position channels.`,
+            { path: joinPath(feature.specPath, `channels.${ch}`) }
+        );
+    }
+}
+
+/**
  * @param {any} feature
  * @param {import('../types').Edit[]} edits
  */

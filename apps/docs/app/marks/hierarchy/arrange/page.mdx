@@ -54,7 +54,7 @@ layout: [
 ]
 ```
 
-The order is read from the `x` and `y` columns, which hold each node's slot. A fitted container keeps its top-left corner and grows right and down. A pack is fitted round its contents.
+The order is read from the `x` and `y` columns, which hold each node's slot. A fitted container keeps its top-left corner and grows right and down, or shrinks up and left. A node that joins or leaves it, or moves inside it, changes only its size, never where it sits. A pack is fitted round its contents.
 
 <Example
   code={kanban}
@@ -133,7 +133,7 @@ layout: [
 ]
 ```
 
-Each field has ports on its left and right sides, so a relationship leaves a field at its table's wall, level with the row. `curve: "orthogonal"` routes it round the other tables. Two tables stacked one above the other are joined on the same side, so the link loops round beside them. The `sourceArrow` and `targetArrow` channels read each end's crow's foot from a column of [marker names](/marks/network/drawing#markers).
+Each field has ports on its left and right sides, so a relationship leaves a field at its table's wall, level with the row. `curve: "orthogonal"` routes it round the other tables. Two tables stacked one above the other are joined on the same side, so the link loops round beside them. The `sourceArrow` and `targetArrow` channels read each end's crow's foot from a column of [marker names](/marks/network/links#markers).
 
 <Example
   code={dataModel}

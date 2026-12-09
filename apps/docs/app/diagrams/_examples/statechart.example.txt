@@ -5,7 +5,7 @@ const final = (d) => d.kind === "final";
 const move2d = move({ channels: ["x", "y"], mode: "relative" });
 
 const chart = Elicit({
-  width: 600, height: 260,
+  width: 600, height: 340,
   margins: { top: 12, right: 12, bottom: 12, left: 12 },
   axes: false,
   // Dark text in every box: the boxes are light on a light or a dark page.
@@ -44,13 +44,13 @@ const chart = Elicit({
   },
   data: {
     nodes: [
-      { id: "init", kind: "initial", label: "", x: 4.2, y: 48.7 },
-      { id: "idle", kind: "state", label: "Idle", x: 26, y: 48.7 },
-      { id: "off", kind: "final", label: "", x: 26, y: 9 },
-      { id: "active", kind: "group", label: "Active", x: 70, y: 52, w: 120, h: 80 },
-      { id: "playing", kind: "state", label: "Playing", x: 57.3, y: 33 },
-      { id: "paused", kind: "state", label: "Paused", x: 57.3, y: 75.4 },
-      { id: "buffering", kind: "state", label: "Buffering", x: 85.1, y: 33 },
+      { id: "init", kind: "initial", label: "", x: 4.2, y: 61.69 },
+      { id: "idle", kind: "state", label: "Idle", x: 26, y: 61.69 },
+      { id: "off", kind: "final", label: "", x: 26, y: 32.04 },
+      { id: "active", kind: "group", label: "Active", x: 70, y: 64.15, w: 120, h: 80 },
+      { id: "playing", kind: "state", label: "Playing", x: 57.3, y: 49.96 },
+      { id: "paused", kind: "state", label: "Paused", x: 57.3, y: 81.63 },
+      { id: "buffering", kind: "state", label: "Buffering", x: 85.1, y: 49.96 },
     ],
     nesting: [
       { child: "playing", parent: "active" },
@@ -78,31 +78,37 @@ const chart = Elicit({
     layout.hierarchy.contain({ where: group, padding: { top: 30, right: 20, bottom: 56, left: 20 }, fit: true }),
   ],
   marks: [
-    rect({
+    // A composite state: its box and its name are parts of one glyph, so the
+    // icons and the menu on either are the group's.
+    composite({
+      id: "group",
       where: group,
-      cornerRadius: 16,
-      fill: "#FFF1F2",
-      stroke: "#FDA4AF",
-      edits: [move2d],
-      channels: {
-        x: { field: "x" },
-        y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
-      },
-    }),
-    text({
-      where: group,
-      fontSize: 11,
-      fontWeight: 600,
-      fill: "#9F1239",
-      textAnchor: "start",
-      dx: (d) => -d.w / 2 + 16,
-      dy: (d) => -d.h / 2 + 17,
-      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "label" } },
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        rect({
+          id: "group/box",
+          cornerRadius: 16,
+          fill: "#FFF1F2",
+          stroke: "#FDA4AF",
+          edits: [move2d, remove({ name: "removeGroup", gesture: "commit" })],
+          channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
+        }),
+        // Its name: drag the group by it, or double-click it to rename the group.
+        text({
+          fontSize: 11,
+          fontWeight: 600,
+          fill: "#9F1239",
+          textAnchor: "start",
+          dx: (d) => -d.w / 2 + 16,
+          dy: (d) => -d.h / 2 + 17,
+          edits: [move2d, editText()],
+          channels: { text: { field: "label" } },
+        }),
+      ],
     }),
     // A state: a rounded box you type in. Drag it into or out of Active.
     sticker({
+      id: "state",
       where: state,
       fill: "#FFFFFF",
       stroke: "#E11D48",
@@ -111,12 +117,21 @@ const chart = Elicit({
       padding: 9,
       cornerRadius: 14,
       minWidth: 84,
-      edits: [move2d, edit.hierarchy.nest(), editText()],
+      edits: [
+        move2d,
+        edit.hierarchy.nest({ name: "nest" }),
+        editText(),
+        // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+        // Both creates sit on this mark, as each adds a row to the one nodes table.
+        create({ name: "addState", gesture: "commit", defaults: { kind: "state", label: "New state" } }),
+        create({ name: "addGroup", gesture: "commit", defaults: { kind: "group", label: "Composite" } }),
+        remove({ name: "removeState", gesture: "commit" }),
+      ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        ports: { value: true, edit: edit.network.connect({ table: "transitions", defaults: { event: "event" } }) },
+        ports: { value: true, edit: edit.network.connect({ name: "link", table: "transitions", defaults: { event: "event" } }) },
       },
     }),
     // Where the machine starts: a dot.
@@ -154,8 +169,54 @@ const chart = Elicit({
         sourceSide: { field: "fromSide" },
         targetSide: { field: "toSide" },
       },
-      edits: [edit.network.rewire(), editText()],
+      edits: [
+        edit.network.rewire({ name: "rewire" }),
+        editText(),
+        edit.network.reverse({ name: "reverse", gesture: "commit" }),
+        remove({ name: "unlink", gesture: "commit" }),
+      ],
     }),
   ],
 });
 mount(chart.dom());
+
+// A new state in a composite: made just under it, then dropped in. One undo step.
+const addInside = (group) => {
+  const x = group.box.x + group.box.width / 2;
+  const foot = group.box.y + group.box.height;
+  const end = chart.transaction();
+  chart.control("addState").emit({ type: "commit", x, y: foot + 20 });
+  const nest = chart.control("nest", chart.getData().nodes.length - 1);
+  nest.begin({ x, y: foot - 10 });
+  nest.end();
+  end();
+};
+
+// A composite goes with its states: they are removed first, last row first.
+const removeGroup = (group) => {
+  const { nodes, nesting } = chart.getData();
+  const inside = new Set(nesting.filter((r) => r.parent === nodes[group.index].id).map((r) => r.child));
+  const end = chart.transaction();
+  for (let i = nodes.length - 1; i >= 0; i--) if (inside.has(nodes[i].id)) chart.control("removeState", i).fire();
+  chart.control("removeGroup", group.index).fire();
+  end();
+};
+
+ui.attach(chart, [
+  // + at a state's port adds a state and a transition to it. A transition's
+  // icons reverse it, put a state on it or remove it.
+  ui.network({ menu: false }),
+  // Beside a composite: + at its foot adds a state inside; the bin removes it.
+  ui.actions({ on: { mark: "group/box" }, placement: "bottom", items: [{ icon: "plus", label: "Add a state inside", onClick: addInside }] }),
+  ui.actions({ on: { mark: "group/box" }, items: [{ icon: "trash", label: "Remove composite", tone: "danger", onClick: removeGroup }] }),
+  ui.contextMenu({
+    items: [
+      { edit: "addState", label: "Add a state" },
+      { edit: "addGroup", label: "Add a composite state" },
+      { label: "Add a state inside", icon: "plus", on: { mark: "group" }, onSelect: ({ view }) => addInside(view) },
+      { edit: "reverse", label: "Reverse", icon: "swap" },
+      { edit: "unlink", label: "Remove transition" },
+      { edit: "removeState", label: "Remove state" },
+    ],
+  }),
+], { motion: true });

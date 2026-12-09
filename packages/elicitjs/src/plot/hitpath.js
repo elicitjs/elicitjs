@@ -55,3 +55,32 @@ export function sampleCubic(p1, c1, c2, p2) {
     }
     return pts;
 }
+
+/**
+ * A polyline with `start` px cut off its first end and `end` px off its last,
+ * each only while the line is longer than both cuts.
+ * @param {[number, number][]} points @param {number} start @param {number} end
+ * @returns {[number, number][]}
+ */
+export function trimPolyline(points, start, end) {
+    let total = 0;
+    for (let k = 1; k < points.length; k++) total += Math.hypot(points[k][0] - points[k - 1][0], points[k][1] - points[k - 1][1]);
+    if (!(total > start + end) || (!start && !end)) return points;
+    /** @param {[number, number][]} pts @param {number} cut */
+    const cutFront = (pts, cut) => {
+        let left = cut;
+        for (let k = 1; k < pts.length; k++) {
+            const [ax, ay] = pts[k - 1], [bx, by] = pts[k];
+            const len = Math.hypot(bx - ax, by - ay);
+            if (len >= left) {
+                const t = len > 0 ? left / len : 0;
+                return /** @type {[number, number][]} */ ([[ax + (bx - ax) * t, ay + (by - ay) * t], ...pts.slice(k)]);
+            }
+            left -= len;
+        }
+        return pts;
+    };
+    let out = start ? cutFront(points, start) : points;
+    if (end) out = cutFront([...out].reverse(), end).reverse();
+    return out;
+}

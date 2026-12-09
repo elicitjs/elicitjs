@@ -53,6 +53,8 @@ rect({
 
 `contains: true` lets every row drawn by that mark hold others, and `contains: (d) => …` picks rows with default padding. `scale: null` reads `w` and `h` as pixels.
 
+A container paints beneath its contents, in whatever order their marks come. A `link` mark keeps its place in `marks`, so declare it after the container marks, or the containers cover its lines.
+
 A fitted container writes its size back to the mark's size fields (`width`/`height`, `size`, `rx`/`ry`, or `x1`/`x2`/`y1`/`y2`), so a resize edit leaves those fitted columns alone while an empty container stays editable. When a container loses its last child, it returns to each fitted column's schema `default` and keeps its top-left corner. Declare a `default` for every fitted column; without one, the container shrinks to its padding and logs a warning.
 
 ```js

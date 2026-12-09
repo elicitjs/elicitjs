@@ -1,8 +1,9 @@
 const group = (d) => d.kind === "group";
 const box = (d) => d.kind !== "group";
+const move2d = move({ channels: ["x", "y"], mode: "relative" });
 
 const chart = Elicit({
-  width: 600, height: 250,
+  width: 600, height: 360,
   margins: { top: 12, right: 12, bottom: 12, left: 12 },
   axes: false,
   schema: {
@@ -37,14 +38,14 @@ const chart = Elicit({
   // Each group is placed by its top-left corner; it grows right and down to fit.
   data: {
     nodes: [
-      { id: "clients", kind: "group", title: "Clients", x: 12.85, y: 63.3, w: 148, h: 80 },
+      { id: "clients", kind: "group", title: "Clients", x: 12.85, y: 75.32, w: 148, h: 80 },
       { id: "web", kind: "service", title: "Web app", sub: "React", w: 124, h: 44 },
       { id: "mobile", kind: "service", title: "Mobile app", sub: "iOS and Android", w: 124, h: 44 },
-      { id: "backend", kind: "group", title: "Backend", x: 50, y: 75.2, w: 148, h: 80 },
+      { id: "backend", kind: "group", title: "Backend", x: 50, y: 83.32, w: 148, h: 80 },
       { id: "auth", kind: "service", title: "Auth", sub: "Sessions, tokens", w: 124, h: 44 },
       { id: "orders", kind: "service", title: "Orders", sub: "REST service", w: 124, h: 44 },
       { id: "payments", kind: "service", title: "Payments", sub: "gRPC service", w: 124, h: 44 },
-      { id: "data", kind: "group", title: "Data", x: 87.15, y: 75.2, w: 148, h: 80 },
+      { id: "data", kind: "group", title: "Data", x: 87.15, y: 83.32, w: 148, h: 80 },
       { id: "redis", kind: "service", title: "Redis", sub: "Cache", w: 124, h: 44 },
       { id: "postgres", kind: "service", title: "Postgres", sub: "Orders, users", w: 124, h: 44 },
       { id: "kafka", kind: "service", title: "Kafka", sub: "Event log", w: 124, h: 44 },
@@ -78,31 +79,50 @@ const chart = Elicit({
   ],
   marks: [
     // A group: a tinted box you drag by its name. Its services come with it.
-    rect({
+    // The box and its name are parts of one glyph, so the icons and the menu
+    // on either are the group's.
+    composite({
+      id: "group",
       where: group,
-      cornerRadius: 10,
-      fill: "#EEF2F7",
-      stroke: "#CBD5E1",
-      edits: [move({ channels: ["x", "y"], mode: "relative" })],
-      channels: {
-        x: { field: "x" },
-        y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
-      },
-    }),
-    text({
-      where: group,
-      fontSize: 11,
-      fontWeight: 600,
-      fill: "#475569",
-      textAnchor: "start",
-      dx: (d) => -d.w / 2 + 12,
-      dy: (d) => -d.h / 2 + 17,
-      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "title" } },
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        rect({
+          id: "group/box",
+          cornerRadius: 10,
+          fill: "#EEF2F7",
+          stroke: "#CBD5E1",
+          edits: [
+            move2d,
+            // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+            // Both creates sit on this mark, as each adds a row to the one nodes table.
+            create({ name: "addGroup", gesture: "commit", defaults: { kind: "group", title: "Group", sub: "" } }),
+            create({ name: "addService", gesture: "commit", defaults: { kind: "service", title: "Service", sub: "What it does", w: 124, h: 44 } }),
+            remove({ name: "removeGroup", gesture: "commit" }),
+          ],
+          channels: {
+            x: { field: "x" },
+            width: { field: "w", scale: null },
+            height: { field: "h", scale: null },
+            // A link may start or end at a whole group, on its sides: its foot is the +'s.
+            ports: { value: ["left", "right"], edit: edit.network.connect({ table: "links", defaults: { label: "" } }) },
+          },
+        }),
+        // Its name: drag the group by it, or double-click it to rename the group.
+        text({
+          fontSize: 11,
+          fontWeight: 600,
+          fill: "#475569",
+          textAnchor: "start",
+          dx: (d) => -d.w / 2 + 12,
+          dy: (d) => -d.h / 2 + 17,
+          edits: [move2d, editText()],
+          channels: { text: { field: "title" } },
+        }),
+      ],
     }),
     // A service: a card with a name and a line under it. Drag it to another group.
     composite({
+      id: "service",
       where: box,
       channels: { x: { field: "x" }, y: { field: "y" } },
       parts: [
@@ -110,7 +130,12 @@ const chart = Elicit({
           cornerRadius: 6,
           fill: "#FFFFFF",
           stroke: "#94A3B8",
-          edits: [move({ channels: ["x", "y"], mode: "relative" }), edit.hierarchy.nest(), editText()],
+          edits: [
+            move2d,
+            edit.hierarchy.nest({ name: "nest" }),
+            editText(),
+            remove({ name: "removeService", gesture: "commit" }),
+          ],
           channels: {
             x: { field: "x" },
             width: { field: "w", scale: null },
@@ -125,6 +150,7 @@ const chart = Elicit({
     }),
     // A call: right angles between the boxes, its protocol on it.
     link({
+      id: "call",
       table: "links",
       curve: "orthogonal",
       cornerRadius: 6,
@@ -137,8 +163,47 @@ const chart = Elicit({
       labelPadding: 4,
       labelOpacity: 1,
       channels: { text: { field: "label" } },
-      edits: [edit.network.rewire(), editText()],
+      edits: [edit.network.rewire(), editText(), remove({ name: "unlink", gesture: "commit" })],
     }),
   ],
 });
 mount(chart.dom());
+
+// A new service: made just under the group, then dropped into it, so it takes
+// the last place. One undo step.
+const addService = (group) => {
+  const x = group.box.x + group.box.width / 2;
+  const foot = group.box.y + group.box.height;
+  const end = chart.transaction();
+  chart.control("addService").emit({ type: "commit", x, y: foot + 30 });
+  const nest = chart.control("nest", chart.getData().nodes.length - 1);
+  nest.begin({ x, y: foot - 6 });
+  nest.end();
+  end();
+};
+
+// A group goes with its services: they are removed first, last row first.
+const removeGroup = (group) => {
+  const { nodes, nesting } = chart.getData();
+  const inside = new Set(nesting.filter((r) => r.parent === nodes[group.index].id).map((r) => r.child));
+  const end = chart.transaction();
+  for (let i = nodes.length - 1; i >= 0; i--) if (inside.has(nodes[i].id)) chart.control("removeService", i).fire();
+  chart.control("removeGroup", group.index).fire();
+  end();
+};
+
+ui.attach(chart, [
+  // Beside a group: + at its foot adds a service; the bin removes the group.
+  ui.actions({ on: { mark: "group/box" }, placement: "bottom", items: [{ icon: "plus", label: "Add a service", onClick: addService }] }),
+  ui.actions({ on: { mark: "group/box" }, items: [{ icon: "trash", label: "Remove group", tone: "danger", onClick: removeGroup }] }),
+  // Beside a call: remove it.
+  ui.actions({ on: { mark: "call" }, items: [{ edit: "unlink", icon: "trash", label: "Remove call" }] }),
+  ui.contextMenu({
+    items: [
+      { edit: "addGroup", label: "Add a group" },
+      { label: "Add a service", icon: "plus", on: { mark: "group" }, onSelect: ({ view }) => addService(view) },
+      { edit: "removeService", label: "Remove service" },
+      { edit: "unlink", label: "Remove call" },
+    ],
+  }),
+], { motion: true });

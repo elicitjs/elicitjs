@@ -388,6 +388,9 @@ const FIT_OF = {
     y2: (b, p) => b.cy + b.hh + p.bottom,
 };
 
+/** The arrangements that lay their items out from the container's top-left. */
+const LAID_FROM_CORNER = ['row', 'column', 'grid'];
+
 /** The channels that state a box's extent; a fitted one pulls the centre with it. */
 const EXTENT_AXIS = { width: 'x', size: 'xy', rx: 'x', height: 'y', ry: 'y' };
 
@@ -520,7 +523,7 @@ export function layoutIO(scales, hosts) {
  * @property {((row: any, i: number) => boolean) | null} [locked]  read-only rows
  * @property {((row: any, i: number, rows: any[]) => { padding: Sides, fit: FitAxes } | null) | null} [containOf]
  *   container geometry (padding + fitted axes) per row
- * @property {((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance' } | null) | null} [arrangeOf]
+ * @property {((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: any, i: number, rows: any[]) => boolean) | null, stretch?: boolean } | null) | null} [arrangeOf]
  *   slot arrangement for a container's children (`parentIndex >= 0`) or roots (`parentIndex === null`)
  * @property {((row: any, i: number, rows: any[], parentIndex: number | null) => number | null) | null} [dodges]
  *   the gap a row keeps from its siblings, or null for none
@@ -1076,6 +1079,12 @@ export function settleLayout({
                 } : null, i));
             }
             if (!names.length || still) continue;
+            // A row, column or grid lays every item out from its top-left. It keeps
+            // that corner and fits only its size, and only in a pass that laid the
+            // items out: a commit mid-stroke or a render leaves it as it is.
+            const corner = !!(at && arr && LAID_FROM_CORNER.includes(arr.arrange)
+                && (!arr.where || tree.childrenOf(i).every((c) => !work[c] || /** @type {Function} */ (arr.where)(work[c], c, work))));
+            if (corner && !spacing) continue;
 
             let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
             for (const c of tree.childrenOf(i)) {
@@ -1088,6 +1097,10 @@ export function settleLayout({
             }
             if (!Number.isFinite(x0) || !Number.isFinite(y0)) continue; // no child draws
             const inner = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hw: (x1 - x0) / 2, hh: (y1 - y0) / 2 };
+            if (corner && at) {
+                inner.cx = at.box.cx - at.box.hw + pad.left + inner.hw;
+                inner.cy = at.box.cy - at.box.hh + pad.top + inner.hh;
+            }
 
             /** @type {Record<string, any>} */
             const patch = {};

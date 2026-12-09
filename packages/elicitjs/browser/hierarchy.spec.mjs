@@ -573,3 +573,60 @@ test('A data model: list rows and tables placed by their fields (/marks/hierarch
     check('drag: the other tables stay', Math.abs(moved('users').dx) < 0.5 && Math.abs(moved('products').dy) < 0.5);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 });
+
+test('A group keeps its corner when a card is dropped in it (/diagrams #architecture, /marks/hierarchy/arrange #arrange)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Each node's drawn box by id, in client pixels.
+    const boxes = (id) => page.$eval(`#${id} .chart > div`, (e) => {
+        const c = e.__chart;
+        const out = {};
+        c.getData().nodes.forEach((d, i) => {
+            const v = c.scene({ table: 'nodes', index: i }).filter((s) => s.box && s.type === 'rect')
+                .sort((a, b) => b.box.width * b.box.height - a.box.width * a.box.height)[0];
+            if (!v) return;
+            const a = c.toClient({ x: v.box.x, y: v.box.y });
+            out[d.id] = { x: a.x, y: a.y, w: v.box.width, h: v.box.height };
+        });
+        return out;
+    });
+    const parentOf = (id, child) => page.$eval(`#${id} .chart > div`, (e, child) =>
+        (e.__chart.getData().nesting.find((r) => r.child === child) || {}).parent, child);
+    const same = (a, b) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01;
+    // Press a card's body, and drop it at `to`.
+    const dropCard = async (b, to) => {
+        await page.mouse.move(b.x + 20, b.y + b.h / 2 + 3);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 10 });
+        await page.mouse.up();
+        await settled();
+    };
+
+    await open('/diagrams', '#architecture .chart svg');
+    await page.locator('#architecture .chart').first().scrollIntoViewIfNeeded();
+    const a0 = await boxes('architecture');
+    await dropCard(a0.auth, { x: a0.auth.x + 20, y: a0.auth.y + a0.auth.h / 2 + 3 });
+    const a1 = await boxes('architecture');
+    check('architecture: a card dropped where it was moves nothing',
+        Object.keys(a0).every((k) => same(a0[k], a1[k]) && Math.abs(a0[k].h - a1[k].h) < 0.01), JSON.stringify({ a0: a0.backend, a1: a1.backend }));
+    // Into the data group, a little right of its cards and level with its last one.
+    await dropCard(a1.orders, { x: a1.kafka.x + 29, y: a1.kafka.y + a1.kafka.h / 2 + 3 });
+    const a2 = await boxes('architecture');
+    check('architecture: the card joins the group it was dropped in', (await parentOf('architecture', 'orders')) === 'data');
+    check('architecture: the group it joins keeps its top-left and grows down',
+        same(a2.data, a1.data) && a2.data.h > a1.data.h + 40, JSON.stringify({ before: a1.data, after: a2.data }));
+    check('architecture: the group it left keeps its top-left and shrinks',
+        same(a2.backend, a1.backend) && a2.backend.h < a1.backend.h - 40, JSON.stringify({ before: a1.backend, after: a2.backend }));
+    check('architecture: the card snaps into line with the others', Math.abs(a2.orders.x - a2.kafka.x) < 0.01, JSON.stringify([a2.orders, a2.kafka]));
+    check('architecture: no other group moves', same(a2.clients, a1.clients) && Math.abs(a2.clients.h - a1.clients.h) < 0.01);
+
+    // -- A kanban card dropped in another lane
+    await open('/marks/hierarchy/arrange', '#arrange .chart svg');
+    await page.locator('#arrange .chart').first().scrollIntoViewIfNeeded();
+    const k0 = await boxes('arrange');
+    await dropCard(k0.a, { x: k0.doing.x + 30, y: k0.doing.y + k0.doing.h - 6 });
+    const k1 = await boxes('arrange');
+    check('kanban: the card moves to the lane it was dropped in', (await parentOf('arrange', 'a')) === 'doing');
+    check('kanban: every lane keeps its top-left', ['todo', 'doing', 'done'].every((l) => same(k0[l], k1[l])),
+        JSON.stringify(['todo', 'doing', 'done'].map((l) => [k0[l], k1[l]])));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
