@@ -597,6 +597,10 @@ export function link(options = {}) {
                     });
                 });
                 if (!requests.length) return routes;
+                // A container: a row that holds others, or an empty one that may.
+                const mayHold = (context && /** @type {any} */ (context).contains) || null;
+                const isContainer = (/** @type {number} */ i) => tree.hasChildren(i)
+                    || !!(mayHold && mayHold(join.rows[i], i, join.rows));
                 /** @type {import('./linkRoutes.js').RouteBox[]} */
                 const obstacles = [];
                 /** @type {Set<number>} */
@@ -605,7 +609,7 @@ export function link(options = {}) {
                     if (seen.has(i)) return;
                     seen.add(i);
                     const box = spaceOf(i);
-                    if (box) obstacles.push(tree.hasChildren(i) ? { ...box, holds: true } : box);
+                    if (box) obstacles.push(isContainer(i) ? { ...box, holds: true } : box);
                 };
                 // Every row: a link may cross a container that holds neither of its ends
                 // where no way round costs less, and still keeps off what it holds.
@@ -830,6 +834,7 @@ export function link(options = {}) {
                         },
                         align: boxKind,
                         bow: entry.anchors === 'chord' ? bow : 0,
+                        room: boxKind ? startGap + endGap : null,
                     },
                 };
             });

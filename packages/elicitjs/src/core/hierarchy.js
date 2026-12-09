@@ -219,3 +219,31 @@ export function enforceTree(spec, tables) {
     }
     return dropped;
 }
+
+/**
+ * What a removal from the tree's node table takes with it: every row inside a
+ * removed node, at any depth, that the proposal still holds. A removed node is a
+ * committed row whose key the proposal no longer has; only a proposal with fewer
+ * rows removes any (a key typed over keeps the count). Indices into the committed
+ * rows, parents before children.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {Record<string, import('../types').Datum[]>} tables the committed tables
+ * @param {string} table the table the proposal is for
+ * @param {any[]} rows the proposed rows
+ * @returns {number[]}
+ */
+export function removedInside(spec, tables, table, rows) {
+    const nesting = nestingOf(spec);
+    const before = (tables && tables[table]) || [];
+    if (!nesting || nesting.nodes !== table || rows.length >= before.length) return [];
+    const key = nesting.key;
+    const kept = new Set(rows.map((r) => (r ? r[key] : undefined)));
+    const tree = treeOf(spec, tables);
+    /** @type {Set<number>} */
+    const out = new Set();
+    before.forEach((row, i) => {
+        if (!row || kept.has(row[key]) || !tree.hasChildren(i)) return;
+        for (const d of tree.descendantsOf(i)) if (kept.has(before[d][key])) out.add(d);
+    });
+    return [...out];
+}

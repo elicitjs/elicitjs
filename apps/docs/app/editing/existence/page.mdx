@@ -52,7 +52,9 @@ Creation writes dataset **rows**, so it goes on a data mark with an invertible p
 
 `create()` inverts a click on empty space into a new row and appends it. A constraint such as `count({ max })` caps the number of rows.
 
-Declare a creator on one mark only. Each mark on the table that carries one appends a row on the same click.
+Declare a creator on one mark only. Each mark on the table that carries one appends a row on the same click. A `create` with `gesture: "commit"` answers no click, so each mark may carry its own for a control or the [UI layer](/ui) to fire.
+
+In a [hierarchy](/marks/hierarchy/editing#add-remove), a node made inside a container joins it, and removing a container removes its contents.
 
 <Example
   code={clickToAddAPoint}

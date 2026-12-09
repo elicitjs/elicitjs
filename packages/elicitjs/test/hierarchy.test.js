@@ -203,15 +203,15 @@ describe('the engine holds the tree', () => {
         expect(el.getData().nesting).toEqual([nest('b', 'a')]);
     });
 
-    it('deleting a container releases its children', () => {
+    it('deleting a container removes what is inside it, at every depth', () => {
         const el = chart(
-            { nodes: nodes('a', 'b', 'c'), nesting: [nest('b', 'a'), nest('c', 'b')] },
+            { nodes: nodes('a', 'b', 'c', 'd'), nesting: [nest('b', 'a'), nest('c', 'b')] },
             [plot.point({ id: 'pts', x: { field: 'x' }, y: { field: 'y' }, edits: [edit.remove()] })]
         );
         el.emit({ type: 'click', node: { index: 0, featureId: 'pts' }, x: 0, y: 0 });
         const out = el.getData();
-        expect(out.nodes.map((d) => d.id)).toEqual(['b', 'c']);
-        expect(out.nesting).toEqual([nest('c', 'b')]);
+        expect(out.nodes.map((d) => d.id)).toEqual(['d']);
+        expect(out.nesting).toEqual([]);
     });
 });
 

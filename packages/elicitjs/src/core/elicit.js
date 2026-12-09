@@ -237,7 +237,7 @@ function createChart(dataset, spec) {
     // (`spec.layout` + `mark.contains`), read once at chart assembly (engine/nodes.js).
     const {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
-        nodeBoxRule, nodePortsRule, containsRule, markContainsGate,
+        nodeBoxRule, nodePortsRule, containsRule, markContainsGate, contained,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     } = createNodes(chart, {
         features, schemaSpec, ui, specLayout: spec.layout || [], markContains, constraintsIn, checkRows,
@@ -330,7 +330,7 @@ function createChart(dataset, spec) {
         previewEdit, reachableKeys, portAvailable,
     } = createCompute(chart, {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, layoutTables, layoutTableFor, boxHosts,
-        fitAxesAt, markContainsGate,
+        fitAxesAt, markContainsGate, contained,
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
@@ -351,7 +351,7 @@ function createChart(dataset, spec) {
     // Rendering (engine/render.js): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
     const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, mayHold: contained ? containsRule : null, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),

@@ -20,6 +20,11 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `chart.scene()`: a link row's views carry `route` (the drawn polyline, a copy) and `labelPoint` (its label's centre, or `null`). Every other view has `null` for both.
 
 **Changed**
+- Removing a node of a tree (a links table with `tree` or `nesting`) removes every node inside it, at every depth, with their nesting rows and links, as one undo step. It used to leave them at the top level. The lock and the constraints judge the whole removal: a locked node inside refuses it and warns `write-refused`. A plain links table still removes only the node's links.
+- In a chart that draws containers, a node made at a point inside a container joins it in the same undo step: `create`, or any edit that appends one node row. It lands as a drop by `edit.hierarchy.nest` would (the innermost container that `constraints.contain` or `contains` lets hold it), and takes the slot at that point in an arranged container. A node no container there may hold is made at the top level, as before.
+- A node made in a `row`, `column` or `grid` layout goes between the others where it was made. It used to take the nearest slot, which could put a node made at the foot of a list above its last item.
+- Edits with `gesture: 'commit'` no longer count as competing creators: several marks over one table may each carry a `create` that only a control or the UI fires, with no `edit-conflict` warning.
+- Dragging a fitted container by a title or another part that binds no size no longer warns that `fit` found no size channel.
 - `connect` and `rewire`: `threshold` (a drop near a node's centre) applies only to nodes that draw no shape. A node with a shape takes a drop on it or within 8px of its outline.
 - `reverse` swaps the offset columns with the side columns.
 - `move` on a channel with `scale: null` writes the drawn value (x and y in pixels); it used to write nothing. On another channel it warns `edit-never-fires`.
@@ -112,6 +117,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - While you type a node's name, `layout.network.*` waits for the commit: the node grows in place and the others stay put. It used to re-lay the network on every keystroke.
 
 **Fixed**
+- `curve: 'orthogonal'`: a link crosses an empty container that holds neither of its ends, as it crosses one that holds rows, where `constraints.contain` or a mark's `contains` says the row may hold others. It used to take an empty one for a plain node and go round it, out of the plot when the container spans it (an empty swimlane).
+- `curve: 'orthogonal'`: two nodes with less room between them than the link's ends need (its `inset`s and markers), or overlapping a little, are joined by a link that leaves both by the side they share and goes round. Its ends used to cross, and the route looped round both nodes.
 - `connect` on a network drawn in pixels (`scale: null` on x and y) warned that there was no invertible scale. It reads the node mark's channels now.
 - A link between two nodes with the same centre draws nothing and warns `degraded-drawing`. It used to draw nothing without a word.
 - A drop near a concave outline (a star's notch) lands on the nearest place an end can dock. It could land up to 2 px off.

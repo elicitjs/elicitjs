@@ -1,5 +1,5 @@
 // The Diagrams page: flowchart, data model, architecture, node editor, statechart and
-// swimlanes. Each diagram is checked for the same tidiness, measured off the scene:
+// two swimlanes. Each diagram is checked for the same tidiness, measured off the scene:
 // every link end on its node's outline, no link through a node it does not end at,
 // no two labels on each other. Then one gesture on each.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
@@ -10,7 +10,9 @@ const ROUTE = '/diagrams';
 /**
  * Each diagram's tables, and the outline each kind of node draws: a rounded box
  * (`r`, its corner radius), a diamond or a circle. A kind left out draws no node.
- * `head` is the length of the arrowhead at each link's target: the line stops
+ * `shape` is the outline of every row, where the rows have no kind. `cross` names
+ * the kinds a link may pass through: a lane spans the plot, so a flow between two
+ * other lanes crosses it. `head` is the length of the arrowhead at each link's target: the line stops
  * there, and the head's tip is on the outline.
  */
 const DIAGRAMS = {
@@ -19,7 +21,8 @@ const DIAGRAMS = {
     architecture: { nodes: 'nodes', links: 'links', nesting: 'nesting', head: 8, shapes: { group: { r: 10 }, service: { r: 6 } } },
     'node-editor': { nodes: 'nodes', links: 'wires', nesting: 'nesting', shapes: { node: { r: 8 }, in: { r: 0 }, out: { r: 0 }, param: { r: 0 } } },
     statechart: { nodes: 'nodes', links: 'transitions', nesting: 'nesting', head: 8, shapes: { group: { r: 16 }, state: { r: 14 }, initial: { circle: true }, final: { circle: true } } },
-    swimlanes: { nodes: 'nodes', links: 'flows', nesting: 'nesting', head: 8, shapes: { header: { r: 0 }, lane: { r: 0 }, step: { r: 6 } } },
+    swimlanes: { nodes: 'nodes', links: 'flows', nesting: 'nesting', head: 8, cross: ['lane'], shapes: { header: { r: 0 }, lane: { r: 0 }, step: { r: 6 } } },
+    'swimlanes-band': { nodes: 'nodes', links: 'flows', head: 8, shapes: {}, shape: { r: 6 } },
 };
 
 /**
@@ -41,7 +44,7 @@ function drawing(page, id) {
         };
         // Each node's drawn body: its largest shape that is not a label or a port.
         const boxes = nodes.map((d, i) => {
-            const shape = cfg.shapes[d.kind];
+            const shape = cfg.shapes[d.kind] || cfg.shape;
             if (!shape) return null;
             const views = c.scene({ table: cfg.nodes, index: i })
                 .filter((v) => v.box && v.type !== 'text' && v.channel !== 'port' && v.visible);
@@ -82,7 +85,10 @@ function drawing(page, id) {
                 const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
                 for (let q = 0; q <= n; q++) {
                     const p = { x: a.x + (b.x - a.x) * q / n, y: a.y + (b.y - a.y) * q / n };
-                    for (const box of byKey.values()) if (!own.has(box.key) && inside(box, p) && !through.includes(box.key)) through.push(box.key);
+                    for (const box of byKey.values()) {
+                        if (own.has(box.key) || (cfg.cross || []).includes(box.kind)) continue;
+                        if (inside(box, p) && !through.includes(box.key)) through.push(box.key);
+                    }
                 }
             }
             // The arrowhead's tip: on from the line's end along its last leg.
@@ -105,7 +111,13 @@ function drawing(page, id) {
         labels.forEach((a, i) => labels.slice(i + 1).forEach((b) => {
             if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height) overlaps.push(`${a.row} | ${b.row}`);
         }));
-        return { links, overlaps, count: links.length };
+        // The links that leave the plot.
+        const outside = rows[cfg.links].map((l, j) => {
+            const line = c.scene({ table: cfg.links, index: j }).find((v) => v.route);
+            const out = line && line.route.some(([x, y]) => x < -1 || y < -1 || x > c.innerWidth + 1 || y > c.innerHeight + 1);
+            return out ? `${l.source} -> ${l.target}` : null;
+        }).filter(Boolean);
+        return { links, overlaps, outside, count: links.length };
     }, DIAGRAMS[id]);
 }
 
@@ -286,6 +298,11 @@ test('Diagrams: a data model', async ({ page }) => {
         && Math.abs(row.x - users1.x) < 1 && Math.abs(row.width - users1.width) < 1,
         JSON.stringify({ users0, users1, row }));
     await tidy(page, 'data-model', ' after adding a field');
+    // One undo takes the field and its nesting row back; redo puts them again.
+    await page.$eval(chartOf('data-model'), (e) => e.__chart.undo());
+    check('data model: one undo takes the new field back exactly', JSON.stringify(await data('data-model')) === JSON.stringify(d0));
+    await page.$eval(chartOf('data-model'), (e) => e.__chart.redo());
+    await settled();
     // -- Remove it from the menu: the table takes its old height
     await menuPick(page, 'data-model', await centre('data-model', 'nodes', d1.nodes.length - 1), 'Remove field');
     const d2 = await data('data-model');
@@ -303,6 +320,9 @@ test('Diagrams: a data model', async ({ page }) => {
         && !d3.links.some((l) => l.source.startsWith('products.') || l.target.startsWith('products.')),
         JSON.stringify({ nodes: d3.nodes.map((r) => r.id), links: d3.links }));
     await tidy(page, 'data-model', ' after removing a table');
+    await page.$eval(chartOf('data-model'), (e) => e.__chart.undo());
+    check('data model: one undo brings the table back with its fields and relationships',
+        JSON.stringify(await data('data-model')) === JSON.stringify(d2));
 });
 
 test('Diagrams: an architecture diagram', async ({ page }) => {
@@ -343,6 +363,17 @@ test('Diagrams: an architecture diagram', async ({ page }) => {
     const g2 = await sizeOf(page, 'architecture', 'nodes', clients);
     check('architecture: Remove service takes it out, and the group its height',
         a2.nodes.length === a0.nodes.length && Math.abs(g2.height - g0.height) < 1, JSON.stringify({ g0, g2 }));
+    // -- The bin beside a group removes it with its services and their calls, as one undo step
+    const inside = a2.nesting.filter((r) => r.parent === 'backend').map((r) => r.child);
+    const backendBox = await boxOf(page, 'architecture', 'nodes', rowOf(a2, 'backend'));
+    await clickIcon(page, 'architecture', { x: backendBox.left + 30, y: backendBox.top + 10 }, 'Remove group');
+    const a3 = await data('architecture');
+    check('architecture: the bin removes a group with its services and their calls',
+        rowOf(a3, 'backend') < 0 && inside.length > 0 && inside.every((k) => rowOf(a3, k) < 0)
+        && !a3.links.some((l) => [...inside, 'backend'].includes(l.source) || [...inside, 'backend'].includes(l.target)),
+        JSON.stringify({ inside, nodes: a3.nodes.map((r) => r.id), links: a3.links }));
+    await page.$eval(chartOf('architecture'), (e) => e.__chart.undo());
+    check('architecture: one undo brings the group back with its services', JSON.stringify(await data('architecture')) === JSON.stringify(a2));
 });
 
 test('Diagrams: a node editor', async ({ page }) => {
@@ -444,4 +475,50 @@ test('Diagrams: swimlanes', async ({ page }) => {
     await menuPick(page, 'swimlanes', await centre('swimlanes', 'nodes', l1.nodes.length - 1), 'Remove step');
     const l2 = await data('swimlanes');
     check('swimlanes: Remove step takes it out', l2.nodes.length === l0.nodes.length && !l2.nesting.some((r) => r.child === step.id));
+    // -- An empty lane is crossed, not gone round
+    // Support's steps go to Engineering, so each flow joins Customer and Engineering.
+    const eng = await boxOf(page, 'swimlanes', 'nodes', rowOf(l2, 'eng'));
+    for (const key of ['triage', 'fix', 'tell']) {
+        const from = await centre('swimlanes', 'nodes', rowOf(l2, key));
+        await drag(from, { x: from.x, y: eng.y });
+    }
+    const l3 = await data('swimlanes');
+    check('swimlanes: the Support lane is empty', !l3.nesting.some((r) => r.parent === 'support'), JSON.stringify(l3.nesting));
+    const crossed = await tidy(page, 'swimlanes', ' across an empty lane');
+    check('swimlanes: a flow across an empty lane stays in the plot', crossed.outside.length === 0, JSON.stringify(crossed.outside));
+});
+
+test('Diagrams: swimlanes on a band scale', async ({ page }) => {
+    const id = 'swimlanes-band';
+    await openDiagram(page, id);
+    const d0 = await tidy(page, id, '');
+    check(`${id}: every flow stays in the plot`, d0.outside.length === 0, JSON.stringify(d0.outside));
+    // -- Hand a step to another lane: the lane column takes the band it is dropped on
+    const fix = await centre(id, 'nodes', 2);
+    const triage = await centre(id, 'nodes', 1);
+    await drag(fix, { x: triage.x + 20, y: triage.y + 6 });
+    const b1 = (await data(id)).nodes;
+    check(`${id}: a step dropped on another lane takes that lane`, b1[2].lane === 'Support', JSON.stringify(b1[2]));
+    const settledY = await centre(id, 'nodes', 2);
+    check(`${id}: it sits on the lane's line`, Math.abs(settledY.y - triage.y) < 1.5, JSON.stringify([settledY, triage]));
+    check(`${id}: steps in one lane keep apart`, Math.abs(b1[2].x - b1[1].x) >= 20 - 1e-6 && Math.abs(b1[2].x - b1[3].x) >= 20 - 1e-6,
+        JSON.stringify(b1.map((r) => [r.id, r.lane, r.x])));
+    const d1 = await tidy(page, id, ' after a move between lanes');
+    check(`${id}: every flow stays in the plot after the move`, d1.outside.length === 0, JSON.stringify(d1.outside));
+    // -- The menu adds a step in the lane under the pointer, and removes it
+    const report = await boxOf(page, id, 'nodes', 0);
+    await menuPick(page, id, { x: report.right + 60, y: report.y }, 'Add a step here');
+    const b2 = (await data(id)).nodes;
+    const made = b2[b2.length - 1];
+    check(`${id}: Add a step here makes a step in that lane`, b2.length === b1.length + 1 && made.lane === 'Customer' && made.label === 'New step',
+        JSON.stringify(made));
+    await menuPick(page, id, await centre(id, 'nodes', b2.length - 1), 'Remove step');
+    check(`${id}: Remove step takes it out`, (await data(id)).nodes.length === b1.length);
+    // -- Connect from a port
+    const n0 = (await data(id)).flows.length;
+    await connect(id, 'nodes', 0, 'right', await centre(id, 'nodes', 4));
+    const flows = (await data(id)).flows;
+    check(`${id}: dragging from a port to a step adds a flow`, flows.length === n0 + 1
+        && flows[n0].source === 'report' && flows[n0].target === 'confirm', JSON.stringify(flows.slice(n0)));
+    await tidy(page, id, ' after a connect');
 });

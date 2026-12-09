@@ -95,9 +95,8 @@ const chart = Elicit({
       edits: [
         drag,
         // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
-        // Both creates sit on this mark, as each adds a row to the one nodes table.
         create({ name: "addTable", gesture: "commit", defaults: { kind: "table", name: "table" } }),
-        create({ name: "addField", gesture: "commit", defaults: { kind: "field", name: "field", type: "text", key: "", h: 22 } }),
+        // Removing a table removes its fields, and their relationships.
         remove({ name: "removeTable", gesture: "commit" }),
       ],
       channels: {
@@ -142,7 +141,9 @@ const chart = Elicit({
           // Drag a field to reorder it, or into another table.
           edits: [
             drag,
-            edit.hierarchy.nest({ name: "nest" }),
+            edit.hierarchy.nest(),
+            // A field made inside a table joins it.
+            create({ name: "addField", gesture: "commit", defaults: { kind: "field", name: "field", type: "text", key: "", h: 22 } }),
             remove({ name: "removeField", gesture: "commit" }),
           ],
           channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
@@ -195,33 +196,14 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// A new field: a row added under the table, then dropped into it, so it takes
-// the last slot. One undo step.
-const addField = (table) => {
-  const foot = table.box.y + table.box.height;
-  const end = chart.transaction();
-  chart.control("addField").emit({ type: "commit", x: table.center.x, y: foot + 11 });
-  const row = chart.getData().nodes.length - 1;
-  const nest = chart.control("nest", row);
-  nest.begin({ x: table.center.x, y: foot - 4 });
-  nest.end();
-  end();
-};
-
-// A table goes with its fields: they are removed first, last row first.
-const removeTable = (table) => {
-  const { nodes, nesting } = chart.getData();
-  const inside = new Set(nesting.filter((r) => r.parent === nodes[table.index].id).map((r) => r.child));
-  const end = chart.transaction();
-  for (let i = nodes.length - 1; i >= 0; i--) if (inside.has(nodes[i].id)) chart.control("removeField", i).fire();
-  chart.control("removeTable", table.index).fire();
-  end();
-};
+// A new field, made just inside the foot of the table: it joins the table as
+// its last row.
+const addField = (table) => chart.control("addField").emit({ type: "commit", x: table.center.x, y: table.box.y + table.box.height - 4 });
 
 ui.attach(chart, [
   // Beside a table: + at its foot adds a field; the bin removes the table.
   ui.actions({ on: { mark: "table" }, placement: "bottom", items: [{ icon: "plus", label: "Add a field", onClick: addField }] }),
-  ui.actions({ on: { mark: "table" }, items: [{ icon: "trash", label: "Remove table", tone: "danger", onClick: removeTable }] }),
+  ui.actions({ on: { mark: "table" }, items: [{ edit: "removeTable", icon: "trash", label: "Remove table", tone: "danger" }] }),
   // Beside a relationship: remove it.
   ui.actions({ on: { mark: "relationship" }, items: [{ edit: "unlink", icon: "trash", label: "Remove relationship" }] }),
   ui.contextMenu({

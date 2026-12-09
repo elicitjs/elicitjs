@@ -1,0 +1,98 @@
+const chart = Elicit({
+  width: 600, height: 300,
+  margins: { top: 12, right: 12, bottom: 12, left: 100 },
+  // The y axis names the lanes.
+  axes: { x: false, y: { line: false, tickSize: 0, fontSize: 11 } },
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true },
+        // Who does the step. The lanes are this column's domain, top lane first.
+        lane: { type: "categorical", domain: ["Customer", "Support", "Engineering"] },
+        x: { type: "quantitative", domain: [0, 100] },
+      },
+      flows: {
+        directed: true,
+        fields: { source: { type: "source" }, target: { type: "target" } },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "report", label: "Report a bug", lane: "Customer", x: 10 },
+      { id: "triage", label: "Triage", lane: "Support", x: 30 },
+      { id: "fix", label: "Fix and test", lane: "Engineering", x: 50 },
+      { id: "tell", label: "Tell the customer", lane: "Support", x: 70 },
+      { id: "confirm", label: "Confirm the fix", lane: "Customer", x: 90 },
+    ],
+    flows: [
+      { source: "report", target: "triage" },
+      { source: "triage", target: "fix" },
+      { source: "fix", target: "tell" },
+      { source: "tell", target: "confirm" },
+    ],
+  },
+  constraints: [
+    // Steps in one lane keep 20 apart on x: a step's width and a gap.
+    constraints.spacing({ field: "x", min: 20, series: "lane" }),
+  ],
+  marks: [
+    // A line between lanes: the y grid, at the edge of each band.
+    grid({ channel: "y", bandPosition: 0 }),
+    // A step sits on its lane's band. Drag it across a line to hand it over.
+    sticker({
+      id: "step",
+      fill: "#ECFDF5",
+      stroke: "#059669",
+      fontSize: 11,
+      padding: 8,
+      cornerRadius: 6,
+      minWidth: 84,
+      maxWidth: 84,
+      minHeight: 44,
+      edits: [
+        move({ channels: ["x", "y"], mode: "relative" }),
+        editText({ multiline: true }),
+        // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+        // A step made at a point takes the lane under it.
+        create({ name: "addStep", gesture: "commit", defaults: { label: "New step" } }),
+        remove({ name: "removeStep", gesture: "commit" }),
+      ],
+      channels: {
+        x: { field: "x" },
+        // Lanes fill the plot, and the first lane is at the top.
+        y: { field: "lane", scale: { padding: 0, reverse: true } },
+        text: { field: "label" },
+        ports: { value: true, edit: edit.network.connect({ table: "flows" }) },
+      },
+    }),
+    link({
+      id: "flow",
+      table: "flows",
+      curve: "orthogonal",
+      cornerRadius: 6,
+      stroke: "#64748B",
+      strokeWidth: 1.5,
+      edits: [edit.network.rewire(), remove({ name: "unlink", gesture: "commit" })],
+    }),
+  ],
+});
+mount(chart.dom());
+
+ui.attach(chart, [
+  // Beside a flow: remove it.
+  ui.actions({ on: { mark: "flow" }, items: [{ edit: "unlink", icon: "trash", label: "Remove flow" }] }),
+  ui.contextMenu({
+    items: [
+      // On the board: a new step where you clicked, in the lane under the pointer.
+      {
+        label: "Add a step here", icon: "plus", on: "plane",
+        onSelect: ({ point }) => chart.control("addStep").emit({ type: "commit", ...point }),
+      },
+      { edit: "removeStep", label: "Remove step" },
+      { edit: "unlink", label: "Remove flow" },
+    ],
+  }),
+], { motion: true });

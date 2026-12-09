@@ -17,7 +17,7 @@
 
 import { scaleFor, isDiscrete } from './scales.js';
 import { treeOf, nestingOf } from './hierarchy.js';
-import { SLOTTED, slotsOf, nearestSlot, readingOrder } from './arrange.js';
+import { SLOTTED, slotsOf, nearestSlot, insertSlot, readingOrder } from './arrange.js';
 import { warn } from './dev.js';
 import { clamp } from './util.js';
 import { boxBounds } from '../plot/linkRouter.js';
@@ -731,9 +731,12 @@ export function settleLayout({
     // where it was put. Unlike `held`, a row that only changed size keeps its slot.
     /** @type {Set<number>} */
     const relocated = new Set([...(anchors || []), ...(yields || [])]);
+    // The rows this commit made: each goes between the others where it was made.
+    /** @type {Set<number>} */
+    const arrived = new Set();
     if (spacing && since && since.length <= rows.length) {
         rows.forEach((row, i) => {
-            if (i >= since.length) { held.add(i); relocated.add(i); return; }
+            if (i >= since.length) { held.add(i); relocated.add(i); arrived.add(i); return; }
             if (row === since[i]) return;
             const was = drawn(i, since);
             const now = drawn(i, rows);
@@ -902,7 +905,8 @@ export function settleLayout({
 
     /**
      * Put a slotted group's items in their slots, in order. Items that stayed keep
-     * their order; one put somewhere new takes the slot nearest it. Mid-drag the
+     * their order; one put somewhere new takes the slot nearest it, and one just
+     * made goes between the others where it was made. Mid-drag the
      * row in flight stays under the pointer and its slot stays open.
      * @param {number[]} kids
      * @param {{ cx: number, cy: number, hw: number, hh: number }} box the enclosing box (or plot)
@@ -911,13 +915,13 @@ export function settleLayout({
      * @param {{ arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where?: ((d: any, i: number, rows: any[]) => boolean) | null, stretch?: boolean }} arr
      */
     const slot = (kids, box, pad, grows, arr) => {
-        /** @type {{ k: number, cx: number, cy: number, hw: number, hh: number, round: boolean, moved: boolean }[]} */
+        /** @type {{ k: number, cx: number, cy: number, hw: number, hh: number, round: boolean, moved: boolean, made: boolean }[]} */
         const live = [];
         for (const k of kids) {
             // Only the rows `where` picks take a slot; the others stay where they are.
             if (arr.where && !arr.where(work[k], k, work)) continue;
             const b = extentOf(k);
-            if (b) live.push({ k, cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh, round: !!b.round && Math.abs(b.hw - b.hh) < EPSILON, moved: relocated.has(k) });
+            if (b) live.push({ k, cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh, round: !!b.round && Math.abs(b.hw - b.hh) < EPSILON, moved: relocated.has(k), made: arrived.has(k) });
         }
         if (!live.length) return;
         const origin = { x: box.cx - box.hw + pad.left, y: box.cy - box.hh + pad.top };
@@ -945,7 +949,9 @@ export function settleLayout({
         if (arr.arrange !== 'pack') {
             const wraps = arr.arrange === 'row' ? limit.x != null : arr.arrange === 'column' ? limit.y != null : true;
             order = live.filter((m) => !m.moved).sort(readingOrder(arr.arrange, wraps));
-            for (const m of live) if (m.moved) order.splice(nearestSlot(order, m, options), 0, m);
+            for (const m of live) {
+                if (m.moved) order.splice(m.made ? insertSlot(order, m, arr.arrange, wraps) : nearestSlot(order, m, options), 0, m);
+            }
         }
         slotsOf(order, options).forEach((at, n) => {
             const m = order[n];

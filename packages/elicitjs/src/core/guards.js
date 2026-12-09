@@ -193,6 +193,8 @@ export function warnDuplicatePlaneEdits(features, editsOf, tableOfEdit) {
     for (const f of features) {
         for (const e of editsOf(f)) {
             if (e.pick === 'direct') continue;
+            // A commit-only edit answers no pointer: only its name fires it.
+            if (e.gesture === 'commit') continue;
             // Domain and selection edits never write rows, and a driver that
             // `selects` one row per mark cannot double-apply.
             if (e.target === 'domain' || e.target === 'selection') continue;

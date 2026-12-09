@@ -40,23 +40,51 @@ export function nest(options = {}) {
 
             const tree = treeOf(c.schemaSpec, c.tables, c.table);
             const off = new Set([ctx.index, ...tree.descendantsOf(ctx.index)]);
-            const into = boxAt(ctx.pointer, rows, c.nodeBox, {
-                accepts: (/** @type {number} */ i) => !off.has(i) && (!c.contains || c.contains(rows[i], i, rows)),
-                // Innermost first: the deepest container the pointer is inside.
-                rank: (/** @type {number} */ i) => tree.depthOf(i),
-            });
+            const into = containerAt(ctx.pointer, rows, c.nodeBox, tree, c.contains, off);
             const current = tree.parentOf(ctx.index);
             if (into === current) return undefined; // already there
-
-            const others = ctx.data.filter((d) => !d || d[nesting.child] !== childId);
-            if (into === null) return others;
-            const row = mintDatum(ctx, {
-                defaults,
-                seed: { [nesting.child]: childId, [nesting.parent]: rows[into][nesting.key] },
-            });
-            return row ? [...others, row] : undefined;
+            return nestedRows(ctx, nesting, childId, into === null ? null : rows[into][nesting.key], defaults);
         },
     });
+}
+
+/**
+ * The container a node row lands in at `point`: the deepest box under it whose
+ * row may hold others (`contains`), leaving out `off` (the row itself and what is
+ * inside it). Null over none. A row dropped by `nest` and a row `create` makes
+ * inside a container both land here.
+ * @param {{ x: number, y: number }} point
+ * @param {any[]} rows the node rows
+ * @param {import('../types').NodeBoxRule} nodeBox
+ * @param {import('../core/hierarchy.js').Tree} tree
+ * @param {((row: any, i: number, rows: any[]) => boolean) | null} contains
+ * @param {Set<number>} [off]
+ * @returns {number | null}
+ */
+export function containerAt(point, rows, nodeBox, tree, contains, off = new Set()) {
+    return boxAt(point, rows, nodeBox, {
+        accepts: (i) => !off.has(i) && (!contains || contains(rows[i], i, rows)),
+        // Innermost first: the deepest container the point is inside.
+        rank: (i) => tree.depthOf(i),
+    });
+}
+
+/**
+ * The nesting rows with `childId` moved into the node keyed `parent`, or to the
+ * root when it is null: its old row out, a new one in.
+ * @param {{ data: any[], schema?: any, channels: any[], pointer: any }} ctx the
+ *   nesting table's rows and schema
+ * @param {import('../core/hierarchy.js').NestingSpec} nesting
+ * @param {any} childId
+ * @param {any} parent
+ * @param {Record<string, any>} [defaults] further columns of the new row
+ * @returns {any[] | undefined}
+ */
+export function nestedRows(ctx, nesting, childId, parent, defaults = {}) {
+    const others = ctx.data.filter((d) => !d || d[nesting.child] !== childId);
+    if (parent === null || parent === undefined) return others;
+    const row = mintDatum(/** @type {any} */ (ctx), { defaults, seed: { [nesting.child]: childId, [nesting.parent]: parent } });
+    return row ? [...others, row] : undefined;
 }
 
 /**

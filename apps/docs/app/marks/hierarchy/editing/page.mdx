@@ -14,7 +14,7 @@ export default function Layout({ children }) {
 
 # Editing a hierarchy
 
-<Lead>`edit.hierarchy.nest()` drops a node into a container or out of one, and `move` carries a container with its contents. Containment is stored as rows, so `getData()` and `setData` read and write it like any other data.</Lead>
+<Lead>`edit.hierarchy.nest()` drops a node into a container or out of one, and `move` carries a container with its contents. `create` adds a node to the container it is made in, and `remove` takes a container with its contents. Containment is stored as rows, so `getData()` and `setData` read and write it like any other data.</Lead>
 
 <ApiReference entries={api} />
 
@@ -43,6 +43,16 @@ Rules about which nodes may go where, maximum depth, or how many children a cont
     </>
   )}
 />
+
+</Section>
+
+<Section id="add-remove" title="Adding and removing nodes">
+
+`create` on a node mark mints a node at a point. In a chart that draws containers, a point inside a container puts the new node in it, in the same undo step. The node lands as a drop there would: in the innermost container under the point that `constraints.contain` lets hold it. In an arranged container it takes the slot at that point, so a point at the foot of a column adds it last. A node no container there may hold is made at the top level.
+
+This holds however the `create` fires: a click, [`chart.control(name).emit({ type: "commit", x, y })`](/editing/external-controls#how), or an icon or menu row of the [UI layer](/marks/hierarchy/ui).
+
+`remove` on a node removes everything inside it, at every depth, with the nesting rows and the links that name them. It is one undo step, and constraints judge the whole removal. A [locked](/editing/existence#seed) node inside refuses it: nothing is removed, and the console logs a warning.
 
 </Section>
 

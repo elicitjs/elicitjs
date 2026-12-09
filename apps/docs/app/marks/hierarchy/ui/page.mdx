@@ -42,7 +42,7 @@ On a `composite`, `fold` goes on the glyph&rsquo;s main shape, as `ports` does.
 
 `ui.contextMenu` lists the values of the node mark&rsquo;s `fill` channel. Right-click empty space to add a node of the chosen kind there, and right-click a node to change its kind or remove it. `ui.actions` puts the fold and remove icons beside a node.
 
-The box and the label are parts of one `composite`, so a right-click on either is on the node. Here `constraints.contain` lets only a theme take a drop: make a quote a theme and you can drop other quotes into it. Removing a theme moves its contents to the top level.
+The box and the label are parts of one `composite`, so a right-click on either is on the node. Here `constraints.contain` lets only a theme take a drop: make a quote a theme and you can drop other quotes into it. Removing a theme removes the quotes in it, and one undo brings them back.
 
 <Example
   code={board}

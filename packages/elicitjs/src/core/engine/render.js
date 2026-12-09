@@ -50,6 +50,7 @@ import { statePass } from './render/state.js';
  * @property {(table: string) => import('../../types').Constraint[]} constraintsIn
  * @property {() => import('../../types').NodeBoxRule | null} nodeBoxRule
  * @property {((row: any, i: number, rows: any[]) => Record<string, string> | null) | null} nodePortsRule
+ * @property {((row: any, i: number, rows: any[]) => boolean) | null} mayHold  which rows may hold others, in a chart that draws containers
  * @property {() => boolean} settleOwn  settle at render time when this chart may (engine/nodes.js)
  * @property {() => void} layoutMoved  that settle changed the rows: redraw the other charts
  * @property {() => void} rendered  a frame was drawn: tell the chart's `render` listeners

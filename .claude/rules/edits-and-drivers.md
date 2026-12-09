@@ -54,7 +54,7 @@ paths:
 ## Dispatch and arbitration
 
 - A drag fans to every direct edit on the touched feature. Two edits on one mark must read different components (x-slide + y-slide), or the first to apply wins. `rotate` is for things grabbed at arm's length; a tilt you grab on top of is a `slide`.
-- A plane gesture fans to every feature's plane edits, so a whole-dataset edit belongs on one mark per table. `warnDuplicatePlaneEdits` groups by the table each edit writes.
+- A plane gesture fans to every feature's plane edits, so a whole-dataset edit belongs on one mark per table. `warnDuplicatePlaneEdits` groups by the table each edit writes, and leaves out an edit with `gesture: 'commit'`, which no pointer fires.
 - An event that names its edit (`event.editName`, set by `chart.control`) runs that edit alone, direct or plane, is never re-routed to a mark under it, and skips `when` (`addressed` in `engine/compute.js`): `when` chooses between pointer gestures. Drop-target trials for that stroke skip it too.
 - The inline editor's `commit` names no edit, so it runs only `inline` edits when the feature has one. Otherwise typed text would reach every commit-gesture edit on the mark (a `set()` on `fill`, a commit-gesture `remove`).
 - An edit only external control should fire declares `gesture: 'commit'`: no pointer makes it.

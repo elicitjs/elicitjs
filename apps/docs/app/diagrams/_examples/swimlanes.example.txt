@@ -6,8 +6,6 @@ const chart = Elicit({
   width: 600, height: 300,
   margins: { top: 12, right: 12, bottom: 12, left: 12 },
   axes: false,
-  // Dark text in every box: the boxes are light on a light or a dark page.
-  theme: { marks: { text: { fill: "#1E293B" } } },
   // The lanes and their headers are the frame: only the steps move.
   lock: (d, i, table) => table === "nodes" && d.kind !== "step",
   schema: {
@@ -118,9 +116,10 @@ const chart = Elicit({
       minHeight: 44,
       edits: [
         move({ channels: ["x", "y"], mode: "relative" }),
-        edit.hierarchy.nest({ name: "nest" }),
+        edit.hierarchy.nest(),
         editText({ multiline: true }),
         // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
+        // A step made inside a lane joins it.
         create({ name: "addStep", gesture: "commit", defaults: { kind: "step", label: "New step" } }),
         remove({ name: "removeStep", gesture: "commit" }),
       ],
@@ -144,16 +143,8 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// A new step in a lane, at a point: made there, then dropped into the lane.
-// One undo step.
-const addStep = (at) => {
-  const end = chart.transaction();
-  chart.control("addStep").emit({ type: "commit", ...at });
-  const nest = chart.control("nest", chart.getData().nodes.length - 1);
-  nest.begin(at);
-  nest.end();
-  end();
-};
+// A new step at a point in a lane: it joins the lane.
+const addStep = (at) => chart.control("addStep").emit({ type: "commit", ...at });
 
 ui.attach(chart, [
   // Beside a lane's header: + adds a step at the start of the lane.

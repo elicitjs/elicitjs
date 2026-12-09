@@ -213,6 +213,27 @@ describe('the side that faces the other node', () => {
         expect(sidesFacing(box(0, 0), box(200, 80))).toEqual(['right', 'bottom', 'top', 'left']);
     });
 
+    it('goes round two boxes with no room between them for a route', () => {
+        const A = box(0, 0);
+        // 5px between two stacked boxes, and the route's ends need 8: both take the right side.
+        expect(sidesFacing(A, box(0, 45), null, 8)[0]).toBe('right');
+        expect(sidesFacing(box(0, 45), A, null, 8)[0]).toBe('right');
+        // Side by side, the bottom.
+        expect(sidesFacing(A, box(65, 0), null, 8)[0]).toBe('bottom');
+        // Overlapping a little counts as no room, whatever the ends need.
+        expect(sidesFacing(A, box(0, 38), null, 0)[0]).toBe('right');
+        // Room enough: the facing sides, as with no route.
+        expect(sidesFacing(A, box(0, 48), null, 8)[0]).toBe('bottom');
+        expect(sidesFacing(A, box(0, 45))[0]).toBe('bottom');
+    });
+
+    it('keeps the facing rule where one box holds the centre of the other', () => {
+        const container = box(0, 0, 300, 200);
+        const inside = box(120, 0, 40, 40);
+        expect(sidesFacing(container, inside, null, 8)).toEqual(sidesFacing(container, inside));
+        expect(sidesFacing(inside, container, null, 8)).toEqual(sidesFacing(inside, container));
+    });
+
     it('flips no more than four times as a node orbits another', () => {
         for (const flow of [null, 'x', 'y']) {
             const A = box(0, 0);

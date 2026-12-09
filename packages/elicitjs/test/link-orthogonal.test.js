@@ -142,6 +142,20 @@ describe('orthogonal links: sides follow the geometry', () => {
         expect(pts[pts.length - 1][0]).toBeCloseTo(254 - 10 - 8);
     });
 
+    it('loops round two stacked boxes closer than its arrowhead is long', () => {
+        // 5px between them: the ends would cross, so both leave by the right side.
+        const A = node('a', 0, 0);
+        const B = node('b', 0, 45);
+        const pts = one(A, B, { arrow: 'target' });
+        squareEnds(pts, 'right', 'right');
+        expect(bends(pts)).toBe(2);
+        expect(crossings(pts, [A, B])).toBe(0);
+        // With room for the arrowhead, one straight leg between the facing sides.
+        const apart = one(A, node('b', 0, 60), { arrow: 'target' });
+        expect(bends(apart)).toBe(0);
+        squareEnds(apart, 'bottom', 'top');
+    });
+
     it('draws nothing between two concentric boxes, and says so', () => {
         let pts;
         const lines = captureWarnings(() => { pts = one(node('a', 0, 0), node('b', 0, 0, 40, 20)); });
