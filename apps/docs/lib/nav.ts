@@ -90,6 +90,7 @@ export const SITE: NavGroup[] = [
     group: "Walkthroughs",
     chips: true,
     pages: [
+      { href: "/diagrams", title: "Diagrams: flowcharts, data models and more", chip: "Diagrams" },
       { href: "/case-studies/glyphs", title: "Face, plant, hourglass", chip: "Glyphs" },
       { href: "/case-studies/du-bois-wrapped", title: "Du Bois's wrapped bars", chip: "Du Bois wrapped" },
       { href: "/case-studies/du-bois-spiral", title: "Du Bois's coil and spiral", chip: "Du Bois spiral" },

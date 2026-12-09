@@ -75,9 +75,16 @@ const EDITOR_PADDING = 10;
 // Paint for the line that must not reach the label. `fill` colours the label.
 const LABEL_EXCLUDES = ['stroke', 'strokeWidth', 'strokeOpacity'];
 
-// The label's optional backing plate (`labelBackground`). `true` uses the theme
-// background, which is null on a light theme, hence the literal fallback.
+// The label's optional backing plate (`labelBackground`). `true` uses `backdropOf`.
 const LABEL_BACKGROUND = '#ffffff';
+
+/**
+ * The colour under a link: the chart's backdrop, else the handle halo (a theme
+ * sets it to its page on a transparent chart), else white. A plate and a hollow
+ * marker are filled with it.
+ * @param {any} theme
+ */
+const backdropOf = (theme) => theme.background || theme.handleStroke || LABEL_BACKGROUND;
 const LABEL_PADDING = 3;
 const LABEL_RADIUS = 3;
 const LABEL_OPACITY = 0.9;
@@ -247,12 +254,17 @@ function resolveArrowSize(value) {
     return ARROW_SIZE;
 }
 
+// Room a label keeps from a marker along its line, beyond the usual pad, so a
+// plate never touches a crow's foot. Sideways it keeps only the pad.
+const MARKER_ROOM = 4;
+
 /**
- * The upright box around a placed marker, for labels to keep off.
+ * The upright box around a placed marker, grown MARKER_ROOM along its line, for labels to keep off.
  * @param {import('./linkMarkers.js').Marker} m @param {number} id
+ * @param {{ x: number, y: number }} dir the marker's direction
  * @returns {import('./linkRoutes.js').RouteBox}
  */
-function boundsOf(m, id) {
+function boundsOf(m, id, dir) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const part of m.parts) {
         for (const [x, y] of part.points) {
@@ -262,7 +274,7 @@ function boundsOf(m, id) {
             if (y > y1) y1 = y;
         }
     }
-    return { id, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hw: (x1 - x0) / 2, hh: (y1 - y0) / 2 };
+    return { id, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hw: (x1 - x0) / 2 + MARKER_ROOM * Math.abs(dir.x), hh: (y1 - y0) / 2 + MARKER_ROOM * Math.abs(dir.y) };
 }
 
 /**
@@ -335,6 +347,29 @@ function loopRanks(rows, sourceField, targetField) {
         return n;
     });
 }
+
+/**
+ * The directions of a route's legs, one letter each (R, L, D, U): what a route's
+ * form is, so a Z turning into an L is a change of form (core/motion.js morphs it).
+ * @param {[number, number][]} route @returns {string}
+ */
+function legsOf(route) {
+    let out = '';
+    for (let i = 1; i < route.length; i++) {
+        const dx = route[i][0] - route[i - 1][0], dy = route[i][1] - route[i - 1][1];
+        if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) continue;
+        const c = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
+        if (out[out.length - 1] !== c) out += c;
+    }
+    return out;
+}
+
+/**
+ * How an end meets its node, for a route's form: the side it sits on, `slide`
+ * (it moves smoothly round the outline), or `free` (the pointer).
+ * @param {import('./linkEnds.js').EndAnchor} end @param {boolean} free @returns {string}
+ */
+const endForm = (end, free) => (free ? 'free' : end.slides ? 'slide' : end.side);
 
 /**
  * link — one row of the links table drawn between the nodes it references.
@@ -463,7 +498,7 @@ export function link(options = {}) {
             }
             // `true` means the chart's own background.
             const labelPlate = labelChannels && labelBackground
-                ? (labelBackground === true ? (theme.background || LABEL_BACKGROUND) : String(labelBackground))
+                ? (labelBackground === true ? backdropOf(theme) : String(labelBackground))
                 : null;
 
             // Identity -> node row, once per build rather than once per link.
@@ -788,6 +823,7 @@ export function link(options = {}) {
                             offset: targetOffsetOf, ports: targetPorts, dock: to ? docking : 'slide', nudge: -nudge,
                         },
                         align: boxKind,
+                        bow: entry.anchors === 'chord' ? bow : 0,
                     },
                 };
             });
@@ -826,6 +862,9 @@ export function link(options = {}) {
                 const shapeOpts = { loopRadius, cornerRadius: +cornerRadius || 0 };
                 /** @type {{ x1: number, y1: number, x2: number, y2: number } | null} */
                 let seg = null;
+                // The route's form: [source end, the legs, target end]. A change of it eases.
+                /** @type {string[]} */
+                let form = [];
                 if (selfLoop) {
                     seg = { x1, y1, x2: x1, y2: y1 };
                     // Docked on the node when its box is declared.
@@ -837,6 +876,7 @@ export function link(options = {}) {
                         const box = /** @type {any} */ (nodeBoxes()[/** @type {any} */ (r.from).index]) || sourceBox;
                         shapeOpts.loopOut = sides.out;
                         shapeOpts.loopIn = sides.in;
+                        form = [String(sides.out), 'loop', String(sides.in)];
                         shapeOpts.nest = sides.nest;
                         shapeOpts.source = box;
                         shapeOpts.sourceGap = startGap;
@@ -851,11 +891,22 @@ export function link(options = {}) {
                     }
                 } else {
                     const e = /** @type {import('./linkEnds.js').LinkEnds} */ (ends[index]);
+                    // Two nodes on one centre have no side facing each other.
+                    if (r.from && r.to && r.sourceBox.cx === r.targetBox.cx && r.sourceBox.cy === r.targetBox.cy) {
+                        warn(
+                            'degraded-drawing', 'link:concentric',
+                            'link() between two nodes with the same centre draws nothing: neither has a side facing the other. ' +
+                            'Move one of them.'
+                        );
+                        return null;
+                    }
                     if (Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) < 1) return null;
+                    form = [endForm(e.a, !r.from), r.kind, endForm(e.b, !r.to)];
                     if (entry.routed) {
                         if (!routes[index]) return null;
                         seg = { x1, y1, x2, y2 };
                         shapeOpts.route = routes[index];
+                        form[1] = legsOf(/** @type {[number, number][]} */ (routes[index]));
                     } else {
                         // A chord kind runs between the two outline points; a side end
                         // leaves along its normal.
@@ -898,25 +949,30 @@ export function link(options = {}) {
                 const markers = [];
                 /** @type {boolean[]} */
                 const atPort = [];
+                /** Which end each marker sits at. @type {string[]} */
+                const markerEnd = [];
                 if (r.targetMarker) {
                     const dir = shape.tangentOut;
                     const m = r.targetMarker;
                     markers.push(placeMarker(m, { x: shape.end.x + dir.x * m.inset, y: shape.end.y + dir.y * m.inset }, dir));
+                    markerBoxes.push(boundsOf(markers[markers.length - 1], -1 - index, dir));
                     atPort.push(!!r.targetPorts);
+                    markerEnd.push('target');
                 }
                 if (r.sourceMarker) {
                     const dir = { x: -shape.tangentIn.x, y: -shape.tangentIn.y };
                     const m = r.sourceMarker;
                     markers.push(placeMarker(m, { x: shape.start.x + dir.x * m.inset, y: shape.start.y + dir.y * m.inset }, dir));
+                    markerBoxes.push(boundsOf(markers[markers.length - 1], -1 - index, dir));
                     atPort.push(!!r.sourcePorts);
+                    markerEnd.push('source');
                 }
-                for (const m of markers) markerBoxes.push(boundsOf(m, -1 - index));
                 // The ends on the outlines, before the gaps: where a handle sits.
                 const tips = {
                     source: { x: shape.start.x - shape.tangentIn.x * startGap, y: shape.start.y - shape.tangentIn.y * startGap },
                     target: { x: shape.end.x + shape.tangentOut.x * endGap, y: shape.end.y + shape.tangentOut.y * endGap },
                 };
-                return { shape, markers, atPort, tips, labelSize };
+                return { shape, markers, atPort, markerEnd, tips, labelSize, form };
             });
 
             // ── (e) The labels pass: every label at once, on its link's best straight
@@ -929,7 +985,7 @@ export function link(options = {}) {
                 const built = shapes[index];
                 if (!r || !built) return;
                 const { d, free, style } = r;
-                const { shape, markers, atPort, tips, labelSize } = built;
+                const { shape, markers, atPort, markerEnd, tips, labelSize, form } = built;
                 const label = labels[index];
                 // The drawn line, and where its label sits, for `chart.scene()`.
                 const route = shape.points || shape.hit || null;
@@ -960,6 +1016,7 @@ export function link(options = {}) {
                         fill: 'none',
                         hit: true,
                         editBox,
+                        rides: 'route',
                         ...tag,
                         data: d,
                         index,
@@ -977,6 +1034,11 @@ export function link(options = {}) {
                     // Dashed while one end is free.
                     ...(free ? { strokeDasharray: '4 3' } : {}),
                     editBox,
+                    // A route that changes form eases into the new one, with `motion` (core/motion.js).
+                    rides: 'route',
+                    routeForm: form,
+                    // Where its two nodes are (or the pointer): a morph moves with them.
+                    routeEnds: [[r.x1, r.y1], [r.x2, r.y2]],
                     ...tag,
                     data: d,
                     index,
@@ -985,25 +1047,27 @@ export function link(options = {}) {
                 // Markers in the link's colour; a hollow one is filled with the backdrop.
                 const markerPaint = {
                     color: style.stroke || defaults.stroke,
-                    background: theme.background || LABEL_BACKGROUND,
+                    background: backdropOf(theme),
                     strokeWidth: r.strokeWidth,
                 };
                 // At a port the marker goes above the port's dot and lets a press through to it.
-                const overPort = { raise: true, pointerEvents: 'none' };
+                const overPort = { atop: true, raise: true, pointerEvents: 'none' };
                 markers.forEach((m, k) => {
                     const over = atPort[k] ? overPort : null;
-                    for (const n of markerNodes(m, markerPaint)) out.push(/** @type {any} */ ({ ...n, ...over, ...tag, data: d, index }));
+                    const rides = markerEnd[k];
+                    for (const n of markerNodes(m, markerPaint)) out.push(/** @type {any} */ ({ ...n, ...over, rides, ...tag, data: d, index }));
                 });
 
                 if (label) {
-                    if (label.plate) out.push({ ...label.plate, editBox, ...tag, data: d, index });
-                    out.push(Object.assign(label.node, { editBox }, tag));
+                    if (label.plate) out.push({ ...label.plate, editBox, rides: 'label', ...tag, data: d, index });
+                    out.push(Object.assign(label.node, { editBox, rides: 'label' }, tag));
                 }
 
                 // Endpoint handles where an edit writes that end, tagged with the end.
                 // On the outline, where a drop places the end; the marker shows behind.
-                // `onHover` + `raise`: shown only while the link is lit, above the nodes.
-                for (const [name, pt] of /** @type {[string, {x:number,y:number}][]} */ ([
+                // `onHover` + `atop` + `raise`: shown only while the link is lit, above the nodes, their
+                // outlines and their ports.
+                for (const [name, pt] of /** @type {['source' | 'target', {x:number,y:number}][]} */ ([
                     ['source', tips.source],
                     ['target', tips.target],
                 ])) {
@@ -1018,7 +1082,9 @@ export function link(options = {}) {
                         strokeWidth: handle.strokeWidth,
                         channel: name,
                         onHover: true,
+                        atop: true,
                         raise: true,
+                        rides: name,
                         ...tag,
                         data: d,
                         index,

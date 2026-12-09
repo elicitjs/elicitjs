@@ -45,6 +45,8 @@ const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
  * @property {EndInput} target
  * @property {boolean} [align] a route on the screen's axes: a lone side end gets `slack`, so the
  *   router can pull two facing ends into line
+ * @property {number} [bow] how far a chord kind bows (its control point sits `bow` × the chord,
+ *   turned a quarter, off the middle): ends sharing a side are ordered by where the curve heads
  */
 
 /**
@@ -70,29 +72,51 @@ function separation(self, other) {
 }
 
 /**
- * The axis most links of the table run along: 'x' when more links join boxes
- * side by side (apart on x only) than one above the other (apart on y only), 'y'
- * for the reverse, null on a tie. It decides for a pair apart on both axes.
+ * The axis each link's neighbourhood runs along: a vote of the other links at its
+ * two nodes. A link apart on one axis only votes twice for it; a diagonal one votes
+ * once, for the axis with the wider space. 'x', 'y', or null on a tie. It decides
+ * for a pair apart on both axes. Local, so a link between two nodes that a moving
+ * node is not linked to keeps its sides.
  * @param {(LinkInput | null)[]} links
- * @returns {'x' | 'y' | null}
+ * @returns {('x' | 'y' | null)[]} one per link
  */
-export function flowAxis(links) {
-    let x = 0;
-    let y = 0;
-    for (const link of links) {
-        if (!link || link.source.node == null || link.target.node == null) continue;
-        if (link.source.node === link.target.node) continue;
+export function flowAxes(links) {
+    /** Each link's vote: [x, y]. @type {([number, number] | null)[]} */
+    const votes = links.map((link) => {
+        if (!link || link.source.node == null || link.target.node == null) return null;
+        if (link.source.node === link.target.node) return null;
         const { gx, gy } = separation(boxBounds(link.source.box), boxBounds(link.target.box));
-        if (gx > 0 && gy <= 0) x++;
-        else if (gy > 0 && gx <= 0) y++;
-    }
-    return x > y ? 'x' : y > x ? 'y' : null;
+        if (gx > 0 && gy <= 0) return [2, 0];
+        if (gy > 0 && gx <= 0) return [0, 2];
+        if (gx > 0 && gy > 0) return gx > gy ? [1, 0] : gy > gx ? [0, 1] : null;
+        return null;
+    });
+    /** Per node: the votes of its links. @type {Map<number, [number, number]>} */
+    const at = new Map();
+    links.forEach((link, i) => {
+        const v = votes[i];
+        if (!link || !v) return;
+        for (const node of new Set([link.source.node, link.target.node])) {
+            const c = at.get(/** @type {number} */ (node)) || [0, 0];
+            at.set(/** @type {number} */ (node), [c[0] + v[0], c[1] + v[1]]);
+        }
+    });
+    return links.map((link, i) => {
+        if (!link || link.source.node == null || link.target.node == null) return null;
+        const a = at.get(link.source.node) || [0, 0];
+        const b = at.get(link.target.node) || [0, 0];
+        // A link's own vote is counted at both its nodes: leave it out.
+        const own = votes[i] || [0, 0];
+        const x = a[0] + b[0] - 2 * own[0];
+        const y = a[1] + b[1] - 2 * own[1];
+        return x > y ? 'x' : y > x ? 'y' : null;
+    });
 }
 
 /**
  * The sides of `self` in the order they face `other`. The first is the side
  * facing it: left/right when the two boxes are apart on x only, top/bottom when
- * apart on y only. Apart on both (a diagonal), the table's flow axis decides when
+ * apart on y only. Apart on both (a diagonal), the link's flow axis (`flowAxes`) decides when
  * there is room for two stubs along it (FLOW_ROOM), else the axis with the wider
  * space between them; overlapping on both, the wider too.
  * Then the facing side on the other axis, then the two that face away.
@@ -160,6 +184,22 @@ function planEnd(end, other, flow) {
 }
 
 /**
+ * Where a link heads from an end: the other node's centre, or for a bowed curve
+ * its control point, so parallel curves take slots in the order they fan.
+ * @param {LinkInput} link @param {EndInput} other
+ */
+function headingOf(link, other) {
+    const bow = +(link.bow || 0);
+    const to = { x: other.box.cx, y: other.box.cy };
+    if (!bow) return to;
+    const s = link.source.box;
+    const t = link.target.box;
+    const dx = t.cx - s.cx;
+    const dy = t.cy - s.cy;
+    return { x: (s.cx + t.cx) / 2 - dy * bow, y: (s.cy + t.cy) / 2 + dx * bow };
+}
+
+/**
  * A side's clockwise direction against the screen axis ends are ordered along
  * (y for left/right, x for top/bottom): +1 on top and right, -1 on bottom and left.
  * @param {string} side
@@ -168,9 +208,9 @@ const clockwise = (side) => (side === 'top' || side === 'right' ? 1 : -1);
 
 /**
  * Spread the ends sharing a node and a side `gap` px apart, centred on the side's
- * middle and ordered by where each link's other end lies, so they don't cross by
+ * middle and ordered by where each link heads (`toward`), so they don't cross by
  * the node. Writes `along` (clockwise px) on each plan.
- * @param {{ i: number, end: 'a' | 'b', box: any, other: any, plan: any }[]} members
+ * @param {{ i: number, end: 'a' | 'b', box: any, toward: { x: number, y: number }, plan: any }[]} members
  * @param {number} gap
  */
 function spread(members, gap) {
@@ -179,7 +219,7 @@ function spread(members, gap) {
     const n = SIDE_NORMALS[side];
     const axis = n.x ? { x: 0, y: 1 } : { x: 1, y: 0 };
     const key = members.map((m) => {
-        const c = toBox(box, { x: m.other.cx, y: m.other.cy });
+        const c = toBox(box, m.toward);
         const rx = c.x - box.cx;
         const ry = c.y - box.cy;
         return Math.atan2(rx * axis.x + ry * axis.y, rx * n.x + ry * n.y);
@@ -234,9 +274,9 @@ function slackOf(box, anchor) {
  * @returns {(LinkEnds | null)[]}
  */
 export function resolveLinkEnds(links, { gap = DEFAULT_GAP } = {}) {
-    const flow = flowAxis(links);
-    const plans = links.map((link) => (link
-        ? { a: planEnd(link.source, link.target, flow), b: planEnd(link.target, link.source, flow) }
+    const flows = flowAxes(links);
+    const plans = links.map((link, i) => (link
+        ? { a: planEnd(link.source, link.target, flows[i]), b: planEnd(link.target, link.source, flows[i]) }
         : null));
 
     /** @type {Map<string, any[]>} */
@@ -250,7 +290,7 @@ export function resolveLinkEnds(links, { gap = DEFAULT_GAP } = {}) {
             const plan = p[end];
             if (!plan.side || plan.offset != null || self.node == null) continue;
             const key = `${self.node}\0${plan.side}`;
-            const member = { i, end, box: self.box, other: other.box, plan };
+            const member = { i, end, box: self.box, toward: headingOf(link, other), plan };
             const group = groups.get(key);
             if (group) group.push(member); else groups.set(key, [member]);
         }

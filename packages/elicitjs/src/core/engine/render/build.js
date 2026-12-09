@@ -57,6 +57,8 @@ function mergedBadges(nodes, counts, theme) {
             textAnchor: 'middle', fontSize: 10, fill: ui.muted || '#6b7280',
             stroke: theme.background || '#fff', strokeWidth: 3,
             data: body.data, index, pointerEvents: 'none',
+            // On a route that morphs, it moves as the route's label does.
+            ...(body.rides ? { rides: 'label' } : {}),
         });
     }
     return out;

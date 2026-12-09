@@ -1,6 +1,8 @@
 // Link labels are placed by pure geometry: paths, sizes and boxes in, centres out.
 import { describe, it, expect } from 'vitest';
 import { placeLabels } from '../src/plot/linkLabels.js';
+import { plot } from '../src/index.js';
+import { normalizeSchema } from '../src/core/schema.js';
 
 const box = (id, cx, cy, hw, hh) => ({ id, cx, cy, hw, hh });
 const size = { w: 40, h: 16 };
@@ -109,5 +111,32 @@ describe('placeLabels', () => {
         expect(a).toEqual(b);
         expect(a[0]).toEqual({ x: 50, y: 0 });
         expect(overlaps(plate(a[0]), plate(a[1]))).toBe(false);
+    });
+});
+
+describe('a label beside an end marker (plot.link)', () => {
+    const schema = normalizeSchema({
+        structure: 'network',
+        tables: {
+            nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+            links: { role: 'links', fields: { source: { type: 'source' }, target: { type: 'target' }, label: { type: 'categorical', open: true } } },
+        },
+    });
+    const identity = { encode: (v, fallback) => (typeof v === 'number' ? v : fallback) };
+    const nodeBox = (row) => ({ cx: row.x, cy: row.y, hw: 46, hh: 20 });
+
+    it('keeps 4px more than the usual pad from a crow\'s foot along its line', () => {
+        // A short run: centred, the plate would sit 6px from the marker.
+        const nodes = [{ id: 'a', x: 100, y: 100 }, { id: 'b', x: 295, y: 100 }];
+        const links = [{ source: 'a', target: 'b', label: 'appears in' }];
+        const mark = plot.link({
+            curve: 'orthogonal', arrow: 'target', targetArrow: 'zeroOrMany',
+            labelBackground: '#fff', labelPadding: 4, fontSize: 10, channels: { text: { field: 'label' } },
+        });
+        const out = mark.build(links, { x: identity, y: identity }, 600, 300, { tables: { nodes, links }, schema, table: 'links', nodeBox });
+        const plateNode = out.find((n) => n.type === 'rect' && n.rides === 'label');
+        const back = Math.min(...out.filter((n) => n.rides === 'target' && n.points).flatMap((n) => n.points.map((q) => q[0])));
+        expect(plateNode.y + plateNode.height / 2).toBeCloseTo(100, 6);
+        expect(back - (plateNode.x + plateNode.width)).toBeGreaterThanOrEqual(8);
     });
 });

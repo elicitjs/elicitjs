@@ -19,7 +19,8 @@
 // engine makes it pointer-transparent. The composite itself gets no channels or
 // edits, since it would hand them to its last part, the label.
 
-import { normalizeMarkOptions, markCommon, rawChannel, withoutEdit } from './mark.js';
+import { color as parseColor } from 'd3';
+import { normalizeMarkOptions, markCommon, rawChannel, withoutEdit, encodeChannel } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { composite, defaultNamed } from './composite.js';
 import { rect } from './rect.js';
@@ -200,6 +201,20 @@ export function sticker(options = {}) {
             });
     }
 
+    // The label keeps the theme's text ink while it reads on the body. A light ink
+    // on a light body (a dark theme over a light fill) takes a dark one, and back.
+    if (body.fill) {
+        const build = labelMark.build;
+        labelMark.build = (/** @type {any[]} */ rows, /** @type {any} */ scales, /** @type {number} */ w, /** @type {number} */ h, /** @type {any} */ ctx) =>
+            build(rows, scales, w, h, ctx).map((/** @type {any} */ n) => {
+                if (!n || n.index == null || n.fill == null) return n;
+                const under = luminance(encodeChannel(scales, bodyChannels, 'fill', rows[n.index], null, n.index, rows));
+                const ink = luminance(n.fill);
+                if (under == null || ink == null || contrast(under, ink) >= MIN_CONTRAST) return n;
+                return { ...n, fill: under > 0.4 ? DARK_INK : LIGHT_INK };
+            });
+    }
+
     /** @type {any[]} */
     const parts = [
         // First: the body paints behind the label and owns every edit.
@@ -212,6 +227,29 @@ export function sticker(options = {}) {
     const glyph = composite({ id: name, table: common.table, tip: common.tip, clip: common.clip, motion: common.motion, contains: common.contains, where: common.where, channels: {}, parts });
     return common.id ? glyph : defaultNamed(glyph, name);
 }
+
+// Below this contrast ratio a label's ink does not read on its body.
+const MIN_CONTRAST = 3;
+const DARK_INK = '#1f2937';
+const LIGHT_INK = '#f9fafb';
+
+/**
+ * A CSS colour's relative luminance (WCAG), or null when it is not a colour.
+ * @param {any} value @returns {number | null}
+ */
+function luminance(value) {
+    const c = typeof value === 'string' ? parseColor(value) : null;
+    if (!c) return null;
+    const { r, g, b } = c.rgb();
+    const lin = (/** @type {number} */ v) => {
+        const u = v / 255;
+        return u <= 0.03928 ? u / 12.92 : ((u + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/** @param {number} a @param {number} b */
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 /**
  * The `overflow` of the typing edit on a sticker: in its `edits`, or on its `text` channel.

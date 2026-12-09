@@ -104,9 +104,11 @@ export function imageTiles(at, box) {
  *
  * Paint stack (bottom → top):
  *   background → guideRegions → guideRegionsChrome → marks → chrome →
- *   guideFront → guideFrontChrome → effects → effectsChrome
+ *   guideFront → guideFrontChrome → effects → effectsChrome → top → topChrome
  *
  * Guide rects sit behind marks unless `front`; other guide nodes go above.
+ * An `atop` mark (a port dot, a link's end handle) paints in `top`, above the
+ * effect overlays, so a hovered node's outline never covers it.
  * Under `clip`, marks, guides and effects are clipped; their `unclipped` nodes
  * go to the `…Chrome` layer beside them, painted without the clip.
  *
@@ -121,7 +123,9 @@ export function imageTiles(at, box) {
  *   guideFront: any[],
  *   guideFrontChrome: any[],
  *   effects: any[],
- *   effectsChrome: any[]
+ *   effectsChrome: any[],
+ *   top: any[],
+ *   topChrome: any[]
  * }}
  */
 export function partitionScene(children, opts = {}) {
@@ -144,6 +148,10 @@ export function partitionScene(children, opts = {}) {
     const chrome = [];
     /** @type {any[]} */
     const effectsChrome = [];
+    /** @type {any[]} */
+    const top = [];
+    /** @type {any[]} */
+    const topChrome = [];
 
     for (const n of children || []) {
         if (!n) continue;
@@ -163,9 +171,10 @@ export function partitionScene(children, opts = {}) {
             else (free ? guideFrontChrome : guideFront).push(n);
             continue;
         }
-        (clip && n.unclipped ? chrome : marks).push(n);
+        if (n.atop) (clip && n.unclipped ? topChrome : top).push(n);
+        else (clip && n.unclipped ? chrome : marks).push(n);
     }
-    return { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome };
+    return { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome, top, topChrome };
 }
 
 // What a node leaves unset is painted with its layer's default for its type,
@@ -210,6 +219,8 @@ const LAYER_TYPES = {
     background: { types: ['image', ...Object.keys(LAYER_PAINT.background)], name: 'the background (`background: true`)' },
     marks: { types: MARK_TYPES, name: 'the mark layer' },
     chrome: { types: MARK_TYPES, name: 'the mark layer' },
+    top: { types: MARK_TYPES, name: 'the mark layer' },
+    topChrome: { types: MARK_TYPES, name: 'the mark layer' },
     guideFront: { types: GUIDE_TYPES, name: 'a guide' },
     guideFrontChrome: { types: GUIDE_TYPES, name: 'a guide' },
     effects: { types: EFFECT_TYPES, name: 'the effect layer' },

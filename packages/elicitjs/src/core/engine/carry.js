@@ -3,12 +3,15 @@
 // nodes to where `build()` puts them, and the row in the hand is drawn at the
 // pointer.
 //
+// A route that changes form (a link whose side flips) morphs from the old one
+// (`morphNodes`); a route that only follows its node is drawn where it is.
+//
 // It runs after every feature is built and before anything reads the nodes, so
 // hit-testing, effects and both renderers see one geometry. The data is never
 // eased: a discrete column has no value between two slots, which is why this
 // client works in pixels on nodes and not on rows.
 
-import { easeNodes, geometryOf } from '../motion.js';
+import { easeNodes, geometryOf, morphNodes } from '../motion.js';
 import { placeShape } from '../../plot/shapes.js';
 import { barOfTrack } from '../../plot/trackGeometry.js';
 import { resolveChannels } from '../../edit/route.js';
@@ -200,6 +203,11 @@ export function createNodeMotion(chart, deps) {
                 fixed: (node) => node.index != null && !node.track && (node.index === inHand || node.index === active),
                 shift: by ? (node) => (node.index === /** @type {any} */ (carry).index ? by : null) : undefined,
                 redraw,
+            });
+            // Routes that change form ease into the new one; the one in the hand does not.
+            morphNodes(motion.morph(`routes:${feature.id}`), nodes, {
+                snap,
+                fixed: (index) => index === inHand || index === active,
             });
 
             for (const node of nodes) {

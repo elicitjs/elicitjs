@@ -14,6 +14,8 @@ export default function Layout({ children }) {
 
 <Lead>A **network** is two tables, nodes and the links between them, declared with `structure: "network"`. `node()` draws a labelled dot, and `link()` draws one connector per link row, with arrowheads when directed. `edit.network.connect`, `rewire` and `reverse` build the topology, and `create`, `move`, `editText` and `remove` work as on any other mark.</Lead>
 
+For flowcharts, data models and other diagrams to start from, see [Diagrams](/diagrams).
+
 <Section id="schema" title="Declaring the structure">
 
 `structure: "network"` gives the dataset a `nodes` table and a `links` table. The default, `"table"`, is a single table declared as a bare field map.

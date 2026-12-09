@@ -43,6 +43,8 @@ const chart = Elicit({
   marks: [
     link({
       curve: "orthogonal",
+      // A route that changes shape eases into the new one.
+      motion: true,
       inset: 4,
       stroke: "#50AEB7",
       strokeWidth: 2,

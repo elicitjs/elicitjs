@@ -8,7 +8,7 @@ import rows from './_examples/rows.example.txt';
 import grid from './_examples/grid.example.txt';
 import pack from './_examples/pack.example.txt';
 import packBoxes from './_examples/pack-boxes.example.txt';
-import dataModel from './_examples/data-model.example.txt';
+import dataModel from '../../../diagrams/_examples/data-model.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -142,7 +142,7 @@ Each field has ports on its left and right sides, so a relationship leaves a fie
   tall
   try={(
     <>
-      <b>Drag</b> a table by its name: its fields come with it.
+      <b>Drag</b> a table by its name: its fields come with it. <b>Drag</b> from a field&rsquo;s port to another field to relate them.
     </>
   )}
 />

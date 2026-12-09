@@ -50,11 +50,11 @@ Each end of a link is in one of four states, the first that applies:
   </table>
 </div>
 
-The side that **faces** the other node depends on the space between the two boxes. Apart on x only, it is the left or right side; apart on y only, the top or bottom. Apart on both, the side follows the axis most of the chart's links run along, so a left-to-right flow uses left and right sides and a top-down tree uses top and bottom. An end changes side only where one box stops overlapping the other on an axis. Ports use the same rule: an end takes the facing port, else the facing port on the other axis.
+The side that **faces** the other node depends on the space between the two boxes. Apart on x only, it is the left or right side; apart on y only, the top or bottom. Apart on both, the side follows the axis the other links at its two nodes run along, so a left-to-right flow uses left and right sides and a top-down tree uses top and bottom. Only those links count, so moving one node never turns the ends of a link between two others. An end changes side only where one box stops overlapping the other on an axis. Ports use the same rule: an end takes the facing port, else the facing port on the other axis.
 
 To place a side end, the link starts on that side of the node's box and moves inward until it touches the outline. `top` on a triangle is its apex.
 
-`gap` is the space kept between links, in px (default `10`). Ends on the same side of a node, at its middle or at its port, spread `gap` px apart. They are ordered by where each link's other end lies, so links don't cross by the node, and they pack closer when the side is too short. `gap: 0` puts them on one point.
+`gap` is the space kept between links, in px (default `10`). Ends on the same side of a node, at its middle or at its port, spread `gap` px apart. They are ordered by where each link heads, so links don't cross by the node: toward the other end, or for a curve, toward its bend. They pack closer when the side is too short. `gap: 0` puts them on one point.
 
 `sourceOffset` and `targetOffset` place an end along its side, as a fraction of the side from its middle, from `-0.5` to `0.5` (the corners). Positive runs clockwise: right along the top, down the right, left along the bottom, up the left. An end placed past the outline's reach on that side stops at its edge. An end with an offset keeps it and is left out of the spread. On a sliding end, the offset moves it along the side it slid to.
 
@@ -87,13 +87,15 @@ An `"orthogonal"` connector leaves each end square to its side, runs a short stu
 - Ends further apart join with a Z, its middle leg halfway between the two nodes.
 - A node in the way sends the link round it. The leg that passes it keeps a stub&rsquo;s length off, so where it crosses another link&rsquo;s stub it misses that link&rsquo;s marker.
 
-A route depends only on its two ends and the nodes near it. Moving a node redraws only the links it was in the way of, and a link changes shape only where an end changes side or a node starts or stops blocking it. Two nodes with the same centre have no side facing each other, and draw no link between them.
+A route depends only on its two ends and the nodes near it. Moving a node redraws only the links it was in the way of, and a link changes shape only where an end changes side or a node starts or stops blocking it. Two nodes with the same centre have no side facing each other, so no link is drawn between them, and a warning says so.
+
+With `motion: true` on the link, a link that changes shape eases into the new one in about 140 ms, its markers and label carried with it. The node in your hand and the end you drag follow the pointer at once; only the change of shape eases.
 
 `gap` (default `10`) is also the space between parallel links. Legs of different links on one line spread `gap` px apart, in the order that lets them part without crossing. Where two links must cross, they cross away from the nodes.
 
 Where two boxes overlap on one axis and a link must leave both by sides on that axis, as ports on the left and right of field rows in stacked tables do, both ends take the same side, the one where the boxes&rsquo; edges are closer. The link loops round beside them instead of crossing between them.
 
-In a chart that draws [containers](/marks/hierarchy/containers), a link crosses the walls of the containers that hold its two ends and leaves them by the shortest way. Every other container is a node in its way, and so is every row inside a container the link enters. See [A data model](/marks/hierarchy/arrange#lists).
+In a chart that draws [containers](/marks/hierarchy/containers), a link crosses the walls of the containers that hold its two ends and leaves them by the shortest way. Every other container is a node in its way, and so is every row inside a container the link enters. See [A data model](/diagrams#data-model).
 
 `cornerRadius` rounds the turns (default `8`; `0` is square).
 
@@ -105,7 +107,7 @@ In a chart that draws [containers](/marks/hierarchy/containers), a link crosses 
     <>
       <b>Drag</b> <i>Legal review</i> out of the way and the long connector takes the
       direct route. <b>Drag</b> <i>Score</i> sideways and its connector from{" "}
-      <i>Collect</i> goes from straight to a Z. <b>Drag</b> <i>Ship</i> in a circle
+      <i>Collect</i> eases from straight to a Z. <b>Drag</b> <i>Ship</i> in a circle
       round <i>Publish</i> and watch each end move to the side that faces the other note.
     </>
   )}

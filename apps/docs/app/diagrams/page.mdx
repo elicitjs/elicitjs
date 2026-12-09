@@ -1,0 +1,141 @@
+import { DocShell } from '../../components/DocShell';
+import { Section } from '../../components/Section';
+import { Example } from '../../components/Example';
+import { Lead } from '../../components/Lead';
+
+import flowchart from './_examples/flowchart.example.txt';
+import dataModel from './_examples/data-model.example.txt';
+import architecture from './_examples/architecture.example.txt';
+import nodeEditor from './_examples/node-editor.example.txt';
+import statechart from './_examples/statechart.example.txt';
+import swimlanes from './_examples/swimlanes.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Diagrams
+
+<Lead>Six diagrams to start from. Each is a [network](/structure): a nodes table and a links table, plus a nesting table where boxes hold other boxes. Every gesture writes those rows, so `getData()` returns the diagram as data. Copy one, then change its rows, colours and edits.</Lead>
+
+All six share one look: 1.5 px strokes, one accent colour, and dark text on light boxes in both themes. Node positions are columns you seed, so each diagram opens as drawn and keeps what a person moves. To place nodes by their links instead, see [Network layouts](/marks/network/layouts).
+
+<Section id="flowchart" title="A flowchart">
+
+A flowchart is one `steps` table drawn by three marks, each with `where` on the `kind` column. A `sticker` draws the start and end, and another draws each step, which grows to fit its text. A `composite` draws each decision: a diamond `shape` with its question in a `text` part. Links meet the diamond&rsquo;s points, since a link ends on the outline its node draws.
+
+The `flows` table has `fromSide` and `toSide` columns, named on the link&rsquo;s `sourceSide` and `targetSide` channels, so a decision&rsquo;s _no_ leaves by its right point. `curve: "orthogonal"` routes each link at right angles round the steps in its way. Every node mark has `ports` with `edit.network.connect`, and the link has `edit.network.rewire`, so a person can draw and move links. See [Ports and routing](/marks/network/ports).
+
+<Example
+  code={flowchart}
+  title="A flowchart"
+  blurb="Three marks over one steps table, picked by kind. Links route at right angles, and a decision's branches leave by the sides its row names."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a step. <b>Drag</b> from a port to link two steps, or a link&rsquo;s end to another step. <b>Double-click</b> a step or a label to type. <b>Click</b> the board to add a step; <b>Alt-click</b> one to remove it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="data-model" title="A data model">
+
+Each table is a container row, and each field is a row nested in it. `layout.column({ stretch: true })` stacks the fields at the width of their table, and `layout.network.layered` places the tables by the links between their fields. Each end&rsquo;s crow&rsquo;s foot comes from a column. [Lists inside nodes](/marks/hierarchy/arrange#lists) builds it step by step.
+
+Each field has ports on its left and right with `edit.network.connect`, so a relationship starts at a field. Its `defaults` give a new link a crow&rsquo;s foot at each end.
+
+<Example
+  code={dataModel}
+  title="A data model"
+  blurb="Fields nested in tables, stacked by layout.column({ stretch: true }). A relationship joins two fields, with a crow's foot at each end."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a table by its name: its fields come with it. <b>Drag</b> from a field&rsquo;s port to another field to relate them. <b>Double-click</b> a field&rsquo;s name to rename it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="architecture" title="An architecture diagram">
+
+Services sit in groups. `layout.hierarchy.contain({ where, fit: true })` sizes each group to its services, and `layout.column({ stretch: true })` stacks them at one width. `constraints.contain` lets only a group hold others. `edit.hierarchy.nest` on a service moves it into the group you drop it in.
+
+A link joins two services or two groups: here the clients call the backend as a whole. Each link&rsquo;s label is its protocol. The `link` mark comes last in `marks`, so it paints over the groups.
+
+<Example
+  code={architecture}
+  title="An architecture diagram"
+  blurb="Services nested in groups. Each group fits its services, and links join services or whole groups."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a group by its title: its services come with it. <b>Drag</b> a service into another group. <b>Drag</b> from a port to link two services. <b>Double-click</b> a label to type.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="node-editor" title="A node editor">
+
+Each node lists its inputs, outputs and settings as rows nested in it, and a wire joins an output row to an input row. The `wires` table is directed, and `ports: { value: { out: ["right"] } }` on an output and `{ in: ["left"] }` on an input make each wire run from an output to an input. A setting row draws its value in a field you type in.
+
+`constraints.unique({ table: "wires", field: "target" })` lets an input take one wire. `edit.network.rewire({ channels: ["target"] })` unplugs a wire at its input only, so a drag from an output always starts a new wire.
+
+<Example
+  code={nodeEditor}
+  title="A node editor"
+  blurb="Inputs, outputs and settings are rows in each node. A wire joins an output to an input, and an input takes one wire."
+  tall
+  try={(
+    <>
+      <b>Drag</b> from an output&rsquo;s socket to an input. <b>Drag</b> a wire&rsquo;s input end away to unplug it. <b>Double-click</b> a setting&rsquo;s value to type. <b>Drag</b> a node by its title.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="statechart" title="A statechart">
+
+States nest in a composite state, drawn as a container. A transition&rsquo;s `event` column is its label. A link from the container, `stop`, leaves every state inside it.
+
+The links table has `selfLoops: true`, so a state may lead back to itself. `curve: "bezier"` with `dock: "side"` keeps the two transitions between a pair apart. A loop&rsquo;s `fromSide` and `toSide` pin it below its state, clear of the container&rsquo;s title.
+
+<Example
+  code={statechart}
+  title="A statechart"
+  blurb="States nested in a composite state. Transitions are curved links labelled with their event, and seek is a self-loop."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a state into or out of the container. <b>Drag</b> from a port to add a transition. <b>Double-click</b> an event to rename it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="swimlanes" title="Swimlanes">
+
+Each lane is a container row, and each step nests in the lane of the team that does it. `constraints.contain({ parent: lane, child: step })` lets only a lane hold a step. The dataset&rsquo;s `lock` keeps the lanes and their headers in place, and `layout.dodge` moves a step off any step it lands on.
+
+A link crosses only the walls of the containers that hold its two ends, so a flow joins two steps in neighbouring lanes. Order the lanes by who hands work to whom.
+
+<Example
+  code={swimlanes}
+  title="Swimlanes"
+  blurb="Steps nested in locked lanes. Drag a step into another lane to hand it to that team."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a step into another lane. <b>Drag</b> from a port to link two steps. <b>Double-click</b> a step to type.
+    </>
+  )}
+/>
+
+</Section>

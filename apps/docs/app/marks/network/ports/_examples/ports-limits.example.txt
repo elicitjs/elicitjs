@@ -45,6 +45,7 @@ const chart = Elicit({
   ],
   marks: [
     link({
+      motion: true,
       curve: "orthogonal",
       stroke: "#6F8294",
       strokeWidth: 1.5,

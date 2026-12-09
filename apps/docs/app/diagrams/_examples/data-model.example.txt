@@ -102,11 +102,22 @@ const chart = Elicit({
       channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "name" } },
     }),
     // A field row: a key badge, its name and its type. Links meet it on its
-    // left or right side, which is its table's wall.
+    // left or right side, which is its table's wall. Drag from a side to
+    // another field to add a relationship.
     composite({
       id: "field",
       where: field,
-      channels: { x: { field: "x" }, y: { field: "y" }, ports: { value: ["left", "right"] } },
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        ports: {
+          value: ["left", "right"],
+          edit: edit.network.connect({
+            table: "links",
+            defaults: { label: "", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+          }),
+        },
+      },
       parts: [
         rect({
           fill: "#F7F9FB",
@@ -121,6 +132,7 @@ const chart = Elicit({
         text({
           fontSize: 11, fill: "#1E293B", textAnchor: "start",
           dx: (d) => -d.w / 2 + 30,
+          edits: [editText()],
           channels: { text: { field: "name" } },
         }),
         text({
@@ -148,6 +160,7 @@ const chart = Elicit({
         sourceArrow: { field: "sourceEnd" },
         targetArrow: { field: "targetEnd" },
       },
+      edits: [edit.network.rewire(), editText()],
     }),
   ],
 });

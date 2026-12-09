@@ -37,7 +37,8 @@ const glyphKey = (node) => [
 /**
  * Paint order for one chart's built features. Array order is z-order. A glyph's
  * features (`Mark.glyph`) are grouped and ordered by row, then part, so each glyph
- * paints whole. Hierarchy nodes order row by row in tree order; a `raise`d node goes last.
+ * paints whole. Hierarchy nodes order row by row in tree order; a `raise`d node goes
+ * after the rest, an `atop` one last.
  *
  * @param {{ glyph?: string, nodes: any[] }[]} built features in scene order,
  *   each with the nodes its `build()` returned
@@ -80,10 +81,14 @@ export function paintOrder(built) {
         const byRow = slots.map((i) => out[i]).sort((a, b) => a.stack - b.stack);
         slots.forEach((slot, k) => { out[slot] = byRow[k]; });
     }
-    // A raised node (a link's end handle) paints above every mark. It is a visible
-    // handle, not a hit overlay.
-    if (!out.some((n) => n && n.raise)) return out;
-    return [...out.filter((n) => !(n && n.raise)), ...out.filter((n) => n && n.raise)];
+    // A raised node (a row being carried, a fold button) paints above every mark.
+    // An `atop` node (a port dot, a link's end handle) sits on another node's
+    // outline: it goes last, and the renderers paint it above the effect layer too,
+    // so neither a raised node nor an outline covers it. Among those, a raised one
+    // (a link's handle or marker at a port) goes above a port's dot.
+    if (!out.some((n) => n && (n.raise || n.atop))) return out;
+    const level = (/** @type {any} */ n) => (!n ? 0 : (n.atop ? 2 : 0) + (n.raise ? 1 : 0));
+    return [0, 1, 2, 3].flatMap((k) => out.filter((n) => level(n) === k));
 }
 
 const CLIP_SIDES = ['top', 'right', 'bottom', 'left'];

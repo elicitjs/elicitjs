@@ -468,3 +468,32 @@ describe('JSON', () => {
         expect(spec.layout[0]).toMatchObject({ type: 'network.layered', structure: 'network' });
     });
 });
+
+describe('a network layout and the inline editor', () => {
+    it('waits for the commit: typing a label moves no other node', async () => {
+        const schema = { ...networkSchema, tables: { ...networkSchema.tables, nodes: { ...networkSchema.tables.nodes, label: { type: 'categorical', open: true } } } };
+        const nodes = [{ id: 'a', label: 'a', x: 60, y: 150 }, { id: 'b', label: 'b', x: 200, y: 150 }, { id: 'c', label: 'c', x: 340, y: 150 }];
+        const links = [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }];
+        const el = mount(networkSpec(nodes, links, [layout.network.layered({ place: 'all', direction: 'right' })], {
+            schema,
+            marks: [plot.link({ id: 'links' }), plot.sticker({
+                id: 'nodes', maxWidth: 400,
+                channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, text: { field: 'label', edit: edit.editText() } },
+            })],
+        }));
+        await new Promise((r) => setTimeout(r, 0));
+        const centre = (i) => {
+            const v = el.scene({ mark: 'nodes', index: i }).find((s) => s.box);
+            return v.box.x + v.box.width / 2;
+        };
+        const before = [0, 1, 2].map(centre);
+        const node = [...el.dom().querySelectorAll('.mark')].map((n) => n.__data__).find((d) => d && d.editText && d.index === 0);
+        const long = 'a label much wider than the gap to the next rank';
+        el.emit({ type: 'draft', node, value: long });
+        await new Promise((r) => setTimeout(r, 0));
+        // The edited row grows in place; the layout keeps the others where they were.
+        expect(centre(1)).toBeCloseTo(before[1], 6);
+        expect(centre(2)).toBeCloseTo(before[2], 6);
+        expect(el.getData().nodes[0].label).toBe('a');
+    });
+});

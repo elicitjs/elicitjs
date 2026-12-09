@@ -485,7 +485,7 @@ export function paintScene(ctx, children, io) {
     activeImages = io && io.images ? { cache: io.images, requestRepaint: io.requestRepaint } : null;
     const parts = partitionScene(children, { clip: !!(io && io.clip) });
     warnUndrawn(parts);
-    const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome } = parts;
+    const { background, guideRegions, guideRegionsChrome, marks, chrome, guideFront, guideFrontChrome, effects, effectsChrome, top, topChrome } = parts;
     // The clip rect confines marks, guides and effects; `unclipped` nodes paint after, free of it.
     const clip = io && io.clip;
     const clipped = (/** @type {() => void} */ paint) => {
@@ -527,5 +527,9 @@ export function paintScene(ctx, children, io) {
         // Interaction overlays on top, clipped with their marks.
         clipped(() => effects.forEach((n) => drawNode(ctx, n, LAYER_PAINT.effect)));
         effectsChrome.forEach((n) => drawNode(ctx, n, LAYER_PAINT.effect));
+
+        // What sits on a node's outline (ports, a link's end handles), above the overlays.
+        clipped(() => paintMarks(ctx, top));
+        paintMarks(ctx, topChrome);
     }
 }

@@ -299,8 +299,12 @@ export function warnCreateOnNonMark(feature, edits, scales) {
             continue;
         }
         const names = e.channels && e.channels.length ? e.channels : ['x', 'y'];
+        // A port feature is placed by its host: read the host's channels. A field
+        // drawn with `scale: null` has its own identity scale (core/resolve.js).
+        const channels = ((feature.portHost || feature).channels) || {};
         const anyInvertible = names.some((n) => {
-            const s = /** @type {any} */ (scales)[n];
+            const spec = channels[n];
+            const s = /** @type {any} */ (spec && spec.field != null ? scaleFor(scales, n, spec.field) || scales[n] : scales[n]);
             return s && s.invertible;
         });
         if (!anyInvertible) {

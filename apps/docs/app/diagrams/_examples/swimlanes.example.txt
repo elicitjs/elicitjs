@@ -1,0 +1,133 @@
+const lane = (d) => d.kind === "lane";
+const header = (d) => d.kind === "header";
+const step = (d) => d.kind === "step";
+
+const chart = Elicit({
+  width: 600, height: 300,
+  margins: { top: 12, right: 12, bottom: 12, left: 12 },
+  axes: false,
+  // Dark text in every box: the boxes are light on a light or a dark page.
+  theme: { marks: { text: { fill: "#1E293B" } } },
+  // The lanes and their headers are the frame: only the steps move.
+  lock: (d, i, table) => table === "nodes" && d.kind !== "step",
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        kind: { type: "categorical", domain: ["header", "lane", "step"] },
+        label: { type: "categorical", open: true },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600] },
+        h: { type: "quantitative", domain: [0, 400] },
+      },
+      // Which lane each step is in: who does it.
+      nesting: {
+        nesting: true,
+        fields: { child: { type: "child" }, parent: { type: "parent" } },
+      },
+      flows: {
+        directed: true,
+        fields: { source: { type: "source" }, target: { type: "target" } },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "h1", kind: "header", label: "Customer", x: 8.33, y: 83.33, w: 96, h: 92 },
+      { id: "h2", kind: "header", label: "Support", x: 8.33, y: 50, w: 96, h: 92 },
+      { id: "h3", kind: "header", label: "Engineering", x: 8.33, y: 16.67, w: 96, h: 92 },
+      { id: "customer", kind: "lane", label: "", x: 58.33, y: 83.33, w: 480, h: 92 },
+      { id: "support", kind: "lane", label: "", x: 58.33, y: 50, w: 480, h: 92 },
+      { id: "eng", kind: "lane", label: "", x: 58.33, y: 16.67, w: 480, h: 92 },
+      { id: "report", kind: "step", label: "Report a bug", x: 25, y: 83.33 },
+      { id: "triage", kind: "step", label: "Triage", x: 41.67, y: 50 },
+      { id: "fix", kind: "step", label: "Fix and test", x: 58.33, y: 16.67 },
+      { id: "tell", kind: "step", label: "Tell the customer", x: 75, y: 50 },
+      { id: "confirm", kind: "step", label: "Confirm the fix", x: 91.67, y: 83.33 },
+    ],
+    nesting: [
+      { child: "report", parent: "customer" },
+      { child: "triage", parent: "support" },
+      { child: "fix", parent: "eng" },
+      { child: "tell", parent: "support" },
+      { child: "confirm", parent: "customer" },
+    ],
+    flows: [
+      { source: "report", target: "triage" },
+      { source: "triage", target: "fix" },
+      { source: "fix", target: "tell" },
+      { source: "tell", target: "confirm" },
+    ],
+  },
+  constraints: [
+    // A step goes in a lane.
+    constraints.contain({ parent: lane, child: step }),
+  ],
+  layout: [
+    // No `fit`: each lane keeps its size, and its steps stay inside it.
+    layout.hierarchy.contain({ padding: 8 }),
+    layout.dodge({ gap: 12 }),
+  ],
+  marks: [
+    rect({
+      where: lane,
+      fill: "#FFFFFF",
+      stroke: "#E2E8F0",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    // A lane's header: who does the steps in it.
+    rect({
+      where: header,
+      fill: "#F1F5F9",
+      stroke: "#E2E8F0",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    text({
+      where: header,
+      fontSize: 11,
+      fontWeight: 600,
+      fill: "#334155",
+      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "label" } },
+    }),
+    // A step: drag it to another lane to hand it to someone else.
+    sticker({
+      where: step,
+      fill: "#ECFDF5",
+      stroke: "#059669",
+      fontSize: 11,
+      padding: 8,
+      cornerRadius: 6,
+      minWidth: 84,
+      maxWidth: 84,
+      minHeight: 44,
+      edits: [move({ channels: ["x", "y"], mode: "relative" }), edit.hierarchy.nest(), editText({ multiline: true })],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: { value: true, edit: edit.network.connect({ table: "flows" }) },
+      },
+    }),
+    link({
+      table: "flows",
+      curve: "orthogonal",
+      cornerRadius: 6,
+      stroke: "#64748B",
+      strokeWidth: 1.5,
+      edits: [edit.network.rewire()],
+    }),
+  ],
+});
+mount(chart.dom());

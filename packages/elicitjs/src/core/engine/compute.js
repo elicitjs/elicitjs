@@ -403,7 +403,8 @@ export function createCompute(chart, deps) {
      * @param {number | null} index
      * @param {boolean} [live] drawn in place of the committed rows, not as a ghost:
      *   the inline editor's draft. A layout table's rows are settled as the commit
-     *   would settle them, so what surrounds the row follows too.
+     *   would settle them, so what surrounds the row follows too; a network layout
+     *   waits for the commit, so the nodes don't jump on every keystroke.
      * @returns {boolean}
      */
     const previewEdit = (feature, edit, event, index, live = false) => {
@@ -445,7 +446,7 @@ export function createCompute(chart, deps) {
                 table,
                 rows: settles
                     ? settledNodes({ ...chart.tables, [table]: newData }, before, heldStill(), {
-                        since: before, yields: index != null ? new Set([index]) : null,
+                        since: before, yields: index != null ? new Set([index]) : null, draft: true,
                     }, table)
                     : newData,
                 pointer,

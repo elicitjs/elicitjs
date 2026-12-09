@@ -468,6 +468,8 @@ function orthogonalShape(_seg, _bow, opts) {
     return {
         points,
         curve: 'linear',
+        // Labels read the square route, so a run reaches into its rounded corners.
+        labelPath: route,
         start: { x: first[0], y: first[1] },
         end: { x: last[0], y: last[1] },
         mid: polylineMid(points),

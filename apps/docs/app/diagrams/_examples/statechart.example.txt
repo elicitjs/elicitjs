@@ -1,0 +1,161 @@
+const group = (d) => d.kind === "group";
+const state = (d) => d.kind === "state";
+const initial = (d) => d.kind === "initial";
+const final = (d) => d.kind === "final";
+const move2d = move({ channels: ["x", "y"], mode: "relative" });
+
+const chart = Elicit({
+  width: 600, height: 260,
+  margins: { top: 12, right: 12, bottom: 12, left: 12 },
+  axes: false,
+  // Dark text in every box: the boxes are light on a light or a dark page.
+  theme: { marks: { text: { fill: "#1E293B" } } },
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        kind: { type: "categorical", domain: ["initial", "state", "group", "final"] },
+        label: { type: "categorical", open: true },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600], default: 120 },
+        h: { type: "quantitative", domain: [0, 600], default: 80 },
+      },
+      // A state inside a state.
+      nesting: {
+        nesting: true,
+        fields: { child: { type: "child" }, parent: { type: "parent" } },
+      },
+      // An event moves the machine from one state to another, or back to itself.
+      transitions: {
+        directed: true,
+        selfLoops: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+          event: { type: "categorical", open: true },
+          // The side an end leaves or meets, or null to face the other state.
+          fromSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+          toSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "init", kind: "initial", label: "", x: 4.2, y: 48.7 },
+      { id: "idle", kind: "state", label: "Idle", x: 26, y: 48.7 },
+      { id: "off", kind: "final", label: "", x: 26, y: 9 },
+      { id: "active", kind: "group", label: "Active", x: 70, y: 52, w: 120, h: 80 },
+      { id: "playing", kind: "state", label: "Playing", x: 57.3, y: 33 },
+      { id: "paused", kind: "state", label: "Paused", x: 57.3, y: 75.4 },
+      { id: "buffering", kind: "state", label: "Buffering", x: 85.1, y: 33 },
+    ],
+    nesting: [
+      { child: "playing", parent: "active" },
+      { child: "paused", parent: "active" },
+      { child: "buffering", parent: "active" },
+    ],
+    transitions: [
+      { source: "init", target: "idle", event: "" },
+      { source: "idle", target: "playing", event: "play" },
+      { source: "playing", target: "paused", event: "pause" },
+      { source: "paused", target: "playing", event: "resume" },
+      { source: "playing", target: "buffering", event: "stall" },
+      { source: "buffering", target: "playing", event: "ready" },
+      { source: "playing", target: "playing", event: "seek", fromSide: "bottom", toSide: "bottom" },
+      // From the group's edge: stop leaves whichever state inside is current.
+      { source: "active", target: "idle", event: "stop" },
+      { source: "idle", target: "off", event: "quit" },
+    ],
+  },
+  constraints: [
+    constraints.contain({ parent: group }),
+  ],
+  layout: [
+    // The group fits its states, with room at the top for its name.
+    layout.hierarchy.contain({ where: group, padding: { top: 30, right: 20, bottom: 56, left: 20 }, fit: true }),
+  ],
+  marks: [
+    rect({
+      where: group,
+      cornerRadius: 16,
+      fill: "#FFF1F2",
+      stroke: "#FDA4AF",
+      edits: [move2d],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    text({
+      where: group,
+      fontSize: 11,
+      fontWeight: 600,
+      fill: "#9F1239",
+      textAnchor: "start",
+      dx: (d) => -d.w / 2 + 16,
+      dy: (d) => -d.h / 2 + 17,
+      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "label" } },
+    }),
+    // A state: a rounded box you type in. Drag it into or out of Active.
+    sticker({
+      where: state,
+      fill: "#FFFFFF",
+      stroke: "#E11D48",
+      strokeWidth: 1.5,
+      fontSize: 12,
+      padding: 9,
+      cornerRadius: 14,
+      minWidth: 84,
+      edits: [move2d, edit.hierarchy.nest(), editText()],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        ports: { value: true, edit: edit.network.connect({ table: "transitions", defaults: { event: "event" } }) },
+      },
+    }),
+    // Where the machine starts: a dot.
+    point({
+      where: initial,
+      size: 7,
+      fill: "#9F1239",
+      channels: { x: { field: "x", edit: move2d }, y: { field: "y" } },
+    }),
+    // Where it ends: a dot in a ring.
+    composite({
+      where: final,
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        point({ size: 10, fill: "#FFFFFF", stroke: "#9F1239", strokeWidth: 1.5, channels: { x: { field: "x", edit: move2d } } }),
+        point({ size: 5.5, fill: "#9F1239" }),
+      ],
+    }),
+    // A transition: a straight or bowed line, its event on it.
+    link({
+      table: "transitions",
+      curve: "bezier",
+      dock: "side",
+      gap: 26,
+      stroke: "#64748B",
+      strokeWidth: 1.5,
+      fill: "#334155",
+      fontSize: 11,
+      labelBackground: "#FFFFFF",
+      labelRadius: 6,
+      labelPadding: 3,
+      labelOpacity: 1,
+      channels: {
+        text: { field: "event" },
+        sourceSide: { field: "fromSide" },
+        targetSide: { field: "toSide" },
+      },
+      edits: [edit.network.rewire(), editText()],
+    }),
+  ],
+});
+mount(chart.dom());

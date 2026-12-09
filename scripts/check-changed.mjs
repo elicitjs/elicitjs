@@ -101,7 +101,7 @@ const AREAS = [
     [/^src\/widgets\//, ['widgets', 'edits']],
     [/^src\/ui\//, ['ui', 'hierarchy', 'edits']],
     [/^src\/looks\//, ['renderers']],
-    [/^src\/layout\//, ['hierarchy', 'marks']],
+    [/^src\/layout\//, ['hierarchy', 'marks', 'diagrams']],
     [/^src\/guides\//, ['guides', 'marks', 'glyphs']],
     [/^src\/elements\//, ['legends', 'marks', 'renderers', 'edits'], ['/marks/axis-radial', '/editing/legend']],
     // compile() runs only where a chart is built from JSON: the playground, and

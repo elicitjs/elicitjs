@@ -1,0 +1,178 @@
+const box = (d) => d.kind === "node";
+const input = (d) => d.kind === "in";
+const output = (d) => d.kind === "out";
+const param = (d) => d.kind === "param";
+
+// A socket: a dot on the row's edge, where its wires meet it.
+const socket = (dx) => text({ text: "●", fontSize: 11, fill: "#F59E0B", dx });
+
+const chart = Elicit({
+  width: 600, height: 290,
+  margins: { top: 12, right: 12, bottom: 12, left: 12 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        kind: { type: "categorical", domain: ["node", "in", "out", "param"] },
+        name: { type: "categorical", open: true },
+        value: { type: "categorical", open: true },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600], default: 150 },
+        h: { type: "quantitative", domain: [0, 600], default: 60 },
+      },
+      // Each input, output and setting is a row inside its node.
+      nesting: {
+        nesting: true,
+        fields: { child: { type: "child" }, parent: { type: "parent" } },
+      },
+      // A wire runs from an output row to an input row.
+      wires: {
+        directed: true,
+        fields: { source: { type: "source" }, target: { type: "target" } },
+      },
+    },
+  },
+  // Each node is placed by its top-left corner; it grows down to fit its rows.
+  data: {
+    nodes: [
+      { id: "csv", kind: "node", name: "Read CSV", x: 13, y: 62.4, w: 150, h: 60 },
+      { id: "csv.file", kind: "param", name: "file", value: "sales.csv", w: 150, h: 26 },
+      { id: "csv.table", kind: "out", name: "table", w: 150, h: 26 },
+      { id: "filter", kind: "node", name: "Filter", x: 50, y: 85, w: 150, h: 60 },
+      { id: "filter.in", kind: "in", name: "table", w: 150, h: 26 },
+      { id: "filter.where", kind: "param", name: "where", value: "region = EU", w: 150, h: 26 },
+      { id: "filter.out", kind: "out", name: "rows", w: 150, h: 26 },
+      { id: "mean", kind: "node", name: "Mean", x: 50, y: 28.6, w: 150, h: 60 },
+      { id: "mean.in", kind: "in", name: "values", w: 150, h: 26 },
+      { id: "mean.out", kind: "out", name: "mean", w: 150, h: 26 },
+      { id: "plot", kind: "node", name: "Plot", x: 87, y: 54.9, w: 150, h: 60 },
+      { id: "plot.data", kind: "in", name: "data", w: 150, h: 26 },
+      { id: "plot.rule", kind: "in", name: "rule at", w: 150, h: 26 },
+      { id: "plot.mark", kind: "param", name: "mark", value: "bar", w: 150, h: 26 },
+    ],
+    nesting: [
+      "csv.file", "csv.table",
+      "filter.in", "filter.where", "filter.out",
+      "mean.in", "mean.out",
+      "plot.data", "plot.rule", "plot.mark",
+    ].map((child) => ({ child, parent: child.split(".")[0] })),
+    wires: [
+      { source: "csv.table", target: "filter.in" },
+      { source: "csv.table", target: "mean.in" },
+      { source: "filter.out", target: "plot.data" },
+      { source: "mean.out", target: "plot.rule" },
+    ],
+  },
+  constraints: [
+    // An input takes one wire.
+    constraints.unique({ table: "wires", field: "target" }),
+  ],
+  layout: [
+    // A node fits its rows, with room at the top for its name.
+    layout.hierarchy.contain({ where: box, padding: { top: 32, right: 0, bottom: 6, left: 0 }, fit: true }),
+    layout.column({ gap: 0, stretch: true }),
+  ],
+  marks: [
+    // A node: a dark card you drag by its name. Its rows come with it.
+    rect({
+      where: box,
+      cornerRadius: 8,
+      fill: "#1E293B",
+      stroke: "#334155",
+      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    text({
+      where: box,
+      fontSize: 12,
+      fontWeight: 600,
+      fill: "#F8FAFC",
+      textAnchor: "start",
+      dx: (d) => -d.w / 2 + 12,
+      dy: (d) => -d.h / 2 + 17,
+      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "name" } },
+    }),
+    // A wire leaves an output's right side and meets an input's left side.
+    // gap: 0 keeps every wire of a socket on its dot.
+    link({
+      table: "wires",
+      curve: "bezier",
+      arrow: "none",
+      gap: 0,
+      stroke: "#F59E0B",
+      strokeWidth: 1.5,
+      // Unplug a wire at its input. An output keeps its socket free, so you can
+      // drag another wire out of it.
+      edits: [edit.network.rewire({ channels: ["target"] })],
+    }),
+    // An input: a socket on its left edge. Drop a wire on it.
+    composite({
+      where: input,
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        rect({
+          fill: "transparent",
+          channels: {
+            width: { field: "w", scale: null },
+            height: { field: "h", scale: null },
+            ports: { value: { in: ["left"] }, edit: edit.network.connect({ table: "wires" }) },
+          },
+        }),
+        socket((d) => -d.w / 2),
+        text({ fontSize: 11, fill: "#CBD5E1", textAnchor: "start", dx: (d) => -d.w / 2 + 14, channels: { text: { field: "name" } } }),
+      ],
+    }),
+    // An output: a socket on its right edge. Drag from it to an input.
+    composite({
+      where: output,
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        rect({
+          fill: "transparent",
+          channels: {
+            width: { field: "w", scale: null },
+            height: { field: "h", scale: null },
+            ports: { value: { out: ["right"] }, edit: edit.network.connect({ table: "wires" }) },
+          },
+        }),
+        socket((d) => d.w / 2),
+        text({ fontSize: 11, fill: "#CBD5E1", textAnchor: "end", dx: (d) => d.w / 2 - 14, channels: { text: { field: "name" } } }),
+      ],
+    }),
+    // A setting: a field with its name, and a value you double-click to type.
+    composite({
+      where: param,
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        rect({
+          fill: "transparent",
+          channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
+        }),
+        rect({
+          fill: "#0F172A",
+          stroke: "#334155",
+          cornerRadius: 4,
+          channels: { width: { value: 130 }, height: { value: 20 } },
+        }),
+        text({ fontSize: 11, fill: "#94A3B8", textAnchor: "start", dx: -57, channels: { text: { field: "name" } } }),
+        text({
+          fontSize: 11,
+          fill: "#F8FAFC",
+          textAnchor: "end",
+          dx: 57,
+          edits: [editText()],
+          channels: { text: { field: "value" } },
+        }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

@@ -88,6 +88,30 @@ describe('routed links move without jumping', () => {
         }
     });
 
+    it('dragging one node never changes the sides of a link between two other nodes', async () => {
+        // a -> b is diagonal, with nothing else at a or b. Far away, e and f
+        // join d side by side, then one above the other: the chart's links run
+        // the other way, and a -> b keeps its sides.
+        const s = spec();
+        s.data.nodes = [
+            { id: 'a', x: 200, y: 300 }, { id: 'b', x: 420, y: 160 },
+            { id: 'd', x: 700, y: 900 }, { id: 'e', x: 900, y: 900 }, { id: 'f', x: 1100, y: 900 },
+        ];
+        s.data.links = [{ source: 'a', target: 'b' }, { source: 'd', target: 'e' }, { source: 'd', target: 'f' }];
+        const chart = mount(s);
+        await tick();
+        const first = routeOf(chart, 0);
+        for (let k = 1; k <= 40; k++) {
+            // e and f swing from beside d to below it.
+            const t = (k / 40) * (Math.PI / 2);
+            chart.set('x', 700 + Math.cos(t) * 200, { index: 3, table: 'nodes' });
+            chart.set('y', 900 - Math.sin(t) * 200, { index: 3, table: 'nodes' });
+            chart.set('x', 700 + Math.cos(t) * 400, { index: 4, table: 'nodes' });
+            chart.set('y', 900 - Math.sin(t) * 400, { index: 4, table: 'nodes' });
+            expect(routeOf(chart, 0)).toEqual(first);
+        }
+    });
+
     it('reports a link\'s route from end to end and its label on it', async () => {
         const s = spec();
         s.schema.tables.links.fields.note = { type: 'categorical', open: true };

@@ -45,6 +45,7 @@ const chart = Elicit({
   },
   marks: [
     link({
+      motion: true,
       stroke: "#7A8B99",
       strokeWidth: 1.5,
       // Ends sharing a side sit 8px apart.

@@ -214,6 +214,8 @@ export function portFeature(host, spec) {
                         // The node's turn, so a reader knows which way the port faces.
                         ...(box.angle ? { angle: box.angle } : {}),
                         onHover: true,
+                        // On the host's outline: above the host and its hover outline.
+                        atop: true,
                         data: d,
                         index,
                     });

@@ -157,6 +157,7 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 | `edits` | gestures, locks, keyboard, undo, external controls, probe, selection, shared datasets |
 | `guides`, `legends` | guides, constraints and effects; legends |
 | `network`, `hierarchy` | networks; hierarchies and layouts |
+| `diagrams` | the Diagrams page: link ends, crossings and labels, and one gesture on each diagram |
 | `widgets`, `ui`, `renderers` | widgets; the UI layer; canvas, looks and themes |
 
 - A test opens its own route on its own page, so the tests run side by side, in any

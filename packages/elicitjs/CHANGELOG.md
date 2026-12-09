@@ -102,8 +102,19 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - Enter or Space on a focused mark is a click on it (SVG renderer), so the keyboard runs click edits such as `select()` and `cycle()`. Only the arrow keys did anything before.
 - `layout.network.force` keeps a settled drawing exactly where it is, and `layout.dodge` packs any number of rows. Rows or nodes that cannot fit in the plot warn `degraded-drawing`.
 - A declared `projection` (a name or an options object) and a `geoBasemap`'s `geojson` are read once for each plot size and map window, not on every frame. Changing either object in place after the chart is made is no longer seen; a live d3 projection is still read every frame.
+- `link({ motion: true })` eases a change of route form, such as an end moving to another side or a route turning round a node, in about 140 ms, with its markers, end handles and label carried along. The node you drag and the end you drag follow the pointer at once. Off unless the link sets `motion`, as on every other mark.
+- Ports, a link's end handles and a marker at a port paint above the effects, so a hovered node's outline no longer covers them (both renderers).
+- Where two boxes are apart on both axes, an end's side follows the links at the link's own two nodes, not the majority of the chart's links. Dragging one node no longer turns the ends of a link between two others.
+- Ends sharing a side are ordered by where each link heads: a curve's bend, not only its other end. Parallel curves between two nodes take the slots they fan toward, so they no longer cross by the node.
+- A link label keeps 4 px more from a marker along its own line, and on an `orthogonal` link it may sit across a rounded corner's run.
+- `labelBackground: true` and a hollow marker (`circle`, the ring of `zeroOrOne` and `zeroOrMany`) on a theme with a transparent backdrop take the theme's `handleStroke` before white, so they match a dark page.
+- A sticker's label keeps the theme's text colour while it reads on the sticker's fill. Where it does not (contrast below 3:1, such as a dark theme's light text on a light sticker), it takes `#1f2937` on a light fill and `#f9fafb` on a dark one. Light themes are unchanged.
+- While you type a node's name, `layout.network.*` waits for the commit: the node grows in place and the others stay put. It used to re-lay the network on every keystroke.
 
 **Fixed**
+- `connect` on a network drawn in pixels (`scale: null` on x and y) warned that there was no invertible scale. It reads the node mark's channels now.
+- A link between two nodes with the same centre draws nothing and warns `degraded-drawing`. It used to draw nothing without a word.
+- A drop near a concave outline (a star's notch) lands on the nearest place an end can dock. It could land up to 2 px off.
 - A stage change in the middle of a plane gesture ends the gesture. An edit of the old stage (a sweep, for one) used to keep writing on the drags that followed `setStage`.
 - `brushRect` passes over a locked box, so a locked box drawn over a free one no longer hides the free one from the brush.
 - A `point`, `ellipse`, `shape` or `image` row with no x or y value has no box, as it has no drawing. Layouts, ports and links used to place it at the centre of the plot.

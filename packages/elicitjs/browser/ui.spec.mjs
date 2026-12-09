@@ -259,6 +259,26 @@ test('The UI layer: menu, icons, grips, a custom part', async ({ page }) => {
     await page.waitForSelector('#board .elicit-ui', { state: 'attached' });
     const flows = async () => (await data('board')).flows.map((f) => `${f.source}>${f.target}`);
 
+    // A hovered note's outline paints beneath its ports: each lit dot is the top element at its centre.
+    {
+        const body = await at('board', { mark: 'note/body', index: 1 });
+        await page.mouse.move(body.x - 30, body.y + 10);
+        await page.mouse.move(body.x, body.y + 8, { steps: 4 });
+        await settled();
+        await page.waitForTimeout(300);
+        const dots = await page.$$eval('#board .chart svg circle[data-channel="port"]', (cs) => cs
+            .filter((c) => +getComputedStyle(c).opacity > 0.5)
+            .map((c) => {
+                const r = c.getBoundingClientRect();
+                // The outline takes no pointer, so also ask that the dot comes after every overlay.
+                const overlays = [...c.ownerSVGElement.querySelectorAll('.effects-layer rect, .effects-layer path, .effects-layer circle')];
+                return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === c
+                    && overlays.length > 0
+                    && overlays.every((o) => o.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
+            }));
+        check('network ui: a hovered note paints beneath its own port dots', dots.length === 4 && dots.every(Boolean), JSON.stringify(dots));
+    }
+
     const labels = async () => (await buttons('board')).map((b) => b.label);
     const btn = async (label) => (await buttons('board')).find((b) => b.label === label);
     const ADD = 'Add a linked node', LINK = 'Link to a node';

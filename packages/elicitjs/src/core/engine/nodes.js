@@ -547,7 +547,8 @@ export function createNodes(chart, deps) {
      * The settled rows for one table (committed, or a proposal's overlay).
      * @param {Record<string, any[]>} from
      * @param {any[] | null} before @param {Set<number> | null} frozen
-     * @param {{ since?: any[] | null, anchors?: number[] | null, preview?: boolean, keepSize?: Set<number> | null, yields?: Set<number> | null } | null} [dodge]
+     * @param {{ since?: any[] | null, anchors?: number[] | null, preview?: boolean, draft?: boolean, keepSize?: Set<number> | null, yields?: Set<number> | null } | null} [dodge]
+     *   `draft`: the inline editor's draft. Spaced as a commit, but the graph layouts wait for the commit.
      * @param {string | null} [table]
      * @returns {any[]}
      */
@@ -604,7 +605,7 @@ export function createNodes(chart, deps) {
             passing: !!(dodge && dodge.preview),
             holds: cfg.isHierarchy ? containsRule : null,
             extents: cfg.extentRule,
-            graph: cfg.graph,
+            graph: dodge && dodge.draft ? null : cfg.graph,
             spaceBox: folds ? fold.spaceBox(ownBox, opened) : null,
         }));
     };

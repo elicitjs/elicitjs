@@ -7,9 +7,10 @@ import { describe, it, expect } from 'vitest';
 import { plot } from '../src/index.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { dock, dockSide, insideOutline, screenBox, undock } from '../src/plot/linkDock.js';
-import { resolveLinkEnds, chooseSide, sidesFacing, flowAxis } from '../src/plot/linkEnds.js';
+import { resolveLinkEnds, chooseSide, sidesFacing, flowAxes } from '../src/plot/linkEnds.js';
 import { LINK_SIDES, turn } from '../src/plot/linkRouter.js';
 import { boxAt } from '../src/plot/nodeBox.js';
+import { unitOutline, unitShape } from '../src/plot/shapes.js';
 
 const W = 400;
 const identity = {
@@ -236,9 +237,32 @@ describe('the side that faces the other node', () => {
         for (let r = 0; r < ranks.length - 1; r++) {
             for (const a of ranks[r]) for (const b of ranks[r + 1]) input.push({ source: end(a, ids.get(a)), target: end(b, ids.get(b)) });
         }
-        expect(flowAxis(input)).toBe('x');
         const ends = resolveLinkEnds(input);
         expect(ends.every((e) => e.a.side === 'right' && e.b.side === 'left')).toBe(true);
+    });
+
+    it('decides a diagonal by the links at its own two nodes, so a far node moving changes nothing', () => {
+        const end = (b, node) => ({ box: b, node, dock: 'side' });
+        // A top-down pair: A above B, and a diagonal A -> C wider than it is tall.
+        const A = box(0, 0), B = box(0, 120), C = box(260, 160);
+        // Far away, D and E: side by side, then one above the other.
+        const sides = (d, e) => {
+            const input = [
+                { source: end(A, 0), target: end(B, 1) },
+                { source: end(A, 0), target: end(C, 2) },
+                { source: end(D0, 3), target: end(d, 4) },
+                { source: end(D0, 3), target: end(e, 5) },
+            ];
+            const ends = resolveLinkEnds(input);
+            return [ends[1].a.side, ends[1].b.side];
+        };
+        const D0 = box(900, 900);
+        const across = sides(box(1100, 900), box(1300, 900));
+        const down = sides(box(900, 1100), box(900, 1300));
+        // A's other link runs down, so the diagonal leaves A's bottom, whatever D's links do.
+        expect(across).toEqual(['bottom', 'top']);
+        expect(down).toEqual(across);
+        expect(flowAxes([{ source: end(A, 0), target: end(B, 1) }, { source: end(A, 0), target: end(C, 2) }])[1]).toBe('y');
     });
 
     it('gives a top-down one bottom and top ends', () => {
@@ -263,6 +287,23 @@ describe('ends sharing a side are spread', () => {
         expect(ys[1]).toBeCloseTo(-10);
         expect(ys[2]).toBeCloseTo(0);
         expect(ys[0]).toBeCloseTo(10);
+    });
+
+    it('parallel curves take the slots they fan toward, so they never cross by a node', () => {
+        const B = box(200, 0, 60, 60);
+        // Row 0 bows down (+y), row 1 bows up: row 1 takes the upper slot at both ends.
+        const ends = resolveLinkEnds([
+            { source: end(A, 0), target: end(B, 1), bow: 0.2 },
+            { source: end(A, 0), target: end(B, 1), bow: -0.2 },
+        ], { gap: 10 });
+        expect(ends[1].a.y).toBeLessThan(ends[0].a.y);
+        expect(ends[1].b.y).toBeLessThan(ends[0].b.y);
+        // Reversed rows and the opposite bows fan the same way.
+        const back = resolveLinkEnds([
+            { source: end(B, 1), target: end(A, 0), bow: -0.2 },
+            { source: end(B, 1), target: end(A, 0), bow: 0.2 },
+        ], { gap: 10 });
+        expect(back[1].a.y).toBeLessThan(back[0].a.y);
     });
 
     it('compresses to fit a short side', () => {
@@ -350,5 +391,41 @@ describe('undock: a point on the outline back to its side and offset', () => {
         expect(inside.distance).toBeCloseTo(3, 9);
         // Offered only the left side, a point by the right one still docks on the left.
         expect(undock(box, { x: 112, y: 40 }, ['left']).side).toBe('left');
+    });
+
+    it('on a concave star, finds the nearest point near every edge, and docks back on it', () => {
+        const pts = unitOutline(unitShape('star')).map(([x, y]) => [x * 40, y * 40]);
+        const box = {
+            cx: 0, cy: 0,
+            hw: Math.max(...pts.map((p) => Math.abs(p[0]))),
+            hh: Math.max(...pts.map((p) => Math.abs(p[1]))),
+            outline: pts,
+        };
+        const nearest = (q) => {
+            let best = Infinity;
+            pts.forEach((a, i) => {
+                const b = pts[(i + 1) % pts.length];
+                const dx = b[0] - a[0], dy = b[1] - a[1];
+                const t = Math.max(0, Math.min(1, ((q.x - a[0]) * dx + (q.y - a[1]) * dy) / (dx * dx + dy * dy)));
+                best = Math.min(best, Math.hypot(a[0] + dx * t - q.x, a[1] + dy * t - q.y));
+            });
+            return best;
+        };
+        pts.forEach((a, i) => {
+            const b = pts[(i + 1) % pts.length];
+            let nx = b[1] - a[1], ny = a[0] - b[0];
+            const len = Math.hypot(nx, ny);
+            for (const t of [0.2, 0.5, 0.8]) {
+                const mx = a[0] + (b[0] - a[0]) * t, my = a[1] + (b[1] - a[1]) * t;
+                const out = nx * mx + ny * my < 0 ? -1 : 1;
+                for (const off of [3, -3]) {
+                    const q = { x: mx + (out * off * nx) / len, y: my + (out * off * ny) / len };
+                    const u = undock(box, q);
+                    expect(u.distance - nearest(q)).toBeLessThan(0.05);
+                    const back = dock(box, { side: u.side, offset: u.offset }, { x: 0, y: 0 });
+                    expect(Math.hypot(back.x - u.x, back.y - u.y)).toBeLessThan(1e-6);
+                }
+            }
+        });
     });
 });

@@ -31,6 +31,9 @@ const SPREAD_REACH = 0.4;
 // How many points a turned ellipse or rounded box is sampled into, for routing on the screen's axes.
 const ROUND_SAMPLES = 64;
 
+// How many places along a side undock tries on a polygon outline, before refining.
+const UNDOCK_SAMPLES = 32;
+
 /**
  * Where a link meets a node, resolved: the point on the outline, the side it
  * belongs to, its place along that side and the way out of the node there.
@@ -276,11 +279,28 @@ export function undock(box, point, sides = LINK_SIDES) {
     for (const side of sides) {
         const { t } = frameOf(box, side);
         const [lo, hi] = sideReach(box, side);
-        const along = clampAlong(lo, hi, qx * t.x + qy * t.y);
-        const local = enterLocal(box, side, along);
-        if (!local) continue;
-        const distance = Math.hypot(local.x - qx, local.y - qy);
-        if (!best || distance < best.distance - 1e-9) best = { side, along, local, distance };
+        /** @param {number} along */
+        const at = (along) => {
+            const local = enterLocal(box, side, along);
+            return local ? { along, local, distance: Math.hypot(local.x - qx, local.y - qy) } : null;
+        };
+        // The projection is exact on a convex outline. A concave one may hide
+        // a nearer place elsewhere on the side, so sample the reach and refine.
+        let here = at(clampAlong(lo, hi, qx * t.x + qy * t.y));
+        if (box.outline && hi > lo) {
+            const step = (hi - lo) / UNDOCK_SAMPLES;
+            for (let k = 0; k <= UNDOCK_SAMPLES; k++) {
+                const c = at(clampAlong(lo, hi, lo + k * step));
+                if (c && (!here || c.distance < here.distance)) here = c;
+            }
+            for (let h = step / 2; here && h > 1e-3; h /= 2) {
+                for (const along of [here.along - h, here.along + h]) {
+                    const c = at(clampAlong(lo, hi, along));
+                    if (c && c.distance < here.distance) here = c;
+                }
+            }
+        }
+        if (here && (!best || here.distance < best.distance - 1e-9)) best = { side, ...here };
     }
     if (!best) return null;
     const edge = sideLength(box, best.side);

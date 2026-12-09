@@ -1383,8 +1383,10 @@ export interface LinkOptions extends MarkOptions, HandleOptions {
   // are spread this far apart. 0 puts them on one point.
   gap?: number;
   // A plate behind `channels.text`, so the connector does not run through the
-  // label. On by default: `true` takes the theme's backdrop (white when the theme
-  // leaves it transparent); a colour string sets it outright; `false` draws none.
+  // label. On by default: `true` takes the theme's backdrop (when the theme leaves
+  // it transparent, its `handleStroke`, the page colour a handle's halo uses, else
+  // white); a colour string sets it outright; `false` draws none. A hollow end
+  // marker is filled with the same colour.
   labelBackground?: boolean | string;
   // Space between the label and the plate's edge, in px (default 3).
   labelPadding?: number;
@@ -2316,10 +2318,20 @@ export interface FeatureNode {
   // `edit.hierarchy.fold` grabs). On a fold button: its node is folded.
   holds?: boolean;
   folded?: boolean;
-  // Paint above every other node, and take pointer events only while lit. A
-  // link's end handle sits on a node's edge, so it must draw over the node — and,
-  // hidden, must not swallow a press meant for the port beneath it.
+  // Paint above every other node (a row being carried, a fold button).
   raise?: boolean;
+  // Sits on another node's outline (a port dot, a link's end handle, a marker at a
+  // port): paints last, above the effect overlays too, so neither a raised node nor
+  // a hovered node's outline covers it. With `raise` it goes above a plain `atop` one.
+  atop?: boolean;
+  // Moves with its row's route when that route changes form under `motion: true`
+  // (core/motion.js `morphNodes`): 'route' (the line, its hit path), 'source' /
+  // 'target' (a marker or handle at that end), 'label' (the label and its plate).
+  rides?: 'route' | 'source' | 'target' | 'label';
+  // On the route node: [source end, the legs, target end]. A change eases the route.
+  routeForm?: string[];
+  // On the route node: where its two nodes are (or the pointer), so a morph moves with them.
+  routeEnds?: [number, number][];
   // Painted only while its row is LIT — hovered, grabbed or selected in any feature
   // over the same table, or named by the feature's own session. The engine's state
   // pass hides an unlit node with `effectStyle.opacity = 0`; it stays in the scene

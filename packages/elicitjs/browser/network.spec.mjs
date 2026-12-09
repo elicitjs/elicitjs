@@ -1376,3 +1376,48 @@ test('Placing ends on an edge (/marks/network/ports#placing)', async ({ page }) 
     check('placing: an end dropped on the body clears its side and place',
         w.target === 'hub' && w.toSide === null && w.toAt === null, JSON.stringify(w));
 });
+
+test('A link that changes shape eases into it (/marks/network/ports#orthogonal)', async ({ page }) => {
+    // The routing example sets motion: true on its links. Dragging Ship from the
+    // right of Publish to below it changes its link from a Z leaving right to one
+    // leaving the bottom: the route passes through frames in between, and ends
+    // exactly on the route the chart reports.
+    await open('/marks/network/ports', '#orthogonal .chart svg');
+    await page.locator('#orthogonal .chart svg').first().scrollIntoViewIfNeeded();
+    await settled();
+    const ship = await at('orthogonal', { table: 'steps', index: 4 });
+    await page.$eval('#orthogonal .chart svg', (svg) => {
+        const w = /** @type {any} */ (window);
+        w.__routes = [];
+        const loop = () => {
+            const line = [...svg.querySelectorAll('.mark-layer path')]
+                .find((q) => q.__data__ && q.__data__.rides === 'route' && !q.__data__.hit && q.__data__.index === 2);
+            w.__routes.push(line ? line.getAttribute('d') : null);
+            if (w.__routes.length < 120) requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+    });
+    await page.mouse.move(ship.x, ship.y);
+    await page.mouse.down();
+    await page.mouse.move(ship.x + 4, ship.y + 4, { steps: 2 });
+    await settled();
+    // One pointer event: without motion the route would change once.
+    const before = await page.evaluate(() => /** @type {any} */ (window).__routes.length);
+    await page.mouse.move(ship.x - 60, ship.y + 140);
+    await page.waitForTimeout(400);
+    await page.mouse.up();
+    const routes = (await page.evaluate(() => /** @type {any} */ (window).__routes)).slice(before);
+    const distinct = routes.filter((d, i) => d && d !== routes[i - 1]);
+    check('motion: a link that changes shape passes through frames in between',
+        distinct.length >= 4, String(distinct.length));
+    const final = await page.$eval('#orthogonal .chart > div', (e) => {
+        const c = e.__chart;
+        const svg = e.querySelector('svg');
+        const line = [...svg.querySelectorAll('.mark-layer path')]
+            .find((q) => q.__data__ && q.__data__.rides === 'route' && !q.__data__.hit && q.__data__.index === 2);
+        const route = c.scene({ table: 'flows', index: 2 }).find((v) => v.route).route;
+        return { drawn: line.__data__.points, route };
+    });
+    check('motion: the eased link ends exactly on its route',
+        JSON.stringify(final.drawn) === JSON.stringify(final.route), JSON.stringify(final));
+});

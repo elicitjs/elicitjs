@@ -142,8 +142,14 @@ describe('orthogonal links: sides follow the geometry', () => {
         expect(pts[pts.length - 1][0]).toBeCloseTo(254 - 10 - 8);
     });
 
-    it('draws nothing between two concentric boxes', () => {
-        expect(one(node('a', 0, 0), node('b', 0, 0, 40, 20))).toBeNull();
+    it('draws nothing between two concentric boxes, and says so', () => {
+        let pts;
+        const lines = captureWarnings(() => { pts = one(node('a', 0, 0), node('b', 0, 0, 40, 20)); });
+        expect(pts).toBeNull();
+        expect(lines.some((l) => l.includes('degraded-drawing') && l.includes('same centre'))).toBe(true);
+        // A chord kind too.
+        const chord = captureWarnings(() => draw([node('a', 0, 0), node('b', 0, 0, 40, 20)], [{ source: 'a', target: 'b' }], { curve: 'line' }));
+        expect(chord.some((l) => l.includes('same centre'))).toBe(true);
     });
 });
 
