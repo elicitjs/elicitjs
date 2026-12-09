@@ -138,8 +138,9 @@ The gates open a route and wait until every example card on it carries `data-rea
 first frame, and drops it while a rebuild is pending). `check:warnings` visits routes on
 four pages at once; `--workers=N` changes that for either gate.
 
-`verify:browser` drives real pointer events,
-so it is the only thing that proves out the driver and session state machines.
+`verify:browser` drives real pointer events over real layout. The unit tests drive the
+same drivers in jsdom, so what a gesture writes is tested there; the browser gate keeps one
+real-page check for each kind of gesture and what only a browser shows.
 On `next dev` it is also mildly flaky through no fault of the library: Next compiles
 routes on demand, and a prefetch that races a compile can 404 or time out. **A red test
 on a dev server is often noise; run it again with `--last-failed` before investigating.**
@@ -159,9 +160,10 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 | `network`, `hierarchy` | networks; hierarchies and layouts |
 | `diagrams` | the Diagrams page: link ends, crossings and labels, and one gesture on each diagram |
 | `widgets`, `ui`, `renderers` | widgets; the UI layer; canvas, looks and themes |
+| `touch` | a phone-sized page driven by a finger: drags, taps, a tip, scrolling past a chart |
 
 - A test opens its own route on its own page, so the tests run side by side, in any
-  order. The whole gate takes about 45 seconds on the production build.
+  order. The whole gate takes about 35 seconds on the production build.
 - `browser/kit.mjs` has what a test uses: `test`, `open(route, selector)`,
   `check(name, condition, detail)` and the gesture helpers (`dragPath`, `settled`,
   `data`, …). A failed `check` fails the test and the test runs on, so one run reports
@@ -171,6 +173,12 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 - `scripts/verify-browser.mjs` starts the run. It turns `--only`, `--base` and `--json`
   into what Playwright takes, and passes every other argument on (`--workers`,
   `--last-failed`, `--trace=on`, `--headed`, `-g`).
+- Add a browser check only for what jsdom cannot see: where something lands (measured
+  boxes, text width, an overlay's placement, clipping), CSS (hover, opacity,
+  `:focus-visible`, the popover layer), scrolling, the order of real pointer and touch
+  events, motion over real frames. What a gesture writes to the data, the scene the
+  engine builds and the warnings go in a unit test. Each kind of gesture keeps one check
+  on a real page.
 - To add a check, find the test for that route (`--list`) and add a `check(…)`. A new
   test is `test('Title', async ({ page }) => { await open('/route', '#id .chart svg'); … })`.
   Write a title as a plain string: `--only` and `check:changed` read it from the file.

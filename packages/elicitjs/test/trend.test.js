@@ -166,3 +166,55 @@ describe('trend lines and colours', () => {
         });
     });
 });
+
+describe('trendBand', () => {
+    beforeEach(() => { setWarnings(false); });
+    const schema = {
+        x: { type: 'quantitative', domain: [-10, 10] }, y: { type: 'quantitative', domain: [-10, 10] },
+        intercept: { type: 'quantitative' }, slope: { type: 'quantitative' },
+        aSd: { type: 'quantitative' }, bSd: { type: 'quantitative' },
+    };
+    const line = { intercept: { field: 'intercept', edit: edit.trend.intercept() }, slope: { field: 'slope', edit: edit.trend.slope() } };
+
+    it('draws one region, a polygon per gradient level, or a line per sample', async () => {
+        // The /marks/trend "three readings of one band" example.
+        const band = (render) => mount({
+            width: 200, height: 170, axes: true, motion: false, margins: { top: 10, right: 10, bottom: 22, left: 26 },
+            schema, data: [{ intercept: 1, slope: 0.4, aSd: 1.5, bSd: 0.25 }],
+            marks: [
+                plot.trendBand({ render, levels: 6, samples: 80, fill: '#1B3F60', stroke: '#1B3F60', channels: { interceptSpread: { field: 'aSd' }, slopeSpread: { field: 'bSd' } } }),
+                plot.trend({ stroke: '#1B3F60', channels: line }),
+            ],
+        });
+        const region = await band('region');
+        const gradient = await band('gradient');
+        const samples = await band('samples');
+        expect(region.dom().querySelectorAll('svg path').length).toBe(1);
+        expect(gradient.dom().querySelectorAll('svg path').length).toBe(6);
+        // Measured against the region chart, which differs only in the band.
+        expect(samples.dom().querySelectorAll('svg line').length - region.dom().querySelectorAll('svg line').length).toBe(80);
+    });
+
+    it('a spread handle writes its own spread and leaves the line alone', async () => {
+        // The /marks/trend "editing the band" example.
+        const el = await mount({
+            width: 360, height: 300, motion: false, margins: { top: 16, right: 16, bottom: 28, left: 34 },
+            schema, data: [{ intercept: 1, slope: 0.4, aSd: 2, bSd: 0.3 }],
+            marks: [
+                plot.trendBand({ fill: '#8A78C0', channels: {
+                    interceptSpread: { field: 'aSd', edit: edit.trend.interceptSpread() },
+                    slopeSpread: { field: 'bSd', edit: edit.trend.slopeSpread() },
+                } }),
+                plot.trend({ stroke: '#8A78C0', channels: line }),
+            ],
+        });
+        const node = { ...el.dom().querySelector('circle').__data__ };
+        el.emit({ type: 'dragstart', node, x: node.cx, y: node.cy });
+        el.emit({ type: 'drag', node, x: node.cx, y: node.cy - 30 });
+        el.emit({ type: 'dragend', node, x: node.cx, y: node.cy - 30 });
+        const row = el.getData()[0];
+        expect(row.aSd).not.toBe(2);
+        expect(row.intercept).toBe(1);
+        expect(row.slope).toBe(0.4);
+    });
+});

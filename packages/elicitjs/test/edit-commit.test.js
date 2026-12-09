@@ -127,3 +127,28 @@ describe('a commit that changes nothing', () => {
         expect(el.getStage()).toBe(1);
     });
 });
+
+describe('a drag is one undo entry', () => {
+    it('however many commits its ticks made', async () => {
+        const changes = [];
+        const el = Elicit({
+            width: 400, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            data: [{ x: 'A', y: 20 }, { x: 'B', y: 45 }],
+            schema: { x: { type: 'categorical', domain: ['A', 'B'] }, y: { type: 'quantitative', domain: [0, 100] } },
+            marks: [plot.bar({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
+            onChange: () => changes.push(1),
+        });
+        attach(el);
+        await tick();
+        const node = nodeOf(el, 'rect.mark');
+        // The bar's top is at 400 - 4 * 20 = 320; drag it up 60px.
+        el.emit({ type: 'dragstart', node, x: 100, y: 322 });
+        for (let k = 1; k <= 12; k++) el.emit({ type: 'drag', node, x: 100, y: 322 - k * 5 });
+        el.emit({ type: 'dragend', node, x: 100, y: 262 });
+        expect(el.getData()[0].y).not.toBe(20);
+        expect(changes.length).toBeGreaterThan(1);
+        el.undo();
+        expect(el.getData()[0].y).toBeCloseTo(20, 2);
+        expect(el.canUndo()).toBe(false);
+    });
+});

@@ -411,3 +411,35 @@ describe('ui.network reads the spec as written', () => {
         });
     }
 });
+
+describe('ui.network: what the icons belong to', () => {
+    it('the port the icons belong to is lit', async () => {
+        const el = await mount(flowSpec());
+        const q = { mark: 'note', index: 2, channel: 'port', side: 'right' };
+        expect(el.scene(q)[0].visible).toBe(false);
+        await near(el, el.scene(q)[0].center);
+        expect(names(el)).toEqual([ADD, LINK]);
+        expect(el.scene(q)[0].visible).toBe(true);
+    });
+
+    it('dragging detach re-points the link as one undo step', async () => {
+        const el = await mount(flowSpec());
+        const at = portOf(el, 0, 'right');
+        await near(el, at);
+        const detach = button(el, DETACH);
+        fire(detach, 'pointerdown', at);
+        fire(detach, 'pointermove', { x: 150, y: 150 });
+        fire(detach, 'pointermove', px(S[2]));
+        fire(detach, 'pointerup', px(S[2]));
+        expect(el.getData().flows.map((f) => `${f.source}>${f.target}`)).toEqual(['s3>s2']);
+        expect(el.undo()).toBe(true);
+        expect(el.getData().flows.map((f) => `${f.source}>${f.target}`)).toEqual(['s1>s2']);
+        expect(el.canUndo()).toBe(false);
+    });
+
+    it('the menu on empty space lists every category to add', async () => {
+        const el = await mount(flowSpec());
+        fire(el.dom(), 'contextmenu', { x: 320, y: 255 });
+        expect(rowsOf(el).map((r) => r.textContent)).toEqual(['a', 'b', 'c']);
+    });
+});

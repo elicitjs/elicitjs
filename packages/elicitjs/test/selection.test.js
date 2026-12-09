@@ -200,3 +200,44 @@ describe('a selected row is named by one shape', () => {
         expect(el.getSelectionAll()).toEqual([]);
     });
 });
+
+describe('select, selectWhere and clearSelection', () => {
+    const bars = () => {
+        const el = Elicit({
+            width: 360, height: 210, axes: false,
+            data: [
+                { name: 'A', value: 12, group: 'North' },
+                { name: 'B', value: 8, group: 'South' },
+                { name: 'C', value: 15, group: 'North' },
+                { name: 'D', value: 6, group: 'South' },
+            ],
+            schema: {
+                name: { type: 'categorical', domain: ['A', 'B', 'C', 'D'] },
+                group: { type: 'categorical', domain: ['North', 'South'] },
+                value: { type: 'quantitative', domain: [0, 16] },
+            },
+            marks: [plot.barY({ channels: { x: { field: 'name' }, y: { field: 'value' }, fill: { field: 'group' } }, edits: [edit.select()] })],
+        });
+        attach(el);
+        return el;
+    };
+
+    it('select picks a row by index, selectWhere the first row of a category, clearSelection none', async () => {
+        const el = bars();
+        await tick();
+        expect(el.select(2)).toBe(true);
+        expect(el.getSelection()).toBe(2);
+        el.selectWhere('group', 'South');
+        expect(el.getSelection()).toBe(1);
+        el.clearSelection();
+        expect(el.getSelection()).toBe(null);
+    });
+
+    it('never writes the dataset', async () => {
+        const el = bars();
+        await tick();
+        el.select(2);
+        el.selectWhere('group', 'South');
+        expect(el.getData().every((d) => !('selected' in d))).toBe(true);
+    });
+});

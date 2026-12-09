@@ -40,3 +40,38 @@ describe('area span edits', () => {
         expect(row.hi).toBe(70);
     });
 });
+
+describe('a relative move on a band scale', () => {
+    it('re-files a card in the category it is dropped on, and leaves the others', async () => {
+        // The /marks/sticker lanes example. Inner plot 448 wide: a lane is about 149px.
+        const el = await mount({
+            width: 480, height: 320, motion: false,
+            margins: { top: 24, right: 16, bottom: 30, left: 16 },
+            schema: {
+                note: { type: 'categorical', open: true },
+                lane: { type: 'categorical', domain: ['Now', 'Next', 'Later'] },
+                rank: { type: 'quantitative', domain: [0, 100] },
+            },
+            data: [
+                { note: 'Measure the text', lane: 'Now', rank: 80 },
+                { note: 'Wrap long notes', lane: 'Now', rank: 40 },
+                { note: 'Resize a note by its edge', lane: 'Next', rank: 65 },
+                { note: 'Wire notes together', lane: 'Later', rank: 55 },
+            ],
+            marks: [plot.sticker({
+                maxWidth: 120,
+                channels: {
+                    x: { field: 'lane', edit: edit.move({ channels: ['x', 'y'], mode: 'relative' }) },
+                    y: { field: 'rank' },
+                    text: { field: 'note' },
+                },
+            })],
+        });
+        const node = { ...nodesOf(el, 'rect.mark')[0] };
+        const cx = node.x + node.width / 2, cy = node.y + node.height / 2;
+        el.emit({ type: 'dragstart', node, x: cx, y: cy });
+        el.emit({ type: 'drag', node, x: cx + 150, y: cy });
+        el.emit({ type: 'dragend', node, x: cx + 150, y: cy });
+        expect(el.getData().map((d) => d.lane)).toEqual(['Next', 'Now', 'Next', 'Later']);
+    });
+});

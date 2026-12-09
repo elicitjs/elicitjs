@@ -146,3 +146,37 @@ describe('where on node marks', async () => {
         expect(lines.some((m) => m.includes('edit-conflict') && m.includes('ports'))).toBe(true);
     });
 });
+
+describe('two marks over parts of the rows', () => {
+    it('a drag moves a row the edited mark takes, and not one only the inert mark takes', async () => {
+        // The /concepts "marks take rows" example. Inner plot 330x196 over n in [0, 60].
+        const el = await show({
+            width: 380, height: 240, motion: false, margins: { top: 16, right: 16, bottom: 28, left: 34 },
+            data: [
+                { year: 2020, n: 22, kind: 'known' }, { year: 2021, n: 30, kind: 'known' },
+                { year: 2022, n: 27, kind: 'known' }, { year: 2023, n: 36, kind: 'known' },
+                { year: 2024, n: 40, kind: 'guess' }, { year: 2025, n: 44, kind: 'guess' },
+            ],
+            schema: {
+                year: { type: 'ordinal', domain: [2020, 2021, 2022, 2023, 2024, 2025] },
+                n: { type: 'quantitative', domain: [0, 60] },
+                kind: { type: 'categorical', domain: ['known', 'guess'] },
+            },
+            marks: [
+                plot.point({ id: 'known', where: (d) => d.kind === 'known', channels: { x: { field: 'year' }, y: { field: 'n' } } }),
+                plot.point({ id: 'guess', where: (d) => d.kind === 'guess', channels: { x: { field: 'year' }, y: { field: 'n', edit: edit.move() } } }),
+            ],
+        });
+        const drag = (i) => {
+            const v = el.scene({ index: i }).find((s) => s.center);
+            const { x, y } = v.center;
+            el.emit({ type: 'dragstart', x, y });
+            el.emit({ type: 'drag', x, y: y - 40 });
+            el.emit({ type: 'dragend', x, y: y - 40 });
+        };
+        drag(5);
+        expect(el.getData()[5].n).toBeGreaterThan(44);
+        drag(3);
+        expect(el.getData()[3].n).toBe(36);
+    });
+});

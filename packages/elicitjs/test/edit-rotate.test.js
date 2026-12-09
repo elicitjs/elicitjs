@@ -41,3 +41,47 @@ describe('rotate writes the row it targeted', () => {
         expect(b.a).toBe(a.a);
     });
 });
+
+// The /marks/point rotatable squares.
+const squares = () => {
+    const el = Elicit({
+        width: 380, height: 260, motion: false,
+        margins: { top: 14, right: 14, bottom: 26, left: 30 },
+        data: [{ x: 20, y: 30, theta: -20 }, { x: 50, y: 62, theta: 35 }],
+        schema: {
+            x: { type: 'quantitative', domain: [0, 100] },
+            y: { type: 'quantitative', domain: [0, 100] },
+            theta: { type: 'quantitative', domain: [-180, 180] },
+        },
+        marks: [plot.point({
+            shape: 'square', fill: '#50AEB7', size: 10,
+            channels: {
+                x: { field: 'x' }, y: { field: 'y' },
+                angle: { field: 'theta', scale: { range: [-180, 180] }, edit: edit.rotate({ pivot: 'mark', fold: false, pick: 'direct' }) },
+            },
+        })],
+    });
+    attach(el);
+    return el;
+};
+
+describe('a rotated mark\'s hover outline', () => {
+    it('carries the same rotation as the mark', async () => {
+        const el = squares();
+        await tick();
+        const node = nodeOf(el, 'rect.mark');
+        const cx = node.x + node.width / 2, cy = node.y + node.height / 2;
+        el.emit({ type: 'dragstart', node, x: cx, y: cy - 40 });
+        el.emit({ type: 'drag', node, x: cx + 46, y: cy + 24 });
+        el.emit({ type: 'dragend', node, x: cx + 46, y: cy + 24 });
+        await tick();
+        const mark = el.dom().querySelector('rect.mark');
+        const turned = mark.getAttribute('transform');
+        expect(turned).toMatch(/rotate\(/);
+        el.emit({ type: 'hover', x: cx, y: cy });
+        await tick();
+        const outlines = el.dom().querySelectorAll('.effects-layer rect.effect');
+        expect(outlines.length).toBeGreaterThan(0);
+        expect(outlines[0].getAttribute('transform')).toBe(turned);
+    });
+});

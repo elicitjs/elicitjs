@@ -4,7 +4,7 @@
 // own box, and what `connect` / `rewire` write — the columns the LINK mark's
 // channels name, and the side a drop takes.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
 import { portRolesOf } from '../src/plot/port.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { attach, mount, tick, captureWarnings } from './helpers.js';
@@ -392,5 +392,51 @@ describe('a host whose only edit is on its ports', () => {
         const circles = [...el.dom().querySelectorAll('circle.mark')].filter((c) => c.getAttribute('r') === '12');
         expect(circles.length).toBe(2);
         expect(circles[0].style.pointerEvents).not.toBe('none');
+    });
+});
+
+describe('a connect the dataset refuses', () => {
+    // The Diagrams page's node editor: an input takes one wire (constraints.unique on the target).
+    const spec = () => ({
+        width: 400, height: 200, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+        schema: {
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 200] } },
+                wires: { directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
+            },
+        },
+        data: {
+            nodes: [{ id: 'a', x: 60, y: 150 }, { id: 'b', x: 60, y: 50 }, { id: 'c', x: 300, y: 100 }],
+            wires: [],
+        },
+        constraints: [constraints.unique({ table: 'wires', field: 'target' })],
+        marks: [
+            plot.rect({
+                width: 80, height: 30,
+                channels: {
+                    x: { field: 'x', scale: null }, y: { field: 'y', scale: null },
+                    ports: { value: { out: ['right'], in: ['left'] }, edit: edit.network.connect({ table: 'wires' }) },
+                },
+            }),
+            plot.link({ table: 'wires', arrow: 'none' }),
+        ],
+    });
+    /** Drag from a node's right port onto another node's left port. */
+    const connect = (el, from, to) => {
+        const node = el.scene({ table: 'nodes', index: from, channel: 'port', side: 'right' })[0];
+        const end = el.scene({ table: 'nodes', index: to, channel: 'port', side: 'left' })[0].center;
+        el.emit({ type: 'dragstart', node, ...node.center });
+        for (let k = 1; k <= 4; k++) el.emit({ type: 'drag', node, x: node.center.x + (end.x - node.center.x) * k / 4, y: node.center.y + (end.y - node.center.y) * k / 4 });
+        el.emit({ type: 'dragend', node, ...end });
+    };
+
+    it('adds the first wire into an input, and no second one', async () => {
+        const el = mount(spec());
+        await tick();
+        connect(el, 0, 2);
+        expect(el.getData().wires).toEqual([{ source: 'a', target: 'c' }]);
+        connect(el, 1, 2);
+        expect(el.getData().wires).toEqual([{ source: 'a', target: 'c' }]);
     });
 });

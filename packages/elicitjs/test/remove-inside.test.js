@@ -90,6 +90,22 @@ describe('removing a node of a tree', () => {
         expect(el.getData().nesting).toEqual([nest('a', 'g'), nest('h', 'g')]);
     });
 
+    it('gives a fitted container back the size it had without the row', async () => {
+        const without = chartOf(seed());
+        await tick();
+        const data = seed();
+        data.nodes.push(box('n', 100, 220));
+        data.nesting.push(nest('n', 'g'));
+        const el = chartOf(data);
+        await tick();
+        const g = () => el.getData().nodes.find((d) => d.id === 'g');
+        expect(g().h).toBeGreaterThan(without.getData().nodes[0].h + 40);
+        el.control('del', indexOf(el, 'n')).fire();
+        const want = without.getData().nodes[0];
+        expect(g().w).toBeCloseTo(want.w, 5);
+        expect(g().h).toBeCloseTo(want.h, 5);
+    });
+
     it('takes a container and a row inside it, removed together, once each', async () => {
         const el = chartOf(seed());
         await tick();

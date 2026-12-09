@@ -38,7 +38,7 @@ npm run check:warnings && npm run verify:browser
   `--base=http://localhost:3000` to use a running dev server, and `--workers=N`. They wait for each
   example card's `data-ready` (set by `apps/docs/components/ExampleLive.tsx`), not a fixed pause.
 - The browser gate is Playwright Test: `packages/elicitjs/browser/*.spec.mjs`, one file for each
-  area, run in parallel (about 45 s in full). `scripts/verify-browser.mjs` starts it and passes
+  area, run in parallel (about 35 s in full). `scripts/verify-browser.mjs` starts it and passes
   other arguments to Playwright (`--last-failed`, `--trace=on`, `--headed`). `check:changed` maps
   a library area to its spec files (`AREAS` in `scripts/check-changed.mjs`).
 - `npm run dev` — docs dev server on port 3000.

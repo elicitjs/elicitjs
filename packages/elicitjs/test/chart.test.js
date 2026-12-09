@@ -236,3 +236,24 @@ describe('chart.edits() reports an edit\'s action', () => {
         expect(el.edits({ mark: 'bars' }).every((e) => !('action' in e))).toBe(true);
     });
 });
+
+describe('responsive sizing on the svg', () => {
+    // The /sizing examples: five bars at 480 x 300 that scale, and 320 x 240 fixed.
+    const sized = (extra) => barSpec({ margins: { top: 16, right: 12, bottom: 28, left: 34 }, ...extra });
+
+    it('responsive: "scale" draws in a viewBox, with no fixed width', async () => {
+        const el = mount(sized({ width: 480, height: 300, responsive: 'scale' }));
+        await tick();
+        const svg = el.dom().querySelector('svg');
+        expect(svg.getAttribute('viewBox')).toBe('0 0 480 300');
+        expect(svg.getAttribute('width')).toBeNull();
+    });
+
+    it('a fixed chart takes its width in pixels, with no viewBox', async () => {
+        const el = mount(sized({ width: 320, height: 240 }));
+        await tick();
+        const svg = el.dom().querySelector('svg');
+        expect(svg.getAttribute('width')).toBe('320');
+        expect(svg.getAttribute('viewBox')).toBeNull();
+    });
+});

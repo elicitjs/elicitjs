@@ -190,3 +190,59 @@ describe("question defaults to '' on all 13 widgets", () => {
         });
     }
 });
+
+describe('lineCone asks in two clicks', () => {
+    // The docs' example: 460 x 400, so the square inner plot is 276 px a side.
+    const spec = () => widgets.lineCone({ question: 'What is the relationship?', xTitle: 'Exercise amount', yTitle: 'Body weight' });
+    // Upper right of the plot, then 40 px lower for the cone.
+    const aim = { x: 239, y: 64 };
+    const lines = (chart) => chart.dom().querySelectorAll('svg line[data-ghost]').length;
+
+    it('the first click sets r and moves to the cone; the second sets the spread and freezes r', async () => {
+        const chart = mount(spec());
+        await tick();
+        expect(chart.getStage()).toBe(0);
+        chart.emit({ type: 'hover', ...aim });
+        chart.emit({ type: 'click', ...aim });
+        await tick();
+        const r = chart.getData()[0].r;
+        expect(r).not.toBe(0);
+        expect(chart.getStage()).toBe(1);
+
+        // The gesture is on the line, but the band shows it: a hover ghosts the band's lines.
+        const open = { x: aim.x, y: aim.y + 40 };
+        chart.emit({ type: 'hover', ...open });
+        await tick();
+        expect(lines(chart)).toBeGreaterThan(1);
+        expect(chart.getData()[0].spread).toBe(0);
+
+        chart.emit({ type: 'click', ...open });
+        await tick();
+        const row = chart.getData()[0];
+        expect(row.spread).toBeGreaterThan(0);
+        expect(row.r).toBe(r);
+        // The pinned intercept writes no column.
+        expect('intercept' in row).toBe(false);
+        expect(chart.getStage()).toBe(2);
+    });
+});
+
+describe('probabilityTokens', () => {
+    // The docs' example: three bins, a 420 x 300 chart with a 356 x 224 inner plot.
+    const spec = () => widgets.probabilityTokens({ question: 'Spread 20 tokens over the outcomes you expect', bins: ['Low', 'Med', 'High'], maxTokens: 20 });
+    const mid = { x: 178, y: 224 * 0.6 };
+
+    it('a click in a bin drops a token, and a plain click on a token removes nothing', async () => {
+        const chart = mount(spec());
+        await tick();
+        chart.emit({ type: 'hover', ...mid });
+        chart.emit({ type: 'click', ...mid });
+        chart.emit({ type: 'click', ...mid });
+        await tick();
+        expect(chart.getData()).toEqual([{ bin: 'Med' }, { bin: 'Med' }]);
+        const token = chart.scene({ mark: 'tokens' }).find((v) => v.index != null);
+        chart.emit({ type: 'click', node: token, ...token.center, rawEvent: { altKey: false } });
+        await tick();
+        expect(chart.getData().length).toBeGreaterThanOrEqual(2);
+    });
+});

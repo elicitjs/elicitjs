@@ -94,3 +94,37 @@ describe('guides.remaining', () => {
         expect(await leftOf(true)).toBe(await leftOf(false));
     });
 });
+
+describe('guides.remaining follows a drag', () => {
+    it('re-derives the count after a bar moves, and writes nothing to the rows', async () => {
+        const el = attach(Elicit({
+            width: 380, height: 260,
+            margins: { top: 26, right: 14, bottom: 26, left: 34 },
+            guides: [guides.remaining({ field: 'y', unit: 'point' })],
+            data: [{ x: 'A', y: 25 }, { x: 'B', y: 20 }, { x: 'C', y: 15 }, { x: 'D', y: 10 }],
+            schema: { x: { type: 'categorical', domain: ['A', 'B', 'C', 'D'] }, y: { type: 'quantitative', domain: [0, 100] } },
+            constraints: [constraints.clamp({ min: 0 }), constraints.maintainSum({ total: 100, strategy: 'cap' })],
+            marks: [plot.barY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
+        }));
+        await tick();
+        const left = () => [...el.dom().querySelectorAll('text')].map((t) => t.textContent).find((t) => /left$/.test(t)) || '';
+        const sum = () => el.getData().reduce((t, d) => t + d.y, 0);
+        const before = left();
+        // No total is given: the guide draws because it read the constraint's.
+        expect(before).toMatch(/^\d+(\.\d+)? points? left$/);
+        const sumBefore = sum();
+        // Drag the first bar down 50 px from its top.
+        const node = { ...el.dom().querySelector('rect.mark').__data__ };
+        const x = node.x + node.width / 2;
+        el.emit({ type: 'dragstart', node, x, y: node.y });
+        el.emit({ type: 'drag', node, x, y: node.y + 25 });
+        el.emit({ type: 'drag', node, x, y: node.y + 50 });
+        el.emit({ type: 'dragend', node, x, y: node.y + 50 });
+        await tick();
+        const after = left();
+        expect(parseFloat(after)).toBeGreaterThan(parseFloat(before) + 0.5);
+        expect(Math.abs(parseFloat(after) - (100 - sum()))).toBeLessThan(0.51);
+        expect(sum()).toBeLessThan(sumBefore - 0.5);
+        expect(el.getData().every((d) => !('remaining' in d))).toBe(true);
+    });
+});

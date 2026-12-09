@@ -142,3 +142,51 @@ describe('one arrow key is one step of the edit', () => {
         expect(el.canUndo()).toBe(false);
     });
 });
+
+describe('the arrow keys on a focused mark', () => {
+    const press = (node, key, more = {}) => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }));
+
+    it('a bar steps from its value, Shift takes a coarse step, and each key is one undo entry', async () => {
+        const el = Elicit({
+            width: 380, height: 260, axes: false,
+            data: [{ x: 'A', y: 20 }, { x: 'B', y: 45 }, { x: 'C', y: 30 }, { x: 'D', y: 60 }],
+            schema: { x: { type: 'categorical', domain: ['A', 'B', 'C', 'D'] }, y: { type: 'quantitative', domain: [0, 100] } },
+            marks: [plot.bar({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } })],
+        });
+        attach(el);
+        await tick();
+        const bar = () => el.dom().querySelector('rect.mark');
+        expect(bar().getAttribute('tabindex')).toBe('0');
+        expect(el.canUndo()).toBe(false);
+        for (let i = 0; i < 3; i++) press(bar(), 'ArrowUp');
+        expect(el.getData()[0].y).toBeCloseTo(23, 2);
+        press(bar(), 'ArrowDown', { shiftKey: true });
+        expect(el.getData()[0].y).toBeCloseTo(13, 2);
+        el.undo();
+        expect(el.getData()[0].y).toBeCloseTo(23, 2);
+        for (let i = 0; i < 3; i++) el.undo();
+        expect(el.getData()[0].y).toBeCloseTo(20, 2);
+        expect(el.canUndo()).toBe(false);
+        expect(el.canRedo()).toBe(true);
+        el.redo();
+        expect(el.getData()[0].y).toBeCloseTo(21, 2);
+    });
+
+    it('a point moved on x and y takes focus and steps on both axes', async () => {
+        const el = Elicit({
+            width: 420, height: 260, focusOutline: true,
+            schema: { effort: { type: 'quantitative', domain: [0, 100] }, value: { type: 'quantitative', domain: [0, 100] } },
+            data: [{ effort: 25, value: 70 }, { effort: 60, value: 45 }],
+            marks: [plot.point({ size: 8, channels: { x: { field: 'effort', edit: edit.move() }, y: { field: 'value', edit: edit.move() } } })],
+        });
+        attach(el);
+        await tick();
+        const dot = () => el.dom().querySelector('circle.mark');
+        dot().focus();
+        expect(document.activeElement).toBe(dot());
+        press(dot(), 'ArrowUp');
+        expect(el.getData()[0].value).toBeCloseTo(71, 2);
+        press(dot(), 'ArrowRight');
+        expect(el.getData()[0].effort).toBeCloseTo(26, 2);
+    });
+});

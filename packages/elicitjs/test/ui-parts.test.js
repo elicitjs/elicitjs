@@ -512,3 +512,191 @@ describe('ui.handles and Escape', () => {
         expect(el.getData().steps[0].w).toBe(200);
     });
 });
+
+describe('ui.contextMenu on the docs\' charts', () => {
+    // Fire at a point in the chart's inner pixels: these charts have margins.
+    const menuAt = (el, point) => fire(el.dom(), 'contextmenu', el.toClient(point));
+
+    // The /ui menu example: ideas on cost and impact, coloured by team.
+    const ideas = () => ({
+        width: 460, height: 300,
+        margins: { top: 20, right: 20, bottom: 40, left: 44 },
+        schema: {
+            cost: { type: 'quantitative', domain: [0, 100] },
+            impact: { type: 'quantitative', domain: [0, 100] },
+            team: { type: 'categorical', domain: ['Design', 'Research', 'Build'] },
+        },
+        data: [
+            { cost: 22, impact: 70, team: 'Design' },
+            { cost: 58, impact: 44, team: 'Build' },
+            { cost: 76, impact: 82, team: 'Research' },
+        ],
+        marks: [plot.point({
+            id: 'idea', size: 9,
+            edits: [edit.create({ name: 'add', gesture: 'commit' }), edit.remove({ name: 'delete', gesture: 'commit' })],
+            channels: { x: { field: 'cost', edit: edit.move({ channels: ['x', 'y'] }) }, y: { field: 'impact' }, fill: { field: 'team' } },
+        })],
+        legends: true,
+    });
+    const ideaItems = () => [ui.contextMenu({ items: [
+        { edit: 'add', channel: 'fill', mark: 'idea', label: 'Add an idea for' },
+        { channel: 'fill', label: 'Team' },
+        { separator: true },
+        { edit: 'delete' },
+    ] })];
+
+    it('a point offers its team and Remove, and a team writes the category', async () => {
+        const el = await mount(ideas(), ideaItems());
+        menuAt(el, el.scene({ mark: 'idea', index: 0 })[0].center);
+        expect(labels(el)).toEqual(['Design', 'Research', 'Build', 'Remove']);
+        choose(el, 'Build');
+        expect(el.getData()[0].team).toBe('Build');
+    });
+
+    it('a plain click on the plot adds nothing: the create is a commit-gesture edit', async () => {
+        const el = await mount(ideas(), ideaItems());
+        el.emit({ type: 'click', x: 277, y: 60 });
+        await tick();
+        expect(el.getData()).toHaveLength(3);
+    });
+
+    // The /ui flowchart: a step's kind is its shape and its status its colour.
+    const flowchart = () => ({
+        width: 560, height: 400,
+        margins: { top: 40, right: 40, bottom: 40, left: 40 },
+        axes: false,
+        schema: {
+            structure: 'network',
+            tables: {
+                steps: {
+                    role: 'nodes',
+                    fields: {
+                        id: { type: 'categorical', key: true, open: true },
+                        label: { type: 'categorical', open: true },
+                        kind: { type: 'categorical', domain: ['start', 'process', 'decision', 'data'] },
+                        status: { type: 'categorical', domain: ['done', 'in progress', 'blocked', 'not started'] },
+                        x: { type: 'quantitative', domain: [0, 100] },
+                        y: { type: 'quantitative', domain: [0, 100] },
+                    },
+                },
+                flows: { role: 'links', directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
+            },
+        },
+        data: {
+            steps: [
+                { id: 'a', label: 'Start', kind: 'start', status: 'done', x: 4, y: 75 },
+                { id: 'b', label: 'Survey', kind: 'data', status: 'done', x: 30, y: 75 },
+                { id: 'c', label: 'Clean', kind: 'process', status: 'in progress', x: 56, y: 75 },
+                { id: 'd', label: 'Enough?', kind: 'decision', status: 'not started', x: 56, y: 22 },
+            ],
+            flows: [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }, { source: 'c', target: 'd' }],
+        },
+        marks: [
+            plot.link({
+                id: 'flow', curve: 'orthogonal',
+                edits: [
+                    edit.network.rewire({ name: 'rewire' }),
+                    edit.network.reverse({ name: 'reverse', gesture: 'commit' }),
+                    edit.remove({ name: 'unlink', gesture: 'commit' }),
+                ],
+            }),
+            plot.composite({
+                id: 'step',
+                channels: { x: { field: 'x' }, y: { field: 'y' } },
+                parts: [
+                    plot.shape({
+                        size: 30,
+                        edits: [
+                            edit.create({ name: 'add', gesture: 'commit', defaults: { label: 'New step', status: 'not started' } }),
+                            edit.remove({ name: 'delete', gesture: 'commit' }),
+                        ],
+                        channels: {
+                            x: { field: 'x', edit: edit.move({ channels: ['x', 'y'], mode: 'relative' }) },
+                            symbol: { field: 'kind', scale: { range: ['circle', 'square', 'diamond', 'M -1 1 L -0.6 -1 L 1 -1 L 0.6 1 Z'] } },
+                            fill: { field: 'status', scale: { range: ['#B9E0AC', '#FBDDA0', '#F5B3AA', '#E3E8EC'] } },
+                            ports: { value: true, edit: edit.network.connect({ name: 'link' }) },
+                        },
+                    }),
+                    plot.text({ fontSize: 11, channels: { text: { field: 'label' } } }),
+                ],
+            }),
+        ],
+    });
+    const flowItems = () => [ui.network({ menu: false }), ui.contextMenu({ items: [
+        { edit: 'add', channel: 'symbol', mark: 'step', label: 'Add a step' },
+        { channel: 'symbol', label: 'Kind' },
+        { channel: 'fill', label: 'Status' },
+        { separator: true },
+        { edit: 'reverse', label: 'Reverse', icon: 'swap' },
+        { edit: 'unlink', label: 'Remove link' },
+        { edit: 'delete' },
+    ] })];
+
+    it('one menu sets two fields of a step: its kind and its status', async () => {
+        const el = await mount(flowchart(), flowItems());
+        const step = el.scene({ mark: 'step', index: 2 })[0].center;
+        menuAt(el, step);
+        expect(labels(el)).toEqual(['start', 'process', 'decision', 'data', 'done', 'in progress', 'blocked', 'not started', 'Remove']);
+        choose(el, 'decision');
+        menuAt(el, step);
+        choose(el, 'blocked');
+        expect(el.getData().steps[2]).toMatchObject({ kind: 'decision', status: 'blocked' });
+    });
+
+    it('a link offers only its own entries, with no warning', async () => {
+        const el = await mount(flowchart(), flowItems());
+        const line = el.scene({ table: 'flows', index: 1 }).find((v) => v.center && v.type === 'path' && !v.channel);
+        const w = captureWarnings(() => menuAt(el, line.center));
+        expect(labels(el)).toEqual(['Reverse', 'Remove link']);
+        expect(w).toEqual([]);
+    });
+
+    // The /ui example with rows of the page's own: hours per task, and the mean.
+    const hours = () => ({
+        width: 460, height: 280,
+        margins: { top: 20, right: 20, bottom: 40, left: 44 },
+        schema: {
+            task: { type: 'categorical', domain: ['Reading', 'Coding', 'Meetings', 'Email'] },
+            hours: { type: 'quantitative', domain: [0, 20] },
+        },
+        data: [{ task: 'Reading', hours: 6 }, { task: 'Coding', hours: 14 }, { task: 'Meetings', hours: 9 }, { task: 'Email', hours: 4 }],
+        marks: [plot.barY({ id: 'bar', channels: { x: { field: 'task' }, y: { field: 'hours', edit: edit.move() } } })],
+    });
+    const hourItems = (chart) => {
+        const mean = () => chart.getData().reduce((s, d) => s + d.hours, 0) / chart.getData().length;
+        return [ui.contextMenu({ items: [
+            { channel: 'y', values: [0, 5, 10, 15, 20], label: 'Hours' },
+            { separator: true },
+            { on: { mark: 'bar' }, label: 'Match the average', onSelect: ({ view }) => chart.set('hours', Math.round(mean()), { index: view.index }) },
+            {
+                on: 'plane', label: 'Even them all out',
+                onSelect: () => {
+                    const m = Math.round(mean());
+                    const end = chart.transaction();
+                    chart.getData().forEach((_, index) => chart.set('hours', m, { index }));
+                    end();
+                },
+            },
+        ] })];
+    };
+
+    it('a bar offers preset values and a row of the page\'s own; empty space offers only the plane row', async () => {
+        const el = Elicit(hours());
+        attach(el);
+        await tick();
+        ui.attach(el, hourItems(el));
+        menuAt(el, el.scene({ mark: 'bar', index: 0 })[0].center);
+        expect(labels(el)).toEqual(['0', '5', '10', '15', '20', 'Match the average']);
+        choose(el, '15');
+        expect(el.getData()[0].hours).toBe(15);
+        // The top right of the plot, above the last bar.
+        menuAt(el, { x: 366, y: 5 });
+        expect(labels(el)).toEqual(['Even them all out']);
+        choose(el, 'Even them all out');
+        const even = el.getData().map((d) => d.hours);
+        expect(new Set(even).size).toBe(1);
+        // Its writes, in one transaction, are one undo step.
+        expect(el.undo()).toBe(true);
+        expect(el.getData().map((d) => d.hours)).toEqual([15, 14, 9, 4]);
+    });
+});

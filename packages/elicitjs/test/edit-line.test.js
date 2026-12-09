@@ -109,3 +109,52 @@ describe('line.removeSeries', () => {
         expect(out).toEqual([data[2]]);
     });
 });
+
+// The /marks/line examples: inner plot 376x260, margins left 30 and top 14.
+const lineFrame = { width: 420, height: 300, motion: false, margins: { top: 14, right: 14, bottom: 26, left: 30 } };
+
+describe('line.anchor on a 2D path', () => {
+    it('a click near the path appends one point to the nearest series, at the pointer', async () => {
+        const el = mount({
+            ...lineFrame,
+            data: [{ s: 0, x: 20, y: 30 }, { s: 0, x: 45, y: 70 }, { s: 0, x: 70, y: 40 }, { s: 0, x: 85, y: 80 }],
+            schema: { s: { type: 'categorical' }, x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] } },
+            marks: [plot.path({
+                channels: { series: { field: 's' }, x: { field: 'x' }, y: { field: 'y' } },
+                edits: [
+                    edit.move({ channels: ['x', 'y'], pick: 'nearest', threshold: 40 }),
+                    edit.line.anchor({ into: 'nearest', channels: ['x', 'y'], series: 's', threshold: 80 }),
+                ],
+            })],
+        });
+        await tick();
+        // Data (60, 55) in inner pixels.
+        el.emit({ type: 'click', x: 0.6 * 376, y: (1 - 0.55) * 260 });
+        const rows = el.getData();
+        expect(rows.length).toBe(5);
+        expect(rows[4].s).toBe(0);
+        expect(Math.abs(rows[4].x - 60)).toBeLessThan(3);
+        expect(Math.abs(rows[4].y - 55)).toBeLessThan(3);
+    });
+});
+
+describe('line.newSeries on an empty chart', () => {
+    it('a double-click seeds a whole flat line at the clicked value', async () => {
+        const el = mount({
+            ...lineFrame,
+            data: [],
+            schema: { s: { type: 'categorical' }, x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 100] } },
+            marks: [plot.lineY({
+                curve: 'catmullRom',
+                channels: { series: { field: 's' }, x: { field: 'x' }, y: { field: 'y', edit: edit.move({ pick: 'sweep', guide: true }) } },
+                edits: [edit.line.newSeries({ along: 'x', value: 'y', series: 's', samples: 6 })],
+            })],
+        });
+        await tick();
+        // Data (5, 50).
+        el.emit({ type: 'dblclick', x: 0.5 * 376, y: 0.5 * 260 });
+        const rows = el.getData();
+        expect(rows.length).toBe(6);
+        for (const d of rows) expect(Math.abs(d.y - 50)).toBeLessThan(5);
+    });
+});

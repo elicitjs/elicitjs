@@ -349,3 +349,16 @@ describe('canvas background paths', () => {
         expect(strokes).toEqual(['red', 'blue']);
     });
 });
+
+describe('the canvas cursor over a mark and off it', () => {
+    it('shows an editable bar\'s drag cursor, and resets to default off the bar', () => {
+        const canvas = document.createElement('canvas');
+        const bar = { type: 'rect', x: 40, y: 40, width: 30, height: 100, featureId: 'bars', index: 0, editable: true, cursor: 'ns-resize' };
+        const ctx = { scene: { children: [bar] }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, onEvent: () => {} };
+        bindPointerEvents(canvas, () => ctx);
+        canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 55, clientY: 90 }));
+        expect(canvas.style.cursor).toBe('ns-resize');
+        canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 4, clientY: 4 }));
+        expect(canvas.style.cursor).toBe('default');
+    });
+});

@@ -2,7 +2,7 @@
 // plot.point: its `shape` option takes only the shapes it draws, and a negative size
 // paints no radius.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);
@@ -36,5 +36,31 @@ describe('point size', () => {
             marks: [plot.point({ channels: { ...at, size: { field: 's', scale: null } } })],
         });
         expect(nodesOf(el, 'circle')[0].r).toBe(0);
+    });
+});
+
+describe('a point heatmap', () => {
+    it('resize() on size raises the value of a dot dragged outward', async () => {
+        // The /marks/point heatmap of circles: size and fill read one field.
+        const el = Elicit({
+            width: 420, height: 260, motion: false,
+            margins: { top: 16, right: 84, bottom: 30, left: 56 },
+            data: [{ day: 'Mon', slot: 'AM', load: 4 }, { day: 'Tue', slot: 'PM', load: 14 }],
+            schema: {
+                day: { type: 'categorical', domain: ['Mon', 'Tue'] },
+                slot: { type: 'categorical', domain: ['AM', 'PM'] },
+                load: { type: 'quantitative', domain: [0, 20] },
+            },
+            marks: [plot.point({
+                channels: { x: { field: 'day' }, y: { field: 'slot' }, size: { field: 'load', edit: edit.resize() }, fill: { field: 'load' } },
+            })],
+        });
+        attach(el);
+        await tick();
+        const node = { ...nodesOf(el, 'circle.mark')[0] };
+        el.emit({ type: 'dragstart', node, x: node.cx, y: node.cy });
+        el.emit({ type: 'drag', node, x: node.cx + 16, y: node.cy });
+        el.emit({ type: 'dragend', node, x: node.cx + 16, y: node.cy });
+        expect(el.getData()[0].load).toBeGreaterThan(4 + 1);
     });
 });

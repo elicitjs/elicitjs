@@ -134,6 +134,48 @@ describe('multi-level Kanban composition (layout.row + layout.column + layout.co
         expect(d.c1.x).toBeCloseTo(d.c2.x, 5);
         expect(d.c1.y - d.c2.y).toBeCloseTo(24 + 6, 5);
     });
+
+    it('grows a y-fitted lane down when a card is dropped in it, keeping its width', async () => {
+        // The /layout page's two-level board.
+        const el = mount({
+            width: 560, height: 340, margins: { top: 16, right: 16, bottom: 16, left: 16 }, axes: false, motion: false,
+            schema: hierarchySchema,
+            data: {
+                nodes: [
+                    { id: 'todo', kind: 'lane', x: 72, y: 240, w: 150, h: 72 },
+                    { id: 'doing', kind: 'lane', x: 200, y: 240, w: 150, h: 72 },
+                    { id: 'done', kind: 'lane', x: 328, y: 240, w: 150, h: 72 },
+                    { id: 'c1', kind: 'card', x: 72, y: 234, w: 130, h: 28 },
+                    { id: 'c2', kind: 'card', x: 72, y: 198, w: 130, h: 28 },
+                    { id: 'c3', kind: 'card', x: 200, y: 234, w: 130, h: 28 },
+                    { id: 'c4', kind: 'card', x: 328, y: 234, w: 130, h: 28 },
+                ],
+                nesting: [['c1', 'todo'], ['c2', 'todo'], ['c3', 'doing'], ['c4', 'done']].map(([child, parent]) => ({ child, parent })),
+            },
+            constraints: [constraints.contain({ parent: (d) => d.kind === 'lane', child: (d) => d.kind === 'card' })],
+            layout: [
+                layout.hierarchy.contain({ padding: { top: 30, right: 10, bottom: 10, left: 10 }, fit: 'y' }),
+                layout.row({ in: 'roots', gap: 16 }),
+                layout.column({ in: (d) => d.kind === 'lane', gap: 6 }),
+            ],
+            marks: [plot.rect({
+                id: 'boxes',
+                edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
+                channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+            })],
+        });
+        await tick();
+        const centre = (id) => el.scene({ table: 'nodes', index: el.getData().nodes.findIndex((d) => d.id === id) }).find((v) => v.type === 'rect').center;
+        const before = byId(el).todo;
+        // Pilot, from Doing to just under Recruit.
+        const recruit = centre('c2');
+        drag(el, 'boxes', 5, centre('c3'), { x: recruit.x, y: recruit.y + 16 });
+        await tick();
+        const after = byId(el).todo;
+        expect(el.getData().nesting).toContainEqual({ child: 'c3', parent: 'todo' });
+        expect(after.h).toBeGreaterThan(before.h + 10);
+        expect(after.w).toBeCloseTo(before.w, 5);
+    });
 });
 
 describe('mark.contains sugar on multiple marks', () => {

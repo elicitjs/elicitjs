@@ -61,7 +61,7 @@ U5 was measured and left: with the library loaded once per worker, "is current" 
 its file (1.5 s) is no longer the longest; the `ui-*` files are, at about 2 s each, from the real
 waits in U6. A hash of the generator's inputs would be a weaker test for no gain in wall time.
 
-Open from section 2: T4 (now worth about 6 s, so not worth doing alone), T8, U2, U9.
+Open from section 2: T4 (now worth about 6 s, so not worth doing alone), U9. U2 and T8 are done (below).
 
 **Tests you can trust** (branch `chore/test-trust`, 9 December). The full chain passes: 2,520 unit
 tests, 105 MCP tests, 1,069 browser checks in 174 tests, no warnings.
@@ -91,6 +91,21 @@ when the pointer leaves). Coverage: 93% of lines, 81% of branches. The agents' n
 both a name and a role; "`grid: true` borrows the ticks" counts `<= 2` lines; two geo vertex checks
 use `.every` and pass on no vertices; "a tick or a dot with a null value" has a first `expect` that
 cannot fail (the later one can). Not changed.
+
+**T8, a smaller browser gate** (branch `chore/tests-by-feature`, 9 December). Seven agents (Opus),
+one per group of spec files, sorted every check: keep (needs a real browser), covered (a unit test
+already asserts it; deleted), move (unit test written first and broken once on purpose, then the
+check deleted). Each kind of gesture keeps one check on a real page. The gate went from 1,069
+checks in 174 tests to **477 checks in 142 tests** (33 s on the production build, was 53 s);
+the unit suite from 2,521 to 2,697 tests, and its coverage from 93.0% to 94.4% of lines and
+81.4% to 83.0% of branches, lower on no file. Above the audit's 250: the agents kept every check
+they were unsure needed no browser. Per-check tables: `report-{marks,edits,network,api}.md` in the
+session's scratchpad; glyphs, hierarchy and legends gave theirs in their reports only.
+Found on the way: three rewire checks in `network.spec.mjs` never ran (they looked for a fill the
+example does not use); "tree place: 'all' swaps siblings" passed under `place: 'new'` too;
+"spacing: no two thresholds closer than min" passed with no drag; "diverging: the ramp re-colours
+as the value crosses the pivot" never crossed it; "band: ordering held by carrying" passed on a
+clamp. Each is now a unit test that can fail.
 
 **Bugs, section 3.1** (branch `fix/data-bugs`). Each has
 its own commit and a new test file that failed before the fix.

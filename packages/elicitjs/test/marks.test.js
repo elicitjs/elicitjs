@@ -2,7 +2,7 @@
 // Rules every mark shares: a span with one end given, derived channels, missing values,
 // default colours from the theme, and the raw-channel warning.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { rawChannel } from '../src/plot/mark.js';
 import { tick, attach, captureWarnings } from './helpers.js';
 
@@ -165,5 +165,37 @@ describe('the raw-channel warning', () => {
         const seen = captureWarnings(() => rawChannel({ curve: { datum: 'step' } }, 'curve', {}, 'linear'));
         expect(seen.length).toBe(1);
         expect(seen[0]).not.toMatch(/text mark/);
+    });
+});
+
+describe('a derived fill', () => {
+    it('re-derives from the committed rows on every drag of its source field', async () => {
+        // The /concepts threshold example. Inner plot 300x200: x = 3 px a unit.
+        const el = await mount({
+            data: [{ x: 25, y: 50 }, { x: 75, y: 50 }],
+            schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] } },
+            marks: [plot.point({
+                size: 10,
+                channels: {
+                    x: { field: 'x', edit: edit.move() }, y: { field: 'y' },
+                    fill: { fn: (d) => (d.x > 50 ? '#EE7B5E' : '#50AEB7') },
+                },
+            })],
+        });
+        const fill = () => el.dom().querySelector('circle.mark').getAttribute('fill').toLowerCase();
+        const drag = (to) => {
+            const node = { ...el.dom().querySelector('circle.mark').__data__ };
+            el.emit({ type: 'dragstart', node, x: node.cx, y: node.cy });
+            el.emit({ type: 'drag', node, x: to * 3, y: node.cy });
+            el.emit({ type: 'dragend', node, x: to * 3, y: node.cy });
+        };
+        expect(fill()).toBe('#50aeb7');
+        drag(85);
+        await tick();
+        expect(el.getData()[0].x).toBeGreaterThan(50);
+        expect(fill()).toBe('#ee7b5e');
+        drag(20);
+        await tick();
+        expect(fill()).toBe('#50aeb7');
     });
 });

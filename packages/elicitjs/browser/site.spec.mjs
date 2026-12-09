@@ -138,13 +138,7 @@ test('Responsive sizing', async ({ page }) => {
         renderedW: Math.round(svg.getBoundingClientRect().width)
     }));
 
-    const scale = await svgInfo('#scale svg');
-    check('scale: has a viewBox', scale.viewBox === '0 0 480 300', `got ${scale.viewBox}`);
-    check('scale: no fixed width attr', scale.widthAttr == null, `got ${scale.widthAttr}`);
-
     const fixed = await svgInfo('#fixed svg');
-    check('fixed: pixel width attr', fixed.widthAttr === '320', `got ${fixed.widthAttr}`);
-    check('fixed: no viewBox', fixed.viewBox == null, `got ${fixed.viewBox}`);
     check('fixed: rendered ~320px', Math.abs(fixed.renderedW - 320) <= 2, `got ${fixed.renderedW}`);
 
     // Resize the viewport and confirm reflow tracks it while fixed does not.
