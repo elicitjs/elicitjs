@@ -59,6 +59,15 @@ describe('ask_with_visual', () => {
         expect(text).not.toMatch(/Noted|Fix/);
     });
 
+    it('notes a widget card that asks nothing', async () => {
+        const slider = { type: 'slider', domain: [0, 100], value: 40 };
+        const { result, text } = await call(client, 'ask_with_visual', { spec: { widget: slider } });
+        expect(result.isError).toBeFalsy();
+        expect(text).toMatch(/• The slider widget has no "question", so the card asks nothing/);
+        const titled = await call(client, 'ask_with_visual', { spec: { title: 'How likely is rain?', widget: slider } });
+        expect(titled.text).not.toMatch(/no "question"/);
+    });
+
     it('draws nothing for a choice widget with nothing to choose', async () => {
         const bare = await call(client, 'ask_with_visual', { spec: { widget: { type: 'likert', question: 'Remote work helps.' } } });
         expect(bare.result.isError).toBe(true);

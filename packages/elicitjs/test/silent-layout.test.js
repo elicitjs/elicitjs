@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // Layout options with a bad value: the same fallback as before, and a warning.
 import { describe, it, expect } from 'vitest';
-import { layout } from '../src/index.js';
+import { layout, plot } from '../src/index.js';
 import { paddingOf } from '../src/core/fit.js';
 import { slotsOf } from '../src/core/arrange.js';
-import { captureWarnings } from './helpers.js';
+import { captureWarnings, mount } from './helpers.js';
 
 const invalid = (lines) => lines.filter((l) => l.includes('invalid-value') || l.includes('unknown-option'));
 
@@ -89,6 +89,36 @@ describe('layout.hierarchy.contain({ padding })', () => {
             layout.hierarchy.contain({});
         });
         expect(invalid(lines)).toEqual([]);
+    });
+});
+
+describe('a mark\'s contains: { padding }', () => {
+    const boxes = (padding) => mount({
+        width: 400, height: 300, axes: false, motion: false,
+        schema: {
+            structure: 'network',
+            tables: {
+                nodes: { fields: {
+                    id: { type: 'categorical', key: true },
+                    x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 300] },
+                } },
+                nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+            },
+        },
+        data: { nodes: [{ id: 'g', x: 100, y: 100 }, { id: 'a', x: 120, y: 120 }], nesting: [{ child: 'a', parent: 'g' }] },
+        marks: [plot.rect({ id: 'boxes', channels: { x: { field: 'x' }, y: { field: 'y' } }, contains: { padding } })],
+    });
+
+    it('warns on a padding it cannot read, as layout.hierarchy.contain does', () => {
+        expect(invalid(captureWarnings(() => boxes(-4)))).toEqual([
+            '[elicit] invalid-value: mark "boxes" `contains: { padding: -4 }` takes a number of px, 0 or more, or { top, right, bottom, left } of those. Using 0.',
+        ]);
+        expect(invalid(captureWarnings(() => boxes({ top: '8px' })))).toHaveLength(1);
+        expect(invalid(captureWarnings(() => boxes({ x: 4 })))[0]).toContain('unknown-option');
+    });
+
+    it('does not warn on a number, a partial object, or none', () => {
+        expect(invalid(captureWarnings(() => { boxes(0); boxes(12); boxes({ top: 20 }); boxes(undefined); }))).toEqual([]);
     });
 });
 

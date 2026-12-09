@@ -7,7 +7,7 @@
 
 import { makeLayout, layoutOptions, defineLayout, scopeOption, rowTest, pixels } from './define.js';
 import { KEEPS } from '../core/arrange.js';
-import { DEFAULT_PADDING } from '../core/fit.js';
+import { checkPadding } from '../core/fit.js';
 import { DIRECTIONS, PLACES } from '../core/graph/index.js';
 import { warn } from '../core/dev.js';
 
@@ -36,7 +36,7 @@ function contain(options = {}) {
         );
         resolvedFit = false;
     }
-    checkPadding(type, padding);
+    checkPadding(padding, { key: `layout:${type}`, said: (p) => `layout.${type}({ ${p} })`, at: 'padding' });
     return makeLayout({
         type,
         pass: 'contain',
@@ -45,42 +45,6 @@ function contain(options = {}) {
         table,
         options: { where: rowTest(type, where), padding, fit: resolvedFit },
     });
-}
-
-const SIDES = ['top', 'right', 'bottom', 'left'];
-
-/**
- * Warn on a `padding` that `paddingOf` (core/fit.js) cannot read as given. The
- * value passes on unchanged, so the fallback stays: a negative side is 0, any
- * other bad side is the default.
- * @param {string} type @param {any} padding
- */
-function checkPadding(type, padding) {
-    if (padding === undefined) return;
-    /** @param {any} v @param {string | null} side */
-    const check = (v, side) => {
-        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return;
-        const using = typeof v === 'number' && v < 0 ? 0 : DEFAULT_PADDING;
-        const given = side ? `{ ${side}: ${JSON.stringify(v)} }` : JSON.stringify(v);
-        warn(
-            'invalid-value', `layout:${type}:padding:${side || ''}:${JSON.stringify(v)}`,
-            `layout.${type}({ padding: ${given} }) takes a number of px, 0 or more, or ` +
-            `{ top, right, bottom, left } of those. Using ${using}${side ? ` for ${side}` : ''}.`, { at: 'padding' }
-        );
-    };
-    if (padding && typeof padding === 'object' && !Array.isArray(padding)) {
-        const stray = Object.keys(padding).filter((k) => !SIDES.includes(k));
-        if (stray.length) {
-            warn(
-                'unknown-option', `layout:${type}:padding:${stray.join(',')}`,
-                `layout.${type}({ padding }) names ${stray.map((k) => `"${k}"`).join(', ')}; its sides are ` +
-                `top, right, bottom and left. A side not given is ${DEFAULT_PADDING}.`, { at: 'padding' }
-            );
-        }
-        for (const side of SIDES) if (padding[side] !== undefined) check(padding[side], side);
-        return;
-    }
-    check(padding, null);
 }
 
 /** Layouts that need a hierarchy: they work on its nodes. */

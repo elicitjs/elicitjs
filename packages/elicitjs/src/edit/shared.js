@@ -473,19 +473,28 @@ export function nudgeTarget(scale, at, dir, coarse = false) {
         return scale.encode(domain[next]);
     }
 
-    let [lo, hi] = rangeExtent(scale);
-    const step = (hi - lo) * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
-    // Under a zoom the values' limit is wider than the window: a step may leave
-    // the window, and a row outside it is not pulled to the edge.
-    if (scale.limit) {
-        for (const v of scale.limit) {
-            const px = scale.encode(v);
-            if (Number.isNaN(px)) continue;
-            lo = Math.min(lo, px);
-            hi = Math.max(hi, px);
-        }
-    }
+    const [r0, r1] = rangeExtent(scale);
+    const step = (r1 - r0) * (coarse ? NUDGE_FRACTION_COARSE : NUDGE_FRACTION);
+    // A step may leave a zoomed window, and a row outside it is not pulled to the edge.
+    const [lo, hi] = reachExtent(scale);
     return clamp(at + dir * step, lo, hi);
+}
+
+/**
+ * The pixels a value can be put at, [lo, hi]: the scale's range, widened under a
+ * zoom to where the values' `limit` (the declared domain) falls.
+ * @param {any} scale
+ * @returns {[number, number]}
+ */
+export function reachExtent(scale) {
+    let [lo, hi] = rangeExtent(scale);
+    for (const v of scale.limit || []) {
+        const px = scale.encode(v);
+        if (Number.isNaN(px)) continue;
+        lo = Math.min(lo, px);
+        hi = Math.max(hi, px);
+    }
+    return [lo, hi];
 }
 
 /**
@@ -555,14 +564,23 @@ export function linearInvert(px, pxAt0, pxAt1, loVal, hiVal, scale) {
 
 /**
  * The domain extremes [lo, hi] of a resolved channel, from its scale's
- * `domainConfig`. Falls back to [0, 1].
+ * `domainConfig`. Under a zoom they are the declared domain's (`limit`), in the
+ * order the drawn domain runs. Falls back to [0, 1].
  * @param {import('../types').ResolvedChannel | { scale?: any } | null | undefined} ch
  * @returns {[number, number]}
  */
 export function channelDomain(ch) {
     const dom = ch && ch.scale && ch.scale.domainConfig;
-    if (Array.isArray(dom) && dom.length) return [dom[0], dom[dom.length - 1]];
-    return [0, 1];
+    if (!Array.isArray(dom) || !dom.length) return [0, 1];
+    const first = dom[0], last = dom[dom.length - 1];
+    const limit = /** @type {any} */ (ch).scale.limit;
+    if (!limit) return [first, last];
+    // An open end of the limit is not a number: keep the drawn end there.
+    const lo = Math.min(...limit.map(Number)), hi = Math.max(...limit.map(Number));
+    const down = Number(first) > Number(last);
+    const low = Number.isFinite(lo) ? lo : (down ? last : first);
+    const high = Number.isFinite(hi) ? hi : (down ? first : last);
+    return down ? [high, low] : [low, high];
 }
 
 /**
@@ -776,10 +794,9 @@ export function recenterSpan(node, chA, chB, pointer, datum) {
     let p1 = visual - span / 2;
     let p2 = visual + span / 2;
 
-    // Shift the whole span inside the range; invertValue would clamp each end alone.
-    const [r0, r1] = rangeExtent(chA.scale);
-    const rLo = Math.min(r0, r1);
-    const rHi = Math.max(r0, r1);
+    // Shift the whole span inside the range (under a zoom, inside the values'
+    // limit); invertValue would clamp each end alone.
+    const [rLo, rHi] = reachExtent(chA.scale);
     const rangeSpan = rHi - rLo;
     if (span >= rangeSpan) {
         p1 = rLo;

@@ -313,6 +313,46 @@ export function paddingOf(p) {
     return { top: all, right: all, bottom: all, left: all };
 }
 
+const SIDES = ['top', 'right', 'bottom', 'left'];
+
+/**
+ * Warn on a `padding` that `paddingOf` cannot read as given. The value passes
+ * on unchanged, so the fallback stays: a negative side is 0, any other bad side
+ * is the default.
+ * @param {any} padding
+ * @param {{ key: string, said: (inner: string) => string, at?: string, path?: string }} from
+ *   `key` starts the dedup key, `said` writes the option as the author did, and
+ *   `at` or `path` is where the warning points
+ * @returns {void}
+ */
+export function checkPadding(padding, { key, said, at, path }) {
+    if (padding === undefined) return;
+    /** @param {any} v @param {string | null} side */
+    const check = (v, side) => {
+        if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return;
+        const using = typeof v === 'number' && v < 0 ? 0 : DEFAULT_PADDING;
+        const given = side ? `{ ${side}: ${JSON.stringify(v)} }` : JSON.stringify(v);
+        warn(
+            'invalid-value', `${key}:padding:${side || ''}:${JSON.stringify(v)}`,
+            `${said(`padding: ${given}`)} takes a number of px, 0 or more, or ` +
+            `{ top, right, bottom, left } of those. Using ${using}${side ? ` for ${side}` : ''}.`, { at, path }
+        );
+    };
+    if (padding && typeof padding === 'object' && !Array.isArray(padding)) {
+        const stray = Object.keys(padding).filter((k) => !SIDES.includes(k));
+        if (stray.length) {
+            warn(
+                'unknown-option', `${key}:padding:${stray.join(',')}`,
+                `${said('padding')} names ${stray.map((k) => `"${k}"`).join(', ')}; its sides are ` +
+                `top, right, bottom and left. A side not given is ${DEFAULT_PADDING}.`, { at, path }
+            );
+        }
+        for (const side of SIDES) if (padding[side] !== undefined) check(padding[side], side);
+        return;
+    }
+    check(padding, null);
+}
+
 /**
  * Normalize a container's `fit` (`true | false | 'x' | 'y'`) to per-axis flags.
  * @param {any} fit

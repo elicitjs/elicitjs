@@ -4,6 +4,9 @@
 // current one: a zoom in leaves it at the declared domain, a grown domain widens it.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, constraints } from '../src/index.js';
+import { recenterSpan } from '../src/edit/shared.js';
+import { resolveSamples } from '../src/core/samples.js';
+import { createScale } from '../src/core/scales.js';
 import { attach, tick } from './helpers.js';
 
 // A 200 x 100 plot with no margins.
@@ -220,5 +223,72 @@ describe('a map pin under a zoom', () => {
         el.emit({ type: 'drag', x: W * 4, y: now.cy });
         el.emit({ type: 'dragend', x: W * 4, y: now.cy });
         expect(el.getData()[0].lon).toBeCloseTo(-123.0, 9);
+    });
+});
+
+describe('the edits that read a domain read the declared one under a zoom', () => {
+    it('a slide sweeps the declared domain, not the window', async () => {
+        const ds = Elicit.dataset({
+            schema: {
+                x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 10] },
+                s: { type: 'quantitative', domain: [0, 100] },
+            },
+            data: [{ x: 50, y: 5, s: 50 }],
+        });
+        const el = attach(ds.chart({
+            ...frame,
+            marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 's', edit: edit.slide() } } })],
+        }));
+        await tick();
+        ds.setDomain('s', [40, 60]);
+        const node = el.dom().querySelector('circle.mark');
+        // One key step is 2px of a 120px track, over a domain of 100.
+        el.emit({ type: 'nudge', node: node.__data__, dx: 1, dy: 0 });
+        expect(ds.getData()[0].s).toBeCloseTo(50 + (2 / 120) * 100, 6);
+        // And a value past the window is kept.
+        for (let i = 0; i < 12; i++) el.emit({ type: 'nudge', node: el.dom().querySelector('circle.mark').__data__, dx: 1, dy: 0, shiftKey: true });
+        expect(ds.getData()[0].s).toBeGreaterThan(60);
+        expect(ds.getData()[0].s).toBeLessThanOrEqual(100);
+    });
+
+    // A scale as the engine hands it to an edit: zoomed to `window`, limited to `declared`.
+    const zoomed = (type, declared, window) => {
+        const scale = createScale({ type, domain: window }, [0, 200]);
+        scale.limit = declared;
+        return scale;
+    };
+
+    it('a span is recentred inside the declared domain, not the window', () => {
+        const scale = zoomed('linear', [0, 100], [40, 60]);
+        const ch = (name, field) => ({ name, field, scale });
+        const at = (value) => ({ x: scale.encode(value), y: 50 });
+        const row = { a: 45, b: 55 };
+        const span = (value) => recenterSpan(null, ch('x1', 'a'), ch('x2', 'b'), at(value), row);
+        expect(span(80).a).toBeCloseTo(75, 6);
+        expect(span(80).b).toBeCloseTo(85, 6);
+        // The declared domain still stops it, with its width kept.
+        expect(span(99).a).toBeCloseTo(90, 6);
+        expect(span(99).b).toBeCloseTo(100, 6);
+    });
+
+    it('a count of samples is laid on the declared domain; the default follows the ticks drawn', () => {
+        expect(resolveSamples(createScale({ type: 'linear', domain: [0, 100] }, [0, 200]), 5)).toEqual([0, 25, 50, 75, 100]);
+        const scale = zoomed('linear', [0, 100], [40, 60]);
+        expect(resolveSamples(scale, 5)).toEqual([0, 25, 50, 75, 100]);
+        expect(resolveSamples(scale, { count: 3 })).toEqual([0, 50, 100]);
+        const ticks = resolveSamples(scale);
+        expect(Math.min(...ticks)).toBe(40);
+        expect(Math.max(...ticks)).toBe(60);
+        // A domain drawn downwards keeps its direction.
+        expect(resolveSamples(zoomed('linear', [0, 100], [60, 40]), 3)).toEqual([100, 50, 0]);
+    });
+
+    it('a time interval of samples covers the declared domain', () => {
+        const jan = new Date(2026, 0, 1), dec = new Date(2026, 11, 1);
+        const months = resolveSamples(createScale({ type: 'time', domain: [jan, dec] }, [0, 200]), { every: 'month' });
+        expect(months).toHaveLength(12);
+        const scale = zoomed('time', [jan, dec], [new Date(2026, 4, 1), new Date(2026, 6, 1)]);
+        expect(resolveSamples(scale, { every: 'month' })).toEqual(months);
+        expect(resolveSamples(scale, 2)).toEqual([jan, dec]);
     });
 });

@@ -50,6 +50,10 @@ export function designNotes({ json, spec, chart, controls, card = false }) {
         const missing = [!json.title && '`title` (the question)', !json.caption && '`caption` (what to do: drag, click, draw)'].filter(Boolean);
         if (missing.length) notes.push(`The card has no ${missing.join(' or ')}. The person sees the card on its own after the chat scrolls: put the words on it.`);
     }
+    // A widget draws its `question`, and that is '' unless it is given.
+    if (widget && typeof widget === 'object' && !widget.question && !json.title) {
+        notes.push(`The ${widget.type} widget has no "question", so the card asks nothing. The person sees the card on its own after the chat scrolls: put the question on it.`);
+    }
 
     // A sum rule the seeds don't meet: the first drag jumps the other values.
     let rows = null;

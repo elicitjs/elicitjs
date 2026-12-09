@@ -8,6 +8,10 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `legend({ tickValues })`: a continuous legend's exact tick values, read as on an axis (Dates or timestamps on a temporal scale).
 
 **Changed**
+- `guides.quadrants`: the axis titles are `xTitle` and `yTitle`, as on `widgets.lineCone`. `x` → `xTitle`, `y` → `yTitle`. An old name warns with the new one and is not read.
+- Under a zoom, `edit.slide` sweeps the field's declared domain and a moved span stops at its ends. Both used the zoomed window, so a slide could not take a value past it.
+- `samples` given as a count or a time interval (`edit.line.newSeries`, `edit.line.draw`) is laid on the field's declared domain, so a zoom does not move the anchors. It used to be laid on the zoomed window. The default still follows the ticks drawn.
+- A mark's `contains: { padding }` warns as `layout.hierarchy.contain({ padding })` does: `invalid-value` on a side that is not a number of 0 or more, `unknown-option` on a side it does not have. The fallback is unchanged.
 - `constraints.clamp`: a `min` or `max` that is `null` is read as omitted, so that bound is the field's declared domain. One that is not a number or a Date warns `invalid-value` and is read the same way. `null` used to bound the value at 0, and a non-number wrote `NaN` into the row.
 - `constraints.maintainSum({ total })` that is `NaN` or infinite warns `invalid-value` and the constraint accepts every edit. It used to write `NaN` into the rows.
 - An option given a value it does not take now warns `invalid-value` and keeps the fallback it had. These used to fall back without a word:

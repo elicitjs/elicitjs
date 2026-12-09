@@ -106,7 +106,7 @@ export const GUIDE_OPTIONS = {
     options: ['labelOffset', 'size', 'control'],
     cellGrid: ['padding'],
     sliderTrack: ['format'],
-    quadrants: ['x', 'y'],
+    quadrants: ['xTitle', 'yTitle'],
     // Pointer-following guides (guides/tip.js, guides/crosshair.js).
     tip: ['mark', 'text', 'anchor', 'dx', 'dy', 'fill', 'stroke', 'fontSize', 'format', 'touch'],
     crosshair: ['x', 'y', 'readout', 'stroke', 'strokeDash', 'fontSize', 'format', 'touch'],

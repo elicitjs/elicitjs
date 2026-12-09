@@ -19,7 +19,7 @@ calibration page — its density and tone is the target for every other page.
 4. **Keep every API fact.** Option names, defaults, required props, gesture
    verbs, real constraints all stay — brevity trims prose, not information.
    Never name an internal-only function (e.g. a private helper like
-   `mintDatum`) in reader-facing prose — if it's not exported, it's not the
+   `withKey`) in reader-facing prose — if it's not exported, it's not the
    reader's concern.
 5. **Lead = purpose + primary shape.** A page's `<Lead>` states what the
    mark/edit is for and its main API surface in 1–3 sentences. Sections
@@ -131,7 +131,7 @@ escape hatch" from the section title itself, not just the prose:
 > `draw` on [Geo](/marks/geo) invert a map projection instead. `remove` and
 > `edit.line.removeSeries` take rows back." The "one mark" rule moved into
 > the `create` section, next to the example it actually governs.
-> `mintDatum` (an internal helper, not exported) was dropped entirely.
+> `mintDatum` was dropped entirely: a reader of that page never calls it.
 
 **Unecessary you never**
 

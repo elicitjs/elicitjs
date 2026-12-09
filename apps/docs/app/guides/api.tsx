@@ -307,7 +307,7 @@ export const api: ApiEntry[] = [
       "guides.options({ labelOffset, size, control }) → Guide   // a choice's options",
       "guides.cellGrid({ padding }) → Guide          // a matrix's cells + headers",
       "guides.sliderTrack({ format }) → Guide        // a track with end labels",
-      "guides.quadrants({ x, y }) → Guide            // centred axes + four end labels",
+      "guides.quadrants({ xTitle, yTitle }) → Guide            // centred axes + four end labels",
     ],
     options: [
       {
@@ -341,7 +341,7 @@ export const api: ApiEntry[] = [
         desc: "How the two end labels read.",
       },
       {
-        name: "quadrants.x / y",
+        name: "quadrants.xTitle / yTitle",
         type: "string",
         default: "—",
         desc: "The variable name to label each axis's high and low ends with.",

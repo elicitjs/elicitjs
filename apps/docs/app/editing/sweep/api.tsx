@@ -46,7 +46,7 @@ export const api: ApiEntry[] = [
         name: "samples",
         type: "number | any[]",
         default: "the scale's ticks",
-        desc: "Domain grid points the drawn value snaps to: a count, explicit positions, or a time interval.",
+        desc: "Domain grid points the drawn value snaps to: a count, explicit positions, or a time interval. A count or an interval is laid on the field’s declared domain, so a zoom does not move the grid.",
       },
       {
         name: "minDist",
@@ -108,7 +108,7 @@ export const api: ApiEntry[] = [
         name: "samples",
         type: "number | any[]",
         default: "the scale's ticks",
-        desc: "Where the anchors go: a count, explicit domain positions, or a time interval.",
+        desc: "Where the anchors go: a count, explicit domain positions, or a time interval. A count or an interval is laid on the field’s declared domain, so a zoom does not move the anchors.",
       },
       {
         name: "series",

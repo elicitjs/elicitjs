@@ -120,7 +120,7 @@ Stock `pick` values (`direct`, `nearest`, `plane`, `probe`, `sweep`, …) cover 
 
 <Section id="glyphs" title="Glyphs: prefer a group of marks">
 
-If a glyph’s handles map to distinct fields of a row, build it as a [`composite`](/marks/composite): ordinary marks over the same rows. Direct picks then keep each handle to its own field. Use `node.channel` with a `when` guard only when several handles must live on one feature over one datum, because their positions are derived rather than stored as fields.
+If a glyph’s handles map to distinct fields of a row, build it as a [`composite`](/marks/composite): ordinary marks over the same rows. Direct picks then keep each handle to its own field. Put several handles on one feature over one datum only when their positions are derived rather than stored as fields. Then tag each handle’s node with `channel` and wrap its edit in `claimEdge(edit, name)`, so the edit takes only the handle it names.
 
 Put a whole-dataset plane gesture (`create`, `rotate`, …) on exactly one mark. Two marks with the same plane edit fire twice per click.
 

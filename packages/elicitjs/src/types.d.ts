@@ -4161,7 +4161,7 @@ export interface CellGridGuideOptions {
   padding?: number;
 }
 export interface SliderTrackGuideOptions { id?: string; format?: Format }
-export interface QuadrantsGuideOptions { id?: string; x?: string; y?: string }
+export interface QuadrantsGuideOptions { id?: string; xTitle?: string; yTitle?: string }
 /** `guides.tip`: the row under the pointer, drawn as a box of its values. */
 export interface TipGuideOptions {
   id?: string;
