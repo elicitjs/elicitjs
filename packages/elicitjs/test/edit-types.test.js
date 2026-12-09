@@ -12,12 +12,9 @@ describe("every scoped edit's type is its dotted path", () => {
         for (const [member, factory] of Object.entries(family)) {
             if (typeof factory !== 'function') continue;
             it(`edit.${ns}.${member}() reports a "${ns}." type`, () => {
-                let made;
-                try { made = factory({}); } catch { return; } // needs options
-                for (const e of [made].flat(Infinity)) {
-                    if (!e || typeof e !== 'object' || typeof e.type !== 'string') continue;
-                    expect(e.type.startsWith(`${ns}.`), `type "${e.type}"`).toBe(true);
-                }
+                const made = [factory({})].flat(Infinity);
+                expect(made.length).toBeGreaterThan(0);
+                for (const e of made) expect(e.type.startsWith(`${ns}.`), `type "${e.type}"`).toBe(true);
             });
         }
     }

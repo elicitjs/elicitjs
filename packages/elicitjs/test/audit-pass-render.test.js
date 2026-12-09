@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 // Regression tests for the elements / guides / rendering audit pass: one per fix.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, elements, guides, edit, constraints, setWarnings } from '../src/index.js';
 import { resolveTheme } from '../src/core/theme.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
 import { bindPointerEvents } from '../src/renderers/pointer.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, wait } from './helpers.js';
 
-const wait = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
+const fakeTime = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] });
 setWarnings(false);
 
 const groups = ['north', 'south', 'east', 'west', 'centre'];
@@ -106,6 +106,7 @@ describe('D3Renderer.destroy()', () => {
     });
 
     it('leaves a chart that takes no click, key or pointermove', async () => {
+        fakeTime();
         let changes = 0;
         let renders = 0;
         const c = scatter({
@@ -132,6 +133,7 @@ describe('D3Renderer.destroy()', () => {
 
 describe('pointer tracking (SVG)', () => {
     it('a move still waiting for its frame cannot bring a tip back after the pointer left', async () => {
+        fakeTime();
         const c = Elicit({
             width: 300, height: 200, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
             schema: { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },

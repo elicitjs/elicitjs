@@ -4,7 +4,7 @@
 // on the node and is painted through <defs>.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -43,16 +43,11 @@ describe('titles', () => {
         expect(+caption.getAttribute('y')).toBeGreaterThan(plotBottom);
     });
     it('do not warn as unknown spec keys', async () => {
-        const { setWarnings: sw } = await import('../src/index.js');
-        sw(true);
-        const warned = [];
-        const orig = console.warn;
-        console.warn = (m) => warned.push(String(m));
-        chart({ title: 'T' });
-        await tick();
-        console.warn = orig;
-        sw(false);
-        expect(warned.some((w) => /title/.test(w))).toBe(false);
+        const warned = await captureWarnings(async () => {
+            chart({ title: 'T' });
+            await tick();
+        });
+        expect(warned).toEqual([]);
     });
 });
 

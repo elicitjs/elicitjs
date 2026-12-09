@@ -2,11 +2,11 @@
 // Zoom is a DOMAIN change: a wheel over the plot narrows the view's declared
 // domain about the value under the pointer, through the same commit a handle
 // drag takes (undoable, notified), and `setDomain` is its external twin.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { clipRect, clipProblem } from '../src/core/scene.js';
 import { clipVisible } from '../src/edit/pick.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, wait } from './helpers.js';
 
 setWarnings(false);
 
@@ -41,13 +41,15 @@ describe('edit.view.zoom', () => {
     });
 
     it('is the only edit the plane runs, leaves y alone, and coalesces into one undo step', async () => {
+        // The wheel's undo transaction closes on a timer.
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] });
         const { el, changes } = chart();
         await tick();
         el.emit({ type: 'wheel', x: 140, y: 90, deltaY: -100, rawEvent: {} });
         el.emit({ type: 'wheel', x: 140, y: 90, deltaY: -100, rawEvent: {} });
         expect(el.getSchema().y.domain).toEqual([0, 10]);
         expect(changes.length).toBe(2);
-        await new Promise((r) => setTimeout(r, 400));
+        await wait(400);
         el.undo();
         expect(el.getSchema().x.domain).toEqual([0, 100]);
     });

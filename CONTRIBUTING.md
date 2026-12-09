@@ -57,7 +57,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run bench -w elicitjs` | Time a drag across five charts in Chromium (see below) |
 | `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index (see [The MCP server](#the-mcp-server)) |
 
-Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, `verify:touch`, …) run in the package:
+Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, …) run in the package:
 `npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
 
 `gen:schema` writes `packages/elicitjs/spec.schema.json`, the JSON Schema of a JSON spec, from the

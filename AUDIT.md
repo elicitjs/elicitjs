@@ -61,7 +61,19 @@ U5 was measured and left: with the library loaded once per worker, "is current" 
 its file (1.5 s) is no longer the longest; the `ui-*` files are, at about 2 s each, from the real
 waits in U6. A hash of the generator's inputs would be a weaker test for no gain in wall time.
 
-Open from section 2: T4 (now worth about 6 s, so not worth doing alone), T8, U2, U6 to U9, C6, and the docs-shell hydration error, which still shows on `next dev` runs only.
+Open from section 2: T4 (now worth about 6 s, so not worth doing alone), T8, U2, U9.
+
+**Tests you can trust** (branch `chore/test-trust`, 9 December). The full chain passes: 2,520 unit
+tests, 105 MCP tests, 1,069 browser checks in 174 tests, no warnings.
+
+| Item | Result |
+|---|---|
+| U7 | No factory throws on empty options today, so the `catch { return; }` in `json-compile.test.js` and `edit-types.test.js` were dead; they are gone, and a factory that starts to throw now fails its test. `papercuts.test.js` read `spy.mock.calls` after `mockRestore()`, which empties them in vitest 5, so its three "no warning" checks passed on nothing; it uses `captureWarnings` now. Those three and `titles.test.js` assert no warning at all, not the absence of a phrase. No other file reads a spy after restoring it. |
+| U8 | "Every docs example's JSON form validates" moved to `packages/mcp/test/docs.test.js`, which owns the index; it reads the schema through `elicitjs/spec.schema.json`. The MCP has `ajv` as a dev dependency. `check:changed` runs the MCP tests when `spec.schema.json` changes. |
+| C6 | `scripts/verify-touch.mjs` is `browser/touch.spec.mjs`, five tests on a phone-sized page, so the full gate, CI and `check:changed` run it; `verify:touch` is gone. Its two "does not scroll the page" checks failed on `main`: they added up every scroll box, and the docs' section strip scrolls itself sideways for half a second after the page moves. They now count only the window and the chart's own ancestors. |
+| Hydration | The "Colour theme" menu's Radix trigger took an id from `useId` that differed between server and client on `next dev`. `ThemeToggle` draws the plain button until it has mounted. The touch spec failed on it in 2 of 4 dev runs before, 0 of 6 after. |
+| MCP flake | Not seen in 8 runs of `test:mcp`. `charts.test.js` got its own chart store in `d2107f8`, after the audit saw it fail; "the latest chart" being another file's was the likely cause. |
+| U6 | The four `ui` test files, `zoom.test.js` and two tests in `audit-pass-render.test.js` run on fake timers. `test/helpers.js` has `wait(ms)`: it advances the clock when the test faked `setTimeout`, and sleeps otherwise; `tick`, `frame` and `linger` use it. Cutting `linger` short fails three tests, so the waits still count. One worker: 24.2 s → 19.4 s; in parallel about 9 s → 8.5 s, near the noise. |
 
 **Bugs, section 3.1** (branch `fix/data-bugs`). Each has
 its own commit and a new test file that failed before the fix.

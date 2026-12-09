@@ -1,9 +1,18 @@
 // Shared by the unit tests. `test/setup.js` runs `cleanup` after every test.
+import { vi } from 'vitest';
 import { Elicit, setWarnings } from '../src/index.js';
 import { warningsEnabled } from '../src/core/dev.js';
 
+// Read before any test can fake it.
+const realSetTimeout = globalThis.setTimeout;
+
+/** Let `ms` pass: at once when the test has faked `setTimeout`, otherwise for real. @param {number} ms */
+export const wait = (ms) => (globalThis.setTimeout !== realSetTimeout
+    ? vi.advanceTimersByTimeAsync(ms)
+    : new Promise((r) => setTimeout(r, ms)));
+
 /** Wait one macrotask, so a chart's first frame and any queued draw have run. */
-export const tick = () => new Promise((r) => setTimeout(r, 0));
+export const tick = () => wait(0);
 
 /** Charts put on the page by `attach` or `mount` in the running test. */
 const charts = [];

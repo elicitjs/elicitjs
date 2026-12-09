@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // The general `ui` parts: the context menu, proximity actions and resize handles.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Elicit, ui, edit, plot, setWarnings } from '../src/index.js';
 import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
 import { tick, attach, captureWarnings } from './helpers.js';
+
+// The UI's linger and frame throttle run on timers: fake them, so a test waits no real time.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
 
 async function mount(spec, parts) {
     const el = Elicit(spec);

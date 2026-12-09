@@ -3,10 +3,13 @@
 // end is moved by its handle, reached along the link. So the handle gives way to
 // the dot while the port's node is lit, and the link's hit path never reaches over
 // the node at a port, wherever the link mark paints.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Elicit, plot, edit, ui } from '../src/index.js';
 import { mount, tick, attach } from './helpers.js';
 import { flowSpec, fire, frame } from './ui-fixtures.js';
+
+// The UI's linger and frame throttle run on timers: fake them, so a test waits no real time.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
 
 const spec = () => ({
     width: 400, height: 200, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,

@@ -31,8 +31,7 @@ describe('every exported factory is a keyword', () => {
             it(`${ns}.${type}`, () => {
                 const positional = SPEC_POSITIONAL[`${ns}.${type}`] || [];
                 const d = { type, ...Object.fromEntries(positional.map((p) => [p, p === 'fn' ? 'noop' : 'text'])) };
-                let direct;
-                try { direct = NAMESPACES[ns][type](...positional.map((p) => (p === 'fn' ? () => undefined : 'text')), {}); } catch { return; }
+                const direct = NAMESPACES[ns][type](...positional.map((p) => (p === 'fn' ? () => undefined : 'text')), {});
                 const made = compile({ [slot]: [d] }, { functions: { noop: () => undefined } })[slot];
                 expect(made.map((m) => m.type)).toEqual([direct].flat(Infinity).map((m) => m.type));
             });
@@ -41,8 +40,7 @@ describe('every exported factory is a keyword', () => {
     for (const type of tables.edit.keys()) {
         it(`edit.${type}`, () => {
             const d = type === 'custom' ? { type, fn: 'noop' } : { type };
-            let direct;
-            try { direct = type === 'custom' ? edit.custom(() => undefined) : tables.edit.get(type)({}); } catch { return; }
+            const direct = type === 'custom' ? edit.custom(() => undefined) : tables.edit.get(type)({});
             const made = compile({ marks: [{ type: 'point', edits: [d] }] }, { functions: { noop: () => undefined } }).marks[0].edits;
             expect(made.map((e) => e.type)).toEqual([direct].flat(Infinity).map((e) => e.type));
         });

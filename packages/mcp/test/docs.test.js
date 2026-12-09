@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { getCorpus, INDEX_FILE } from '../src/docs.js';
 import { runSpec } from '../src/runtime.js';
@@ -28,6 +30,21 @@ describe('the docs index', () => {
             const r = await runSpec({ code: ex.code });
             if (!r.ok) failed.push(`${ex.id}: ${r.errors[0].split('\n')[0]}`);
         }
+        expect(failed).toEqual([]);
+    });
+
+    // The library's published schema, read through its package export.
+    it('has JSON forms that elicitjs/spec.schema.json accepts', () => {
+        const schema = JSON.parse(fs.readFileSync(createRequire(import.meta.url).resolve('elicitjs/spec.schema.json'), 'utf8'));
+        const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
+        // An example that builds several charts records each spec as { call, json }.
+        const specs = [...getCorpus().examples.values()].filter((ex) => ex.json).flatMap((ex) => (Array.isArray(ex.json)
+            ? ex.json.map((j, i) => ({ id: `${ex.id}[${i}]`, json: j.json }))
+            : [{ id: ex.id, json: ex.json }]));
+        expect(specs.length).toBeGreaterThan(300);
+        const failed = specs
+            .map((s) => (validate(s.json) ? null : `${s.id}: ${validate.errors.slice(0, 3).map((e) => `${e.instancePath} ${e.message}`).join('; ')}`))
+            .filter(Boolean);
         expect(failed).toEqual([]);
     });
 

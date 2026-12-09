@@ -1,6 +1,7 @@
-// spec.schema.json: generated from the library, current, and true to the docs.
-// Every docs example's JSON form (recorded in the MCP's docs index) validates;
-// specs the library warns about or `compile` rejects do not.
+// spec.schema.json: generated from the library and current. A small spec validates;
+// specs the library warns about or `compile` rejects do not. That every docs
+// example's JSON form validates is tested in the MCP package, which owns the docs
+// index (packages/mcp/test/docs.test.js).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,20 +26,6 @@ describe('spec.schema.json', () => {
     it('is current (npm run gen:schema)', async () => {
         expect(fs.readFileSync(file, 'utf8')).toBe(JSON.stringify(await specSchema()) + '\n');
     }, 30000);
-
-    it('validates every docs example\'s JSON form', () => {
-        const index = JSON.parse(fs.readFileSync(path.join(here, '../../mcp/assets/docs-index.json'), 'utf8'));
-        // An example that builds several charts records each spec as { call, json }.
-        const examples = index.examples.filter((e) => e.json).flatMap((e) => (Array.isArray(e.json)
-            ? e.json.map((j, i) => ({ id: `${e.id}[${i}]`, json: j.json }))
-            : [{ id: e.id, json: e.json }]));
-        expect(examples.length).toBeGreaterThan(300);
-        const failed = examples
-            .map((e) => ({ id: e.id, errors: errorsOf(e.json) }))
-            .filter((r) => r.errors.length)
-            .map((r) => `${r.id}: ${r.errors.slice(0, 3).join('; ')}`);
-        expect(failed).toEqual([]);
-    });
 
     it('takes a small spec with an edit, a constraint, a guide, a layout and a look', () => {
         expect(errorsOf({

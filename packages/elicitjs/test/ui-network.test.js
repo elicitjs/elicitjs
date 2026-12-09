@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 // `ui.network`: the icons beside a port and on a link, the menu and the grips,
 // each backed by a named edit of the spec.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Elicit, ui, setWarnings } from '../src/index.js';
 import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
 import { tick, attach } from './helpers.js';
+
+// The UI's linger and frame throttle run on timers: fake them, so a test waits no real time.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
 
 async function mount(spec, options) {
     const el = Elicit(spec);

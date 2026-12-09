@@ -1,17 +1,10 @@
 // @vitest-environment jsdom
 // Papercuts every gallery author hit (§4) and the false-positive warnings (§5).
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, elements, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 const quiet = () => setWarnings(false);
-/** Collect [elicit] warnings emitted while `fn` runs. */
-async function warningsDuring(fn) {
-    setWarnings(true);
-    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try { await fn(); } finally { spy.mockRestore(); setWarnings(false); }
-    return spy.mock.calls.map((c) => String(c[0]));
-}
 
 describe('slide on x', () => {
     it('increases to the right by default', async () => {
@@ -94,7 +87,7 @@ describe('y-axis title', () => {
 
 describe('false-positive warnings', () => {
     it('slide on a sequential fill is not reported as a dead channel', async () => {
-        const seen = await warningsDuring(async () => {
+        const seen = await captureWarnings(async () => {
             const el = Elicit({
                 width: 300, height: 200,
                 schema: { k: { type: 'categorical', domain: ['a'] }, n: { type: 'quantitative', domain: [0, 100] } },
@@ -104,10 +97,10 @@ describe('false-positive warnings', () => {
             attach(el);
             await tick();
         });
-        expect(seen.some((w) => /cannot be inverted/.test(w))).toBe(false);
+        expect(seen).toEqual([]);
     });
     it('an axis edit beside a nearest move is not a duplicate plane edit', async () => {
-        const seen = await warningsDuring(async () => {
+        const seen = await captureWarnings(async () => {
             const el = Elicit({
                 width: 300, height: 200,
                 schema: { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
@@ -118,11 +111,11 @@ describe('false-positive warnings', () => {
             attach(el);
             await tick();
         });
-        expect(seen.some((w) => /plane-pick edit over the same rows/.test(w))).toBe(false);
+        expect(seen).toEqual([]);
     });
     it('a planar (identity) projection is not checked for ring winding', async () => {
         const square = { type: 'Polygon', coordinates: [[[0, 0], [0, 100], [100, 100], [100, 0], [0, 0]]] };
-        const seen = await warningsDuring(async () => {
+        const seen = await captureWarnings(async () => {
             const el = Elicit({
                 width: 300, height: 200,
                 projection: { type: 'identity', domain: square },
@@ -133,7 +126,7 @@ describe('false-positive warnings', () => {
             attach(el);
             await tick();
         });
-        expect(seen.some((w) => /ring winding/.test(w))).toBe(false);
+        expect(seen).toEqual([]);
     });
 });
 
