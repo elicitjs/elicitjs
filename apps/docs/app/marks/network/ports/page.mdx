@@ -11,6 +11,7 @@ import portsAny from './_examples/ports-any.example.txt';
 import portsRewire from './_examples/ports-rewire.example.txt';
 import portsLimits from './_examples/ports-limits.example.txt';
 import sides from './_examples/sides.example.txt';
+import docking from './_examples/dock.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -18,37 +19,73 @@ export default function Layout({ children }) {
 
 # Ports and routing
 
-<Lead>A link meets the shape its node mark draws. A `ports` channel puts dots on a node&rsquo;s edges where links start and end, and `sourceSide` and `targetSide` pin or record which edge each end uses.</Lead>
+<Lead>A link meets the outline its node mark draws. `dock` says how an end finds its place on it, `gap` spreads ends that share a side, a `ports` channel puts dots on a node&rsquo;s sides where links start and end, and `sourceSide` and `targetSide` pin or record which side each end uses.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="routing" title="Where a link meets a node">
 
-A link meets the shape the node mark draws: a dot's circle, a rect's edges, a sticker's paper. With no node mark, it ends at each node's position.
+A link meets the **outline** the node mark draws: a dot's circle, an ellipse, a rect's edges and rounded corners, a sticker's paper, a shape's triangle or star, a face's head. Port dots sit on the same outline, and a link dropped on a node lands only inside it. With no node mark, a link ends at each node's position.
 
-How an end meets the shape depends on whether the node has [ports](#ports):
+Each end of a link is in one of four states, the first that applies:
 
-- **With ports**, an end connects to a port. A pinned end uses the port on its side. An unpinned end uses the usable port facing the other node, and switches ports when the nodes pass each other.
-- **Without ports**, an unpinned end slides. It sits where the line between the two centres leaves the shape, and moves smoothly as the nodes move. A pinned end sits at the middle of its edge.
+- **Pinned.** `sourceSide` or `targetSide` names its side.
+- **At a port.** The node has [ports](#ports). The end takes the usable port that faces the other node.
+- **On a side.** `dock` is `"side"`. The end sits on the side that faces the other node.
+- **Sliding.** `dock` is `"slide"`. The end sits where the line toward the other end leaves the outline, and moves smoothly as the nodes move.
 
-`inset` sets how far from a node's shape a link stops, in px (default `0`). `sourceInset` and `targetInset` set each end. An end at a port touches the port. An arrowhead fits in the gap.
+`dock` sets how an unpinned end meets a node without ports:
 
-An `"orthogonal"` connector leaves each end square to its edge and joins the two with the fewest turns. Two sliding ends nearly in line join with one straight leg; further apart, they join with a Z. It routes around a node in the way. Overlapping nodes get the plain route. `"line"` and `"bezier"` connectors also meet the shape, and a bezier leaves a pinned edge square-on.
+<div className="api-table-wrap">
+  <table className="api-table">
+    <thead>
+      <tr><th><code>dock</code></th><th>an unpinned end</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>"auto"</code> (default)</td><td><code>"side"</code> for <code>curve: "orthogonal"</code>, <code>"slide"</code> for every other curve</td></tr>
+      <tr><td><code>"side"</code></td><td>on the side facing the other node, spread with the other ends on that side</td></tr>
+      <tr><td><code>"slide"</code></td><td>on the outline, where the line toward the other end leaves it</td></tr>
+    </tbody>
+  </table>
+</div>
 
-A node turned by `angle` turns its edges and ports with it, and a side names the node's own edge. An `"orthogonal"` connector runs on the screen's axes, so it meets a turned node on the upright box around it.
+The side that **faces** the other node depends on the space between the two boxes. Apart on x only, it is the left or right side; apart on y only, the top or bottom. Apart on both, the side follows the axis most of the chart's links run along, so a left-to-right flow uses left and right sides and a top-down tree uses top and bottom. An end changes side only where one box stops overlapping the other on an axis. Ports use the same rule: an end takes the facing port, else the facing port on the other axis.
 
-`sourceOffset` and `targetOffset` move a pinned end along its edge, as a fraction from `-0.4` to `0.4`. Positive runs clockwise: right along the top, down the right, left along the bottom, up the left.
+To place a side end, the link starts on that side of the node's box and moves inward until it touches the outline. `top` on a triangle is its apex.
+
+`gap` is the space kept between links, in px (default `10`). Ends on the same side of a node, at its middle or at its port, spread `gap` px apart. They are ordered by where each link's other end lies, so links don't cross by the node, and they pack closer when the side is too short. `gap: 0` puts them on one point.
+
+`sourceOffset` and `targetOffset` place an end along its side, as a fraction of the side from its middle, from `-0.5` to `0.5` (the corners). Positive runs clockwise: right along the top, down the right, left along the bottom, up the left. An end placed past the outline's reach on that side stops at its edge. An end with an offset keeps it and is left out of the spread. On a sliding end, the offset moves it along the side it slid to.
+
+<Example
+  code={docking}
+  title="Docking on the outline"
+  blurb="Shape nodes. The hub's two links slide; the rest sit on the sides that face each other, spread 8px apart."
+  try={(
+    <>
+      <b>Drag</b> the circle round the triangle: its link slides round both outlines.{" "}
+      <b>Drag</b> the square straight above the triangle: the two links into it move from
+      its left side to its bottom, and spread there. The arrowheads touch the shapes.
+    </>
+  )}
+/>
+
+`inset` sets how far from a node's outline a link stops, in px (default `0`). `sourceInset` and `targetInset` set each end. An end at a port touches the port. An arrowhead fits in the gap, its tip on the outline. Both back off along the link's own direction at that end.
+
+An `"orthogonal"` connector leaves each end square to its side and joins the two with the fewest turns. Two ends nearly in line join with one straight leg; further apart, they join with a Z. It routes around a node in the way, and overlapping nodes get the plain route. `"line"` and `"bezier"` connectors meet the outline too, and a bezier leaves a side end square-on.
+
+A node turned by `angle` turns its sides and ports with it, and a side names the node's own side. An `"orthogonal"` connector runs on the screen's axes, so a side on a turned node is the side of the space it takes on screen, and the end still touches the turned outline.
 
 <Example
   code={routing}
   title="Routing"
-  blurb="Notes without ports: one connector straightened, one detouring around a node, one taking the perpendicular edges."
+  blurb="Notes without ports: one connector straightened, one detouring around a node, one taking the perpendicular sides."
   try={(
     <>
       <b>Drag</b> <i>Legal review</i> out of the way and the long connector takes the
       direct route. <b>Drag</b> <i>Score</i> sideways and its connector from{" "}
       <i>Collect</i> goes from straight to a Z. <b>Drag</b> <i>Ship</i> in a circle
-      round <i>Publish</i> and watch the ends slide along the boxes.
+      round <i>Publish</i> and watch each end move to the side that faces the other note.
     </>
   )}
 />
@@ -57,7 +94,7 @@ A node turned by `angle` turns its edges and ports with it, and a side names the
 
 <Section id="ports" title="Ports">
 
-A **port** is a dot on a node's edge where a link starts or ends. Declare ports with a `ports` channel on the mark that draws the nodes (any mark in [What can be a node](/marks/network/drawing#node-marks)), and put `edit.network.connect()` on it:
+A **port** is a dot at the middle of a node's side, on its outline, where a link starts or ends. Declare ports with a `ports` channel on the mark that draws the nodes (any mark in [What can be a node](/marks/network/drawing#node-marks)), and put `edit.network.connect()` on it:
 
 ```js
 sticker({
@@ -151,7 +188,7 @@ The gestures write those columns, and write the links table's `source` and `targ
   </table>
 </div>
 
-A `null` side is unpinned. It meets the facing port, or slides along a node that has no ports. With no side channel or [side option](#sides), every end is unpinned.
+A `null` side is unpinned. It meets the facing port, or meets a node that has no ports as [`dock`](#routing) says. With no side channel or [side option](#sides), every end is unpinned.
 
 `edit.network.rewire()` in the `link` mark's `edits` puts a handle on each end while you hover the connector. Drag one to another node to reconnect it, or into empty space to disconnect it. `rewire({ channels: ["target"] })` handles one end only.
 
@@ -187,7 +224,7 @@ Constraints decide which ports show. Here each step shows an `out` port until it
 
 <Section id="sides" title="Pinned sides">
 
-As options, `sourceSide` and `targetSide` pin every link's ends to `"top"`, `"right"`, `"bottom"` or `"left"`, so a diagram reads the same way however the boxes are arranged. Both default to `null`. A pinned end leaves its edge square-on, and routes around its own box if the other node is behind it.
+As options, `sourceSide` and `targetSide` pin every link's ends to `"top"`, `"right"`, `"bottom"` or `"left"`, so a diagram reads the same way however the boxes are arranged. Both default to `"auto"`, unpinned. A pinned end leaves its side square-on, and routes around its own box if the other node is behind it. Pinned ends on one side spread `gap` px apart.
 
 The options set how links draw and write nothing to the data. Give one `{ fn: d => … }` to derive a side from a column you already have. To record sides in the data, use channels; see [Recording sides](#recording).
 

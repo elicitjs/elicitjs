@@ -6,6 +6,7 @@ import { Lead } from "../../components/Lead";
 import { api } from "./api";
 
 import twoMarksOneDataset from "./_examples/two-marks-one-dataset.example.txt";
+import marksTakeRows from "./_examples/marks-take-rows.example.txt";
 import schemaOwnsTheDomain from "./_examples/schema-owns-the-domain.example.txt";
 import fieldDrivenColourOrdinalPalette from "./_examples/field-driven-colour-ordinal-palette.example.txt";
 import constantStyleShorthands from "./_examples/constant-style-shorthands.example.txt";
@@ -38,6 +39,19 @@ A chart draws one dataset. Each mark is a _view_ over that dataset: it encodes s
   try={
     <>
       <b>Drag</b> a point — both marks update from the same rows.
+    </>
+  }
+/>
+
+A mark draws every row of its table unless it says otherwise. `where: (d, i, rows) => boolean` takes some of them: the mark draws, hits and measures only the rows it takes, and a node's `index` is still the row's index in the dataset. Every mark takes `where`, and a composite hands it to each part that states none. A mark that joins its rows into one path (`line`, `area`) warns and draws them all: split those with the `series` channel. On a stacked mark the rows left out still take their room in the stack.
+
+<Example
+  code={marksTakeRows}
+  title="Two marks over parts of the rows"
+  blurb="One point mark takes the years already measured and draws them grey. The other takes the years still to come and carries the drag."
+  try={
+    <>
+      <b>Drag</b> a teal point. The grey ones have no edit.
     </>
   }
 />

@@ -28,7 +28,9 @@ export default function Layout({ children }) {
 - `layout.network.tree({ direction, gap, rankGap, place, where, table })` draws a tidy tree for trees and mind maps. Each parent sits centred on its children, and siblings keep the order you drew them in. `direction: "radial"` puts the root in the middle with a ring per depth. The root is a node no link points to. Name any links table with `table` to draw the tree in it: links that make a cycle or give a node two parents are left out of the layout, with a warning.
 - `layout.network.force({ length, gap, place, where, table })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. The same rows always give the same drawing, and a settled drawing stays where it is when the layout runs again.
 
-`gap` is the space in px between neighbouring boxes, and `rankGap` the space between ranks or depths.
+`gap` is the space in px between neighbouring boxes, and `rankGap` the space between ranks or depths. When a link mark draws a label on the links, `layered` widens the gap between two ranks to fit the largest label it crosses, plus a little room each side, and keeps labels side by side apart. Links without labels are drawn as before.
+
+In a chart that draws containers, a layout places whole containers. A link from a row inside a container counts as a link from the nearest row the layout places. With no `where`, that is the top-level row, so links between the fields of two tables place the tables. A placed container carries its contents. See [Lists inside nodes](/marks/hierarchy/arrange#lists).
 
 <Example
   code={networkLayered}

@@ -68,8 +68,13 @@ export class D3Renderer extends SvgGestures {
     this.STYLE_ATTRS = STYLE_FIELDS.map(({ field, svgAttr }) => [field, svgAttr]);
     this._defs = new SvgDefs(() => (this._sceneG ? d3.select(this._sceneG.node().ownerSVGElement) : null));
     // The open text editor (editor.js), if any.
-    /** @type {{ hideLabel: () => void, close: () => void } | null} */
+    /** @type {{ refresh: () => void, dispose: () => void } | null} */
     this._editor = null;
+    // While a press that closed the editor is still going: releases it.
+    /** @type {(() => void) | null} */
+    this._typingGuard = null;
+    /** @type {any} the chart's container, which a press closing the editor must stay out of */
+    this._host = null;
   }
 
   /**
@@ -88,11 +93,11 @@ export class D3Renderer extends SvgGestures {
   destroy() {
     // First, so nothing below (an editor's blur, a late frame) reaches the engine.
     this._onEvent = null;
+    // An open editor goes without a commit.
+    if (this._editor) this._editor.dispose();
+    if (this._typingGuard) this._typingGuard();
     const g = this._sceneG;
-    if (g) {
-      g.selectAll("foreignObject.text-editor").remove();
-      this._editor = null;
-    }
+    if (g) g.selectAll("foreignObject.text-editor").remove();
     this._unbindGestures(g);
   }
 
@@ -143,6 +148,7 @@ export class D3Renderer extends SvgGestures {
     // The svg's own width in scene pixels: the editor stays inside it.
     this._sceneSpan = { x0: -margins.left, x1: width - margins.left };
     this._onEvent = context.onEvent;
+    this._host = container;
     const onEvent = this._emit;
     // The theme's font family goes on the root svg; null keeps the host page's font.
     this._theme = context.theme || null;
@@ -231,8 +237,9 @@ export class D3Renderer extends SvgGestures {
       if (parent && parent.firstElementChild !== planeNode) plane.lower();
       plane.style("cursor", null);
     }
-    // A frame drawn while the editor is open repaints the text it covers.
-    if (this._editor) this._editor.hideLabel();
+    // A frame drawn while the editor is open repaints the text it covers, and
+    // may resize the box it types in (a draft).
+    if (this._editor) this._editor.refresh();
   }
 
   // -- setup ---------------------------------------------------------------

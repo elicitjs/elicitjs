@@ -399,9 +399,12 @@ export function createCompute(chart, deps) {
      * @param {import('../../types').Edit} edit
      * @param {any} event
      * @param {number | null} index
+     * @param {boolean} [live] drawn in place of the committed rows, not as a ghost:
+     *   the inline editor's draft. A layout table's rows are settled as the commit
+     *   would settle them, so what surrounds the row follows too.
      * @returns {boolean}
      */
-    const previewEdit = (feature, edit, event, index) => {
+    const previewEdit = (feature, edit, event, index, live = false) => {
         const proposed = computeEdit(feature, edit, event, index, true);
         // Only row proposals preview; domain edits commit directly.
         if (!proposed || proposed.kind !== 'rows') return false;
@@ -429,6 +432,21 @@ export function createCompute(chart, deps) {
                 }, hierarchyNodes),
                 pointer,
                 dropInto: index != null ? tree.parentOf(index) : null,
+                live: true,
+            };
+            return true;
+        }
+        if (live) {
+            const settles = layoutTableFor(table) === table;
+            const before = chart.tables[table];
+            ui.preview[feature.id] = {
+                table,
+                rows: settles
+                    ? settledNodes({ ...chart.tables, [table]: newData }, before, heldStill(), {
+                        since: before, yields: index != null ? new Set([index]) : null,
+                    }, table)
+                    : newData,
+                pointer,
                 live: true,
             };
             return true;

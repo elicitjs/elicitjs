@@ -258,6 +258,24 @@ export function unitShape(spec) {
     return unit;
 }
 
+/** @type {WeakMap<object, [number, number][]>} */
+const outlineCache = new WeakMap();
+
+/**
+ * A unit shape's outline at radius 1, upright and about its centre: the polygon
+ * `placeShape` draws as `points`. A node's outline is this times its radius.
+ * @param {{ segments: Segment[] }} unit
+ * @returns {[number, number][]}
+ */
+export function unitOutline(unit) {
+    let pts = outlineCache.get(unit);
+    if (!pts) {
+        pts = placeShape(unit, 0, 0, 1, 0).points;
+        outlineCache.set(unit, pts);
+    }
+    return pts;
+}
+
 /**
  * Place a unit shape: scale to radius `r`, rotate by `angle` (degrees,
  * counter-clockwise on screen), translate to (cx, cy). The transform is baked

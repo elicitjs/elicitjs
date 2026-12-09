@@ -1,23 +1,18 @@
-import { clamp, degToRad } from '../core/util.js';
-import { warn } from '../core/dev.js';
 // @ts-check
 // linkRouter.js — where an orthogonal connector goes between two node boxes.
-// Boxes in, a polyline out; nothing here knows about marks, scales or rows.
-//
-// Each end is a port `{ side, offset }`. A null side slides: it docks where the
-// centre-to-centre ray leaves the box (`perimeterPort`), so it moves continuously
-// and never flips edges. A side pins it at that edge. Nothing chooses a side for a
-// portless node, since a chosen side flips as nodes cross a decision boundary.
+// Boxes and resolved ends in, a polyline out; nothing here knows about marks,
+// scales or rows. Where an end meets its node is decided before (`linkEnds.js`,
+// on the outline through `linkDock.js`); a route starts there.
 //
 // The route is the plain Z / C / L of `joinOrthogonal`. Only when it crosses a
 // node box does an A* over an orthogonal visibility grid run (`searchGrid`); if
 // that finds no path, the plain route stands.
 
+import { degToRad } from '../core/util.js';
+import { warn } from '../core/dev.js';
+
 /** The shortest leg a connector leaves a node by, in px. */
 export const MIN_STUB = 16;
-
-/** How far from its edge's midpoint a port may sit, as a fraction of the edge. */
-export const MAX_SLIDE = 0.4;
 
 /** How close a leg may pass a node it does not touch, in px. Keep it below MIN_STUB. */
 const OBSTACLE_MARGIN = 8;
@@ -84,7 +79,8 @@ export function boxBounds(box) {
     if (!box || !box.angle) return box;
     const a = degToRad(box.angle);
     const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
-    const { angle, ...rest } = box;
+    // The outline is in the turned box's frame, so it does not carry over.
+    const { angle, outline, cornerRadius, ...rest } = /** @type {any} */ (box);
     if (box.round) {
         // A turned ellipse's extent; a circle's stays the same.
         const hw = Math.hypot(box.hw * c, box.hh * s);
@@ -92,25 +88,6 @@ export function boxBounds(box) {
         return /** @type {B} */ ({ ...rest, hw, hh, round: Math.abs(box.hw - box.hh) < 0.01 });
     }
     return /** @type {B} */ ({ ...rest, hw: box.hw * c + box.hh * s, hh: box.hw * s + box.hh * c, round: false });
-}
-
-/**
- * Of the sides a node allows, the one whose midpoint is nearest a point. Used for
- * an unpinned end on a node with ports.
- * @param {LinkBox} box
- * @param {string[]} sides at least one
- * @param {{ x: number, y: number }} toward
- * @returns {string}
- */
-export function facingSide(box, sides, toward) {
-    let best = sides[0];
-    let bestDist = Infinity;
-    for (const side of sides) {
-        const at = anchorOn(box, side, 0, 0);
-        const d = Math.hypot(at.x - toward.x, at.y - toward.y);
-        if (d < bestDist) { bestDist = d; best = side; }
-    }
-    return best;
 }
 
 /**
@@ -185,17 +162,10 @@ const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
  */
 
 /**
- * Where a link meets a box: an edge, or null to slide, and a position along it.
- * @typedef {object} LinkPort
- * @property {string | null} side one of LINK_SIDES, or null (slide)
- * @property {number} offset signed fraction of the edge from its midpoint
- */
-
-/**
- * A resolved end: the edge the route leaves by and the point it leaves from.
- * @typedef {object} LinkAnchor
+ * A resolved end the route starts from: a point on the node's outline and the
+ * side (of the box on the screen's axes) it leaves by.
+ * @typedef {object} RouteEnd
  * @property {string} side
- * @property {number} offset
  * @property {number} x
  * @property {number} y
  */
@@ -219,8 +189,8 @@ const OPPOSITE = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
 
 /**
  * @typedef {object} RouteRequest
- * @property {{ box: LinkBox, port: LinkPort }} source
- * @property {{ box: LinkBox, port: LinkPort }} target
+ * @property {{ box: LinkBox, anchor: RouteEnd }} source the box and where the route leaves it
+ * @property {{ box: LinkBox, anchor: RouteEnd }} target
  * @property {number} [sourceGap] clearance off the source edge, in px
  * @property {number} [targetGap] clearance off the target edge, in px
  * @property {LinkBox[]} [obstacles] every node box in the chart (the two ends included)
@@ -250,100 +220,6 @@ function simplify(points) {
         if (Math.abs(cross) < 0.01 && dot > 0) out.splice(i, 1);
     }
     return out;
-}
-
-/**
- * Where a pinned port sits: the edge's midpoint, pushed out by `gap`, then slid
- * along the edge by `offset` (a fraction of the edge, clamped to ±limit).
- *
- * A positive offset runs clockwise around the box, not along a screen axis, on
- * purpose: `+bow` on the source and `-bow` on the target then separate A→B from B→A.
- * @param {LinkBox} box @param {string} side @param {number} gap @param {number} offset
- * @param {number} [limit] how far from the midpoint the port may go (0.5 reaches the corner)
- * @returns {LinkAnchor}
- */
-export function anchorOn(box, side, gap, offset, limit = MAX_SLIDE) {
-    const n = SIDE_NORMALS[side];
-    const half = n.x ? box.hh : box.hw;
-    const t = clamp(offset, -limit, limit);
-    const along = t * half * 2;
-    // Worked out on the upright box, then turned with it.
-    const p = fromBox(box, {
-        x: box.cx + n.x * (box.hw + gap) + -n.y * along,
-        y: box.cy + n.y * (box.hh + gap) + n.x * along,
-    });
-    return { side, offset: t, x: p.x, y: p.y };
-}
-
-/**
- * Where a sliding port sits: where the ray from the box's centre toward `toward`
- * leaves the box, pushed out by `gap`, plus the clockwise `offset`. The side is the
- * edge that point lies on. It may reach the corner (not clamped to MAX_SLIDE), so
- * it doesn't jump when the side flips. A zero-length ray gives the right edge.
- * @param {LinkBox} box @param {{ x: number, y: number }} toward @param {number} gap
- * @param {number} [offset]
- * @returns {LinkAnchor}
- */
-export function perimeterPort(box, toward, gap, offset = 0) {
-    const local = toBox(box, toward);
-    const dx = local.x - box.cx;
-    const dy = local.y - box.cy;
-    const hw = box.hw || 1e-6;
-    const hh = box.hh || 1e-6;
-    /** @type {string} */
-    let side;
-    /** @type {number} */
-    let along; // signed px along the edge from its midpoint, in anchorOn's clockwise sense
-    if (Math.abs(dx) * hh >= Math.abs(dy) * hw) {
-        // Exits a vertical edge, where the ray meets x = ±hw.
-        side = dx >= 0 ? 'right' : 'left';
-        const y = dx === 0 ? 0 : dy * (hw / Math.abs(dx));
-        // Clockwise along the right edge is +y; along the left edge it is -y.
-        along = side === 'right' ? y : -y;
-    } else {
-        side = dy >= 0 ? 'bottom' : 'top';
-        const x = dy === 0 ? 0 : dx * (hh / Math.abs(dy));
-        // Clockwise along the top edge is +x; along the bottom edge it is -x.
-        along = side === 'top' ? x : -x;
-    }
-    const n = SIDE_NORMALS[side];
-    const edge = (n.x ? hh : hw) * 2;
-    return anchorOn(box, side, gap, along / edge + offset, 0.5);
-}
-
-/**
- * Pull two facing sliding ends into line, closing a small Z jog. Each sliding end
- * may move up to MIN_STUB toward the other; a pinned end never moves.
- * @param {LinkAnchor} a @param {LinkAnchor} b
- * @param {LinkBox} A @param {LinkBox} B
- * @param {boolean} slideA @param {boolean} slideB
- * @returns {{ a: LinkAnchor, b: LinkAnchor }}
- */
-function alignFacing(a, b, A, B, slideA, slideB) {
-    const nA = SIDE_NORMALS[a.side];
-    const nB = SIDE_NORMALS[b.side];
-    if (nA.x !== -nB.x || nA.y !== -nB.y) return { a, b };
-    if (!ahead(a, b, nA)) return { a, b };
-    const horizontal = !!nA.x;
-    const off = horizontal ? b.y - a.y : b.x - a.x;
-    if (Math.abs(off) < 0.01) return { a, b };
-    const s = Math.sign(off);
-    // How far each end can still go toward the other along its edge, in px.
-    const room = (/** @type {LinkAnchor} */ p, /** @type {LinkBox} */ box, /** @type {number} */ dir) => {
-        const half = horizontal ? box.hh : box.hw;
-        const at = horizontal ? p.y - box.cy : p.x - box.cx;
-        return Math.max(0, half - dir * at);
-    };
-    const budgetA = slideA ? Math.min(MIN_STUB, room(a, A, s)) : 0;
-    const budgetB = slideB ? Math.min(MIN_STUB, room(b, B, -s)) : 0;
-    const total = Math.min(Math.abs(off), budgetA + budgetB);
-    if (!total) return { a, b };
-    const dA = (total * budgetA) / (budgetA + budgetB) * s;
-    const dB = total * s - dA;
-    return {
-        a: horizontal ? { ...a, y: a.y + dA } : { ...a, x: a.x + dA },
-        b: horizontal ? { ...b, y: b.y - dB } : { ...b, x: b.x - dB },
-    };
 }
 
 /**
@@ -463,23 +339,6 @@ function joinOrthogonal(p0, p1, p3, p4, nA, nB, A, B, stub) {
 }
 
 /**
- * Resolve the two ends of a link: a pinned port sits at its edge; a sliding port
- * aims at the other end's anchor if pinned, else its centre.
- * @param {LinkBox} A @param {LinkPort} portA @param {number} gapA
- * @param {LinkBox} B @param {LinkPort} portB @param {number} gapB
- * @returns {{ a: LinkAnchor, b: LinkAnchor }}
- */
-export function resolveEnds(A, portA, gapA, B, portB, gapB) {
-    const tA = +portA.offset || 0;
-    const tB = +portB.offset || 0;
-    const pinnedA = portA.side ? anchorOn(A, portA.side, gapA, tA) : null;
-    const pinnedB = portB.side ? anchorOn(B, portB.side, gapB, tB) : null;
-    const a = pinnedA || perimeterPort(A, pinnedB || { x: B.cx, y: B.cy }, gapA, tA);
-    const b = pinnedB || perimeterPort(B, pinnedA || { x: A.cx, y: A.cy }, gapB, tB);
-    return { a, b };
-}
-
-/**
  * Route an orthogonal connector between two boxes.
  * @param {RouteRequest} req
  * @returns {RouteResult | null} null when there is nothing sensible to draw
@@ -496,10 +355,11 @@ export function routeOrthogonal(req) {
     const stub = Math.max(MIN_STUB, gapA, gapB);
     const obstacles = req.obstacles || [];
 
-    const ends = resolveEnds(A, req.source.port, gapA, B, req.target.port, gapB);
-    const { a, b } = alignFacing(ends.a, ends.b, A, B, !req.source.port.side, !req.target.port.side);
-    const nA = SIDE_NORMALS[a.side];
-    const nB = SIDE_NORMALS[b.side];
+    // Each end backs off its outline by its gap, along its side's normal.
+    const nA = SIDE_NORMALS[req.source.anchor.side];
+    const nB = SIDE_NORMALS[req.target.anchor.side];
+    const a = { side: req.source.anchor.side, x: req.source.anchor.x + nA.x * gapA, y: req.source.anchor.y + nA.y * gapA };
+    const b = { side: req.target.anchor.side, x: req.target.anchor.x + nB.x * gapB, y: req.target.anchor.y + nB.y * gapB };
     const p1 = { x: a.x + nA.x * stub, y: a.y + nA.y * stub };
     const p3 = { x: b.x + nB.x * stub, y: b.y + nB.y * stub };
     const points = simplify(joinOrthogonal(a, p1, p3, b, nA, nB, A, B, stub));
@@ -644,7 +504,7 @@ const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
  * target's. The stub points are added as grid lines too.
  * @param {RoutingGrid} grid
  * @param {LinkBox} A @param {LinkBox} B
- * @param {LinkAnchor} a the resolved source end @param {LinkAnchor} b the resolved target end
+ * @param {RouteEnd} a the resolved source end @param {RouteEnd} b the resolved target end
  * @param {number} stub
  * @returns {RouteResult | null}
  */

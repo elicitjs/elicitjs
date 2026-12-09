@@ -799,25 +799,34 @@ test('Network: the sections that were prose-only', async ({ page }) => {
         JSON.stringify(pRows3.flows));
 
     // Any side to any side: the unpinned ties meet their notes AT a port — an
-    // edge midpoint — with no buffer, not wherever the chord leaves the box.
+    // edge midpoint — with no buffer, not wherever the chord leaves the box. Two
+    // ends at one port are spread `gap` (10) px apart about it, along the edge.
     await page.locator('#ports .chart svg').nth(1).scrollIntoViewIfNeeded();
     await settled();
     const anyEnds = await page.evaluate(() => {
         const svg = document.querySelectorAll('#ports .chart svg')[1];
-        const mids = [...svg.querySelectorAll('rect.mark')].flatMap((r) => {
-            const b = r.getBBox();
-            return [[b.x + b.width / 2, b.y], [b.x + b.width, b.y + b.height / 2],
-                [b.x + b.width / 2, b.y + b.height], [b.x, b.y + b.height / 2]];
-        });
+        const rects = [...svg.querySelectorAll('rect.mark')].map((r) => r.getBBox());
+        const mids = rects.flatMap((b) => [[b.x + b.width / 2, b.y], [b.x + b.width, b.y + b.height / 2],
+            [b.x + b.width / 2, b.y + b.height], [b.x, b.y + b.height / 2]]);
+        // How far a point is from the nearest edge of a note.
+        const offEdge = (pt) => Math.min(...rects.map((b) => {
+            const dx = Math.max(b.x - pt.x, 0, pt.x - (b.x + b.width));
+            const dy = Math.max(b.y - pt.y, 0, pt.y - (b.y + b.height));
+            const inside = !dx && !dy;
+            return inside ? Math.min(pt.x - b.x, b.x + b.width - pt.x, pt.y - b.y, b.y + b.height - pt.y) : Math.hypot(dx, dy);
+        }));
         const bodies = [...svg.querySelectorAll('path')].filter((p) => {
             const st = p.getAttribute('stroke');
             return st && st !== 'none' && st !== 'transparent';
         });
         return bodies.flatMap((p) => [p.getPointAtLength(0), p.getPointAtLength(p.getTotalLength())])
-            .map((pt) => +Math.min(...mids.map(([x, y]) => Math.hypot(x - pt.x, y - pt.y))).toFixed(1));
+            .map((pt) => ({
+                port: +Math.min(...mids.map(([x, y]) => Math.hypot(x - pt.x, y - pt.y))).toFixed(1),
+                edge: +offEdge(pt).toFixed(1),
+            }));
     });
-    check('ports: with ports on every side, every end meets its note at a port',
-        anyEnds.length === 8 && anyEnds.every((d) => d < 1), JSON.stringify(anyEnds));
+    check('ports: with ports on every side, every end meets its note at a port, spread about it',
+        anyEnds.length === 8 && anyEnds.every((e) => e.edge < 1 && e.port <= 5.5), JSON.stringify(anyEnds));
 
     // The dot network: ports sit on each dot's own radius (size 10), not on a
     // box the spec restated.
@@ -1127,11 +1136,12 @@ test('Faces as network nodes (/marks/network/drawing#faces)', async ({ page }) =
     // Routing. An orthogonal connector chooses its edges by score and routes
     // around other nodes; a near-aligned pair joins straight. These are geometry
     // facts the page renders either way, so each is measured off the real paths.
+    // The section's second chart; the first is the docking example.
     await open('/marks/network/ports', '#routing .chart svg');
-    await page.locator('#routing .chart svg').scrollIntoViewIfNeeded();
+    await page.locator('#routing .chart svg').nth(1).scrollIntoViewIfNeeded();
     await settled();
     const routingShapes = () => page.evaluate(() => {
-        const svg = document.querySelector('#routing .chart svg');
+        const svg = document.querySelectorAll('#routing .chart svg')[1];
         const boxes = [...svg.querySelectorAll('rect.mark')].map((r) => {
             const b = r.getBBox();
             return { x: b.x, y: b.y, w: b.width, h: b.height };
@@ -1173,7 +1183,7 @@ test('Faces as network nodes (/marks/network/drawing#faces)', async ({ page }) =
     // Drag the node out of the corridor: the long connector takes a shorter
     // route and still crosses nothing.
     const reviewBox = await page.evaluate(() => {
-        const svg = document.querySelector('#routing .chart svg');
+        const svg = document.querySelectorAll('#routing .chart svg')[1];
         const rects = [...svg.querySelectorAll('rect.mark')]
             .map((r) => r.getBoundingClientRect())
             .sort((a, b) => b.height - a.height);
@@ -1262,4 +1272,59 @@ test('Faces as network nodes (/marks/network/drawing#faces)', async ({ page }) =
     const tiesTyped = await nwData('attributes');
     check('network: the typed label lands in the link row',
         tiesTyped.ties[0].note === 'knew at school', JSON.stringify(tiesTyped.ties[0]));
+});
+
+test('Links meet the outline (/marks/network/ports#routing)', async ({ page }) => {
+    // A link ends on the shape the node mark draws, not on the box around it: a
+    // circle's arc, a triangle's slanted side. Ends that share a side are spread
+    // `gap` px apart. Both are geometry the page draws either way, so they are
+    // measured off the real paths.
+    await open('/marks/network/ports', '#routing .chart svg');
+    await page.locator('#routing .chart svg').first().scrollIntoViewIfNeeded();
+    await settled();
+    const geo = await page.evaluate(() => {
+        const svg = document.querySelector('#routing .chart svg');
+        const paths = [...svg.querySelectorAll('path')];
+        const fillOf = (p) => (p.getAttribute('fill') || '').toLowerCase();
+        const shapeOf = (fill) => paths.find((p) => fillOf(p) === fill);
+        const numbers = (d) => (d.match(/-?\d+(\.\d+)?/g) || []).map(Number);
+        // A polygon from a shape's `d` (M x,y L x,y … Z).
+        const polygon = (p) => {
+            const n = numbers(p.getAttribute('d'));
+            const pts = [];
+            for (let i = 0; i + 1 < n.length; i += 2) pts.push([n[i], n[i + 1]]);
+            return pts;
+        };
+        const toPolygon = (pts, q) => Math.min(...pts.map(([ax, ay], i) => {
+            const [bx, by] = pts[(i + 1) % pts.length];
+            const dx = bx - ax, dy = by - ay;
+            const t = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.y - ay) * dy) / (dx * dx + dy * dy || 1)));
+            return Math.hypot(q.x - (ax + t * dx), q.y - (ay + t * dy));
+        }));
+        const hub = shapeOf('#50aeb7').getBBox();
+        const circle = { cx: hub.x + hub.width / 2, cy: hub.y + hub.height / 2, r: hub.width / 2 };
+        const toCircle = (q) => Math.abs(Math.hypot(q.x - circle.cx, q.y - circle.cy) - circle.r);
+        const triangle = polygon(shapeOf('#7db86b'));
+        const sq = shapeOf('#9c8ade').getBBox();
+        const square = [[sq.x, sq.y], [sq.x + sq.width, sq.y], [sq.x + sq.width, sq.y + sq.height], [sq.x, sq.y + sq.height]];
+        const bodies = paths.filter((p) => p.getAttribute('fill') === 'none' && (p.getAttribute('stroke') || '').toLowerCase() === '#7a8b99');
+        // An arrowhead is a filled path; its first point is its tip.
+        const tips = paths.filter((p) => fillOf(p) === '#7a8b99').map((p) => {
+            const [x, y] = numbers(p.getAttribute('d'));
+            return { x, y };
+        });
+        const starts = bodies.map((p) => p.getPointAtLength(0));
+        return {
+            hubStart: Math.min(...starts.map(toCircle)),
+            intoTriangle: tips.map((t) => toPolygon(triangle, t)).filter((d) => d < 4),
+            intoSquare: tips.filter((t) => toPolygon(square, t) < 4).map((t) => ({ x: t.x, y: t.y, d: toPolygon(square, t) })),
+        };
+    });
+    check('outline: a link leaves a circle node on its arc', geo.hubStart < 0.75, JSON.stringify(geo));
+    check('outline: an arrowhead into a triangle lands on its slanted side',
+        geo.intoTriangle.length === 1 && geo.intoTriangle[0] < 0.75, JSON.stringify(geo.intoTriangle));
+    const [p, q] = geo.intoSquare;
+    check('outline: two links into one side of a node end at different points, both on it',
+        geo.intoSquare.length === 2 && p.d < 0.75 && q.d < 0.75 && Math.hypot(p.x - q.x, p.y - q.y) > 4,
+        JSON.stringify(geo.intoSquare));
 });

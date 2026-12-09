@@ -12,9 +12,12 @@
 // node table's `key` and x/y. Per row it emits a transparent hit path (first, so
 // it sits beneath the paint), the visible path, arrowheads and an optional label.
 // A row whose source or target names no node draws nothing. `curve`, `arrow`,
-// sides and offsets are read raw per row; shapes live in linkGeometry.js and
-// routing in linkRouter.js. Node boxes come from `context.nodeBox`. Endpoint
-// handles appear only where an edit writes that end.
+// sides, offsets and `dock` are read raw per row. A build runs in passes over the
+// table: read each row, resolve every end at once (linkEnds.js, on the node
+// outlines through linkDock.js, spread where ends share a side), build each shape
+// (linkGeometry.js, routes in linkRouter.js), paint. Node boxes come from
+// `context.nodeBox`, port sides from port.js. Endpoint handles appear only where
+// an edit writes that end.
 
 import { treeOf } from '../core/hierarchy.js';
 import {
@@ -23,8 +26,10 @@ import { MARK_OPTIONS } from '../vocabulary.js';
 import { textNodeAt } from './text.js';
 import { measureBlock } from '../core/measure.js';
 import { LINK_SHAPES, LINK_CURVES, LINK_SIDES } from './linkGeometry.js';
-import { routingGrid, resolveEnds, facingSide, loopSides, sideNormal, fromBox as fromUpright, toBox as toUpright, boxBounds, MAX_SLIDE } from './linkRouter.js';
-import { roleAllows } from './port.js';
+import { routingGrid, loopSides, boxBounds } from './linkRouter.js';
+import { dockSide, screenBox, MAX_OFFSET } from './linkDock.js';
+import { resolveLinkEnds, DEFAULT_GAP } from './linkEnds.js';
+import { portSidesFor } from './port.js';
 import { nodeChannelsOf, nodeBoxesOf } from './nodeBox.js';
 import { HIT_WIDTH } from './hitpath.js';
 import { isDirected, linksIn } from '../core/schema.js';
@@ -83,26 +88,6 @@ function resolveJoin(context, table) {
 }
 
 /**
- * Pull the segment's ends in by `start` / `end` px, so a link stops short of a node.
- * @param {number} x1 @param {number} y1 @param {number} x2 @param {number} y2
- * @param {number} start @param {number} end
- * @returns {{ x1: number, y1: number, x2: number, y2: number } | null}
- */
-function insetSegment(x1, y1, x2, y2, start, end) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy);
-    // Nothing to draw if the nodes coincide or the insets consume the segment.
-    if (!len || start + end >= len) return null;
-    const ux = dx / len;
-    const uy = dy / len;
-    return {
-        x1: x1 + ux * start, y1: y1 + uy * start,
-        x2: x2 - ux * end, y2: y2 - uy * end,
-    };
-}
-
-/**
  * A pinned edge, or null (also for `'auto'`) for an end that slides along the box
  * toward the other node.
  * @param {any} value @param {string} which the option's name, for the message
@@ -122,24 +107,63 @@ function resolveSide(value, which) {
 }
 
 /**
- * Where along its edge a port sits, as a signed fraction of the edge from its
- * midpoint. Clamped so a link never leaves from a corner.
+ * Where along its side an end sits, as a clockwise fraction of the side from its
+ * midpoint, or null when none is given (the end takes a slot). Clamped to the
+ * corner; the node's outline clamps it further.
  * @param {any} value @param {string} which the option's name, for the message
- * @returns {number}
+ * @returns {number | null}
  */
 function resolveOffset(value, which) {
-    if (value === undefined || value === null) return 0;
+    if (value === undefined || value === null) return null;
     const v = +value;
     if (!Number.isFinite(v)) {
         warn(
             'invalid-value', `link:offset:${which}`,
             `link() got ${which}: ${JSON.stringify(value)}, which is not a number. It is a ` +
-            `fraction of the edge from its midpoint, between ${-MAX_SLIDE} and ${MAX_SLIDE}. ` +
-            `Using the midpoint.`
+            `fraction of the side from its midpoint, between ${-MAX_OFFSET} and ${MAX_OFFSET}. ` +
+            `Spreading it with the other ends on that side instead.`
         );
-        return 0;
+        return null;
     }
-    return clamp(v, -MAX_SLIDE, MAX_SLIDE);
+    return clamp(v, -MAX_OFFSET, MAX_OFFSET);
+}
+
+const DOCKS = ['auto', 'side', 'slide'];
+
+/**
+ * How an unpinned end meets its node: `'side'` or `'slide'`. `'auto'` is the
+ * shape's own choice (`dock` on its LINK_SHAPES row, else slide).
+ * @param {any} value @param {{ dock?: string }} entry the row's shape
+ * @returns {'side' | 'slide'}
+ */
+function resolveDock(value, entry) {
+    let v = value == null ? 'auto' : String(value);
+    if (!DOCKS.includes(v)) {
+        warn(
+            'invalid-value', `link:dock:${v}`,
+            `link() got dock: ${JSON.stringify(value)}. Use "auto", "side" (on the side facing the ` +
+            `other node) or "slide" (where the line toward the other end leaves the node). Using "auto".`
+        );
+        v = 'auto';
+    }
+    if (v === 'auto') v = entry.dock === 'side' ? 'side' : 'slide';
+    return /** @type {'side' | 'slide'} */ (v);
+}
+
+/**
+ * The space kept between links, in px: a number of 0 or more.
+ * @param {any} value
+ * @returns {number}
+ */
+function resolveGap(value) {
+    const v = +value;
+    if (Number.isFinite(v) && v >= 0) return v;
+    warn(
+        'invalid-value', 'link:gap',
+        `link() got gap: ${JSON.stringify(value)}. It is the space kept between links where ` +
+        `they share a side, in px: 0 or more. Using ${DEFAULT_GAP}.`, { at: 'gap' }
+    );
+    return DEFAULT_GAP;
 }
 
 /**
@@ -275,12 +299,13 @@ export function link(options = {}) {
         inset = 0, sourceInset, targetInset, format: formatOpt,
         cornerRadius = CORNER_RADIUS,
         sourceSide = 'auto', targetSide = 'auto',
-        sourceOffset = 0, targetOffset = 0,
+        sourceOffset, targetOffset, dock = 'auto', gap = DEFAULT_GAP,
         labelBackground, labelPadding = LABEL_PADDING,
         labelRadius = LABEL_RADIUS, labelOpacity = LABEL_OPACITY,
     } = opts;
 
     const format = resolveFormat(formatOpt);
+    const spacing = resolveGap(gap);
     const channels = { ...given };
     // The schema names a link's ends; a channel here only carries an edit.
     for (const end of ['source', 'target']) {
@@ -314,7 +339,7 @@ export function link(options = {}) {
         // Every channel read through `rawChannel` (no scale) must be listed here.
         rawChannels: [
             'sourceSide', 'targetSide',
-            'sourceOffset', 'targetOffset', 'curve', 'arrow', 'fontSize',
+            'sourceOffset', 'targetOffset', 'dock', 'curve', 'arrow', 'fontSize',
         ],
         // A link only spans, so it leaves the discrete scale to others (like rule).
         discreteScale: undefined,
@@ -417,14 +442,20 @@ export function link(options = {}) {
                 return built;
             };
 
-            /** @type {import('../types').FeatureNode[]} */
-            const out = [];
             // The free end of a link being drawn or rewired, in a ghost build.
             const pointer = context && context.ghost && context.ghost.pointer
                 ? context.ghost.pointer
                 : null;
 
-            currentData.forEach((d, index) => {
+            // The sides an end may use on a node with ports (port.js decides), or null.
+            /** @param {{ row: any, index: number } | undefined} node @param {'source' | 'target'} end */
+            const portSides = (node, end) => {
+                const sides = portsRule && node ? portSidesFor(portsRule(node.row, node.index, join.rows), end) : null;
+                return sides && sides.length ? sides : null;
+            };
+
+            // ── (a) Read each row: its nodes, boxes, curve and how each end meets its node.
+            const reads = currentData.map((d, index) => {
                 const from = byKey.get(d ? d[join.sourceField] : undefined);
                 const to = byKey.get(d ? d[join.targetField] : undefined);
                 // A reference naming no node draws nothing, except in a ghost build,
@@ -432,7 +463,7 @@ export function link(options = {}) {
                 const freeFrom = !from && to && pointer ? pointer : null;
                 const freeTo = !to && from && pointer ? pointer : null;
                 const free = freeFrom || freeTo;
-                if ((!from && !freeFrom) || (!to && !freeTo)) return;
+                if ((!from && !freeFrom) || (!to && !freeTo)) return null;
 
                 // Endpoints: the node's box centre, else encodeChannel on the node row.
                 const fromBox = rule && from ? nodeBoxes()[from.index] : null;
@@ -454,7 +485,7 @@ export function link(options = {}) {
                 const arrows = resolveArrow(
                     rawChannel(channels, 'arrow', d, arrow, index, currentData), directed
                 );
-                let bow = autoBows ? autoBows[index] : +curvature || 0;
+                const bow = autoBows ? autoBows[index] : +curvature || 0;
 
                 // A row referencing one node twice is always a loop.
                 let kind = selfLoop
@@ -479,122 +510,122 @@ export function link(options = {}) {
                 }
                 // A straight line cannot bow, so a bowed line becomes an arc.
                 if (kind === 'line' && bow) kind = 'arc';
-
-                // The shape's `anchors` says how to feed it: an inset chord or centres plus boxes.
                 const entry = LINK_SHAPES[kind];
-                let seg;
-                /** @type {import('./linkGeometry.js').LinkShapeOptions} */
-                const shapeOpts = { loopRadius, cornerRadius: +cornerRadius || 0 };
-                // Where each end meets its node: a pinned edge, or null to slide.
-                const sourcePort = {
-                    side: resolveSide(
-                        rawChannel(channels, 'sourceSide', d, sourceSide, index, currentData), 'sourceSide'
-                    ),
-                    offset: resolveOffset(
-                        rawChannel(channels, 'sourceOffset', d, sourceOffset, index, currentData), 'sourceOffset'
-                    ),
-                };
-                const targetPort = {
-                    side: resolveSide(
-                        rawChannel(channels, 'targetSide', d, targetSide, index, currentData), 'targetSide'
-                    ),
-                    offset: resolveOffset(
-                        rawChannel(channels, 'targetOffset', d, targetOffset, index, currentData), 'targetOffset'
-                    ),
-                };
-                // A node's box, or a fallback box about its endpoint.
-                const boxOf = (/** @type {number} */ i, /** @type {number} */ cx, /** @type {number} */ cy) =>
-                    nodeBoxes()[i] || { cx, cy, hw: extent / 2, hh: extent / 2 };
-                // A free end is a point, so a route runs straight to the pointer.
-                const sourceBox = from ? boxOf(from.index, x1, y1) : { cx: x1, cy: y1, hw: 0, hh: 0 };
-                const targetBox = to ? boxOf(to.index, x2, y2) : { cx: x2, cy: y2, hw: 0, hh: 0 };
+                // A route on the screen's axes ('box' anchors) docks on what a node takes on screen.
+                const boxKind = entry.anchors === 'box';
 
-                // On a node with ports, an unpinned end takes the usable port facing
-                // the other end. Without ports, it slides.
-                /** @param {any} node @param {'source' | 'target'} end @returns {string[] | null} */
-                const portSides = (node, end) => {
-                    if (!portsRule || !node) return null;
-                    const roles = portsRule(node.row, node.index, join.rows) || {};
-                    const sides = LINK_SIDES.filter((s) => roleAllows(roles[s], end));
-                    return sides.length ? sides : null;
-                };
+                // Where each end meets its node: a pinned side, an offset, and how an unpinned end docks.
+                const sourceSideOf = resolveSide(rawChannel(channels, 'sourceSide', d, sourceSide, index, currentData), 'sourceSide');
+                const targetSideOf = resolveSide(rawChannel(channels, 'targetSide', d, targetSide, index, currentData), 'targetSide');
+                const sourceOffsetOf = resolveOffset(rawChannel(channels, 'sourceOffset', d, sourceOffset, index, currentData), 'sourceOffset');
+                const targetOffsetOf = resolveOffset(rawChannel(channels, 'targetOffset', d, targetOffset, index, currentData), 'targetOffset');
+                const docking = resolveDock(rawChannel(channels, 'dock', d, dock, index, currentData), entry);
                 const sourcePorts = portSides(from, 'source');
                 const targetPorts = portSides(to, 'target');
-                if (selfLoop) {
-                    // `loopSides` picks a loop's edges from the ports and its rank.
-                    const sides = loopSides(
-                        sourcePorts, targetPorts, sourcePort.side, targetPort.side, Math.max(0, loopRank[index])
-                    );
-                    shapeOpts.loopOut = sides.out;
-                    shapeOpts.loopIn = sides.in;
-                    shapeOpts.nest = sides.nest;
-                } else if (sourcePorts && !sourcePort.side) {
-                    sourcePort.side = facingSide(sourceBox, sourcePorts, { x: targetBox.cx, y: targetBox.cy });
-                }
-                if (!selfLoop && targetPorts && !targetPort.side) {
-                    targetPort.side = facingSide(targetBox, targetPorts, { x: sourceBox.cx, y: sourceBox.cy });
+
+                // A node's box, or a fallback box about its endpoint. Without a declared
+                // box a chord end meets the node's centre, unless a side is named.
+                /** @param {any} node @param {number} cx @param {number} cy @param {boolean} placed */
+                const boxOf = (node, cx, cy, placed) => {
+                    if (!node) return { cx, cy, hw: 0, hh: 0 };
+                    const box = nodeBoxes()[node.index] || { cx, cy, hw: extent / 2, hh: extent / 2 };
+                    if (!sized && !boxKind && !placed) return { cx, cy, hw: 0, hh: 0 };
+                    return boxKind ? screenBox(box) : box;
+                };
+                const sourceBox = boxOf(from, x1, y1, !!(sourceSideOf || sourcePorts));
+                const targetBox = boxOf(to, x2, y2, !!(targetSideOf || targetPorts));
+                if (boxKind && !selfLoop) {
+                    const turned = (/** @type {any} */ node, /** @type {any} */ side, /** @type {any} */ ports) =>
+                        node && (side || ports) && nodeBoxes()[node.index] && /** @type {any} */ (nodeBoxes()[node.index]).angle;
+                    if (turned(from, sourceSideOf, sourcePorts) || turned(to, targetSideOf, targetPorts)) {
+                        warn('degraded-drawing', `link:${kind}:angle`, `link() with curve: "${kind}" routes on the screen's axes, so a side or port on a turned node is taken as the side of the space it takes on screen, not the node's own edge. Use a chord curve ("line", "bezier", …) to leave by the turned sides.`);
+                    }
                 }
 
                 // Each end's clearance: `inset` (none at a port) plus any arrowhead.
                 const startGap = (sourcePorts ? 0 : startInset) + (arrows.source ? arrowSize : 0);
                 const endGap = (targetPorts ? 0 : endInset) + (arrows.target ? arrowSize : 0);
+                // With no space kept between links, an orthogonal pair splays by its bow.
+                const nudge = boxKind && !spacing ? bow : 0;
+                return {
+                    d, index, from, to, free, selfLoop, arrows, bow, kind, entry, boxKind,
+                    x1, y1, x2, y2, sourceBox, targetBox, startGap, endGap, sourcePorts, targetPorts,
+                    sourceSide: sourceSideOf, targetSide: targetSideOf,
+                    /** @type {import('./linkEnds.js').LinkInput} */
+                    ends: {
+                        source: {
+                            box: sourceBox, node: from ? from.index : null, side: sourceSideOf,
+                            offset: sourceOffsetOf, ports: sourcePorts, dock: from ? docking : 'slide', nudge,
+                        },
+                        target: {
+                            box: targetBox, node: to ? to.index : null, side: targetSideOf,
+                            offset: targetOffsetOf, ports: targetPorts, dock: to ? docking : 'slide', nudge: -nudge,
+                        },
+                        align: boxKind,
+                    },
+                };
+            });
 
-                if (entry.anchors === 'box') {
-                    if (/** @type {any} */ (sourceBox).angle || /** @type {any} */ (targetBox).angle) {
-                        warn('degraded-drawing', `link:${kind}:angle`, `link() with curve: "${kind}" routes on the screen's axes, so it meets a turned node on the upright box around it, not on the node's own sides. Use a chord curve ("line", "bezier", …) to dock on the turned sides.`);
-                    }
-                    seg = { x1, y1, x2, y2 };
-                    shapeOpts.source = sourceBox;
-                    shapeOpts.target = targetBox;
-                    shapeOpts.sourceGap = startGap;
-                    shapeOpts.targetGap = endGap;
-                    shapeOpts.obstacles = obstacles;
-                    shapeOpts.grid = grid;
-                    shapeOpts.sourcePort = sourcePort;
-                    shapeOpts.targetPort = targetPort;
-                } else if (selfLoop) {
+            // ── (b) The ends pass: both anchors of every link, on the outlines, spread per side.
+            const ends = resolveLinkEnds(reads.map((r) => (r && !r.selfLoop ? r.ends : null)), { gap: spacing });
+
+            /** @type {import('../types').FeatureNode[]} */
+            const out = [];
+            reads.forEach((r, index) => {
+                if (!r) return;
+                const { d, free, selfLoop, arrows, kind, entry, x1, y1, x2, y2, sourceBox, targetBox, startGap, endGap } = r;
+                let bow = r.bow;
+
+                // ── (c) The shape, from the resolved anchors.
+                /** @type {import('./linkGeometry.js').LinkShapeOptions} */
+                const shapeOpts = { loopRadius, cornerRadius: +cornerRadius || 0 };
+                /** @type {{ x1: number, y1: number, x2: number, y2: number } | null} */
+                let seg = null;
+                if (selfLoop) {
                     seg = { x1, y1, x2: x1, y2: y1 };
-                    // Docked on the node's box only when one is declared.
+                    // Docked on the node when its box is declared.
                     if (sized) {
-                        shapeOpts.source = sourceBox;
+                        // `loopSides` picks a loop's edges from the ports and its rank.
+                        const sides = loopSides(
+                            r.sourcePorts, r.targetPorts, r.sourceSide, r.targetSide, Math.max(0, loopRank[index])
+                        );
+                        const box = /** @type {any} */ (nodeBoxes()[/** @type {any} */ (r.from).index]) || sourceBox;
+                        shapeOpts.loopOut = sides.out;
+                        shapeOpts.loopIn = sides.in;
+                        shapeOpts.nest = sides.nest;
+                        shapeOpts.source = box;
                         shapeOpts.sourceGap = startGap;
                         shapeOpts.targetGap = endGap;
+                        shapeOpts.dock = (side, along) => dockSide(box, side, along);
                     } else {
                         // Above the centre, the next below, then nested: by the loop's
                         // rank on its node. A negative `curvature` starts below.
-                        delete shapeOpts.loopOut;
                         const rank = Math.max(0, loopRank[index]);
                         shapeOpts.nest = Math.floor(rank / 2);
                         bow = (rank % 2 ? -1 : 1) * (!autoBows && bow < 0 ? -1 : 1);
                     }
-                } else if (sized || sourcePort.side || targetPort.side) {
-                    // A chord kind docks at the box: clipped where it leaves each node
-                    // (plus the gap), or at a pinned edge.
-                    const ends = resolveEnds(
-                        sourceBox, sourcePort, startGap,
-                        targetBox, targetPort, endGap
-                    );
-                    // A round node is met on its ellipse, not its box; the gap grows both radii.
-                    const onCircle = (/** @type {any} */ box, /** @type {number} */ gap, /** @type {{ x: number, y: number }} */ toward) => {
-                        const local = toUpright(box, toward);
-                        const dx = local.x - box.cx;
-                        const dy = local.y - box.cy;
-                        const rx = box.hw + gap;
-                        const ry = box.hh + gap;
-                        const t = 1 / (Math.hypot(dx / (rx || 1e-6), dy / (ry || 1e-6)) || 1);
-                        return fromUpright(box, { x: box.cx + dx * t, y: box.cy + dy * t });
-                    };
-                    const a = !sourcePort.side && /** @type {any} */ (sourceBox).round
-                        ? onCircle(sourceBox, startGap, targetPort.side ? ends.b : { x: targetBox.cx, y: targetBox.cy })
-                        : ends.a;
-                    const b = !targetPort.side && /** @type {any} */ (targetBox).round
-                        ? onCircle(targetBox, endGap, sourcePort.side ? ends.a : { x: sourceBox.cx, y: sourceBox.cy })
-                        : ends.b;
-                    seg = Math.hypot(b.x - a.x, b.y - a.y) < 1 ? null : { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
-                    if (sourcePort.side) shapeOpts.sourceNormal = sideNormal(sourceBox, sourcePort.side);
-                    if (targetPort.side) shapeOpts.targetNormal = sideNormal(targetBox, targetPort.side);
                 } else {
-                    seg = insetSegment(x1, y1, x2, y2, startGap, endGap);
+                    const e = /** @type {import('./linkEnds.js').LinkEnds} */ (ends[index]);
+                    if (Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) < 1) return;
+                    if (r.boxKind) {
+                        seg = { x1, y1, x2, y2 };
+                        shapeOpts.source = sourceBox;
+                        shapeOpts.target = targetBox;
+                        shapeOpts.sourceAnchor = e.a;
+                        shapeOpts.targetAnchor = e.b;
+                        shapeOpts.sourceGap = startGap;
+                        shapeOpts.targetGap = endGap;
+                        shapeOpts.obstacles = obstacles;
+                        shapeOpts.grid = grid;
+                    } else {
+                        // A chord kind runs between the two outline points; a side end
+                        // leaves along its normal.
+                        seg = { x1: e.a.x, y1: e.a.y, x2: e.b.x, y2: e.b.y };
+                        if (!e.a.slides) shapeOpts.sourceNormal = e.a.normal;
+                        if (!e.b.slides) shapeOpts.targetNormal = e.b.normal;
+                        // The gaps eat into the chord; nothing to draw if they consume it.
+                        if (startGap + endGap >= Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1)) return;
+                    }
                 }
                 if (!seg) return;
                 const labelSize = +rawChannel(channels, 'fontSize', d, 12, index, currentData) || 12;
@@ -609,10 +640,23 @@ export function link(options = {}) {
                     }
                 }
 
-                const style = resolveStyle(scales, channels, d, defaults, index, currentData);
-                const shape = entry.build(seg, bow, shapeOpts);
+                const chordSeg = /** @type {{ x1: number, y1: number, x2: number, y2: number }} */ (seg);
+                let shape = entry.build(chordSeg, bow, shapeOpts);
+                // A chord kind backs off each outline by its gap along its own direction
+                // there, so an arrowhead's tip lands on the node.
+                if (shape && !selfLoop && !r.boxKind && (startGap || endGap)) {
+                    const tIn = shape.tangentIn;
+                    const tOut = shape.tangentOut;
+                    shape = entry.build({
+                        x1: chordSeg.x1 + tIn.x * startGap, y1: chordSeg.y1 + tIn.y * startGap,
+                        x2: chordSeg.x2 - tOut.x * endGap, y2: chordSeg.y2 - tOut.y * endGap,
+                    }, bow, shapeOpts);
+                }
                 // A shape may decline the row (e.g. two concentric boxes).
                 if (!shape) return;
+
+                // ── (d) Paint: the paths, arrowheads, label and end handles.
+                const style = resolveStyle(scales, channels, d, defaults, index, currentData);
 
                 // Where the inline editor opens, at the label's midpoint. A path has no
                 // x/y for the renderer to fall back on, so every node of the row states it.

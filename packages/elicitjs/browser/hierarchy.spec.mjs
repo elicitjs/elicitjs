@@ -489,3 +489,49 @@ test('Layout: flat table dodge + multi-level board (/layout)', async ({ page }) 
     }
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 });
+
+test('A data model: list rows and tables placed by their fields (/marks/hierarchy/arrange #lists)', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open('/marks/hierarchy/arrange', '#lists .chart svg rect.mark');
+    await page.locator('#lists .chart').first().scrollIntoViewIfNeeded();
+    // Each row's drawn box, by node id, in client pixels.
+    const boxes = () => page.$eval('#lists .chart > div', (e) => {
+        const c = e.__chart;
+        const nodes = c.getData().nodes;
+        const out = {};
+        for (const v of c.scene()) {
+            if (v.table !== 'nodes' || v.type !== 'rect' || !v.box || v.index == null) continue;
+            const a = c.toClient({ x: v.box.x, y: v.box.y });
+            const b = c.toClient({ x: v.box.x + v.box.width, y: v.box.y + v.box.height });
+            out[nodes[v.index].id] = { left: a.x, top: a.y, right: b.x, bottom: b.y };
+        }
+        return out;
+    });
+    const b0 = await boxes();
+    const fieldsOf = (t, b) => Object.keys(b).filter((k) => k.startsWith(`${t}.`));
+    const spans = ['users', 'orders', 'products'].every((t) => fieldsOf(t, b0).every((f) =>
+        Math.abs(b0[f].left - b0[t].left) < 1 && Math.abs(b0[f].right - b0[t].right) < 1
+        && b0[f].top >= b0[t].top - 0.5 && b0[f].bottom <= b0[t].bottom + 0.5));
+    check('stretch: every field row spans its table', spans, JSON.stringify(b0));
+    check('layered: the tables are placed by the links between their fields',
+        b0.orders.left > b0.users.right && b0.orders.left > b0.products.right, JSON.stringify({ users: b0.users, orders: b0.orders }));
+    // The link labels sit in the gap between the ranks.
+    const labels = await page.$$eval('#lists .chart svg text', (ts) => ts.filter((t) => ['places', 'appears in'].includes(t.textContent))
+        .map((t) => { const r = t.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
+    const gapLeft = Math.max(b0.users.right, b0.products.right);
+    check('layered: the rank gap is wider than each link label', labels.length === 2
+        && labels.every((l) => b0.orders.left - gapLeft > l.right - l.left), `${JSON.stringify(labels)} gap ${b0.orders.left - gapLeft}`);
+    // -- Dragging a table carries its rows
+    const from = { x: (b0.orders.left + b0.orders.right) / 2, y: b0.orders.top + 8 };
+    await drag(from, { x: from.x + 40, y: from.y + 30 });
+    const b1 = await boxes();
+    const moved = (id) => ({ dx: b1[id].left - b0[id].left, dy: b1[id].top - b0[id].top });
+    const m = moved('orders');
+    check('drag: the table moves', Math.abs(m.dx - 40) < 2 && Math.abs(m.dy - 30) < 2, JSON.stringify(m));
+    check('drag: its rows move with it', fieldsOf('orders', b1).every((f) => {
+        const d = moved(f);
+        return Math.abs(d.dx - m.dx) < 0.5 && Math.abs(d.dy - m.dy) < 0.5;
+    }));
+    check('drag: the other tables stay', Math.abs(moved('users').dx) < 0.5 && Math.abs(moved('products').dy) < 0.5);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+});

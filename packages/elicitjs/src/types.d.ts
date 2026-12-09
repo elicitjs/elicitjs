@@ -172,10 +172,9 @@ export type SchemaInput =
 // not a manipulable geometry: there are no anchor points to drag.
 //   line                            straight
 //   step | stepBefore | stepAfter   elbow off the chord between two POINTS
-//   orthogonal                      elbow docked to each node's BOX (the box the
-//                                   mark drawing the nodes declares, `Mark.nodeBox`),
-//                                   leaving it perpendicular to an edge and detouring
-//                                   around other nodes
+//   orthogonal                      elbow between the sides of each node's box
+//                                   (`Mark.nodeBox`), leaving it perpendicular to a
+//                                   side and detouring around other nodes
 //   arc                             quadratic bow, signed by `curvature`
 //   bezier                          cubic with axis-aligned tangents
 // A self-loop (source === target) is drawn as a loop whatever the curve.
@@ -183,12 +182,15 @@ export type LinkCurve =
   | 'line' | 'step' | 'stepBefore' | 'stepAfter' | 'orthogonal'
   | 'arc' | 'bezier';
 
-// Which edge of a node a link end meets. `auto` (or null) SLIDES: the end docks where
-// the line toward the other node leaves the box. A side PINS it at that edge's
-// midpoint. Stated on the mark, derived with `{ fn }`, or a column when the link's
+// Which side of a node a link end meets. `auto` (or null) leaves it to `dock`. A side
+// PINS the end there, at its offset (or a spread slot). Stated on the mark, derived with `{ fn }`, or a column when the link's
 // `sourceSide` / `targetSide` channel names a field — the column a connect or
 // rewire gesture then writes.
 export type LinkSide = 'auto' | 'top' | 'right' | 'bottom' | 'left';
+
+// How an unpinned link end meets its node: on the side facing the other node, or
+// sliding round the outline toward the other end. 'auto' asks the curve.
+export type LinkDock = 'auto' | 'side' | 'slide';
 
 // The sides of a node a link may use, as a `ports` channel value. `true` is all
 // four, both ways; a side or a list of sides is those sides, both ways; `{ out,
@@ -206,11 +208,18 @@ export interface NodeBox {
   cy: number;
   hw: number;
   hh: number;
-  // An ellipse of radii `hw`/`hh` (a dot, an ellipse, a glyph's head) rather than a
-  // rectangle: a straight or curved link with an unpinned end meets it on the curve.
-  // Sides and ports still sit at the four edge midpoints, which an ellipse shares
-  // with its bounding box.
+  // The node's outline, which link ends, port dots and drops meet; the first that
+  // applies: `outline`, `round`, `cornerRadius`, else the box itself. The box stays
+  // what layout and obstacle avoidance use.
+  //
+  // A closed polygon as offsets from the centre, in the box's own upright frame
+  // (it turns with `angle`), inside the box. `plot.shape` hands over the polygon it
+  // draws.
+  outline?: Array<[number, number]>;
+  // An ellipse of radii `hw`/`hh` (a dot, an ellipse, a glyph's head).
   round?: boolean;
+  // The box with its corners rounded by this many px (a rect, a sticker).
+  cornerRadius?: number;
   // Turned about its centre, in math degrees (counter-clockwise, like a node's
   // `angle`). `hw`/`hh` are the half-extents before turning, and a side names the
   // node's own edge, so ports and links turn with it. Layout and orthogonal routes
@@ -653,6 +662,8 @@ export interface Edit {
   // With `inline`: the editor is a textarea and Enter inserts a newline rather
   // than committing. Declared, never inferred from how tall the shape is drawn.
   multiline?: boolean;
+  // With `inline`: what typing does when the text outgrows its box ('grow' | 'scroll').
+  overflow?: 'grow' | 'scroll';
   // A creator (create/toggle) stamps its `defaults` here so the dev-only create
   // guards can see which fields the author seeds (e.g. a rect's span endpoints) —
   // introspection only; the value the datum gets is applied inside `apply` via the
@@ -1227,6 +1238,14 @@ export interface MarkOptions {
    * Desugars at chart assembly into container eligibility + `layout.contain(...)`.
    */
   contains?: MarkContainsOption;
+  /**
+   * The rows this mark draws: `(d, i, rows) => boolean`. The mark builds, sizes
+   * (`nodeBox`), hosts ports and answers gestures only for those rows, so several
+   * marks can draw different kinds of row from one table (a table's header and its
+   * field rows). Each node keeps its dataset row `index`. Not on a series mark
+   * (line, area): its rows join one path, so `where` there warns and is ignored.
+   */
+  where?: (d: Datum, i: number, rows: Datum[]) => boolean;
   // No `constraints` here on purpose: a constraint is a DATASET invariant and gates
   // every edit from every mark, so one written inside a mark reads as scoped to that
   // mark and is not. `DatasetSpec.constraints` is the only home.
@@ -1327,18 +1346,28 @@ export interface LinkOptions extends MarkOptions, HandleOptions {
   // The corner is sampled into the same polyline, so a rounded link stays
   // grabbable and canvas-drawable.
   cornerRadius?: number;
-  // Which edge each end meets. Default 'auto': the end slides along the box. A
-  // channel naming a field (`channels: { sourceSide: { field: 'fromSide' } }`)
+  // Which side each end meets. Default 'auto': the end is unpinned and `dock`
+  // decides. A channel naming a field (`channels: { sourceSide: { field: 'fromSide' } }`)
   // reads it per row, and is the column a connect or rewire gesture writes.
   sourceSide?: LinkSide;
   targetSide?: LinkSide;
-  // Where along that edge the connector meets it, as a signed fraction of the
-  // edge from its midpoint (-0.4..0.4). Positive runs clockwise around the box:
-  // rightward along the top, downward along the right, leftward along the
-  // bottom, upward along the left. Default 0, the midpoint — links sharing a
-  // side share their first leg. Read per row like a side, and never written.
+  // Where along that side the connector meets it, as a signed fraction of the
+  // side from its midpoint (-0.5..0.5, the corners; the node's outline clamps it
+  // further). Positive runs clockwise around the box: rightward along the top,
+  // downward along the right, leftward along the bottom, upward along the left.
+  // Unset, ends sharing a side are spread `gap` px apart. Read per row like a
+  // side, and never written.
   sourceOffset?: number;
   targetOffset?: number;
+  // How an unpinned end meets its node (one without ports). 'slide': on the
+  // outline where the line toward the other end leaves it. 'side': on the side
+  // facing the other node, spread with the other ends there. 'auto' (default):
+  // 'side' for `curve: 'orthogonal'`, 'slide' for the other curves. Read per row
+  // like `curve` (a `{ value | fn | field }` channel).
+  dock?: LinkDock;
+  // The space kept between links, in px (default 10): ends sharing a node's side
+  // are spread this far apart. 0 puts them on one point.
+  gap?: number;
   // A plate behind `channels.text`, so a label sitting on its own connector stays
   // readable. Off by default. `true` takes the theme's backdrop (white when the
   // theme leaves it transparent); a colour string sets it outright.
@@ -1527,6 +1556,9 @@ export interface CompositeOptions {
   motion?: boolean;
   // Sugar for hierarchy containers on the glyph's box/host (see MarkOptions.contains).
   contains?: MarkContainsOption;
+  // The rows the glyph draws (see MarkOptions.where); stamped onto its box and
+  // every part that doesn't state its own.
+  where?: (d: Datum, i: number, rows: Datum[]) => boolean;
   // A tooltip for the glyph's rows (see MarkOptions.tip); goes to its shaped part.
   tip?: MarkOptions['tip'];
 }
@@ -1975,6 +2007,8 @@ export interface Mark {
    * chart assembly (`desugarContains`) and deleted from the feature.
    */
   contains?: MarkContainsOption;
+  /** The rows this mark draws (`MarkOptions.where`). The engine applies it to `build` and `nodeBox`. */
+  where?: (row: Datum, index: number, rows: Datum[]) => boolean;
   nodeBox?(
     row: Datum,
     index: number,
@@ -2207,6 +2241,12 @@ export interface FeatureNode {
   // The editor takes a <textarea> and Enter inserts a newline rather than
   // committing. A declared capability — never inferred from editBox's height.
   multiline?: boolean;
+  // The inline edit's `overflow: 'scroll'`: the editor stays inside the box and scrolls.
+  editOverflow?: 'scroll';
+  // A wrapped text node's wrap width, in px: the inline editor wraps there too.
+  wrapWidth?: number;
+  // A sticker's label in a pinned box under `overflow: 'scroll'`: the lines the box holds.
+  clipLines?: number;
   data?: Datum;
   index?: number;
   featureId?: string;
@@ -3394,7 +3434,9 @@ export interface Renderer {
 // keyboard nudge, external controller) funnels into `handleEvent`. x/y are INNER
 // (margin-subtracted) pixels — the space an edit's `ctx.pointer` reads.
 export interface GestureEvent {
-  type: 'dragstart' | 'drag' | 'dragend' | 'click' | 'dblclick' | 'commit' | 'wheel' | 'pointermove' | 'pointerleave' | (string & {});
+  // `draft`: the inline editor's text so far (`value`; null drops it), drawn in
+  // place of the row by the edit its `commit` will run. Nothing is written.
+  type: 'dragstart' | 'drag' | 'dragend' | 'click' | 'dblclick' | 'commit' | 'draft' | 'wheel' | 'pointermove' | 'pointerleave' | (string & {});
   // The scene node the gesture landed on. Present -> direct-pick dispatch to that
   // node's feature; absent -> plane dispatch fans to every feature.
   node?: any;
@@ -3784,6 +3826,8 @@ export interface EditTextOptions extends EditOptions {
   inline?: boolean;
   /** A textarea: Enter inserts a newline, Cmd/Ctrl+Enter or blur commits. */
   multiline?: boolean;
+  /** When the text outgrows its box: 'grow' (default) grows it downward; 'scroll' keeps the box's size and scrolls. */
+  overflow?: 'grow' | 'scroll';
 }
 export interface AxisScaleOptions extends EditOptions {
   /** The schema field whose domain the axis edits, when the channel carries more than one. */
@@ -4009,6 +4053,13 @@ export interface FlowLayoutOptions extends LayoutUniversalOptions {
   gap?: number;
   /** Which sibling groups take slots (default `'containers'`; a flat table's rows). */
   in?: LayoutScope;
+  /**
+   * Each item takes the room across the layout (default false): in a column, the
+   * container's inner width; in a row, its inner height. Written to the item's size
+   * column (`width`, or `x1`/`x2`; `height`, or `y1`/`y2`). In a fitted container,
+   * the container first fits its widest item, then the items stretch to it.
+   */
+  stretch?: boolean;
 }
 export interface GridLayoutOptions extends LayoutUniversalOptions {
   /** Cells to a row (default: as many as fit a fixed width, else a square). */

@@ -1,0 +1,136 @@
+const entity = (d) => d.kind === "table";
+const field = (d) => d.kind === "field";
+const keyColor = (d) => (d.key === "PK" ? "#B45309" : d.key === "FK" ? "#2563EB" : "#94A3B8");
+
+const chart = Elicit({
+  width: 600, height: 340,
+  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        kind: { type: "categorical", domain: ["table", "field"] },
+        name: { type: "categorical", open: true },
+        type: { type: "categorical", open: true },
+        key: { type: "categorical", domain: ["PK", "FK", ""] },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600] },
+        h: { type: "quantitative", domain: [0, 600] },
+      },
+      // Each field row sits inside its table.
+      nesting: {
+        nesting: true,
+        fields: { child: { type: "child" }, parent: { type: "parent" } },
+      },
+      // A relationship joins two field rows.
+      links: {
+        directed: true,
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+          label: { type: "categorical", open: true },
+        },
+      },
+    },
+  },
+  // No table has a position: the layered layout places them. Each field row
+  // finds its place in its table.
+  data: {
+    nodes: [
+      { id: "users", kind: "table", name: "users", w: 150, h: 40 },
+      { id: "users.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
+      { id: "users.email", kind: "field", name: "email", type: "text", key: "", w: 150, h: 22 },
+      { id: "users.name", kind: "field", name: "name", type: "text", key: "", w: 150, h: 22 },
+      { id: "orders", kind: "table", name: "orders", w: 150, h: 40 },
+      { id: "orders.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
+      { id: "orders.user_id", kind: "field", name: "user_id", type: "int", key: "FK", w: 150, h: 22 },
+      { id: "orders.product_id", kind: "field", name: "product_id", type: "int", key: "FK", w: 164, h: 22 },
+      { id: "orders.placed", kind: "field", name: "placed", type: "timestamp", key: "", w: 164, h: 22 },
+      { id: "orders.total", kind: "field", name: "total", type: "numeric", key: "", w: 150, h: 22 },
+      { id: "products", kind: "table", name: "products", w: 150, h: 40 },
+      { id: "products.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
+      { id: "products.sku", kind: "field", name: "sku", type: "text", key: "", w: 150, h: 22 },
+      { id: "products.price", kind: "field", name: "price", type: "numeric", key: "", w: 150, h: 22 },
+    ],
+    nesting: [
+      "users.id", "users.email", "users.name",
+      "orders.id", "orders.user_id", "orders.product_id", "orders.placed", "orders.total",
+      "products.id", "products.sku", "products.price",
+    ].map((child) => ({ child, parent: child.split(".")[0] })),
+    links: [
+      { source: "users.id", target: "orders.user_id", label: "places" },
+      { source: "products.id", target: "orders.product_id", label: "appears in" },
+    ],
+  },
+  layout: [
+    // A table fits its rows, with room at the top for its name.
+    layout.hierarchy.contain({ where: entity, padding: { top: 28, right: 0, bottom: 0, left: 0 }, fit: true }),
+    // Its rows stack with no gap, each as wide as the table.
+    layout.column({ gap: 0, stretch: true }),
+    // The tables are placed by the links between their fields.
+    layout.network.layered({ table: "links", where: entity, direction: "right", gap: 32, rankGap: 40 }),
+  ],
+  marks: [
+    // The table: a box you drag by its name. Its rows come with it.
+    rect({
+      where: entity,
+      cornerRadius: 6,
+      fill: "#FFFFFF",
+      stroke: "#46596B",
+      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    text({
+      where: entity,
+      fontSize: 12,
+      fontWeight: 600,
+      fill: "#20414F",
+      dy: (d) => -d.h / 2 + 15,
+      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "name" } },
+    }),
+    // A field row: a key badge, its name and its type.
+    composite({
+      id: "field",
+      where: field,
+      channels: { x: { field: "x" }, y: { field: "y" } },
+      parts: [
+        rect({
+          fill: "#F7F9FB",
+          stroke: "#E2E8F0",
+          channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
+        }),
+        text({
+          fontSize: 9, fontWeight: 700, fill: keyColor, textAnchor: "middle",
+          dx: (d) => -d.w / 2 + 15,
+          channels: { text: { field: "key" } },
+        }),
+        text({
+          fontSize: 11, fill: "#1E293B", textAnchor: "start",
+          dx: (d) => -d.w / 2 + 30,
+          channels: { text: { field: "name" } },
+        }),
+        text({
+          fontSize: 10, fill: "#64748B", textAnchor: "end",
+          dx: (d) => d.w / 2 - 8,
+          channels: { text: { field: "type" } },
+        }),
+      ],
+    }),
+    link({
+      table: "links",
+      stroke: "#46596B",
+      fontSize: 10,
+      labelBackground: true,
+      channels: { text: { field: "label" } },
+    }),
+  ],
+});
+mount(chart.dom());

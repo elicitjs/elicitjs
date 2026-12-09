@@ -13,8 +13,7 @@ import { makeEdit, mintDatum, acceptPick, acceptGesture, PICKS, STEP_GESTURES } 
 import { HANDLE_DEFAULTS } from '../plot/mark.js';
 import { pickThreshold, HIT_TOLERANCE } from './pick.js';
 import { nodeBoxesOf, boxAt } from '../plot/nodeBox.js';
-import { anchorOn, LINK_SIDES } from '../plot/linkRouter.js';
-import { roleAllows, portKey } from '../plot/port.js';
+import { portSidesFor, portAnchor, portKey } from '../plot/port.js';
 import { isDirected, linkRulesOf, linksIn } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 
@@ -94,10 +93,7 @@ function nodeGeometry(ctx, nodes) {
  * @param {'source' | 'target'} end
  * @returns {string[] | null}
  */
-function allowedSides(roles, end) {
-    if (!roles) return null;
-    return LINK_SIDES.filter((s) => roleAllows(/** @type {any} */ (roles[s]), end));
-}
+const allowedSides = (roles, end) => portSidesFor(roles, end);
 
 /**
  * The node a link end would land on and its side: an allowed port, else a node's
@@ -124,16 +120,17 @@ function landingOf(ctx, nodes, end, exclude, self = null) {
             if (!box || i === exclude) return;
             for (const side of allowedSides(geo.roles[i], end) || []) {
                 if (self && i === self.index && side === self.side) continue;
-                const at = anchorOn(box, side, 0, 0);
+                const at = portAnchor(box, side);
                 const d = Math.hypot(at.x - p.x, at.y - p.y);
                 if (d <= reach && d < bestDist) { bestDist = d; best = { row: nodes.rows[i], index: i, side }; }
             }
         });
         if (best) return best;
     }
-    // Then a body. A node whose ports allow this end nowhere is skipped.
+    // Then a body: inside its outline. A node whose ports allow this end nowhere is skipped.
     if (geo.boxed) {
         const inside = boxAt(p, nodes.rows, (_, i) => geo.boxes[i], {
+            outline: true,
             accepts: (i) => {
                 if (bodyOff(i)) return false;
                 const sides = allowedSides(geo.roles[i], end);
@@ -174,7 +171,7 @@ function portTargets(ctx, end) {
     geo.boxes.forEach((box, i) => {
         if (!box) return;
         for (const side of allowedSides(geo.roles[i], end) || []) {
-            const at = anchorOn(box, side, 0, 0);
+            const at = portAnchor(box, side);
             out.push({ x: at.x, y: at.y, key: portKey(nodes.name, i, side) });
         }
     });

@@ -8,7 +8,9 @@ import { routeOrthogonal, routingGrid } from '../src/plot/linkRouter.js';
 import { captureWarnings } from './helpers.js';
 
 const box = (cx, cy, w, h) => ({ cx, cy, hw: w / 2, hh: h / 2 });
-const port = () => ({ side: null, offset: 0 });
+// Where each route leaves its box: A's right side, B's left.
+const right = (b) => ({ side: 'right', x: b.cx + b.hw, y: b.cy });
+const left = (b) => ({ side: 'left', x: b.cx - b.hw, y: b.cy });
 
 /** A at the left, B at the right, a wall between them, and `extra` small boxes far below on their own lines. */
 function layout(extra) {
@@ -19,7 +21,7 @@ function layout(extra) {
     return { A, B, wall, all: [A, B, wall, ...others] };
 }
 const route = ({ A, B, all }, grid = true) => routeOrthogonal({
-    source: { box: A, port: port() }, target: { box: B, port: port() },
+    source: { box: A, anchor: right(A) }, target: { box: B, anchor: left(B) },
     obstacles: all, grid: grid ? routingGrid(all) : undefined,
 });
 

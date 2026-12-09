@@ -27,6 +27,8 @@ export class SvgGestures {
     this._planePointer = null;
     /** @type {any} */
     this._planeNode = null;
+    // Is the plane above the marks this frame? (_typableAt)
+    this._planeRaised = false;
     // Is a direct-pick (d3.drag) stroke open? See _endMarkDrag.
     this._markDragLive = false;
     /** @type {any} the d3.drag behaviour, made once (see render) */
@@ -96,6 +98,42 @@ export class SvgGestures {
   _editText(_event, _d) {}
 
   /**
+   * The topmost typable node under a press on the plane, or null.
+   * @param {any} event
+   * @returns {any}
+   */
+  _typableAt(event) {
+    // Only under a raised plane: otherwise a press on the plane is on empty space.
+    if (!this._planeRaised || !this._sceneG || event.clientX == null) return null;
+    // The plane takes the marks' pointer events, so test their boxes; the last drawn is on top.
+    /** @type {any} */
+    let found = null;
+    this._sceneG.selectAll(".mark, .mark-hit, .mark-line").each(function (/** @type {any} */ n, /** @type {number} */ i, /** @type {any} */ group) {
+      // A path's box is not its shape.
+      if (!n || !n.editText || n.locked || n.type === "path") return;
+      const b = group[i].getBoundingClientRect();
+      if (event.clientX >= b.left && event.clientX <= b.right && event.clientY >= b.top && event.clientY <= b.bottom) found = n;
+    });
+    return found;
+  }
+
+  /**
+   * The typable node of a hover-only node's row in the same glyph: a sticker's
+   * label lit by a row-wide hover takes the press, but its box has the editor.
+   * @param {any} d
+   * @returns {any}
+   */
+  _typableBeneath(d) {
+    if (!d || d.editable || !d.hoverable || !d.glyph || d.index == null || !this._sceneG) return null;
+    /** @type {any} */
+    let found = null;
+    this._sceneG.selectAll(".mark, .mark-hit, .mark-line").each((/** @type {any} */ n) => {
+      if (!found && n && n.editText && n.glyph === d.glyph && n.index === d.index) found = n;
+    });
+    return found;
+  }
+
+  /**
    * Wire plane gestures. `click`/`dblclick` are always bound. In plane-on-top
    * mode hover and drag are tracked by hand, not d3.drag (whose preventDefault
    * suppresses dblclick).
@@ -105,6 +143,7 @@ export class SvgGestures {
    * @param {boolean} planeOnTop
    */
   _bindPlaneGestures(plane, pointer, onEvent, planeOnTop) {
+    this._planeRaised = planeOnTop;
     plane
       .on("click", (/** @type {any} */ event) => {
         // Swallow the native click that follows a plane drag.
@@ -116,6 +155,12 @@ export class SvgGestures {
         onEvent({ type: "click", x: px, y: py, reach: this._pressReach, rawEvent: event });
       })
       .on("dblclick", (/** @type {any} */ event) => {
+        // A raised plane covers the marks: a typable one beneath still types.
+        const typed = this._typableAt(event);
+        if (typed) {
+          this._editText(event, typed);
+          return;
+        }
         const [px, py] = pointer(event);
         onEvent({ type: "dblclick", x: px, y: py, reach: this._pressReach, rawEvent: event });
       });
@@ -403,8 +448,10 @@ export class SvgGestures {
         // Also keeps dblclick from racing a dragstart on the same mark.
         event.preventDefault();
         event.stopPropagation();
-        if (d && d.editText) {
-          this._editText(event, d);
+        // A label that only answers hover sits over its glyph's box: the box types.
+        const typed = d && d.editText ? d : this._typableBeneath(d);
+        if (typed) {
+          this._editText(event, typed);
           return;
         }
         const [px, py] = pointer(event);

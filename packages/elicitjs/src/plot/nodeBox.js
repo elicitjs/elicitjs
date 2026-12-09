@@ -1,11 +1,12 @@
 // @ts-check
-// nodeBox.js — a node's rectangle, as links, ports and connect edits see it.
-// The node mark declares its box as a rule over the row (`Mark.nodeBox`); this
-// turns that rule into boxes. Without a rule, a node is a small square about its
-// position.
+// nodeBox.js — a node's box and outline, as links, ports and connect edits see it.
+// The node mark declares both as a rule over the row (`Mark.nodeBox`); this turns
+// that rule into boxes. Without a rule, a node is a small square about its
+// position. Where something meets the outline is `linkDock.js`.
 
 import { encodeChannel } from './mark.js';
 import { toBox } from './linkRouter.js';
+import { insideOutline } from './linkDock.js';
 
 /**
  * Which channels place a node when no box rule does: the mark's own `x`/`y`, else
@@ -24,14 +25,15 @@ export function nodeChannelsOf(channels, nodes) {
 
 /**
  * The row whose declared box contains a point, or null. `accepts` filters rows;
- * among hits the highest `rank` wins, then the nearest centre.
+ * among hits the highest `rank` wins, then the nearest centre. `outline: true`
+ * counts only a point inside the node's outline (`linkDock.js`), not its box.
  * @param {{ x: number, y: number }} point
  * @param {any[]} rows
  * @param {import('../types').NodeBoxRule} rule
- * @param {{ accepts?: (i: number) => boolean, rank?: (i: number) => number }} [options]
+ * @param {{ accepts?: (i: number) => boolean, rank?: (i: number) => number, outline?: boolean }} [options]
  * @returns {number | null} the row's index
  */
-export function boxAt(point, rows, rule, { accepts, rank } = {}) {
+export function boxAt(point, rows, rule, { accepts, rank, outline = false } = {}) {
     /** @type {number | null} */
     let best = null;
     let bestRank = -Infinity;
@@ -42,6 +44,7 @@ export function boxAt(point, rows, rule, { accepts, rank } = {}) {
         if (!box || ![box.cx, box.cy, box.hw, box.hh].every(Number.isFinite)) return;
         const p = toBox(box, point);
         if (Math.abs(p.x - box.cx) > box.hw || Math.abs(p.y - box.cy) > box.hh) return;
+        if (outline && !insideOutline(box, point)) return;
         const r = rank ? rank(i) : 0;
         const d = Math.hypot(box.cx - point.x, box.cy - point.y);
         if (r > bestRank || (r === bestRank && d < bestDist)) { best = i; bestRank = r; bestDist = d; }

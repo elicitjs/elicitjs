@@ -8,7 +8,7 @@
 import { resolveStyle, resolveImage, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, resolveSymbol, placeRow } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
-import { unitShape, placeShape, DEFAULT_SHAPES } from './shapes.js';
+import { unitShape, placeShape, unitOutline, DEFAULT_SHAPES } from './shapes.js';
 
 /**
  * @param {any} [options]
@@ -47,15 +47,22 @@ export function shape(options = {}) {
         ...positionalKeys(channels),
 
         /**
-         * The box a shape occupies — the square its unit form fits — for a network
-         * that docks links to it and puts ports on its edges. None for a row with
-         * no position.
+         * The shape as a network node: the square its unit form fits, and the
+         * outline it draws (`placeShape`'s polygon, upright), so links and ports
+         * meet the shape itself. None for a row with no position.
          * @param {any} d @param {number} i @param {any[]} rows
          * @param {import('../types').ScaleMap} scales @param {number} width @param {number} height
          * @returns {import('../types').NodeBox | null}
          */
-        nodeBox: (d, i, rows, scales, width, height) => placeRow(
-            { cx: 0, cy: 0, hw: 0, hh: 0, round: false, angle: 0 }, scales, channels, d, i, rows, width, height, 6),
+        nodeBox: (d, i, rows, scales, width, height) => {
+            /** @type {import('../types').NodeBox} */
+            const box = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
+            if (!placeRow(box, scales, channels, d, i, rows, width, height, 6)) return null;
+            const r = box.hw;
+            box.outline = unitOutline(unitOf(resolveSymbol(scales, channels, d, i, rows)))
+                .map(([x, y]) => /** @type {[number, number]} */ ([x * r, y * r]));
+            return box;
+        },
 
         /**
          * @param {any[]} currentData

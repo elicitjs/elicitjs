@@ -59,7 +59,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
 <td>x, y, size (the radius of the box it fits), <b>symbol</b> (a shape name or an SVG path; a field maps onto the named shapes, the shorthand sets one shape or a function of the row; default <code>'circle'</code>), angle, image</td>
 <td>natural</td>
 <td>whole outline (size, angle and position baked into <code>d</code>, plus an outline <code>points</code> polygon and <code>cx</code>/<code>cy</code>)</td>
-<td><code>discreteScale: point</code>; declares <code>nodeBox</code></td>
+<td><code>discreteScale: point</code>; declares <code>nodeBox</code>, whose <code>outline</code> is the drawn shape, so links meet the shape</td>
 </tr>
 <tr>
 <td><code>bar</code> / <code>barX</code> / <code>barY</code></td>
@@ -187,7 +187,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
 <td>composite channels → parts. BOX MODE (switched on by a part stating <code>frame:</code>): x/y/size define a per-datum box and are withheld from the trickle; a local part with no x/y sits at the ORIGIN</td>
 <td>depends on parts; mark-level edits ride the LAST part, or the BOX in box mode</td>
 <td>per-part features; in box mode <code>node.frame</code> carries the scales an edit inverts through, and <code>node.dm</code> the positional local channels</td>
-<td>stamps <code>discreteScale</code> and a <code>glyph</code> key (the parts PAINT as one object: nodes ordered by ROW, parts in declared order within it, so a later glyph covers an earlier one whole); in box mode emits the BOX first — one <code>hit</code> circle per row, kept at the bottom of the group, so an edit on x/y/size grabs the whole glyph without outranking a part. <code>clip</code> and <code>motion</code> are stamped on every part that states none, so <code>motion: true</code> eases the whole glyph and carries a grabbed row as one object</td>
+<td>stamps <code>discreteScale</code> and a <code>glyph</code> key (the parts PAINT as one object: nodes ordered by ROW, parts in declared order within it, so a later glyph covers an earlier one whole); in box mode emits the BOX first — one <code>hit</code> circle per row, kept at the bottom of the group, so an edit on x/y/size grabs the whole glyph without outranking a part. <code>clip</code> and <code>motion</code> are stamped on every part that states none, so <code>motion: true</code> eases the whole glyph and carries a grabbed row as one object; <code>where</code> goes to every part that states none, and to the box</td>
 </tr>
 </tbody>
 </table>
@@ -209,7 +209,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
 <tr>
 <td><code>link</code></td>
 <td>data (a <b>JOIN</b> — the only mark whose geometry comes from another table)</td>
-<td>the two ends come from the links table's schema (its <code>source</code>/<code>target</code> or <code>parent</code>/<code>child</code> columns), never from a channel; x/y override the NODE placement channels; <b><code>curve</code></b>, <b><code>arrow</code></b> and <b><code>sourceSide</code>/<code>targetSide</code></b> read raw, so any of them can be a column — but each is a mark option first, which is what keeps a drawing preference out of the elicited data unless the spec asks for it. The ends dock to the node mark's own box (<code>Mark.nodeBox</code>), which a link never restates. TWO SURFACES, one channel map: <code>stroke</code>/<code>strokeWidth</code> are the LINE (and an arrowhead's fill), <code>fill</code> is the LABEL — the stroke family never reaches the text, or a 2px connector outlines every glyph of its own label</td>
+<td>the two ends come from the links table's schema (its <code>source</code>/<code>target</code> or <code>parent</code>/<code>child</code> columns), never from a channel; x/y override the NODE placement channels; <b><code>curve</code></b>, <b><code>arrow</code></b>, <b><code>sourceSide</code>/<code>targetSide</code></b> and <b><code>dock</code></b> read raw, so any of them can be a column — but each is a mark option first, which is what keeps a drawing preference out of the elicited data unless the spec asks for it. The ends dock on the node mark's own outline (<code>Mark.nodeBox</code>: its <code>outline</code>, <code>round</code> or <code>cornerRadius</code>), which a link never restates; one ends pass (<code>resolveLinkEnds</code>) chooses sides, spreads ends that share one by <code>gap</code> and docks every end. TWO SURFACES, one channel map: <code>stroke</code>/<code>strokeWidth</code> are the LINE (and an arrowhead's fill), <code>fill</code> is the LABEL — the stroke family never reaches the text, or a 2px connector outlines every glyph of its own label</td>
 <td><code>edit.network.connect</code> (on the NODE mark) / plain <code>remove</code></td>
 <td>fat transparent HIT path first (sampled <code>points</code>) so the BODY is grabbable; endpoint circles only where <code>source</code>/<code>target</code> carries an edit, <code>channel</code>-tagged for <code>claimEdge</code>; every node states <code>editBox</code> (a path has no x/y, so the inline editor had nowhere to mount); <code>labelBackground</code> adds a plate under the label, emitted before it</td>
 <td><code>tableRole: 'links'</code>, <code>supportsNetwork</code>; reads <code>directed</code> off the links table for arrows and separation</td>

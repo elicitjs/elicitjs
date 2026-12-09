@@ -1,23 +1,36 @@
-// The orthogonal link router is pure geometry — boxes in, a polyline out — so its
-// rules are checked here without a chart. A sliding end docks where the line
-// between the two centres leaves the box and never jumps; a pinned end sits at its
-// edge; a route that crosses a node is repaired on the grid.
+// The orthogonal link router is pure geometry — boxes and resolved ends in, a
+// polyline out — so its rules are checked here without a chart. The ends come
+// from the ends pass (`resolveLinkEnds`), as `link` resolves them: an unpinned end
+// sits on the side facing the other node; a pinned end sits on its side; a route
+// that crosses a node is repaired on the grid.
 import { describe, it, expect } from 'vitest';
 import {
-    routeOrthogonal, routingGrid, legCrossesBox, perimeterPort, resolveEnds,
-    SIDE_NORMALS, MIN_STUB, MAX_SLIDE,
+    routeOrthogonal, routingGrid, legCrossesBox, SIDE_NORMALS, MIN_STUB,
 } from '../src/plot/linkRouter.js';
+import { resolveLinkEnds } from '../src/plot/linkEnds.js';
+import { MAX_OFFSET } from '../src/plot/linkDock.js';
 import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
 
 const box = (cx, cy, w, h) => ({ cx, cy, hw: w / 2, hh: h / 2 });
-const port = (side = null, offset = 0) => ({ side, offset });
+const port = (side = null, offset = null) => ({ side, offset });
+
+/** Both ends of A→B as `link` resolves them for an orthogonal curve. */
+function endsOf(A, B, opts = {}) {
+    const end = (b, node, p) => ({ box: b, node, side: p.side, offset: p.offset, dock: 'side' });
+    return resolveLinkEnds([{
+        source: end(A, 0, opts.sourcePort || port()),
+        target: end(B, 1, opts.targetPort || port()),
+        align: true,
+    }])[0];
+}
 
 /** Route A→B with every box in `others` as an obstacle; `withGrid` enables the detour. */
 function route(A, B, others = [], opts = {}) {
     const obstacles = [A, B, ...others];
+    const { a, b } = endsOf(A, B, opts);
     return routeOrthogonal({
-        source: { box: A, port: opts.sourcePort || port() },
-        target: { box: B, port: opts.targetPort || port() },
+        source: { box: A, anchor: a },
+        target: { box: B, anchor: b },
         sourceGap: opts.sourceGap || 0,
         targetGap: opts.targetGap || 0,
         obstacles,
@@ -54,51 +67,6 @@ function crossings(r, boxes, A, B) {
     return n;
 }
 
-describe('perimeterPort: a sliding end', () => {
-    const A = box(0, 0, 92, 40);
-
-    it('docks where the ray toward the other node leaves the box', () => {
-        expect(perimeterPort(A, { x: 300, y: 0 }, 0)).toMatchObject({ side: 'right', x: 46, y: 0 });
-        expect(perimeterPort(A, { x: 0, y: -200 }, 0)).toMatchObject({ side: 'top', x: 0, y: -20 });
-        // 45° toward the lower left on a wide box leaves the bottom edge.
-        const p = perimeterPort(A, { x: -100, y: 100 }, 0);
-        expect(p.side).toBe('bottom');
-        expect(p.y).toBe(20);
-        expect(p.x).toBeCloseTo(-20);
-    });
-
-    it('pushes out by the gap along the edge normal', () => {
-        expect(perimeterPort(A, { x: 300, y: 10 }, 6).x).toBe(52);
-    });
-
-    it('is continuous: a 1px move of the other node moves the anchor by less than 2px', () => {
-        let prev = perimeterPort(A, { x: 200, y: -150 }, 0);
-        for (let x = 201; x <= 400; x++) {
-            const next = perimeterPort(A, { x, y: -150 }, 0);
-            expect(Math.hypot(next.x - prev.x, next.y - prev.y)).toBeLessThan(2);
-            prev = next;
-        }
-    });
-
-    it('may reach the corner, so the side flip moves nothing', () => {
-        const onDiagonal = { x: 460, y: 200 }; // exactly along the box diagonal
-        const p = perimeterPort(A, onDiagonal, 0);
-        expect([p.x, p.y]).toEqual([46, 20]);
-    });
-});
-
-describe('resolveEnds', () => {
-    it('aims a sliding end at a pinned end\'s anchor, not the centre', () => {
-        const A = box(0, 0, 92, 40);
-        const B = box(300, 120, 92, 40);
-        const { a, b } = resolveEnds(A, port(), 0, B, port('top'), 0);
-        expect(b).toMatchObject({ side: 'top', x: 300, y: 100 });
-        const aimed = perimeterPort(A, { x: 300, y: 100 }, 0);
-        expect(a.x).toBeCloseTo(aimed.x);
-        expect(a.y).toBeCloseTo(aimed.y);
-    });
-});
-
 describe('routeOrthogonal: sides follow the geometry', () => {
     it('routes a steep diagonal with a tight gap without a cramped jog', () => {
         // The pair from the bug report: side by side 50px apart, 74px out of line.
@@ -129,22 +97,19 @@ describe('routeOrthogonal: sides follow the geometry', () => {
         squareEnds(r);
     });
 
-    it('closes a small jog continuously: the jog shrinks by one stub per sliding end', () => {
+    it('closes a small jog: each end on its side moves up to one stub toward the other', () => {
         const A = box(0, 0, 200, 40);
         const jogOf = (dx) => {
             const r = route(A, box(dx, 150, 200, 40));
             return r.points.length === 2 ? 0 : Math.abs(r.points[2][0] - r.points[1][0]);
         };
-        // 150px apart on a 200px-wide box: the chord crosses each edge at
-        // ~0.13·dx, so the raw jog is ~0.73·dx. 40px of offset closes to straight;
-        // 80px leaves a jog, smaller than the raw one by about two stubs.
-        expect(jogOf(40)).toBe(0);
-        const raw80 = 80 * (1 - 2 * 20 / 150);
-        expect(jogOf(80)).toBeGreaterThan(0);
-        expect(jogOf(80)).toBeCloseTo(raw80 - 2 * MIN_STUB, 0);
-        // A pinned end never moves: only the sliding end absorbs.
-        const r = route(A, box(40, 150, 200, 40), [], { targetPort: port('top') });
-        expect(r.points[r.points.length - 1][0]).toBe(40);
+        // Both ends start at their sides' middles, so the raw jog is dx; two
+        // stubs of it close.
+        expect(jogOf(30)).toBe(0);
+        expect(jogOf(80)).toBeCloseTo(80 - 2 * MIN_STUB, 6);
+        // A pinned end never moves: only the other end absorbs.
+        const r = route(A, box(10, 150, 200, 40), [], { targetPort: port('top') });
+        expect(r.points[r.points.length - 1][0]).toBe(10);
     });
 
     it('honours a pinned side wherever the target sits, going round its own box', () => {
@@ -172,11 +137,12 @@ describe('routeOrthogonal: sides follow the geometry', () => {
         squareEnds(r);
     });
 
-    it('clamps an offset so a link never leaves from a corner', () => {
+    it('clamps an offset at the corner', () => {
         const A = box(0, 0, 92, 40);
         const B = box(300, 0, 92, 40);
         const r = route(A, B, [], { sourcePort: port('right', 5) });
-        expect(r.points[0][1]).toBeCloseTo(A.cy + MAX_SLIDE * 40);
+        expect(MAX_OFFSET).toBe(0.5);
+        expect(r.points[0][1]).toBeCloseTo(A.cy + MAX_OFFSET * 40, 1);
     });
 
     it('keeps an arrowhead gap off the edge it docks to', () => {
@@ -237,34 +203,34 @@ describe('routingGrid', () => {
 });
 
 describe('LINK_SHAPES', () => {
-    const opts = (extra = {}) => ({
-        source: box(0, 0, 92, 40),
-        target: box(300, 0, 92, 40),
-        cornerRadius: 0,
-        ...extra,
+    const A = box(0, 0, 92, 40);
+    const B = box(300, 0, 92, 40);
+    const shape = (ends, extra = {}) => LINK_SHAPES.orthogonal.build({ x1: 0, y1: 0, x2: 300, y2: 0 }, 0, {
+        source: A, target: B, sourceAnchor: ends.a, targetAnchor: ends.b, cornerRadius: 0, ...extra,
     });
 
-    it('orthogonal: splays a reciprocal pair by sliding the ports in opposite directions', () => {
-        const ab = LINK_SHAPES.orthogonal.build({ x1: 0, y1: 0, x2: 300, y2: 0 }, 0.16, opts());
-        const ba = LINK_SHAPES.orthogonal.build({ x1: 300, y1: 0, x2: 0, y2: 0 }, 0.16, opts({
-            source: box(300, 0, 92, 40), target: box(0, 0, 92, 40),
-        }));
-        expect(ab.points).not.toEqual([...ba.points].reverse());
-        expect(ab.start.y).not.toBeCloseTo(ba.end.y);
+    it('orthogonal: a reciprocal pair takes two slots on each side, so it never overlaps', () => {
+        const end = (b, node) => ({ box: b, node, side: null, offset: null, dock: 'side' });
+        const [ab, ba] = resolveLinkEnds([
+            { source: end(A, 0), target: end(B, 1), align: true },
+            { source: end(B, 1), target: end(A, 0), align: true },
+        ], { gap: 10 });
+        expect(Math.abs(ab.a.y - ba.b.y)).toBeCloseTo(10);
+        // The same link stays level: each one's two ends share a slot height.
+        expect(ab.a.y).toBeCloseTo(ab.b.y);
+        expect(ba.a.y).toBeCloseTo(ba.b.y);
     });
 
-    it('orthogonal: reports the edges it chose as its tangents', () => {
-        const s = LINK_SHAPES.orthogonal.build({ x1: 0, y1: 0, x2: 300, y2: 0 }, 0, opts());
+    it('orthogonal: reports the sides it leaves by as its tangents', () => {
+        const s = shape(endsOf(A, B));
         expect(s.tangentIn).toEqual({ x: 1, y: 0 });
         expect(s.tangentOut).toEqual({ x: 1, y: 0 });
         expect(s.start).toEqual({ x: 46, y: 0 });
         expect(s.end).toEqual({ x: 254, y: 0 });
     });
 
-    it('orthogonal: still accepts the side-only spelling, and "auto" means slide', () => {
-        const s = LINK_SHAPES.orthogonal.build({ x1: 0, y1: 0, x2: 300, y2: 0 }, 0, opts({
-            sourceSide: 'top', targetSide: 'auto',
-        }));
+    it('orthogonal: leaves by a pinned side', () => {
+        const s = shape(endsOf(A, B, { sourcePort: port('top') }));
         expect(s.tangentIn).toEqual({ x: 0, y: -1 });
         expect(s.start).toEqual({ x: 0, y: -20 });
     });

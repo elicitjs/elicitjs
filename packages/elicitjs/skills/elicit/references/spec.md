@@ -15,6 +15,7 @@ Use this to write or change a card. A JSON spec writes each factory call as an o
 ## The model
 
 - **One dataset.** `data` holds the rows; every mark is a view over them.
+- **A mark can take some rows.** `"where": { "expr": "datum.kind == 'guess'" }` on any mark draws, hits and edits only those rows; two marks with different `where` draw one table two ways. A `line` or `area` ignores it with a warning: use `series`.
 - **The schema owns type and domain.** Declare every field with a `type` (`quantitative`, `categorical`, `ordinal`, `boolean`, `temporal`; a boolean's domain is always `[false, true]`) and, where it matters, a `domain`. No `domain` on a channel. Dates are ISO strings, in `data` and in a temporal `domain`. A quantitative or temporal domain is `[min, max]`; `null` at an end means no limit on that side (`[0, null]`). Written high to low (`[10, 0]`), it reverses the axis; fields sharing an axis should be written the same way round. A categorical domain with `open: true` also takes the values found in the rows.
 - **Channels.** `{ "field": "share" }` maps a column through its scale, `{ "value": 4 }` is a visual constant, `{ "datum": 50 }` a data constant, `{ "expr": "…" }` a derived value that can't carry an edit. `"fill": "teal"` and `"size": 6` on the mark are shorthands.
 - **Nothing is interactive until an edit names a column.** `"edit": { "type": "move" }` on the channel it writes; a mark's `edits` for several channels: `{ "type": "move", "channels": ["x", "y"] }`.
@@ -26,7 +27,7 @@ Use this to write or change a card. A JSON spec writes each factory call as an o
 
 ## A diagram
 
-`"schema": { "structure": "network", "tables": { "nodes": {…}, "links": {…} } }`, a `link` mark first and a `node` or `sticker` mark over the nodes. The nodes table has a `"key": true` column. The links table names its two ends by column type: `"links": { "source": { "type": "source" }, "target": { "type": "target" } }`. For nodes inside nodes, add a table with `"nesting": true` and columns of type `"child"` and `"parent"`, declare `hierarchy.contain` in `layout`, and name the table on each `link` (`"table": "links"`): `example:structure/linked`. On the node mark, `create` adds a node on click, `remove` with `"when": "alt"` removes one, `network.connect` with `"when": "shift"` links two, and `editText` on its `text` channel renames one. Say those gestures in the caption.
+Nodes, links, nested nodes, typing and data-model diagrams: [diagrams.md](diagrams.md).
 
 ## A map
 

@@ -217,21 +217,36 @@ function slotted(type, options, extra = {}) {
 }
 
 /**
- * Line items up left to right, wrapping when a fixed width limits them.
+ * Line items up left to right, wrapping when a fixed width limits them. With
+ * `stretch`, each takes the container's inner height and the line never wraps.
  * @param {import('../types').FlowLayoutOptions} [options]
  * @returns {import('../types').LayoutSpec}
  */
 export function row(options = {}) {
-    return slotted('row', layoutOptions('row', options));
+    const checked = layoutOptions('row', options);
+    return slotted('row', checked, { stretch: flag('row', 'stretch', checked.stretch) });
 }
 
 /**
- * Stack items top to bottom, wrapping when a fixed height limits them.
+ * Stack items top to bottom, wrapping when a fixed height limits them. With
+ * `stretch`, each takes the container's inner width and the column never wraps.
  * @param {import('../types').FlowLayoutOptions} [options]
  * @returns {import('../types').LayoutSpec}
  */
 export function column(options = {}) {
-    return slotted('column', layoutOptions('column', options));
+    const checked = layoutOptions('column', options);
+    return slotted('column', checked, { stretch: flag('column', 'stretch', checked.stretch) });
+}
+
+/**
+ * A boolean option, false when unset; anything else warns and is false.
+ * @param {string} type @param {string} key @param {any} value
+ * @returns {boolean}
+ */
+function flag(type, key, value) {
+    if (value === undefined || typeof value === 'boolean') return !!value;
+    warn('invalid-value', `layout:${type}:${key}`, `layout.${type}({ ${key}: ${JSON.stringify(value)} }) takes true or false. Using false.`, { at: key });
+    return false;
 }
 
 /**

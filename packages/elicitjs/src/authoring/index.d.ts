@@ -187,14 +187,14 @@ export function resolveStyle(scales: import("../types.js").ScaleMap, channels: R
  */
 export function seriesFieldOf(channels?: Record<string, any>): string | null;
 /**
- * The options every mark passes through verbatim: id, edits, table, tip, clip, motion, contains.
+ * The options every mark passes through verbatim: id, edits, table, tip, clip, motion, contains, where.
  * Spread first in a factory's returned object; a key stated after it wins.
  *
  * `table:` names the one table a mark draws. Without it the mark takes the table
  * filling its `tableRole` (`link` declares 'links'; other marks get the primary
  * table). Names go in `table:`; roles go in `tableRole` and `Edit.table`.
  * @param {any} opts the result of normalizeMarkOptions
- * @returns {{ id: any, edits: any, table: any, tip: any, clip: any, motion: any, contains: any }}
+ * @returns {{ id: any, edits: any, table: any, tip: any, clip: any, motion: any, contains: any, where: any }}
  */
 export function markCommon(opts: any): {
     id: any;
@@ -204,6 +204,7 @@ export function markCommon(opts: any): {
     clip: any;
     motion: any;
     contains: any;
+    where: any;
 };
 /**
  * Desugar top-level style shorthands (`fill: 'steelblue'`, `size: 9`) into
@@ -636,21 +637,20 @@ export type LinkShapeOptions = {
      */
     targetGap?: number | undefined;
     /**
-     * a named edge, or null/'auto' to slide; shorthand for `sourcePort.side`
+     * where the route leaves the source (`linkEnds.js`)
      */
-    sourceSide?: string | null | undefined;
+    sourceAnchor?: import("../plot/linkRouter.js").RouteEnd | undefined;
     /**
-     * a named edge, or null/'auto' to slide
+     * where it enters the target
      */
-    targetSide?: string | null | undefined;
+    targetAnchor?: import("../plot/linkRouter.js").RouteEnd | undefined;
     /**
-     * where the route leaves the source box
+     * a self-loop's node: the outline point `along` px clockwise from a side's midpoint
      */
-    sourcePort?: import("../plot/linkRouter.js").LinkPort | undefined;
-    /**
-     * where it enters the target box
-     */
-    targetPort?: import("../plot/linkRouter.js").LinkPort | undefined;
+    dock?: ((side: string, along: number) => {
+        x: number;
+        y: number;
+    }) | undefined;
     /**
      * a pinned source edge's outward normal, for a curved kind's tangent
      */
@@ -690,12 +690,16 @@ export type LinkShapeOptions = {
  * The link shapes, keyed by kind. `loop` is internal: it is used only for a row
  * referencing one node twice, never named by an author.
  *
- * `anchors` says what the `seg` passed to `build` means: `'chord'`, the chord already
- * inset; `'box'`, the two node centres, with the boxes in `opts`.
- * @type {Record<string, { anchors: string, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
+ * `anchors` says what the `seg` passed to `build` means: `'chord'`, the two ends
+ * on the outlines (the link backs them off by its gaps along the shape's own
+ * tangents); `'box'`, the two node centres, with the boxes and resolved ends in
+ * `opts`. `dock` is how an unpinned end meets its node under `dock: 'auto'`:
+ * `'side'`, or (unstated) `'slide'`.
+ * @type {Record<string, { anchors: string, dock?: string, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
  */
 export const LINK_SHAPES: Record<string, {
     anchors: string;
+    dock?: string;
     build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null;
 }>;
 // ── from src/plot/hitpath.js ────────────────────────────────────────────────

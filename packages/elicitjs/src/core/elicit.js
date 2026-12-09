@@ -22,7 +22,7 @@ import { resolveMotion } from './motion.js';
 import { createChartApi } from './engine/api.js';
 import { createView } from './engine/view.js';
 import {
-    assembleFeatures, bindFeatureTables, desugarPorts, desugarFold, desugarContains, tipGuidesOf, viewerChannelsOf,
+    assembleFeatures, bindFeatureTables, applyWhere, desugarPorts, desugarFold, desugarContains, tipGuidesOf, viewerChannelsOf,
 } from './engine/features.js';
 import { warnUnknownSpecKeys, warnRendererSupport } from './guards.js';
 import { resolveLooks } from './looks.js';
@@ -205,6 +205,8 @@ function createChart(dataset, spec) {
 
     // Which table each feature is a view over, by name or by role (engine/features.js).
     bindFeatureTables(features, schemaSpec);
+    // A mark's `where`: the rows it draws and boxes (engine/features.js).
+    applyWhere(features);
 
     // `ports` on a node mark desugars into a sibling port feature (engine/features.js).
     const nodesTableName = schemaSpec.byRole.nodes || null;

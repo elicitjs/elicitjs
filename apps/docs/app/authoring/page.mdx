@@ -27,7 +27,7 @@ A mark is a view over the chart’s dataset. The factory returns a feature objec
 
 - Call `normalizeMarkOptions` first.
 - Resolve every channel through `encodeChannel` and `resolveStyle`.
-- Spread `authoring.markCommon(opts)` to pass `id`, `edits`, `table`, `tip` and `clip` through unchanged.
+- Spread `authoring.markCommon(opts)` to pass `id`, `edits`, `table`, `tip`, `clip`, `motion` and `where` through unchanged.
 - Set `discreteScale` when discrete data needs a band or a point scale.
 - Set `type` on the feature. Every feature carries one; the example uses `"square"`.
 - Leave mark-wide `pointerEvents` to the engine.

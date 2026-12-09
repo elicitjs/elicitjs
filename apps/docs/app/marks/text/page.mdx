@@ -76,7 +76,7 @@ A direct-pick edit makes a label interactive. Use the universal edits to drag, r
 <Example
   code={typeToEditContent}
   title="Type to edit content"
-  blurb="editText() wires double-click-to-retype: an inline input opens, Enter commits, Esc cancels."
+  blurb="editText() wires double-click-to-retype: an editor opens over the label, Enter or a click away commits, Esc cancels."
   try={(
     <>
       <b>Double-click</b> a label, type, and press Enter.
@@ -94,5 +94,11 @@ A direct-pick edit makes a label interactive. Use the universal edits to drag, r
     </>
   )}
 />
+
+### Typing
+
+The editor sits exactly over the label, in its font, size and colour. A label with `wrap` wraps at the same width while you type and grows down a line at a time. Without `wrap`, it grows along its line from its `textAnchor`.
+
+Enter commits; with `editText({ multiline: true })`, Enter inserts a newline and Cmd/Ctrl+Enter commits. Escape cancels. Clicking away commits, and that click does nothing else in the chart. While you type, the label is drawn as it will be committed, so anything that docks to it follows. Nothing is written until you commit.
 
 </Section>

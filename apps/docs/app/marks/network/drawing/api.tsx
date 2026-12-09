@@ -11,7 +11,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "link({ channels, curve, curvature, spread, arrow, arrowSize, inset, sourceInset, targetInset, loopRadius, cornerRadius, sourceSide, targetSide, sourceOffset, targetOffset, labelBackground, labelPadding, labelRadius, labelOpacity, format, handles, handleSize, handleColor, table, edits, id }) → Mark",
+      "link({ channels, curve, curvature, spread, arrow, arrowSize, inset, sourceInset, targetInset, loopRadius, cornerRadius, sourceSide, targetSide, sourceOffset, targetOffset, dock, gap, labelBackground, labelPadding, labelRadius, labelOpacity, format, handles, handleSize, handleColor, table, edits, id }) → Mark",
     ],
     options: [
       {
@@ -92,7 +92,7 @@ export const api: ApiEntry[] = [
         name: "arrowSize",
         type: "number",
         default: "6",
-        desc: <>Arrowhead length in px. The end it caps is inset by the same amount.</>,
+        desc: <>Arrowhead length in px. The end it caps is inset by the same amount, so the tip touches the node&rsquo;s outline.</>,
       },
       {
         name: "loopRadius",
@@ -106,7 +106,8 @@ export const api: ApiEntry[] = [
         default: "0",
         desc: (
           <>
-            The connection buffer: how far from a node&rsquo;s shape a link stops, in px.{" "}
+            The connection buffer: how far from a node&rsquo;s outline a link stops, in px,
+            along the link&rsquo;s own direction there.{" "}
             <code className="inline">sourceInset</code> and{" "}
             <code className="inline">targetInset</code> set each end separately. An end at a
             port touches the port. With no node mark, it is measured from the
@@ -122,14 +123,14 @@ export const api: ApiEntry[] = [
       },
       {
         name: "sourceSide",
-        type: 'null | "top" | "right" | "bottom" | "left"',
-        default: "null",
+        type: '"auto" | "top" | "right" | "bottom" | "left"',
+        default: '"auto"',
         desc: (
           <>
-            Which edge the connector leaves the source node by. <code className="inline">null</code>{" "}
-            (the default) leaves it unpinned: it meets the facing port, or slides along a
-            node that has no ports. A named edge pins it at that
-            edge’s midpoint.{" "}
+            Which side the connector leaves the source node by.{" "}
+            <code className="inline">"auto"</code> (the default) leaves it unpinned: it meets
+            the facing port, or a node without ports as{" "}
+            <code className="inline">dock</code> says. A named side pins it there.{" "}
             <code className="inline">targetSide</code> does the same for the other end. Both
             read per row like <code className="inline">curve</code>. As a channel with a{" "}
             <code className="inline">field</code>, the column is also what{" "}
@@ -141,14 +142,45 @@ export const api: ApiEntry[] = [
       {
         name: "sourceOffset",
         type: "number | channel",
-        default: "0",
+        default: "unset",
         desc: (
           <>
-            Where along its edge the source end docks, as a fraction of the edge from the
-            midpoint, <code className="inline">-0.4</code> to <code className="inline">0.4</code>.
-            Positive runs clockwise around the box.{" "}
+            Where along its side the source end sits, as a fraction of the side from its
+            middle, <code className="inline">-0.5</code> to <code className="inline">0.5</code>{" "}
+            (the corners); the node&rsquo;s outline stops it at its edge. Positive runs
+            clockwise around the box. Unset, ends sharing a side spread{" "}
+            <code className="inline">gap</code> px apart.{" "}
             <code className="inline">targetOffset</code> does the same for the other end.
             Both read per row like a side, and neither writes to the dataset.
+          </>
+        ),
+      },
+      {
+        name: "dock",
+        type: '"auto" | "side" | "slide" | channel',
+        default: '"auto"',
+        desc: (
+          <>
+            How an unpinned end meets a node without ports.{" "}
+            <code className="inline">"side"</code>: on the side facing the other node.{" "}
+            <code className="inline">"slide"</code>: on the outline, where the line toward
+            the other end leaves it. <code className="inline">"auto"</code> is{" "}
+            <code className="inline">"side"</code> for <code className="inline">"orthogonal"</code>{" "}
+            and <code className="inline">"slide"</code> for the other curves. Reads per row
+            like <code className="inline">curve</code>; see{" "}
+            <a href="/marks/network/ports#routing">Where a link meets a node</a>.
+          </>
+        ),
+      },
+      {
+        name: "gap",
+        type: "number",
+        default: "10",
+        desc: (
+          <>
+            The space kept between links, in px. Ends sharing a side of a node spread this far
+            apart, ordered so they don&rsquo;t cross by the node. <code className="inline">0</code>{" "}
+            puts them on one point.
           </>
         ),
       },
@@ -192,14 +224,14 @@ export const api: ApiEntry[] = [
       {
         name: "targetOffset",
         type: "number | channel",
-        default: "0",
-        desc: <>Where along its edge the target end docks; see <code className="inline">sourceOffset</code>.</>,
+        default: "unset",
+        desc: <>Where along its side the target end sits; see <code className="inline">sourceOffset</code>.</>,
       },
       {
         name: "targetSide",
-        type: 'null | "top" | "right" | "bottom" | "left"',
-        default: "null",
-        desc: <>Which edge the connector enters the target node by; see <code className="inline">sourceSide</code>.</>,
+        type: '"auto" | "top" | "right" | "bottom" | "left"',
+        default: '"auto"',
+        desc: <>Which side the connector enters the target node by; see <code className="inline">sourceSide</code>.</>,
       },
       {
         name: "format",

@@ -1,11 +1,12 @@
 // @ts-check
 import { rawChannel } from '../../plot/mark.js';
-import { portRolesOf, portsDirected } from '../../plot/port.js';
+import { portRule } from '../../plot/port.js';
 import { boxBounds } from '../../plot/linkRouter.js';
 import { linksIn, soleLinks, linksProblem } from '../schema.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
 import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.js';
 import { warn } from '../dev.js';
+import { measureBlock } from '../measure.js';
 import { markLabel } from '../guards.js';
 import { createFold } from './fold.js';
 
@@ -36,23 +37,32 @@ export function createNodes(chart, deps) {
         nodesTableName, hierarchyNodes, isLockedIn, foldRule,
     } = deps;
 
+    // Room round a link's label, each side, in px.
+    const LABEL_ROOM = 4;
+
     const finiteBox = (/** @type {any} */ b) => !!b && [b.cx, b.cy, b.hw, b.hh].every(Number.isFinite);
 
     // The mark hosting the ports also decides the box, since the ports sit on it.
+    // With `where`, several marks may host ports over different rows: each row
+    // takes the first host that draws it.
     const portFeatures = features.filter((f) => f && f.portHost && f.table === nodesTableName);
-    if (portFeatures.length > 1) {
-        warn(
-            'edit-conflict', 'ports:hosts',
-            `${portFeatures.length} marks draw ports over the "${nodesTableName}" table; only the ` +
-            `first (${markLabel(portFeatures[0].portHost)}) decides where links may meet a node. ` +
-            'Put `ports` on one mark.'
-        );
-    }
-    const portsFeature = portFeatures[0] || null;
+    /** Does feature `f` draw row `i`? A mark with no `where` draws every row. */
+    const takes = (/** @type {any} */ f, /** @type {any} */ row, /** @type {number} */ i, /** @type {any[]} */ rows) =>
+        !f.takesRow || f.takesRow(row, i, rows);
+    const warnPortHosts = (/** @type {any[]} */ hosts) => warn(
+        'edit-conflict', 'ports:hosts',
+        `${hosts.length} marks draw ports over the same rows of the "${nodesTableName}" table; only the ` +
+        `first (${markLabel(hosts[0])}) decides where links may meet a node. ` +
+        'Put `ports` on one mark, or give each its own rows with `where`.'
+    );
+    // Two hosts with no `where` overlap on every row; any other overlap is found per row.
+    if (portFeatures.filter((p) => !p.portHost.takesRow).length > 1) warnPortHosts(portFeatures.map((p) => p.portHost));
+    const portHosts = portFeatures.map((p) => p.portHost);
 
     /**
-     * Every shape mark over `table` declaring `nodeBox`, host first. A label's box
-     * (`labelBox`) is used only when no shape declares one.
+     * Every shape mark over `table` declaring `nodeBox`, ports hosts first. A
+     * label's box (`labelBox`) is used only when no shape takes the row; it is in
+     * the list only when a shape there has `where`.
      * @param {string | null} table
      * @returns {any[]}
      */
@@ -61,10 +71,11 @@ export function createNodes(chart, deps) {
         const boxed = features.filter((f) => f && f.views !== 'scale' && !f.portHost
             && f.table === table && typeof f.nodeBox === 'function');
         if (!boxed.length) return [];
-        const first = (table === nodesTableName && portsFeature)
-            ? portsFeature.portHost
-            : boxed.find((f) => !f.labelBox) || boxed[0];
-        return [first, ...boxed.filter((f) => f !== first && !f.labelBox)];
+        const ported = table === nodesTableName ? portHosts.filter((f) => boxed.includes(f)) : [];
+        const first = ported.length ? ported : [boxed.find((f) => !f.labelBox) || boxed[0]];
+        const shapes = [...first, ...boxed.filter((f) => !first.includes(f) && !f.labelBox)];
+        const perRow = shapes.some((f) => f.takesRow);
+        return perRow ? [...shapes, ...boxed.filter((f) => !shapes.includes(f))] : shapes;
     };
 
     const boxHosts = hostsFor(nodesTableName);
@@ -76,7 +87,8 @@ export function createNodes(chart, deps) {
     let boxRuleKey = [];
     /**
      * The box rule for the current scales and plot size, memoized so readers can
-     * cache by its identity.
+     * cache by its identity. A row's box is the first finite one; a row no host
+     * draws a finite box for keeps the first box a host that takes it gave.
      * @returns {import('../../types').NodeBoxRule | null}
      */
     const nodeBoxRule = () => {
@@ -87,11 +99,11 @@ export function createNodes(chart, deps) {
             const w = chart.innerWidth;
             const h = chart.innerHeight;
             boxRuleMemo = (row, i, rows) => {
-                const first = boxHost.nodeBox(row, i, rows, s, w, h);
-                if (finiteBox(first)) return first;
-                for (let k = 1; k < boxHosts.length; k++) {
+                let first = null;
+                for (let k = 0; k < boxHosts.length; k++) {
                     const box = boxHosts[k].nodeBox(row, i, rows, s, w, h);
                     if (finiteBox(box)) return box;
+                    if (first == null && box) first = box;
                 }
                 return first;
             };
@@ -100,11 +112,16 @@ export function createNodes(chart, deps) {
         return boxRuleMemo;
     };
 
+    // port.js reads the `ports` channel; the engine only picks the host of a row.
+    const portRules = new Map(portFeatures.map((p) => [p, portRule(p, schemaSpec)]));
     /** @type {((row: any, i: number, rows: any[]) => Record<string, string> | null) | null} */
-    const nodePortsRule = portsFeature
-        ? (row, i, rows) => portRolesOf(
-            rawChannel(portsFeature.channels, 'ports', row, false, i, rows), portsDirected(portsFeature, schemaSpec)
-        )
+    const nodePortsRule = portFeatures.length
+        ? (row, i, rows) => {
+            const hosting = portFeatures.filter((p) => takes(p.portHost, row, i, rows));
+            if (!hosting.length) return null;
+            if (hosting.length > 1) warnPortHosts(hosting.map((p) => p.portHost));
+            return /** @type {any} */ (portRules.get(hosting[0]))(row, i, rows);
+        }
         : null;
 
     // ── Bucket `spec.layout` descriptors by target table ────────────────────
@@ -233,13 +250,17 @@ export function createNodes(chart, deps) {
         : null;
 
     /**
-     * The links a network layout follows, as pairs of node row indices, source first.
+     * The links a network layout follows, as `[source, target, link row]` by node
+     * row index. With `takes` (the rows the layout places), an end nested in a
+     * placed row counts as that row: each end goes up the tree to its nearest
+     * ancestor the layout places. A link whose ends meet in one row is left out.
      * @param {import('../../types').LayoutSpec} l
      * @param {Record<string, any[]>} tables
      * @param {any[]} nodeRows
-     * @returns {[number, number][]}
+     * @param {((i: number) => boolean) | null} [takes]
+     * @returns {[number, number, number][]}
      */
-    const linkEdges = (l, tables, nodeRows) => {
+    const linkEdges = (l, tables, nodeRows, takes = null) => {
         const links = linksIn(schemaSpec, l.links);
         const key = links ? links.key : null;
         if (!links || !key || !links.source || !links.target) return [];
@@ -247,14 +268,52 @@ export function createNodes(chart, deps) {
         /** @type {Map<any, number>} */
         const at = new Map();
         nodeRows.forEach((row, i) => { if (row && !at.has(row[key])) at.set(row[key], i); });
-        /** @type {[number, number][]} */
+        const tree = takes && contained && nesting && nesting.nodes === links.nodes
+            ? treeOf(schemaSpec, { ...tables, [links.nodes]: nodeRows })
+            : null;
+        /** @param {number | undefined} i */
+        const lift = (i) => {
+            if (i === undefined || !takes) return i;
+            /** @type {number | null} */
+            let k = i;
+            while (k !== null && !takes(k)) k = tree ? tree.parentOf(k) : null;
+            return k === null ? undefined : k;
+        };
+        /** @type {[number, number, number][]} */
         const out = [];
-        for (const row of tables[links.table] || []) {
-            if (!row) continue;
-            const s = at.get(row[source]), t = at.get(row[target]);
-            if (s !== undefined && t !== undefined) out.push([s, t]);
-        }
+        (tables[links.table] || []).forEach((row, li) => {
+            if (!row) return;
+            const s0 = at.get(row[source]), t0 = at.get(row[target]);
+            const s = lift(s0), t = lift(t0);
+            if (s === undefined || t === undefined || (s === t && s0 !== t0)) return;
+            out.push([s, t, li]);
+        });
         return out;
+    };
+
+    /**
+     * The size of a link's label, for a layout to leave room for: the text of the
+     * first mark drawing the links table that takes the row, measured in its font
+     * size, plus a plate's padding. Null when it has none.
+     * @param {import('../../types').LayoutSpec} l
+     * @param {number} li the link's row
+     * @param {Record<string, any[]>} tables
+     * @returns {{ w: number, h: number } | null}
+     */
+    const linkLabel = (l, li, tables) => {
+        const rows = (l.links && tables[l.links]) || [];
+        const row = rows[li];
+        if (!row) return null;
+        for (const f of features) {
+            if (!f || f.tableRole !== 'links' || f.table !== l.links || !f.channels || !f.channels.text) continue;
+            if (f.takesRow && !f.takesRow(row, li, rows)) continue;
+            const text = rawChannel(f.channels, 'text', row, null, li, rows);
+            if (text == null || text === '') continue;
+            const fontSize = +rawChannel(f.channels, 'fontSize', row, 12, li, rows) || 12;
+            const block = measureBlock(String(text), { fontSize });
+            return { w: block.width + 2 * LABEL_ROOM, h: block.height + 2 * LABEL_ROOM };
+        }
+        return null;
     };
 
     // ── Per-table layout config (hosts, extents, containOf, arrangeOf, dodges, custom) ──
@@ -364,7 +423,7 @@ export function createNodes(chart, deps) {
         /**
          * Slot arrangement matching `parentIndex` (`null` for top-level roots / flat
          * table rows, `>= 0` for a container's children). Last matching rule wins.
-         * @type {((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where: ((d: any, i: number, rows: any[]) => boolean) | null } | null) | null}
+         * @type {((parentIndex: number | null, rows: any[]) => { arrange: string, gap: number, columns: number | null, keep: 'angle' | 'distance', where: ((d: any, i: number, rows: any[]) => boolean) | null, stretch: boolean } | null) | null}
          */
         const arrangeOf = arrangeLayouts.length
             ? (parentIndex, rows) => {
@@ -378,6 +437,7 @@ export function createNodes(chart, deps) {
                         columns: typeof opt.columns === 'number' && opt.columns >= 1 ? Math.floor(opt.columns) : null,
                         keep: /** @type {'angle' | 'distance'} */ (opt.keep === 'angle' ? 'angle' : 'distance'),
                         where: typeof opt.where === 'function' ? opt.where : null,
+                        stretch: opt.stretch === true,
                     };
                 }
                 return hit;
@@ -406,7 +466,11 @@ export function createNodes(chart, deps) {
         tableConfigs.set(table, {
             hosts, extentRule, containOf, arrangeOf, dodgeRule, customLayouts, isHierarchy, isTree,
             graph: graphLayouts.length
-                ? { layouts: graphLayouts, edgesOf: graphLayouts.some((l) => l.pass === 'network') ? linkEdges : null }
+                ? {
+                    layouts: graphLayouts,
+                    edgesOf: graphLayouts.some((l) => l.pass === 'network') ? linkEdges : null,
+                    labelOf: linkLabel,
+                }
                 : null,
             // A network layout places nodes by their links, so a change to the links re-settles it.
             follows: [...new Set(graphLayouts.filter((l) => l.pass === 'network' && l.links).map((l) => /** @type {string} */ (l.links)))],

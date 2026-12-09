@@ -664,6 +664,9 @@ function writeValue(ctx) {
     const spec = ctx.schema ? ctx.schema[ch.field] : undefined;
     // Coerce to the field's measure; refuse a value the measure can't hold.
     const value = coerceToType(ctx.value, spec);
+    // A draft half typed ("-" on the way to "-5") is not drawn, and says nothing:
+    // the commit warns if it still can't be written.
+    if (value === undefined && ctx.preview) return undefined;
     if (value === undefined) {
         warn(
             'type-mismatch', `${ctx.edit ? ctx.edit.type : 'set'}:value:${ch.field}`,
@@ -676,6 +679,7 @@ function writeValue(ctx) {
     // A zoom narrows the drawn domain, not the limit (`valueField`).
     const limited = valueField(spec, ctx.seedSchema ? ctx.seedSchema[ch.field] : undefined);
     const fit = fitToDomain(value, limited);
+    if (!fit.ok && ctx.preview) return undefined;
     if (!fit.ok) {
         warn(
             'out-of-domain', `${ctx.edit ? ctx.edit.type : 'set'}:domain:${ch.field}`,
@@ -719,22 +723,32 @@ export function set(options = {}) {
  * `inline: true` opens the editor on every node of the feature carrying the edit,
  * so the typable shape is wherever the edit is placed.
  *
- * `multiline: true` uses a textarea where Enter inserts a newline
- * (Cmd/Ctrl+Enter or blur commits; Escape cancels).
+ * `multiline: true`: Enter inserts a newline (Cmd/Ctrl+Enter, a blur or a press
+ * outside commits; Escape cancels).
+ *
+ * `overflow` says what typing does when the text outgrows its box: `'grow'`
+ * (default) grows the field, and a sticker's box, downward; `'scroll'` keeps the
+ * box's size and scrolls inside it (and a sticker clips its text at rest).
+ *
+ * While typing, the draft is drawn in place (`ctx.preview`); only the commit writes.
  * @param {import('../types').EditTextOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function editText(options = {}) {
+    const given = acceptGesture(acceptPick(options, 'editText', ['direct'], COMMIT), 'editText', ['commit'], COMMIT);
+    checkOneOf('edit.editText', 'overflow', given.overflow, ['grow', 'scroll'], 'Using "grow".');
     return makeEdit({
         type: 'editText',
         gesture: 'commit',
         pick: 'direct',
         channels: ['text'],
         inline: true,
-        ...acceptGesture(acceptPick(options, 'editText', ['direct'], COMMIT), 'editText', ['commit'], COMMIT),
+        ...given,
+        overflow: given.overflow === 'scroll' ? 'scroll' : 'grow',
         apply: writeValue
     });
 }
+
 
 /**
  * rank — reorder by dragging along a rank axis. Inverts the pointer to a slot and

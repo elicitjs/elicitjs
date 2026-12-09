@@ -1,0 +1,29 @@
+const chart = Elicit({
+  width: 460, height: 220,
+  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  axes: false,
+  schema: {
+    note: { type: "categorical", open: true },
+    x: { type: "quantitative", domain: [0, 100] },
+    y: { type: "quantitative", domain: [0, 100] },
+  },
+  data: [
+    { note: "A card keeps its size. Type past the bottom and the text scrolls inside it; at rest the overflow ends in an ellipsis.", x: 27, y: 50 },
+    { note: "Short notes sit in the middle.", x: 73, y: 50 },
+  ],
+  marks: [
+    sticker({
+      fill: "#EBD6AD",
+      stroke: "rgba(70, 89, 107, 0.13)",
+      edits: [editText({ multiline: true, overflow: "scroll" })],
+      channels: {
+        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        y: { field: "y" },
+        width: { value: 170 },
+        height: { value: 96 },
+        text: { field: "note" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

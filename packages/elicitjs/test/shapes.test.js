@@ -89,6 +89,8 @@ describe('plot.shape', () => {
         const m = plot.shape({ channels: { x: { field: 'x' }, y: { field: 'y' }, size: { value: 9 } } });
         const box = m.nodeBox({ x: 1, y: 1 }, 0, [], { x: { encode: () => 10, invertible: true, kind: 'continuous' }, y: { encode: () => 20, invertible: true, kind: 'continuous' } }, 100, 100);
         expect(box.hw).toBe(9);
-        expect(box.round).toBe(false);
+        // The outline it draws (a circle by default), which links meet.
+        expect(box.outline.length).toBeGreaterThan(8);
+        expect(Math.hypot(...box.outline[0])).toBeCloseTo(9, 6);
     });
 });

@@ -4,7 +4,9 @@
 // routes take the upright box around it.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
-import { anchorOn, perimeterPort, facingSide, boxBounds, fromBox, toBox, sideNormal } from '../src/plot/linkRouter.js';
+import { boxBounds, fromBox, toBox, sideNormal } from '../src/plot/linkRouter.js';
+import { dock } from '../src/plot/linkDock.js';
+import { chooseSide } from '../src/plot/linkEnds.js';
 import { boxAt } from '../src/plot/nodeBox.js';
 import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
 import { anchorPoint, distanceToView } from '../src/ui/place.js';
@@ -37,18 +39,18 @@ describe('box helpers', () => {
 
 describe('ports and link ends on a turned box', () => {
     it('pins a side to the turned edge', () => {
-        near(anchorOn(turned, 'right', 0, 0), 100, 80);
-        near(anchorOn(turned, 'top', 0, 0), 90, 100);
+        near(dock(turned, { side: 'right' }, { x: 0, y: 0 }), 100, 80);
+        near(dock(turned, { side: 'top' }, { x: 0, y: 0 }), 90, 100);
     });
 
     it('slides onto the turned edge facing the other end', () => {
-        const a = perimeterPort(turned, { x: 100, y: 0 }, 0);
+        const a = dock(turned, { side: null }, { x: 100, y: 0 });
         expect(a.side).toBe('right');
         near(a, 100, 80);
     });
 
-    it('faces the port nearest the other end', () => {
-        expect(facingSide(turned, ['top', 'right', 'bottom', 'left'], { x: 100, y: 0 })).toBe('right');
+    it('faces the port on the side toward the other node', () => {
+        expect(chooseSide(turned, { cx: 100, cy: 0, hw: 0, hh: 0 }, ['top', 'right', 'bottom', 'left'])).toBe('right');
     });
 
     it('docks a self-loop on the turned edge', () => {

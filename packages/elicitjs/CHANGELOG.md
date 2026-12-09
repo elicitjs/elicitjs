@@ -5,9 +5,28 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Added**
+- `editText({ overflow: 'grow' | 'scroll' })`: what typing does when the text outgrows its box. `'grow'` (default) makes the box taller; `'scroll'` keeps a pinned size and scrolls inside it, and a sticker clips its text to the box at rest, ending in an ellipsis.
+- Typing is drawn live: each keystroke draws the row as the commit will leave it, so a sticker resizes and docked links and containers follow as you type. Nothing is written until the commit, and Esc puts the drawing back.
 - `legend({ tickValues })`: a continuous legend's exact tick values, read as on an axis (Dates or timestamps on a temporal scale).
+- `link({ dock: 'auto' | 'side' | 'slide' })`: how an end moves round its node. `'slide'` glides round the outline toward the other end, `'side'` stays on the side facing it, `'auto'` (default) docks orthogonal links on sides and the other curves by sliding. It reads raw, so it can be a column.
+- `link({ gap })`: ends that share a side are spread this many px apart, ordered by where their other ends lie and squeezed to fit the side (default 10, `0` stacks them).
+- `NodeBox.outline` and `NodeBox.cornerRadius`: a node mark's box can carry the outline it draws. `shape` hands over its shape, `rect` and `sticker` their rounded corners, and a `composite` the part that draws its body, so link ends land on what is drawn. A custom mark's `nodeBox` can give its own `outline`.
+- `where: (d, i, rows) => boolean` on every mark: the rows the mark draws, hits and measures. A node's `index` is still the row's index. A composite (and `node`, `face`) hands it to each part that states none. `line` and `area` warn and draw every row. Ports and a node's box are found per row, so two marks over one nodes table can each draw some of the nodes, and `ports` on two of them warns only where both take a row.
+- `layout.row({ stretch })` and `layout.column({ stretch })`: every item takes the size of the largest across the line (a column's width, a row's height), written through the `width`/`height` channel or the far end of an `x1`/`x2` (`y1`/`y2`) pair. A stretched line does not wrap. In a fitted container the container fits its widest item first.
 
 **Changed**
+- In a chart that draws containers, `layout.network.*` places whole containers: a link from a row inside one counts as a link from the nearest row the layout places, and a link between two rows of one placed row is left out. With no `where` it places the top-level rows (it used to place every row, contents too). A fitted container is placed at its fitted size.
+- `layout.network.layered` widens the gap between two ranks to fit the largest link label it crosses, and keeps labels side by side apart. Drawings whose links have no label are unchanged.
+- Link ends land on the drawn outline of every node mark: a circle on its circle, a shape on its shape (it used to be the circle round the shape), a rounded rect on its corners. A side end on a shape travels in from the side until it meets the outline, and an arrow's tip touches it.
+- `curve: 'orthogonal'` links now choose the sides that face each other (a port the same way), so an end stays on one side as its node moves. They used to slide round the box. Set `dock: 'slide'` for the old behaviour.
+- `sourceSide` / `targetSide` default to `'auto'`, which docks as `dock` says. `null` reads as `'auto'`.
+- `sourceOffset` / `targetOffset` run from -0.5 to 0.5 of the side (they were clamped at ±0.4) and are unset by default, which spreads the ends sharing a side. An offset given pins the end there.
+- `authoring.LINK_SHAPES`: a shape's `build` gets each end's docked anchor (`sourceAnchor`, `targetAnchor`: `{ side, x, y }` on the outline) and `dock(side, along)`, in place of `sourceSide`, `targetSide`, `sourcePort` and `targetPort`. An entry may declare `dock: 'side'`, as `orthogonal` does.
+- The inline editor: a press outside it commits and does nothing else, so clicking or double-clicking empty space to finish typing makes no node, and no `ui` part reacts. A blur while the window is away no longer commits.
+- The inline editor looks like the text it replaces: same font, colour, alignment and line breaks. Text in a box or with `wrap` wraps at its own width and grows down, and a long word breaks; a single-line editor in a box no longer widens past the box. A sticker's single-line editor is a textarea where Enter commits.
+- A sticker with a pinned `height` grows to fit its text, so text no longer spills out of it (unless `editText({ overflow: 'scroll' })`).
+- `chart.destroy()` with an editor open no longer throws, and commits nothing.
+- A double-click on a label lit by a row-wide hover, or under a raised plane (a pan or wheel zoom), opens the editor on its box. It used to reach the chart as a plain double-click.
 - `guides.quadrants`: the axis titles are `xTitle` and `yTitle`, as on `widgets.lineCone`. `x` → `xTitle`, `y` → `yTitle`. An old name warns with the new one and is not read.
 - Under a zoom, `edit.slide` sweeps the field's declared domain and a moved span stops at its ends. Both used the zoomed window, so a slide could not take a value past it.
 - `samples` given as a count or a time interval (`edit.line.newSeries`, `edit.line.draw`) is laid on the field's declared domain, so a zoom does not move the anchors. It used to be laid on the zoomed window. The default still follows the ticks drawn.

@@ -34,7 +34,12 @@ export const api: ApiEntry[] = [
         name: "rankGap",
         type: "number",
         default: "48 (layered), 40 (tree)",
-        desc: <>Space in px between ranks or depths.</>,
+        desc: (
+          <>
+            Space in px between ranks or depths. On <code className="inline">layered</code>, a gap that a link label crosses
+            grows to fit the largest such label, plus room each side.
+          </>
+        ),
       },
       {
         name: "force.length",
@@ -57,8 +62,13 @@ export const api: ApiEntry[] = [
       {
         name: "where",
         type: "(d, i, rows) => boolean",
-        default: "every node",
-        desc: <>Picks the nodes the layout places. The others stay where they are.</>,
+        default: "every node (the top-level rows in a chart that draws containers)",
+        desc: (
+          <>
+            Picks the nodes the layout places. The others stay where they are. In a chart that draws containers, a link
+            from a row inside a placed container counts as a link from that container.
+          </>
+        ),
       },
       {
         name: "table",

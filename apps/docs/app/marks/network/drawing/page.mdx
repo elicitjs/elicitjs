@@ -77,7 +77,7 @@ A `click` edit such as `reverse` or `remove` responds anywhere along the line.
 
 Any mark that draws a shape at an `x` and a `y` can draw the nodes: `point`, `rect`, `text`, a `composite`, and the rest. Point it at the nodes table; channels, scales and edits work as usual. See [Which table a mark draws](/schema#table).
 
-Links meet the shape the mark draws, and a [`ports`](/marks/network/ports#ports) channel puts ports on that shape's edges:
+Links meet the outline the mark draws, and a [`ports`](/marks/network/ports#ports) channel puts ports on that outline, at the middle of each side:
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -87,15 +87,16 @@ Links meet the shape the mark draws, and a [`ports`](/marks/network/ports#ports)
     <tbody>
       <tr><td><code>point</code>, <code>node</code></td><td>the dot's circle, or a square symbol's edges</td></tr>
       <tr><td><code>ellipse</code></td><td>the ellipse, at <code>rx</code> and <code>ry</code></td></tr>
-      <tr><td><code>rect</code>, <code>sticker</code></td><td>the box's edges</td></tr>
+      <tr><td><code>shape</code></td><td>the shape it draws: a triangle's sides, a star's points</td></tr>
+      <tr><td><code>rect</code>, <code>sticker</code></td><td>the box's edges and its rounded corners</td></tr>
       <tr><td><code>text</code></td><td>the box around the measured text, so an emoji or a word works</td></tr>
-      <tr><td><code>face</code>, any <code>composite</code> placing parts in its <a href="/marks/composite#box">box</a></td><td>the box's circle</td></tr>
+      <tr><td><code>face</code>, any <code>composite</code> placing parts in its <a href="/marks/composite#box">box</a></td><td>its first part that draws a shape, such as a face's head; else the box's circle</td></tr>
       <tr><td>any other <code>composite</code></td><td>its first part that draws a shape</td></tr>
     </tbody>
   </table>
 </div>
 
-A glyph puts `ports` on its main shape: the box's circle, or its first shape part. When a glyph draws a shape and a label, links meet the shape, so a `node()`'s links meet its dot.
+A glyph puts `ports` on its main shape: its first shape part, else the box's circle. When a glyph draws a shape and a label, links meet the shape, so a `node()`'s links meet its dot. A mark you write yourself hands its outline over with its box (`nodeBox`): a polygon, `round` for an ellipse, or a `cornerRadius`.
 
 <Example
   code={emojiNodes}

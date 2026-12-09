@@ -73,23 +73,32 @@ function strokeRows(ctx, table) {
 }
 
 /**
- * The tables as drawn. While a row of a layout table is dragged, its rows are
- * drawn as a release would leave them: a nest proposal's layout (`live`) when a
- * hierarchy node would change container, else the committed rows settled around
- * the stroke. So the drag shows containers growing/shrinking and siblings making
+ * The tables as drawn. A live proposal (`live`: a nest drop, a typed draft) is
+ * drawn in place of its table's rows. While a row of a layout table is dragged,
+ * its rows are drawn as a release would leave them: a nest proposal's layout
+ * when a hierarchy node would change container, else the committed rows settled
+ * around the stroke. So the drag shows containers growing/shrinking and siblings making
  * room. Rows in flight stay committed, so the dragged mark follows the pointer.
  * @param {PassContext} ctx @param {boolean} snapAll
  */
 export function liveTables(ctx, snapAll) {
     const { chart, hasLayout, ui, featureById, layoutTables, hierarchyNodes, layoutTracks, fold, schemaSpec, inFlight } = ctx;
-    if (!hasLayout) return chart.tables;
+    /** A live proposal of `table`, drawn in place of its rows (a nest drop, a typed draft). @param {string} table */
+    const liveOf = (table) => Object.values(ui.preview || {}).find((p) => p && p.live && p.table === table);
     /** @type {Record<string, any[]> | null} */
     let overrides = null;
+    // A table no layout settles draws a live proposal as it is.
+    for (const p of Object.values(ui.preview || {})) {
+        if (!p || !p.live || layoutTables.includes(p.table)) continue;
+        const committed = chart.tables[p.table] || [];
+        if (p.rows.length === committed.length) (overrides || (overrides = {}))[p.table] = p.rows;
+    }
+    if (!hasLayout) return overrides ? { ...chart.tables, ...overrides } : chart.tables;
     const grabbed = ui.grab ? featureById.get(ui.grab.featureId) : null;
     for (const table of layoutTables) {
         const committed = chart.tables[table] || [];
         const isHierarchy = table === hierarchyNodes;
-        const live = isHierarchy ? Object.values(ui.preview || {}).find((p) => p && p.live && p.table === table) : null;
+        const live = liveOf(table);
         /** @type {any[] | null} */
         let rows = live && live.rows.length === committed.length ? live.rows : null;
         if (!rows && chart.stroking && chart.strokeTable === table && chart.strokeNodes) {

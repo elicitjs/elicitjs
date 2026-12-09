@@ -21,7 +21,8 @@ export const PLACES = ['new', 'all'];
  * @typedef {import('./shared.js').Point} Point
  * @typedef {{
  *   boxes: (Box | null)[],
- *   edges: [number, number][],
+ *   edges: ([number, number] | [number, number, number])[],
+ *   labels?: ({ w: number, h: number } | null)[] | null,
  *   unplaced: Set<number>,
  *   floating?: Set<number>,
  *   locked: Set<number>,
@@ -52,9 +53,13 @@ export function placeNetwork(layout, input) {
     const sub = /** @type {Box[]} */ (ids.map((i) => boxes[i]));
     /** @type {[number, number][]} */
     const subEdges = [];
-    for (const [s, t] of edges) {
-        if (local.has(s) && local.has(t)) subEdges.push([/** @type {number} */ (local.get(s)), /** @type {number} */ (local.get(t))]);
-    }
+    /** Each kept edge's label size, when it has one. @type {({ w: number, h: number } | null)[]} */
+    const subLabels = [];
+    edges.forEach(([s, t], k) => {
+        if (!local.has(s) || !local.has(t)) return;
+        subEdges.push([/** @type {number} */ (local.get(s)), /** @type {number} */ (local.get(t))]);
+        subLabels.push((input.labels && input.labels[k]) || null);
+    });
     const middle = { x: width / 2, y: height / 2 };
     /** The rows that keep their place. */
     const keep = (/** @type {number} */ i) => locked.has(i) || (!all && !unplaced.has(i));
@@ -91,7 +96,7 @@ export function placeNetwork(layout, input) {
         }
         points = res.points;
     } else if (layout.algorithm === 'layered') {
-        points = layered(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap });
+        points = layered(sub, subEdges, { direction: opt.direction, gap: opt.gap, rankGap: opt.rankGap, labels: subLabels });
     } else {
         warn('invalid-value', `layout:${layout.type}:algorithm`, `layout.${layout.type}() names no network algorithm this engine has ("${layout.algorithm}"), so it places nothing.`);
         return out;

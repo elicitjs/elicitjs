@@ -189,6 +189,7 @@ export function buildPass(ctx) {
             if (inlineEdit && !locked) {
                 node.editText = true;
                 if (inlineEdit.multiline) node.multiline = true;
+                if (inlineEdit.overflow === 'scroll') node.editOverflow = 'scroll';
                 if (inlineField != null && node.data) {
                     const current = node.data[inlineField];
                     if (current != null) node.editValue = String(current);
