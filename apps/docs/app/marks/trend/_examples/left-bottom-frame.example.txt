@@ -18,9 +18,9 @@ const chart = Elicit({
   data: [{ intercept: 2, slope: 0.5 }],
   marks: [
     trend({
-      // grip: "probe" mounts a single slope handle at the domain's far end.
-      // The default pair (grip: "end") would put its near-end grip on the
-      // same point as the intercept handle now that anchor sits at x = 0.
+      // grip: "probe" puts a single slope handle at the domain's far end, or
+      // where the line leaves the plot before it. Drag it anywhere: the line
+      // turns about the intercept handle through the pointer.
       grip: "probe",
       channels: {
         intercept: { field: "intercept", edit: edit.trend.intercept() },

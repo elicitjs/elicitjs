@@ -28,8 +28,12 @@ import { resolveStyle, normalizeMarkOptions, markDefaults, themeOf, encodeValue,
 import { MARK_OPTIONS } from '../vocabulary.js';
 import {
     trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, valueAt,
-    lineSegment, segmentEnds, envelopePolygon, nestedEnvelopes, sampleLines
+    envelopePolygon, nestedEnvelopes, sampleLines, drawnLine, curvePath, pathEnds,
+    handleAt, edgeOf, dataX, bends, GRIPS
 } from './trendGeometry.js';
+import { checkOneOf } from '../edit/shared.js';
+
+const RENDERS = ['region', 'gradient', 'samples'];
 
 /**
  * @param {import('../types').TrendBandOptions} [options]
@@ -42,21 +46,24 @@ export function trendBand(options = {}) {
     });
     const {
         edits,
-        render = 'region',
+        render: renderOpt,
         levels = 5,
         samples = 60,
         seed = 7,
         // The bounds are the fan's edge, not an SD: samples use sd = spread / sigma.
         sigma = 1.96,
-        distribution = 'normal',
+        distribution: distributionOpt,
         anchor: anchorOpt,
         probe: probeOpt,
-        grip = 'end',
+        grip: gripOpt,
         handles: handlesOpt,
         handleSize,
         handleColor
     } = opts;
 
+    const render = checkOneOf('trendBand', 'render', renderOpt, RENDERS, 'Drawing "region".') ? (renderOpt ?? 'region') : 'region';
+    const distribution = checkOneOf('trendBand', 'distribution', distributionOpt, ['normal', 'uniform'], 'Using "normal".') ? (distributionOpt ?? 'normal') : 'normal';
+    const grip = checkOneOf('trendBand', 'grip', gripOpt, GRIPS, 'Using "end".') ? (gripOpt ?? 'end') : 'end';
     warnProbeIgnored('trendBand', 'slopeSpread', "the band's own edge ends", probeOpt, grip);
 
     const channels = trendChannels(opts.channels || {});
@@ -94,26 +101,6 @@ export function trendBand(options = {}) {
             const bandDefaults = markDefaults(scales, 'trendBand',
                 { fill: bandInk, stroke: bandInk, fillOpacity: 0.18, strokeOpacity: 0.15 });
 
-            /**
-             * The end of a straight edge's clipped segment: `1` for the largest
-             * data-x, `-1` for the smallest. Compared in data space so a reversed x
-             * range still picks the same end.
-             * @param {{ a: number, b: number }} line
-             * @param {number} side
-             * @returns {{ x: number, y: number } | null}
-             */
-            const edgeEnd = (line, side) => {
-                const ends = segmentEnds(
-                    lineSegment(line, scales, channels, width, height), handleStyle.size + 1);
-                if (!ends) return null;
-                const xs = /** @type {any} */ (scales.x);
-                const at = xs && xs.invertible
-                    ? (/** @type {{x: number}} */ p) => Number(xs.invertValue(p.x))
-                    : (/** @type {{x: number}} */ p) => p.x;
-                const [p, q] = ends;
-                return (side > 0) === (at(p) >= at(q)) ? p : q;
-            };
-
             currentData.forEach((/** @type {any} */ d, /** @type {number} */ i) => {
                 // No intercept or slope: no line, so no band about it.
                 if (missingValue(channels, 'intercept', d) || missingValue(channels, 'slope', d)) return;
@@ -128,12 +115,15 @@ export function trendBand(options = {}) {
                 const flat = params.aLo === params.aHi && params.bLo === params.bHi;
 
                 if (!flat && render === 'samples') {
+                    // On a bent scale each line is a curve.
+                    const curved = bends(scales, channels);
                     for (const line of sampleLines(params, { samples, seed, distribution, sigma })) {
-                        const seg = lineSegment(line, scales, channels, width, height);
-                        if (!seg) continue;
+                        const pts = drawnLine(line, scales, channels, width, height);
+                        if (!pts) continue;
                         nodes.push({
-                            type: 'line',
-                            ...seg,
+                            ...(curved
+                                ? { type: 'path', points: pts, curve: 'linear', fill: 'none' }
+                                : { type: 'line', x1: pts[0][0], y1: pts[0][1], x2: pts[1][0], y2: pts[1][1] }),
                             stroke: style.stroke || bandDefaults.stroke,
                             strokeWidth: style.strokeWidth != null ? style.strokeWidth : 1,
                             // Per line, so more samples darken the overlap.
@@ -179,39 +169,44 @@ export function trendBand(options = {}) {
                 }
 
                 if (!handleStyle.grabbable) return;
-                // Grips sit on the band's upper edge: intercept spread at `anchor`,
-                // slope spread at the edge's ends or at `probe`.
+                // Grips sit on the band's upper edge (the line, when the band is flat):
+                // intercept spread at `anchor`, slope spread at the edge's ends or at
+                // `probe`. One whose point is outside the plot moves to the nearest
+                // point of the edge, so every grip stays in the frame.
                 const edge = (/** @type {number} */ x) =>
-                    params.aHi + Math.max(params.bLo * x, params.bHi * x);
-                const handle = (/** @type {string} */ channel, /** @type {number} */ cx, /** @type {number} */ cy) => {
+                    flat ? valueAt(params, x) : params.aHi + Math.max(params.bLo * x, params.bHi * x);
+                // Sampled with the kink at x = 0, so a straight edge stays exact there.
+                const drawn = curvePath(edge, scales, channels, width, height, [0]);
+                const inset = handleStyle.size + 1;
+                const handle = (/** @type {string} */ channel, /** @type {{ cx: number, cy: number, x: number }} */ p) => {
                     nodes.push({
                         type: 'circle',
-                        cx, cy,
+                        cx: p.cx, cy: p.cy,
                         r: handleStyle.size,
                         ...handlePaint(handleStyle, handleColor || paint),
-                        // anchor/probe/grip ride along for the spread edits (see plot/trend.js).
-                        data: d, index: i, channel, anchor, probe, grip,
+                        // anchor/probe/grip and the x it sits at ride along for the spread edits.
+                        data: d, index: i, channel, anchor, probe, grip, at: p.x,
                         rowHandle, // dropped where no live edit reaches the row
                     });
                 };
 
+                /** @type {{ cx: number, cy: number, x: number } | null} */
+                let spreadAt = null;
                 if (channels.interceptSpread) {
-                    handle('interceptSpread',
-                        encodeValue(scales, channels, 'x', anchor, 0),
-                        encodeValue(scales, channels, 'y', flat ? valueAt(params, anchor) : edge(anchor), 0));
+                    spreadAt = handleAt(drawn, anchor, edge(anchor), scales, channels, width, height, inset)
+                        || edgeOf(scales, channels, anchor, edge(anchor), width, height);
+                    if (spreadAt) handle('interceptSpread', spreadAt);
                 }
                 if (!channels.slopeSpread) return;
                 if (grip === 'probe') {
-                    handle('slopeSpread',
-                        encodeValue(scales, channels, 'x', probe, 0),
-                        encodeValue(scales, channels, 'y', flat ? valueAt(params, probe) : edge(probe), 0));
+                    const p = handleAt(drawn, probe, edge(probe), scales, channels, width, height, inset);
+                    if (p) handle('slopeSpread', p);
                     return;
                 }
-                // The upper edge is piecewise: `bHi` where x > 0, `bLo` where x < 0.
-                // Each end comes off its own piece.
-                for (const [side, b] of /** @type {[number, number][]} */ ([[1, params.bHi], [-1, params.bLo]])) {
-                    const end = edgeEnd({ a: params.aHi, b }, side);
-                    if (end) handle('slopeSpread', end.x, end.y);
+                for (const end of pathEnds(drawn, inset) || []) {
+                    // An end on the intercept-spread grip is left out; the other end reaches.
+                    if (spreadAt && Math.hypot(end.x - spreadAt.cx, end.y - spreadAt.cy) < 2 * handleStyle.size) continue;
+                    handle('slopeSpread', { cx: end.x, cy: end.y, x: dataX(scales, channels, end.x) });
                 }
             });
 

@@ -1,17 +1,18 @@
 // @ts-check
 // trend.js — edits on a `trend` / `trendBand` mark (scope 'trend'). Each inverts
 // the pointer through the x/y scales and solves for one line parameter:
-//   intercept       hold the slope; put the line's value at `anchor` under the pointer.
-//   slope           rotate about the anchor point through the pointer.
-//   interceptSpread band half-width: vertical gap from the line at the anchor.
-//   slopeSpread     band half-width in slope units: tilt of the line through the pointer.
+//   intercept       hold the slope; put the line's value at the handle's x under the pointer.
+//   slope           turn the line about the pivot through the pointer.
+//   interceptSpread band half-width: the band's edge at the handle's x under the pointer.
+//   slopeSpread     band half-width in slope units: the band's edge under the pointer.
 //
-// Rotations measure against the pointer's x, except a `grip: 'probe'` handle, which
-// uses its own probe x. Within VERTICAL_EPS_PX of the pivot column a rotation holds.
-// A pinned parameter (no field) is never written.
+// The pivot is where the intercept handle is drawn (`node.pivot`): at `anchor`, or on
+// the line nearest it when that is outside the plot. A drag measures at the pointer's
+// own x, so any slope is reachable. Within VERTICAL_EPS_PX of the pivot column a
+// rotation holds. A pinned parameter (no field) is never written.
 
 import { makeEdit, claimEdge, acceptPick, PICKS } from './shared.js';
-import { anchorsOf, valueAt } from '../plot/trendGeometry.js';
+import { anchorsOf, valueAt, readParams } from '../plot/trendGeometry.js';
 
 // Pixel distance from the pivot column within which the line counts as vertical.
 const VERTICAL_EPS_PX = 1;
@@ -44,51 +45,68 @@ function paramOf(ctx, name, fallback) {
 }
 
 /**
- * The frame every trend edit solves in: current params, the anchor and its value,
- * and the pointer in data units. Null when the y axis can't invert.
+ * The frame every trend edit solves in: current params and bounds, the pivot and its
+ * value, the handle's x, and the pointer in data units. Null when the y axis can't invert.
  *
- * `probeX` is the second x a rotation measures against; null when there is no
- * invertible x axis or the line would be vertical. Translations ignore it.
+ * `px` is the pointer's x in data units; null when there is no invertible x axis.
+ * `turn` is the pointer's x for a rotation, null within VERTICAL_EPS_PX of the pivot.
  * @param {import('../types').EditContext} ctx
- * @param {{ anchor?: number, probe?: number }} opts
- * @returns {{ a: number, b: number, anchor: number, probeX: number | null, yv: number, yAnchor: number } | null}
+ * @param {{ anchor?: number }} opts
+ * @returns {{ a: number, b: number, aLo: number, aHi: number, bLo: number, bHi: number, pivot: number, at: number, px: number | null, turn: number | null, yv: number, yPivot: number } | null}
  */
 function frameOf(ctx, opts) {
     const xScale = ctx.scales.x;
     const yScale = ctx.scales.y;
     if (!yScale || !yScale.invertible) return null;
 
-    // Anchor/probe from the edit's options, else from the grabbed handle.
-    const fromNode = ctx.node
-        ? { anchor: ctx.node.anchor, probe: ctx.node.probe }
-        : {};
-    const { anchor, probe } = anchorsOf(ctx.scales, {
-        anchor: opts.anchor != null ? opts.anchor : fromNode.anchor,
-        probe: opts.probe != null ? opts.probe : fromNode.probe,
-    });
+    const node = ctx.node || null;
+    const { anchor } = anchorsOf(ctx.scales, { anchor: node ? node.anchor : undefined });
+    // The edit's own `anchor` wins; else where the handles say; else the mark's anchor.
+    const pivot = opts.anchor != null ? Number(opts.anchor) : (node && node.pivot != null ? Number(node.pivot) : anchor);
+    const at = opts.anchor != null ? Number(opts.anchor) : (node && node.at != null ? Number(node.at) : pivot);
+    const params = ctx.datum && ctx.markChannels
+        ? readParams(ctx.datum, ctx.markChannels, ctx.scales)
+        : null;
     const a = paramOf(ctx, 'intercept', 0);
     const b = paramOf(ctx, 'slope', 0);
 
-    // A `grip: 'probe'` handle uses its probe x; otherwise the pointer's x.
-    const pinned = ctx.node && ctx.node.grip === 'probe';
     /** @type {number | null} */
-    let probeX = probe;
-    if (!pinned) {
-        probeX = (xScale && xScale.invertible)
-            ? Number(xScale.invertValue(ctx.pointer.x))
-            : null;
-    }
-    if (probeX != null && !Number.isFinite(probeX)) probeX = null;
+    let px = (xScale && xScale.invertible) ? Number(xScale.invertValue(ctx.pointer.x)) : null;
+    if (px != null && !Number.isFinite(px)) px = null;
     // Within VERTICAL_EPS_PX of the pivot column, measured in pixels, a rotation holds.
-    if (probeX != null) {
-        const gapPx = (xScale && xScale.encode)
-            ? Math.abs(Number(xScale.encode(probeX)) - Number(xScale.encode(anchor)))
-            // No x scale: only the exact case counts.
-            : (probeX === anchor ? 0 : Infinity);
-        if (!(gapPx >= VERTICAL_EPS_PX)) probeX = null;
-    }
+    /** @type {number | null} */
+    let turn = px;
+    if (turn != null && !(nearColumn(xScale, turn, pivot) >= VERTICAL_EPS_PX)) turn = null;
 
-    return { a, b, anchor, probeX, yv: Number(yScale.invertValue(ctx.pointer.y)), yAnchor: valueAt({ a, b }, anchor) };
+    return {
+        a, b,
+        aLo: params ? params.aLo : a, aHi: params ? params.aHi : a,
+        bLo: params ? params.bLo : b, bHi: params ? params.bHi : b,
+        pivot, at, px, turn,
+        yv: Number(yScale.invertValue(ctx.pointer.y)),
+        yPivot: valueAt({ a, b }, pivot),
+    };
+}
+
+/**
+ * Pixels between two data xs along x; with no x scale, 0 or Infinity.
+ * @param {any} xScale @param {number} x @param {number} from
+ */
+function nearColumn(xScale, x, from) {
+    return (xScale && xScale.encode)
+        ? Math.abs(Number(xScale.encode(x)) - Number(xScale.encode(from)))
+        : (x === from ? 0 : Infinity);
+}
+
+/**
+ * How far the band's edge on the pointer's side sits from the line at x, beyond the
+ * intercept spread: the slope bounds' share. @param {NonNullable<ReturnType<typeof frameOf>>} f
+ * @param {number} x @param {boolean} above
+ */
+function slopeShare(f, x, above) {
+    return above
+        ? Math.max(f.bLo * x, f.bHi * x) - f.b * x
+        : f.b * x - Math.min(f.bLo * x, f.bHi * x);
 }
 
 /**
@@ -124,7 +142,7 @@ function writeParams(ctx, byChannel) {
  * @returns {import('../types').Edit}
  */
 function trendEdit(type, claims, solve, options, writes = [claims]) {
-    const { anchor, probe, ...rest } = acceptPick(options, type, [...PICKS.row, 'plane'],
+    const { anchor, ...rest } = acceptPick(options, type, [...PICKS.row, 'plane'],
         'it writes the row the gesture names, or every row on the plane');
     return claimEdge(makeEdit({
         type,
@@ -134,7 +152,7 @@ function trendEdit(type, claims, solve, options, writes = [claims]) {
         channels: writes,
         ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
-            const frame = frameOf(ctx, { anchor, probe });
+            const frame = frameOf(ctx, { anchor });
             if (!frame) return undefined;
             const out = solve(frame, ctx);
             return out ? writeParams(ctx, out) : undefined;
@@ -144,51 +162,54 @@ function trendEdit(type, claims, solve, options, writes = [claims]) {
 
 /**
  * edit.trend.intercept — translate the line: hold the slope and put the line's
- * value at `anchor` under the pointer.
+ * value at the handle's x under the pointer.
  * @param {import('../types').TrendEditOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function intercept(options = {}) {
     return trendEdit('trend.intercept', 'intercept',
-        (f) => ({ intercept: f.yv - f.b * f.anchor }), options);
+        (f) => ({ intercept: f.yv - f.b * f.at }), options);
 }
 
 /**
- * edit.trend.slope — rotate the line about the anchor point through the pointer;
- * the intercept is recomputed to keep the pivot fixed.
+ * edit.trend.slope — turn the line about the pivot through the pointer; the
+ * intercept is recomputed to keep the pivot fixed.
  * @param {import('../types').TrendEditOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function slope(options = {}) {
     return trendEdit('trend.slope', 'slope', (f) => {
-        if (f.probeX == null) return undefined;
-        const b = (f.yv - f.yAnchor) / (f.probeX - f.anchor);
+        if (f.turn == null) return undefined;
+        const b = (f.yv - f.yPivot) / (f.turn - f.pivot);
         // The pivot holds because the intercept moves too, so both are its channels.
-        return { slope: b, intercept: f.yAnchor - b * f.anchor };
+        return { slope: b, intercept: f.yPivot - b * f.pivot };
     }, options, ['slope', 'intercept']);
 }
 
 /**
- * edit.trend.interceptSpread — band half-width: the vertical gap between the
- * pointer and the line at the anchor.
+ * edit.trend.interceptSpread — band half-width: the band's edge at the handle's x
+ * goes under the pointer.
  * @param {import('../types').TrendEditOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function interceptSpread(options = {}) {
-    return trendEdit('trend.interceptSpread', 'interceptSpread',
-        (f) => ({ interceptSpread: Math.abs(f.yv - f.yAnchor) }), options);
+    return trendEdit('trend.interceptSpread', 'interceptSpread', (f) => {
+        const gap = f.yv - valueAt(f, f.at);
+        return { interceptSpread: Math.max(0, Math.abs(gap) - slopeShare(f, f.at, gap >= 0)) };
+    }, options);
 }
 
 /**
- * edit.trend.slopeSpread — band half-width in slope units: how far the line
- * through the pointer tilts from the committed one.
+ * edit.trend.slopeSpread — band half-width in slope units: the band's edge goes
+ * under the pointer. It holds at x = 0, where the slope spread adds no width.
  * @param {import('../types').TrendEditOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function slopeSpread(options = {}) {
-    return trendEdit('trend.slopeSpread', 'slopeSpread', (f) => {
-        if (f.probeX == null) return undefined;
-        const through = (f.yv - f.yAnchor) / (f.probeX - f.anchor);
-        return { slopeSpread: Math.abs(through - f.b) };
+    return trendEdit('trend.slopeSpread', 'slopeSpread', (f, ctx) => {
+        if (f.px == null || !(nearColumn(ctx.scales.x, f.px, 0) >= VERTICAL_EPS_PX)) return undefined;
+        const gap = f.yv - valueAt(f, f.px);
+        const intercepts = gap >= 0 ? f.aHi - f.a : f.a - f.aLo;
+        return { slopeSpread: Math.max(0, (Math.abs(gap) - intercepts) / Math.abs(f.px)) };
     }, options);
 }

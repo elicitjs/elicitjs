@@ -213,7 +213,7 @@ Decided on 7 December ("go for the best option"):
    settled tolerance is left alone; `{ fn }` on a stacked bar warns and is not stacked.
 
 Found on the way, not fixed: `trendBand`'s centre line and envelope are still straight on bent
-scales; `brushRect.classifyAt` reads a row's first rect, so a press on the second piece of a box cut
+scales (fixed since, branch `fix/trend-band`: the band and its samples bend, every trend handle stays in the plot, spread drags solve about x = 0); `brushRect.classifyAt` reads a row's first rect, so a press on the second piece of a box cut
 at the antimeridian is classified against the first; `translatePaired` and `within` clamp a box with
 east past 180 to a `[-180, 180]` lon domain; a `cornerRadius` bound to a field was not checked for
 the B28 problem; the B28 warning may also fire for an author's own d3 scale instance on `width`
@@ -509,8 +509,7 @@ applies (a bad `domain` used to be read as given and could throw), and `ui.conte
 a locked row's values disabled (it wrote through `ds.set`, which now warns on a locked row).
 Two bad writes found by the sweep are fixed (merged, `d770645`, branch `fix/nan-writes`): `clamp({ min, max })` given
 `null` or a non-number wrote 0 or NaN, and `maintainSum({ total: NaN })` wrote NaN. Left:
-`plot.trendBand`'s `render` falls back without a warning (the owner will rework `trendBand`, so
-that one waits for the rework). A mark's `contains` padding now warns as the layout's does (merged, `4a9001a`, branch
+`plot.trendBand`'s `render` fell back without a warning; it warns `invalid-value` now, with `distribution` and `grip` (branch `fix/trend-band`). A mark's `contains` padding now warns as the layout's does (merged, `4a9001a`, branch
 `fix/audit-leftovers`). `ds.set` refused by a constraint says nothing, and that stays: a
 constraint refusing a write is the rule at work, not a mistake in the spec, `set` returns
 `false`, and `ui.handles` meets it on every move.

@@ -7,8 +7,10 @@ import { mount, tick, captureWarnings } from './helpers.js';
 // Each widget's specs as the old names built them, before the rename (ser, in this environment).
 import before from './widgets-renamed.before.json';
 
-/** A spec as text, with each function as its source. A glyph's key counts glyphs made, so it is left out. */
-const ser = (spec) => JSON.stringify(spec, (k, v) => (typeof v === 'function' ? `fn:${String(v)}` : v))
+/** A spec as text, each function as `fn`: the renames change options, not code, and a
+ * function's source changes with any edit to the library. A glyph's key counts glyphs
+ * made, so it is left out. */
+const ser = (spec) => JSON.stringify(spec, (k, v) => (typeof v === 'function' ? 'fn' : v))
     .replace(/glyph#\d+/g, 'glyph#');
 
 // The option sets `before` was built from, under the new names.

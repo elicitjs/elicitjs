@@ -4,9 +4,12 @@
 //   - an intercept handle at x = anchor (0 when in the x domain, else the domain
 //     start). Dragging it moves the line vertically and holds the slope.
 //   - slope handles. `grip: 'end'` (default) puts one at each end of the drawn line;
-//     a drag rotates about the anchor through the pointer, so any angle is
-//     reachable. There are two because the far end swaps sides as the line passes
-//     vertical. `grip: 'probe'` puts one handle at x = `probe` instead.
+//     `grip: 'probe'` puts one at x = `probe`. A drag turns the line about the
+//     intercept handle through the pointer, so any slope is reachable. There are two
+//     end grips because the far end swaps sides as the line passes vertical.
+//   A handle whose point is outside the plot moves to the nearest point of the
+//   drawn line, so every handle stays in the frame; it carries the data x it sits
+//   at (`at`), and every handle the intercept handle's (`pivot`).
 //
 //   Elicit({ schema: { x: { type: 'quantitative', domain: [-10, 10] },
 //                      y: { type: 'quantitative', domain: [-10, 10] } },
@@ -25,7 +28,8 @@
 
 import { resolveStyle, normalizeMarkOptions, markDefaults, encodeValue, positionalKeys, resolveHandles, handlePaint, handleRule, markCommon, missingValue, themeOf } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
-import { trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, editReaches, lineSegment, segmentEnds, linePath, pathEnds, bends, valueAt } from './trendGeometry.js';
+import { trendChannels, trendRequires, warnProbeIgnored, readParams, anchorsOf, editReaches, lineSegment, segmentEnds, linePath, pathEnds, bends, valueAt, handleAt, edgeOf, dataX, GRIPS } from './trendGeometry.js';
+import { checkOneOf } from '../edit/shared.js';
 
 /**
  * @param {import('../types').TrendOptions} [options]
@@ -40,13 +44,14 @@ export function trend(options = {}) {
         edits,
         anchor: anchorOpt,
         probe: probeOpt,
-        grip = 'end',
+        grip: gripOpt,
         handles: handlesOpt,
         handleSize,
         handleColor,
     } = opts;
 
-    // `probe` is the pinned grip's column, and nothing else reads it.
+    const grip = checkOneOf('trend', 'grip', gripOpt, GRIPS, 'Using "end".') ? (gripOpt ?? 'end') : 'end';
+    // `probe` is the probe grip's column, and nothing else reads it.
     warnProbeIgnored('trend', 'slope', "the line's own ends", probeOpt, grip);
 
     const channels = trendChannels(opts.channels || {});
@@ -109,9 +114,15 @@ export function trend(options = {}) {
                 if (path) nodes.push({ type: 'path', points: path, curve: 'linear', fill: 'none', ...paint });
 
                 if (!handleStyle.grabbable) return;
-                // Each handle carries anchor/probe/grip, so the edit pivots where the
-                // handle sits without repeating `anchor` on the edit.
-                const handle = (/** @type {string} */ channel, /** @type {number} */ cx, /** @type {number} */ cy) => {
+                // Each handle carries anchor/probe/grip, and where it and the pivot sit,
+                // so the edit works from what is drawn without repeating `anchor`.
+                const drawn = curved ? path : (clipped ? [[clipped.x1, clipped.y1], [clipped.x2, clipped.y2]] : null);
+                const inset = handleStyle.size + 1;
+                // The intercept handle: at the anchor, else on the line nearest it. A line
+                // that misses the plot keeps it at the plot's edge, to pull the line back.
+                const placed = handleAt(/** @type {any} */ (drawn), anchor, valueAt(params, anchor), scales, channels, width, height, inset);
+                const pivot = placed || edgeOf(scales, channels, anchor, valueAt(params, anchor), width, height);
+                const handle = (/** @type {string} */ channel, /** @type {number} */ cx, /** @type {number} */ cy, /** @type {number} */ at) => {
                     // Unset: a grip draws only where an edit grabs it. An explicit `handles` draws all.
                     if (handlesOpt === undefined && !editReaches(channels, editsNow, channel)) return;
                     // A line that has no pixel here (a log axis at a value <= 0) has no grip.
@@ -122,26 +133,24 @@ export function trend(options = {}) {
                         r: handleStyle.size,
                         ...handlePaint(handleStyle, handleColor || style.fill),
                         data: d, index: i, channel,
-                        anchor, probe, grip,
+                        anchor, probe, grip, at, pivot: pivot ? pivot.x : anchor,
                         rowHandle, // dropped where no live edit reaches the row
                     });
                 };
 
-                // Intercept handle at the pivot.
-                handle('intercept',
-                    encodeValue(scales, channels, 'x', anchor, NaN),
-                    encodeValue(scales, channels, 'y', valueAt(params, anchor), NaN));
+                if (pivot) handle('intercept', pivot.cx, pivot.cy, pivot.x);
 
                 if (grip === 'probe') {
-                    handle('slope',
-                        encodeValue(scales, channels, 'x', probe, NaN),
-                        encodeValue(scales, channels, 'y', valueAt(params, probe), NaN));
+                    const p = handleAt(/** @type {any} */ (drawn), probe, valueAt(params, probe), scales, channels, width, height, inset);
+                    if (p) handle('slope', p.cx, p.cy, p.x);
                     return;
                 }
                 // A grip at each end of the drawn line, inset from the plot edge.
                 // No segment (line misses the plot) means no grips.
-                for (const end of (curved ? pathEnds(path, handleStyle.size + 1) : segmentEnds(clipped, handleStyle.size + 1)) || []) {
-                    handle('slope', end.x, end.y);
+                for (const end of (curved ? pathEnds(path, inset) : segmentEnds(clipped, inset)) || []) {
+                    // An end on the intercept handle is left out: the other end turns the line.
+                    if (pivot && Math.hypot(end.x - pivot.cx, end.y - pivot.cy) < 2 * handleStyle.size) continue;
+                    handle('slope', end.x, end.y, dataX(scales, channels, end.x));
                 }
             });
             return nodes;
