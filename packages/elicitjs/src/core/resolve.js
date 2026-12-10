@@ -24,6 +24,7 @@ import {
   frameSpecOf,
   isDiscreteMeasure,
   outsideDomainOutput,
+  PIXEL_SIZE_CHANNELS,
 } from "./encoding.js";
 import { createViewProjection } from "./projection.js";
 
@@ -535,10 +536,12 @@ export function resolveScales(features, tables, spec, dims) {
           `are d3's, lower-case: blues, viridis, turbo, rdbu, tableau10, …`,
       );
     }
+    // An author's scale keeps its own range off the x and y axes, so no default
+    // is worked out for it (working one out for width or height warns).
     let range =
       opt.range ||
       fromScheme ||
-      channelRange(channel, type, dims, spec.theme, {
+      (opt.instance && !positional ? undefined : channelRange(channel, type, dims, spec.theme, {
         // Colour reads the measure, the encoding index and the category count.
         measure,
         index: bucketIndex[bucket] || 0,
@@ -546,7 +549,7 @@ export function resolveScales(features, tables, spec, dims) {
         // Which way a count axis runs — declared by the mark, accumulated above.
         countAxis: a.countAxis,
         radiusRange: a.radiusRange,
-      });
+      }));
     if (opt.reverse && Array.isArray(range)) range = [...range].reverse();
 
     // An author's scale is adopted as a copy, so their instance is never mutated.
@@ -565,7 +568,7 @@ export function resolveScales(features, tables, spec, dims) {
           bandPadding: spec.theme && /** @type {any} */ (spec.theme).bandPadding,
           // Nested sub-bands abut by default; the gap between groups is the parent's padding.
           ...(offsetParentOf(channel) && opt.padding == null ? { padding: 0 } : {}),
-        }, range);
+        }, /** @type {any[]} */ (range));
 
     if (scale) {
       // Encoding must not change the domain (a legend reads it after the marks).
@@ -609,6 +612,20 @@ export function resolveScales(features, tables, spec, dims) {
     }
     if (readScales.has(key)) continue;
     const axis = axisOf(key);
+    // A size field with no scale on its channel is pixels, so a chart-level scale
+    // for it is never read: say where the scale goes instead.
+    if (PIXEL_SIZE_CHANNELS.includes(key) && features.some((f) => {
+      const c = f.channels && f.channels[key];
+      return c && c.field != null && c.scale === null;
+    })) {
+      warnOnce(
+        'unknown-option', `scales:key:${key}`,
+        `spec.scales.${key} is not read, so it is ignored: a "${key}" field with no scale on ` +
+          `its channel is read as pixels.`,
+        { path: `scales.${key}`, hint: `State the scale on the channel: ${key}: { field, scale: { range: [...] } }.` },
+      );
+      continue;
+    }
     warnOnce(
       'unknown-option', `scales:key:${key}`,
       `spec.scales.${key} is not read, so it is ignored: no mark encodes a field through a ` +
