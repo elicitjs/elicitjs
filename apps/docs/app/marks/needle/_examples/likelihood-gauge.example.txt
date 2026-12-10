@@ -19,9 +19,8 @@ const chart = Elicit({
       tickSize: 0, tickPadding: 18, fontSize: 8,
       channels: {
         theta: { field: "chance", scale: { range: [180, 0] } },
-        // ColorBrewer RdBu is red→blue; reverse so D (left) is blue and R (right)
-        // is red — a proper 7-class diverging categorical palette.
-        fill: { field: "chance", scale: { scheme: "dddiverging", reverse: true } },
+        // A 7-class diverging palette: D (left) blue, R (right) red.
+        fill: { field: "chance", scale: { scheme: "dddiverging" } },
       },
     }),
     needle({

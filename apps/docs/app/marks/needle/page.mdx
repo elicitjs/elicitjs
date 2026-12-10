@@ -9,8 +9,9 @@ import quantitativeGauge from './_examples/quantitative-gauge.example.txt';
 import rightFacingOrientRight from './_examples/right-facing-orient-right.example.txt';
 import smallNeedlesInAScatterOfPivots from './_examples/small-needles-in-a-scatter-of-pivots.example.txt';
 import quantitativeDial from './_examples/quantitative-dial.example.txt';
-import abletonStyleKnob from './_examples/ableton-style-knob.example.txt';
+import gauge from './_examples/gauge.example.txt';
 import likelihoodGauge from './_examples/likelihood-gauge.example.txt';
+import chanceOfWinning from './_examples/chance-of-winning.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -18,7 +19,7 @@ export default function Layout({ children }) {
 
 # Needle
 
-<Lead>`needle` draws a tapered pointer and hub for a gauge or dial. Its value is on the `theta` channel, and the `theta` scale's `range` sets the sweep in degrees: the default `[180, 0]` runs left to right through the top. A companion `axisRadial` draws the same `theta` scale, so give it the needle's range. `x`/`y` place the pivot, for many small needles in one chart.</Lead>
+<Lead>`needle` draws a pointer for a gauge or dial: one shape, a round hub at the pivot that tapers to the tip. Its value is on the `theta` channel, and the `theta` scale's `range` sets the sweep in degrees: the default `[180, 0]` runs left to right through the top. A companion `axisRadial` draws the same `theta` scale, so give it the needle's range. `x`/`y` place the pivot, for many small needles in one chart.</Lead>
 
 <ApiReference entries={api} />
 
@@ -79,19 +80,19 @@ For a full 360° knob, set the `theta` range to `[-180, 180]` on the needle and 
 
 </Section>
 
-<Section id="ableton" title="Ableton-style knob">
+<Section id="track" title="Gauge with a track">
 
-A software knob is a [composite](/marks/composite) of a ring (a dark track and a value fill) and a thin `needle` on the same `theta` scale. `arc` and `donut` divide a total among rows, but a knob's fill is one value swept from the arc's start, so the ring is a small custom mark built on `authoring.arcPath`. The needle carries `rotate({ pivot: "mark", fold: false, pick: "direct" })`. The ring has no edit and re-derives as you drag.
+A [`track`](/marks/track) draws a value as a length along a route, so a gauge's fill is a `track` on the needle's field. Give the track an arc about the pivot that spans the needle's `theta` range, and the end of the fill sits where the needle points. A second `track` with no `length` draws the whole route as the groove beneath it.
 
-The span is a 270° arc with a gap at the bottom: `start: 225` (about 7 o'clock) to `end: -45` (about 5 o'clock). Set the needle's `scale.range` to the same span.
+The span here is a 270° arc with a gap at the bottom: `225` (about 7 o'clock) round the top to `-45` (about 5 o'clock). The needle carries `rotate({ pivot: "mark", fold: false, pick: "direct" })`, and the fill re-derives as you drag.
 
 <Example
-  code={abletonStyleKnob}
-  title="Compress knob"
-  blurb="Ring fill + needle over one quantitative field. Drag the needle — the cyan slice follows."
+  code={gauge}
+  title="Gauge"
+  blurb="A needle and a track over one quantitative field. Drag the needle and the fill follows."
   try={(
     <>
-      <b>Drag</b> the needle around the ring.
+      <b>Drag</b> the needle around the arc.
     </>
   )}
 />
@@ -109,6 +110,23 @@ A discrete `theta` field uses a point scale, so a drag snaps to the nearest cate
   try={(
     <>
       <b>Drag</b> the needle across categories.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="continuous" title="Continuous needle">
+
+A quantitative `theta` field moves the needle smoothly across its span. Here `rep` is the chance a Republican wins: `0` points left, a sure Democratic win, and `1` points right. The coloured arc is an [`arc`](/marks/arc) over a second table of thin, equal slices, each coloured by its place on the same span. `tickFormat` labels each side with its party.
+
+<Example
+  code={chanceOfWinning}
+  title="Chance of winning"
+  blurb="A Democrat-versus-Republican needle over a continuous 0–1 span, in steps of 1%."
+  try={(
+    <>
+      <b>Drag</b> the needle toward either party.
     </>
   )}
 />

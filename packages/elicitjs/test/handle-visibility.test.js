@@ -226,22 +226,6 @@ describe('one handles rule', () => {
     const line = { intercept: { field: 'intercept' }, slope: { field: 'slope' } };
     const circles = (el) => nodesOf(el, 'circle').filter((n) => n.stroke !== 'transparent' || n.fill !== 'transparent');
 
-    it('needle: the hub is ink, always drawn and never a row handle', async () => {
-        const schema = { v: { type: 'quantitative', domain: [0, 100] } };
-        const data = [{ v: 40 }];
-        const hubs = async (o) => nodesOf(await mount({ schema, data, marks: [plot.needle(o)] }), 'circle');
-        const inert = await hubs({ channels: { theta: { field: 'v' } } });
-        const edited = await hubs({ channels: { theta: { field: 'v', edit: edit.rotate() } } });
-        expect(inert.length).toBe(1);
-        expect(edited.length).toBe(1);
-        expect(inert[0].rowHandle).toBeUndefined();
-        expect(edited[0].rowHandle).toBeUndefined();
-        // Default: handle paint, as before. `false` and 'hit' paint it in the needle's ink.
-        expect(inert[0].fill).toBe(edited[0].fill);
-        const plain = await hubs({ handles: false, fill: 'red', channels: { theta: { field: 'v' } } });
-        expect(plain.length).toBe(1);
-        expect(plain[0].fill).toBe('red');
-    });
     it('trendBand: grips show with an edit unless handles is false', async () => {
         const band = (o) => plot.trendBand({ ...o, channels: { ...line, interceptSpread: { field: 's', edit: edit.trend.interceptSpread() } } });
         expect(circles(await mount({ schema: tschema, data: tdata, marks: [band({})] })).length).toBeGreaterThan(0);

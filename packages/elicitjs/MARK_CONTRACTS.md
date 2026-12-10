@@ -170,7 +170,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
 <td>data</td>
 <td><code>theta</code> belief (the sweep is the theta scale's range); optional x/y pivot</td>
 <td>N/A</td>
-<td>path + hub; the hub is ink and always draws (never <code>rowHandle</code>). <code>handles</code> only sets its paint: handle paint by default, the needle's own ink for <code>false</code> / <code>'hit'</code></td>
+<td>one path per row: the hull of a round hub (radius <code>handleSize</code>, 0 for none) and the taper, in the needle's own paint. Never <code>rowHandle</code>; it takes no <code>handles</code> or <code>handleColor</code></td>
 <td>—</td>
 </tr>
 <tr>

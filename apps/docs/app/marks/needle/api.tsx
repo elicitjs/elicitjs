@@ -6,11 +6,11 @@ export const api: ApiEntry[] = [
     json: ['plot.needle'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One needle (+ hub) per datum.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One needle per datum: a round hub at the pivot that tapers to the tip.
       </>
     ),
     signatures: [
-      "needle({ channels, length, handles, handleSize, handleColor, baseWidth, tipWidth, id }) → Mark",
+      "needle({ channels, length, handleSize, baseWidth, tipWidth, id }) → Mark",
     ],
     options: [
       {
@@ -34,28 +34,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "handles",
-        type: "boolean | 'hit'",
-        default: "true",
-        desc: (
-          <>
-            The hub always draws. <code className="inline">true</code> paints it as a handle. <code className="inline">false</code> or <code className="inline">'hit'</code> paints it in the needle&rsquo;s own fill and stroke.
-          </>
-        ),
-      },
-      {
         name: "handleSize",
         type: "number",
         default: "5",
-        desc: "Hub circle radius in px. The hub is the needle's handle.",
-      },
-      {
-        name: "handleColor",
-        type: "string",
-        default: "theme",
         desc: (
           <>
-            Hub fill. Defaults to the theme&rsquo;s <code className="inline">handle</code> colour.
+            Radius of the hub in px. The hub is part of the needle&rsquo;s one shape and takes its <code className="inline">fill</code> and <code className="inline">stroke</code>. <code className="inline">0</code> draws the bare taper.
           </>
         ),
       },
@@ -99,7 +83,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>mark</b> emitting a filled needle <code className="inline">path</code> and hub <code className="inline">circle</code> per datum.
+        A <b>mark</b> emitting one filled <code className="inline">path</code> per datum, hub and body together.
       </>
     ),
   },

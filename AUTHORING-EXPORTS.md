@@ -52,7 +52,7 @@ to 77.
 | --- | --- | --- | --- |
 | `encodeChannel` | Maps a datum through one channel's scale to a visual value. | docs: authoring page, `api.tsx`, example a-custom-square-mark; `/api` page | **keep**: the core of a custom mark. |
 | `encodeValue` | Encodes an arbitrary value, not a row's, through a channel's scale. | nowhere | **keep and document**: a mark that computes its own points (a fitted curve) needs it. |
-| `encodeAngle` | Resolves the `angle` channel to math degrees. | docs: authoring `api.tsx`; needle example ableton-style-knob | **keep**. |
+| `encodeAngle` | Resolves the `angle` channel to math degrees. | docs: authoring `api.tsx` | **keep**. |
 | `categoryOf` | A datum's category on a band or point axis. | nowhere | **keep and document**: the counterpart of `encodeChannel` for a category axis, and the rules require it. |
 | `categorySlot` | The pixel interval a datum takes on a category axis, offsets included. | nowhere (a comment in `test/offset.test.js`) | **keep and document**: a band mark that honours `xOffset`/`yOffset` needs it. |
 | `positionalKeys` | The `xKey`/`yKey` a mark reports to edits and constraints. | nowhere | **keep and document**: the `Mark` contract (`xKey`, in `api.tsx`) asks for these, and the rules say to take them from here. |
@@ -95,8 +95,8 @@ to 77.
 
 | Name | What it is | Used outside `src` | Recommendation |
 | --- | --- | --- | --- |
-| `polarToXY` | The pixel point at a radius and angle about a centre. | docs: needle example ableton-style-knob | **keep**. |
-| `arcPath` | The SVG path for an annular sector. | docs: needle page and example | **keep**. |
+| `polarToXY` | The pixel point at a radius and angle about a centre. | nowhere (the needle gauge example now draws its fill with `track`) | **keep**. |
+| `arcPath` | The SVG path for an annular sector. | nowhere (the needle gauge example now draws its fill with `track`) | **keep**. |
 | `arcSpine` | The SVG path for a stroked arc, no fill. | nowhere | **keep and document**: the stroked sibling of `arcPath`, for a custom dial. |
 | `angularBand` | One category's angular interval on an angle scale. | nowhere | **keep and document**: `categorySlot`'s counterpart for a custom radial mark on categories. |
 | `arcSpan` | Reads a needle's or axisRadial's `arc` / `start` / `end` options. | nowhere | **drop**: option parsing for two built-in marks. |
