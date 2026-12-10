@@ -111,24 +111,28 @@ describe('a constraint about a column or table that is not there', () => {
 });
 
 describe('every constraint takes `table`', () => {
-    const network = {
-        structure: 'network',
-        tables: {
-            nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 100] } },
-            links: { source: { type: 'source' }, target: { type: 'target' }, w: { type: 'quantitative', domain: [0, 10] } },
-        },
-    };
-
     it('a built-in rule reaches a non-primary table, by role or by name', () => {
-        for (const table of ['links']) {
+        // The links table is named `edges`, so `links` can only reach it by role.
+        const renamed = {
+            structure: 'network',
+            tables: {
+                people: { role: 'nodes', fields: { id: { type: 'categorical', key: true } } },
+                edges: { source: { type: 'source' }, target: { type: 'target' }, w: { type: 'quantitative', domain: [0, 10] } },
+            },
+        };
+        const snapped = (table) => {
             const ds = Elicit.dataset({
-                schema: network,
-                data: { nodes: [{ id: 'a', x: 1 }, { id: 'b', x: 2 }], links: [{ source: 'a', target: 'b', w: 1 }] },
-                constraints: [constraints.snap({ field: 'w', step: 2, table })],
+                schema: renamed,
+                data: { people: [{ id: 'a' }, { id: 'b' }], edges: [{ source: 'a', target: 'b', w: 1 }] },
+                constraints: [constraints.snap({ field: 'w', step: 2, ...(table ? { table } : {}) })],
             });
-            ds.set('w', 2.9, { table: 'links', index: 0 });
-            expect(ds.getData().links[0].w).toBe(2);
-        }
+            ds.set('w', 2.9, { table: 'edges', index: 0 });
+            return ds.getData().edges[0].w;
+        };
+        expect(snapped('links')).toBe(2);
+        expect(snapped('edges')).toBe(2);
+        // With no `table` the rule is about the primary table and leaves `edges` alone.
+        expect(snapped(undefined)).toBe(2.9);
     });
 
     it('every factory validates `table` as one of its options', () => {
@@ -297,6 +301,32 @@ describe('ordering', () => {
         expect(applyConstraint(rule, [{ lo: 7, hi: 5 }], before, { activeIndex: 0 })).toBe(false);
         const w = captureWarnings(() => constraints.ordering({ field: ['lo', 'hi'], strategy: 'block' }));
         expect(w.some((m) => m.includes("'reject'"))).toBe(true);
+    });
+
+    // As with no active row: when it cannot tell which field the edit moved, push refuses.
+    it('push refuses an active row where two ordered fields moved', () => {
+        const rule = constraints.ordering({ field: ['lo', 'mean', 'hi'] });
+        const before = [{ lo: 1, mean: 2, hi: 3 }];
+        expect(applyConstraint(rule, [{ lo: 5, mean: 2, hi: 0 }], before, { activeIndex: 0, field: 'lo' })).toBe(false);
+    });
+
+    it('push refuses a new active row that breaks the order', () => {
+        const rule = constraints.ordering({ field: ['lo', 'hi'] });
+        const before = [{ lo: 1, hi: 3 }];
+        expect(applyConstraint(rule, [...before, { lo: 5, hi: 2 }], before, { activeIndex: 1, field: 'lo' })).toBe(false);
+    });
+
+    it('push leaves an active row alone when it was broken before and no ordered field moved', () => {
+        const rule = constraints.ordering({ field: ['lo', 'hi'] });
+        const before = [{ x: 0, lo: 5, hi: 3 }];
+        expect(applyConstraint(rule, [{ x: 1, lo: 5, hi: 3 }], before, { activeIndex: 0, field: 'x' })).toBeUndefined();
+    });
+
+    it('push still holds the one field that moved', () => {
+        const rule = constraints.ordering({ field: ['lo', 'mean', 'hi'] });
+        const before = [{ lo: 1, mean: 2, hi: 3 }];
+        expect(applyConstraint(rule, [{ lo: 1, mean: 2, hi: 0 }], before, { activeIndex: 0, field: 'hi' }))
+            .toEqual([{ lo: 0, mean: 0, hi: 0 }]);
     });
 });
 

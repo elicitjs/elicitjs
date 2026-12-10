@@ -159,6 +159,14 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `ui.actions`: a press that slid a pixel on an icon button hid the icons, which ended a drag from the button before it began. A press on the group's own buttons keeps it.
 - `ui`: overlay controls sat at the wrong spot when the chart was inside a CSS-scaled element. They stay on their anchor.
 - An `expr` that read a name its context lacks (`{ "expr": "meen" }`) returned nothing silently. It warns `unknown-name` and lists the names the context has.
+- A slide on a date field starts from the row's date, by drag or by arrow key. A relative slide did nothing, and an absolute one stepped from the middle of its track.
+- On an axis whose domain has an open end (`[0, null]`), a drag, `control().set()`, an arrow key and `clamp` take a value past the furthest row, and the axis grows to show it. The largest value could not grow. An arrow key on a zoomed axis with an open end no longer writes NaN.
+- A drag reads values off the scales it pressed on. Where the axis is drawn from the rows, the dragged row used to run away: dragging the largest bar down kept shrinking the axis under the pointer, and the value with it.
+- `ordering` no longer moves a field the edit did not touch. When it cannot tell which field moved, as when a `symmetric` interval's end goes past the mean, it refuses the edit, as it already did with no active row. It used to set the mean to the end.
+- Stacked bars and pies put values outside a declared stack domain after it, in first-seen order, so each part sits at the same place in every group.
+- Undo and redo no longer leave the hover outline on the wrong row.
+- A map box across the antimeridian: a press on its second piece resizes the edge pressed (it moved the whole box), dragging an edge no longer turns the box the long way round, and on a longitude domain of the whole globe the box is moved and made across it (stored as east past 180, e.g. west 170, east 190) instead of being pushed back or trimmed at 180.
+- A d3 scale given on a `width` or `height` channel no longer warns `degraded-drawing`. `spec.scales.width` for a `width` field with no scale on its channel is still not read (the field is pixels); its warning now says so and where the scale goes.
 
 ## 0.6.0-alpha.0
 

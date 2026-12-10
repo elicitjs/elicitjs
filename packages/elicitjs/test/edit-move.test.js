@@ -75,3 +75,25 @@ describe('a relative move on a band scale', () => {
         expect(el.getData().map((d) => d.lane)).toEqual(['Next', 'Now', 'Next', 'Later']);
     });
 });
+
+describe('a drag reads the scales from its press', () => {
+    it('an axis drawn from the rows does not run the largest bar away as it shrinks', async () => {
+        // No domain declared: the y axis is the rows' own range, so it shrinks
+        // with the largest bar.
+        const ds = Elicit.dataset({
+            schema: { k: { type: 'categorical', domain: ['a', 'b'] }, v: { type: 'quantitative' } },
+            data: [{ k: 'a', v: 5 }, { k: 'b', v: 20 }],
+        });
+        const el = attach(ds.chart({
+            width: 200, height: 100, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+            marks: [plot.bar({ channels: { x: { field: 'k' }, y: { field: 'v' } }, edits: [edit.move({ name: 'v', channels: ['y'], pick: 'direct' })] })],
+        }));
+        await tick();
+        const x = el.scale('x').encode('b') + 5;
+        const y = el.scale('y').encode(15);
+        el.emit({ type: 'dragstart', x, y: el.scale('y').encode(20) });
+        for (let i = 0; i < 4; i++) el.emit({ type: 'drag', x, y });
+        el.emit({ type: 'dragend', x, y });
+        expect(ds.getData()[1].v).toBeCloseTo(15, 6);
+    });
+});

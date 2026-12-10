@@ -7,6 +7,7 @@
 
 import { nearestMark, pickThreshold } from '../pick.js';
 import { slideAnchorKey } from '../basic.js';
+import { numOf } from '../../core/util.js';
 
 /** @type {import('./index.js').Driver} */
 export const slideDriver = {
@@ -32,8 +33,9 @@ export const slideDriver = {
                 const spec = name && feature.channels && feature.channels[name];
                 const field = spec && spec.field;
                 if (!field) continue;
-                const startValue = row && row[field];
-                if (typeof startValue !== 'number') continue;
+                // A Date anchors at its time; the edit writes a Date back.
+                const startValue = row ? numOf(row[field]) : undefined;
+                if (typeof startValue !== 'number' || !Number.isFinite(startValue)) continue;
                 anchors[slideAnchorKey(axis, field)] = {
                     startPx: axis === 'x' ? event.x : event.y,
                     startValue

@@ -107,6 +107,27 @@ example does not use); "tree place: 'all' swaps siblings" passed under `place: '
 as the value crosses the pivot" never crossed it; "band: ordering held by carrying" passed on a
 clamp. Each is now a unit test that can fail.
 
+**Found on the way, fixed** (branch `fix/found-bugs`, 10 December). Each bug has its own commit
+and a unit test that failed before the fix; the changelog lists what a user sees.
+
+| Item | Result |
+|---|---|
+| Slide on a date | The driver's anchor and an absolute slide's `pointerAt` read a Date's time; a drag and an arrow key start from the row's date. |
+| Open end | An open end of a declared domain is the scale's `limit`, so a drag, `control().set()`, an arrow key, `clamp` and `accepts()` go past the furthest row. `reachExtent` gives an infinite end no pixel (an arrow key on a zoomed open axis wrote NaN). A field with no domain still stops at its rows: changing that is yours to decide (bars could go below the smallest row). |
+| Drag feedback | Found with the open end: scales are rebuilt each drag event, so on an axis drawn from the rows the pointer's value ran away (on `main`, dragging the largest bar down shrank it to nearly nothing at one pixel). A pointer drag on rows now inverts through the scales it pressed on (`ui.strokeScales`); a domain edit (pan) reads the live ones, and a wheel tick mid-drag takes new ones. |
+| `ordering` | The active-row path refuses when it cannot tell which field moved, as the other path does (B2). Seen on `symmetric` intervals: an end past the mean set the mean to it; now the drag stops there. |
+| `stackOrder` | The declared list, then other values in first-seen order (the B7 rule). |
+| Undo hover | `resetInteraction({ kill })` drops the hover (S14's open item). |
+| Cut geo box | `classifyAt` takes the piece under the pointer; the side on the cut is no edge; an edge drag stays within half a turn. `translatePaired` and `within` shift a lon box by whole turns on a whole-globe domain instead of clamping (`aroundGlobe` in `edit/shared.js`). |
+| Size scales | An author's d3 scale on `width`/`height` gets no default range worked out, so no false `degraded-drawing`. `spec.scales.width` still does not reach a `width` field with no scale (the scales rule: such a field is pixels, decided once in `normalizeMarkOptions`); its `unknown-option` warning now says why and names the channel's `scale`. `cornerRadius` held already. |
+| Weak tests | The four from U2 now fail when broken: links reached by role under another name, grid lines at the ticks, geo vertices counted before `.every`, a null value draws no node. Two more of the same kind fixed beside them. |
+
+Left, each a decision: `edit.stack.cut` still ranks values outside a declared domain as tied (using
+`stackOrder` would grow the declared domain with them on a cut); a lon box stored as `east: 190`
+warns against a declared `east` domain of `[-180, 180]`, and `ds.set` clamps it there (declare
+`east` as `[-180, 540]`, or let a whole-globe lon domain accept it); with no declared lon domain a
+moved box is not wrapped.
+
 **Bugs, section 3.1** (branch `fix/data-bugs`). Each has
 its own commit and a new test file that failed before the fix.
 
@@ -134,7 +155,7 @@ value outside a closed colour domain.
 B5 and B10 were fixed in `dispatch.js` (one `abortGesture`, a dead stroke until the next press).
 The wider clean-ups they were paired with, S14 and S5, are still open.
 
-Found on the way, not fixed: a slide on a temporal field cannot start from its value in relative
+Found on the way, fixed since (`fix/found-bugs`, above) but for the merge of two rules: a slide on a temporal field cannot start from its value in relative
 mode or from the keyboard; `papercuts.test.js` reads `spy.mock.calls` after `mockRestore()`, so its
 "no warning" checks may pass on nothing; with an active row `ordering` still guesses bottom-up
 when it cannot tell which field moved; `stackOrder` (`plot/stack.js`) orders an open stack field by the schema list only, so two
@@ -225,7 +246,7 @@ passes: 1,901 unit tests, 103 MCP tests, 858 browser checks, no warnings.
 | S11 | Partly. The grammar tables were already shared. The two walks do different work at every step, so there is no shared walker; `axes` and `legends` are one keyed-options table, and the positional descriptor has one copy. |
 | S12 | Done. `placeRow()` reads x, y, radius and angle for `build` and `nodeBox` of point, ellipse, shape and image (and track's route). A row with no x or y now has no box; it used to get one at the plot centre while nothing was drawn. Line and area already shared their series grouping, and handle setup was already shared. |
 | S13 | Done for the helpers with several copies: `numOf`, `seriesKeyOf`, `clamp`, `degToRad`, `drawsRows`, `rowKey` and the frame fallback are in `core/util.js`; `keyFieldOf` is the schema's; `isBandScale` is `isBand`. About 40 inline sites use them. Left: the constraints' own `numOf` (it coerces with `Number`, on purpose); `Math.min(hi, Math.max(lo, v))` sites, which differ from `clamp` when `lo > hi`; the `[Math.min(...d), Math.max(...d)]` sites, since `d3.extent` differs on empty and non-numeric input; the frame fallback in `ui/pointer.js`, which uses its own window. |
-| S14 | Done. `resetInteraction({ kill, keepRows })` in `dispatch.js` replaces `abortStroke` and `dropStroke`; undo, `setData`, another chart's commit, a cancelled pointer and a stage change call it. It fixed one bug: a stage change left the plane stroke latched, so an old-stage sweep kept writing after `setStage`. Open: undo does not clear the chart's own hover, and another chart's commit does. |
+| S14 | Done. `resetInteraction({ kill, keepRows })` in `dispatch.js` replaces `abortStroke` and `dropStroke`; undo, `setData`, another chart's commit, a cancelled pointer and a stage change call it. It fixed one bug: a stage change left the plane stroke latched, so an old-stage sweep kept writing after `setStage`. Undo now drops the chart's own hover too (`fix/found-bugs`). |
 | S15 | Done. `CHANNEL_FACTS` in `core/encoding.js` holds the seven lists; `legends.js` and `magnify.js` read from it. |
 | S16 | Done. `scripts/declarations.mjs` reads `index.d.ts` for both scripts. `spec.schema.json` is byte-identical. |
 | `render.js` | Done. `createRender` builds one context object and runs the passes in order: `render/layout.js` (bands, scales), `plane.js`, `build.js`, `live.js`, `ghost.js`, `guides.js`, `state.js`. `render.js` is 231 lines (was 1,067). Code motion only. |

@@ -9,8 +9,9 @@ import { acceptsAll, rewrap, proposedRows, movedFields } from './shared.js';
 //
 // 'push' (default) keeps the moved field and pushes its neighbours aside;
 // 'reject' refuses the edit. A proposal with no active row (a draw, a series move)
-// is judged row by row; a broken row where more than one field moved, or a new
-// one, is refused, since nothing says which field to hold.
+// is judged row by row. A broken row where more than one field moved, or a new
+// one, is refused, since nothing says which field to hold; a row that was broken
+// before and whose ordered fields did not move is left alone.
 
 /**
  * Is this list non-decreasing?
@@ -70,18 +71,13 @@ export function ordering(options = {}) {
     }
 
     /**
-     * The row's ordered values with `pinned` held and its neighbours pushed aside;
-     * with no pinned field, settled from the bottom up.
+     * The row's ordered values with `pinned` held and its neighbours pushed aside.
      * @param {number[]} values @param {number} pinned @returns {number[]}
      */
     const pushed = (values, pinned) => {
         const next = values.slice();
-        if (pinned >= 0) {
-            for (let i = pinned - 1; i >= 0; i--) next[i] = Math.min(next[i], next[i + 1]);
-            for (let i = pinned + 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
-        } else {
-            for (let i = 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
-        }
+        for (let i = pinned - 1; i >= 0; i--) next[i] = Math.min(next[i], next[i + 1]);
+        for (let i = pinned + 1; i < next.length; i++) next[i] = Math.max(next[i], next[i - 1]);
         return next;
     };
     /** @param {any} row @param {number[]} next */
@@ -96,6 +92,19 @@ export function ordering(options = {}) {
         if (values.some((v) => !Number.isFinite(v)) || ordered(values)) return null;
         return values;
     };
+    /**
+     * A broken row repaired: unchanged when it was broken before and none of its
+     * ordered fields moved, false when it cannot tell which field to hold.
+     * @param {any} row @param {any} before @param {number[]} values
+     * @returns {any | false | undefined}
+     */
+    const repaired = (row, before, values) => {
+        if (before && !movedFields(order, row, before).length) return undefined;
+        if (strategy === 'reject') return false;
+        const pinned = movedIndex(order, row, before);
+        if (pinned < 0) return false;
+        return written(row, pushed(values, pinned));
+    };
 
     return defineConstraint(
         ({ data, active, oldData, activeIndex }) => {
@@ -106,23 +115,18 @@ export function ordering(options = {}) {
                 for (const { i, row, before } of proposedRows(data, oldData)) {
                     const values = broken(row);
                     if (!values) continue;
-                    // Broken before, and none of its ordered fields moved: not this edit's doing.
-                    if (before && !movedFields(order, row, before).length) continue;
-                    if (strategy === 'reject') return false;
-                    const pinned = movedIndex(order, row, before);
-                    if (pinned < 0) return false;   // cannot tell which field to hold
+                    const next = repaired(row, before, values);
+                    if (next === false) return false;
+                    if (!next) continue;
                     out = out || data.slice();
-                    out[i] = written(row, pushed(values, pinned));
+                    out[i] = next;
                 }
                 return out || undefined;
             }
             const values = broken(active);
             if (!values) return undefined;          // the common case
-            if (strategy === 'reject') return false;
-
             const before = (oldData && activeIndex != null) ? oldData[activeIndex] : null;
-            // Hold the field the gesture moved; when that is unclear, settle bottom-up.
-            return written(active, pushed(values, movedIndex(order, active, before)));
+            return repaired(active, before, values);
         },
         { type: 'ordering', options: { strategy }, field: order, table }
     );

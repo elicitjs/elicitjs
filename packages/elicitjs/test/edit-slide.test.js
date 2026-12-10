@@ -28,3 +28,55 @@ describe('slide on x', () => {
         expect(el.getData()[0].v).toBeGreaterThan(50);
     });
 });
+
+describe('slide on a temporal field', () => {
+    const lo = new Date(2020, 0, 1).getTime(), hi = new Date(2021, 0, 1).getTime();
+    const mid = new Date(2020, 6, 2);
+    // A 400 x 400 plot with no margins; the slide runs along x over the date field `t`.
+    function dated(mode) {
+        quiet();
+        const el = Elicit({
+            width: 400, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: {
+                t: { type: 'temporal', domain: [new Date(lo), new Date(hi)] },
+                y: { type: 'quantitative', domain: [0, 100] },
+            },
+            data: [{ t: mid, y: 50 }],
+            marks: [plot.point({ size: 10, channels: { x: { value: 200 }, y: { field: 'y' }, fill: { field: 't', edit: edit.slide({ mode, extent: 100 }) } } })],
+        });
+        attach(el);
+        return el;
+    }
+    const nodeOf = (el) => ({ ...el.dom().querySelector('circle.mark').__data__ });
+
+    it('a relative drag starts from the value and writes a Date', async () => {
+        const el = dated('relative');
+        await tick();
+        const node = nodeOf(el);
+        el.emit({ type: 'dragstart', node, x: 200, y: 200 });
+        el.emit({ type: 'drag', node, x: 210, y: 200 });
+        el.emit({ type: 'dragend', node, x: 210, y: 200 });
+        const t = el.getData()[0].t;
+        expect(t).toBeInstanceOf(Date);
+        expect(t.getTime()).toBeCloseTo(mid.getTime() + (10 / 100) * (hi - lo), -3);
+    });
+
+    it('an arrow key steps a relative slide from the value', async () => {
+        const el = dated('relative');
+        await tick();
+        el.emit({ type: 'nudge', node: nodeOf(el), dx: 1, dy: 0 });
+        const t = el.getData()[0].t;
+        expect(t).toBeInstanceOf(Date);
+        expect(t.getTime()).toBeCloseTo(mid.getTime() + (4 / 100) * (hi - lo), -3);
+    });
+
+    it('an arrow key steps an absolute slide from the value', async () => {
+        const el = dated('absolute');
+        await tick();
+        el.emit({ type: 'nudge', node: nodeOf(el), dx: 1, dy: 0 });
+        const t = el.getData()[0].t;
+        expect(t).toBeInstanceOf(Date);
+        // 4px of a 200px track.
+        expect(t.getTime()).toBeCloseTo(mid.getTime() + (4 / 200) * (hi - lo), -3);
+    });
+});

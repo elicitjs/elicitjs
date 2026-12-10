@@ -3,6 +3,7 @@
 // pixels, exactly like `{ field, scale: null }`. A stated scale with a `range` is
 // scaled; a stated scale with no range maps onto [0, 1] px and warns.
 import { describe, it, expect, afterEach } from 'vitest';
+import * as d3 from 'd3';
 import { Elicit, plot, edit, compile, recorder, onWarning, setWarnings } from '../src/index.js';
 import { attach } from './helpers.js';
 
@@ -136,6 +137,22 @@ describe('a width bound to a field', () => {
         // The field's domain [0, 100] maps onto the local [0, 40]: 20 -> 8, 80 -> 32.
         expect(widthsOf(el, 'part').map((w) => Math.round(w))).toEqual([8, 32]);
         expect(got.map((w) => w.code)).toEqual([]);
+    });
+});
+
+describe('a scale for a width field', () => {
+    it('does not warn for a d3 scale instance on width', async () => {
+        const { widths, codes } = await chart({ field: 'w', scale: d3.scaleLinear().range([10, 50]) });
+        expect(widths).toEqual([18, 42]);
+        expect(codes).toEqual([]);
+    });
+
+    it('says spec.scales.width is not read, and where the scale goes', async () => {
+        const { widths, warnings } = await chart({ field: 'w' }, { scales: { width: { range: [10, 50] } } });
+        expect(widths).toEqual([20, 80]);
+        const w = warnings.find((x) => x.code === 'unknown-option');
+        expect(w.message).toContain('read as pixels');
+        expect(w.hint).toContain('width: { field, scale: { range');
     });
 });
 

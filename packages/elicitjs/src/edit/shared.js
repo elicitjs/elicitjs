@@ -488,9 +488,13 @@ export function nudgeTarget(scale, at, dir, coarse = false) {
  */
 export function reachExtent(scale) {
     let [lo, hi] = rangeExtent(scale);
+    const d = scale.domain();
+    // An open end has no pixel: it reaches past the range on its side.
+    const rising = (scale.encode(d[d.length - 1]) - scale.encode(d[0])) * (Number(d[d.length - 1]) - Number(d[0])) >= 0;
     for (const v of scale.limit || []) {
-        const px = scale.encode(v);
-        if (Number.isNaN(px)) continue;
+        const n = Number(v);
+        const px = Number.isFinite(n) ? scale.encode(v) : (n > 0) === rising ? Infinity : -Infinity;
+        if (typeof px !== 'number' || Number.isNaN(px)) continue;
         lo = Math.min(lo, px);
         hi = Math.max(hi, px);
     }
@@ -560,6 +564,27 @@ export function linearInvert(px, pxAt0, pxAt1, loVal, hiVal, scale) {
     let t = (px - pxAt0) / (pxAt1 - pxAt0);
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     return lerpOnScale(scale, loVal, hiVal, t);
+}
+
+/**
+ * A longitude channel: its paired scale's partner is latitude.
+ * @param {any} ch
+ * @returns {boolean}
+ */
+export const isLon = (ch) => !!(ch && ch.scale && ch.scale.paired === 'lat');
+
+/**
+ * A box [a, b] on a longitude domain that spans the whole globe, shifted by whole
+ * turns so its west end lies in [lo, lo + 360). It may cross the antimeridian,
+ * written with east past 180 (west 170, east 190), as a geoRect draws it.
+ * Null when the channel is not a longitude or the domain is narrower: clamp then.
+ * @param {any} ch @param {number} a @param {number} b @param {number} lo @param {number} hi
+ * @returns {[number, number] | null}
+ */
+export function aroundGlobe(ch, a, b, lo, hi) {
+    if (!isLon(ch) || !(hi - lo >= 360)) return null;
+    const by = -360 * Math.floor((Math.min(a, b) - lo) / 360);
+    return [a + by, b + by];
 }
 
 /**

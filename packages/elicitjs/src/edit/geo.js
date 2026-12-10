@@ -4,7 +4,7 @@
 // geographic channels named for it. Each one here is that preset: `move`, `create`,
 // `draw`, `moveSeries` and `brush` add no write path of their own.
 
-import { makeEdit, mintDatum, andWhen, invertChannel, acceptPick, acceptGesture, PICKS, STEP_GESTURES } from './shared.js';
+import { makeEdit, mintDatum, andWhen, invertChannel, acceptPick, acceptGesture, PICKS, STEP_GESTURES, aroundGlobe } from './shared.js';
 import { rectAt } from './pick.js';
 import { move as moveEdit, create as createEdit, brushRect } from './basic.js';
 import { draw as drawLine, moveSeries as moveLine } from './line.js';
@@ -76,8 +76,9 @@ export function brush(options = {}) {
 }
 
 /**
- * A span moved, then trimmed, to lie inside its channel's declared domain. With no
- * declared domain it comes back as it is.
+ * A span moved, then trimmed, to lie inside its channel's declared domain. On a
+ * longitude domain of the whole globe it may cross the antimeridian instead. With
+ * no declared domain it comes back as it is.
  * @param {import('../types').ResolvedChannel} ch
  * @param {number} lo @param {number} hi
  * @returns {[number, number]}
@@ -88,6 +89,8 @@ function within(ch, lo, hi) {
     const domain = Array.isArray(bound) ? bound.map(Number) : [];
     if (domain.length < 2 || domain.some((v) => !Number.isFinite(v))) return [lo, hi];
     const min = Math.min(...domain), max = Math.max(...domain);
+    const round = aroundGlobe(ch, lo, hi, min, max);
+    if (round) return round;
     const by = lo < min ? min - lo : hi > max ? max - hi : 0;
     return [Math.max(min, lo + by), Math.min(max, hi + by)];
 }

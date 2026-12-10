@@ -63,7 +63,9 @@ describe('geoLine takes no connect or curve', () => {
             await tick();
         });
         expect(seen.some((m) => /a `curve` channel does not apply/.test(m))).toBe(true);
-        expect(nodesOf(el, 'path').every((n) => n.curve === undefined)).toBe(true);
+        const paths = nodesOf(el, 'path');
+        expect(paths.length).toBe(1);
+        expect(paths.every((n) => n.curve === undefined)).toBe(true);
     });
     it('closed on the coordinates form warns', async () => {
         const seen = await captureWarnings(async () => { plot.geoLine({ closed: true, channels: { coordinates: { field: 'coordinates' } } }); });
@@ -86,12 +88,16 @@ describe('geoLine vertices', () => {
     });
     it('ring with the theme handle stroke', async () => {
         const el = await mount({ ...geoFrame, theme: { handleStroke: '#123456' }, data: route, marks: [plot.geoLine({ handles: true, channels: { coordinates: { field: 'coordinates', scale: null } } })] });
-        expect(vertices(el).every((n) => n.stroke === '#123456')).toBe(true);
+        const vs = vertices(el);
+        expect(vs.length).toBe(3);
+        expect(vs.every((n) => n.stroke === '#123456')).toBe(true);
     });
     it('follow the same contract when connecting rows', async () => {
         const rows = [{ lon: -5, lat: -5 }, { lon: 5, lat: 5 }];
         const spec = (o) => ({ ...geoFrame, theme: { handleStroke: '#123456' }, data: rows, marks: [plot.geoLine({ handles: true, ...o, channels: { lon: { field: 'lon' }, lat: { field: 'lat' } } })] });
-        expect(nodesOf(await mount(spec({})), 'circle').every((n) => n.stroke === '#123456')).toBe(true);
+        const vs = nodesOf(await mount(spec({})), 'circle');
+        expect(vs.length).toBe(2);
+        expect(vs.every((n) => n.stroke === '#123456')).toBe(true);
         expect(nodesOf(await mount(spec({ handles: false })), 'circle').length).toBe(0);
     });
 });

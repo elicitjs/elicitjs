@@ -46,6 +46,28 @@ describe('bar: the stack channel', () => {
         expect(q.y + q.height).toBeCloseTo(p.y, 6);
     });
 
+    it('stacks values outside the declared domain after it, in first-seen order in every band', async () => {
+        const open = { ...schema, part: { type: 'categorical', domain: ['p'], open: true } };
+        const data = [
+            { band: 'A', part: 'x', value: 10 },
+            { band: 'A', part: 'y', value: 10 },
+            { band: 'B', part: 'y', value: 10 },
+            { band: 'B', part: 'x', value: 10 },
+            { band: 'B', part: 'p', value: 10 },
+        ];
+        expect(stackOrder(data, 'part', open.part)).toEqual(['p', 'x', 'y']);
+        const el = chart([plot.barY({ channels: {
+            x: { field: 'band' }, y: { field: 'value' }, stack: { field: 'part' },
+        } })], { data, schema: open });
+        await tick();
+        const bars = nodes(el, 'rect.mark');
+        const top = (band, part) => { const b = bars.find((n) => n.data.band === band && n.data.part === part); return b.y; };
+        // x sits below y in both bands (a smaller y is higher up).
+        expect(top('A', 'x')).toBeGreaterThan(top('A', 'y'));
+        expect(top('B', 'x')).toBeGreaterThan(top('B', 'y'));
+        expect(top('B', 'p')).toBeGreaterThan(top('B', 'x'));
+    });
+
     it('without a stack channel, rows sharing a band warn that they overlap', async () => {
         const data = [{ band: 'A', part: 'p', value: 20 }, { band: 'A', part: 'q', value: 30 }];
         const seen = await captureWarnings(async () => {

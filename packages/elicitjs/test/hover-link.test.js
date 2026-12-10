@@ -64,6 +64,32 @@ describe('a lone chart', () => {
         expect(faded(chart)).toEqual([0, 2]);
     });
 
+    it('undo and redo drop the undoing chart\'s own hover, as another chart\'s commit does', async () => {
+        const chart = attach(Elicit({
+            ...data(), width: 300, height: 200, motion: false,
+            marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } }, edits: [edit.remove()] })],
+        }));
+        await tick();
+        // Remove the row at x = 0, then hover the row now at index 1 (x = 2).
+        chart.emit({ type: 'click', node: circleOf(chart, 0).__data__, x: 0, y: 0, rawEvent: {} });
+        await tick();
+        expect(chart.getData().map((d) => d.x)).toEqual([1, 2]);
+        over(chart, 1);
+        expect(outlines(chart)).toBe(1);
+        // Undo puts x = 0 back: index 1 is now x = 1, a row the pointer is not over.
+        chart.undo();
+        await tick();
+        expect(chart.getData().map((d) => d.x)).toEqual([0, 1, 2]);
+        expect(outlines(chart)).toBe(0);
+        over(chart, 1);
+        expect(outlines(chart)).toBe(1);
+        chart.redo();
+        await tick();
+        // Redo removes x = 0 again: index 1 is now x = 2.
+        expect(chart.getData().map((d) => d.x)).toEqual([1, 2]);
+        expect(outlines(chart)).toBe(0);
+    });
+
     it('paints a hover set from outside when it shows the hover', async () => {
         const chart = attach(Elicit({ ...data(), ...view({ effects: { hovered: { link: 'receive' } } }) }));
         await tick();

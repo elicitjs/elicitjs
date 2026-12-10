@@ -60,7 +60,7 @@ import { warn, warningsEnabled, warnUnknownKeys } from '../core/dev.js';
 // A channel's scale is looked up through `scaleFor` (keyed by channel and field).
 import { scaleFor, slotOf, slotWidthOf, bandStartOf, bandwidthOf, offsetScaleOf, baselineOf, isBand } from '../core/scales.js';
 import { MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, ELEMENT_UNIVERSAL_OPTIONS } from '../vocabulary.js';
-import { frameSpecOf, axisOf, pairOf } from '../core/encoding.js';
+import { frameSpecOf, axisOf, pairOf, PIXEL_SIZE_CHANNELS } from '../core/encoding.js';
 
 export { seriesKeyOf } from '../core/util.js';
 
@@ -1014,12 +1014,6 @@ export function normalizeMarkOptions(options = {}, { except = [], mark, allow } 
     }
     return { ...rest, channels: merged };
 }
-
-/**
- * The channels whose field is read as pixels unless a scale is stated.
- * @type {string[]}
- */
-const PIXEL_SIZE_CHANNELS = ['width', 'height', 'cornerRadius'];
 
 /**
  * A box mark's px option (`width`, `height`, `cornerRadius`) as its channel, unless

@@ -707,3 +707,9 @@ export function pointerForChannel(channelName, visual, center = null) {
     }
     return undefined; // channel isn't spatially adjustable this way
 }
+
+/**
+ * The size channels whose field is read as pixels unless the channel states a scale.
+ * @type {string[]}
+ */
+export const PIXEL_SIZE_CHANNELS = ['width', 'height', 'cornerRadius'];

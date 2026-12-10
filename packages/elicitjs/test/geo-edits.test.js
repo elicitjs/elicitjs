@@ -70,3 +70,90 @@ describe('edit.geo.draw takes the edit\'s defaults', () => {
         expect(rows.every((d) => d.kind === 'trail' && d.s != null)).toBe(true);
     });
 });
+
+// A world map at 2 px to a degree: lon -180 at x 0, lat 90 at y 0.
+const world = { ...frame, width: 720, height: 360, projection: 'equirectangular' };
+const drag = (el, from, to) => {
+    el.emit({ type: 'dragstart', x: from.x, y: from.y });
+    el.emit({ type: 'drag', x: to.x, y: to.y });
+    el.emit({ type: 'dragend', x: to.x, y: to.y });
+};
+// The box from 170 to 190 is drawn as two pieces: x 0 to 20 (east of the
+// antimeridian) and x 700 to 720 (west of it).
+const across = (edits, domain) => mount({
+    ...world,
+    schema: { ...sides(domain), south: { type: 'quantitative' }, north: { type: 'quantitative' } },
+    data: [{ west: 170, east: 190, south: -10, north: 10 }],
+    marks: [plot.geoRect({ channels: sideChannels, edits })],
+});
+
+describe('edit.geo.brush on a box cut at the antimeridian', () => {
+    it('a press on the second piece takes that piece\'s edge', async () => {
+        const el = across([edit.geo.brush()]);
+        await tick();
+        drag(el, { x: 701, y: 180 }, { x: 690, y: 180 });
+        const row = el.getData()[0];
+        expect(row.west).toBeCloseTo(165, 6);
+        expect(row.east).toBe(190);
+    });
+
+    it('a press on the first piece\'s east edge moves east, still past 180', async () => {
+        const el = across([edit.geo.brush()]);
+        await tick();
+        drag(el, { x: 19, y: 180 }, { x: 30, y: 180 });
+        const row = el.getData()[0];
+        expect(row.west).toBe(170);
+        expect(row.east).toBeCloseTo(195, 6);
+    });
+
+    it('the side on the cut is no edge: a press there moves the box', async () => {
+        const el = across([edit.geo.brush()]);
+        await tick();
+        drag(el, { x: 1, y: 180 }, { x: 11, y: 180 });
+        const row = el.getData()[0];
+        expect(row.west).toBeCloseTo(175, 6);
+        expect(row.east).toBeCloseTo(195, 6);
+    });
+});
+
+describe('a box across the antimeridian on a lon domain of the whole globe', () => {
+    const globe = [-180, 180];
+
+    it('moves across it instead of being pushed back', async () => {
+        const el = across([edit.geo.brush()], globe);
+        await tick();
+        drag(el, { x: 710, y: 180 }, { x: 714, y: 180 });
+        expect(el.getData()[0]).toMatchObject({ west: 172, east: 192 });
+    });
+
+    it('moved wholly past it, west comes back inside the domain', async () => {
+        const el = across([edit.geo.brush()], globe);
+        await tick();
+        drag(el, { x: 10, y: 180 }, { x: 40, y: 180 });
+        const row = el.getData()[0];
+        expect(row.west).toBeCloseTo(-175, 6);
+        expect(row.east).toBeCloseTo(-155, 6);
+    });
+
+    it('a new box at the antimeridian crosses it', async () => {
+        const el = mount({
+            ...world, schema: { ...sides(globe), south: { type: 'quantitative' }, north: { type: 'quantitative' } }, data: [],
+            marks: [plot.geoRect({ channels: sideChannels, edits: [edit.geo.createRect()] })],
+        });
+        await tick();
+        el.emit({ type: 'click', x: 716, y: 180 }); // lon 178
+        expect(el.getData()[0]).toMatchObject({ west: 173, east: 183 });
+        el.emit({ type: 'click', x: 4, y: 100 }); // lon -178
+        expect(el.getData()[1]).toMatchObject({ west: 177, east: 187 });
+    });
+
+    it('latitude, and a narrower longitude domain, still clamp', async () => {
+        const el = mount({
+            ...world, schema: sides([-20, 20]), data: [],
+            marks: [plot.geoRect({ channels: sideChannels, edits: [edit.geo.createRect()] })],
+        });
+        await tick();
+        el.emit({ type: 'click', x: 2 * (180 + 18), y: 2 * (90 - 19) }); // lon 18, lat 19
+        expect(el.getData()[0]).toMatchObject({ west: 10, east: 20, south: 14, north: 20 });
+    });
+});

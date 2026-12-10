@@ -63,16 +63,16 @@ export function checkStackChannel(mark, channels, fieldSchema) {
 }
 
 /**
- * The stack field's category order: its schema domain when declared, else its
- * values in first-seen order across the data.
+ * The stack field's category order: its declared schema domain, then the other
+ * values in first-seen order across the data (the order an open domain takes).
  * @param {any[]} data
  * @param {string} field
  * @param {import('../types').FieldSchema | undefined} fieldSchema
  * @returns {any[]}
  */
 export function stackOrder(data, field, fieldSchema) {
-    if (fieldSchema && Array.isArray(fieldSchema.domain)) return fieldSchema.domain;
-    const seen = new Set();
+    const declared = fieldSchema && Array.isArray(fieldSchema.domain) ? fieldSchema.domain : [];
+    const seen = new Set(declared);
     for (const d of data) if (d) seen.add(d[field]);
     return [...seen];
 }
@@ -80,7 +80,7 @@ export function stackOrder(data, field, fieldSchema) {
 /**
  * A group's members sorted by their stack value's place in `order`, so a part sits
  * at the same place in every group. Ties keep data order; a value outside `order`
- * sorts last. With no field, data order.
+ * sorts last (`stackOrder` lists every value in the data). With no field, data order.
  * @param {number[]} members global row indices, in data order
  * @param {any[]} data
  * @param {string | null} field

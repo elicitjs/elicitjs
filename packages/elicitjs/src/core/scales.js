@@ -12,8 +12,10 @@
 //   paired:     it places only with a partner axis (lon with lat, through the
 //               projection); see createPairedScale
 //   limit:      set once a domain edit (a zoom) has moved the domain off the
-//               declared one: what bounds a value, where the domain is what is
-//               drawn. Absent, the domain bounds both
+//               declared one, or when the declared domain has an open end (an
+//               infinity) the drawn domain closes at the rows: what bounds a
+//               value, where the domain is what is drawn. Absent, the domain
+//               bounds both
 // A new scale type is a case here and nowhere else.
 import * as d3 from 'd3';
 
@@ -618,9 +620,9 @@ function invertOnScale(scale, pixel) {
         return nearest;
     }
 
-    // Continuous: invert, then clamp into the domain, or into the declared domain
-    // when a zoom has narrowed it (`limit`). A temporal scale clamps on epoch ms
-    // and returns a Date.
+    // Continuous: invert, then clamp into the domain, or into `limit` when there
+    // is one (a zoom, an open end). A temporal scale clamps on epoch ms and
+    // returns a Date.
     const value = scale.invert(pixel);
     const domain = scale.limit || scale.domain();
     if (scale.temporal) {

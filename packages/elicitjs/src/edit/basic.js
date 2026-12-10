@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
@@ -19,7 +19,8 @@ const warnRelativePaired = () => warn(
 /**
  * Move a box on a paired axis (a geoRect's west/east or south/north) by the
  * pointer's travel since the grab, keeping its size and staying inside a declared
- * domain. Undefined when the pointer or the grab is off the projection.
+ * domain. On a longitude domain of the whole globe it may cross the antimeridian
+ * instead. Undefined when the pointer or the grab is off the projection.
  * @param {import('../types').ResolvedChannel[]} pair the two ends
  * @param {{ x: number, y: number }} pointer
  * @param {{ x: number, y: number }} grab
@@ -38,6 +39,8 @@ function translatePaired(pair, pointer, grab, start) {
     const domain = scale.limit || scale.domain();
     if (domain.length) {
         const lo = Math.min(...domain), hi = Math.max(...domain);
+        const round = aroundGlobe(pair[0], from[0] + delta, from[1] + delta, lo, hi);
+        if (round) return { [pair[0].field]: round[0], [pair[1].field]: round[1] };
         delta = clamp(delta, lo - Math.min(...from), hi - Math.max(...from));
     }
     return { [pair[0].field]: from[0] + delta, [pair[1].field]: from[1] + delta };
@@ -278,8 +281,13 @@ export function brushRect(options = {}) {
             let placed = false;
             for (const ch of ctx.channels) {
                 if (!ch.field || !fields.includes(ch.field)) continue;
-                const value = invertChannel(ch, ctx.pointer);
+                let value = invertChannel(ch, ctx.pointer);
                 if (value === undefined) continue;
+                // A longitude edge stays within half a turn of where it was, so an
+                // edge dragged over the antimeridian goes past 180 instead of the
+                // box turning the long way round.
+                const was = Number(datum[ch.field]);
+                if (isLon(ch) && Number.isFinite(was)) value += 360 * Math.round((was - value) / 360);
                 out[ch.field] = value;
                 placed = true;
             }
@@ -380,10 +388,9 @@ export function slide(options = {}) {
                 const a = anchors && anchors[slideAnchorKey(axis, ch.field)];
                 if (!a || typeof a.startValue !== 'number') return undefined;
                 const moved = (px - a.startPx) * (towardSmaller ? -1 : 1);
-                const range = hiVal - loVal;
-                const lo = Math.min(loVal, hiVal), hi = Math.max(loVal, hiVal);
-                const v = clamp(a.startValue + (moved / span) * range, lo, hi);
-                return { ...ctx.datum, [ch.field]: v };
+                const l = numOf(loVal), h = numOf(hiVal);
+                const v = clamp(a.startValue + (moved / span) * (h - l), Math.min(l, h), Math.max(l, h));
+                return { ...ctx.datum, [ch.field]: ch.scale && ch.scale.temporal ? new Date(v) : v };
             }
 
             // absolute: a track centred on the mark.
@@ -402,9 +409,9 @@ export function slide(options = {}) {
     const pointerAt = (/** @type {{ channels: import('../types').ResolvedChannel[], datum: any, node: any }} */ ctx) => {
         const ch = ctx.channels[0];
         const c = markCenter(ctx.node);
-        const v = ch && ctx.datum ? ctx.datum[ch.field] : null;
+        const v = ch && ctx.datum ? numOf(ctx.datum[ch.field]) : null;
         if (!c || typeof v !== 'number' || !Number.isFinite(v)) return undefined;
-        const [loVal, hiVal] = channelDomain(ch);
+        const [loVal, hiVal] = channelDomain(ch).map(numOf);
         if (hiVal === loVal) return undefined;
         const { pxLo, pxHi } = trackOf(c, ch);
         const px = pxLo + ((v - loVal) / (hiVal - loVal)) * (pxHi - pxLo);
