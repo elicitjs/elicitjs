@@ -132,25 +132,34 @@ describe('axis per-tick fill', () => {
 });
 
 describe('an axis and its grid', () => {
-    /** Full-width horizontal gridlines inside the plot. */
-    const gridLines = (c) => [...c.dom().querySelectorAll('g.bg-layer line')].filter((l) =>
-        l.getAttribute('y1') === l.getAttribute('y2') && Math.abs(num(l, 'x2') - num(l, 'x1')) > 100
-        && num(l, 'y1') > 0 && num(l, 'y1') < 200);
+    const lines = (c) => [...c.dom().querySelectorAll('g.bg-layer line')];
+    const flat = (l) => l.getAttribute('y1') === l.getAttribute('y2');
+    const long = (l) => Math.abs(num(l, 'x2') - num(l, 'x1')) > 100;
+    /** The lines of the features that draw only full-width horizontal lines: the grid. */
+    const gridLines = (c) => {
+        const byFeature = Map.groupBy(lines(c), (l) => l.__data__?.featureId);
+        return [...byFeature.values()].filter((ls) => ls.every((l) => flat(l) && long(l))).flat();
+    };
+    /** The y axis's tick marks: short horizontal lines. */
+    const yTicks = (c) => lines(c).filter((l) => flat(l) && !long(l) && num(l, 'x1') !== num(l, 'x2'));
+    const ys = (ls) => ls.map((l) => num(l, 'y1')).sort((a, b) => a - b);
 
     it('`grid: true` borrows the ticks, not the spine paint', async () => {
         const c = mount({ axes: { y: { stroke: 'red', strokeWidth: 3, ticks: 3, grid: true } }, marks: [bar()] });
         await tick();
-        const lines = gridLines(c);
-        expect(lines.length).toBeGreaterThan(0);
-        expect(lines.every((l) => l.getAttribute('stroke') !== 'red' && l.getAttribute('stroke-width') !== '3')).toBe(true);
-        // The ticks are borrowed: 0, 50 (100 is at the plot edge).
-        expect(lines.length).toBeLessThanOrEqual(2);
+        const grid = gridLines(c);
+        // One gridline at each of the axis's ticks: 0, 50 and 100.
+        expect(yTicks(c).length).toBe(3);
+        expect(ys(grid)).toEqual(ys(yTicks(c)));
+        expect(grid.every((l) => l.getAttribute('stroke') !== 'red' && l.getAttribute('stroke-width') !== '3')).toBe(true);
     });
 
     it('`grid: { … }` still paints the grid its own way', async () => {
         const c = mount({ axes: { y: { stroke: 'red', grid: { stroke: 'blue' } } }, marks: [bar()] });
         await tick();
-        expect(gridLines(c).every((l) => l.getAttribute('stroke') === 'blue')).toBe(true);
+        const grid = gridLines(c);
+        expect(grid.length).toBeGreaterThan(0);
+        expect(grid.every((l) => l.getAttribute('stroke') === 'blue')).toBe(true);
     });
 
     it('`grid` on a composed axis warns; the `axes` config does not', async () => {
