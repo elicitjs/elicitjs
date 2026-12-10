@@ -563,6 +563,27 @@ export function linearInvert(px, pxAt0, pxAt1, loVal, hiVal, scale) {
 }
 
 /**
+ * A longitude channel: its paired scale's partner is latitude.
+ * @param {any} ch
+ * @returns {boolean}
+ */
+export const isLon = (ch) => !!(ch && ch.scale && ch.scale.paired === 'lat');
+
+/**
+ * A box [a, b] on a longitude domain that spans the whole globe, shifted by whole
+ * turns so its west end lies in [lo, lo + 360). It may cross the antimeridian,
+ * written with east past 180 (west 170, east 190), as a geoRect draws it.
+ * Null when the channel is not a longitude or the domain is narrower: clamp then.
+ * @param {any} ch @param {number} a @param {number} b @param {number} lo @param {number} hi
+ * @returns {[number, number] | null}
+ */
+export function aroundGlobe(ch, a, b, lo, hi) {
+    if (!isLon(ch) || !(hi - lo >= 360)) return null;
+    const by = -360 * Math.floor((Math.min(a, b) - lo) / 360);
+    return [a + by, b + by];
+}
+
+/**
  * The domain extremes [lo, hi] of a resolved channel, from its scale's
  * `domainConfig`. Under a zoom they are the declared domain's (`limit`), in the
  * order the drawn domain runs. Falls back to [0, 1].

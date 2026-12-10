@@ -115,3 +115,45 @@ describe('edit.geo.brush on a box cut at the antimeridian', () => {
         expect(row.east).toBeCloseTo(195, 6);
     });
 });
+
+describe('a box across the antimeridian on a lon domain of the whole globe', () => {
+    const globe = [-180, 180];
+
+    it('moves across it instead of being pushed back', async () => {
+        const el = across([edit.geo.brush()], globe);
+        await tick();
+        drag(el, { x: 710, y: 180 }, { x: 714, y: 180 });
+        expect(el.getData()[0]).toMatchObject({ west: 172, east: 192 });
+    });
+
+    it('moved wholly past it, west comes back inside the domain', async () => {
+        const el = across([edit.geo.brush()], globe);
+        await tick();
+        drag(el, { x: 10, y: 180 }, { x: 40, y: 180 });
+        const row = el.getData()[0];
+        expect(row.west).toBeCloseTo(-175, 6);
+        expect(row.east).toBeCloseTo(-155, 6);
+    });
+
+    it('a new box at the antimeridian crosses it', async () => {
+        const el = mount({
+            ...world, schema: { ...sides(globe), south: { type: 'quantitative' }, north: { type: 'quantitative' } }, data: [],
+            marks: [plot.geoRect({ channels: sideChannels, edits: [edit.geo.createRect()] })],
+        });
+        await tick();
+        el.emit({ type: 'click', x: 716, y: 180 }); // lon 178
+        expect(el.getData()[0]).toMatchObject({ west: 173, east: 183 });
+        el.emit({ type: 'click', x: 4, y: 100 }); // lon -178
+        expect(el.getData()[1]).toMatchObject({ west: 177, east: 187 });
+    });
+
+    it('latitude, and a narrower longitude domain, still clamp', async () => {
+        const el = mount({
+            ...world, schema: sides([-20, 20]), data: [],
+            marks: [plot.geoRect({ channels: sideChannels, edits: [edit.geo.createRect()] })],
+        });
+        await tick();
+        el.emit({ type: 'click', x: 2 * (180 + 18), y: 2 * (90 - 19) }); // lon 18, lat 19
+        expect(el.getData()[0]).toMatchObject({ west: 10, east: 20, south: 14, north: 20 });
+    });
+});

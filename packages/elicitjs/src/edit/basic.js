@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid, numOf } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
@@ -16,13 +16,11 @@ const warnRelativePaired = () => warn(
     'nothing. Use the default mode: "absolute".', { at: 'mode' }
 );
 
-/** A longitude channel: its paired scale's partner is latitude. @param {any} ch */
-const isLon = (ch) => !!(ch && ch.scale && ch.scale.paired === 'lat');
-
 /**
  * Move a box on a paired axis (a geoRect's west/east or south/north) by the
  * pointer's travel since the grab, keeping its size and staying inside a declared
- * domain. Undefined when the pointer or the grab is off the projection.
+ * domain. On a longitude domain of the whole globe it may cross the antimeridian
+ * instead. Undefined when the pointer or the grab is off the projection.
  * @param {import('../types').ResolvedChannel[]} pair the two ends
  * @param {{ x: number, y: number }} pointer
  * @param {{ x: number, y: number }} grab
@@ -41,6 +39,8 @@ function translatePaired(pair, pointer, grab, start) {
     const domain = scale.limit || scale.domain();
     if (domain.length) {
         const lo = Math.min(...domain), hi = Math.max(...domain);
+        const round = aroundGlobe(pair[0], from[0] + delta, from[1] + delta, lo, hi);
+        if (round) return { [pair[0].field]: round[0], [pair[1].field]: round[1] };
         delta = clamp(delta, lo - Math.min(...from), hi - Math.max(...from));
     }
     return { [pair[0].field]: from[0] + delta, [pair[1].field]: from[1] + delta };
