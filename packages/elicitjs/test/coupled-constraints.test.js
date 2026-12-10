@@ -65,6 +65,13 @@ describe('symmetric', () => {
         expect(r.hi).toBeCloseTo(55, 6);
         expect(r.lo).toBeCloseTo(45, 6);
     });
+    it('refuses an end dragged past the mean, rather than moving the mean', async () => {
+        const el = glyph([constraints.symmetric({ field: ['lo', 'hi'], about: 'mean' })]);
+        await tick();
+        // lo to 60 mirrors hi to 40: two ordered fields moved, so ordering cannot tell which to hold.
+        el.control('lo', 0).set(60);
+        expect(el.getData()[0]).toEqual({ k: 'a', lo: 30, mean: 50, hi: 70 });
+    });
     it('does nothing when the mean moves (follow already carried both)', async () => {
         const el = glyph([constraints.symmetric({ field: ['lo', 'hi'], about: 'mean' })]);
         await tick();

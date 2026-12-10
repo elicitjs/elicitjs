@@ -302,6 +302,32 @@ describe('ordering', () => {
         const w = captureWarnings(() => constraints.ordering({ field: ['lo', 'hi'], strategy: 'block' }));
         expect(w.some((m) => m.includes("'reject'"))).toBe(true);
     });
+
+    // As with no active row: when it cannot tell which field the edit moved, push refuses.
+    it('push refuses an active row where two ordered fields moved', () => {
+        const rule = constraints.ordering({ field: ['lo', 'mean', 'hi'] });
+        const before = [{ lo: 1, mean: 2, hi: 3 }];
+        expect(applyConstraint(rule, [{ lo: 5, mean: 2, hi: 0 }], before, { activeIndex: 0, field: 'lo' })).toBe(false);
+    });
+
+    it('push refuses a new active row that breaks the order', () => {
+        const rule = constraints.ordering({ field: ['lo', 'hi'] });
+        const before = [{ lo: 1, hi: 3 }];
+        expect(applyConstraint(rule, [...before, { lo: 5, hi: 2 }], before, { activeIndex: 1, field: 'lo' })).toBe(false);
+    });
+
+    it('push leaves an active row alone when it was broken before and no ordered field moved', () => {
+        const rule = constraints.ordering({ field: ['lo', 'hi'] });
+        const before = [{ x: 0, lo: 5, hi: 3 }];
+        expect(applyConstraint(rule, [{ x: 1, lo: 5, hi: 3 }], before, { activeIndex: 0, field: 'x' })).toBeUndefined();
+    });
+
+    it('push still holds the one field that moved', () => {
+        const rule = constraints.ordering({ field: ['lo', 'mean', 'hi'] });
+        const before = [{ lo: 1, mean: 2, hi: 3 }];
+        expect(applyConstraint(rule, [{ lo: 1, mean: 2, hi: 0 }], before, { activeIndex: 0, field: 'hi' }))
+            .toEqual([{ lo: 0, mean: 0, hi: 0 }]);
+    });
 });
 
 describe('count', () => {
