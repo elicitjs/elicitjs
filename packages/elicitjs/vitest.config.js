@@ -14,5 +14,11 @@ export default defineConfig({
         environment: 'node',
         setupFiles: ['test/setup.js'],
         isolate: false,
+        // `npm run test:coverage`: which source lines the unit tests reach, in coverage/.
+        coverage: {
+            provider: 'v8',
+            include: ['src/**/*.js'],
+            reporter: ['text-summary', 'html', 'json-summary', 'json'],
+        },
     },
 });

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 // The widget designs: every widget draws in every design, a design is chosen by
 // theme, the default look is the one the widgets have always had, and a design
-// registered from outside restyles the same widgets.
+// registered from outside restyles the same widgets. A design that extends an
+// unknown design warns (`unknown-name`).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Elicit, widgets, compile, themes, resolveTheme, DEFAULT_THEME, setWarnings, authoring } from '../src/index.js';
 import { designOf } from '../src/widgets/designs.js';
-import { attach } from './helpers.js';
+import { attach, captureWarnings } from './helpers.js';
 
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
@@ -283,5 +284,29 @@ describe('registering a design', () => {
         expect(warnings.some((w) => w.includes('"options"'))).toBe(true);
         expect(warnings.some((w) => w.includes('built-in theme'))).toBe(true);
         expect(themes.dark.widget.accent).toBe('#38bdf8');
+    });
+});
+
+describe('design extends', () => {
+    it('warns on a design that extends an unknown one, and takes the rest from ring', () => {
+        const option = () => [];
+        authoring.registerDesign('test-silent-orphan', { extends: 'no-such-base', option });
+        let design;
+        const lines = captureWarnings(() => { design = designOf('test-silent-orphan'); });
+        expect(lines.length).toBe(1);
+        expect(lines[0]).toContain('[elicit] unknown-name: registerDesign("test-silent-orphan", { extends: "no-such-base" })');
+        expect(design.option).toBe(option);
+        expect(design.thumb).toBe(designOf('ring').thumb);
+    });
+
+    it('does not warn on a design that extends a registered one', () => {
+        authoring.registerDesign('test-silent-child', { extends: 'box', bar: () => ({ fillOpacity: 1 }) });
+        const lines = captureWarnings(() => { designOf('test-silent-child'); });
+        expect(lines).toEqual([]);
+    });
+
+    it('an unknown design named by a theme already warns', () => {
+        const lines = captureWarnings(() => widgets.likert({ options: ['a'], theme: { widget: { design: 'test-silent-none' } } }));
+        expect(lines.some((l) => l.startsWith('[elicit] unknown-name: theme.widget.design "test-silent-none"'))).toBe(true);
     });
 });

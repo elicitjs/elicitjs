@@ -4,7 +4,8 @@
 // events do nothing until the next press, and its release never commits.
 import { describe, it, expect, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, mount } from './helpers.js';
+import { bindPointerEvents } from '../src/renderers/pointer.js';
 
 afterEach(() => { setWarnings(true); });
 
@@ -153,5 +154,64 @@ describe('a cancelled pointer', () => {
         // The drawn link ends where the committed row says, not at the pointer.
         const drawn = el.scene().find((v) => v.table === 'flows' && v.channel === 'target');
         expect(Math.hypot(drawn.center.x - 300, drawn.center.y - 120)).toBeLessThan(20);
+    });
+});
+
+describe('plane stroke after a lost dragend', () => {
+    it('does not route the next stroke to the mark the lost one grabbed', async () => {
+        const el = mount({
+            width: 300, height: 200, margins: { top: 10, right: 10, bottom: 10, left: 10 }, axes: false,
+            schema: { x: { type: 'categorical', domain: ['A', 'B', 'C'] }, y: { type: 'quantitative', domain: [0, 100] } },
+            data: [{ x: 'A', y: 50 }, { x: 'B', y: 50 }, { x: 'C', y: 50 }],
+            marks: [
+                plot.lineY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.line.sweep() } } }),
+                plot.barY({ channels: { x: { field: 'x' }, y: { field: 'y', edit: edit.move() } } }),
+            ],
+        });
+        await tick();
+        const rect = (n) => el.dom().querySelectorAll('rect.mark')[n];
+        const midX = (n) => +rect(n).getAttribute('x') + +rect(n).getAttribute('width') / 2;
+        const raw = {};
+        // A direct grab of bar B whose dragend never arrives.
+        const y1 = +rect(1).getAttribute('y') + 2;
+        el.emit({ type: 'dragstart', x: midX(1), y: y1, rawEvent: raw });
+        el.emit({ type: 'drag', x: midX(1), y: y1 - 20, rawEvent: raw });
+        const heldB = el.getData()[1].y;
+        expect(heldB).toBeGreaterThan(50);
+        // The next stroke starts on empty plot above bar A: it is the sweep's.
+        const x0 = midX(0);
+        el.emit({ type: 'dragstart', x: x0, y: 30, rawEvent: raw });
+        el.emit({ type: 'drag', x: x0 + 1, y: 20, rawEvent: raw });
+        el.emit({ type: 'dragend', x: x0 + 1, y: 20, rawEvent: raw });
+        const rows = el.getData();
+        expect(rows[1].y).toBe(heldB);
+        expect(rows[0].y).toBeGreaterThan(50);
+    });
+});
+
+describe('a lost release', () => {
+    const node = { type: 'circle', cx: 50, cy: 50, r: 10, featureId: 'f', index: 0, editable: true };
+    /** A bound surface and the events it emitted. */
+    const bound = (more = {}) => {
+        const surface = document.createElement('canvas');
+        const events = [];
+        const ctx = { scene: { children: [node] }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, onEvent: (e) => events.push(e), ...more };
+        bindPointerEvents(surface, () => ctx);
+        const fire = (type, x, y, init = {}) => {
+            const { pointerId = 1, pointerType = 'touch', ...rest } = init;
+            const e = new MouseEvent(type, { clientX: x, clientY: y, button: 0, ...rest });
+            Object.defineProperty(e, 'pointerId', { value: pointerId });
+            Object.defineProperty(e, 'pointerType', { value: pointerType });
+            surface.dispatchEvent(e);
+        };
+        return { fire, types: () => events.map((e) => e.type), events };
+    };
+
+    it('a lost release ends the stroke without a click', () => {
+        const { fire, types } = bound();
+        fire('pointerdown', 50, 50, { pointerType: 'mouse', buttons: 1 });
+        // The button came up outside the window: the next move has none held.
+        fire('pointermove', 51, 51, { pointerType: 'mouse', buttons: 0 });
+        expect(types()).toEqual(['dragstart', 'dragend']);
     });
 });

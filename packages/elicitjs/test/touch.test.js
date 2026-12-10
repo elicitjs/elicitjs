@@ -99,3 +99,54 @@ describe('pointer guides under a finger', () => {
         expect(guides.crosshair({ touch: false }).build([], {}, 100, 100, at(false)).length).toBeGreaterThan(0);
     });
 });
+
+describe('a second finger during a stroke', () => {
+    const node = { type: 'circle', cx: 50, cy: 50, r: 10, featureId: 'f', index: 0, editable: true };
+    /** A bound surface and the events it emitted. */
+    const bound = (more = {}) => {
+        const surface = document.createElement('canvas');
+        const events = [];
+        const ctx = { scene: { children: [node] }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, onEvent: (e) => events.push(e), ...more };
+        bindPointerEvents(surface, () => ctx);
+        const fire = (type, x, y, init = {}) => {
+            const { pointerId = 1, pointerType = 'touch', ...rest } = init;
+            const e = new MouseEvent(type, { clientX: x, clientY: y, button: 0, ...rest });
+            Object.defineProperty(e, 'pointerId', { value: pointerId });
+            Object.defineProperty(e, 'pointerType', { value: pointerType });
+            surface.dispatchEvent(e);
+        };
+        return { fire, types: () => events.map((e) => e.type), events };
+    };
+
+    it('a second finger on empty space does not drop the open stroke', () => {
+        const { fire, types } = bound();
+        fire('pointerdown', 50, 50);
+        fire('pointerdown', 150, 150, { pointerId: 2 });
+        fire('pointermove', 60, 60);
+        fire('pointerup', 60, 60);
+        expect(types()).toEqual(['dragstart', 'drag', 'dragend']);
+    });
+
+    it('a second finger on the mark neither restarts nor steers the stroke', () => {
+        const { fire, types, events } = bound();
+        fire('pointerdown', 50, 50);
+        fire('pointerdown', 52, 52, { pointerId: 2 });
+        fire('pointermove', 60, 60);
+        fire('pointermove', 120, 120, { pointerId: 2 });
+        fire('pointerup', 120, 120, { pointerId: 2 });
+        fire('pointerup', 60, 60);
+        expect(types()).toEqual(['dragstart', 'drag', 'dragend']);
+        expect(events[1].x).toBe(60);
+    });
+
+    it('a second finger does not steer a plane stroke either', () => {
+        const { fire, types } = bound({ planeOnTop: true });
+        fire('pointerdown', 20, 20);
+        fire('pointermove', 60, 20);
+        fire('pointermove', 150, 150, { pointerId: 2 });
+        fire('pointerup', 150, 150, { pointerId: 2 });
+        fire('pointerup', 60, 20);
+        // jsdom lays nothing out, so the release also reads as off the surface.
+        expect(types().filter((t) => t !== 'hoverout')).toEqual(['dragstart', 'drag', 'dragend']);
+    });
+});

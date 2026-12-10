@@ -3,7 +3,7 @@
 // image, `plot.image`'s `src` is an <img>, and `guides.image` sits behind the marks.
 // Settings (fit, position, repeat) are params of the channel.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, guides, elements, compile, setWarnings } from '../src/index.js';
+import { Elicit, plot, guides, elements, edit, compile, setWarnings } from '../src/index.js';
 import { paintScene } from '../src/renderers/canvas/draw.js';
 import { imageLayout, imageTiles } from '../src/renderers/shared.js';
 import { parsePosition } from '../src/plot/mark.js';
@@ -230,5 +230,55 @@ describe('JSON', () => {
         expect(spec.guides[0].type).toBe('image');
         const children = await sceneOf(spec);
         expect(children.filter((n) => n.fillImage).length).toBe(2 + 2 + 1);
+    });
+});
+
+describe('dragging a picture', () => {
+    const drag = (chart, node, dx, dy) => {
+        const cx = node.x + node.width / 2, cy = node.y + node.height / 2;
+        chart.emit({ type: 'dragstart', node, x: cx, y: cy });
+        chart.emit({ type: 'drag', node, x: cx + dx, y: cy + dy });
+        chart.emit({ type: 'dragend', node, x: cx + dx, y: cy + dy });
+    };
+
+    it('moves the row of a plot.image', async () => {
+        // The /marks/image "place each forecast" example.
+        const chart = attach(Elicit({
+            width: 420, height: 300, motion: false, margins: { top: 16, right: 20, bottom: 40, left: 48 },
+            data: [{ icon: 'sun.svg', chance: 70, impact: 1 }, { icon: 'cloud.svg', chance: 45, impact: 3 }],
+            schema: { icon: { type: 'categorical' }, chance: { type: 'quantitative', domain: [0, 100] }, impact: { type: 'quantitative', domain: [0, 10] } },
+            marks: [plot.image({
+                size: 18,
+                channels: { x: { field: 'chance' }, y: { field: 'impact' }, src: { field: 'icon', fit: 'contain' } },
+                edits: [edit.move({ channels: ['x', 'y'] })],
+            })],
+        }));
+        await tick();
+        const before = JSON.stringify(chart.getData());
+        drag(chart, { ...chart.dom().querySelector('rect.mark').__data__ }, 40, 30);
+        expect(JSON.stringify(chart.getData())).not.toBe(before);
+    });
+
+    it('writes an image bar\'s row and keeps its pattern element', async () => {
+        // The /marks/image "people in a bar" example.
+        const chart = attach(Elicit({
+            width: 380, height: 300, motion: false, margins: { top: 14, right: 14, bottom: 26, left: 34 },
+            data: [{ group: 'a', people: 40 }, { group: 'b', people: 65 }, { group: 'c', people: 25 }],
+            schema: { group: { type: 'categorical', domain: ['a', 'b', 'c'] }, people: { type: 'quantitative', domain: [0, 100] } },
+            scales: { x: { type: 'band', padding: 0.55 } },
+            marks: [plot.barY({ channels: {
+                x: { field: 'group' }, y: { field: 'people', edit: edit.move() },
+                image: { value: 'person.svg', fit: 'contain', position: 'bottom', repeat: 'repeat-y' },
+            } })],
+        }));
+        await tick();
+        const svg = chart.dom().querySelector('svg');
+        expect(svg.querySelectorAll('pattern.image-fill').length).toBe(3);
+        svg.querySelector('pattern.image-fill image').setAttribute('data-probe', '1');
+        drag(chart, { ...svg.querySelector('rect.mark').__data__ }, 0, -40);
+        await tick();
+        expect(chart.getData()[0].people).not.toBe(40);
+        expect(svg.querySelector('pattern.image-fill image[data-probe]')).toBeTruthy();
+        expect(svg.querySelectorAll('pattern.image-fill').length).toBe(3);
     });
 });

@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { parsePath, unitShape, placeShape, flatten } from '../src/plot/shapes.js';
 import { pointInPolygon, hitTest } from '../src/edit/pick.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -92,5 +92,30 @@ describe('plot.shape', () => {
         // The outline it draws (a circle by default), which links meet.
         expect(box.outline.length).toBeGreaterThan(8);
         expect(Math.hypot(...box.outline[0])).toBeCloseTo(9, 6);
+    });
+});
+
+describe('shape takes its shape from symbol', () => {
+    // Inner plot 300x200.
+    const frame = { width: 320, height: 220, axes: false, margins: { top: 10, right: 10, bottom: 10, left: 10 } };
+    const xy = { x: { type: 'quantitative', domain: [0, 3] }, y: { type: 'quantitative', domain: [0, 100] } };
+    const at = { x: { field: 'x' }, y: { field: 'y' } };
+    /** Mount a chart and wait for its first render. */
+    async function mount(spec) {
+        const el = Elicit({ ...frame, ...spec });
+        attach(el);
+        await tick();
+        return el;
+    }
+    /** The scene nodes bound to the drawn elements matching `selector`. */
+    const nodesOf = (el, selector) => [...el.dom().querySelectorAll(selector)].map((n) => n.__data__).filter(Boolean);
+
+    it('the symbol shorthand draws one shape for every row', async () => {
+        const el = await mount({ schema: xy, data: [{ x: 1, y: 50 }], marks: [plot.shape({ symbol: 'M0,0 L2,0 L1,2 Z', channels: at })] });
+        const [node] = nodesOf(el, 'path');
+        expect(node.points.length).toBe(3);
+    });
+    it('a path option warns as unknown', () => {
+        expect(captureWarnings(() => plot.shape({ path: 'star' })).some((w) => /path/.test(w))).toBe(true);
     });
 });

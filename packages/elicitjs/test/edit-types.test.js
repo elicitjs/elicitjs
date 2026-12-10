@@ -12,12 +12,9 @@ describe("every scoped edit's type is its dotted path", () => {
         for (const [member, factory] of Object.entries(family)) {
             if (typeof factory !== 'function') continue;
             it(`edit.${ns}.${member}() reports a "${ns}." type`, () => {
-                let made;
-                try { made = factory({}); } catch { return; } // needs options
-                for (const e of [made].flat(Infinity)) {
-                    if (!e || typeof e !== 'object' || typeof e.type !== 'string') continue;
-                    expect(e.type.startsWith(`${ns}.`), `type "${e.type}"`).toBe(true);
-                }
+                const made = [factory({})].flat(Infinity);
+                expect(made.length).toBeGreaterThan(0);
+                for (const e of made) expect(e.type.startsWith(`${ns}.`), `type "${e.type}"`).toBe(true);
             });
         }
     }
@@ -27,5 +24,14 @@ describe("every scoped edit's type is its dotted path", () => {
             expect(factory({}).type).toBe(name);
         }
         expect(edit.custom(() => undefined).type).toBe('custom');
+    });
+});
+
+describe('edit.scale.categories reports one type', () => {
+    it('three edits of type scale.categories, told apart by action', () => {
+        const made = edit.scale.categories();
+        expect(made.map((e) => e.type)).toEqual(['scale.categories', 'scale.categories', 'scale.categories']);
+        expect(made.map((e) => e.action)).toEqual(['add', 'rename', 'remove']);
+        expect(made.map((e) => e.gesture)).toEqual(['commit', 'commit', 'click']);
     });
 });

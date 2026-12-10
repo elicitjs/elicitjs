@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 // `ui.network`: the icons beside a port and on a link, the menu and the grips,
 // each backed by a named edit of the spec.
-import { describe, it, expect } from 'vitest';
-import { Elicit, ui, setWarnings } from '../src/index.js';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { Elicit, ui, plot, edit, setWarnings } from '../src/index.js';
 import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, mount as mountChart } from './helpers.js';
+
+// The UI's linger and frame throttle run on timers: fake them, so a test waits no real time.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
 
 async function mount(spec, options) {
     const el = Elicit(spec);
@@ -355,5 +358,88 @@ describe('ui.network: what the spec does not name', () => {
             ui.attach(el, [ui.network()]);
         } finally { console.warn = orig; }
         expect(seen.some((m) => m.includes('not a network'))).toBe(true);
+    });
+});
+
+describe('ui.network reads the spec as written', () => {
+    // These tests mount the chart and attach ui.network themselves.
+    const mount = mountChart;
+
+    it('names the other end of a link by the link\'s own ref columns', async () => {
+        const spec = flowSpec();
+        const flows = spec.schema.tables.flows.fields;
+        spec.schema.tables.flows.fields = { from: flows.source, to: flows.target, fromSide: flows.fromSide, toSide: flows.toSide };
+        spec.data.flows = [
+            { from: 's1', to: 's2', fromSide: 'right', toSide: 'left' },
+            { from: 's3', to: 's2', fromSide: 'right', toSide: 'left' },
+        ];
+        spec.marks[0] = plot.link({
+            id: 'flow',
+            channels: { source: { field: 'from' }, target: { field: 'to' }, sourceSide: { field: 'fromSide' }, targetSide: { field: 'toSide' } },
+            edits: [edit.network.rewire({ name: 'rewire' }), edit.remove({ name: 'unlink', gesture: 'commit' })],
+        });
+        const el = mount(spec);
+        await tick();
+        ui.attach(el, [ui.network()]);
+        const left = el.scene({ table: 'steps', index: 1, channel: 'port' }).find((p) => p.side === 'left');
+        fire(el.dom(), 'pointermove', left.center);
+        await frame();
+        const detach = [...el.dom().querySelectorAll('.elicit-ui-group button')].find((b) => /Detach/.test(b.getAttribute('aria-label') || ''));
+        detach.click();
+        const rows = [...el.dom().querySelectorAll('.elicit-ui-menu [role^=menuitem]')].map((r) => r.textContent);
+        expect(rows).toEqual(['Remove link from s1', 'Remove link from s3']);
+    });
+
+    // flowSpec's tables are named steps / flows, with the roles nodes / links.
+    for (const table of ['steps', 'nodes']) {
+        it(`offers Remove for a node edit with table: "${table}"`, async () => {
+            const spec = flowSpec();
+            spec.marks[1] = plot.sticker({
+                id: 'note',
+                edits: [edit.remove({ name: 'delete', gesture: 'commit', table })],
+                channels: {
+                    x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' },
+                    width: { field: 'w', scale: { range: [60, 200] } },
+                },
+            });
+            const el = mount(spec);
+            await tick();
+            ui.attach(el, [ui.network()]);
+            fire(el.dom(), 'contextmenu', px(steps()[1]));
+            const rows = [...el.dom().querySelectorAll('.elicit-ui-menu [role^=menuitem]')].map((r) => r.textContent);
+            expect(rows).toContain('Remove');
+        });
+    }
+});
+
+describe('ui.network: what the icons belong to', () => {
+    it('the port the icons belong to is lit', async () => {
+        const el = await mount(flowSpec());
+        const q = { mark: 'note', index: 2, channel: 'port', side: 'right' };
+        expect(el.scene(q)[0].visible).toBe(false);
+        await near(el, el.scene(q)[0].center);
+        expect(names(el)).toEqual([ADD, LINK]);
+        expect(el.scene(q)[0].visible).toBe(true);
+    });
+
+    it('dragging detach re-points the link as one undo step', async () => {
+        const el = await mount(flowSpec());
+        const at = portOf(el, 0, 'right');
+        await near(el, at);
+        const detach = button(el, DETACH);
+        fire(detach, 'pointerdown', at);
+        fire(detach, 'pointermove', { x: 150, y: 150 });
+        fire(detach, 'pointermove', px(S[2]));
+        fire(detach, 'pointerup', px(S[2]));
+        expect(el.getData().flows.map((f) => `${f.source}>${f.target}`)).toEqual(['s3>s2']);
+        expect(el.undo()).toBe(true);
+        expect(el.getData().flows.map((f) => `${f.source}>${f.target}`)).toEqual(['s1>s2']);
+        expect(el.canUndo()).toBe(false);
+    });
+
+    it('the menu on empty space lists every category to add', async () => {
+        const el = await mount(flowSpec());
+        fire(el.dom(), 'contextmenu', { x: 320, y: 255 });
+        expect(rowsOf(el).map((r) => r.textContent)).toEqual(['a', 'b', 'c']);
     });
 });

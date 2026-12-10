@@ -383,4 +383,34 @@ describe('Dataset.set', () => {
         expect(ds.set('y', 90)).toBe(true);
         expect(ds.getData()[0].y).toBe(90);
     });
+
+    it('reads an equal Date as unchanged', () => {
+        const ds = Elicit.dataset({
+            schema: { t: { type: 'temporal' }, y: { type: 'quantitative', domain: [0, 1] } },
+            data: [{ t: new Date('2020-01-01'), y: 0 }],
+        });
+        expect(ds.set('t', '2021-05-05')).toBe(true);
+        expect(ds.set('t', '2021-05-05')).toBe(false);
+        ds.undo();
+        expect(ds.canUndo()).toBe(false);
+    });
+});
+
+describe('change notification', () => {
+    const xy = { x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 100] } };
+
+    it('hands onChange and every listener one copy, never the dataset\'s rows', () => {
+        let given;
+        const ds = Elicit.dataset({
+            schema: xy, data: [{ x: 0, y: 10 }, { x: 1, y: 20 }],
+            onChange: (rows) => { given = rows; rows[1].y = 999; rows.push({ x: 5, y: 5 }); },
+        });
+        const heard = [];
+        ds.on('change', (rows) => heard.push(rows));
+        ds.on('change', (rows) => heard.push(rows));
+        ds.set('y', 30, { index: 0 });
+        expect(ds.getData()).toEqual([{ x: 0, y: 30 }, { x: 1, y: 20 }]);
+        expect(heard[0]).toBe(given);
+        expect(heard[1]).toBe(given);
+    });
 });

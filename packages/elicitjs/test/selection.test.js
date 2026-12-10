@@ -1,0 +1,243 @@
+// @vitest-environment jsdom
+// The selection: which rows are selected, how they are named, and how it follows its rows.
+import { describe, it, expect, vi } from 'vitest';
+import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { tick, attach } from './helpers.js';
+
+setWarnings(false);
+
+const nodeOf = (el, sel, i = 0) => ({ ...el.dom().querySelectorAll(sel)[i].__data__ });
+
+/** Run `fn` with warnings on and return the messages it logged. */
+function warnings(fn) {
+    setWarnings(true);
+    const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try { fn(); } finally {
+        setWarnings(false);
+    }
+    const out = spy.mock.calls.map((c) => String(c[0]));
+    spy.mockRestore();
+    return out;
+}
+
+// A 400 x 400 plot with no margins: a value of v sits at pixel 4v, y flipped.
+function scatter(edits, extra = {}, channels = {}, data) {
+    const changes = [];
+    const el = Elicit({
+        width: 400, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+        schema: {
+            x: { type: 'quantitative', domain: [0, 100] },
+            y: { type: 'quantitative', domain: [0, 100] },
+            s: { type: 'quantitative', domain: [2, 30] },
+        },
+        data: data || [{ x: 50, y: 50, s: 12 }, { x: 10, y: 10, s: 12 }, { x: 90, y: 90, s: 12 }],
+        marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 's' }, ...channels }, edits })],
+        onChange: (d) => changes.push(JSON.parse(JSON.stringify(d))),
+        ...extra,
+    });
+    attach(el);
+    return { el, changes };
+}
+
+describe('the selection follows its row', () => {
+    const mount = () => scatter([edit.select(), edit.remove({ name: 'rm', gesture: 'dblclick' })]);
+
+    it('moves to the row\'s new index when a row above it is removed', async () => {
+        const { el } = mount();
+        await tick();
+        const heard = [];
+        el.on('select', (first, all) => heard.push([first, all]));
+        el.select(1);
+        el.control('rm', 0).fire();
+        expect(el.getSelection()).toBe(0);
+        expect(el.getData()[el.getSelection()]).toMatchObject({ x: 10 });
+        // The index a listener holds is stale, so it is told.
+        expect(heard[heard.length - 1]).toEqual([0, [0]]);
+    });
+
+    it('is dropped when its own row is removed', async () => {
+        const { el } = mount();
+        await tick();
+        const heard = [];
+        el.select(1);
+        el.on('select', (first, all) => heard.push([first, all]));
+        el.control('rm', 1).fire();
+        expect(el.getSelection()).toBe(null);
+        expect(el.getSelectionAll()).toEqual([]);
+        expect(heard).toEqual([[null, []]]);
+    });
+
+    it('stays on the row through undo and redo', async () => {
+        const { el } = mount();
+        await tick();
+        el.select(1);
+        el.control('rm', 0).fire();
+        el.undo();
+        expect(el.getData()[el.getSelection()]).toMatchObject({ x: 10 });
+        expect(el.getSelection()).toBe(1);
+        el.redo();
+        expect(el.getData()[el.getSelection()]).toMatchObject({ x: 10 });
+        expect(el.getSelection()).toBe(0);
+    });
+
+    it('keeps its index while the row is only rewritten', async () => {
+        const { el } = scatter([edit.select(), edit.move({ channels: ['x', 'y'] })]);
+        await tick();
+        el.select(2);
+        const node = nodeOf(el, 'circle.mark', 2);
+        el.emit({ type: 'dragstart', node, x: 360, y: 40 });
+        el.emit({ type: 'drag', node, x: 300, y: 100 });
+        el.emit({ type: 'dragend', node, x: 300, y: 100 });
+        expect(el.getData()[2]).toMatchObject({ x: 75, y: 75 });
+        expect(el.getSelectionAll()).toEqual([2]);
+    });
+});
+
+describe('the selection API checks its index in one place', () => {
+    it('toggleSelection refuses a row that is not there', async () => {
+        const { el } = scatter([edit.select()]);
+        await tick();
+        const heard = [];
+        el.on('select', (first, all) => heard.push([first, all]));
+        let moved;
+        const out = warnings(() => { moved = [el.toggleSelection(99), el.toggleSelection(1.5), el.toggleSelection(-1)]; });
+        expect(moved).toEqual([false, false, false]);
+        expect(heard).toEqual([]);
+        expect(el.getSelectionAll()).toEqual([]);
+        expect(out.some((m) => /toggleSelection\(99\)/.test(m))).toBe(true);
+    });
+
+    it('select treats a fraction as no row', async () => {
+        const { el } = scatter([edit.select()]);
+        await tick();
+        el.select(0);
+        el.select(1.5);
+        expect(el.getSelectionAll()).toEqual([]);
+        el.select([2, 0.5]);
+        expect(el.getSelectionAll()).toEqual([2]);
+    });
+
+    it('reports the event\'s rows in the order getSelectionAll does', async () => {
+        const { el } = scatter([edit.select()]);
+        await tick();
+        const heard = [];
+        el.on('select', (first, all) => heard.push([first, all]));
+        el.select([2, 0]);
+        expect(heard[heard.length - 1][1]).toEqual(el.getSelectionAll());
+        expect(el.getSelectionAll()).toEqual([0, 2]);
+    });
+});
+
+describe('one primary selection: the lowest index', () => {
+    it('getSelection, the select event and ctx.selection agree, whatever the order rows were picked', async () => {
+        let seen;
+        const { el } = scatter([
+            edit.select({ multi: true }),
+            edit.custom((ctx) => { seen = ctx.selection; return undefined; }, { name: 'peek', gesture: 'commit' }),
+        ]);
+        await tick();
+        const heard = [];
+        el.on('select', (first, all) => heard.push([first, all]));
+        el.select(2);
+        el.toggleSelection(0);
+        expect(el.getSelection()).toBe(0);
+        expect(el.getSelectionAll()).toEqual([0, 2]);
+        expect(heard[heard.length - 1]).toEqual([0, [0, 2]]);
+        el.control('peek', 1).set(1);
+        expect(seen).toBe(0);
+    });
+});
+
+describe('a selected row is named by one shape', () => {
+    const network = () => {
+        const el = Elicit({
+            width: 300, height: 300, axes: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 10] }, y: { type: 'quantitative', domain: [0, 10] } },
+                    links: { source: { type: 'source' }, target: { type: 'target' } },
+                },
+            },
+            data: {
+                nodes: [{ id: 'a', x: 1, y: 1 }, { id: 'b', x: 5, y: 5 }, { id: 'c', x: 9, y: 9 }],
+                links: [{ source: 'a', target: 'b' }, { source: 'b', target: 'c' }],
+            },
+            marks: [
+                plot.link({ channels: { source: { field: 'source' }, target: { field: 'target' } } }),
+                plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } }),
+            ],
+        });
+        attach(el);
+        return el;
+    };
+    it('a primary row is a bare index, another table\'s is { table, index }', async () => {
+        const el = network();
+        await tick();
+        const heard = [];
+        el.on('select', (first, all) => heard.push([first, all]));
+        el.select([{ table: 'links', index: 1 }, 2, { table: 'nodes', index: 0 }]);
+        expect(el.getSelectionAll()).toEqual([0, 2, { table: 'links', index: 1 }]);
+        expect(el.getSelection()).toBe(0);
+        expect(heard[heard.length - 1]).toEqual([0, [0, 2, { table: 'links', index: 1 }]]);
+        el.toggleSelection({ table: 'links', index: 0 });
+        el.toggleSelection(0);
+        expect(el.getSelectionAll()).toEqual([2, { table: 'links', index: 0 }, { table: 'links', index: 1 }]);
+    });
+    it('with no primary row selected, the primary is the first other row', async () => {
+        const el = network();
+        await tick();
+        el.select({ table: 'links', index: 1 });
+        expect(el.getSelection()).toEqual({ table: 'links', index: 1 });
+    });
+    it('an unknown table warns', async () => {
+        const el = network();
+        await tick();
+        const w = warnings(() => { el.select({ table: 'edges', index: 0 }); });
+        expect(w.some((m) => m.includes('no table "edges"'))).toBe(true);
+        const t = warnings(() => { el.toggleSelection({ table: 'edges', index: 0 }); });
+        expect(t.some((m) => m.includes('toggleSelection'))).toBe(true);
+        expect(el.getSelectionAll()).toEqual([]);
+    });
+});
+
+describe('select, selectWhere and clearSelection', () => {
+    const bars = () => {
+        const el = Elicit({
+            width: 360, height: 210, axes: false,
+            data: [
+                { name: 'A', value: 12, group: 'North' },
+                { name: 'B', value: 8, group: 'South' },
+                { name: 'C', value: 15, group: 'North' },
+                { name: 'D', value: 6, group: 'South' },
+            ],
+            schema: {
+                name: { type: 'categorical', domain: ['A', 'B', 'C', 'D'] },
+                group: { type: 'categorical', domain: ['North', 'South'] },
+                value: { type: 'quantitative', domain: [0, 16] },
+            },
+            marks: [plot.barY({ channels: { x: { field: 'name' }, y: { field: 'value' }, fill: { field: 'group' } }, edits: [edit.select()] })],
+        });
+        attach(el);
+        return el;
+    };
+
+    it('select picks a row by index, selectWhere the first row of a category, clearSelection none', async () => {
+        const el = bars();
+        await tick();
+        expect(el.select(2)).toBe(true);
+        expect(el.getSelection()).toBe(2);
+        el.selectWhere('group', 'South');
+        expect(el.getSelection()).toBe(1);
+        el.clearSelection();
+        expect(el.getSelection()).toBe(null);
+    });
+
+    it('never writes the dataset', async () => {
+        const el = bars();
+        await tick();
+        el.select(2);
+        el.selectWhere('group', 'South');
+        expect(el.getData().every((d) => !('selected' in d))).toBe(true);
+    });
+});

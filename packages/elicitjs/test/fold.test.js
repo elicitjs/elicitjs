@@ -218,6 +218,18 @@ describe('room to open', () => {
         expect(after.c.y !== before.c.y || after.c.x !== before.c.x).toBe(true);
     });
 
+    it("'push' leaves the nodes away from it where they are", async () => {
+        const data = seed();
+        data.nodes.push(box('z', 360, 40));
+        const el = chartOf(data, { field: 'folded', edit: edit.hierarchy.fold(), room: 'push' }, { layouts: [layout.dodge()] });
+        await tick();
+        const before = byId(el);
+        open(el);
+        const after = byId(el);
+        expect(after.c).not.toEqual(before.c);
+        expect(after.z).toEqual(before.z);
+    });
+
     it("'overlap' moves nothing as it opens", async () => {
         const el = chartOf(seed(), { field: 'folded', edit: edit.hierarchy.fold(), room: 'overlap' }, { layouts: [layout.dodge()] });
         await tick();
@@ -262,6 +274,68 @@ describe('dropping into a folded node', () => {
         expect(el.getData().nesting).toContainEqual(nest('d', 'g'));
         expect(byId(el).g.folded).toBe(true);
         expect(el.scene({ mark: 'boxes', index: 3 })).toEqual([]);
+    });
+});
+
+describe('a fold in one of two charts over a dataset', () => {
+    // The /structure page's two drawings: boxes inside boxes, and the same nesting as links.
+    const ds = () => Elicit.dataset({
+        schema: {
+            structure: 'network',
+            tables: {
+                nodes: {
+                    id: { type: 'categorical', key: true },
+                    kind: { type: 'categorical', domain: ['system', 'part'] },
+                    x: { type: 'quantitative', domain: [0, 100] },
+                    y: { type: 'quantitative', domain: [0, 100] },
+                    w: { type: 'quantitative', domain: [0, 600], default: 110 },
+                    h: { type: 'quantitative', domain: [0, 400], default: 34 },
+                    nx: { type: 'quantitative', domain: [0, 100] },
+                    ny: { type: 'quantitative', domain: [0, 100] },
+                    folded: { type: 'boolean' },
+                },
+                nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+            },
+        },
+        data: {
+            nodes: [
+                { id: 'front', kind: 'system', x: 22, y: 55, w: 120, h: 80, nx: 20, ny: 80, folded: false },
+                { id: 'back', kind: 'system', x: 72, y: 55, w: 120, h: 80, nx: 70, ny: 80, folded: false },
+                { id: 'ui', kind: 'part', x: 22, y: 68, w: 70, h: 26, nx: 8, ny: 30, folded: false },
+                { id: 'api', kind: 'part', x: 64, y: 68, w: 70, h: 26, nx: 58, ny: 30, folded: false },
+                { id: 'db', kind: 'part', x: 82, y: 42, w: 70, h: 26, nx: 82, ny: 30, folded: false },
+            ],
+            nesting: [nest('ui', 'front'), nest('api', 'back'), nest('db', 'back')],
+        },
+    });
+    const fold = { field: 'folded', edit: edit.hierarchy.fold() };
+
+    it('folds the node in the other chart too', async () => {
+        const data = ds();
+        const frame = { width: 560, height: 300, margins: { top: 24, right: 16, bottom: 16, left: 16 }, axes: false, motion: false };
+        const boxesChart = attach(data.chart({
+            ...frame,
+            layout: [layout.hierarchy.contain({ padding: 16, fit: true }), layout.dodge()],
+            marks: [plot.rect({
+                id: 'boxes',
+                channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null }, fold },
+            })],
+        }));
+        const network = attach(data.chart({
+            ...frame,
+            marks: [
+                plot.link({ arrow: 'none' }),
+                plot.node({ channels: { x: { field: 'nx' }, y: { field: 'ny' }, size: { value: 12 }, fold } }),
+            ],
+        }));
+        await tick();
+        const api = 3;
+        expect(boxesChart.scene({ table: 'nodes', index: api }).filter((v) => v.type === 'rect')).toHaveLength(1);
+        const button = network.scene({ channel: 'fold', index: 1 }).find((v) => v.type === 'circle');
+        network.emit({ type: 'click', node: button, ...button.center });
+        await tick();
+        expect(network.getData().nodes[1].folded).toBe(true);
+        expect(boxesChart.scene({ table: 'nodes', index: api }).filter((v) => v.type === 'rect')).toHaveLength(0);
     });
 });
 

@@ -57,7 +57,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run bench -w elicitjs` | Time a drag across five charts in Chromium (see below) |
 | `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index (see [The MCP server](#the-mcp-server)) |
 
-Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, `verify:touch`, …) run in the package:
+Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, …) run in the package:
 `npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
 
 `gen:schema` writes `packages/elicitjs/spec.schema.json`, the JSON Schema of a JSON spec, from the
@@ -138,8 +138,9 @@ The gates open a route and wait until every example card on it carries `data-rea
 first frame, and drops it while a rebuild is pending). `check:warnings` visits routes on
 four pages at once; `--workers=N` changes that for either gate.
 
-`verify:browser` drives real pointer events,
-so it is the only thing that proves out the driver and session state machines.
+`verify:browser` drives real pointer events over real layout. The unit tests drive the
+same drivers in jsdom, so what a gesture writes is tested there; the browser gate keeps one
+real-page check for each kind of gesture and what only a browser shows.
 On `next dev` it is also mildly flaky through no fault of the library: Next compiles
 routes on demand, and a prefetch that races a compile can 404 or time out. **A red test
 on a dev server is often noise; run it again with `--last-failed` before investigating.**
@@ -159,9 +160,10 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 | `network`, `hierarchy` | networks; hierarchies and layouts |
 | `diagrams` | the Diagrams page: link ends, crossings and labels, and one gesture on each diagram |
 | `widgets`, `ui`, `renderers` | widgets; the UI layer; canvas, looks and themes |
+| `touch` | a phone-sized page driven by a finger: drags, taps, a tip, scrolling past a chart |
 
 - A test opens its own route on its own page, so the tests run side by side, in any
-  order. The whole gate takes about 45 seconds on the production build.
+  order. The whole gate takes about 35 seconds on the production build.
 - `browser/kit.mjs` has what a test uses: `test`, `open(route, selector)`,
   `check(name, condition, detail)` and the gesture helpers (`dragPath`, `settled`,
   `data`, …). A failed `check` fails the test and the test runs on, so one run reports
@@ -171,18 +173,28 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 - `scripts/verify-browser.mjs` starts the run. It turns `--only`, `--base` and `--json`
   into what Playwright takes, and passes every other argument on (`--workers`,
   `--last-failed`, `--trace=on`, `--headed`, `-g`).
+- Add a browser check only for what jsdom cannot see: where something lands (measured
+  boxes, text width, an overlay's placement, clipping), CSS (hover, opacity,
+  `:focus-visible`, the popover layer), scrolling, the order of real pointer and touch
+  events, motion over real frames. What a gesture writes to the data, the scene the
+  engine builds and the warnings go in a unit test. Each kind of gesture keeps one check
+  on a real page.
 - To add a check, find the test for that route (`--list`) and add a `check(…)`. A new
   test is `test('Title', async ({ page }) => { await open('/route', '#id .chart svg'); … })`.
   Write a title as a plain string: `--only` and `check:changed` read it from the file.
 
 ### Writing a unit test
 
-Unit tests are `packages/elicitjs/test/*.test.js`. A file that mounts a chart starts
-with `// @vitest-environment jsdom`. `test/helpers.js` has what most files need:
+Unit tests are `packages/elicitjs/test/*.test.js`, one file for each feature:
+`bar.test.js`, `edit-move.test.js`, `constraint-maintainSum.test.js`, `legend.test.js`. Put a
+test in the file for the feature it tests, or start that file; never a file named for a review
+round or a list of bugs. A file that mounts a chart starts with `// @vitest-environment jsdom`.
+`test/helpers.js` has what most files need:
 
 - `mount(spec)` makes a chart and puts it on the page. `attach(chart)` puts a chart you
   made on the page. Either way the chart is destroyed when the test ends.
-- `tick()` waits for the chart's next draw.
+- `tick()` waits for the chart's next draw. `wait(ms)` lets time pass: at once when the test
+  has faked `setTimeout` (`vi.useFakeTimers`), so a linger or a throttle costs nothing.
 - `captureWarnings(fn)` returns the console lines `fn` made. Await it when `fn` is async.
 
 The files of a worker share one jsdom page and one copy of the library
@@ -199,6 +211,10 @@ and not 22. So a test must leave nothing behind:
 
 To check that a new file depends on no other, run the suite in one worker in a
 shuffled order: `npx vitest run --maxWorkers=1 --sequence.shuffle.files`.
+
+`npm run test:coverage -w elicitjs` runs the suite with coverage and writes
+`packages/elicitjs/coverage/index.html`. Before you delete or move a test, run it and compare:
+the line and branch counts of every source file should not go down.
 
 ### The benchmark
 

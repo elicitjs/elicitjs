@@ -3,10 +3,13 @@
 // while keyboard focus is inside them, and a press on the layer's own buttons
 // does not hide them. jsdom does no layout and has no touch: a finger is a
 // pointer event with a button down and `pointerType: 'touch'`.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Elicit, ui, edit, plot, setWarnings } from '../src/index.js';
 import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
 import { tick, attach } from './helpers.js';
+
+// The UI's linger and frame throttle run on timers: fake them, so a test waits no real time.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
 
 afterEach(() => { setWarnings(true); });
 async function mount(spec, parts) {

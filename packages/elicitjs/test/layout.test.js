@@ -3,7 +3,9 @@
 // `mark.contains` sugar across tables, networks and hierarchies.
 import { describe, it, expect, vi } from 'vitest';
 import { Elicit, plot, edit, constraints, layout, setWarnings } from '../src/index.js';
-import { attach } from './helpers.js';
+import { scopeTakes } from '../src/core/fit.js';
+import { slotsOf } from '../src/core/arrange.js';
+import { attach, mount, tick, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -131,6 +133,48 @@ describe('multi-level Kanban composition (layout.row + layout.column + layout.co
         // Cards inside L1 are stacked in a column, 6px apart.
         expect(d.c1.x).toBeCloseTo(d.c2.x, 5);
         expect(d.c1.y - d.c2.y).toBeCloseTo(24 + 6, 5);
+    });
+
+    it('grows a y-fitted lane down when a card is dropped in it, keeping its width', async () => {
+        // The /layout page's two-level board.
+        const el = mount({
+            width: 560, height: 340, margins: { top: 16, right: 16, bottom: 16, left: 16 }, axes: false, motion: false,
+            schema: hierarchySchema,
+            data: {
+                nodes: [
+                    { id: 'todo', kind: 'lane', x: 72, y: 240, w: 150, h: 72 },
+                    { id: 'doing', kind: 'lane', x: 200, y: 240, w: 150, h: 72 },
+                    { id: 'done', kind: 'lane', x: 328, y: 240, w: 150, h: 72 },
+                    { id: 'c1', kind: 'card', x: 72, y: 234, w: 130, h: 28 },
+                    { id: 'c2', kind: 'card', x: 72, y: 198, w: 130, h: 28 },
+                    { id: 'c3', kind: 'card', x: 200, y: 234, w: 130, h: 28 },
+                    { id: 'c4', kind: 'card', x: 328, y: 234, w: 130, h: 28 },
+                ],
+                nesting: [['c1', 'todo'], ['c2', 'todo'], ['c3', 'doing'], ['c4', 'done']].map(([child, parent]) => ({ child, parent })),
+            },
+            constraints: [constraints.contain({ parent: (d) => d.kind === 'lane', child: (d) => d.kind === 'card' })],
+            layout: [
+                layout.hierarchy.contain({ padding: { top: 30, right: 10, bottom: 10, left: 10 }, fit: 'y' }),
+                layout.row({ in: 'roots', gap: 16 }),
+                layout.column({ in: (d) => d.kind === 'lane', gap: 6 }),
+            ],
+            marks: [plot.rect({
+                id: 'boxes',
+                edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
+                channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+            })],
+        });
+        await tick();
+        const centre = (id) => el.scene({ table: 'nodes', index: el.getData().nodes.findIndex((d) => d.id === id) }).find((v) => v.type === 'rect').center;
+        const before = byId(el).todo;
+        // Pilot, from Doing to just under Recruit.
+        const recruit = centre('c2');
+        drag(el, 'boxes', 5, centre('c3'), { x: recruit.x, y: recruit.y + 16 });
+        await tick();
+        const after = byId(el).todo;
+        expect(el.getData().nesting).toContainEqual({ child: 'c3', parent: 'todo' });
+        expect(after.h).toBeGreaterThan(before.h + 10);
+        expect(after.w).toBeCloseTo(before.w, 5);
     });
 });
 
@@ -341,5 +385,167 @@ describe('layout.custom and diagnostics', () => {
             setWarnings(false);
             spy.mockRestore();
         }
+    });
+});
+
+describe('layout.grid({ columns })', () => {
+    const invalid = (lines) => lines.filter((l) => l.includes('invalid-value') || l.includes('unknown-option'));
+    // Four 10 px items: how many share the first row.
+    const items = [0, 1, 2, 3].map((index) => ({ index, hw: 5, hh: 5 }));
+    const perRow = (columns) => {
+        const slots = slotsOf(items, { arrange: 'grid', gap: 0, columns, origin: { x: 0, y: 0 }, limit: { x: 1000, y: null } });
+        return slots.filter((s) => s.y === slots[0].y).length;
+    };
+
+    it('warns on a count that is not a whole number, 1 or more', () => {
+        let l;
+        const lines = captureWarnings(() => { l = layout.grid({ columns: 0 }); });
+        expect(invalid(lines)).toEqual([
+            '[elicit] invalid-value: layout.grid({ columns: 0 }) takes a whole number, 1 or more. Fitting as many columns as the width takes.',
+        ]);
+        // Unchanged: passed on as given, and the grid fits the width.
+        expect(l.options.columns).toBe(0);
+        expect(perRow(0)).toBe(4);
+    });
+
+    it('names the count it uses for a fraction', () => {
+        let l;
+        const lines = captureWarnings(() => { l = layout.grid({ columns: 2.5 }); });
+        expect(invalid(lines)).toEqual([
+            '[elicit] invalid-value: layout.grid({ columns: 2.5 }) takes a whole number, 1 or more. Using 2.',
+        ]);
+        expect(perRow(l.options.columns)).toBe(2);
+    });
+
+    it('warns on a negative count and a word', () => {
+        const lines = captureWarnings(() => { layout.grid({ columns: -3 }); layout.grid({ columns: 'three' }); });
+        expect(invalid(lines)).toHaveLength(2);
+    });
+
+    it('does not warn on a whole number or none', () => {
+        const lines = captureWarnings(() => { layout.grid({ columns: 3 }); layout.grid({}); layout.grid({ columns: null }); });
+        expect(invalid(lines)).toEqual([]);
+    });
+});
+
+// Pixel-space frames for the layout rules below.
+const frame = { width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false };
+
+describe('layout `in`, `where` and `gap`', () => {
+    const flat = (layouts) => ({
+        ...frame,
+        schema: { x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+        data: [{ x: 100, y: 100 }, { x: 110, y: 100 }],
+        marks: [plot.rect({ channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { value: 60, scale: null }, height: { value: 30, scale: null } } })],
+        layout: layouts,
+    });
+
+    it('takes "all" on every layout that has `in`, and warns on any other word the same way', async () => {
+        const seen = await captureWarnings(async () => {
+            for (const f of [layout.row, layout.column, layout.grid, layout.pack, layout.dodge, layout.tidy]) f({ in: 'all' });
+        });
+        expect(seen).toEqual([]);
+        const bad = await captureWarnings(async () => { layout.row({ in: 'lanes' }); layout.tidy({ in: 'lanes' }); });
+        expect(bad.filter((m) => /is not a valid scope/.test(m)).length).toBe(2);
+    });
+    it('on a flat table, "containers" and a predicate warn the same way for every layout and do nothing', async () => {
+        let el;
+        const seen = await captureWarnings(async () => {
+            el = mount(flat([layout.dodge({ in: 'containers' }), layout.tidy({ in: () => true }), layout.row({ in: 'containers' })]));
+            await tick();
+        });
+        const said = seen.filter((m) => /where this chart draws no containers, so the layout does nothing/.test(m));
+        expect(said.length).toBe(3);
+        expect(el.getData()).toEqual([{ x: 100, y: 100 }, { x: 110, y: 100 }]);
+    });
+    it('reads one rule for which sibling group a layout takes', () => {
+        const rows = [{ id: 'g' }, { id: 'a' }];
+        expect(scopeTakes(layout.row({ in: 'all' }), null, rows, true)).toBe(true);
+        expect(scopeTakes(layout.row({ in: 'all' }), 0, rows, true)).toBe(true);
+        expect(scopeTakes(layout.row(), null, rows, true)).toBe(false);
+        expect(scopeTakes(layout.dodge(), null, rows, true)).toBe(true);
+        expect(scopeTakes(layout.tidy({ in: (d) => d.id === 'g' }), 0, rows, true)).toBe(true);
+        expect(scopeTakes(layout.tidy({ in: (d) => d.id === 'g' }), 1, rows, true)).toBe(false);
+        expect(scopeTakes(layout.row(), null, rows, false)).toBe(true);
+    });
+    it('validates `where` on dodge and hierarchy.contain', async () => {
+        const seen = await captureWarnings(async () => { layout.dodge({ where: 'big' }); layout.hierarchy.contain({ where: 3 }); });
+        expect(seen.filter((m) => /takes a function \(d, i, rows\) => boolean/.test(m)).length).toBe(2);
+        expect(layout.dodge({ where: 'big' }).options.where).toBeUndefined();
+    });
+    it('coerces `gap` in one place, with a warning', async () => {
+        let made;
+        const seen = await captureWarnings(async () => { made = [layout.dodge({ gap: -4 }), layout.row({ gap: '6' }), layout.network.force({ gap: NaN })]; });
+        expect(made.map((l) => l.options.gap)).toEqual([8, 8, 8]);
+        expect(seen.filter((m) => /takes a number of px/.test(m)).length).toBe(3);
+    });
+});
+
+describe('a layout on a category axis', () => {
+    const chart = (schema, data) => mount({
+        ...frame, schema, data,
+        marks: [plot.point({ size: 10, channels: { x: { field: 'g' }, y: { field: 'k' } } })],
+        layout: [layout.dodge()],
+    });
+
+    it('says it cannot move the rows', async () => {
+        const seen = await captureWarnings(async () => {
+            chart({ g: { type: 'categorical', domain: ['a', 'b'] }, k: { type: 'categorical', domain: ['p', 'q'] } }, [{ g: 'a', k: 'p' }, { g: 'a', k: 'p' }]);
+            await tick();
+        });
+        expect(seen.some((m) => /layout\.dodge\(\).*cannot take a pixel move/.test(m))).toBe(true);
+    });
+
+    it('says nothing on quantitative axes', async () => {
+        let el;
+        const seen = await captureWarnings(async () => {
+            el = chart({ g: { type: 'quantitative', domain: [0, 100] }, k: { type: 'quantitative', domain: [0, 100] } }, [{ g: 50, k: 50 }, { g: 50, k: 50 }]);
+            await tick();
+        });
+        expect(seen).toEqual([]);
+        const [a, b] = el.getData();
+        expect(a.g !== b.g || a.k !== b.k).toBe(true);
+    });
+});
+
+describe('a layout keeps the dataset\'s constraints', () => {
+    const spec = (rules) => ({
+        ...frame,
+        schema: { x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+        data: [{ x: 200, y: 110 }, { x: 200, y: 110 }],
+        constraints: rules,
+        marks: [plot.rect({ channels: { x: { field: 'x', scale: null }, y: { field: 'y', scale: null }, width: { value: 60, scale: null }, height: { value: 30, scale: null } } })],
+        layout: [layout.dodge()],
+    });
+
+    it('a clamp holds over the rows a dodge settled', async () => {
+        const el = mount(spec([constraints.clamp({ field: 'y', min: 100, max: 120 })]));
+        await tick();
+        const ys = el.getData().map((d) => d.y);
+        expect(ys.every((y) => y >= 100 && y <= 120)).toBe(true);
+        expect(ys[0]).not.toBe(ys[1]);
+    });
+    it('a rule that rejects them leaves the layout\'s rows, with one warning', async () => {
+        let el;
+        const seen = await captureWarnings(async () => {
+            el = mount(spec([constraints.custom((ctx) => (ctx.data.some((d, i) => d !== ctx.oldData[i]) ? false : undefined))]));
+            await tick();
+        });
+        expect(seen.filter((m) => /constraints reject, so the layout's rows/.test(m)).length).toBe(1);
+        const [a, b] = el.getData();
+        expect(a.y !== b.y || a.x !== b.x).toBe(true);
+    });
+});
+
+describe('layouts declare their pass', () => {
+    it('the engine reads `pass`, `arrange` and `algorithm`, never the type', () => {
+        expect(layout.dodge().pass).toBe('dodge');
+        expect(layout.tidy().pass).toBe('tidy');
+        expect(layout.custom(() => {}).pass).toBe('custom');
+        expect(layout.hierarchy.contain().pass).toBe('contain');
+        expect(layout.grid()).toMatchObject({ pass: 'slot', arrange: 'grid' });
+        expect(layout.network.tree()).toMatchObject({ pass: 'network', algorithm: 'tree' });
+        expect(layout.network.layered()).toMatchObject({ pass: 'network', algorithm: 'layered' });
+        expect(layout.network.force()).toMatchObject({ pass: 'network', algorithm: 'force' });
     });
 });

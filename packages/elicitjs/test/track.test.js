@@ -186,6 +186,46 @@ describe('plot.track', () => {
         expect(route.pointerEvents).toBe('none');
     });
 
+    it('a press on the empty route ahead of the end writes nothing; a drag from there moves the end as far', async () => {
+        const el = chart({ length: { field: 'v', edit: edit.move() } });
+        await tick();
+        const [, bar] = nodes(el);
+        el.emit({ type: 'dragstart', node: bar, x: 250, y: 50 });
+        el.emit({ type: 'dragend', node: bar, x: 250, y: 50 });
+        expect(el.getData()[0].v).toBe(150);
+        el.emit({ type: 'dragstart', node: bar, x: 250, y: 50 });
+        el.emit({ type: 'drag', node: bar, x: 290, y: 50 });
+        el.emit({ type: 'dragend', node: bar, x: 290, y: 50 });
+        expect(el.getData()[0].v).toBeCloseTo(190, 0);
+    });
+
+    it('a route guide draws one faint ring per row, each painted before the bars', async () => {
+        // The /marks/track progress rings: one unit-form circle per row.
+        const el = Elicit({
+            width: 460, height: 200, axes: false, motion: false,
+            margins: { top: 10, right: 10, bottom: 40, left: 10 },
+            schema: { project: { type: 'categorical' }, done: { type: 'quantitative', domain: [0, 100] } },
+            data: [{ project: 'Survey', done: 80 }, { project: 'Interviews', done: 35 }, { project: 'Report', done: 10 }],
+            marks: [plot.track({
+                path: 'M0,-1 A1,1 0 1 1 -0.001,-1',
+                channels: {
+                    x: { field: 'project' }, size: { value: 50 }, y: { value: 75 },
+                    length: { field: 'done', edit: edit.move({ guide: { track: true } }) },
+                    stroke: { value: '#50AEB7' }, strokeWidth: { value: 12 },
+                },
+            })],
+        });
+        attach(el);
+        await tick();
+        const paths = [...el.dom().querySelectorAll('path')];
+        const faint = paths.filter((p) => p.__data__ && p.__data__.guide && p.__data__.background);
+        const bars = paths.filter((p) => p.__data__ && p.__data__.track && !p.__data__.hit && !p.__data__.guide);
+        expect(faint.length).toBe(3);
+        expect(bars.length).toBe(3);
+        for (const f of faint) expect(f.__data__.opacity).toBeLessThan(0.5);
+        expect(faint[0].compareDocumentPosition(bars[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('slide still adds to the value', async () => {
         const el = chart({ length: { field: 'v', edit: edit.slide({ axis: 'y', increase: 'down', extent: 100 }) } });
         await tick();

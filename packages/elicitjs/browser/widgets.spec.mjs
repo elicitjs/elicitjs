@@ -1,54 +1,6 @@
-// Widgets: the correlation preset, the matrix probe, the ranking card and the designs.
+// Widgets: the matrix probe, the ranking card, the designs and the tokens.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
 import { test, check, open, settled, data, at, drag } from './kit.mjs';
-
-test('Line + Cone: the correlation preset', async ({ page }) => {
-    // Two probe clicks, no handles at all: with no node to read a channel tag
-    // off, an edit that insisted on one could never fire. The pinned intercept
-    // must also survive — a stray write would add an `intercept` column to the
-    // elicited data.
-    await open('/widgets', '#linecone .chart svg');
-    const coneChart = page.locator('#linecone .chart').first().locator(':scope > div').first();
-    const coneRows = () => coneChart.evaluate((e) => e.__chart.getData());
-    const coneStage = () => coneChart.evaluate((e) => e.__chart.getStage());
-    await coneChart.scrollIntoViewIfNeeded();
-    check('lineCone: starts at stage 0', (await coneStage()) === 0);
-
-    const coneSvg = await coneChart.locator('svg').boundingBox();
-    const aimX = coneSvg.x + coneSvg.width * 0.72;
-    const aimY = coneSvg.y + coneSvg.height * 0.32;
-    await page.mouse.move(aimX, aimY);
-    await settled();
-    await page.mouse.click(aimX, aimY);
-    await settled();
-    const afterAim = await coneRows();
-    check('lineCone: the first click committed r', afterAim[0].r !== 0, `r = ${afterAim[0].r}`);
-    check('lineCone: and advanced the stage', (await coneStage()) === 1);
-
-    // Stage 1 opens the cone. The gesture is declared on the LINE, but the band
-    // is what shows it, so hovering has to ghost a sibling feature's nodes —
-    // otherwise half the glyph sits frozen until the click and the reader is
-    // aiming blind. The committed spread is still 0 here, so every band node on
-    // screen is a ghost.
-    await page.mouse.move(aimX, aimY + 40, { steps: 4 });
-    await settled();
-    const ghostFan = await coneChart.locator('svg line[data-ghost]').count();
-    const stillZero = (await coneRows())[0].spread;
-    check('lineCone: hovering ghosts the BAND, not just the line',
-        ghostFan > 1, `${ghostFan} ghost band lines`);
-    check('lineCone: the ghost committed nothing', stillZero === 0, `spread = ${stillZero}`);
-
-    await page.mouse.click(aimX, aimY + 40);
-    await settled();
-    const afterOpen = await coneRows();
-    check('lineCone: the second click committed spread', afterOpen[0].spread > 0,
-        `spread = ${afterOpen[0].spread}`);
-    check('lineCone: it FROZE r (stage 0 is gated off)', afterOpen[0].r === afterAim[0].r,
-        `r ${afterAim[0].r} -> ${afterOpen[0].r}`);
-    check('lineCone: the pinned intercept wrote no column',
-        !('intercept' in afterOpen[0]), Object.keys(afterOpen[0]).join(','));
-    check('lineCone: and advanced past the last stage', (await coneStage()) === 2);
-});
 
 test('Probe on a matrix: no flicker, no stale preview', async ({ page }) => {
     // The matrix was the worst case: substituting the whole dataset for a hover
@@ -57,17 +9,12 @@ test('Probe on a matrix: no flicker, no stale preview', async ({ page }) => {
     await open('/widgets', '#matrix .chart svg');
     // The matrix section shows the widget; .first() is defensive if that changes.
     const mxChart = page.locator('#matrix .chart').first();
-    const mxEl = '#matrix .chart > div';
-    const mxLen = () => page.$eval(mxEl, (e) => e.__chart.getData().length);
     await mxChart.locator('svg').scrollIntoViewIfNeeded();
     await settled();
     const mxBox = await mxChart.locator('svg').boundingBox();
-    const lenBefore = await mxLen();
     await page.mouse.move(mxBox.x + mxBox.width * 0.5, mxBox.y + mxBox.height * 0.5);
     await settled();
-    const lenHover = await mxLen();
     const mxGhosts = await mxChart.locator('svg [data-ghost]').count();
-    check('matrix: hovering a cell does NOT commit', lenHover === lenBefore, `len ${lenBefore} -> ${lenHover}`);
     check('matrix: hovering a cell shows a ghost preview', mxGhosts > 0, `ghosts=${mxGhosts}`);
     await page.mouse.move(mxBox.x - 30, mxBox.y - 30);   // leave the plane
     await settled();
@@ -174,8 +121,6 @@ test('Widgets: the ranking card, its motion, and the designs', async ({ page }) 
         check('designs: a click on a boxed row toggles it, and a third pick is refused',
             dsTwo === 'Cheap,Fast' && dsThird === 'Cheap,Fast' && (await dsAnswers(0)) === 'Cheap',
             `after one click ${dsTwo}; after a third ${dsThird}; after un-picking ${await dsAnswers(0)}`);
-        await dsClick(1, 'Neutral');
-        check('designs: a click on a block moves the answer to it', (await dsAnswers(1)) === 'Neutral', `answer ${await dsAnswers(1)}`);
 
         // Probability tokens: a click drops a token, Alt-click on one removes it,
         // and a plain click on one never does.
@@ -210,11 +155,7 @@ test('Widgets: the ranking card, its motion, and the designs', async ({ page }) 
                 const v = c.scene({ mark: 'tokens' }).find((s) => s.index != null);
                 return v ? c.toClient(v.center) : null;
             });
-            const dot = await tokenAt();
-            await page.mouse.click(dot.x, dot.y);
-            await settled();
             const afterPlain = await tkCount();
-            check('tokens: a plain click on a token does not remove it', afterPlain >= placed, `${placed} -> ${afterPlain}`);
             const dot2 = await tokenAt();
             await page.keyboard.down('Alt');
             await page.mouse.click(dot2.x, dot2.y);

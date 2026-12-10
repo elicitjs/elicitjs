@@ -1,5 +1,6 @@
 // Shared by the ui tests: a sticker flowchart whose every action has a named edit.
 import { plot, edit } from '../src/index.js';
+import { wait } from './helpers.js';
 
 // Inner size 400 x 300 (no margins): a node's pixel is (x * 4, 300 - y * 3).
 export const px = (row) => ({ x: row.x * 4, y: 300 - row.y * 3 });
@@ -78,10 +79,10 @@ export function flowSpec(o = {}) {
 }
 
 // Long enough for a frame-throttled pointer move to be delivered.
-export const frame = () => new Promise((r) => setTimeout(r, 40));
+export const frame = () => wait(40);
 
 // Longer than the moment a group of icons outlives the pointer leaving its target.
-export const linger = () => new Promise((r) => setTimeout(r, 420));
+export const linger = () => wait(420);
 
 /** Dispatch a pointer-ish event at a point in the chart's inner pixels. */
 export function fire(el, type, at = {}, init = {}) {

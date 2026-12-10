@@ -1,6 +1,6 @@
-// The canvas renderer, looks and themes: what reaches the pixels.
+// The canvas renderer, looks, an axis's layout and renderer parity: what reaches the pixels.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
-import { test, check, open, errors, settled, ysOf, dragPage, boxCentre, data, at, near, drag } from './kit.mjs';
+import { test, check, open, errors, settled, ysOf, data, at, near, drag } from './kit.mjs';
 
 test('Canvas renderer', async ({ page }) => {
     // A second renderer (CanvasRenderer) drawing to <canvas> instead of SVG.
@@ -62,8 +62,6 @@ test('Canvas renderer', async ({ page }) => {
     const restPx = await pixelAt(324, 220);
     await page.mouse.move(colX, dcBox.y + 150);
     await settled();
-    const barCursor = await page.$eval(directCanvas, (c) => c.style.cursor);
-    check('canvas: an editable bar shows its drag cursor', barCursor === 'ns-resize', `cursor "${barCursor}"`);
     await page.mouse.down();
     await page.mouse.move(colX, dcBox.y + 145);
     await page.mouse.move(colX, dcBox.y + 140);
@@ -76,10 +74,6 @@ test('Canvas renderer', async ({ page }) => {
         restPx[3] === 255 && grabPx[3] === 255 && grabPx[0] < restPx[0] - 5, `${restPx} -> ${grabPx}`);
     check('canvas: the bar returns to its own colour on release', releasedPx.join() === restPx.join(),
         `${restPx} -> ${releasedPx}`);
-    await page.mouse.move(dcBox.x + 4, dcBox.y + 4);
-    await settled();
-    const offCursor = await page.$eval(directCanvas, (c) => c.style.cursor);
-    check('canvas: the cursor resets off the bar', offCursor === 'default', `cursor "${offCursor}"`);
     const backing = await page.$eval(directCanvas, (c) => [c.width, c.clientWidth, window.devicePixelRatio]);
     check('canvas: backed at the size it is shown, in device pixels',
         Math.abs(backing[0] - backing[1] * backing[2]) <= 1, `${backing[0]}px for ${backing[1]}css @${backing[2]}x`);
@@ -120,12 +114,8 @@ test('Looks', async ({ page }) => {
     // and a drag still lands on the mark it now draws differently.
     await open('/looks', '#order .chart canvas');
 
-    // rough, under SVG: the bars are drawn as paths, and each true bar stays in
-    // the scene, unseen, as what the pointer hits.
-    const roughPaths = await page.locator('#rough .chart svg path').count();
-    const hiddenBar = await page.$eval('#rough .chart svg rect.mark', (e) => e.getAttribute('fill'));
-    check('looks: rough draws the bars as paths', roughPaths >= 8, `${roughPaths} paths`);
-    check('looks: rough keeps the true bar, unseen', hiddenBar === 'transparent', `fill "${hiddenBar}"`);
+    // rough, under SVG: each true bar stays in the scene, unseen, as what the
+    // pointer hits, under the paths rough draws.
     const roughBefore = await ysOf('#rough');
     await page.locator('#rough .chart svg').scrollIntoViewIfNeeded();
     const lastBar = await page.locator('#rough .chart svg rect.mark').nth(3).boundingBox();
@@ -189,67 +179,10 @@ test('Looks', async ({ page }) => {
     check('looks: a glyph part under rough still takes its drag', energyAfter > energyBefore + 0.05, `energy ${energyBefore} -> ${energyAfter}`);
 });
 
-test('Theming: tokens reach the pixels', async ({ page }) => {
-    // The theme's `ink` recolours unstyled marks, and theme.marks[name]
-    // overrides one mark — resolved on the node, so it lands as an SVG attr.
-    await open('/theming', '#tokens .chart svg rect');
-    const inkFill = await page.$eval('#tokens .chart svg rect:not(.plane)', (r) => r.getAttribute('fill'));
-    check('theme: ink recolours the bars', inkFill === '#EE7B5E', `fill=${inkFill}`);
-    // Per-mark override: bars read `ink`, dots read theme.marks.point.
-    const barFill = await page.$eval('#precedence .chart svg rect:not(.plane)', (r) => r.getAttribute('fill'));
-    const dotFill = await page.$eval('#precedence .chart svg circle', (c) => c.getAttribute('fill'));
-    check('theme: ink colours the bars', barFill === '#2B5D87', `fill=${barFill}`);
-    check('theme: marks.point overrides just the dots', dotFill === '#F2B94B', `fill=${dotFill}`);
-    // Dark mode: the `background` token paints the svg, and light ink recolours marks.
-    const darkBg = await page.$eval('#dark .chart svg', (s) => s.style.background || getComputedStyle(s).backgroundColor);
-    const darkBar = await page.$eval('#dark .chart svg rect:not(.plane)', (r) => r.getAttribute('fill'));
-    check('theme: dark background paints the chart', /rgb\(15,\s*23,\s*42\)|#0f172a/i.test(darkBg), `bg=${darkBg}`);
-    check('theme: dark ink recolours the bars', darkBar === '#38bdf8', `fill=${darkBar}`);
-});
-
-test('Named themes and chrome tokens reach the pixels', async ({ page }) => {
-    // A theme is resolved per chart, so every check reads an SVG attribute
-    // the theme put there — a token that never reached a node is invisible
-    // to typecheck and to the warnings gate alike.
-    await open('/theming/themes', '#newsroom svg');
-    const thmHeadFont = await page.$$eval('#newsroom svg text', (ts) => {
-        const t = ts.find((n) => n.textContent === 'nyt');
-        return t ? t.getAttribute('font-family') : null;
-    });
-    check('themes: nyt sets its headline in Georgia', thmHeadFont === 'Georgia, serif', `font-family=${thmHeadFont}`);
-    const thmMatRx = await page.$$eval('#product svg:not(.lucide)', (svgs) => {
-        const bar = svgs[svgs.length - 1].querySelector('rect.mark');
-        return bar ? bar.getAttribute('rx') : null;
-    });
-    check('themes: material rounds its bars', thmMatRx === '4', `rx=${thmMatRx}`);
-    const thmPbBg = await page.$$eval('#business svg:not(.lucide)', (svgs) => svgs[svgs.length - 1].style.background);
-    check('themes: powerbi paints its own canvas', /rgb\(27,\s*26,\s*25\)|#1b1a19/i.test(thmPbBg), `bg=${thmPbBg}`);
-    const thmNytGrid = await page.$$eval('#newsroom svg', (svgs) => {
-        const lines = [...svgs[0].querySelectorAll('line')];
-        const horizontal = lines.filter((l) => l.getAttribute('y1') === l.getAttribute('y2') && +l.getAttribute('x2') - +l.getAttribute('x1') > 100);
-        return { grid: horizontal.filter((l) => l.getAttribute('stroke') === '#e4e4e4').length, zero: horizontal.filter((l) => l.getAttribute('stroke') === '#121212').length };
-    });
-    check('themes: nyt grids its value axis and rules zero', thmNytGrid.grid >= 3 && thmNytGrid.zero >= 1, JSON.stringify(thmNytGrid));
-    // A theme is paint only: the same drag still writes the row.
-    await page.locator('#extends .chart svg').scrollIntoViewIfNeeded();
-    const thmExEl = '#extends .chart > div';
-    const thmExBefore = await page.$eval(thmExEl, (e) => e.__chart.getData()[0].v);
-    const thmExBar = await boxCentre(page.locator('#extends svg rect.mark').first());
-    await dragPage(thmExBar.x, thmExBar.y, thmExBar.x, thmExBar.y - 30);
-    const thmExAfter = await page.$eval(thmExEl, (e) => e.__chart.getData()[0].v);
-    // `move()` is absolute: the value becomes the pointer's height, so only "it changed" is asserted.
-    check('themes: a drag on a themed (extends) chart writes its row', Math.abs(thmExAfter - thmExBefore) > 1, `${thmExBefore} -> ${thmExAfter}`);
-
-    await open('/theming', '#chrome svg');
-    const thmPanelFill = await page.$eval('#chrome svg rect.bg-rect', (r) => r.getAttribute('fill'));
-    check('theme.panel paints the plot area first', thmPanelFill === '#EAF0F4', `fill=${thmPanelFill}`);
+test('The space-saving axis puts its labels inside the plot (/marks/axes)', async ({ page }) => {
+    // The labels left-anchored INSIDE the plot (past the first band-edge
+    // gridline), above their bars: where they land needs layout.
     await open('/marks/axes', '#styling svg');
-    const thmTurned = await page.$$eval('#styling svg text', (ts) => ts.filter((t) => /rotate\(-40/.test(t.getAttribute('transform') || '')).length);
-    check('axis: labelAngle turns the tick labels', thmTurned === 5, `thmTurned=${thmTurned}`);
-    const thmTwoLine = await page.$$eval('#styling svg text', (ts) => ts.filter((t) => t.querySelectorAll('tspan').length === 2).length);
-    check('axis: a "\\n" in a tick label paints two lines', thmTwoLine >= 2, `two-line labels=${thmTwoLine}`);
-    // The space-saving axis: labels left-anchored INSIDE the plot (past the
-    // first band-edge gridline), above their bars.
     const thmInside = await page.$$eval('#styling svg:not(.lucide)', (svgs) => {
         const svg = svgs[svgs.length - 1];
         const label = [...svg.querySelectorAll('text')].find((t) => t.textContent === 'Engineering');

@@ -25,6 +25,8 @@
 //   dependencies     (the root package.json, the lockfile) the full chain and the MCP's tests.
 //   library config   (its package.json, tsconfig, vite and vitest configs, spec.schema.json)
 //                    typecheck, check:exports, every unit test, the build and check:bundle.
+//                    spec.schema.json also runs the MCP's tests, which validate every docs
+//                    example's JSON form against it.
 //   anything else    nothing.
 //
 // The browser gates share one docs server, stopped at the end if started here:
@@ -179,7 +181,12 @@ if (BROWSER) {
         lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'check:bundle');
     }
 }
-if (!BROWSER && (mcpFiles.length || deps)) steps.push({ why: `${deps ? 'dependencies' : 'MCP'} changed: its unit tests`, cmd: ['npm', 'test'], cwd: mcpDir });
+// The MCP's tests also check every docs example's JSON form against the library's schema.
+const schemaChanged = libConfig.includes(LIB + 'spec.schema.json');
+if (!BROWSER && (mcpFiles.length || deps || schemaChanged)) {
+    const why = deps ? 'dependencies changed' : mcpFiles.length ? 'MCP changed' : 'spec.schema.json changed';
+    steps.push({ why: `${why}: the MCP's unit tests`, cmd: ['npm', 'test'], cwd: mcpDir });
+}
 if (shell) everyRoute = true;
 // check:warnings visits the changed pages and every route the area's spec files open.
 const warnRoutes = [...new Set([...pickRoutes, ...browserTests().filter((t) => pickSpecs.has(t.spec)).flatMap((t) => t.routes)])].sort();

@@ -3,7 +3,7 @@
 // functions come from the registry or the per-compile map, data is never entered,
 // and a spec the grammar cannot place is refused with its path.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Elicit, compile, registerFunction, setWarnings, plot, elements, guides, constraints, edit, widgets } from '../src/index.js';
+import { Elicit, compile, registerFunction, recorder, format, setWarnings, plot, elements, guides, constraints, edit, widgets } from '../src/index.js';
 import { SPEC_POSITIONAL } from '../src/vocabulary.js';
 import { keywordTables } from '../src/json/keywords.js';
 import { NAMESPACES } from '../src/json/index.js';
@@ -31,8 +31,7 @@ describe('every exported factory is a keyword', () => {
             it(`${ns}.${type}`, () => {
                 const positional = SPEC_POSITIONAL[`${ns}.${type}`] || [];
                 const d = { type, ...Object.fromEntries(positional.map((p) => [p, p === 'fn' ? 'noop' : 'text'])) };
-                let direct;
-                try { direct = NAMESPACES[ns][type](...positional.map((p) => (p === 'fn' ? () => undefined : 'text')), {}); } catch { return; }
+                const direct = NAMESPACES[ns][type](...positional.map((p) => (p === 'fn' ? () => undefined : 'text')), {});
                 const made = compile({ [slot]: [d] }, { functions: { noop: () => undefined } })[slot];
                 expect(made.map((m) => m.type)).toEqual([direct].flat(Infinity).map((m) => m.type));
             });
@@ -41,8 +40,7 @@ describe('every exported factory is a keyword', () => {
     for (const type of tables.edit.keys()) {
         it(`edit.${type}`, () => {
             const d = type === 'custom' ? { type, fn: 'noop' } : { type };
-            let direct;
-            try { direct = type === 'custom' ? edit.custom(() => undefined) : tables.edit.get(type)({}); } catch { return; }
+            const direct = type === 'custom' ? edit.custom(() => undefined) : tables.edit.get(type)({});
             const made = compile({ marks: [{ type: 'point', edits: [d] }] }, { functions: { noop: () => undefined } }).marks[0].edits;
             expect(made.map((e) => e.type)).toEqual([direct].flat(Infinity).map((e) => e.type));
         });
@@ -232,5 +230,55 @@ describe('a compiled spec draws and edits like one written in JavaScript', () =>
         expect(el.getData()[1].y).toBeCloseTo(50, 6);
         expect(changes.length).toBe(2);
         el.destroy();
+    });
+});
+
+describe('compile reads only what is there', () => {
+    it('reads its grammar tables by own key only', () => {
+        for (const json of [{ constructor: 1 }, { toString: 1 }, { marks: [{ type: 'bar', toString: 1 }] }]) {
+            expect(() => compile(json)).not.toThrow();
+        }
+        expect(compile({ marks: [{ type: 'bar', valueOf: 3 }] }).marks).toHaveLength(1);
+        expect(() => compile({ marks: [{ type: 'bar', toString: { expr: '1' } }] }))
+            .toThrow('[elicit] compile: marks[0].toString: this option takes no function');
+        expect(() => compile({ renderer: 'constructor' })).toThrow('[elicit] compile: renderer: unknown renderer "constructor"');
+    });
+
+    it('takes null for its options', () => {
+        expect(compile({ width: 300 }, null)).toEqual({ width: 300 });
+    });
+
+    it('refuses a number or `true` in a slot, with the path', () => {
+        expect(() => compile({ marks: 5 })).toThrow('[elicit] compile: marks: expected { "type": … }');
+        expect(() => compile({ marks: [{ type: 'bar' }, true] })).toThrow('[elicit] compile: marks[1]:');
+        // Unset stays unset.
+        expect(compile({ marks: [null, false] }).marks).toEqual([null, false]);
+    });
+
+    it('refuses a `__proto__` key instead of setting a prototype', () => {
+        const json = JSON.parse('{ "marks": [{ "type": "bar", "__proto__": { "channels": {} } }] }');
+        expect(() => compile(json)).toThrow('[elicit] compile: marks[0]: "__proto__" is not an option.');
+    });
+});
+
+describe('a formatter inside format.prefix / format.suffix', () => {
+    const js = format.prefix('$', format.number('.1f'));
+
+    it('compiles from a descriptor', () => {
+        const inner = { type: 'number', specifier: '.1f' };
+        const spec = compile({ axes: { x: { tickFormat: { type: 'prefix', prefix: '$', inner } }, y: { tickFormat: { type: 'suffix', suffix: ' km', inner } } } });
+        expect(spec.axes.x.tickFormat(3.14159)).toBe(js(3.14159));
+        expect(spec.axes.y.tickFormat(3.14159)).toBe('3.1 km');
+        // A specifier string still works, and so does an expression.
+        expect(compile({ axes: { x: { tickFormat: { type: 'prefix', prefix: '$', inner: '.2f' } } } }).axes.x.tickFormat(3.14159)).toBe('$3.14');
+        expect(compile({ axes: { x: { tickFormat: { type: 'prefix', prefix: '$', inner: { expr: 'value * 2' } } } } }).axes.x.tickFormat(2)).toBe('$4');
+    });
+
+    it('records as JSON and comes back the same', () => {
+        const rec = recorder();
+        const { json } = rec.toJSON({ axes: { x: { tickFormat: rec.format.prefix('$', rec.format.number('.1f')) } } });
+        expect(json.axes.x.tickFormat).toEqual({ type: 'prefix', prefix: '$', inner: { type: 'number', specifier: '.1f' } });
+        const back = compile(JSON.parse(JSON.stringify(json)));
+        expect(back.axes.x.tickFormat(3.14159)).toBe('$3.1');
     });
 });

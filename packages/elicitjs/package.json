@@ -51,7 +51,6 @@
     "build:lib": "vite build --config vite.lib.config.js",
     "typecheck": "tsc --noEmit",
     "verify:browser": "node scripts/verify-browser.mjs",
-    "verify:touch": "node scripts/verify-touch.mjs",
     "check:warnings": "node scripts/check-warnings.mjs",
     "check:exports": "node scripts/check-exports.mjs",
     "gen:types": "node scripts/gen-authoring-types.mjs",
@@ -59,6 +58,7 @@
     "gen:warnings": "node scripts/gen-warnings.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "check:bundle": "node scripts/check-bundle.mjs",
     "bench": "node scripts/bench.mjs"
   },
@@ -88,6 +88,7 @@
   },
   "devDependencies": {
     "@types/d3": "^7.4.3",
+    "@vitest/coverage-v8": "^5.0.0",
     "ajv": "^8.20.0",
     "d3": "^7.9.0",
     "jsdom": "^30.0.1",
