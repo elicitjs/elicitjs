@@ -4,8 +4,8 @@
 // clamps writes and checks seed rows, and the recorder writes an infinite end as
 // null, so a spec survives JS -> JSON -> compile.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, elements, compile, recorder, onWarning } from '../src/index.js';
-import { attach } from './helpers.js';
+import { Elicit, plot, elements, edit, constraints, compile, recorder, onWarning } from '../src/index.js';
+import { attach, tick } from './helpers.js';
 
 /** @type {any[]} */
 let seen = [];
@@ -141,5 +141,104 @@ describe('a discrete domain', () => {
     it('keeps null as a value, not an open end', () => {
         const ds = Elicit.dataset({ schema: { k: { type: 'categorical', domain: ['a', null] } }, data: [{ k: 'a' }] });
         expect(ds.getSchema().k.domain).toEqual(['a', null]);
+    });
+});
+
+describe('a write on an axis with an open end', () => {
+    // A bar chart on [0, null]: the axis reaches the largest bar, 20.
+    const bars = (domain = [0, null], options = {}) => {
+        const ds = Elicit.dataset({
+            schema: { k: { type: 'categorical', domain: ['a', 'b'] }, v: { type: 'quantitative', domain } },
+            data: [{ k: 'a', v: 5 }, { k: 'b', v: 20 }],
+            ...options,
+        });
+        const el = attach(ds.chart({
+            width: 200, height: 100, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+            marks: [plot.bar({ channels: { x: { field: 'k' }, y: { field: 'v' } }, edits: [edit.move({ name: 'v', channels: ['y'], pick: 'direct' })] })],
+        }));
+        return { ds, el };
+    };
+    const dragTo = (el, k, from, value) => {
+        const x = el.scale('x').encode(k) + 5;
+        el.emit({ type: 'dragstart', x, y: el.scale('y').encode(from) });
+        el.emit({ type: 'drag', x, y: el.scale('y').encode(value) });
+        el.emit({ type: 'dragend', x, y: el.scale('y').encode(value) });
+    };
+
+    it('a drag takes the largest bar past the furthest row, and the axis grows', async () => {
+        const { ds, el } = bars();
+        await tick();
+        dragTo(el, 'b', 20, 30);
+        expect(ds.getData()[1].v).toBeCloseTo(30, 6);
+        await tick();
+        expect(el.scale('y').domain.map(Number)).toEqual([0, 30]);
+    });
+
+    it('a pointer held past the edge keeps one value while the axis grows', async () => {
+        const { ds, el } = bars();
+        await tick();
+        const x = el.scale('x').encode('b') + 5;
+        const y = el.scale('y').encode(30);
+        el.emit({ type: 'dragstart', x, y: el.scale('y').encode(20) });
+        for (let i = 0; i < 4; i++) el.emit({ type: 'drag', x, y });
+        el.emit({ type: 'dragend', x, y });
+        expect(ds.getData()[1].v).toBeCloseTo(30, 6);
+    });
+
+    it('a drag still clamps at the closed end', async () => {
+        const { ds, el } = bars();
+        await tick();
+        dragTo(el, 'a', 5, -10);
+        expect(ds.getData()[0].v).toBe(0);
+    });
+
+    it('control().set() writes past the furthest row', async () => {
+        const { ds, el } = bars();
+        await tick();
+        el.control('v', 1).set(40);
+        expect(ds.getData()[1].v).toBeCloseTo(40, 6);
+    });
+
+    it('an arrow key steps past the furthest row', async () => {
+        const { ds, el } = bars();
+        await tick();
+        const bar = el.dom().querySelectorAll('rect.mark')[1];
+        for (let i = 0; i < 4; i++) {
+            bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+        }
+        expect(ds.getData()[1].v).toBeGreaterThan(20);
+    });
+
+    it('a clamp constraint bounds only the closed end', async () => {
+        const { ds, el } = bars([0, null], { constraints: [constraints.clamp({ field: 'v' })] });
+        await tick();
+        dragTo(el, 'b', 20, 30);
+        expect(ds.getData()[1].v).toBeCloseTo(30, 6);
+        dragTo(el, 'a', 5, -10);
+        expect(ds.getData()[0].v).toBe(0);
+    });
+
+    it('accepts() reports the open end', async () => {
+        const { el } = bars();
+        await tick();
+        expect(el.control('v', 1).accepts().domain).toEqual([0, Infinity]);
+    });
+
+    it('a temporal drag passes the latest row', async () => {
+        const t = (iso) => new Date(iso);
+        const ds = Elicit.dataset({
+            schema: { t: { type: 'temporal', domain: ['2020-01-01', null] }, y: { type: 'quantitative', domain: [0, 10] } },
+            data: [{ t: t('2020-03-01'), y: 5 }, { t: t('2021-01-01'), y: 5 }],
+        });
+        const el = attach(ds.chart({
+            width: 200, height: 100, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+            marks: [plot.point({ channels: { x: { field: 't' }, y: { field: 'y' } }, edits: [edit.move({ channels: ['x'], pick: 'nearest' })] })],
+        }));
+        await tick();
+        const x0 = el.scale('x').encode(t('2021-01-01'));
+        el.emit({ type: 'dragstart', x: x0, y: 50 });
+        el.emit({ type: 'drag', x: x0 + 40, y: 50 });
+        el.emit({ type: 'dragend', x: x0 + 40, y: 50 });
+        expect(ds.getData()[1].t.getTime()).toBeGreaterThan(t('2021-01-01').getTime());
     });
 });

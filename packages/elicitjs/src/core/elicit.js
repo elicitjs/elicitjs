@@ -164,8 +164,8 @@ function createChart(dataset, spec) {
     //   grab       the feature+row a drag is on, so the state pass decides `grabbed`
     //   pointer, hit, hits  the pointer in scene coordinates and the rows under it,
     //              recorded only when a guide `tracksPointer`; never dispatched
-    /** @type {{ session: Record<string, any>, preview: Record<string, { table: string, rows: any[], pointer?: { x: number, y: number }, dropInto?: number | null }> | null, selection: Set<string>, hover: { featureId: string, index: number, node?: any } | null, grab: { featureId: string, index: number } | null, pointer: { x: number, y: number } | null, hit: { featureId: string, index: number, node: any } | null, hits: { featureId: string, index: number, node: any }[] }} */
-    const ui = { session: {}, preview: null, selection: dataset.selection, hover: null, grab: null, pointer: null, hit: null, hits: [] };
+    /** @type {{ session: Record<string, any>, preview: Record<string, { table: string, rows: any[], pointer?: { x: number, y: number }, dropInto?: number | null }> | null, selection: Set<string>, hover: { featureId: string, index: number, node?: any } | null, grab: { featureId: string, index: number } | null, pointer: { x: number, y: number } | null, hit: { featureId: string, index: number, node: any } | null, hits: { featureId: string, index: number, node: any }[], strokeScales: any }} */
+    const ui = { session: {}, preview: null, selection: dataset.selection, hover: null, grab: null, pointer: null, hit: null, hits: [], strokeScales: null };
 
     // This chart's way into the dataset (attached below, once the chart is built).
     // Commits made through it are this chart's.

@@ -104,7 +104,12 @@ export function createCompute(chart, deps) {
         const currentData = chart.tables[targetTable] || [];
         const markChannels = feature.channels || {};
         // Invert through the scales that drew the grabbed node (composite frames).
-        const editScales = frameScalesFor(feature, event.node, index) || chart.scales;
+        // A pointer drag reads the scales from its press: an axis drawn from the
+        // rows moves as the row does, and would feed back into the value. A domain
+        // edit (pan) reads the live ones.
+        const held = ui.strokeScales && edit.target !== 'domain' && !event.editName && !event.nudge
+            && (event.type === 'drag' || event.type === 'dragend');
+        const editScales = frameScalesFor(feature, event.node, index) || (held ? ui.strokeScales : chart.scales);
         let resolved = resolveChannels(edit.channels, markChannels, editScales, feature);
         let derivedOnly = false;
         // A container's fitted size is derived from its contents, so drop those

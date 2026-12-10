@@ -574,8 +574,11 @@ export function resolveScales(features, tables, spec, dims) {
       // a domain edit back to them. `fieldRefs` is the same list qualified by table.
       scale.fields = a.fields;
       scale.fieldRefs = a.fieldRefs;
-      // Under a zoom, what bounds a value: the declared domain, not the window.
-      const limit = isDiscreteMeasure(measure) ? null : limitOf(a, schemaSpec, seedSpec, measure === "temporal", domain);
+      // What bounds a value when the drawn domain does not: the declared domain
+      // under a zoom, or an open end, which the drawn domain closes at the rows.
+      const limit = isDiscreteMeasure(measure) ? null
+        : limitOf(a, schemaSpec, seedSpec, measure === "temporal", domain)
+          || (unioned && domain !== unioned ? unioned : null);
       if (limit) scale.limit = limit;
       // Always publish under the bucket key ('x', or 'fill\0group'): axis-keyed
       // lookups expect scales.x whenever any x-axis channel is in play.

@@ -488,9 +488,13 @@ export function nudgeTarget(scale, at, dir, coarse = false) {
  */
 export function reachExtent(scale) {
     let [lo, hi] = rangeExtent(scale);
+    const d = scale.domain();
+    // An open end has no pixel: it reaches past the range on its side.
+    const rising = (scale.encode(d[d.length - 1]) - scale.encode(d[0])) * (Number(d[d.length - 1]) - Number(d[0])) >= 0;
     for (const v of scale.limit || []) {
-        const px = scale.encode(v);
-        if (Number.isNaN(px)) continue;
+        const n = Number(v);
+        const px = Number.isFinite(n) ? scale.encode(v) : (n > 0) === rising ? Infinity : -Infinity;
+        if (typeof px !== 'number' || Number.isNaN(px)) continue;
         lo = Math.min(lo, px);
         hi = Math.max(hi, px);
     }

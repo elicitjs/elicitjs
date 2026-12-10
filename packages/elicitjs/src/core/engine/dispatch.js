@@ -519,7 +519,9 @@ export function createDispatch(chart, deps) {
         }
         // The pointer's own strokes; a control or keyboard step is a stroke of its own.
         if (!event.editName && !event.nudge) {
-            if (event.type === 'dragstart') { inStroke = true; dead = false; }
+            if (event.type === 'dragstart') { inStroke = true; dead = false; ui.strokeScales = chart.scales; }
+            // A wheel zoom mid-stroke drops them; the next drag takes the new ones.
+            else if (event.type === 'drag' && inStroke && !ui.strokeScales) ui.strokeScales = chart.scales;
             else if (dead && ['drag', 'dragend', 'click', 'dblclick'].includes(event.type)) {
                 if (event.type === 'dragend') {
                     dead = 'tail';
@@ -632,7 +634,7 @@ export function createDispatch(chart, deps) {
         // A hover between wheel ticks is the pointer drifting: it stays inside the
         // wheel burst's transaction, which history closes once the wheel goes quiet.
         const hoverish = event.type === 'hover' || event.type === 'hoverout';
-        if (event.type === 'wheel') wheeling = true;
+        if (event.type === 'wheel') { wheeling = true; ui.strokeScales = null; }
         else if (!hoverish) wheeling = false;
         const inBurst = wheeling && hoverish;
 
@@ -761,6 +763,7 @@ export function createDispatch(chart, deps) {
     const resetInteraction = ({ kill = false, keepRows = false } = {}) => {
         if (kill && inStroke) { inStroke = false; dead = true; strokeDirect = {}; }
         if (kill) ui.hover = null;
+        ui.strokeScales = null;
         planeGrab = null;
         directStroke = false;
         strokeLive = {};
