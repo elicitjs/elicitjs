@@ -75,10 +75,9 @@ describe('missing values on dot-like marks', () => {
         });
         attach(el);
         await tick();
-        expect(el.dom().querySelectorAll('line.mark-line, line').length).toBeGreaterThanOrEqual(1);
-        expect(el.dom().querySelectorAll('circle.mark').length).toBe(1);
-        const ticks = [...el.dom().querySelectorAll('line')].filter((l) => l.__data__ && l.__data__.index != null);
-        expect(ticks.length).toBe(1);
+        // One tick and one dot, both for row 0: row 1 draws nothing, anywhere.
+        const drawn = [...el.dom().querySelectorAll('.mark')].map((n) => `${n.tagName.toLowerCase()} ${n.__data__?.index}`).sort();
+        expect(drawn).toEqual(['circle 0', 'line 0']);
     });
 });
 
