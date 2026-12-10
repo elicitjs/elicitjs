@@ -116,6 +116,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - A sticker's label keeps the theme's text colour while it reads on the sticker's fill. Where it does not (contrast below 3:1, such as a dark theme's light text on a light sticker), it takes `#1f2937` on a light fill and `#f9fafb` on a dark one. Light themes are unchanged.
 - While you type a node's name, `layout.network.*` waits for the commit: the node grows in place and the others stay put. It used to re-lay the network on every keystroke.
 
+- `edit.trend.*` no longer takes `probe`. A `grip: 'probe'` handle used to measure at its own column, which capped the slope; every trend drag now passes the line through the pointer, so any slope is reachable. `probe` stays on `trend` and `trendBand`, where it places that grip.
+
 **Fixed**
 - `curve: 'orthogonal'`: a link crosses an empty container that holds neither of its ends, as it crosses one that holds rows, where `constraints.contain` or a mark's `contains` says the row may hold others. It used to take an empty one for a plain node and go round it, out of the plot when the container spans it (an empty swimlane).
 - `curve: 'orthogonal'`: two nodes with less room between them than the link's ends need (its `inset`s and markers), or overlapping a little, are joined by a link that leaves both by the side they share and goes round. Its ends used to cross, and the route looped round both nodes.
@@ -167,6 +169,10 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - Undo and redo no longer leave the hover outline on the wrong row.
 - A map box across the antimeridian: a press on its second piece resizes the edge pressed (it moved the whole box), dragging an edge no longer turns the box the long way round, and on a longitude domain of the whole globe the box is moved and made across it (stored as east past 180, e.g. west 170, east 190) instead of being pushed back or trimmed at 180.
 - A d3 scale given on a `width` or `height` channel no longer warns `degraded-drawing`. `spec.scales.width` for a `width` field with no scale on its channel is still not read (the field is pixels); its warning now says so and where the scale goes.
+- `trend` and `trendBand` keep every handle inside the plot. A handle whose point is outside it sits on the line's (or the band edge's) nearest point inside, so the line can always be set: in the `/marks/trend` left/bottom frame the probe grip left the plot once the line was steep, and the intercept handle once the line ran above the plot at the anchor. A slope drag turns the line about the intercept handle where it is drawn. An end grip that would sit on the intercept handle is left out.
+- `edit.trend.interceptSpread` and `slopeSpread` put the band's edge under the pointer. They measured from the anchor while the band is drawn about x = 0, so a spread grip jumped off the pointer when the anchor was not 0 or the other spread was not 0.
+- `trendBand` on a log or pow axis: the band and its sampled lines bend with the line. They were straight between their ends.
+- `trendBand`'s `render` and `distribution`, and `grip` on both trend marks, warn `invalid-value` on an unknown value and use the default. They fell back without a word.
 
 ## 0.6.0-alpha.0
 

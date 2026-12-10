@@ -136,3 +136,171 @@ describe('a trend\'s end grips', () => {
         expect(Math.abs(flipped)).toBeLessThanOrEqual(20 + 1e-9);
     });
 });
+
+// A left/bottom frame (the /marks/trend example): x and y in [0, 20] over a 300x200
+// plot, the intercept handle on the y axis and one probe grip.
+describe('trend handles stay in the frame', () => {
+    const W = 300, H = 200;
+    const frame = (row, { grip = 'probe', domain = [0, 20] } = {}) => {
+        const el = Elicit({
+            width: W, height: H, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: {
+                x: { type: 'quantitative', domain },
+                y: { type: 'quantitative', domain: [0, 20] },
+                intercept: { type: 'quantitative' },
+                slope: { type: 'quantitative' },
+            },
+            data: [row],
+            marks: [plot.trend({ id: 'line', grip, channels: {
+                intercept: { field: 'intercept', edit: edit.trend.intercept() },
+                slope: { field: 'slope', edit: edit.trend.slope() },
+            } })],
+        });
+        attach(el);
+        return el;
+    };
+    const grips = (el) => [...el.dom().querySelectorAll('circle.mark')].map((c) => ({ ...c.__data__ }));
+    const px = (x) => (x / 20) * W;
+    const py = (y) => H - (y / 20) * H;
+    const drag = (el, node, x, y) => {
+        el.emit({ type: 'dragstart', node, x: node.cx, y: node.cy });
+        el.emit({ type: 'drag', node, x, y });
+        el.emit({ type: 'dragend', node, x, y });
+    };
+
+    it('draws every grip inside the plot, whatever the line', async () => {
+        for (const row of [
+            { intercept: 2, slope: 0.5 }, { intercept: 15, slope: 1 }, { intercept: 25, slope: -1 },
+            { intercept: -5, slope: 8 }, { intercept: 30, slope: -40 }, { intercept: 10, slope: 0 },
+        ]) {
+            for (const grip of ['probe', 'end']) {
+                const el = frame(row, { grip });
+                await tick();
+                const gs = grips(el);
+                expect(gs.length, JSON.stringify({ row, grip })).toBeGreaterThan(0);
+                for (const g of gs) {
+                    expect(g.cx, JSON.stringify({ row, grip, g: g.channel })).toBeGreaterThanOrEqual(-0.5);
+                    expect(g.cx).toBeLessThanOrEqual(W + 0.5);
+                    expect(g.cy, JSON.stringify({ row, grip, g: g.channel })).toBeGreaterThanOrEqual(-0.5);
+                    expect(g.cy).toBeLessThanOrEqual(H + 0.5);
+                }
+                el.destroy();
+            }
+        }
+    });
+
+    it('puts a grip whose point is off the plot on the line, nearest that point', async () => {
+        // y = 15 + x leaves the top at x = 5, short of the probe at x = 20.
+        const el = frame({ intercept: 15, slope: 1 });
+        await tick();
+        const probe = grips(el).find((g) => g.channel === 'slope');
+        // On the line, and in by the grip's own size from the top edge.
+        expect(20 - (probe.cy / H) * 20).toBeCloseTo(15 + probe.at, 6);
+        expect(probe.at).toBeLessThan(5);
+        expect(probe.cy).toBeLessThan(15);
+    });
+
+    it('a probe grip reaches any slope: the line turns about the intercept handle through the pointer', async () => {
+        const el = frame({ intercept: 15, slope: 1 });
+        await tick();
+        const probe = grips(el).find((g) => g.channel === 'slope');
+        // Through (2, 19) from the pivot (0, 15): slope 2, past the old cap (20 - 15) / 20.
+        drag(el, probe, px(2), py(19));
+        const { intercept, slope } = el.getData()[0];
+        expect(slope).toBeCloseTo(2, 6);
+        expect(intercept).toBeCloseTo(15, 6);
+        // And down past horizontal.
+        drag(el, grips(el).find((g) => g.channel === 'slope'), px(10), py(5));
+        expect(el.getData()[0].slope).toBeCloseTo(-1, 6);
+        expect(el.getData()[0].intercept).toBeCloseTo(15, 6);
+    });
+
+    it('an intercept handle off the plot sits on the line, and dragging it puts the line under the pointer', async () => {
+        // y = 25 - x is above the plot at x = 0 and enters it at x = 5.
+        const el = frame({ intercept: 25, slope: -1 });
+        await tick();
+        const handle = grips(el).find((g) => g.channel === 'intercept');
+        expect(handle.at).toBeGreaterThan(4.9);
+        expect(handle.cy).toBeGreaterThanOrEqual(0);
+        drag(el, handle, handle.cx, py(10));
+        const { intercept, slope } = el.getData()[0];
+        expect(slope).toBe(-1);
+        expect(intercept + slope * handle.at).toBeCloseTo(10, 6);
+    });
+
+    it('a slope drag turns about where the intercept handle is drawn', async () => {
+        const el = frame({ intercept: 25, slope: -1 }, { grip: 'end' });
+        await tick();
+        const pivot = grips(el).find((g) => g.channel === 'intercept');
+        const grip = grips(el).find((g) => g.channel === 'slope');
+        const before = 25 - pivot.at;
+        drag(el, grip, px(18), py(2));
+        const { intercept, slope } = el.getData()[0];
+        expect(intercept + slope * pivot.at).toBeCloseTo(before, 6);
+    });
+
+    it('a line that misses the plot keeps its intercept handle on the edge, to pull it back', async () => {
+        const el = frame({ intercept: 40, slope: 0 });
+        await tick();
+        const gs = grips(el);
+        expect(gs.map((g) => g.channel)).toEqual(['intercept']);
+        expect(gs[0].cy).toBe(0);
+        drag(el, gs[0], gs[0].cx, py(12));
+        expect(el.getData()[0].intercept).toBeCloseTo(12, 6);
+    });
+});
+
+// The band is drawn about x = 0 (its kink), so a spread drag must solve the band's
+// edge there, not about the anchor, or the grip jumps off the pointer.
+describe('trendBand spread grips follow the pointer', () => {
+    const W = 300, H = 200;
+    const band = (row) => {
+        const el = Elicit({
+            width: W, height: H, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+            schema: {
+                x: { type: 'quantitative', domain: [5, 20] },
+                y: { type: 'quantitative', domain: [0, 40] },
+                a: { type: 'quantitative' }, b: { type: 'quantitative' },
+                aSd: { type: 'quantitative' }, bSd: { type: 'quantitative' },
+            },
+            data: [row],
+            marks: [plot.trendBand({ id: 'band', channels: {
+                intercept: { field: 'a' }, slope: { field: 'b' },
+                interceptSpread: { field: 'aSd', edit: edit.trend.interceptSpread() },
+                slopeSpread: { field: 'bSd', edit: edit.trend.slopeSpread() },
+            } })],
+        });
+        attach(el);
+        return el;
+    };
+    const grips = (el) => [...el.dom().querySelectorAll('circle.mark')].map((c) => ({ ...c.__data__ }));
+    const drag = (el, node, x, y) => {
+        el.emit({ type: 'dragstart', node, x: node.cx, y: node.cy });
+        el.emit({ type: 'drag', node, x, y });
+        el.emit({ type: 'dragend', node, x, y });
+    };
+
+    it('the intercept-spread grip lands where it was dropped', async () => {
+        // The anchor is the domain start, x = 5, where bSd adds 5 · 0.2 = 1 to the width.
+        const el = band({ a: 10, b: 0.5, aSd: 2, bSd: 0.2 });
+        await tick();
+        const g = grips(el).find((n) => n.channel === 'interceptSpread');
+        drag(el, g, g.cx, g.cy - 30);
+        await tick();
+        const after = grips(el).find((n) => n.channel === 'interceptSpread');
+        expect(after.cy).toBeCloseTo(g.cy - 30, 4);
+        expect(el.getData()[0].bSd).toBe(0.2);
+    });
+
+    it('a slope-spread grip lands where it was dropped', async () => {
+        const el = band({ a: 10, b: 0.5, aSd: 2, bSd: 0.2 });
+        await tick();
+        const g = grips(el).filter((n) => n.channel === 'slopeSpread').sort((p, q) => q.cx - p.cx)[0];
+        drag(el, g, g.cx, g.cy - 20);
+        await tick();
+        const after = grips(el).filter((n) => n.channel === 'slopeSpread').sort((p, q) => q.cx - p.cx)[0];
+        // Pulled in along the edge by its size, so it moves along it a hair as the edge turns.
+        expect(Math.abs(after.cy - (g.cy - 20))).toBeLessThan(0.5);
+        expect(el.getData()[0].aSd).toBe(2);
+    });
+});

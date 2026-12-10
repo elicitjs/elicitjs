@@ -761,13 +761,9 @@ export interface RotateOptions extends EditOptions {
 // and normally inherited from it.
 export interface TrendEditOptions extends EditOptions {
   // The pivot: the x whose value is held while the line rotates, and where an
-  // intercept drag places the line. Defaults to 0 when 0 is in the x domain.
+  // intercept drag places the line. Unset, the edit pivots where the mark draws its
+  // intercept handle (the mark's `anchor`, or the line's nearest point in the plot).
   anchor?: number;
-  // The x a PINNED handle drag measures at (a handle drawn under `grip: 'probe'`).
-  // Ignored by an end-mounted grip and when the gesture carries no node at all (a
-  // plane/probe pick) — both use the pointer's own x, so the line follows the
-  // cursor. Defaults to the x domain's other end.
-  probe?: number;
 }
 
 export interface MoveOptions extends EditOptions {

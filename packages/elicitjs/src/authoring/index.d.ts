@@ -473,8 +473,9 @@ export function lineSegment(params: {
     y2: number;
 } | null;
 /**
- * The exact envelope polygon of a line family, in plot pixels, clipped to the plot.
- * Evaluated at the x-domain ends plus x = 0 (the kink) when that lies between them.
+ * The envelope polygon of a line family, in plot pixels, clipped to the plot.
+ * Exact on straight scales: the x-domain ends plus x = 0 (the kink) when that lies
+ * between them. Sampled on a bent scale, where each edge is a curve.
  * @param {{ aLo: number, aHi: number, bLo: number, bHi: number }} params
  * @param {import('../types.js').ScaleMap} scales
  * @param {Record<string, any>} channels
@@ -723,8 +724,8 @@ export function sampleCubic(p1: [number, number], c1: [number, number], c2: [num
  */
 export function stackFieldOf(channels?: Record<string, any>): string | null;
 /**
- * The stack field's category order: its schema domain when declared, else its
- * values in first-seen order across the data.
+ * The stack field's category order: its declared schema domain, then the other
+ * values in first-seen order across the data (the order an open domain takes).
  * @param {any[]} data
  * @param {string} field
  * @param {import('../types.js').FieldSchema | undefined} fieldSchema
@@ -734,7 +735,7 @@ export function stackOrder(data: any[], field: string, fieldSchema: import("../t
 /**
  * A group's members sorted by their stack value's place in `order`, so a part sits
  * at the same place in every group. Ties keep data order; a value outside `order`
- * sorts last. With no field, data order.
+ * sorts last (`stackOrder` lists every value in the data). With no field, data order.
  * @param {number[]} members global row indices, in data order
  * @param {any[]} data
  * @param {string | null} field

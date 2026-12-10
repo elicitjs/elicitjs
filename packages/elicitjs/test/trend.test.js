@@ -3,7 +3,7 @@
 // colour that follows the theme.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 // Inner plot 300x200.
 const frame = { width: 320, height: 220, axes: false, margins: { top: 10, right: 10, bottom: 10, left: 10 } };
@@ -126,7 +126,9 @@ describe('trend lines and colours', () => {
         it('keeps the grips on the drawn line', async () => {
             const c = await chart('log');
             const grips = circles(c);
-            expect(grips.map((g) => g.channel).sort()).toEqual(['intercept', 'slope', 'slope']);
+            // The anchor is the domain's start, so the near end grip would sit on the
+            // intercept handle and is left out; the far one turns the line.
+            expect(grips.map((g) => g.channel).sort()).toEqual(['intercept', 'slope']);
             // A grip pulled in along the curve sits on a sample chord: well under a pixel off.
             for (const g of grips) expect(yAt(g.cy)).toBeCloseTo(5 + 0.5 * xAt(g.cx), 1);
         });
@@ -216,5 +218,62 @@ describe('trendBand', () => {
         expect(row.aSd).not.toBe(2);
         expect(row.intercept).toBe(1);
         expect(row.slope).toBe(0.4);
+    });
+});
+
+describe('trendBand on log scales', () => {
+    beforeEach(() => { setWarnings(false); });
+    // Inner plot 300x200; both axes log over [1, 100], so a decade is half the axis.
+    const xAt = (px) => 10 ** (2 * px / 300);
+    const yAt = (py) => 10 ** (2 * (200 - py) / 200);
+    const band = (render) => mount({
+        schema: {
+            x: { type: 'quantitative', domain: [1, 100] }, y: { type: 'quantitative', domain: [1, 100] },
+            a: { type: 'quantitative' }, b: { type: 'quantitative' }, aSd: { type: 'quantitative' }, bSd: { type: 'quantitative' },
+        },
+        data: [{ a: 5, b: 0.5, aSd: 2, bSd: 0.2 }],
+        marks: [plot.trendBand({ render, channels: {
+            x: { field: 'x', scale: 'log' }, y: { field: 'y', scale: 'log' },
+            intercept: { field: 'a' }, slope: { field: 'b' },
+            interceptSpread: { field: 'aSd' }, slopeSpread: { field: 'bSd' },
+        } })],
+    });
+    // On [1, 100] x > 0, so the band runs from 3 + 0.3x to 7 + 0.7x.
+    const lower = (x) => 3 + 0.3 * x;
+    const upper = (x) => 7 + 0.7 * x;
+
+    it('draws the region between the curved edges', async () => {
+        const el = await band('region');
+        const [ring] = nodesOf(el, 'path').filter((n) => n.points);
+        expect(ring.points.length).toBeGreaterThan(20);
+        for (const [px, py] of ring.points) {
+            const x = xAt(px), y = yAt(py);
+            expect(y).toBeGreaterThan(lower(x) * 0.99);
+            expect(y).toBeLessThan(upper(x) * 1.01);
+        }
+        // Both edges are reached, not a straight chord between them.
+        const onEdge = (f) => ring.points.filter(([px, py]) => Math.abs(yAt(py) / f(xAt(px)) - 1) < 0.01).length;
+        expect(onEdge(lower)).toBeGreaterThan(10);
+        expect(onEdge(upper)).toBeGreaterThan(10);
+    });
+
+    it('draws each sampled line as a curve', async () => {
+        const el = await band('samples');
+        const curves = nodesOf(el, 'path').filter((n) => n.points && n.points.length > 2);
+        expect(curves.length).toBeGreaterThan(10);
+        expect(nodesOf(el, 'line')).toHaveLength(0);
+    });
+});
+
+describe('trendBand option values', () => {
+    for (const [key, value, fallback] of [['render', 'regions', 'region'], ['distribution', 'gaussian', 'normal'], ['grip', 'probes', 'end']]) {
+        it(`warns on an unknown ${key} and uses "${fallback}"`, () => {
+            const lines = captureWarnings(() => plot.trendBand({ [key]: value }));
+            expect(lines.some((l) => l.includes('invalid-value') && l.includes(key) && l.includes(fallback))).toBe(true);
+        });
+    }
+    it('warns on an unknown trend grip', () => {
+        const lines = captureWarnings(() => plot.trend({ grip: 'middle' }));
+        expect(lines.some((l) => l.includes('invalid-value') && l.includes('grip'))).toBe(true);
     });
 });

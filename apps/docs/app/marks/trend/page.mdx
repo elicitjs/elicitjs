@@ -71,7 +71,7 @@ The parameters are channels. Rename a column with `channels: { slope: { field: "
   blurb="Omit the stages (default null) to leave both handles always active."
 />
 
-`axes` moves only the axis spines. The handles follow `anchor` and `probe`. `anchor` is 0 when 0 lies in the x domain, and the domain's start otherwise. Over a domain starting at 0 or above, that puts the intercept handle on a left/bottom y-axis. Pair it with `grip: "probe"` for a single slope handle at the domain's far end. The default pair of grips would put one on top of the intercept handle.
+`axes` moves only the axis spines. The handles follow `anchor` and `probe`. `anchor` is 0 when 0 lies in the x domain, and the domain's start otherwise. Over a domain starting at 0 or above, that puts the intercept handle on a left/bottom y-axis. Pair it with `grip: "probe"` for a single slope handle at the domain's far end.
 
 <Example
   code={leftBottomFrame}
@@ -83,11 +83,13 @@ The parameters are channels. Rename a column with `channels: { slope: { field: "
 
 <Section id="grip" title="Rotating the line">
 
-The slope grips sit on the line’s ends. Dragging one passes the line through the pointer, so the line rotates a full turn: drag an end up and over the anchor, and the line swings past vertical and down the other side. Both ends carry the same edit, and each stays inside the plot at every angle.
+The slope grips sit on the line’s ends. Dragging one passes the line through the pointer, so the line rotates a full turn: drag an end up and over the anchor, and the line swings past vertical and down the other side. Both ends carry the same edit, and each stays inside the plot at every angle. An end that would sit on the intercept handle is left out; the other end turns the line.
+
+Every handle stays inside the plot. Where the line runs out of the plot before the anchor, the intercept handle sits on the line's nearest point inside it, and the line turns about that point. Dragging it puts the line under the pointer at that x.
 
 A vertical line has no slope. The gesture holds while the pointer is in the anchor’s column, and `slope` grows without bound as you approach it. Bound it with a `clamp` on the column, as for any field.
 
-`grip: "probe"` pins a single grip at `x = probe` instead, sliding vertically at that column. Reachable slope is then capped at `ySpan / (probe − anchor)`.
+`grip: "probe"` puts a single grip at `x = probe` instead. Where the line leaves the plot before that column, the grip sits where the line leaves. Dragging it passes the line through the pointer, as the end grips do, so it reaches any slope.
 
 <Example
   code={swingTheLine}
@@ -100,7 +102,7 @@ A vertical line has no slope. The gesture holds while the pointer is in the anch
 
 <Section id="band" title="The band around the line">
 
-`trendBand` takes the same two parameters plus a **spread** on each: `interceptSpread` and `slopeSpread`, half-widths in the field’s own units. It draws every line those ranges allow. The envelope is exact: piecewise linear, with one kink where `x` crosses zero and only the intercept range is left.
+`trendBand` takes the same two parameters plus a **spread** on each: `interceptSpread` and `slopeSpread`, half-widths in the field’s own units. It draws every line those ranges allow. The envelope is exact: piecewise linear, with one kink where `x` crosses zero and only the intercept range is left. On a log or pow axis the band and its sampled lines bend with the line.
 
 The two marks are views of one dataset. Put a plane or probe edit on the band or on the line, not both, or it runs twice per gesture. The band's spread channels take `edit.trend.interceptSpread()` and `edit.trend.slopeSpread()`, shown below.
 

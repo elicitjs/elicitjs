@@ -17,19 +17,19 @@ export const api: ApiEntry[] = [
         name: "anchor",
         type: "number",
         default: "0 (if in x domain), else the first domain end",
-        desc: "x position of the intercept handle and the slope-rotation pivot. 0 is the classic y-intercept.",
+        desc: "x position of the intercept handle and the slope-rotation pivot. 0 is the classic y-intercept. Where the line is outside the plot at that x, the handle sits on the line's nearest point inside it, and the line turns about that point.",
       },
       {
         name: "grip",
         type: "\"end\" | \"probe\"",
         default: "\"end\"",
-        desc: "Where the slope grips sit. end mounts a pair on the line's own ends, and a drag passes the line through the pointer — so it swings all the way round. probe pins one at x = probe, sliding vertically at that column, which caps the reachable slope at ySpan / (probe − anchor).",
+        desc: "Where the slope grips sit. end puts one on each end of the drawn line. probe puts one at x = probe, or on the line's nearest point in the plot when the line leaves it before that column. Either way a drag passes the line through the pointer, so it reaches any slope. An end grip that would sit on the intercept handle is left out.",
       },
       {
         name: "probe",
         type: "number",
         default: "the other x-domain end",
-        desc: "The column a pinned slope grip sits at, under grip: \"probe\" only. Setting it under the default grip warns.",
+        desc: "The column the slope grip sits at, under grip: \"probe\" only. Setting it under the default grip warns.",
       },
       {
         name: "handles",
@@ -127,13 +127,13 @@ export const api: ApiEntry[] = [
         name: "grip",
         type: "\"end\" | \"probe\"",
         default: "\"end\"",
-        desc: "As trend — end mounts the slopeSpread grips on the ends of the band's own upper edge, so opening the cone is not capped by how far one pinned column reaches.",
+        desc: "As trend. end puts the slopeSpread grips on the ends of the band's upper edge, probe puts one at x = probe on that edge.",
       },
       {
         name: "handles",
         type: "boolean | \"hit\"",
         default: "true with an edit",
-        desc: "A grip on each spread: the intercept's at the anchor, the slope's on the upper edge (see grip). As on trend: unset, they draw where an edit reaches the row; false hides them; \"hit\" keeps them grabbable but invisible.",
+        desc: "A grip on each spread, on the band's upper edge: the intercept's at the anchor, the slope's where grip says. A grip whose point is outside the plot sits on the edge's nearest point inside it. As on trend: unset, they draw where an edit reaches the row; false hides them; \"hit\" keeps them grabbable but invisible.",
       },
       {
         name: "handleSize",
@@ -191,23 +191,17 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "edit.trend.intercept({ anchor, probe, ...EditOptions }) → Edit",
-      "edit.trend.slope({ anchor, probe, ...EditOptions }) → Edit",
-      "edit.trend.interceptSpread({ anchor, probe, ...EditOptions }) → Edit",
-      "edit.trend.slopeSpread({ anchor, probe, ...EditOptions }) → Edit",
+      "edit.trend.intercept({ anchor, ...EditOptions }) → Edit",
+      "edit.trend.slope({ anchor, ...EditOptions }) → Edit",
+      "edit.trend.interceptSpread({ anchor, ...EditOptions }) → Edit",
+      "edit.trend.slopeSpread({ anchor, ...EditOptions }) → Edit",
     ],
     options: [
       {
         name: "anchor",
         type: "number",
-        default: "the mark's anchor",
-        desc: "The pivot: the x whose value a rotation holds, and where an intercept drag places the line.",
-      },
-      {
-        name: "probe",
-        type: "number",
-        default: "the mark's probe",
-        desc: "The x a PINNED handle drag measures at (one drawn under grip: \"probe\"). An end-mounted grip, and a gesture carrying no node at all (a plane or probe pick), use the pointer's own x instead, so the line follows the cursor.",
+        default: "where the mark draws its intercept handle",
+        desc: "The pivot: the x whose value a rotation holds, and where an intercept drag places the line. Every drag measures at the pointer's own x, so the line follows the cursor.",
       },
     ],
     returns: (
