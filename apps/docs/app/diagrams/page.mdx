@@ -19,6 +19,8 @@ export default function Layout({ children }) {
 
 <Lead>Seven diagrams to start from. Each is a [network](/structure): a nodes table and a links table, plus a nesting table where boxes hold other boxes. Every gesture, icon and menu row writes those rows, so `getData()` returns the diagram as data. Copy one, then change its rows, colours and edits.</Lead>
 
+A flowchart, a data model and a kanban are also [widgets](/widgets/diagrams), built from a list of steps, tables or cards with their controls ready.
+
 All seven share one look: 1.5 px strokes, one accent colour, and dark text on light boxes in both themes. Node positions are columns you seed, so each diagram opens as drawn and keeps what a person moves. To place nodes by their links instead, see [Network layouts](/marks/network/layouts).
 
 Each diagram grows from icons beside its boxes and a right-click menu, both from the [UI layer](/ui). An icon or a menu row fires an edit the spec declares and names. An edit with `gesture: "commit"` answers no pointer, so only the UI fires it. A row made inside a box joins it: a `create` fired at a point inside a container nests the new row there, and `remove` on a box removes the rows inside it. Each is one undo step. See [Adding and removing nodes](/marks/hierarchy/editing#add-remove).

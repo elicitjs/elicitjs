@@ -15,6 +15,9 @@ export { histogram } from './histogram.js';
 export { region } from './region.js';
 export { thermometer } from './thermometer.js';
 export { labeledValue } from './labeledValue.js';
+export { kanban } from './kanban.js';
+export { dataModel } from './dataModel.js';
+export { flowchart } from './flowchart.js';
 
 // The widget guides (options, cell grid, slider track, prompt, quadrants) are
 // `guides.*`. How every widget is drawn is a design (designs.js), named by

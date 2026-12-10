@@ -1,0 +1,12 @@
+const chart = Elicit(widgets.kanban({
+  question: "Where is each task this week?",
+  columns: [
+    { name: "To do", cards: ["Write the survey", "Recruit ten people", "Book a room"] },
+    { name: "Doing", cards: ["Ethics form"] },
+    { name: "Done", cards: ["Literature review"] },
+  ],
+}));
+mount(chart.dom());
+
+// The kanban's own controls: + under a column, a bin beside a card, a menu.
+ui.attach(chart, widgets.kanban.ui(chart), { motion: true });

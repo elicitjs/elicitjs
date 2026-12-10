@@ -1,0 +1,96 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import kanban from './_examples/kanban.example.txt';
+import flowchart from './_examples/flowchart.example.txt';
+import dataModel from './_examples/data-model.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Diagrams
+
+<Lead>`widgets.kanban`, `widgets.flowchart` and `widgets.dataModel` build a board or a diagram from a list of cards, steps or tables. Each returns an `ElicitSpec`, like every [widget](/widgets), and each has a **UI preset**, `widgets.<name>.ui(chart)`, with the controls it needs: a **+** that adds a card, a bin that removes one, a right-click menu.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="controls" title="Attach the controls">
+
+Make the chart, then pass the preset to [`ui.attach`](/ui). The preset returns the UI layer parts for the widget's own edits, so constraints and undo apply to every change.
+
+```js
+const chart = Elicit(widgets.kanban({ columns }));
+mount(chart.dom());
+ui.attach(chart, widgets.kanban.ui(chart), { motion: true });
+```
+
+A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Attach its preset in code the same way. The card that the [MCP server](/start) draws attaches it from the widget's `type`.
+
+</Section>
+
+<Section id="kanban" title="Kanban">
+
+`columns` lists the columns left to right, each as `{ name, cards }` with its cards from the top. A string is an empty column. Each column grows to fit its cards.
+
+<Example
+  code={kanban}
+  title="Kanban"
+  blurb="Columns of cards, with a + under each column."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a card to reorder it, or into another column. Hover a column and click <b>+</b> under it to add a card. <b>Double-click</b> a card or a column&rsquo;s name to type. <b>Right-click</b> the board to add a column.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="flowchart" title="Flowchart">
+
+`steps` lists the steps as `{ id, label, kind }`. `kind` is `"terminal"` for a start or an end, `"step"` (the default) or `"decision"`. `id` defaults to the label in lower case with dashes. `links` joins two steps by id, with an optional `label`. A step with no `x` and `y` is placed by its links, top to bottom.
+
+<Example
+  code={flowchart}
+  title="Flowchart"
+  blurb="Steps, decisions and ends, placed by their links."
+  tall
+  try={(
+    <>
+      Bring the pointer to a step&rsquo;s edge and click <b>+</b> to add a linked step. <b>Drag</b> from a port to link two steps. <b>Double-click</b> a step or a link to type. <b>Right-click</b> the board to add a step, a decision or an end.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="data-model" title="Data model">
+
+`tables` lists the tables as `{ name, fields }`. A field is `{ name, type, key }`, with `key` `"PK"`, `"FK"` or `""`, or a bare name. `relationships` joins two fields named `"table.field"`. Each end draws a crow&rsquo;s foot: `sourceEnd` defaults to `"onlyOne"` and `targetEnd` to `"zeroOrMany"`. The tables are placed by the relationships between their fields.
+
+<Example
+  code={dataModel}
+  title="Data model"
+  blurb="Tables of fields, with a + under each table."
+  tall
+  try={(
+    <>
+      Hover a table and click <b>+</b> under it to add a field. <b>Drag</b> from a field&rsquo;s side to another field to relate them. <b>Right-click</b> a relationship to change its ends, or the board to add a table.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="answer" title="The answer">
+
+`getData()` returns the board as rows: a nodes table, a nesting table that puts each card in its column or each field in its table, and a links table for a flowchart&rsquo;s links and a data model&rsquo;s relationships. The rows use the option names: `label`, `kind`, `source`, `target`, `sourceEnd`. A card&rsquo;s or a field&rsquo;s `parent` is its column&rsquo;s or table&rsquo;s id, and a field&rsquo;s id is `"table.field"`.
+
+To change a diagram beyond what the options cover, start from the plain-mark versions on [Diagrams: flowcharts, data models and more](/diagrams).
+
+</Section>

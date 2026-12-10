@@ -66,7 +66,8 @@ export function createRecorder(namespaces) {
 
         /** @param {string} ns @returns {Record<string, any>} */
         const lookalike = (ns) => Object.fromEntries(
-            [...tables[ns]].filter(([type]) => !type.includes('.')).map(([type, factory]) => [type, recording(ns, type, factory)]),
+            // A widget's UI preset (`widgets.kanban.ui`) is not grammar: it comes along as it is.
+            [...tables[ns]].filter(([type]) => !type.includes('.')).map(([type, factory]) => [type, Object.assign(recording(ns, type, factory), factory)]),
         );
 
         // `when` and `format` members stay real functions, since a spec may call

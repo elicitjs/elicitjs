@@ -133,6 +133,9 @@ export const WIDGET_OPTIONS = {
     region: ['domain', 'value', 'stage'],
     thermometer: ['domain', 'step', 'value', 'stage'],
     labeledValue: ['input', 'value', 'domain', 'label', 'stage'],
+    kanban: ['columns'],
+    dataModel: ['tables', 'relationships'],
+    flowchart: ['steps', 'links'],
 };
 
 /** The options each `ui.*` part reads (ui/). Not spec keywords: the `ui` layer

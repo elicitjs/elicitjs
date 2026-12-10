@@ -25,7 +25,7 @@ export default function Layout({ children }) {
 
 <Section id="attach" title="Attach and detach">
 
-Make the chart, then attach the parts you want. `ui.contextMenu`, `ui.actions` and `ui.handles` work on any chart. [`ui.network`](/marks/network/ui) is a preset for node-link charts. `ui.custom` is a part of your own.
+Make the chart, then attach the parts you want. `ui.contextMenu`, `ui.actions` and `ui.handles` work on any chart. [`ui.network`](/marks/network/ui) is a preset for node-link charts. `ui.custom` is a part of your own. A [diagram widget](/widgets/diagrams) returns its own parts: `ui.attach(chart, widgets.kanban.ui(chart))`.
 
 ```js
 const chart = Elicit(spec);

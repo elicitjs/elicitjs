@@ -1,0 +1,22 @@
+const chart = Elicit(widgets.flowchart({
+  question: "What happens after an order is placed?",
+  steps: [
+    { id: "start", label: "Order placed", kind: "terminal" },
+    { id: "stock", label: "In stock?", kind: "decision" },
+    { id: "supplier", label: "Order from supplier" },
+    { id: "pack", label: "Pack the order" },
+    { id: "ship", label: "Ship it" },
+    { id: "end", label: "Delivered", kind: "terminal" },
+  ],
+  links: [
+    { source: "start", target: "stock" },
+    { source: "stock", target: "pack", label: "yes" },
+    { source: "stock", target: "supplier", label: "no" },
+    { source: "supplier", target: "pack" },
+    { source: "pack", target: "ship" },
+    { source: "ship", target: "end" },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.flowchart.ui(chart), { motion: true });

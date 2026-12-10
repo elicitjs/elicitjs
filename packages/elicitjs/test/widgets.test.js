@@ -162,14 +162,14 @@ describe('an old name warns with the fix and is not read', () => {
     });
 });
 
-describe("question defaults to '' on all 13 widgets", () => {
+describe("question defaults to '' on every widget", () => {
     // The sentences eight widgets used to draw when `question` was unset.
     const OLD_DEFAULTS = ['Allocate the budget', 'Set your interval', 'How often?', 'Set the value',
         'Drag the region', 'Rank these items', 'Place tokens to express probability'];
     const OPTIONS = { matrix: { questions: ['q1', 'q2'] } };
     const NAMES = Object.keys(widgets);
 
-    it('there are 13 widgets', () => expect(NAMES.length).toBe(13));
+    it('there are 16 widgets', () => expect(NAMES.length).toBe(16));
 
     for (const name of NAMES) {
         it(`${name} draws no prompt, and keeps its margins`, async () => {

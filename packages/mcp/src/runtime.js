@@ -138,15 +138,23 @@ function serial(fn) {
 }
 
 // ── Input ────────────────────────────────────────────────────────────────────
-/** A JSON spec as the program `const chart = Elicit(compile(json)); mount(chart.dom());`.
- *  For a page; the headless runtime passes the spec in as `__spec` instead. */
+/** The program that draws the JSON spec in `name`. A widget with a UI preset
+ *  (`widgets.kanban.ui`) gets its controls, as the card attaches them. */
+function drawSpec(name) {
+    return `const chart = Elicit(compile(${name}));\nmount(chart.dom());\n` +
+        `const preset = ${name}.widget && widgets[${name}.widget.type] && widgets[${name}.widget.type].ui;\n` +
+        'if (preset) ui.attach(chart, preset(chart), { motion: true });\n';
+}
+
+/** A JSON spec as a program that draws it. For a page; the headless runtime
+ *  passes the spec in as `__spec` instead. */
 export function specCode(spec) {
-    return `const chart = Elicit(compile(${JSON.stringify(spec)}));\nmount(chart.dom());\n`;
+    return `const __spec = ${JSON.stringify(spec)};\n${drawSpec('__spec')}`;
 }
 
 /** The program for a tool input: `{ spec }` or `{ code }`. */
 export function programOf(input) {
-    if (input.spec != null) return 'const chart = Elicit(compile(__spec));\nmount(chart.dom());\n';
+    if (input.spec != null) return drawSpec('__spec');
     return input.code;
 }
 

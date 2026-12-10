@@ -28,6 +28,19 @@ export const WIDGET_PURPOSE = {
     region: 'an x range and a y range',
     thermometer: 'one number on a vertical scale',
     labeledValue: 'type a number or a short answer',
+    kanban: 'cards in columns, with + and remove',
+    dataModel: 'tables, fields, relationships',
+    flowchart: 'steps, decisions, links',
+};
+
+/**
+ * A widget whose full option types are too long for the instructions: its
+ * options as a short example shape instead.
+ */
+const WIDGET_SHAPE = {
+    kanban: '{ columns: [{ name, cards: [string] }] }',
+    dataModel: '{ tables: [{ name, fields: [{ name, type, key: "PK"|"FK" }] }], relationships: [{ source: "table.field", target, label }] }',
+    flowchart: '{ steps: [{ id, label, kind: "terminal"|"step"|"decision" }], links: [{ source, target, label }] }',
 };
 
 /** Top-level members of an interface body: name -> type text. */
@@ -62,7 +75,11 @@ function optionsTypes() {
     const index = fs.readFileSync(path.join(LIB_DIR, 'src', 'index.d.ts'), 'utf8');
     const block = /export const widgets: \{([\s\S]*?)\n\};/.exec(index);
     const out = {};
-    if (block) for (const m of block[1].matchAll(/(\w+)\(options\?: (\w+)\)/g)) out[m[1]] = m[2];
+    if (block) {
+        for (const m of block[1].matchAll(/(\w+)\(options\?: (\w+)\)/g)) out[m[1]] = m[2];
+        // A widget with a UI preset: `kanban: WidgetWithUi<KanbanOptions>`.
+        for (const m of block[1].matchAll(/(\w+): WidgetWithUi<(\w+)>/g)) out[m[1]] = m[2];
+    }
     return out;
 }
 
@@ -82,7 +99,8 @@ export function widgetRecipes() {
                 const t = known[o] ? jsonType(o, known[o]) : null;
                 return t ? `${o}: ${t}` : o;
             });
-        return `${name}: ${WIDGET_PURPOSE[name] || name}. { ${parts.join(', ')} }`;
+        const shape = WIDGET_SHAPE[name] || `{ ${parts.join(', ')} }`;
+        return `${name}: ${WIDGET_PURPOSE[name] || name}. ${shape}`;
     });
 }
 
