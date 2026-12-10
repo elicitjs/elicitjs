@@ -16,6 +16,9 @@ const warnRelativePaired = () => warn(
     'nothing. Use the default mode: "absolute".', { at: 'mode' }
 );
 
+/** A longitude channel: its paired scale's partner is latitude. @param {any} ch */
+const isLon = (ch) => !!(ch && ch.scale && ch.scale.paired === 'lat');
+
 /**
  * Move a box on a paired axis (a geoRect's west/east or south/north) by the
  * pointer's travel since the grab, keeping its size and staying inside a declared
@@ -278,8 +281,13 @@ export function brushRect(options = {}) {
             let placed = false;
             for (const ch of ctx.channels) {
                 if (!ch.field || !fields.includes(ch.field)) continue;
-                const value = invertChannel(ch, ctx.pointer);
+                let value = invertChannel(ch, ctx.pointer);
                 if (value === undefined) continue;
+                // A longitude edge stays within half a turn of where it was, so an
+                // edge dragged over the antimeridian goes past 180 instead of the
+                // box turning the long way round.
+                const was = Number(datum[ch.field]);
+                if (isLon(ch) && Number.isFinite(was)) value += 360 * Math.round((was - value) / 360);
                 out[ch.field] = value;
                 placed = true;
             }

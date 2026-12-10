@@ -8,7 +8,7 @@
 import { edgeInsetOf, rectAt } from '../pick.js';
 import { brushDrag, brushRelease } from './brush.js';
 import { encodeEdge } from '../../plot/mark.js';
-import { screenAxisOf } from '../../core/encoding.js';
+import { axisOf, screenAxisOf } from '../../core/encoding.js';
 
 /**
  * Which field currently sits at the low- and high-pixel edge of one screen axis's
@@ -18,7 +18,7 @@ import { screenAxisOf } from '../../core/encoding.js';
  * @param {any} datum
  * @param {string[]} names the edit's channels
  * @param {'x' | 'y'} axis
- * @returns {{ loField: string, hiField: string } | null}
+ * @returns {{ loField: string, hiField: string, lo: number, hi: number } | null}
  */
 function edgeFields(feature, scales, datum, names, axis) {
     const ch = feature.channels || {};
@@ -31,7 +31,7 @@ function edgeFields(feature, scales, datum, names, axis) {
     if (p1 == null || p2 == null) return null;
     const loField = p1 <= p2 ? s1.field : s2.field;
     const hiField = p1 <= p2 ? s2.field : s1.field;
-    return { loField, hiField };
+    return { loField, hiField, lo: Math.min(p1, p2), hi: Math.max(p1, p2) };
 }
 
 /**
@@ -46,9 +46,10 @@ function edgeFields(feature, scales, datum, names, axis) {
  * @param {number} edgeInset
  * @param {'both' | 'x' | 'y' | 'none'} resize
  * @param {boolean} move
+ * @param {'left' | 'right' | null} cut the side of the node on the antimeridian, if any
  * @returns {{ zone: 'corner' | 'edgeX' | 'edgeY' | 'body', fields: string[], falling?: boolean } | null}
  */
-function classifyZone2D(feature, scales, datum, node, names, px, py, edgeInset, resize, move) {
+function classifyZone2D(feature, scales, datum, node, names, px, py, edgeInset, resize, move, cut) {
     const left = node.x, right = node.x + node.width;
     const top = node.y, bottom = node.y + node.height;
 
@@ -63,7 +64,16 @@ function classifyZone2D(feature, scales, datum, node, names, px, py, edgeInset, 
     if (xf) {
         const dl = Math.abs(px - left), dr = Math.abs(px - right);
         onLeft = dl <= dr;
-        if (Math.min(dl, dr) <= edgeInset) xEdge = onLeft ? xf.loField : xf.hiField;
+        /** @type {string | null} */
+        let field = onLeft ? xf.loField : xf.hiField;
+        // A piece of a cut box: the side on the cut is no edge, and the other
+        // side is the edge drawn there.
+        if (cut) {
+            const side = onLeft ? left : right;
+            field = cut === (onLeft ? 'left' : 'right') ? null
+                : Math.abs(side - xf.lo) <= Math.abs(side - xf.hi) ? xf.loField : xf.hiField;
+        }
+        if (field && Math.min(dl, dr) <= edgeInset) xEdge = field;
     }
     /** @type {string | null} */
     let yEdge = null;
@@ -109,15 +119,28 @@ export const brushRectDriver = {
         const resize = /** @type {any} */ (edit).resize || 'both';
         const move = /** @type {any} */ (edit).move !== false;
         const names = edit.channels || [];
+        // A box in longitude may be cut in two at the antimeridian.
+        const lonBox = names.some((n) => axisOf(n) === 'lon');
         let changed = false;
 
         /** @param {number} px @param {number} py */
         const classifyAt = (px, py) => {
             const hit = rectAt(marks, px, py, edgeInset);
-            // The rect is the hit target; a geoRect also draws a ring for the same row.
-            const node = hit != null ? marks.find((m) => m.index === hit && m.type === 'rect') : null;
+            // The rect is the hit target; a geoRect also draws a ring for the same row,
+            // and one rect for each piece of a box cut at the antimeridian.
+            const pieces = hit != null ? marks.filter((m) => m.index === hit && m.type === 'rect') : [];
+            const node = pieces.find((m) => px >= m.x - edgeInset && px <= m.x + m.width + edgeInset
+                && py >= m.y - edgeInset && py <= m.y + m.height + edgeInset) || pieces[0];
+            // A piece's side that faces away from the other pieces lies on the cut.
+            /** @type {'left' | 'right' | null} */
+            let cut = null;
+            if (node && pieces.length > 1 && lonBox) {
+                const others = pieces.filter((m) => m !== node);
+                const mid = others.reduce((sum, m) => sum + m.x + m.width / 2, 0) / others.length;
+                cut = mid > node.x + node.width / 2 ? 'left' : 'right';
+            }
             const zone = (hit != null && node)
-                ? classifyZone2D(feature, scales, data[hit], node, names, px, py, edgeInset, resize, move)
+                ? classifyZone2D(feature, scales, data[hit], node, names, px, py, edgeInset, resize, move, cut)
                 : null;
             return { hit, zone };
         };
