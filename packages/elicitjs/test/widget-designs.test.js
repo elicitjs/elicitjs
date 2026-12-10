@@ -20,6 +20,12 @@ const OPTIONS = {
     ranking: { options: ['Cost', 'Speed', 'Quality'] },
     allocation: {}, probabilityTokens: {}, interval: {}, histogram: {}, region: {}, thermometer: {},
     labeledValue: {}, lineCone: {},
+    kanban: { columns: [{ name: 'To do', cards: ['a', 'b'] }, 'Done'] },
+    dataModel: {
+        tables: [{ name: 'users', fields: [{ name: 'id', key: 'PK' }] }, { name: 'orders', fields: ['id', { name: 'user_id', key: 'FK' }] }],
+        relationships: [{ source: 'users.id', target: 'orders.user_id' }],
+    },
+    flowchart: { steps: [{ id: 'a', label: 'Start', kind: 'terminal' }, { id: 'b', label: 'Go?', kind: 'decision' }, 'Do it'], links: [{ source: 'a', target: 'b' }, { source: 'b', target: 'do-it' }] },
 };
 
 /** Mount a spec and draw it once. */
@@ -42,7 +48,7 @@ const all = (el, tag) => [...el.dom().querySelectorAll(tag)];
 const num = (node, name) => +node.getAttribute(name);
 
 describe('every widget in every design', () => {
-    it('covers all thirteen widgets', () => {
+    it('covers every widget', () => {
         expect(Object.keys(OPTIONS).sort()).toEqual(Object.keys(widgets).sort());
     });
     for (const theme of [...DESIGN_THEMES, 'dark']) {

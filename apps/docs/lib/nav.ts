@@ -136,7 +136,10 @@ export const SITE: NavGroup[] = [
   },
   {
     group: "Widgets",
-    pages: [{ href: "/widgets", title: "Survey instruments" }],
+    pages: [
+      { href: "/widgets", title: "Survey instruments" },
+      { href: "/widgets/diagrams", title: "Diagrams" },
+    ],
   },
   {
     group: "Advanced & reference",

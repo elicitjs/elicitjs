@@ -19,7 +19,7 @@ export const routes = [
     '/editing/existence', '/editing/probe', '/editing/axis',
     '/editing/external-controls',
     '/ui',
-    '/editing/history', '/widgets', '/scales', '/schema', '/structure', '/diagrams', '/dataset', '/constraints', '/layout',
+    '/editing/history', '/widgets', '/widgets/diagrams', '/scales', '/schema', '/structure', '/diagrams', '/dataset', '/constraints', '/layout',
     '/effects', '/guides', '/theming', '/theming/themes', '/looks', '/playground',
     '/case-studies/glyphs',
     '/case-studies/du-bois-wrapped', '/case-studies/du-bois-spiral',

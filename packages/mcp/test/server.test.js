@@ -174,7 +174,8 @@ describe('the token budget', () => {
         expect(tokens(JSON.stringify(all))).toBeLessThan(2150);
         expect(tokens(JSON.stringify(chat))).toBeLessThan(1150);
         expect(tokens(JSON.stringify(build))).toBeLessThan(1200);
-        for (const mode of ['chat', 'build', 'all']) expect(tokens(instructions(mode)), mode).toBeLessThan(750);
+        // 750 until the board widgets (kanban, dataModel, flowchart) added about 80 (all: 858).
+        for (const mode of ['chat', 'build', 'all']) expect(tokens(instructions(mode)), mode).toBeLessThan(875);
     });
 
     it('keeps the guide and every reference short', () => {

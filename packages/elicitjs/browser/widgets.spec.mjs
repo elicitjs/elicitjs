@@ -1,6 +1,6 @@
 // Widgets: the matrix probe, the ranking card, the designs and the tokens.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
-import { test, check, open, settled, data, at, drag } from './kit.mjs';
+import { test, check, open, settled, data, at, drag, near, buttons } from './kit.mjs';
 
 test('Probe on a matrix: no flicker, no stale preview', async ({ page }) => {
     // The matrix was the worst case: substituting the whole dataset for a hover
@@ -165,3 +165,64 @@ test('Widgets: the ranking card, its motion, and the designs', async ({ page }) 
         }
     }
 });
+
+test('Board widgets: the kanban preset adds and moves cards, the diagram presets show their icons', async ({ page }) => {
+    // A preset is HTML laid over the chart, placed from measured boxes, so only
+    // a real browser shows the + under the right column.
+    await open('/widgets/diagrams', '#kanban .chart svg');
+    await page.locator('#kanban .chart svg').first().scrollIntoViewIfNeeded();
+    await settled();
+    const parentOf = (rows, id) => rows.nesting.find((l) => l.child === id)?.parent;
+
+    // -- Kanban: + under "Done" adds a card to it
+    const done = await page.$eval('#kanban .chart > div', (e) => {
+        const v = e.__chart.scene({ mark: 'column/box' }).find((s) => s.datum.id === 'done');
+        const p = e.__chart.toClient({ x: v.center.x, y: v.box.y + v.box.height - 6 });
+        return { x: p.x, y: p.y };
+    });
+    await near(done);
+    let plus = null;
+    for (let k = 0; k < 20 && !plus; k++) {
+        plus = (await buttons('kanban')).find((b) => b.label === 'Add a card') || null;
+        if (!plus) await page.waitForTimeout(50);
+    }
+    check('kanban: hovering a column shows "Add a card"', !!plus, JSON.stringify(await buttons('kanban')));
+    if (plus) {
+        await page.mouse.move(plus.x, plus.y, { steps: 3 });
+        await page.mouse.click(plus.x, plus.y);
+        await settled();
+        const rows = await data('kanban');
+        const added = rows.nodes.find((d) => d.kind === 'card' && d.label === 'New card');
+        check('kanban: the new card joins the column the + is under', added && parentOf(rows, added.id) === 'done', JSON.stringify(added));
+    }
+
+    // -- Kanban: drag a card into another column
+    const card = await at('kanban', { mark: 'card/box' });
+    const doing = await page.$eval('#kanban .chart > div', (e) => {
+        const v = e.__chart.scene({ mark: 'column/box' }).find((s) => s.datum.id === 'doing');
+        return e.__chart.toClient(v.center);
+    });
+    const firstCard = (await data('kanban')).nodes.find((d) => d.kind === 'card').id;
+    await drag(card, doing);
+    check('kanban: a card dragged onto another column moves into it', parentOf(await data('kanban'), firstCard) === 'doing',
+        JSON.stringify((await data('kanban')).nesting));
+
+    // -- Data model: hovering a table shows its + and bin
+    const dm = page.locator('#data-model .chart > div').first();
+    await dm.scrollIntoViewIfNeeded();
+    await settled();
+    const table = await dm.evaluate((e) => {
+        const v = e.__chart.scene({ mark: 'table/box' })[0];
+        return e.__chart.toClient({ x: v.center.x, y: v.box.y + 8 });
+    });
+    await near(table);
+    // The icons fade in (`motion`), so look for them for up to a second.
+    let labels = [];
+    for (let k = 0; k < 20 && !labels.includes('Add a field'); k++) {
+        labels = (await buttons('data-model')).map((b) => b.label);
+        if (!labels.includes('Add a field')) await page.waitForTimeout(50);
+    }
+    check('dataModel: hovering a table shows "Add a field" and "Remove table"',
+        labels.includes('Add a field') && labels.includes('Remove table'), JSON.stringify(labels));
+});
+

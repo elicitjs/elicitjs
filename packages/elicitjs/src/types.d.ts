@@ -4324,6 +4324,36 @@ export interface RegionWidgetOptions extends WidgetOptions {
 export interface ThermometerOptions extends WidgetOptions { domain?: [number, number]; step?: number; value?: number }
 export interface LabeledValueOptions extends WidgetOptions { input?: 'number' | 'text'; value?: any; domain?: [number, number]; label?: string }
 
+// ── Boards and diagrams. Each has a UI preset, `widgets.<name>.ui(chart)`: the
+// `ui` parts for its own edits, passed to `ui.attach`.
+
+export interface KanbanOptions extends Omit<WidgetOptions, 'stage'> {
+  /** Left to right. A column is its name and its cards, top to bottom; a bare
+   *  string is an empty column. Default "To do", "Doing" and "Done", empty. */
+  columns?: (string | { name: string; cards?: string[] })[];
+}
+
+export interface DataModelOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A field is its name, type and key; a bare string is a field with no type and no key. */
+  tables?: { name: string; fields?: (string | { name: string; type?: string; key?: 'PK' | 'FK' | '' })[] }[];
+  /** Each end names a field as `"table.field"`. An end's crow's foot defaults to
+   *  `onlyOne` at the source and `zeroOrMany` at the target. */
+  relationships?: {
+    source: string; target: string; label?: string;
+    sourceEnd?: 'one' | 'onlyOne' | 'zeroOrOne' | 'many' | 'oneOrMany' | 'zeroOrMany';
+    targetEnd?: 'one' | 'onlyOne' | 'zeroOrOne' | 'many' | 'oneOrMany' | 'zeroOrMany';
+  }[];
+}
+
+export interface FlowchartOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a step with that label. `id` defaults to the label in lower
+   *  case with dashes, `kind` to `'step'`. A step with no `x` and `y` (0 to 100,
+   *  y up) is placed by its links. */
+  steps?: (string | { id?: string; label: string; kind?: 'terminal' | 'step' | 'decision'; x?: number; y?: number })[];
+  /** From one step to another, by id. */
+  links?: { source: string; target: string; label?: string }[];
+}
+
 // ── The `ui` layer: menus, icons and handles laid over a chart after it is made
 // (`ui.attach(chart, parts)`). Not part of a spec and with no JSON form. It reads
 // the chart through `scene` / `hit` / `scale` / `edits` and writes through

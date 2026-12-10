@@ -1,0 +1,16 @@
+const chart = Elicit(widgets.dataModel({
+  question: "How are users, orders and products related?",
+  tables: [
+    { name: "users", fields: [{ name: "id", type: "int", key: "PK" }, { name: "email", type: "text" }, { name: "name", type: "text" }] },
+    { name: "orders", fields: [{ name: "id", type: "int", key: "PK" }, { name: "user_id", type: "int", key: "FK" }, { name: "product_id", type: "int", key: "FK" }, { name: "total", type: "numeric" }] },
+    { name: "products", fields: [{ name: "id", type: "int", key: "PK" }, { name: "sku", type: "text" }, { name: "price", type: "numeric" }] },
+  ],
+  // Each end names a field as "table.field".
+  relationships: [
+    { source: "users.id", target: "orders.user_id", label: "places" },
+    { source: "products.id", target: "orders.product_id", label: "appears in" },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.dataModel.ui(chart), { motion: true });

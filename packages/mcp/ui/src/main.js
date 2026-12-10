@@ -10,7 +10,7 @@
 // `read_chart` and writes with `update_chart`. Each change also goes to the
 // model's context, for hosts that deliver it.
 import { App, PostMessageTransport, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
-import { Elicit, compile, setTheme } from 'elicitjs';
+import { Elicit, compile, setTheme, ui, widgets } from 'elicitjs';
 import { readback, keyFields, answerText } from './readback.js';
 
 const root = document.getElementById('chart');
@@ -301,6 +301,9 @@ function draw(spec, keep = null) {
         return;
     }
     root.append(chart.dom());
+    // A widget that needs controls (a kanban's +, a flowchart's menu) brings them.
+    const preset = spec.widget && widgets[spec.widget.type] && widgets[spec.widget.type].ui;
+    if (preset) ui.attach(chart, preset(chart), { motion: true });
     const seed = clone(chart.getData());
     if (keep && keep.now !== undefined) chart.setData(keep.now);
     if (keep && keep.stage != null) chart.setStage(keep.stage);

@@ -71,6 +71,9 @@ import type {
   HistogramOptions,
   IntervalOptions,
   LabeledValueOptions,
+  KanbanOptions,
+  DataModelOptions,
+  FlowchartOptions,
   LegendEditOptions,
   LegendElementOptions,
   LegendColorOptions,
@@ -535,7 +538,19 @@ export const widgets: {
   region(options?: RegionWidgetOptions): ElicitSpec;
   thermometer(options?: ThermometerOptions): ElicitSpec;
   labeledValue(options?: LabeledValueOptions): ElicitSpec;
+  /** Columns of cards. `kanban.ui(chart)` adds a card, a column and a bin. */
+  kanban: WidgetWithUi<KanbanOptions>;
+  /** Tables of fields and the relationships between them. `dataModel.ui(chart)` adds fields, tables and a menu for each end. */
+  dataModel: WidgetWithUi<DataModelOptions>;
+  /** Steps, decisions and links. `flowchart.ui(chart)` adds linked steps and a menu. */
+  flowchart: WidgetWithUi<FlowchartOptions>;
 };
+
+/**
+ * A widget that needs controls beside the chart. `ui(chart)` returns the `ui`
+ * parts for its own edits: `ui.attach(chart, widgets.kanban.ui(chart))`.
+ */
+export type WidgetWithUi<O> = ((options?: O) => ElicitSpec) & { ui(chart: Chart): UiPart[] };
 
 /**
  * The AUTHORING KIT — what you build new vocabulary FROM. Deliberately outside the

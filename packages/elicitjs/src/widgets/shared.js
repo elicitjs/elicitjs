@@ -86,6 +86,9 @@ const SHAPES = {
     histogram: { bins: check(LIST, '["0-1", "1-2", "2-3", "3-4", "4+"]'), domain: check(RANGE, '[0, 40]'), value: check(LIST, 'the domain\'s low end in each bin') },
     region: { value: check(OBJECT, '{}') },
     thermometer: { domain: check(RANGE, '[0, 100]'), step: check(POSITIVE, 'no step') },
+    kanban: { columns: check(LIST, '["To do", "Doing", "Done"]') },
+    dataModel: { tables: check(LIST, '[]'), relationships: check(LIST, '[]') },
+    flowchart: { steps: check(LIST, '[]'), links: check(LIST, '[]') },
     labeledValue: { input: check(oneOf('number', 'text'), '"number"'), domain: check(RANGE, '[0, 100]') },
 };
 
@@ -243,4 +246,33 @@ export function tileLayout({ count, layout, t, width, height, size }) {
         // The first row starts one gap into the plot, so the prompt comes down with it.
         promptY: gap - 18,
     };
+}
+
+// ── diagrams and boards ──────────────────────────────────────────────────────
+
+/** A board's margins: room for the prompt over it, asked or not. */
+export function boardMargins() {
+    return { top: PROMPT, right: EDGE, bottom: EDGE, left: EDGE };
+}
+
+/**
+ * A name as an id: lower case, words joined by '-'.
+ * @param {string} name
+ */
+export function slug(name) {
+    return String(name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+/**
+ * The ids as given, with a number added to each repeat.
+ * @param {string[]} ids
+ * @returns {string[]}
+ */
+export function uniqueIds(ids) {
+    const seen = new Map();
+    return ids.map((id) => {
+        const n = (seen.get(id) || 0) + 1;
+        seen.set(id, n);
+        return n === 1 ? id : `${id}-${n}`;
+    });
 }

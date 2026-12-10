@@ -14,6 +14,7 @@ paths:
 - `ui.attach(chart, parts)` lays HTML over a chart after it is made. It is not grammar: nothing in `ui.*` is a spec keyword or has a JSON form. Keep it out of `src/json`, the grammar loop of `check:exports` and `ElicitSpec`.
 - A part is `{ type, mount(ctx) → dispose }`. `ui.custom(mount)` is the author's own. The built-in parts use only `UiContext` and the chart's public methods, so a third party can write the same. Don't reach into the engine from `src/ui`.
 - No DOM access at import: `src/ui` must load where there is no `document` (`test/ui-ssr.test.js`).
+- A widget's UI preset (`widgets.kanban.ui`, `.claude/rules/widgets.md`) is a list of these parts. `src/widgets` may import `src/ui`; `src/ui` never imports a widget.
 
 ## Reading and writing
 
