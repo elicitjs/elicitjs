@@ -1,0 +1,65 @@
+// Chance of winning, read as one continuous needle: left is a sure Democratic
+// win, right a sure Republican one. `rep` is the chance the Republican wins.
+// The coloured arc is a pie over a second table of thin, equal slices, each
+// coloured by where it sits on the same 0–1 span.
+const SLICES = 180;
+const pct = (v) => Math.round(Math.max(v, 1 - v) * 100);
+
+const chart = Elicit({
+  width: 360, height: 240,
+  margins: { top: 50, right: 40, bottom: 10, left: 40 },
+  axes: false,
+  overflow: "visible",
+  schema: {
+    structure: "table",
+    tables: {
+      data: { rep: { type: "quantitative", domain: [0, 1] } },
+      bands: {
+        t: { type: "quantitative", domain: [0, 1] },
+        w: { type: "quantitative" },
+      },
+    },
+  },
+  data: {
+    data: [{ rep: 0.74 }],
+    bands: Array.from({ length: SLICES }, (_, i) => ({ t: (i + 0.5) / SLICES, w: 1 })),
+  },
+  constraints: [snap({ step: 0.01 })],
+  marks: [
+    arc({
+      table: "bands",
+      outerRadius: 120, innerRadius: 84, start: 180, end: 0,
+      channels: {
+        theta: { field: "w" },
+        fill: { field: "t", scale: { scheme: "rdbu", reverse: true } },
+        stroke: { field: "t", scale: { scheme: "rdbu", reverse: true } },
+      },
+    }),
+    axisRadial({
+      outerRadius: 120, tickSize: 0, tickPadding: 10, fontSize: 10,
+      tickValues: [0, 0.25, 0.5, 0.75, 1],
+      tickFormat: (v) => (v === 0.5 ? "50%" : `${pct(v)}% ${v < 0.5 ? "D" : "R"}`),
+      channels: { theta: { field: "rep", scale: { range: [180, 0] } } },
+    }),
+    needle({
+      length: 112, baseWidth: 8, handleSize: 7,
+      channels: {
+        theta: {
+          field: "rep",
+          scale: { range: [180, 0] },
+          edit: rotate({ pivot: "mark", fold: false, pick: "direct" }),
+        },
+      },
+    }),
+    text({
+      fontSize: 15, dy: 30,
+      format: (v) => (pct(v) === 50 ? "Tossup" : `${pct(v)}% chance ${v < 0.5 ? "Democrat" : "Republican"}`),
+      channels: {
+        text: { field: "rep" },
+        textAnchor: { value: "middle" },
+        lineAnchor: { value: "middle" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

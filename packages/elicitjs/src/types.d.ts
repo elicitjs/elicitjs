@@ -3775,9 +3775,11 @@ export interface LineOptions extends MarkOptions, HandleOptions {
   /** Join each line's last point to its first, and fill the region inside. */
   closed?: boolean;
 }
-export interface NeedleOptions extends MarkOptions, HandleOptions {
+export interface NeedleOptions extends MarkOptions {
   /** Needle length in px (else the `size` channel). */
   length?: number;
+  /** Radius of the round hub at the pivot, in px (default 5). The hub is part of the needle's one shape; 0 draws none. */
+  handleSize?: number;
   /** Width of the needle's base, in px. */
   baseWidth?: number;
   /** Width of the needle's tip, in px. 0 (the default) tapers to a point; equal to `baseWidth` draws a bar of even width. */

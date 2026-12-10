@@ -1,0 +1,70 @@
+// A gauge: a needle and a track over one field.
+// The route is a 270° arc about the plot's centre, from 225° (about 7 o'clock)
+// round the top to -45° (about 5 o'clock). The needle's theta range is the same
+// span, so the end of the track sits where the needle points.
+const START = 225;
+const END = -45;
+// The plot is 212 x 196 px inside the margins, so its centre is (106, 98).
+const cx = 106, cy = 98, r = 82;
+const at = (deg) => {
+  const a = (deg * Math.PI) / 180;
+  return `${cx + r * Math.cos(a)} ${cy - r * Math.sin(a)}`;
+};
+const route = `M ${at(START)} A ${r} ${r} 0 1 1 ${at(END)}`;
+
+const chart = Elicit({
+  width: 260, height: 280,
+  margins: { top: 40, right: 24, bottom: 44, left: 24 },
+  axes: false,
+  theme: { background: "#14283A", ink: "#94A5B3" },
+  data: [{ level: 25 }],
+  schema: { level: { type: "quantitative", domain: [0, 100] } },
+  marks: [
+    text({
+      fontSize: 13, dy: -108,
+      channels: {
+        text: { value: "Gauge" },
+        fill: { value: "#94A5B3" },
+        textAnchor: { value: "middle" },
+        lineAnchor: { value: "middle" },
+      },
+    }),
+    // The groove: the whole route.
+    track({
+      path: route,
+      channels: {
+        stroke: { value: "#24425C" }, strokeWidth: { value: 12 },
+      },
+    }),
+    // The value: as much of the route as `level` fills.
+    track({
+      path: route,
+      channels: {
+        length: { field: "level" },
+        stroke: { value: "#50AEB7" }, strokeWidth: { value: 12 },
+      },
+    }),
+    needle({
+      length: 70, baseWidth: 4, tipWidth: 3, handleSize: 7,
+      fill: "#D5DEE5", stroke: "#D5DEE5",
+      channels: {
+        theta: {
+          field: "level",
+          scale: { range: [START, END] },
+          edit: rotate({ pivot: "mark", fold: false, pick: "direct" }),
+        },
+      },
+    }),
+    text({
+      fontSize: 14, dy: 108,
+      format: (v) => `${Math.round(v)} %`,
+      channels: {
+        text: { field: "level" },
+        fill: { value: "#94A5B3" },
+        textAnchor: { value: "middle" },
+        lineAnchor: { value: "middle" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

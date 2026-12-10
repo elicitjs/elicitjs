@@ -55,7 +55,7 @@ export const MARK_OPTIONS = {
         'sourceOffset', 'targetOffset', 'dock', 'gap',
         'handles', 'handleSize', 'handleColor',
     ],
-    needle: ['length', 'handles', 'handleSize', 'handleColor', 'baseWidth', 'tipWidth'],
+    needle: ['length', 'handleSize', 'baseWidth', 'tipWidth'],
     node: ['shape', 'format'],
     point: ['shape'],
     shape: [],

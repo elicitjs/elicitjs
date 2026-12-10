@@ -20,6 +20,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `chart.scene()`: a link row's views carry `route` (the drawn polyline, a copy) and `labelPoint` (its label's centre, or `null`). Every other view has `null` for both.
 
 **Changed**
+- `needle` draws one shape per row: a round hub at the pivot that tapers to the tip, in the needle's own `fill` and `stroke`. It used to draw the body and a separate hub circle in handle paint. `handleSize` is the hub's radius (default 5, `0` for none).
+- `needle({ handles })` and `needle({ handleColor })` are removed: the hub is part of the needle, so colour it with `fill` / `stroke`. `handles: false` or `'hit'` → drop the option; `handleColor: c` → `fill: c`.
 - Removing a node of a tree (a links table with `tree` or `nesting`) removes every node inside it, at every depth, with their nesting rows and links, as one undo step. It used to leave them at the top level. The lock and the constraints judge the whole removal: a locked node inside refuses it and warns `write-refused`. A plain links table still removes only the node's links.
 - In a chart that draws containers, a node made at a point inside a container joins it in the same undo step: `create`, or any edit that appends one node row. It lands as a drop by `edit.hierarchy.nest` would (the innermost container that `constraints.contain` or `contains` lets hold it), and takes the slot at that point in an arranged container. A node no container there may hold is made at the top level, as before.
 - A node made in a `row`, `column` or `grid` layout goes between the others where it was made. It used to take the nearest slot, which could put a node made at the foot of a list above its last item.
