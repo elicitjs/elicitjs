@@ -3,7 +3,7 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid, numOf } from './shared.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
@@ -380,10 +380,9 @@ export function slide(options = {}) {
                 const a = anchors && anchors[slideAnchorKey(axis, ch.field)];
                 if (!a || typeof a.startValue !== 'number') return undefined;
                 const moved = (px - a.startPx) * (towardSmaller ? -1 : 1);
-                const range = hiVal - loVal;
-                const lo = Math.min(loVal, hiVal), hi = Math.max(loVal, hiVal);
-                const v = clamp(a.startValue + (moved / span) * range, lo, hi);
-                return { ...ctx.datum, [ch.field]: v };
+                const l = numOf(loVal), h = numOf(hiVal);
+                const v = clamp(a.startValue + (moved / span) * (h - l), Math.min(l, h), Math.max(l, h));
+                return { ...ctx.datum, [ch.field]: ch.scale && ch.scale.temporal ? new Date(v) : v };
             }
 
             // absolute: a track centred on the mark.
@@ -402,9 +401,9 @@ export function slide(options = {}) {
     const pointerAt = (/** @type {{ channels: import('../types').ResolvedChannel[], datum: any, node: any }} */ ctx) => {
         const ch = ctx.channels[0];
         const c = markCenter(ctx.node);
-        const v = ch && ctx.datum ? ctx.datum[ch.field] : null;
+        const v = ch && ctx.datum ? numOf(ctx.datum[ch.field]) : null;
         if (!c || typeof v !== 'number' || !Number.isFinite(v)) return undefined;
-        const [loVal, hiVal] = channelDomain(ch);
+        const [loVal, hiVal] = channelDomain(ch).map(numOf);
         if (hiVal === loVal) return undefined;
         const { pxLo, pxHi } = trackOf(c, ch);
         const px = pxLo + ((v - loVal) / (hiVal - loVal)) * (pxHi - pxLo);
