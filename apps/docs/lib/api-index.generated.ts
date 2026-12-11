@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.6.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-09T15:43:01.498Z";
+export const API_GENERATED_AT = "2026-12-11T17:30:29.595Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -56,7 +56,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "widgets",
     "blurb": "Widgets are complete survey instruments. Each returns a spec.",
-    "count": 13
+    "count": 21
   },
   {
     "namespace": "format",
@@ -824,9 +824,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "call": "plot.needle(options)",
     "own": [
       "length",
-      "handles",
       "handleSize",
-      "handleColor",
       "baseWidth",
       "tipWidth"
     ],
@@ -2694,7 +2692,9 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "remove",
     "qualified": "edit.remove",
     "call": "edit.remove(options)",
-    "own": [],
+    "own": [
+      "children"
+    ],
     "universal": [
       "type",
       "name",
@@ -3090,8 +3090,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "qualified": "edit.trend.intercept",
     "call": "edit.trend.intercept(options)",
     "own": [
-      "anchor",
-      "probe"
+      "anchor"
     ],
     "universal": [
       "type",
@@ -3127,8 +3126,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "qualified": "edit.trend.interceptSpread",
     "call": "edit.trend.interceptSpread(options)",
     "own": [
-      "anchor",
-      "probe"
+      "anchor"
     ],
     "universal": [
       "type",
@@ -3164,8 +3162,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "qualified": "edit.trend.slope",
     "call": "edit.trend.slope(options)",
     "own": [
-      "anchor",
-      "probe"
+      "anchor"
     ],
     "universal": [
       "type",
@@ -3201,8 +3198,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "qualified": "edit.trend.slopeSpread",
     "call": "edit.trend.slopeSpread(options)",
     "own": [
-      "anchor",
-      "probe"
+      "anchor"
     ],
     "universal": [
       "type",
@@ -4320,6 +4316,66 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "widgets",
     "group": "widgets",
+    "name": "cardSort",
+    "qualified": "widgets.cardSort",
+    "call": "widgets.cardSort(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "causalMap",
+    "qualified": "widgets.causalMap",
+    "call": "widgets.causalMap(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "conceptMap",
+    "qualified": "widgets.conceptMap",
+    "call": "widgets.conceptMap(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "dataModel",
+    "qualified": "widgets.dataModel",
+    "call": "widgets.dataModel(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "decisionTree",
+    "qualified": "widgets.decisionTree",
+    "call": "widgets.decisionTree(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "flowchart",
+    "qualified": "widgets.flowchart",
+    "call": "widgets.flowchart(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
     "name": "histogram",
     "qualified": "widgets.histogram",
     "call": "widgets.histogram(options)",
@@ -4333,6 +4389,16 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "interval",
     "qualified": "widgets.interval",
     "call": "widgets.interval(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "kanban",
+    "qualified": "widgets.kanban",
+    "call": "widgets.kanban(options)",
     "own": [],
     "universal": [],
     "docs": "/widgets"
@@ -4433,6 +4499,16 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "thermometer",
     "qualified": "widgets.thermometer",
     "call": "widgets.thermometer(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "whiteboard",
+    "qualified": "widgets.whiteboard",
+    "call": "widgets.whiteboard(options)",
     "own": [],
     "universal": [],
     "docs": "/widgets"
