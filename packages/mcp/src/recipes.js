@@ -31,6 +31,11 @@ export const WIDGET_PURPOSE = {
     kanban: 'cards in columns, with + and remove',
     dataModel: 'tables, fields, relationships',
     flowchart: 'steps, decisions, links',
+    conceptMap: 'concepts and linking phrases',
+    causalMap: 'causes, effects, + or - links',
+    decisionTree: 'decisions, chances, outcomes',
+    cardSort: 'sort cards into categories',
+    whiteboard: 'coloured stickies and arrows',
 };
 
 /**
@@ -41,6 +46,11 @@ const WIDGET_SHAPE = {
     kanban: '{ columns: [{ name, cards: [string] }] }',
     dataModel: '{ tables: [{ name, fields: [{ name, type, key: "PK"|"FK" }] }], relationships: [{ source: "table.field", target, label }] }',
     flowchart: '{ steps: [{ id, label, kind: "terminal"|"step"|"decision" }], links: [{ source, target, label }] }',
+    conceptMap: '{ concepts: [string], links: [{ source, target, label }] }',
+    causalMap: '{ factors: [string], links: [{ source, target, sign: "+"|"-" }] }',
+    decisionTree: '{ tree: { label, kind: "decision"|"chance"|"outcome", branch, children } }',
+    cardSort: '{ cards: [string], categories: [string], open: boolean }',
+    whiteboard: '{ notes: [{ id, label, kind: "sticky"|"box"|"text", color: "yellow"|"pink"|"blue"|… }], links: [{ source, target }] }',
 };
 
 /** Top-level members of an interface body: name -> type text. */

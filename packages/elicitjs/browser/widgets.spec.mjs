@@ -1,6 +1,6 @@
 // Widgets: the matrix probe, the ranking card, the designs and the tokens.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
-import { test, check, open, settled, data, at, drag, near, buttons } from './kit.mjs';
+import { test, check, open, settled, data, at, drag, near, buttons, chartOf } from './kit.mjs';
 
 test('Probe on a matrix: no flicker, no stale preview', async ({ page }) => {
     // The matrix was the worst case: substituting the whole dataset for a hover
@@ -226,3 +226,71 @@ test('Board widgets: the kanban preset adds and moves cards, the diagram presets
         labels.includes('Add a field') && labels.includes('Remove table'), JSON.stringify(labels));
 });
 
+
+test('Board widgets: the whiteboard toolbar adds and recolours notes, the card sort and decision tree take their gestures', async ({ page }) => {
+    // The toolbar and the + icons are HTML placed from measured boxes; a card's
+    // drop lands on measured containers. Only a real browser shows both.
+    await open('/widgets/diagrams', '#whiteboard .chart svg');
+    const show = async (id) => {
+        await page.locator(`${chartOf(id)}`).first().scrollIntoViewIfNeeded();
+        await settled();
+    };
+    // The icons fade in (`motion`), so look for one for up to a second.
+    const findButton = async (id, label) => {
+        for (let k = 0; k < 20; k++) {
+            const b = (await buttons(id)).find((x) => x.label === label);
+            if (b) return b;
+            await page.waitForTimeout(50);
+        }
+        return null;
+    };
+
+    // -- Whiteboard: the toolbar adds a sticky, a swatch recolours the selected note
+    await show('whiteboard');
+    const before = (await data('whiteboard')).notes.length;
+    const addSticky = await findButton('whiteboard', 'Add a sticky');
+    check('whiteboard: the toolbar shows "Add a sticky"', !!addSticky, JSON.stringify(await buttons('whiteboard')));
+    if (addSticky) {
+        await page.mouse.click(addSticky.x, addSticky.y);
+        await settled();
+        check('whiteboard: "Add a sticky" adds a note', (await data('whiteboard')).notes.length === before + 1);
+    }
+    const note = await at('whiteboard', { mark: 'note/body', index: 0 });
+    await page.mouse.click(note.x, note.y);
+    await settled();
+    const pink = await findButton('whiteboard', 'Pink');
+    if (pink) {
+        await page.mouse.click(pink.x, pink.y);
+        await settled();
+    }
+    check('whiteboard: a swatch recolours the selected note', (await data('whiteboard')).notes[0].color === 'pink',
+        JSON.stringify((await data('whiteboard')).notes[0]));
+
+    // -- Card sort: drag a card from the pile into a category
+    await show('card-sort');
+    const { card, cardId } = await page.$eval(chartOf('card-sort'), (e) => {
+        const v = e.__chart.scene({ mark: 'card/box' })[0];
+        return { card: e.__chart.toClient(v.center), cardId: v.datum.id };
+    });
+    const target = await page.$eval(chartOf('card-sort'), (e) => {
+        const v = e.__chart.scene({ mark: 'category/box' }).find((s) => s.datum.id === 'support');
+        return e.__chart.toClient(v.center);
+    });
+    await drag(card, target);
+    const parent = (await data('card-sort')).nesting.find((l) => l.child === cardId)?.parent;
+    check('cardSort: a card dragged onto a category is sorted into it', parent === 'support', JSON.stringify((await data('card-sort')).nesting));
+
+    // -- Decision tree: + beside a node adds a branch
+    await show('decision-tree');
+    const links = (await data('decision-tree')).links.length;
+    const root = await at('decision-tree', { mark: 'decision/shape', index: 0 });
+    await near(root);
+    const plus = await findButton('decision-tree', 'Add a branch');
+    check('decisionTree: hovering a node shows "Add a branch"', !!plus, JSON.stringify(await buttons('decision-tree')));
+    if (plus) {
+        await page.mouse.move(plus.x, plus.y, { steps: 3 });
+        await page.mouse.click(plus.x, plus.y);
+        await settled();
+        check('decisionTree: + adds a branch', (await data('decision-tree')).links.length === links + 1);
+    }
+});

@@ -1,0 +1,12 @@
+const chart = Elicit(widgets.cardSort({
+  question: "Where would you expect to find each page?",
+  cards: [
+    "Pricing", "Plans and billing", "Contact us", "Help centre", "Blog",
+    "About us", "Careers", "Sign in", "Shipping and returns", "Press kit",
+  ],
+  categories: ["Company", "Support", "Account"],
+}));
+mount(chart.dom());
+
+// The card sort's own controls: a bin on a category, a menu that adds one.
+ui.attach(chart, widgets.cardSort.ui(chart), { motion: true });

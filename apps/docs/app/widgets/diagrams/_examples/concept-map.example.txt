@@ -1,0 +1,17 @@
+const chart = Elicit(widgets.conceptMap({
+  question: "How do plants make their food?",
+  concepts: ["Plants", "Leaves", "Photosynthesis", "Sunlight", "Water", "Carbon dioxide", "Sugar", "Oxygen"],
+  links: [
+    { source: "plants", target: "leaves", label: "have" },
+    { source: "leaves", target: "photosynthesis", label: "carry out" },
+    { source: "photosynthesis", target: "sunlight", label: "is powered by" },
+    { source: "photosynthesis", target: "water", label: "uses" },
+    { source: "photosynthesis", target: "carbon-dioxide", label: "uses" },
+    { source: "photosynthesis", target: "sugar", label: "makes" },
+    { source: "photosynthesis", target: "oxygen", label: "gives off" },
+  ],
+}));
+mount(chart.dom());
+
+// The concept map's own controls: + at a concept's side, icons on a link, a menu.
+ui.attach(chart, widgets.conceptMap.ui(chart), { motion: true });

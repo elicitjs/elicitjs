@@ -136,6 +136,11 @@ export const WIDGET_OPTIONS = {
     kanban: ['columns'],
     dataModel: ['tables', 'relationships'],
     flowchart: ['steps', 'links'],
+    conceptMap: ['concepts', 'links'],
+    causalMap: ['factors', 'links'],
+    decisionTree: ['tree'],
+    cardSort: ['cards', 'categories', 'open'],
+    whiteboard: ['notes', 'links'],
 };
 
 /** The options each `ui.*` part reads (ui/). Not spec keywords: the `ui` layer

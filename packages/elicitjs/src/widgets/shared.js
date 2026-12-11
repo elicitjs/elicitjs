@@ -89,6 +89,11 @@ const SHAPES = {
     kanban: { columns: check(LIST, '["To do", "Doing", "Done"]') },
     dataModel: { tables: check(LIST, '[]'), relationships: check(LIST, '[]') },
     flowchart: { steps: check(LIST, '[]'), links: check(LIST, '[]') },
+    conceptMap: { concepts: check(LIST, '[]'), links: check(LIST, '[]') },
+    causalMap: { factors: check(LIST, '[]'), links: check(LIST, '[]') },
+    decisionTree: { tree: check(OBJECT, '{ label: "Decision" }') },
+    cardSort: { cards: check(LIST, '[]'), categories: check(LIST, '[]'), open: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'true', true) },
+    whiteboard: { notes: check(LIST, '[]'), links: check(LIST, '[]') },
     labeledValue: { input: check(oneOf('number', 'text'), '"number"'), domain: check(RANGE, '[0, 100]') },
 };
 

@@ -1,0 +1,116 @@
+// @vitest-environment jsdom
+// widgets.causalMap: factors joined by + and - links, placed by their links, and
+// the edits its UI preset fires.
+import { describe, it, expect } from 'vitest';
+import { widgets, ui, compile } from '../src/index.js';
+import { mount, tick, captureWarnings } from './helpers.js';
+
+const factors = ['Births', 'Population', 'Deaths', { id: 'food', label: 'Food per person' }];
+const links = [
+    { source: 'births', target: 'population' },
+    { source: 'population', target: 'births' },
+    { source: 'population', target: 'deaths' },
+    { source: 'deaths', target: 'population', sign: '-' },
+    { source: 'population', target: 'food', sign: '-', label: 'shares' },
+];
+
+/** The middle of a factor's box, in inner px. */
+const centreOf = (chart, id) => {
+    const index = chart.getData().factors.findIndex((d) => d.id === id);
+    return chart.scene({ mark: 'factor', index }).find((v) => v.type === 'rect').center;
+};
+
+describe('widgets.causalMap', () => {
+    it('builds with its preset and no warnings, seeding + where no sign is given', async () => {
+        const lines = await captureWarnings(async () => {
+            const chart = mount(widgets.causalMap({ question: 'What drives what?', factors, links }));
+            ui.attach(chart, widgets.causalMap.ui(chart), { motion: true });
+            await tick();
+            const data = chart.getData();
+            expect(data.factors.map((d) => [d.id, d.label])).toEqual([
+                ['births', 'Births'], ['population', 'Population'], ['deaths', 'Deaths'], ['food', 'Food per person'],
+            ]);
+            expect(data.links.map((l) => l.sign)).toEqual(['+', '+', '+', '-', '-']);
+            expect(data.links[0]).toEqual({ source: 'births', target: 'population', sign: '+', label: '' });
+            expect(data.links[4].label).toBe('shares');
+        });
+        expect(lines).toEqual([]);
+    });
+
+    it('places every factor apart, and draws each sign in its own colour', async () => {
+        const chart = mount(widgets.causalMap({ factors, links }));
+        await tick();
+        for (const d of chart.getData().factors) expect(Number.isFinite(d.x) && Number.isFinite(d.y)).toBe(true);
+        const boxes = chart.scene({ mark: 'factor' }).filter((v) => v.type === 'rect').map((v) => v.box);
+        for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+                const a = boxes[i], b = boxes[j];
+                const overlap = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+                expect(overlap).toBe(false);
+            }
+        }
+        const plus = chart.scale('stroke', { mark: 'link' }).encode('+');
+        const minus = chart.scale('stroke', { mark: 'link' }).encode('-');
+        expect(plus).not.toBe(minus);
+        // A disc by each head: a bar for -, a bar and an upright for +.
+        const svg = chart.dom().querySelector('svg');
+        const discs = [...svg.querySelectorAll('circle')].filter((c) => c.getAttribute('r') === '7');
+        expect(discs).toHaveLength(links.length);
+    });
+
+    it('keeps the positions it is given', async () => {
+        const placed = [{ label: 'A', x: 20, y: 80 }, { label: 'B', x: 80, y: 20 }];
+        const chart = mount(widgets.causalMap({ factors: placed, links: [{ source: 'a', target: 'b' }] }));
+        await tick();
+        expect(chart.getData().factors.map((d) => [d.x, d.y])).toEqual([[20, 80], [80, 20]]);
+    });
+
+    it('connects two factors from a port, as a + link', async () => {
+        const chart = mount(widgets.causalMap({ factors, links }));
+        await tick();
+        const c = chart.control('link', { index: 2, channel: 'port', side: 'right' });
+        c.begin();
+        c.emit({ type: 'drag', ...centreOf(chart, 'food') });
+        c.end();
+        const added = chart.getData().links[links.length];
+        expect(added).toMatchObject({ source: 'deaths', target: 'food', sign: '+' });
+    });
+
+    it('sets and flips a sign, reverses a link and removes it', async () => {
+        const chart = mount(widgets.causalMap({ factors, links }));
+        await tick();
+        chart.control('sign', 0).set('-');
+        expect(chart.getData().links[0].sign).toBe('-');
+        chart.control('sign', 0).set('+');
+        expect(chart.getData().links[0].sign).toBe('+');
+
+        chart.control('reverse', 4).fire();
+        expect(chart.getData().links[4]).toMatchObject({ source: 'food', target: 'population', sign: '-', label: 'shares' });
+
+        chart.control('unlink', 4).fire();
+        expect(chart.getData().links).toHaveLength(4);
+        expect(chart.getData().links.some((l) => l.label === 'shares')).toBe(false);
+    });
+
+    it('adds a factor and removes one, with its links', async () => {
+        const chart = mount(widgets.causalMap({ factors, links }));
+        await tick();
+        chart.control('addFactor').emit({ type: 'commit', x: 40, y: 40 });
+        await tick();
+        const rows = chart.getData().factors;
+        expect(rows).toHaveLength(5);
+        expect(rows[4].label).toBe('New factor');
+
+        chart.control('removeFactor', 3).fire();
+        await tick();
+        const data = chart.getData();
+        expect(data.factors.map((d) => d.id)).not.toContain('food');
+        expect(data.links.some((l) => l.source === 'food' || l.target === 'food')).toBe(false);
+    });
+
+    it('compiles from JSON', () => {
+        const spec = compile({ widget: { type: 'causalMap', question: 'Q', factors, links } });
+        expect(spec.data.factors).toHaveLength(4);
+        expect(spec.data.links.map((l) => l.sign)).toEqual(['+', '+', '+', '-', '-']);
+    });
+});

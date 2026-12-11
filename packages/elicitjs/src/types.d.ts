@@ -4354,6 +4354,61 @@ export interface FlowchartOptions extends Omit<WidgetOptions, 'stage'> {
   links?: { source: string; target: string; label?: string }[];
 }
 
+export interface ConceptMapOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a concept with that label. `id` defaults to the label in
+   *  lower case with dashes. A concept with no `x` and `y` (0 to 100, y up) is
+   *  placed by its links. */
+  concepts?: (string | { id?: string; label: string; x?: number; y?: number })[];
+  /** From one concept to another, by id. `label` is the linking phrase. */
+  links?: { source: string; target: string; label?: string }[];
+}
+
+export interface CausalMapOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a factor with that label. `id` defaults to the label in
+   *  lower case with dashes. A factor with no `x` and `y` (0 to 100, y up) is
+   *  placed by its links. */
+  factors?: (string | { id?: string; label: string; x?: number; y?: number })[];
+  /** From cause to effect, by id. `sign` is `'+'` (the default) when more of the
+   *  cause means more of the effect, `'-'` when it means less. */
+  links?: { source: string; target: string; sign?: '+' | '-'; label?: string }[];
+}
+
+/** One node of a decision tree. `branch` labels the link from its parent. */
+export interface DecisionTreeNode {
+  label: string;
+  /** Default `'decision'` for a node with children, else `'outcome'`. */
+  kind?: 'decision' | 'chance' | 'outcome';
+  branch?: string;
+  children?: DecisionTreeNode[];
+}
+
+export interface DecisionTreeOptions extends Omit<WidgetOptions, 'stage'> {
+  /** The root, with its children nested. */
+  tree?: DecisionTreeNode;
+}
+
+export interface CardSortOptions extends Omit<WidgetOptions, 'stage'> {
+  /** The cards, all unsorted to begin with. */
+  cards?: string[];
+  /** The categories to sort into. */
+  categories?: string[];
+  /** May people add, rename and remove categories? Default true (an open sort). */
+  open?: boolean;
+}
+
+export interface WhiteboardOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a yellow sticky note. `id` defaults to the label in lower
+   *  case with dashes. A note with no `x` and `y` (0 to 100, y up) is placed for you. */
+  notes?: (string | {
+    id?: string; label: string;
+    kind?: 'sticky' | 'box' | 'text';
+    color?: 'yellow' | 'orange' | 'pink' | 'violet' | 'blue' | 'green' | 'grey';
+    x?: number; y?: number;
+  })[];
+  /** From one note to another, by id. */
+  links?: { source: string; target: string; label?: string }[];
+}
+
 // ── The `ui` layer: menus, icons and handles laid over a chart after it is made
 // (`ui.attach(chart, parts)`). Not part of a spec and with no JSON form. It reads
 // the chart through `scene` / `hit` / `scale` / `edits` and writes through

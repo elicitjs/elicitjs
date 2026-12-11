@@ -18,6 +18,11 @@ export { labeledValue } from './labeledValue.js';
 export { kanban } from './kanban.js';
 export { dataModel } from './dataModel.js';
 export { flowchart } from './flowchart.js';
+export { conceptMap } from './conceptMap.js';
+export { causalMap } from './causalMap.js';
+export { decisionTree } from './decisionTree.js';
+export { cardSort } from './cardSort.js';
+export { whiteboard } from './whiteboard.js';
 
 // The widget guides (options, cell grid, slider track, prompt, quadrants) are
 // `guides.*`. How every widget is drawn is a design (designs.js), named by

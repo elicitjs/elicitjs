@@ -1,0 +1,22 @@
+const chart = Elicit(widgets.decisionTree({
+  question: "Should we launch the new app this spring?",
+  tree: {
+    label: "Launch?",
+    children: [
+      {
+        branch: "Launch",
+        label: "Demand",
+        kind: "chance",
+        children: [
+          { branch: "High", label: "Grow the team" },
+          { branch: "Low", label: "Cut the price" },
+        ],
+      },
+      { branch: "Wait", label: "Keep testing" },
+    ],
+  },
+}));
+mount(chart.dom());
+
+// The decision tree's own controls: + beside a node, a menu to set its kind.
+ui.attach(chart, widgets.decisionTree.ui(chart), { motion: true });

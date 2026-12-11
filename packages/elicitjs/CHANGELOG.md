@@ -5,6 +5,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Added**
+- `widgets.conceptMap`, `widgets.causalMap`, `widgets.decisionTree`, `widgets.cardSort` and `widgets.whiteboard`, each with a UI preset. The whiteboard's preset adds a toolbar: add a sticky, a box or text, pick a colour, remove the selected notes, tidy up.
 - `widgets.kanban`, `widgets.flowchart` and `widgets.dataModel`: boards and diagrams built from columns of cards, steps and links, or tables and relationships. Each has a UI preset, `widgets.<name>.ui(chart)`, which returns the `ui` parts for its own edits (+, bins, a right-click menu) to pass to `ui.attach`. The MCP card attaches a widget's preset by itself.
 - `editText({ overflow: 'grow' | 'scroll' })`: what typing does when the text outgrows its box. `'grow'` (default) makes the box taller; `'scroll'` keeps a pinned size and scrolls inside it, and a sticker clips its text to the box at rest, ending in an ellipsis.
 - Typing is drawn live: each keystroke draws the row as the commit will leave it, so a sticker resizes and docked links and containers follow as you type. Nothing is written until the commit, and Esc puts the drawing back.
