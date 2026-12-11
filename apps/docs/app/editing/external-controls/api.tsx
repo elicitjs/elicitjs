@@ -130,7 +130,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        A dataset method, carried by every chart: hold one undo entry open across any number of writes. Everything committed until you call the returned function undoes as one step. <code className="inline">change</code> still fires per write.
+        A dataset method, carried by every chart: hold one undo entry open across any number of writes. Everything committed until you call the returned function undoes as one step, and the charts draw it once, when it closes. <code className="inline">change</code> still fires per write.
       </>
     ),
     signatures: [

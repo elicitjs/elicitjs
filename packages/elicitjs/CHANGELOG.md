@@ -33,6 +33,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `chart.edits({ index })` reports a click or commit step that would change nothing on that row as not `available` (a `reverse` onto a link whose opposite is there). `ui.actions` and `ui.network` leave such an item out and `ui.contextMenu` greys it out. `reverse` warns `write-refused` when fired anyway.
 - `layout.network.force` gives a labelled link room for its label, lays out each group of linked nodes on its own and packs the groups round the middle (they used to be pushed to the walls), and warns `degraded-drawing` when the plot is too small for the links' length.
 - `layout.network.layered` and `tree` place a new node beside the pinned node it links to, and a group with no pinned node in free space. They used to shift the whole drawing by the pinned nodes' average offset.
+- `transaction()` draws once, when it closes, so an action made of several writes lays out and eases once. A scene read or a control inside it draws first, so it never sees the rows from before the last write; a transaction left open draws at the end of the task.
 - Pushing overlapping nodes apart against the plot's edge now pushes along the other axis instead of stalling.
 - Edits with `gesture: 'commit'` no longer count as competing creators: several marks over one table may each carry a `create` that only a control or the UI fires, with no `edit-conflict` warning.
 - Dragging a fitted container by a title or another part that binds no size no longer warns that `fit` found no size channel.

@@ -30,6 +30,7 @@ import { driverFor } from '../../edit/drivers/index.js';
  * @property {() => void} stopMotion  cancel a pending animation frame
  * @property {(event: any) => void} handleEvent
  * @property {() => void} update
+ * @property {() => void} drawNow  draw now if a held transaction left a draw waiting
  * @property {() => void} retire  stop drawing for good: cancels the deferred first frame
  */
 
@@ -45,9 +46,14 @@ export function createChartApi(chart, deps) {
     const {
         dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion, retire,
     } = deps;
+    // A draw a held transaction left waiting runs before anything reads the scene
+    // or drives the chart, so neither sees nodes from before the last commit.
+    const fresh = (/** @type {Function} */ fn) => (/** @type {any[]} */ ...args) => { deps.drawNow(); return fn(...args); };
     // `nodeOf` is the engine's; the rest is the public read surface.
-    const { nodeOf, ...read } = view;
-    const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
+    const { nodeOf: viewNodeOf, ...viewRead } = view;
+    const nodeOf = fresh(viewNodeOf);
+    const read = /** @type {Omit<typeof view, 'nodeOf'>} */ (Object.fromEntries(Object.entries(viewRead).map(([k, fn]) => [k, fresh(fn)])));
+    const handleEvent = (/** @type {any} */ event) => { deps.drawNow(); deps.handleEvent(event); };
     const update = () => deps.update();
 
     // After destroy() the chart is inert: a call that would drive it warns.
@@ -121,8 +127,10 @@ export function createChartApi(chart, deps) {
 
     // The scene node an edit acts on for a row (`nodeForRow`). Not cached; nodes
     // rebuild each update.
-    const nodeFor = (/** @type {any} */ feature, /** @type {any} */ edit, /** @type {number} */ row, /** @type {any} */ ref = null) =>
-        nodeForRow(featureNodes[feature.id], edit, row, ref);
+    const nodeFor = (/** @type {any} */ feature, /** @type {any} */ edit, /** @type {number} */ row, /** @type {any} */ ref = null) => {
+        deps.drawNow();
+        return nodeForRow(featureNodes[feature.id], edit, row, ref);
+    };
 
     // The open begin()…end() stroke per edit name, shared by every handle, so
     // `control(n).begin()` and a later `control(n).end()` pair up.

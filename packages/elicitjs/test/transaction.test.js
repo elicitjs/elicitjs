@@ -3,7 +3,7 @@
 // makes them: `set`, a control, a gesture.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
-import { tick, mount } from './helpers.js';
+import { tick, mount, attach } from './helpers.js';
 
 const spec = () => ({
     width: 300, height: 200,
@@ -89,5 +89,82 @@ describe('transaction()', () => {
         end();
         ds.undo();
         expect(ds.getData()[0].w).toBe(80);
+    });
+    describe('draws once', () => {
+        it('when it closes, not for each commit inside it', async () => {
+            const el = mount(spec());
+            await tick();
+            let draws = 0;
+            el.on('render', () => { draws++; });
+            const end = el.transaction();
+            el.set('w', 120, { index: 0 });
+            el.set('x', 60, { index: 0 });
+            el.set('w', 140, { index: 0 });
+            expect(draws).toBe(0);
+            end();
+            expect(draws).toBe(1);
+            await tick();
+            expect(draws).toBe(1);
+        });
+
+        it('early, before a control inside it finds its node', async () => {
+            const el = mount(spec());
+            await tick();
+            let draws = 0;
+            el.on('render', () => { draws++; });
+            const end = el.transaction();
+            el.set('x', 60, { index: 1 });
+            el.control('y', 1).set(90);
+            expect(draws).toBe(1);
+            end();
+            expect(draws).toBe(2);
+            expect(el.getData()[1].x).toBe(60);
+            expect(el.getData()[1].y).toBeCloseTo(90, 6);
+        });
+
+        it('for every chart over the dataset', async () => {
+            const ds = Elicit.dataset({ schema: spec().schema, data: spec().data });
+            const { marks, width, height } = spec();
+            const a = attach(ds.chart({ marks, width, height }));
+            const b = attach(ds.chart({ marks, width, height }));
+            await tick();
+            const draws = [0, 0];
+            a.on('render', () => { draws[0]++; });
+            b.on('render', () => { draws[1]++; });
+            const end = ds.transaction();
+            ds.set('x', 60, { index: 0 });
+            ds.set('x', 70, { index: 0 });
+            end();
+            expect(draws).toEqual([1, 1]);
+        });
+
+        it('but a read inside it sees the last commit', async () => {
+            const el = mount(spec());
+            await tick();
+            const before = el.scene({ index: 0 })[0].center.x;
+            const end = el.transaction();
+            el.set('x', 80, { index: 0 });
+            const inside = el.scene({ index: 0 })[0].center.x;
+            end();
+            expect(inside).toBeGreaterThan(before);
+            expect(el.scene({ index: 0 })[0].center.x).toBe(inside);
+        });
+
+        it('and draws at the end of the task when left open', async () => {
+            const el = mount(spec());
+            await tick();
+            let draws = 0;
+            el.on('render', () => { draws++; });
+            const end = el.transaction();
+            el.set('x', 60, { index: 0 });
+            expect(draws).toBe(0);
+            await Promise.resolve();
+            expect(draws).toBe(1);
+            el.set('x', 70, { index: 0 });
+            end();
+            expect(draws).toBe(2);
+            el.undo();
+            expect(el.getData()[0].x).toBe(50);
+        });
     });
 });

@@ -3184,8 +3184,10 @@ export interface Dataset {
   // Hold ONE undo entry open: everything committed until the returned function is
   // called (by `set`, a control, a gesture, in any chart) undoes as one step. For
   // an action made of several writes — a new row and then its category, a resize
-  // that moves a width and a centre. `change` still fires per commit. Undo, redo
-  // and `setData` close it; calling the closer twice is harmless.
+  // that moves a width and a centre. The charts draw once, when it closes (a read
+  // or a control inside it draws first; one left open draws at the end of the
+  // task). `change` still fires per commit. Undo, redo and `setData` close it;
+  // calling the closer twice is harmless.
   transaction(): () => void;
   // Subscribe to committed changes ('change': (data)), selection changes
   // ('select': (primary | null, all), as getSelection and getSelectionAll report
