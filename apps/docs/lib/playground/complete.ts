@@ -134,7 +134,7 @@ function keyOptions(spec: Spec, path: Path, steps: Step[], present: Set<string>,
         from,
         to,
         text,
-        reopen && (literalValues(node).length > 0 || isDescriptorSlot(node) || name === 'field' || name === 'theme' || name === 'table'),
+        reopen && (literalValues(node).length > 0 || isDescriptorSlot(node) || parentSeg === 'channels' || name === 'field' || name === 'theme' || name === 'table'),
         typeof start === 'number'
       );
     },
@@ -166,7 +166,7 @@ function keyOptions(spec: Spec, path: Path, steps: Step[], present: Set<string>,
       // The channels this mark documents come first.
       const boost = d ? 2 : 0;
       const first = fields[0]?.name;
-      out.push(keyCompletion(name, node, { title: name, kind: 'channel', summary: d?.desc, type: d?.type }, boost, first ? { field: CARET } : {}));
+      out.push(keyCompletion(name, node, { title: name, kind: 'channel', summary: d?.desc, type: d?.type }, boost, first ? CARET : {}));
     }
     return out;
   }
@@ -205,7 +205,7 @@ function valueOptions(spec: Spec, path: Path, steps: Step[]): Completion[] {
     }
     return out;
   }
-  if (key === 'field') {
+  if (key === 'field' || (path.at(-2) === 'channels' && typeof key === 'string')) {
     const markPath = markPathOf(path);
     const table = markPath ? (getAt(spec, [...markPath, 'table']) as string | undefined) : undefined;
     for (const f of fieldsOf(spec, table)) out.push(str(f.name, f.type, { title: f.name, kind: 'field', summary: f.domain ? `Domain: ${JSON.stringify(f.domain)}` : undefined }, 2, 'variable'));

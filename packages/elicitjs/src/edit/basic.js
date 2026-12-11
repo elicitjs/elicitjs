@@ -8,6 +8,7 @@ import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure 
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
 import { clamp } from '../core/util.js';
+import { moveOptions } from '../vocabulary.js';
 
 const warnRelativePaired = () => warn(
     'ignored-option', 'move:relative:paired',
@@ -63,10 +64,11 @@ const COMMIT = 'it writes the value a commit carries';
  *     offset is kept. For marks with area. The `move` driver anchors it at
  *     dragstart, so it is always direct-pick. On a track's `length`, the point
  *     grabbed walks along the route after the pointer, and the end moves as far.
- * @param {import('../types').MoveOptions} [options]
+ * @param {import('../types').MoveOptions | string | string[]} [input]
  * @returns {import('../types').Edit}
  */
-export function move(options = {}) {
+export function move(input = {}) {
+    const options = moveOptions(input);
     const relative = options.mode === 'relative';
     const type = /** @type {any} */ (options).type || 'move';
     if (options.mode !== null) checkOneOf(`edit.${type}`, 'mode', options.mode, ['absolute', 'relative'], 'Using "absolute".');

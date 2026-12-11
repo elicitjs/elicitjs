@@ -8,7 +8,7 @@ import type { EditorView } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import { locate, rootValue, valueOf } from './jsonTree';
 import { branchesFor, describe, isDescriptorSlot, itemSchema, keywordsOf, propertySchema, SPEC_SCHEMA, type Path, type Schema } from './schema';
-import { closest, fieldsOf, formatPath, marksOf, type Spec } from './spec';
+import { channelField, closest, fieldsOf, formatPath, marksOf, type Spec } from './spec';
 import { removeAt, setAt, toTransaction } from './edits';
 
 /** A problem the chart reported when it was built. */
@@ -144,9 +144,10 @@ function checkFields(state: EditorState, spec: unknown, out: Problem[]) {
     const declared = fieldsOf(spec as Spec, typeof mark.table === 'string' ? mark.table : undefined).map((f) => f.name);
     if (!declared.length) continue;
     for (const [name, ch] of Object.entries(channels as Record<string, unknown>)) {
-      const field = ch && typeof ch === 'object' ? (ch as Record<string, unknown>).field : undefined;
+      const field = channelField(ch);
       if (typeof field !== 'string' || declared.includes(field)) continue;
-      const at = [...path, 'channels', name, 'field'];
+      const at = [...path, 'channels', name];
+      if (typeof ch !== 'string') at.push('field');
       const range = rangeOf(state, at, false);
       if (!range) continue;
       const near = closest(field, declared);

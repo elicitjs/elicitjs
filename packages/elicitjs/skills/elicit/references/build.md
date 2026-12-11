@@ -8,7 +8,7 @@ For an agent writing code in a project: a page, a survey, an app. The spec is th
 
 ```js
 import { Elicit, plot, edit, constraints } from "elicitjs";
-const chart = Elicit({ width: 420, height: 250, data, schema, marks: [plot.barY({ channels: { x: { field: "cat" }, y: { field: "n", edit: edit.move() } } })] });
+const chart = Elicit({ width: 420, height: 250, data, schema, marks: [plot.barY({ channels: { x: "cat", y: { field: "n", edit: edit.move() } } })] });
 container.append(chart.dom());
 ```
 

@@ -283,6 +283,8 @@ export const elements: {
 export const edit: {
   // ── position ──────────────────────────────────────────────────────────────
   move(options?: MoveOptions): Edit;
+  /** Name one channel or several. Equivalent to { channel } or { channels }. */
+  move(channels: string | string[]): Edit;
   moveSpan(options?: EditOptions): Edit;
   brushSpan(options?: BrushSpanOptions): Edit;
   brushRect(options?: BrushRectOptions): Edit;

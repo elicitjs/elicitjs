@@ -7,7 +7,7 @@ import type { EditorState } from '@codemirror/state';
 import { appendAt, CARET, setAt, type Change } from './edits';
 import { keywordAt, keywordDoc, optionDoc, ownerKeys } from './hints';
 import { describe, keywordsOf, literalValues, primaryType, propertiesAt, propertySchema, resolve, walk, SPEC_SCHEMA, type Keyword, type Path } from './schema';
-import { editsOf, fieldsOf, getAt, guessType, markPathOf, marksOf, undeclaredColumns, type Spec } from './spec';
+import { channelField, editsOf, fieldsOf, getAt, guessType, markPathOf, marksOf, undeclaredColumns, type Spec } from './spec';
 import { templateFor } from './templates';
 
 export type Choice = {
@@ -60,6 +60,14 @@ function targetMark(spec: Spec, path: Path): Path | null {
   return markPathOf(path) ?? marksOf(spec)[0]?.path ?? null;
 }
 
+// Adding an edit expands a short binding and keeps the original field.
+function withEdit(spec: Spec, path: Path, edit: unknown) {
+  const binding = getAt(spec, path);
+  return (s: EditorState) => typeof binding === 'string'
+    ? setAt(s, path, { field: binding, edit })
+    : setAt(s, [...path, 'edit'], edit);
+}
+
 /** The helpers for the caret's place in the spec. */
 export function helpersAt(spec: Spec, path: Path): Helper[] {
   const out: Helper[] = [];
@@ -73,6 +81,7 @@ export function helpersAt(spec: Spec, path: Path): Helper[] {
   if (markPath && inChannel) {
     const chan = path[chanAt + 1] as string;
     const chanPath = [...markPath, 'channels', chan];
+    const fieldPath = typeof getAt(spec, chanPath) === 'string' ? chanPath : [...chanPath, 'field'];
     const table = getAt(spec, [...markPath, 'table']) as string | undefined;
     out.push({
       id: 'field',
@@ -82,7 +91,7 @@ export function helpersAt(spec: Spec, path: Path): Helper[] {
         label: f.name,
         detail: f.type,
         summary: f.domain ? `Domain: \`${JSON.stringify(f.domain)}\`` : undefined,
-        run: (s) => setAt(s, [...chanPath, 'field'], f.name),
+        run: (s) => setAt(s, fieldPath, f.name),
       })),
     });
     out.push({
@@ -90,7 +99,7 @@ export function helpersAt(spec: Spec, path: Path): Helper[] {
       label: `Edit on ${chan}`,
       noun: 'edit',
       choices: ranked(slotKeywords('slot.edit'), COMMON_EDITS).map((kw) =>
-        keywordChoice(kw, spec, (v) => (s) => setAt(s, [...chanPath, 'edit'], v))
+        keywordChoice(kw, spec, (v) => withEdit(spec, chanPath, v))
       ),
     });
   }
@@ -111,7 +120,7 @@ export function helpersAt(spec: Spec, path: Path): Helper[] {
       noun: 'channel',
       choices: [...documented, ...rest].map((c) => {
         const d = optionDoc([kwKey, 'mark', 'channel'], c);
-        return { label: c, detail: d ? 'channel' : undefined, summary: d?.desc, complete: true, run: (s) => setAt(s, [...markPath, 'channels', c], { field: CARET }) };
+        return { label: c, detail: d ? 'channel' : undefined, summary: d?.desc, complete: true, run: (s) => setAt(s, [...markPath, 'channels', c], CARET) };
       }),
     });
     out.push({
@@ -181,11 +190,17 @@ export function helpersAt(spec: Spec, path: Path): Helper[] {
   }
   if (path[0] === 'schema' && path.length >= 2 && typeof path[1] === 'string') {
     const field = path[1];
+    const input = getAt(spec, ['schema', field]);
+    const setType = (type: string) => (s: EditorState) => {
+      if (typeof input === 'string') return setAt(s, ['schema', field], type);
+      if (Array.isArray(input)) return setAt(s, ['schema', field], { type, domain: input });
+      return setAt(s, ['schema', field, 'type'], type);
+    };
     out.push({
       id: 'field-type',
       label: `${field}: type`,
       noun: 'type',
-      choices: ['quantitative', 'categorical', 'ordinal', 'temporal', 'boolean'].map((t) => ({ label: t, run: (s) => setAt(s, ['schema', field, 'type'], t) })),
+      choices: ['quantitative', 'categorical', 'ordinal', 'temporal', 'boolean'].map((t) => ({ label: t, run: setType(t) })),
     });
   }
   if (path[0] === 'data' && Array.isArray(spec.data) && spec.data.length) {
@@ -272,10 +287,10 @@ export type Suggestion = {
 /** The value channel of a mark: the one its edits most likely write. */
 function valueChannel(mark: Record<string, unknown>, spec: Spec): string | null {
   const channels = isObject(mark.channels) ? mark.channels : {};
-  const fields = fieldsOf(spec);
+  const fields = fieldsOf(spec, typeof mark.table === 'string' ? mark.table : undefined);
   const typeOf = (c: string) => {
-    const ch = channels[c];
-    const f = isObject(ch) ? fields.find((x) => x.name === ch.field) : undefined;
+    const field = channelField(channels[c]);
+    const f = fields.find((x) => x.name === field);
     return f?.type;
   };
   for (const c of ['y', 'x', 'theta', 'radius', 'size']) {
@@ -318,21 +333,21 @@ export function suggestionsFor(spec: Spec): Suggestion[] {
   const base = type.replace(/[XY]$/, '');
   const edits = editsOf(mark);
   const vc = valueChannel(mark, spec);
+  const field = vc ? channelField(getAt(mark, ['channels', vc])) : undefined;
+  const valueField = fieldsOf(spec, typeof mark.table === 'string' ? mark.table : undefined).find(f => f.name === field);
   if (!edits.length && vc) {
     out.push({
       id: 'move',
       text: `Add a \`move\` edit on \`${vc}\``,
       why: `People drag each ${base} to give their answer.`,
-      run: (s) => setAt(s, [...path, 'channels', vc, 'edit'], { type: 'move' }),
+      run: withEdit(spec, [...path, 'channels', vc], { type: 'move' }),
     });
   }
   if (edits.length && !(Array.isArray(spec.constraints) && spec.constraints.length)) {
-    const field = vc ? ((mark.channels as Record<string, Record<string, unknown>>)[vc]?.field as string | undefined) : undefined;
     if (base === 'bar' && field) {
       out.push({ id: 'sum', text: 'Keep a total with `maintainSum`', why: 'Raising one bar lowers the others, so answers stay a split of 100.', run: (s) => appendAt(s, ['constraints'], { type: 'maintainSum', field, total: 100 }) });
     }
-    const f = fieldsOf(spec).find((x) => x.name === field);
-    const dom = (f?.domain as number[] | undefined) ?? [0, 100];
+    const dom = (valueField?.domain as number[] | undefined) ?? [0, 100];
     out.push({ id: 'clamp', text: 'Bound answers with `clamp`', why: 'Values stop at a minimum and maximum.', run: (s) => appendAt(s, ['constraints'], { type: 'clamp', min: dom[0], max: Math.round((dom[0] + dom[1]) * 0.8) }) });
     out.push({ id: 'snap', text: 'Round answers with `snap`', why: 'Dragged values land on steps of 5.', run: (s) => appendAt(s, ['constraints'], { type: 'snap', field, step: 5 }) });
   }
@@ -349,8 +364,7 @@ export function suggestionsFor(spec: Spec): Suggestion[] {
   }
   if (!('tip' in mark)) out.push({ id: 'tip', text: 'Show values on hover with `tip`', why: 'A tooltip reads out each row.', run: (s) => setAt(s, [...path, 'tip'], true) });
   if (!(Array.isArray(spec.guides) && spec.guides.length) && vc) {
-    const f = fieldsOf(spec).find((x) => x.name === ((mark.channels as Record<string, Record<string, unknown>>)?.[vc]?.field));
-    const dom = (f?.domain as number[] | undefined) ?? [0, 100];
+    const dom = (valueField?.domain as number[] | undefined) ?? [0, 100];
     const mid = (dom[0] + dom[1]) / 2;
     out.push({ id: 'rule', text: 'Mark a reference value with a `rule` guide', why: 'A line people can compare their answer to.', run: (s) => appendAt(s, ['guides'], vc === 'x' ? { type: 'rule', x: mid, label: 'reference' } : { type: 'rule', y: mid, label: 'reference' }) });
   }

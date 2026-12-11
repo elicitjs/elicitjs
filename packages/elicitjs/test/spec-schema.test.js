@@ -40,7 +40,25 @@ describe('spec.schema.json', () => {
         expect(errorsOf({ widget: { type: 'slider', question: 'How many?', domain: [0, 10] }, width: 300 })).toEqual([]);
     });
 
+    it('accepts field names alongside descriptors in channel maps', () => {
+        expect(errorsOf({ ...base, marks: [
+            bar({ channels: { x: 'k', y: { field: 'v', edit: { type: 'move' } } } }),
+            { type: 'point', channels: { x: 'k', y: 'v', fold: 'folded', custom: 'v' } },
+        ], elements: [{ type: 'axisRadial', channels: { x: 'k' } }] })).toEqual([]);
+    });
+
+    it('accepts short schema fields in top-level and named tables', () => {
+        const fields = { n: [0, null], k: ['a', 'b', 'c'], d: 'temporal' };
+        expect(errorsOf({ schema: fields })).toEqual([]);
+        expect(errorsOf({ schema: { structure: 'table', tables: { data: { fields } } } })).toEqual([]);
+    });
+
     it.each([
+        ['an empty domain shorthand', { schema: { x: [] } }],
+        ['a numeric list longer than a pair', { schema: { x: [1, 2, 3] } }],
+        ['a mixed list', { schema: { x: [1, 'a'] } }],
+        ['an unknown measure', { schema: { x: 'number' } }],
+        ['a numeric field shorthand', { ...base, marks: [bar({ channels: { y: 12 } })] }],
         ['an unknown spec key', { ...base, marks: [bar()], colour: 'red' }],
         ['an unknown mark', { ...base, marks: [{ type: 'notAMark' }] }],
         ['an option the mark does not read', { ...base, marks: [bar({ gapp: 2 })] }],

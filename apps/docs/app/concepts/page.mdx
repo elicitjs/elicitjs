@@ -77,9 +77,11 @@ Elicitation often starts from an empty chart, so the data can't tell you what a 
 
 <Section id="channels" title="Channels">
 
-A mark encodes data onto channels — `x`, `y`, `fill`, `stroke`, `size`, and so on. Every mark exposes the same channel set, plus top-level style shorthands. A channel takes one of four serializable forms:
+A mark encodes data onto channels — `x`, `y`, `fill`, `stroke`, `size`, and so on. Every mark exposes the same channel set, plus top-level style shorthands.
 
-- `{ field: "n" }` — a field, mapped through its scale.
+Inside `channels`, a string always names a column. For example, `channels: { fill: "kind" }` colours rows by category. On the mark itself, `fill: "teal"` gives every row the same colour.
+
+- `"n"` or `{ field: "n" }` — a field, mapped through its scale.
 - `{ value: 25 }` — a visual-space constant; on `y` it is pixel 25, skipping the scale.
 - `{ datum: 25 }` — a data-space constant, mapped through the scale; on `y` it lands where the value 25 sits.
 - `{ field: "n", scale: null }` — a raw field, used as-is with no scale.
@@ -88,7 +90,7 @@ A mark encodes data onto channels — `x`, `y`, `fill`, `stroke`, `size`, and so
   code={fieldDrivenColourOrdinalPalette}
   title="Field-driven colour (ordinal palette)"
   blurb={
-    'channels: { fill: { field: "kind" } } — a category drives fill through the ordinal palette.'
+    'channels: { fill: "kind" } — a category drives fill through the ordinal palette.'
   }
 />
 
@@ -153,7 +155,7 @@ An edit is the inverse of an encoding. Encoding maps data → visual; an edit ma
   code={markLevelDrag}
   title="Mark-level drag (x and y together)"
   blurb={
-    'edits: [move({ channels: ["x", "y"] })] — one gesture writes both fields.'
+    'edits: [move(["x", "y"])] — one gesture writes both fields.'
   }
   try={
     <>

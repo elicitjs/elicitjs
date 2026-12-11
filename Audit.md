@@ -1,17 +1,17 @@
 # Elicit.js public API audit and implementation handoff
 
 Updated 11 December 2026. Baseline `d347c3e` on `main`, package `elicitjs@0.7.0-alpha.0`.
-Phase 1 work is on `fix/phase-1-api-audit`. Run commands from the repository root.
+Phases 1 and 2 share `fix/phase-1-api-audit`. Run commands from the repository root.
 
 ## Start here
 
-The owner approved the direction of phases 1–3 and asked to start with 1. Simpler syntax is a priority.
-The examples under Phase 2 are design proposals. The library still requires explicit field bindings.
+The owner approved the direction of phases 1–3 and chose to continue Phase 2 on this branch.
+Phase 1 is commit `fa58daf`. The Phase 2 changes build on it. Keep the full forms valid alongside the new shorthand.
 
 | Phase | Status | Next action |
 | --- | --- | --- |
-| 1. Stabilise the public API | Implemented on this branch. See verification below. | Review the behaviour changes, tests and package diff before merging. |
-| 2. Simplify authoring | Planned | Compare existing examples, then implement string field references inside mark channels first. |
+| 1. Stabilise the public API | Committed as `fa58daf`. | Review the behaviour changes, tests and package diff before merging. |
+| 2. Simplify authoring | Implemented | Review the short forms, generated assets and comparison below before moving to Phase 3. |
 | 3. Unify application APIs | Planned | Start with the predicate overload for `selectWhere`, then synchronous transaction callbacks. |
 | 4–6. TypeScript migration, deeper performance work, release | Future work | Keep the current checked JavaScript build usable during any migration. No rewrite or release is scheduled. |
 
@@ -157,29 +157,32 @@ The inventory describes current groupings. It does not promise semver stability 
 
 ## Phase 2 — Simpler authoring
 
-### Next task for the agent
-
-Prepare a before/after comparison using the examples below. Record what becomes shorter, what becomes ambiguous and which inputs keep their full form.
-Prototype field shorthand in isolation before combining it with changes to schema, edits or constraints.
-Keep existing explicit specifications valid. Never infer a field by checking whether a row happens to contain a matching key.
+### What authors can write
 
 ```js
-// Existing
-plot.point({
+// Before
+const schema = {
+  year: { type: "quantitative", domain: [2000, 2030] },
+  estimate: { type: "quantitative" }
+}
+const point = plot.point({
   channels: { x: { field: "year" }, y: { field: "estimate" } },
   fill: "steelblue",
-  edits: [edit.move({ channels: ["y"] })]
+  edits: [edit.move({ channel: "y" })]
 })
 
-// Proposed first increment
-plot.point({
+// After, with the same data and gesture
+const shortSchema = { year: [2000, 2030], estimate: "quantitative" }
+const shortPoint = plot.point({
   channels: { x: "year", y: "estimate" },
   fill: "steelblue",
-  edits: [edit.move({ channels: ["y"] })]
+  edits: [edit.move("y")]
 })
 ```
 
-| Input | Proposed interpretation |
+The position of a string determines its meaning. Changing the rows cannot turn a colour into a field reference.
+
+| Input | Interpretation |
 | --- | --- |
 | `channels: { fill: "group" }` | Bind the field named group to the fill scale. |
 | `fill: "group"` | Keep existing top-level literal semantics even if a field is named group. |
@@ -189,54 +192,56 @@ plot.point({
 | `channels: { x: { fn: d => d.px } }` | Derived visual value. JSON expressions still go through compile. |
 | `edit.move({ channels: ["x", "y"] })` | List of channel names. Do not rewrite these strings. |
 
-Implementation sequence:
+### Where the changes live
 
-1. Add failing equivalence tests for explicit and compact bindings, including JSON and an empty dataset with a declared schema.
-2. Normalise string fields once in `src/plot/mark.js` at `normalizeMarkOptions` before pixel-size defaults. Inspect factories that read raw channels before the shared normaliser, particularly composites and wrappers.
-3. Keep separate input and resolved types. Accept strings at mark factory boundaries only. Engine code, channels passed to edit logic, and custom mark authors who consume normalised channels should see the existing descriptor shape.
-4. Review `src/json/compile.js` (`channelMap`), `src/json/record.js` and `scripts/gen-spec-schema.mjs` (the generated channel map). The compiler already passes primitive channel entries through to factories.
-   Agree on a recorder spelling and test semantic round trips. Preserve `{ fn }` and `{ expr }` handling.
-5. Add examples to the docs, update the library's shipped skill and confirm completion and validation in the playground. Regenerate the schema and MCP assets.
-6. Compare rendered positions, scale kinds, field references, edit results, undo and warning codes for compact and explicit forms. Verify compound channels, raw fields, offsets, local frames and named tables.
+- `src/plot/mark.js` expands strings in a copy of the channel map before applying style and pixel defaults. An explicit channel still wins over a style option. `src/plot/axisRadial.js` shares this step for its per-row placement channels. The rest of the engine receives ordinary descriptors.
+- `src/core/schema.js` expands fields before coercion, reference resolution and domain handling. Both bare and named tables work. A measurement name supplies the type. Two numbers or null endpoints set a quantitative domain, including descending ranges. A non-empty list of strings sets a categorical domain, even for ISO dates. Empty, mixed and wrongly sized numeric arrays raise an error naming the field.
+- Use an explicit field object for numeric categories, ordinal and temporal domains, keys, defaults and open categories. In a named table, `fields` remains reserved for the wrapper. A wrapped column called `type` can look like a field descriptor. Give that column a full object or specify the table role. `getSchema()` returns expanded field objects.
+- `src/vocabulary.js` shares the conversion between `src/edit/basic.js` and `src/json/record.js`. A string becomes `{ channel }`, an array becomes `{ channels }`. The no-argument and options forms retain their behaviour. Recording preserves compact field names and schema inputs. JSON edit descriptors keep the existing named keys. `compile` already passes field strings to the factories.
+- `src/types.d.ts` separates input types (`FieldInput`, `FieldMapInput`, `ChannelInputs`) from resolved types (`Schema`, `Channels`). `src/index.d.ts` adds the move overload. The schema generator preserves the minimum length of a string tuple with a rest element without imposing a maximum.
+- The playground inserts short channel bindings, reads either spelling for field suggestions and expands a binding when attaching an edit. The quick start, concepts, schema, editing, point and JSON pages show these forms. The shipped skill, examples index and MCP assets track them.
 
 ### Examples for the syntax comparison
 
-Each entry is under `apps/docs/app/<route>/_examples/<name>.example.txt`. Use the working example as the control.
-Some wrappers may show little benefit. Record that finding too.
+The control is `fa58daf:apps/docs/app/<route>/_examples/<name>.example.txt`. In each inline `channels` object, count a literal `{ field: "…" }` as shortenable. Count fields with options or a computed name as kept. Exclude constants, computed channel maps and edit channel lists.
 
-| Route | Name | Check |
-| --- | --- | --- |
-| marks/point | 2d-move-scatter | Two positional channels and drag inversion |
-| marks/bar | a-gradient-fill | Colour constants and gradients |
-| marks/line | a-2d-path-you-can-reshape | Row order and editable vertices |
-| marks/rect | editable-bin-heights | Span endpoints |
-| marks/text | a-labelled-scatter | Raw labels and text constants |
-| marks/arc | a-rose-you-can-reshape | Angular and radial bindings |
-| marks/shape | named-shapes | Symbol names versus fields |
-| marks/trend | a-band-around-the-line | Multiple parameter fields |
-| marks/legend | angle-and-width | Non-positional scales |
-| marks/composite | a-face-with-a-unibrow | Local frames and child bindings |
-| marks/face | a-mood-per-person | High-level mark API |
-| marks/sticker | flowchart | Pixel-size fields |
-| marks/network | argument-map | Node and link table references |
-| marks/hierarchy | groups | Nested rows and layout |
-| marks/geo | centre-and-switch-locations | Paired geographic scales |
-| editing/axis | clip-pad-and-labels | Scale domains and axis elements |
-| editing/existence | actuals-forecast | Context rows and indices |
-| editing/external-controls | face-sliders | Named control targets |
-| editing/selection | select-a-bar | Programmatic and pointer selection |
-| editing/sweep | arc-slice-boundaries | Edit channel lists |
-| widgets | allocation | Whole-spec factory |
-| widgets/diagrams | card-sort | Attached UI |
+**41 of 62 field bindings** shortened across **18 of 22 examples**. Removing just the field wrappers saved 451 source characters. The other 21 bindings retained their options or expressions. The arc, external controls and two widget examples had no eligible bindings. The result measures those examples only.
 
-### Design questions to settle separately
+For a behavioural cross-check, parse each original with the TypeScript AST, replace only the eligible object expressions with their field literals and evaluate both versions with the same factories. Capture the spec at the first `Elicit` call and compare data, schema and flattened mark channel descriptors. All 22 pairs matched. This comparison stops before rendering. The unit and browser suites cover rendering and edits.
 
-- **Schema shorthand.** Test a bare measure name and domain arrays independently. A pair of numbers might denote two categories. ISO strings may be categories or dates. Define behaviour for empty arrays, null ends and reversed ranges before choosing any shorthand.
-- **Edit shorthand.** Compare `edit.move("y")` and `edit.move(["x", "y"])` with named options. Inspect current defaults and `SPEC_POSITIONAL`. Do not introduce a second JSON vocabulary or silently change existing movement defaults.
-- **Constraint shorthand.** Compare `constraints.clamp("value", [0, 100])` with named min/max options, especially when one end is open. Keep named options if the shorter form obscures intent.
-- **Direct positional keys.** Prototype `plot.point({ x: "year", y: "estimate" })` only after auditing collisions and duplicate bindings. Document precedence or reject ambiguous inputs with a useful diagnostic.
-- **Channel source exclusivity.** Identify existing mixed descriptors before enforcing one source among field, datum, value, fn and JSON expr. Preserve legitimate frame, scale and offset combinations.
-- **Factory typings.** Identify pinned variants such as `barX` that silently overwrite `orientation`. Decide whether to reject incompatible options in the type system and warn at runtime.
+I also checked the 339 JSON examples in `fa58daf:apps/docs/lib/playground/docs-examples.generated.json`. Recursively replacing every field-only object inside a channel map changed 683 bindings across 288 examples. Compiling both versions gave equal serialised channel descriptors on marks and elements for all 288. The remaining 51 contained no such bindings. This was an in-memory check, so existing examples can still exercise the explicit spelling.
+
+| Route | Name | Shorten | Keep | Check |
+| --- | --- | ---: | ---: | --- |
+| marks/point | 2d-move-scatter | 2 | 0 | Two positional channels and drag inversion |
+| marks/bar | a-gradient-fill | 1 | 1 | Colour constants and gradients |
+| marks/line | a-2d-path-you-can-reshape | 3 | 0 | Row order and editable vertices |
+| marks/rect | editable-bin-heights | 2 | 1 | Span endpoints |
+| marks/text | a-labelled-scatter | 5 | 0 | Raw labels and text constants |
+| marks/arc | a-rose-you-can-reshape | 0 | 1 | Angular and radial bindings |
+| marks/shape | named-shapes | 2 | 1 | Symbol names versus fields |
+| marks/trend | a-band-around-the-line | 2 | 2 | Multiple parameter fields |
+| marks/legend | angle-and-width | 1 | 2 | Non-positional scales |
+| marks/composite | a-face-with-a-unibrow | 1 | 2 | Local frames and child bindings |
+| marks/face | a-mood-per-person | 1 | 2 | High-level mark API |
+| marks/sticker | flowchart | 5 | 1 | Pixel-size fields |
+| marks/network | argument-map | 1 | 2 | Node and link table references |
+| marks/hierarchy | groups | 5 | 2 | Nested rows and layout |
+| marks/geo | centre-and-switch-locations | 2 | 0 | Paired geographic scales |
+| editing/axis | clip-pad-and-labels | 4 | 1 | Scale domains and axis elements |
+| editing/existence | actuals-forecast | 1 | 2 | Context rows and indices |
+| editing/external-controls | face-sliders | 0 | 0 | Named control targets |
+| editing/selection | select-a-bar | 1 | 1 | Programmatic and pointer selection |
+| editing/sweep | arc-slice-boundaries | 2 | 0 | Edit channel lists |
+| widgets | allocation | 0 | 0 | Whole-spec factory |
+| widgets/diagrams | card-sort | 0 | 0 | Attached UI |
+
+### Decisions and remaining questions
+
+- Keep `channels` as the boundary. Moving `x` and `y` to the mark would introduce a second place to bind a position, with an unresolved conflict if both are present. Existing diagnostics continue to point authors to `channels`.
+- Keep named constraint options. `clamp({ min: 0 })` already targets the edited field. A positional `clamp("value", [0, 100])` would require a convention for omitted bounds and obscure when the field can be inferred. Options also cover multiple fields and table targets.
+- Keep `edit.move()` on a single channel. At mark level, `edit.move(["x", "y"])` shortens the common case. Use options for names, picking, thresholds and other overrides.
+- Defer rejecting multiple channel sources and tightening pinned variants such as `barX` until existing uses have been inventoried. Those changes can invalidate existing specs. Preserve legitimate scale, offset and frame combinations.
 
 ## Phase 3 — Application API contracts
 
@@ -262,6 +267,7 @@ Use focused checks while working. These commands run from the monorepo root.
 
 ```sh
 npm test -- selection.test.js context-rows.test.js control.test.js domain.test.js lock.test.js
+npm test -- channel-shorthand.test.js schema-shorthand.test.js edit-move.test.js spec-schema.test.js
 npm run typecheck
 npm run check:exports
 npm run build:lib && npm run check:bundle
@@ -295,3 +301,12 @@ Check generated diffs for timestamp-only churn. The MCP docs index already diffe
 - Verified all 22 comparison examples exist at the listed paths.
 - Extra JSON gesture run passed all 488 checks in 145 tests on the production gate build using `npm run verify:browser -- --json --base=http://localhost:3145`. The initial standalone development-server run was interrupted in favour of the already-built production site. The temporary server was stopped after the run.
 - `git diff --check HEAD` passed. No release, push or merge was performed.
+
+### Phase 2 verification record
+
+- The library added 24 regression cases across `channel-shorthand.test.js`, `schema-shorthand.test.js`, `edit-move.test.js` and `spec-schema.test.js`. The field-only channel tests initially failed. A separate failing regression reproduced a range in the reserved `fields` slot leaking through `getSchema()`. The existing reserved-name error now directs the caller to the wrapper form.
+- The comparison above used the Phase 1 commit for both the examples and the JSON collection. Only selected introductory examples changed on disk. Most of the site still exercises the full forms.
+- Regenerated authoring declarations, JSON Schema, docs metadata and playground examples. Discarded the timestamp-only change in the API index. Rebuilt the MCP card and docs index. The existing Rollup warnings about Zod annotations and `codeSplitting` remain.
+- Typecheck, export parity, 2,902 library tests in 228 files, the library build, strict packed imports under NodeNext and Bundler, and 106 MCP tests in nine files passed. The consumer fixture also verifies the output channel has a `field` property and rejects a bare number as a channel.
+- `npm run check:changed -- --full` passed after the reserved-name fix. No Elicit warnings across 82 routes. All 435 JSON examples built. The browser run passed 490 checks in 145 tests, including adding a line with short bindings and attaching an edit without losing its field.
+- Repeated `npm run verify:browser -- --json --base=http://localhost:3145` on the same production build. All 490 checks in 145 tests passed. Stopped the temporary server. `git diff --check HEAD` passed.

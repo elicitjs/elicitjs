@@ -43,13 +43,18 @@ try {
     }
     const fixture = join(dir, 'consumer.mts');
     writeFileSync(fixture, `
-        import { Elicit, plot } from 'elicitjs';
+        import { Elicit, plot, edit } from 'elicitjs';
         import { encodeChannel } from 'elicitjs/authoring';
         import { Elicit as bundled } from 'elicitjs/dist';
         const chart = Elicit({
-            schema: { x: { type: 'quantitative' } },
-            marks: [plot.point({ channels: { x: { field: 'x' } } })],
+            schema: { x: [0, 10], y: 'quantitative', g: ['A', 'B', 'C'] },
+            marks: [plot.point({ channels: { x: 'x', y: 'y', fill: { value: 'red' } },
+                edits: [edit.move('x'), edit.move(['x', 'y'])] })],
         });
+        const point = plot.point({ channels: { x: 'x' } });
+        const field: string | undefined = point.channels?.x?.field;
+        // @ts-expect-error A visual constant must use { value }.
+        plot.point({ channels: { x: 20 } });
         const same: typeof Elicit = bundled;
         void encodeChannel;
         chart.destroy();

@@ -111,10 +111,24 @@ test('Playground: spec editor', async ({ page }) => {
     await page.keyboard.press('Enter');
     await page.waitForTimeout(800);
     check('playground: the mark helper writes JSON', (await editorText()).includes('"type": "lineY"'));
+    const inserted = JSON.parse(await editorText()).marks.at(-1);
+    check('playground: a new line binds short field names', inserted.channels.x === 'party' && inserted.channels.y === 'share');
     state = await chartOk();
     check('playground: the chart survives a second mark', state.svgs === 1 && state.stale === 0, JSON.stringify(state));
     const errors = await page.locator('.sp-panel-tabs button', { hasText: 'Problems' }).locator('.sp-err').count();
     check('playground: no errors in the spec', errors === 0);
+
+    // Adding an edit to the short binding must preserve its field.
+    await page.locator('.sp-editor .cm-content').getByText('"share"', { exact: true }).last().click();
+    await page.locator('.sp-chip', { hasText: 'Edit on y' }).click({ timeout: 4000 });
+    await page.locator('.sp-picker input').fill('move');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => {
+        const text = document.querySelector('.sp-editor .cm-content').innerText;
+        return JSON.parse(text).marks.at(-1).channels.y?.edit;
+    }, null, { timeout: 4000 });
+    const edited = JSON.parse(await editorText()).marks.at(-1).channels.y;
+    check('playground: attaching a move keeps the short binding’s field', edited.field === 'share' && edited.edit.type === 'move');
 
     // The example search finds a docs example by a keyword its spec uses,
     // and loading it replaces the spec and redraws.

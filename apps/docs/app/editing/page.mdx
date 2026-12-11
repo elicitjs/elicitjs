@@ -20,6 +20,8 @@ export default function Layout({ children }) {
 
 <Section id="move" title="Move a value">
 
+At mark level, `edits: [move("y")]` moves along y. Use `edits: [move(["x", "y"])]` to move along both axes. These names refer to channels. To give the edit a name or set other options, write `move({ channel: "y", name: "drag" })`.
+
 `move()` inverts the pointer on each positional channel it governs. On a bar's `y`, a drag rewrites the value.
 
 <Example

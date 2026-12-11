@@ -13,6 +13,8 @@ into pixels.
 
 ## The core idea: an edit is the inverse of encoding
 
+At the factory boundary, `fieldChannels` expands strings inside `channels` to `{ field }` before applying defaults. Style options on the mark retain their literal meaning. The schema expands measurement names, numeric pairs and string lists before resolving domains and references. Neither step inspects rows. The recorder preserves both spellings and converts short `move` calls to ordinary JSON edit descriptors.
+
 Every mark reads a **channel** surface: a channel is a constant (`fill: "red"`) or a data field through a scale (`y: { field: "n" }`). Encoding maps **data → visual**. An **edit** attached to a channel maps a **gesture → data**, back through the *same* scale. That symmetry is the whole model:
 
 ```javascript

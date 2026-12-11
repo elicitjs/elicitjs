@@ -72,7 +72,7 @@ Only `schema` is required. Leave out `data` to start from an empty chart. To dra
   blurb="A complete spec: data, schema and one mark. Nothing here is editable yet."
 />
 
-A mark names its columns in `channels`. `x: { field: "cat" }` encodes `cat` on the x position. The schema declares `cat` as `categorical` and a bar needs an interval, so that resolves to a band scale.
+A mark names its columns in `channels`. `x: "cat"` means `x: { field: "cat" }`. It places each bar along the x axis by category. The schema declares `cat` as `categorical` and a bar needs an interval, so that resolves to a band scale.
 
 </Section>
 
@@ -106,7 +106,7 @@ An edit is the inverse of encoding. A channel encodes data to pixels through a s
   try={<><b>Drag</b> any bar up or down.</>}
 />
 
-A mark is inert until an edit names the column it writes.
+To add the edit, expand `y: "n"` to `y: { field: "n", edit: move() }`. You can keep `x` in its short form.
 
 `move()` is one of the universal edits, which work on any mark. Others create and delete rows, draw a path, turn a needle, pick a category from a legend, or rewrite a scale's domain. See [Editing](/editing) for the vocabulary, or the [API index](/api) for every name.
 

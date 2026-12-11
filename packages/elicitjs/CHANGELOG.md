@@ -4,6 +4,11 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 ## Unreleased
 
+**Added**
+- Bind a column with `channels: { x: "year" }`. Keep the object form to add an edit or scale.
+- Define schema fields with a type name, a numeric pair or a list of strings. JavaScript and JSON accept both short and full forms.
+- Use `edit.move("y")` or `edit.move(["x", "y"])` for a mark-level drag.
+
 **Fixed**
 - Strict TypeScript projects can import the package, the bundle and the authoring kit with JavaScript checking disabled.
 - `setDomain` returns false for an unchanged domain and leaves undo and redo alone. Use `null` to reset. An omitted domain now warns and does nothing.

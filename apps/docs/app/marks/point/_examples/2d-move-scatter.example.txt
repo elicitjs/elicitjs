@@ -3,18 +3,15 @@ const chart = Elicit({
   margins: { top: 14, right: 14, bottom: 26, left: 30 },
   data: [{ x: 20, y: 30 }, { x: 50, y: 62 }, { x: 78, y: 40 }],
   schema: {
-    x: { type: "quantitative", domain: [0, 100] },
-    y: { type: "quantitative", domain: [0, 100] },
+    x: [0, 100],
+    y: [0, 100],
   },
   marks: [
     point({
       fill: "#50AEB7", opacity: 0.85,
       size: 9,
-      channels: {
-        x: { field: "x" },
-        y: { field: "y" },
-      },
-      edits: [ move({ channels: ["x", "y"] }) ],
+      channels: { x: "x", y: "y" },
+      edits: [move(["x", "y"])],
     }),
   ],
 });

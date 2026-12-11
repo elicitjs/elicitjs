@@ -14,7 +14,7 @@ function pick(spec: Spec) {
   return { cat, q1: nums[0], q2: nums[1], fields };
 }
 
-const ch = (f?: Field) => (f ? { field: f.name } : undefined);
+const ch = (f?: Field) => f?.name;
 
 function clean(obj: Record<string, unknown>) {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined));

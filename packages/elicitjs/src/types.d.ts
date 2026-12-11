@@ -120,6 +120,12 @@ export type ContextSpec =
 // resolves its scales — and can mint new data — with zero starter data.
 export type Schema = Record<string, FieldSchema>;
 
+// Shorthand is accepted only on input. getSchema() returns full field descriptors.
+export type FieldInput = FieldSchema | MeasureType
+  | readonly [number | null, number | null]
+  | readonly [string, ...string[]];
+export type FieldMapInput = Record<string, FieldInput>;
+
 // ── Structure: which tables the dataset has ─────────────────────────────────
 // A dataset's STRUCTURE says what shape it is —
 // a set of named tables, each filling a ROLE the structure defines.
@@ -146,7 +152,7 @@ export type Structure = 'table' | 'network';
 // it; a bare `Schema` in its place is the short form.
 export interface TableSpec {
   role?: string;
-  fields: Schema;
+  fields: FieldMapInput;
   // Links only: does an ordered pair of this table's ends mean a DIRECTION? See
   // TableSchema.directed — the flag is tri-state on purpose.
   directed?: boolean;
@@ -165,8 +171,12 @@ export interface TableSpec {
 // schema (the form every pre-structure spec uses, valid forever); the long form
 // names its tables. normalizeSchema brings both to SchemaSpec.
 export type SchemaInput =
+  | FieldMapInput
+  | { structure: Structure; tables: Record<string, FieldMapInput | TableSpec> };
+
+export type SchemaOutput =
   | Schema
-  | { structure: Structure; tables: Record<string, Schema | TableSpec> };
+  | { structure: Structure; tables: Record<string, Schema | (TableSpec & { fields: Schema })> };
 
 // How a link is drawn between its two endpoints. A STYLE choice resolved per row,
 // not a manipulable geometry: there are no anchor points to drag.
@@ -1183,6 +1193,11 @@ export interface ClipRect {
   height: number;
 }
 
+// Only the factory input accepts field names. Built marks expose descriptors.
+export type ChannelInputs<T extends Channels = Channels> = {
+  [K in keyof T]: T[K] | string;
+};
+
 // The shared option surface for every mark factory (bar, point, and new marks).
 // `channels` carries the bindings; the shorthands are sugar that desugar into
 // constant channels via normalizeMarkOptions (an explicit `channels` entry wins).
@@ -1192,7 +1207,7 @@ export interface ClipRect {
 // `onChange` here — both live on DatasetSpec. Nor does it own a domain: that is
 // the data's, declared once on the schema.
 export interface MarkOptions {
-  channels?: Channels;
+  channels?: ChannelInputs;
   /**
    * A tooltip for this mark's rows: `true` (every column), the columns to show,
    * or a function of the row. Desugars to `guides.tip({ mark })` — a guide, so it
@@ -1325,8 +1340,8 @@ export type FaceChannels = Channels & Partial<Record<FaceParam, ChannelSpec>>;
 // when present, else the plot centre; `size` is the face's radius and also the
 // frame's half-size, so every feature scales with it. See plot/face.js.
 export interface FaceOptions extends MarkOptions {
-  // The channel map, including the face params as `{ field }` / `{ value }`.
-  channels?: FaceChannels;
+  // Face parameters take field names or full channel descriptors.
+  channels?: ChannelInputs<FaceChannels>;
   // Face radius in px (or a field, for a per-row size). Default: half a category
   // slot when the face sits in one, else min(width, height) * 0.35.
   size?: number;
@@ -1470,7 +1485,7 @@ export type TrendChannels = Channels & Partial<Record<TrendParam, ChannelSpec>>;
 // The two x positions a parametric line is edited at. Shared by `trend`,
 // `trendBand` and the trend-scoped edits so a handle pivots exactly where it sits.
 export interface TrendAnchorOptions extends MarkOptions {
-  channels?: TrendChannels;
+  channels?: ChannelInputs<TrendChannels>;
   // The pivot: where the intercept handle sits, and the point a slope drag holds
   // fixed. Defaults to 0 when 0 lies in the x domain, else the domain's first end.
   anchor?: number;
@@ -1554,7 +1569,7 @@ export interface CompositeOptions {
   // Shared channel map. In plain mode every part inherits it (part keys win). In
   // box mode `x`/`y`/`size` are withheld — they define the box — and everything
   // else (fill, opacity, angle, …) still trickles.
-  channels?: Channels;
+  channels?: ChannelInputs;
   // Constant shorthands desugared into composite channels (same list as MarkOptions).
   fill?: any;
   stroke?: any;
@@ -1835,7 +1850,7 @@ export interface AxisRadialOptions {
   channel?: 'theta' | 'radius';
   /** Optional per-row PLACEMENT channels (x/y/fill) for one ring per row — the one
    *  documented exception to "an element has no channel map". */
-  channels?: Channels;
+  channels?: ChannelInputs;
   /** Arc radius in px. Default 42% of the plot's shorter side. The span is the
    *  theta scale's range. */
   outerRadius?: number;
@@ -3147,9 +3162,8 @@ export interface Dataset {
   getData(): Datum[] | Record<string, Datum[]>;
   // A deep copy of the dataset's schema, including any DOMAIN an editable axis
   // (edit.axis.*) reshaped. The caller's original spec.schema is never mutated.
-  // Returned in the spelling it was GIVEN in — a single-table dataset gets its bare
-  // field map back, so the engine's canonical form never leaks.
-  getSchema(): SchemaInput;
+  // The original table shape, with type names and domain arrays expanded to field objects.
+  getSchema(): SchemaOutput;
   // Replace the rows and re-render. Bypasses constraints (trusted seed/reset).
   // Clears history and selection. A non-empty selection fires select(null, []).
   setData(data: Datum[] | Record<string, Datum[]>): void;

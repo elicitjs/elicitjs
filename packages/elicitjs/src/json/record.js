@@ -10,7 +10,7 @@
 // so recording the calls is the only way from JavaScript to JSON.
 
 import {
-    SPEC_SLOTS, SPEC_POSITIONAL, SPEC_OPAQUE,
+    SPEC_SLOTS, SPEC_POSITIONAL, SPEC_OPAQUE, SPEC_SHORTHANDS,
 } from '../vocabulary.js';
 import { themes } from '../core/themes.js';
 import { liftExpr } from './expr.js';
@@ -54,9 +54,11 @@ export function createRecorder(namespaces) {
          */
         const recording = (ns, type, factory) => (/** @type {any[]} */ ...args) => {
             if (live) return factory(...args);
-            const positional = SPEC_POSITIONAL[`${ns}.${type}`] || [];
+            const key = `${ns}.${type}`;
+            const positional = SPEC_POSITIONAL[key] || [];
+            const expand = SPEC_SHORTHANDS[key];
             const d = positionalDescriptor(type, positional, args);
-            Object.assign(d, args[positional.length]);
+            Object.assign(d, expand ? expand(args[positional.length]) : args[positional.length]);
             d[NAMESPACE] = ns;
             // Some factories return a list (`composite`, `edit.scale.categories`), so
             // an author may spread the result. Spreading a descriptor yields itself.

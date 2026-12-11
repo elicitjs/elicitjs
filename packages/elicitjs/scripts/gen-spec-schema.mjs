@@ -106,7 +106,8 @@ export async function specSchema() {
             const args = checker.getTypeArguments(t);
             if (checker.isTupleType(t)) {
                 const items = union(args.map((a) => conv(a, descriptor, depth + 1)));
-                return { type: 'array', items: items || {}, minItems: t.target.minLength, maxItems: args.length };
+                return { type: 'array', items: items || {}, minItems: t.target.minLength,
+                    ...(t.target.hasRestElement ? {} : { maxItems: args.length }) };
             }
             const items = conv(args[0], descriptor, depth + 1);
             return { type: 'array', items: items === null ? false : items };
@@ -167,7 +168,7 @@ export async function specSchema() {
 
     /** One option's schema: a slot, a channel map, or its declared type. */
     function optionSchema(key, tsType, owners) {
-        if (key === 'channels' && owners.includes('mark')) return { $ref: '#/$defs/channels' };
+        if (key === 'channels' && (owners.includes('mark') || owners.includes('axisRadial'))) return { $ref: '#/$defs/channels' };
         if (Object.hasOwn(V.SPEC_SLOTS, key) && owners.length) {
             if (key === 'format' || key === 'tickFormat' || key === 'when') return slotRef(key);
             if (key === 'edit') return slotRef('edit');
@@ -322,10 +323,11 @@ export async function specSchema() {
         if (s !== null) foldProps[p.name] = s;
     }
     defs.foldChannel = { type: 'object', properties: foldProps, additionalProperties: false };
+    const binding = (name) => ({ anyOf: [{ type: 'string' }, { $ref: '#/$defs/' + name }] });
     defs.channels = {
         type: 'object',
-        properties: Object.fromEntries(channelNames.map((n) => [n, { $ref: n === 'fold' ? '#/$defs/foldChannel' : '#/$defs/channel' }])),
-        additionalProperties: { $ref: '#/$defs/channel' },
+        properties: Object.fromEntries(channelNames.map((n) => [n, binding(n === 'fold' ? 'foldChannel' : 'channel')])),
+        additionalProperties: binding('channel'),
     };
 
     // ── The spec ─────────────────────────────────────────────────────────────

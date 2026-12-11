@@ -2,13 +2,14 @@ import type { ApiEntry } from '../../lib/types';
 
 export const api: ApiEntry[] = [
   {
-    name: "schema — Record<field, FieldSchema>",
+    name: "schema — Record<field, FieldInput>",
     summary: (
       <>
         Required on <code className="inline">Elicit</code> — marks never own domains. Each field maps to a spec that fixes its measurement type, range and creation default — the source of truth a scale and a minted datum both read.
       </>
     ),
     signatures: [
+      'schema: { party: "categorical", share: [0, 100], group: ["A", "B"] }',
       "schema: { [field]: { type, domain?, default?, open?, key? } }",
       "schema: { structure, tables: { [name]: { role?, directed?, multi?, selfLoops?, nesting?, fields } } }",
     ],

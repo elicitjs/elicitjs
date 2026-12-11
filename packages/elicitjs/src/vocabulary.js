@@ -384,6 +384,17 @@ export const SPEC_FUNCTIONS = {
     widget: { onChange: 'fn' },
 };
 
+// Short factory calls use the same options as their JSON descriptors.
+/** @param {import('./types').MoveOptions | string | string[]} input
+ *  @returns {import('./types').MoveOptions} */
+export function moveOptions(input) {
+    if (typeof input === 'string') return { channel: input };
+    return Array.isArray(input) ? { channels: input } : input;
+}
+
+/** @type {Record<string, (input: any) => any>} */
+export const SPEC_SHORTHANDS = { 'edit.move': moveOptions };
+
 /** A factory's leading positional parameters, by dotted path. In JSON each is a
  *  key of the descriptor: `edit.custom(fn, options)` <-> `{ "type": "custom", "fn": … }`.
  *  A `when` or `format` member listed here is called; one that is not is the value itself.

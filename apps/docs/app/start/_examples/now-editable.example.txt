@@ -6,15 +6,15 @@ const chart = Elicit({
     { cat: "C", n: 22 }, { cat: "D", n: 44 },
   ],
   schema: {
-    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
-    n:   { type: "quantitative", domain: [0, 60] },
+    cat: ["A", "B", "C", "D"],
+    n:   [0, 60],
   },
   marks: [
     barY({
       fill: "#50AEB7",
       channels: {
-        x: { field: "cat" },
-        // One added word. `move()` inverts the y scale, so a drag writes `n`.
+        x: "cat",
+        // `move()` inverts the y scale, so a drag writes `n`.
         y: { field: "n", edit: move() },
       },
     }),

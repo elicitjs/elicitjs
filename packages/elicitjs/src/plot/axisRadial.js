@@ -13,7 +13,7 @@ import { ELEMENT_OPTIONS } from '../vocabulary.js';
 
 import { positionOnScale, isDiscrete } from '../core/scales.js';
 import { DEFAULT_PALETTE } from '../core/encoding.js';
-import { encodeChannel, warnUnknownElementOptions } from './mark.js';
+import { encodeChannel, fieldChannels, warnUnknownElementOptions } from './mark.js';
 import { tickData, tickCountOf, chromeOf } from './axis.js';
 import { encodeOn } from './legend.js';
 import { warn } from '../core/dev.js';
@@ -52,7 +52,7 @@ export function axisRadial(options = {}) {
         }
     }
     const {
-        channels = {},
+        channels: bindings = {},
         id,
         channel = 'theta',
         outerRadius: outerRadiusOpt,
@@ -72,6 +72,7 @@ export function axisRadial(options = {}) {
         fontSize: fontSizeOpt,
     } = options;
 
+    const channels = fieldChannels(bindings);
     const ticks = tickCountOf(ticksOpt, 5);
     const xField = channels.x && channels.x.field;
     const yField = channels.y && channels.y.field;

@@ -37,6 +37,31 @@ const STRUCTURES = {
  * tree, where the parent is the source and the child the target.
  */
 const END_TYPES = ['source', 'target', 'parent', 'child'];
+const MEASURES = new Set(['quantitative', 'categorical', 'ordinal', 'temporal', 'boolean', 'ref', ...END_TYPES]);
+
+/**
+ * Expand field shorthand before resolving references or normalising domains.
+ * The rows never decide what a shorthand means.
+ * @param {string} name
+ * @param {Record<string, any>} fields
+ */
+function expandFields(name, fields) {
+    let out = fields;
+    for (const [key, value] of Object.entries(fields)) {
+        if (typeof value !== 'string' && !Array.isArray(value)) continue;
+        if (out === fields) out = { ...fields };
+        if (typeof value === 'string' && MEASURES.has(value)) out[key] = { type: value };
+        else if (Array.isArray(value) && value.length === 2 && value.every(v => v === null || typeof v === 'number')) {
+            out[key] = { type: 'quantitative', domain: value };
+        } else if (Array.isArray(value) && value.length && value.every(v => typeof v === 'string')) {
+            out[key] = { type: 'categorical', domain: value };
+        } else {
+            throw new Error(`[elicit] schema field "${name}.${key}" needs a measurement type, a numeric pair, ` +
+                'a non-empty list of strings or an explicit { type, domain } object.');
+        }
+    }
+    return out;
+}
 
 /**
  * Does this type name a row of another table: `ref`, or one of the END_TYPES?
@@ -52,8 +77,7 @@ const DEFAULT_STRUCTURE = 'table';
 
 /**
  * The one name reserved inside a table entry's bare-map sugar. `role` is not
- * reserved: the wrapper's `role` is a string and a FieldSchema is an object, so a
- * column called `role` is unambiguous. `fields` is the only real collision.
+ * reserved: measurement names never double as table roles.
  */
 const RESERVED_FIELD = 'fields';
 
@@ -66,10 +90,9 @@ const RESERVED_FIELD = 'fields';
  */
 function looksLikeFieldSchema(v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
-    // A field map's values are all objects; a FieldSchema holds primitives or
-    // arrays. Testing key names would misread a column called `key` or `domain`.
+    // A column called `key` or `domain` can also use field shorthand.
     const values = Object.values(v);
-    if (values.length && values.every((x) => x && typeof x === 'object' && !Array.isArray(x))) return false;
+    if (typeof v.type !== 'string' && values.every(x => MEASURES.has(x) || (x && typeof x === 'object'))) return false;
     return typeof v.type === 'string'
         || 'domain' in v || 'default' in v || 'key' in v || 'open' in v;
 }
@@ -143,14 +166,15 @@ const WRAPPER_KEYS = ['role', 'fields', ...LINK_FACTS];
 
 /**
  * Is this a table entry in wrapper form (`{ role?, directed?, fields }`) rather than
- * the bare field-map sugar? A string `role` settles it. Otherwise every key must be
- * a wrapper key, so a table with a column called `fields` keeps its other columns.
+ * the bare field-map sugar? A type name in `role` describes a column. A range or
+ * type in `fields` is a reserved column name, never a map of columns.
  * @param {any} entry
  * @returns {boolean}
  */
 function isTableWrapper(entry) {
     if (!entry || typeof entry !== 'object') return false;
-    if (typeof entry.role === 'string') return true;
+    if (typeof entry.fields === 'string' || Array.isArray(entry.fields)) return false;
+    if (typeof entry.role === 'string' && !MEASURES.has(entry.role)) return true;
     if (!entry.fields || typeof entry.fields !== 'object') return false;
     return Object.keys(entry).every((k) => WRAPPER_KEYS.includes(k));
 }
@@ -225,7 +249,7 @@ function normalizeTable(name, entry) {
                 `long form.`
             );
         }
-        const fields = booleanDomains(name, continuousDomains(name, entry.fields || {}));
+        const fields = booleanDomains(name, continuousDomains(name, expandFields(name, entry.fields || {})));
         const stated = linkFactsOf(entry);
         return {
             name,
@@ -259,7 +283,7 @@ function normalizeTable(name, entry) {
             `${name}: { fields: { ${RESERVED_FIELD}: … } }.`
         );
     }
-    const fields = booleanDomains(name, continuousDomains(name, entry));
+    const fields = booleanDomains(name, continuousDomains(name, expandFields(name, entry)));
     return { name, role: null, fields, key: keyFieldOf(fields, name), stated: facts, ...resolveFacts(name, facts) };
 }
 
@@ -308,10 +332,8 @@ function booleanDomains(name, fields) {
  */
 export function normalizeSchema(schema) {
     const declared = schema && typeof schema === 'object' ? schema : {};
-    // A string-valued `structure` is the discriminator; anything else means the
-    // whole object is a bare field map (sugar 1) — including a column called
-    // `structure`, whose value is a FieldSchema object.
-    const isCanonical = typeof declared.structure === 'string';
+    // A column called `structure` may itself use a measurement name.
+    const isCanonical = typeof declared.structure === 'string' && !MEASURES.has(declared.structure);
     const structure = isCanonical ? declared.structure : DEFAULT_STRUCTURE;
 
     const def = STRUCTURES[structure];

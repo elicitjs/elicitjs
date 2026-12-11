@@ -26,6 +26,8 @@ export default function Layout({ children }) {
 
 Write each factory call as an object whose `type` is the factory's name. `barY({ fill: "teal" })` becomes `{ "type": "barY", "fill": "teal" }`. Options keep their names. A scoped edit takes its dotted path: `edit.line.draw()` is `{ "type": "line.draw" }`.
 
+JSON accepts the same [short field definitions](/schema#short-forms) as JavaScript. Inside `channels`, `"x": "party"` means `"x": { "field": "party" }`. Expand the field to add an edit or change its scale. The JavaScript call `edit.move("y")` records as `{ "type": "move", "channel": "y" }`. A list uses `"channels": ["x", "y"]`.
+
 Where a descriptor sits decides how its `type` is read:
 
 <div className="api-table-wrap">

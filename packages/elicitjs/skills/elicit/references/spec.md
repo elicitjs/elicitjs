@@ -6,9 +6,9 @@ Use this to write or change a card. A JSON spec writes each factory call as an o
 {
   "width": 420, "height": 250,
   "data": [{ "party": "Red", "share": 38 }, { "party": "Blue", "share": 34 }, { "party": "Green", "share": 28 }],
-  "schema": { "party": { "type": "categorical" }, "share": { "type": "quantitative", "domain": [0, 100] } },
+  "schema": { "party": "categorical", "share": [0, 100] },
   "constraints": [{ "type": "clamp", "min": 0, "max": 60 }],
-  "marks": [{ "type": "barY", "channels": { "x": { "field": "party" }, "y": { "field": "share", "edit": { "type": "move" } } } }]
+  "marks": [{ "type": "barY", "channels": { "x": "party", "y": { "field": "share", "edit": { "type": "move" } } } }]
 }
 ```
 
@@ -16,8 +16,8 @@ Use this to write or change a card. A JSON spec writes each factory call as an o
 
 - **One dataset.** `data` holds the rows; every mark is a view over them.
 - **A mark can take some rows.** `"where": { "expr": "datum.kind == 'guess'" }` on any mark draws, hits and edits only those rows; two marks with different `where` draw one table two ways. A `line` or `area` ignores it with a warning: use `series`.
-- **The schema owns type and domain.** Declare every field with a `type` (`quantitative`, `categorical`, `ordinal`, `boolean`, `temporal`; a boolean's domain is always `[false, true]`) and, where it matters, a `domain`. No `domain` on a channel. Dates are ISO strings, in `data` and in a temporal `domain`. A quantitative or temporal domain is `[min, max]`; `null` at an end means no limit on that side (`[0, null]`). Written high to low (`[10, 0]`), it reverses the axis; fields sharing an axis should be written the same way round. A categorical domain with `open: true` also takes the values found in the rows.
-- **Channels.** `{ "field": "share" }` maps a column through its scale, `{ "value": 4 }` is a visual constant, `{ "datum": 50 }` a data constant, `{ "expr": "…" }` a derived value that can't carry an edit. `"fill": "teal"` and `"size": 6` on the mark are shorthands.
+- **The schema owns type and domain.** A type name alone sets the type. A numeric pair gives a quantitative domain and a non-empty list of strings gives a categorical domain, even for date strings. Use full objects for temporal domains, numeric categories and extra options. The full form takes a `type` (`quantitative`, `categorical`, `ordinal`, `boolean`, `temporal`; a boolean's domain is always `[false, true]`) and, where it matters, a `domain`. No `domain` on a channel. Dates are ISO strings, in `data` and in a temporal `domain`. A quantitative or temporal domain is `[min, max]`; `null` at an end means no limit on that side (`[0, null]`). Written high to low (`[10, 0]`), it reverses the axis; fields sharing an axis should be written the same way round. A categorical domain with `open: true` also takes the values found in the rows.
+- **Channels.** Inside `channels`, `"x": "party"` names the field. Use an object to attach an edit or scale. `{ "field": "share" }` maps a column through its scale, `{ "value": 4 }` is a visual constant, `{ "datum": 50 }` a data constant, `{ "expr": "…" }` a derived value that can't carry an edit. `"fill": "teal"` and `"size": 6` on the mark are shorthands.
 - **Nothing is interactive until an edit names a column.** `"edit": { "type": "move" }` on the channel it writes; a mark's `edits` for several channels: `{ "type": "move", "channels": ["x", "y"] }`.
 - **The key says the kind:** `marks`, `guides`, `constraints`, `layout`, `looks`. A scoped keyword takes its dotted path: `line.draw`, `network.connect`.
 - **Names.** `barY`/`barX` and `lineY`/`lineX` fix the value axis. `size` is a radius in px. `fill` and `stroke` are the colours. `series` groups rows.

@@ -978,6 +978,20 @@ function warnUnknownOptions(mark, options, allow) {
 }
 
 /**
+ * A string inside a channel map always names a field. Copy before applying
+ * defaults so a shared options object can be reused by another mark.
+ * @param {Record<string, any>} channels
+ * @returns {Record<string, any>}
+ */
+export function fieldChannels(channels) {
+    const out = { ...channels };
+    for (const name of Object.keys(out)) {
+        if (typeof out[name] === 'string') out[name] = { field: out[name] };
+    }
+    return out;
+}
+
+/**
  * Desugar top-level style shorthands (`fill: 'steelblue'`, `size: 9`) into
  * `channels`, and return new options with the shorthands stripped. An explicit
  * channel wins; a function becomes `{ fn }`, any other value `{ value }`. A
@@ -993,8 +1007,7 @@ function warnUnknownOptions(mark, options, allow) {
 export function normalizeMarkOptions(options = {}, { except = [], mark, allow } = {}) {
     warnUnknownOptions(mark, options, allow);
     const { channels = {}, ...rest } = options;
-    /** @type {Record<string, any>} */
-    const merged = { ...channels };
+    const merged = fieldChannels(channels);
     for (const ch of MARK_SHORTHANDS) {
         if (rest[ch] === undefined || except.includes(ch)) continue;
         // An explicit channel for this name wins over the shorthand.

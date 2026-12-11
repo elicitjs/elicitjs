@@ -6,8 +6,8 @@ const chart = Elicit({
     { cat: "C", n: 22 }, { cat: "D", n: 44 },
   ],
   schema: {
-    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
-    n:   { type: "quantitative", domain: [0, 60] },
+    cat: ["A", "B", "C", "D"],
+    n:   [0, 60],
   },
   // Fires after every committed edit, with the whole dataset.
   onChange: (data) => {
@@ -16,7 +16,7 @@ const chart = Elicit({
   marks: [
     barY({
       fill: "#50AEB7",
-      channels: { x: { field: "cat" }, y: { field: "n", edit: move() } },
+      channels: { x: "cat", y: { field: "n", edit: move() } },
     }),
   ],
 });

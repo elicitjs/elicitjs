@@ -31,7 +31,7 @@ export const specHover = hoverTooltip((view, pos, side) => {
         const d = keywordDoc(kw.key);
         doc = { title: kw.type, kind: kw.owner, summary: d?.summary, route: d?.route };
       }
-    } else if (key === 'field') {
+    } else if (key === 'field' || objPath.at(-1) === 'channels') {
       const markPath = markPathOf(objPath);
       const table = markPath ? (getAt(spec, [...markPath, 'table']) as string | undefined) : undefined;
       const f = fieldsOf(spec, table).find((x) => x.name === value);

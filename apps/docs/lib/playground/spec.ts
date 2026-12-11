@@ -9,6 +9,11 @@ export type Field = { name: string; type?: string; domain?: unknown[] };
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
+export function channelField(binding: unknown): string | undefined {
+  if (typeof binding === 'string') return binding;
+  return isObject(binding) && typeof binding.field === 'string' ? binding.field : undefined;
+}
+
 /** The field schemas of a table: the flat schema, or one table of a structure. */
 function fieldTable(spec: Spec, table?: string): Record<string, unknown> {
   const schema = spec.schema;
@@ -23,11 +28,15 @@ function fieldTable(spec: Spec, table?: string): Record<string, unknown> {
 }
 
 export function fieldsOf(spec: Spec, table?: string): Field[] {
-  return Object.entries(fieldTable(spec, table)).map(([name, f]) => ({
-    name,
-    type: isObject(f) && typeof f.type === 'string' ? f.type : undefined,
-    domain: isObject(f) && Array.isArray(f.domain) ? f.domain : undefined,
-  }));
+  return Object.entries(fieldTable(spec, table)).map(([name, f]) => {
+    if (typeof f === 'string') return { name, type: f };
+    if (Array.isArray(f)) return { name, type: typeof f[0] === 'string' ? 'categorical' : 'quantitative', domain: f };
+    return {
+      name,
+      type: isObject(f) && typeof f.type === 'string' ? f.type : undefined,
+      domain: isObject(f) && Array.isArray(f.domain) ? f.domain : undefined,
+    };
+  });
 }
 
 export function tablesOf(spec: Spec): string[] {

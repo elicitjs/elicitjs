@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.move(): a move names the channels it writes and leaves the others alone.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings, compile, recorder } from '../src/index.js';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);
@@ -95,5 +95,29 @@ describe('a drag reads the scales from its press', () => {
         for (let i = 0; i < 4; i++) el.emit({ type: 'drag', x, y });
         el.emit({ type: 'dragend', x, y });
         expect(ds.getData()[1].v).toBeCloseTo(15, 6);
+    });
+});
+
+describe('move channel shorthand', () => {
+    it('uses the same channel list as named options', () => {
+        expect(edit.move('y').channels).toEqual(['y']);
+        expect(edit.move(['x', 'y']).channels).toEqual(['x', 'y']);
+        expect(edit.move().channels).toBeNull();
+    });
+
+    it('records ordinary edit options for JSON and writes just the named channel', async () => {
+        const r = recorder();
+        const { json } = r.toJSON({ schema: xy, data: [{ x: 1, y: 30 }], marks: [
+            r.plot.point({ channels: { x: 'x', y: 'y' }, edits: [r.edit.move('y')] }),
+            r.plot.point({ channels: { x: 'x', y: 'y' }, edits: [r.edit.move(['x', 'y'])] }),
+        ] });
+        expect(json.marks[0].edits).toEqual([{ type: 'move', channel: 'y' }]);
+        expect(json.marks[1].edits).toEqual([{ type: 'move', channels: ['x', 'y'] }]);
+        json.marks.pop();
+        const el = await mount(compile(json));
+        const node = nodesOf(el, 'circle.mark')[0];
+        el.emit({ type: 'drag', node, x: 250, y: yOf(50), nudge: true });
+        expect(el.getData()).toEqual([{ x: 1, y: 50 }]);
+        expect(el.undo()).toBe(true);
     });
 });

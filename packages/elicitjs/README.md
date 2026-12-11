@@ -15,8 +15,8 @@ const chart = Elicit({
   width: 600,
   height: 400,
   schema: {
-    party: { type: "categorical", domain: ["Red", "Blue", "Green"] },
-    share: { type: "quantitative", domain: [0, 100] },
+    party: ["Red", "Blue", "Green"],
+    share: [0, 100],
   },
   data: [
     { party: "Red", share: 40 },
@@ -31,7 +31,7 @@ const chart = Elicit({
   marks: [
     plot.barY({
       channels: {
-        x: { field: "party" },
+        x: "party",
         y: { field: "share", edit: edit.move() },
       },
     }),
@@ -118,7 +118,7 @@ A JSON spec uses the same keywords and options as the JavaScript API. Each facto
 import { Elicit, compile } from "elicitjs";
 
 const chart = Elicit(compile({
-  schema: { share: { type: "quantitative", domain: [0, 100] } },
+  schema: { share: [0, 100] },
   data: [{ share: 40 }],
   marks: [{
     type: "barY",

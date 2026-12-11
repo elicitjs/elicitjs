@@ -45,7 +45,7 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "on a mark",
         default: "—",
-        desc: "Bindings: field / value / datum, optional scale override, optional co-located edit.",
+        desc: "Use a field name or a descriptor. A descriptor can also set a scale or attach an edit.",
       },
       {
         name: "edits",
@@ -53,7 +53,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Mark-level edits for joint / multi-channel gestures (<code className="inline">edits: [move({'{'} channels: ["x","y"] {'}'})]</code>).
+            Mark-level edits for joint / multi-channel gestures (<code className="inline">edits: [move(["x","y"])]</code>).
           </>
         ),
       },
@@ -69,12 +69,12 @@ export const api: ApiEntry[] = [
     ),
     options: [
       {
-        name: "{ field }",
+        name: "string or { field }",
         type: "scaled",
         default: "—",
         desc: (
           <>
-            A data field mapped through the channel’s scale — <code className="inline">y: {'{'} field: "n" {'}'}</code>.
+            <code className="inline">y: "n"</code> and <code className="inline">y: {'{'} field: "n" {'}'}</code> both map the field through the channel’s scale.
           </>
         ),
       },

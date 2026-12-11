@@ -28,15 +28,15 @@ export const EXAMPLES: PlaygroundExample[] = [
         { party: 'Green', share: 28 },
       ],
       schema: {
-        party: { type: 'categorical' },
-        share: { type: 'quantitative', domain: [0, 100] },
+        party: 'categorical',
+        share: [0, 100],
       },
       marks: [
         {
           type: 'barY',
           fill: '#50AEB7',
           channels: {
-            x: { field: 'party' },
+            x: 'party',
             y: { field: 'share', edit: { type: 'move' } },
           },
         },

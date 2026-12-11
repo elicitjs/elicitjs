@@ -38,6 +38,29 @@ With no data, the axes come from the schema. Every created point carries all dec
 
 </Section>
 
+<Section id="short-forms" title="Short forms for fields">
+
+You can mix short forms and full field definitions in the same schema, even in a named table.
+
+```js
+const schema = {
+  party: "categorical",
+  share: [0, 100],
+  region: ["North", "South"],
+  year: { type: "temporal", domain: ["2020-01-01", "2025-01-01"] }
+}
+```
+
+- A measurement name such as `"categorical"` means `{ type: "categorical" }`.
+- Two numbers give a quantitative domain. Use `[0, null]` to leave the upper end open or `[100, 0]` to reverse the axis.
+- A non-empty list of strings gives a categorical domain, even if the strings look like dates.
+
+Use the full object for numeric categories, ordered categories, date ranges and options such as `key`, `open` or `default`. An empty list or a mix of numbers and strings has no short form. `getSchema()` returns expanded field objects.
+
+The name `fields` identifies a table’s columns. To use it as a column name, put it inside the table’s field map, as in `tables: { data: { fields: { fields: [0, 100] } } }`.
+
+</Section>
+
 <Section id="structure" title="How many tables">
 
 `structure` says which tables the dataset has. Leave it out and you get one, whose columns are the schema itself:
