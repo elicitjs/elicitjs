@@ -404,6 +404,28 @@ export function createDataset(spec, makeChart) {
         return () => set.delete(cb);
     };
 
+    // A chart asked to redraw while a transaction is held waits for it to close,
+    // so it draws (and eases) once for the whole action. A transaction left open
+    // past the current task draws at the end of it anyway.
+    /** @type {Set<() => void>} */
+    const due = new Set();
+    let dueSoon = false;
+    const drawDue = () => {
+        dueSoon = false;
+        const fns = [...due];
+        due.clear();
+        for (const fn of fns) fn();
+    };
+    /** @param {() => void} fn */
+    const later = (fn) => {
+        due.add(fn);
+        if (!dueSoon) { dueSoon = true; queueMicrotask(drawDue); }
+    };
+    const transaction = () => {
+        const close = history.transaction();
+        return () => { close(); if (!history.holding()) drawDue(); };
+    };
+
     /** @type {import('../types').Dataset} */
     const api = {
         chart: (chartSpec) => makeChart(dataset, chartSpec),
@@ -418,7 +440,7 @@ export function createDataset(spec, makeChart) {
         redo: history.redo,
         canUndo: history.canUndo,
         canRedo: history.canRedo,
-        transaction: history.transaction,
+        transaction,
         on,
         ...selectionApi,
         ...hoverApi,
@@ -441,6 +463,9 @@ export function createDataset(spec, makeChart) {
         listeners,
         // Commits, history and selection edits go through a chart's port.
         attach,
+        // Is a transaction held? Then a redraw waits (`later`).
+        holding: history.holding,
+        later,
     };
     return dataset;
 }

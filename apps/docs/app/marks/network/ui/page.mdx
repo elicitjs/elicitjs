@@ -48,7 +48,15 @@ At a port that holds a link, the **detach** icon takes it off. Drag the icon to 
 
 <Section id="links" title="Reverse, split and remove a link">
 
-Bring the pointer to a link and its icons appear beside it, where the pointer met it. The link's ends are lit. Reverse swaps the link's direction, and each node keeps the port the link meets it at. **+** puts a new node on the link where the pointer met it: the link now ends at the new node, and a new link runs on to where the old one went, at the same port. The new node takes the category and size of the node the link comes from, and the change is one undo step. The bin removes the link. The right-click menu on a link offers reverse and remove.
+Bring the pointer to a link and its icons appear beside it, where the pointer met it. The link's ends are lit. Reverse swaps the link's direction, and each node keeps the port the link meets it at. Where the links table holds one link between two nodes and the opposite link is already there, reverse is not offered, and the menu shows it greyed out. **+** puts a new node on the link where the pointer met it: the link now ends at the new node, and a new link runs on to where the old one went, at the same port. The new node takes the category and size of the node the link comes from, and the change is one undo step. The bin removes the link. The right-click menu on a link offers reverse and remove.
+
+`links: { items }` adds icons of your own after these, in the shape of [`ui.actions`](/ui#actions) items. An item with `edit` fires that edit on the link. One with `onClick` gets the link's view, so it can write the link's row:
+
+```js
+ui.network({ links: { items: [
+  { icon: "minus", label: "Make it −", show: (v) => v.datum?.sign !== "-", onClick: (v) => chart.control("sign", v.index).set("-") },
+] } })
+```
 
 </Section>
 

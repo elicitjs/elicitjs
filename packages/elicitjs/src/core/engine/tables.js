@@ -204,21 +204,24 @@ export function createTables(state, deps) {
     /**
      * @param {string} table
      * @param {any[]} rows the proposed rows
-     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any }} [context]
+     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean }} [context]
      *   the touched row and column(s); an edit also passes its scales and channels,
-     *   which give a constraint's `domain` (else the schema's)
+     *   which give a constraint's `domain` (else the schema's), and a removal what
+     *   becomes of the nodes inside (`edit.remove({ children })`)
      * @param {import('../../types').Constraint[]} [extra]
      * @returns {any[] | null} the repaired rows, or null if rejected
      */
     const checkRows = (table, rows, context = {}, extra = []) => {
         // A node removed from a tree takes every row inside it, so the rules below
-        // judge the whole removal. A locked row inside refuses it.
-        const inside = removedInside(schemaSpec, state.tables, table, rows);
+        // judge the whole removal. A locked row inside refuses it. With
+        // `children: 'keep'` they stay, and the edit moves them up (`keptChildren`).
+        const inside = context.children === 'keep' ? [] : removedInside(schemaSpec, state.tables, table, rows);
         if (inside.length) {
             const committed = state.tables[table] || [];
             const locked = isLockedIn(table);
             if (locked && inside.some((i) => locked(committed[i], i))) {
-                warn(
+                // A preview or a trial (is Remove available?) refuses without a word.
+                if (!context.preview) warn(
                     'write-refused', `remove:inside:locked:${table}`,
                     `removing a row of "${table}" removes the rows inside it too, and one of them is ` +
                     `locked, so nothing is removed.`

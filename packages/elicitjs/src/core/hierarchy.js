@@ -221,6 +221,51 @@ export function enforceTree(spec, tables) {
 }
 
 /**
+ * The tree table after a removal that keeps the removed nodes' children: each
+ * kept child moves up to the nearest ancestor that stays, in the removed node's
+ * place among its siblings, or becomes a root when none stays. Null when the
+ * proposal removes no node that holds one that stays.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {Record<string, import('../types').Datum[]>} tables the committed tables
+ * @param {string} table the table the proposal is for
+ * @param {any[]} rows the proposed rows
+ * @returns {{ table: string, rows: any[] } | null}
+ */
+export function keptChildren(spec, tables, table, rows) {
+    const nesting = nestingOf(spec);
+    const before = (tables && tables[table]) || [];
+    if (!nesting || nesting.nodes !== table || rows.length >= before.length) return null;
+    const { key, parent, child } = nesting;
+    const kept = new Set(rows.map((r) => (r ? r[key] : undefined)));
+    const gone = new Set(before.filter((r) => r && !kept.has(r[key])).map((r) => r[key]));
+    const links = (tables && tables[nesting.table]) || [];
+    if (!links.some((r) => r && gone.has(r[parent]) && !gone.has(r[child]))) return null;
+    /** @type {any[]} */
+    const out = [];
+    /** @type {Set<any>} */
+    const seen = new Set();
+    // The rows under removed node `k`, moved to `to`; a removed one hands on its own.
+    /** @param {any} k @param {any} to */
+    const lift = (k, to) => {
+        if (seen.has(k)) return;
+        seen.add(k);
+        for (const r of links) {
+            if (!r || r[parent] !== k) continue;
+            if (gone.has(r[child])) lift(r[child], to);
+            else if (to != null) out.push({ ...r, [parent]: to });
+        }
+    };
+    for (const r of links) {
+        if (!r) { out.push(r); continue; }
+        // A removed node's place goes to its children, unless its parent goes too.
+        if (gone.has(r[child])) { if (!gone.has(r[parent])) lift(r[child], r[parent]); continue; }
+        if (gone.has(r[parent])) continue;
+        out.push(r);
+    }
+    return { table: nesting.table, rows: out };
+}
+
+/**
  * What a removal from the tree's node table takes with it: every row inside a
  * removed node, at any depth, that the proposal still holds. A removed node is a
  * committed row whose key the proposal no longer has; only a proposal with fewer

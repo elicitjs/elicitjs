@@ -6,8 +6,8 @@
 
 import { layered } from './layered.js';
 import { tidyTree } from './tree.js';
-import { stress } from './stress.js';
-import { removeOverlaps, middleOf, roomFor } from './shared.js';
+import { force, linkLengths } from './force.js';
+import { removeOverlaps, middleOf, roomFor, components, freeSpot, boundsOf } from './shared.js';
 import { warn } from '../dev.js';
 
 export { tidy } from './tidy.js';
@@ -78,7 +78,18 @@ export function placeNetwork(layout, input) {
                 { hint: 'Make the chart bigger, or lower `gap`.' }
             );
         }
-        const { points } = stress(start, subEdges, { length: opt.length, fixed, boxes: sub, gap: opt.gap, walls, apart, middle });
+        const length = opt.length ?? 100;
+        const lengths = linkLengths(sub, subEdges, subLabels, length);
+        const { points, stretch } = force(start, subEdges, { length, lengths, fixed, boxes: sub, gap: opt.gap ?? 0, walls, apart, middle });
+        // Links held well short of their length by the walls: the plot is too small.
+        if (stretch != null && stretch < SQUEEZED) {
+            warn(
+                'degraded-drawing', `layout:${layout.type}:squeezed`,
+                `layout.${layout.type}(): a quarter of the links get ${Math.round(stretch * 100)}% or less of the length they want, ` +
+                `because the ${Math.round(width)} x ${Math.round(height)} px plot holds the nodes in.`,
+                { hint: 'Make the chart bigger, or lower `length`.' }
+            );
+        }
         points.forEach((p, k) => { if (!fixed.has(k)) out.set(ids[k], p); });
         return out;
     }
@@ -117,26 +128,95 @@ export function placeNetwork(layout, input) {
         );
     }
 
-    // The drawing sits where the rows that keep their place say. Otherwise it
-    // keeps the middle of the rows it moves, so a group laid out inside a
-    // container stays there; a drawing with no positions at all goes mid-plot.
+    // With rows that keep their place, each other node keeps its offset from
+    // the nearest of them in the graph. Otherwise the drawing keeps the middle of
+    // the rows it moves, so a group laid out inside a container stays there; a
+    // drawing with no positions at all goes mid-plot.
     const anchors = ids.map((i, k) => (keep(i) ? k : -1)).filter((k) => k >= 0);
-    let dx, dy;
     if (anchors.length) {
-        dx = anchors.reduce((s, k) => s + sub[k].cx - points[k].x, 0) / anchors.length;
-        dy = anchors.reduce((s, k) => s + sub[k].cy - points[k].y, 0) / anchors.length;
-    } else {
-        const placed = ids.some((i) => !floating.has(i));
-        const was = placed
-            ? middleOf(sub, sub.map((b) => ({ x: b.cx, y: b.cy })), (k) => !floating.has(ids[k]))
-            : null;
-        const target = was || middle;
-        const mid = /** @type {Point} */ (middleOf(sub, points));
-        dx = target.x - mid.x;
-        dy = target.y - mid.y;
+        const moved = anchored(sub, subEdges, points, anchors, { gap: opt.gap ?? 0, width, height });
+        moved.forEach((p, k) => { if (!anchors.includes(k)) out.set(ids[k], p); });
+        return out;
     }
-    const moved = points.map((p, k) => (anchors.includes(k) ? { x: sub[k].cx, y: sub[k].cy } : { x: p.x + dx, y: p.y + dy }));
-    if (anchors.length) removeOverlaps(sub, moved, opt.gap, (k) => (anchors.includes(k) ? 0 : 1));
-    moved.forEach((p, k) => { if (!anchors.includes(k)) out.set(ids[k], p); });
+    const placed = ids.some((i) => !floating.has(i));
+    const was = placed
+        ? middleOf(sub, sub.map((b) => ({ x: b.cx, y: b.cy })), (k) => !floating.has(ids[k]))
+        : null;
+    const target = was || middle;
+    const mid = /** @type {Point} */ (middleOf(sub, points));
+    const dx = target.x - mid.x, dy = target.y - mid.y;
+    points.forEach((p, k) => { out.set(ids[k], { x: p.x + dx, y: p.y + dy }); });
     return out;
+}
+
+/** A force drawing whose shortest quarter of links get less than this share of their length is squeezed. */
+const SQUEEZED = 0.8;
+
+/**
+ * Place a layered or tree drawing round the nodes that keep their place. Each
+ * other node takes its offset in the drawing from its nearest anchor in the
+ * graph (fewest links, links taken both ways; ties go to the anchor nearest in
+ * the drawing). A part with no anchor is packed into free room beside them.
+ * Moved nodes stay inside the plot, clear of each other.
+ * @param {Box[]} boxes where each node is now
+ * @param {[number, number][]} edges
+ * @param {Point[]} points the drawing
+ * @param {number[]} anchors
+ * @param {{ gap: number, width: number, height: number }} room
+ * @returns {Point[]}
+ */
+function anchored(boxes, edges, points, anchors, { gap, width, height }) {
+    const N = boxes.length;
+    /** @type {number[][]} */
+    const adj = Array.from({ length: N }, () => []);
+    for (const [s, t] of edges) if (s !== t) { adj[s].push(t); adj[t].push(s); }
+    /** Each node's nearest anchor and its hops from it. */
+    const near = new Array(N).fill(-1), hops = new Array(N).fill(Infinity);
+    for (const a of anchors) {
+        const d = new Array(N).fill(Infinity);
+        d[a] = 0;
+        const queue = [a];
+        for (let q = 0; q < queue.length; q++) {
+            const u = queue[q];
+            for (const w of adj[u]) if (d[w] === Infinity) { d[w] = d[u] + 1; queue.push(w); }
+        }
+        for (let k = 0; k < N; k++) {
+            if (d[k] === Infinity) continue;
+            const was = near[k];
+            const closer = was < 0 || d[k] < hops[k] || (d[k] === hops[k]
+                && Math.hypot(points[k].x - points[a].x, points[k].y - points[a].y) < Math.hypot(points[k].x - points[was].x, points[k].y - points[was].y) - 1e-9);
+            if (closer) { near[k] = a; hops[k] = d[k]; }
+        }
+    }
+    const isAnchor = new Set(anchors);
+    /** @type {(Point | null)[]} */
+    const pos = points.map((p, k) => {
+        if (isAnchor.has(k)) return { x: boxes[k].cx, y: boxes[k].cy };
+        const a = near[k];
+        return a < 0 ? null : { x: boxes[a].cx + p.x - points[a].x, y: boxes[a].cy + p.y - points[a].y };
+    });
+    const walls = { width, height };
+    const weight = (/** @type {number} */ k) => (isAnchor.has(k) ? 0 : 1);
+    removeOverlaps(boxes, /** @type {Point[]} */ (pos), gap, weight, walls);
+
+    // The parts with no anchor go into free room nearest the middle of the rest, biggest first.
+    const loose = components(N, edges).filter((part) => near[part[0]] < 0);
+    if (loose.length) {
+        const placedIds = pos.map((p, k) => (p ? k : -1)).filter((k) => k >= 0);
+        const taken = placedIds.map((k) => boundsOf(boxes, pos, [k]));
+        const around = middleOf(boxes, pos) || { x: width / 2, y: height / 2 };
+        const sized = loose.map((part) => ({ part, r: boundsOf(boxes, points, part) }));
+        sized.sort((a, b) => (b.r.x1 - b.r.x0) * (b.r.y1 - b.r.y0) - (a.r.x1 - a.r.x0) * (a.r.y1 - a.r.y0) || a.part[0] - b.part[0]);
+        let stuck = false;
+        for (const { part, r } of sized) {
+            const w = r.x1 - r.x0, h = r.y1 - r.y0;
+            const spot = freeSpot(w, h, taken, { width, height, gap, near: around });
+            if (!spot) stuck = true;
+            const to = spot || { x: around.x - w / 2, y: around.y - h / 2 };
+            for (const k of part) pos[k] = { x: points[k].x + to.x - r.x0, y: points[k].y + to.y - r.y0 };
+            taken.push({ x0: to.x, y0: to.y, x1: to.x + w, y1: to.y + h });
+        }
+        if (stuck) removeOverlaps(boxes, /** @type {Point[]} */ (pos), gap, weight, walls);
+    }
+    return /** @type {Point[]} */ (pos);
 }

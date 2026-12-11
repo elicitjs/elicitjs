@@ -327,7 +327,7 @@ function createChart(dataset, spec) {
     // trial commits that decide which drop targets show.
     const {
         frameScalesFor, arbitrates, runEdit,
-        previewEdit, reachableKeys, portAvailable,
+        previewEdit, reachableKeys, portAvailable, stepFires,
     } = createCompute(chart, {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, layoutTables, layoutTableFor, boxHosts,
         fitAxesAt, markContainsGate, contained,
@@ -360,7 +360,19 @@ function createChart(dataset, spec) {
 
     // A destroyed chart draws nothing more.
     let alive = true;
-    const update = () => { if (alive) draw(); };
+    // Inside a held transaction the draw waits for its close; `drawNow` runs a
+    // waiting one early, before anything reads the scene.
+    let due = false;
+    const drawNow = () => { if (due) { due = false; if (alive) draw(); } };
+    const update = () => {
+        if (!alive) return;
+        if (dataset.holding()) {
+            if (!due) { due = true; dataset.later(drawNow); }
+            return;
+        }
+        due = false;
+        draw();
+    };
 
     // Event routing (engine/dispatch.js): the one path from a renderer's event to
     // the edits — direct to the touched mark, plane gestures through the drivers.
@@ -418,7 +430,7 @@ function createChart(dataset, spec) {
     const view = createView(chart, {
         features, featureNodes, ui, container: /** @type {HTMLElement} */ (container), schemaSpec,
         tableOf, rowIndexOf, reportedIndexOf, frameScalesFor, activeEdits, isLockedIn, selectionIn,
-        portAvailable, handleKey, visibleAt,
+        portAvailable, stepFires, handleKey, visibleAt,
     });
 
     // The public Chart (engine/api.js). Observation only: edits stay the one
@@ -430,6 +442,7 @@ function createChart(dataset, spec) {
         stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion,
         handleEvent: (/** @type {any} */ event) => handleEvent(event),
         update: () => update(),
+        drawNow: () => drawNow(),
         retire: () => { alive = false; clearTimeout(first); },
     });
 

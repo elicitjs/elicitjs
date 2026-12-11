@@ -110,6 +110,52 @@ describe('widgets.flowchart', () => {
         await tick();
         expect(rowsOf(chart).steps.map((d) => [d.x, d.y])).toEqual([[20, 80], [50, 50], [80, 20]]);
     });
+
+    it('places new steps by the placed steps they link to, inside the plot and clear of the rest', async () => {
+        const mixed = [
+            { id: 'start', label: 'Start', kind: 'terminal', x: 50, y: 95 },
+            { id: 'ok', label: 'Ready?', kind: 'decision' },
+            // Placed at the bottom edge: its next step has no room below it.
+            { id: 'pack', label: 'Pack', x: 85, y: 2 },
+            { id: 'ship', label: 'Ship' },
+            { id: 'note', label: 'Note' },
+            { id: 'file', label: 'File it' },
+        ];
+        const flows = [
+            { source: 'start', target: 'ok' }, { source: 'pack', target: 'ship' }, { source: 'note', target: 'file' },
+        ];
+        const lines = await captureWarnings(async () => {
+            const chart = mount(widgets.flowchart({ steps: mixed, links: flows }));
+            await tick();
+            const rows = rowsOf(chart).steps;
+            expect(rows.find((d) => d.id === 'start')).toMatchObject({ x: 50, y: 95 });
+            expect(rows.find((d) => d.id === 'pack')).toMatchObject({ x: 85, y: 2 });
+            // Ready? sits right under Start.
+            const ok = rows.find((d) => d.id === 'ok');
+            expect(ok.x).toBeCloseTo(50, 6);
+            expect(ok.y).toBeLessThan(95);
+            expect(ok.y).toBeGreaterThan(50);
+            // Every step's box is inside the plot, clear of the others.
+            const boxes = new Map();
+            for (const v of chart.scene()) {
+                if (!v.datum || v.datum.kind == null || !v.box) continue;
+                const b = boxes.get(v.datum.id);
+                if (!b || v.box.width * v.box.height > b.width * b.height) boxes.set(v.datum.id, v.box);
+            }
+            const { innerWidth, innerHeight } = chart.metrics();
+            for (const [id, b] of boxes) {
+                if (id === 'pack' || id === 'start') continue;
+                expect(b.x).toBeGreaterThanOrEqual(-1);
+                expect(b.y).toBeGreaterThanOrEqual(-1);
+                expect(b.x + b.width).toBeLessThanOrEqual(innerWidth + 1);
+                expect(b.y + b.height).toBeLessThanOrEqual(innerHeight + 1);
+            }
+            const list = [...boxes.values()];
+            const hit = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
+            for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) expect(hit(list[i], list[j])).toBe(false);
+        });
+        expect(lines).toEqual([]);
+    });
 });
 
 describe('UI presets', () => {

@@ -2,7 +2,7 @@
 // The network edits on a link: reverse keeps to what the links table allows, and rewire's end guard.
 import { describe, it, expect, afterEach } from 'vitest';
 import { plot, edit, setWarnings } from '../src/index.js';
-import { tick, mount } from './helpers.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });
 setWarnings(false);
@@ -36,6 +36,34 @@ describe('edit.network.reverse', () => {
         await tick();
         el.control('rev', 0).fire();
         expect(el.getData().links).toEqual(links);
+    });
+
+    it('says why it refused, and reports the edit unavailable on that link', async () => {
+        const links = pairs([['a', 'b'], ['b', 'a']]);
+        const el = chart({ directed: true }, links);
+        await tick();
+        const lines = captureWarnings(() => el.control('rev', 0).fire());
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/write-refused: edit\.network\.reverse\(\): the link from "a" to "b" already has its opposite/);
+        // Asking does not warn; a lone link may still be reversed.
+        expect(captureWarnings(() => el.edits({ table: 'links', index: 0 }))).toEqual([]);
+        expect(el.edits({ table: 'links', index: 0 }).find((e) => e.name === 'rev').available).toBe(false);
+        const lone = chart({ directed: true }, pairs([['a', 'b']]));
+        await tick();
+        expect(lone.edits({ table: 'links', index: 0 }).find((e) => e.name === 'rev').available).toBe(true);
+        lone.control('rev', 0).fire();
+        // Reversed, it is still available: the other way round is free again.
+        expect(lone.edits({ table: 'links', index: 0 }).find((e) => e.name === 'rev').available).toBe(true);
+    });
+
+    it('does not ask `when` when it asks whether the reverse would change anything', async () => {
+        const el = mount({
+            ...frame, schema: networkSchema({ directed: true }),
+            data: { nodes: [{ id: 'a', x: 100, y: 100 }, { id: 'b', x: 300, y: 100 }], links: pairs([['a', 'b']]) },
+            marks: [plot.link({ id: 'links', edits: [edit.network.reverse({ when: edit.when.alt })] }), boxMark()],
+        });
+        await tick();
+        expect(el.edits({ table: 'links', index: 0 })[0].available).toBe(true);
     });
 
     it('still reverses a lone link, and a doubled one where the table allows it', async () => {

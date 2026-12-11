@@ -168,5 +168,7 @@ export function createHistory(state, deps) {
         return true;
     };
 
-    return { endTxn, recordHistory, gestureTxn, transaction, reset, forget, canUndo, canRedo, undo, redo };
+    const holding = () => hold != null;
+
+    return { endTxn, recordHistory, gestureTxn, transaction, holding, reset, forget, canUndo, canRedo, undo, redo };
 }

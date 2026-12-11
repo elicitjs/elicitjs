@@ -643,15 +643,22 @@ export function toggle(options = {}) {
  * remove — deletes the targeted datum. `pick` is 'direct' (the clicked mark),
  * 'nearest' or 'probe'. When another click edit is on the mark, split them with `when`
  * (e.g. `cycle({ when: when.noAlt })` + `remove({ when: when.alt })`).
- * @param {import('../types').EditOptions} [options]
+ *
+ * `children` says what becomes of the nodes inside a removed tree node: 'remove'
+ * (default) removes them with it; 'keep' moves them up to its parent. The engine
+ * does either (`checkRows`, `keptChildren` in engine/tables.js), in the same step.
+ * @param {import('../types').RemoveOptions} [options]
  * @returns {import('../types').Edit}
  */
 export function remove(options = {}) {
+    const given = acceptGesture(acceptPick(options, 'remove', PICKS.row, WRITES_ROW), 'remove', STEP_GESTURES, STEP);
+    checkOneOf('edit.remove', 'children', given.children, ['remove', 'keep'], 'Using "remove".');
     return makeEdit({
         type: 'remove',
         gesture: 'click',
         cardinality: 'delete',
-        ...acceptGesture(acceptPick(options, 'remove', PICKS.row, WRITES_ROW), 'remove', STEP_GESTURES, STEP),
+        ...given,
+        children: given.children === 'keep' ? 'keep' : 'remove',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (ctx.index == null) return undefined; // no target resolved
             return ctx.data.filter((_, i) => i !== ctx.index);

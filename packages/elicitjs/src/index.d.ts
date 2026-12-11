@@ -33,6 +33,7 @@ import type {
   TreeLayoutOptions,
   CountOptions,
   CreateOptions,
+  RemoveOptions,
   CrosshairGuideOptions,
   CustomLayoutOptions,
   DodgeLayoutOptions,
@@ -74,6 +75,12 @@ import type {
   KanbanOptions,
   DataModelOptions,
   FlowchartOptions,
+  ConceptMapOptions,
+  CausalMapOptions,
+  DecisionTreeOptions,
+  DecisionTreeNode,
+  CardSortOptions,
+  WhiteboardOptions,
   LegendEditOptions,
   LegendElementOptions,
   LegendColorOptions,
@@ -287,7 +294,7 @@ export const edit: {
   // ── existence ─────────────────────────────────────────────────────────────
   create(options?: CreateOptions): Edit;
   toggle(options?: ToggleOptions): Edit;
-  remove(options?: EditOptions): Edit;
+  remove(options?: RemoveOptions): Edit;
   // ── value ─────────────────────────────────────────────────────────────────
   set(options?: EditOptions): Edit;
   editText(options?: EditTextOptions): Edit;
@@ -544,6 +551,16 @@ export const widgets: {
   dataModel: WidgetWithUi<DataModelOptions>;
   /** Steps, decisions and links. `flowchart.ui(chart)` adds linked steps and a menu. */
   flowchart: WidgetWithUi<FlowchartOptions>;
+  /** Concepts joined by labelled links. `conceptMap.ui(chart)` adds linked concepts and a menu. */
+  conceptMap: WidgetWithUi<ConceptMapOptions>;
+  /** Factors joined by + and - links. `causalMap.ui(chart)` adds linked factors and a menu for each sign. */
+  causalMap: WidgetWithUi<CausalMapOptions>;
+  /** Decisions, chances and outcomes as a tree. `decisionTree.ui(chart)` adds branches and a menu. */
+  decisionTree: WidgetWithUi<DecisionTreeOptions>;
+  /** Cards to sort into categories. `cardSort.ui(chart)` adds and removes categories. */
+  cardSort: WidgetWithUi<CardSortOptions>;
+  /** Coloured notes, boxes and text, joined by links. `whiteboard.ui(chart)` adds a toolbar and a menu. */
+  whiteboard: WidgetWithUi<WhiteboardOptions>;
 };
 
 /**

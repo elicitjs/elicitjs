@@ -28,6 +28,7 @@ import { drawsRows } from '../util.js';
  *   isLockedIn: (table: string) => ((d: any, i: number) => boolean) | null | undefined,
  *   selectionIn: (table: string) => Set<number>,
  *   portAvailable: (feature: any, node: any) => boolean,
+ *   stepFires: (feature: any, edit: import('../../types').Edit, node: any) => boolean,
  *   handleKey: (node: any) => string,
  *   visibleAt: (nodes: any[], x: number, y: number) => any[],
  * }} deps
@@ -35,7 +36,7 @@ import { drawsRows } from '../util.js';
 export function createView(chart, deps) {
     const {
         features, featureNodes, ui, container, schemaSpec, tableOf, rowIndexOf, reportedIndexOf,
-        frameScalesFor, activeEdits, isLockedIn, selectionIn, portAvailable, handleKey, visibleAt,
+        frameScalesFor, activeEdits, isLockedIn, selectionIn, portAvailable, stepFires, handleKey, visibleAt,
     } = deps;
 
     // Does a mark name mean this feature? A mark's own id means that mark alone;
@@ -274,6 +275,12 @@ export function createView(chart, deps) {
                     && !(row != null && (locked || (lockedIn && datum && lockedIn(datum, row))));
                 // A port takes a link only if one could land somewhere.
                 if (available && node && node.portRole) available = node.portRole !== 'in' && portAvailable(feature, node);
+                // A step fired on this row must change something (a reverse onto a
+                // link whose opposite is there does not).
+                if (available && row != null && node) {
+                    const copy = live.find((e) => e.apply === edit.apply && e.name === edit.name);
+                    available = stepFires(feature, copy || edit, node);
+                }
                 const resolved = resolveChannels(edit.channels || [], feature.channels || {}, chart.scales, feature);
                 out.push({
                     name: edit.name != null ? edit.name : null,

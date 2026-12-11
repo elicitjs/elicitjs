@@ -26,6 +26,11 @@ const OPTIONS = {
         relationships: [{ source: 'users.id', target: 'orders.user_id' }],
     },
     flowchart: { steps: [{ id: 'a', label: 'Start', kind: 'terminal' }, { id: 'b', label: 'Go?', kind: 'decision' }, 'Do it'], links: [{ source: 'a', target: 'b' }, { source: 'b', target: 'do-it' }] },
+    conceptMap: { concepts: ['Plants', 'Sunlight', 'Sugar'], links: [{ source: 'plants', target: 'sunlight', label: 'need' }, { source: 'plants', target: 'sugar', label: 'make' }] },
+    causalMap: { factors: ['Price', 'Demand', 'Supply'], links: [{ source: 'price', target: 'demand', sign: '-' }, { source: 'price', target: 'supply' }] },
+    decisionTree: { tree: { label: 'Launch?', children: [{ branch: 'Yes', label: 'Market', kind: 'chance', children: [{ branch: 'Good', label: 'Profit' }, { branch: 'Bad', label: 'Loss' }] }, { branch: 'No', label: 'Nothing' }] } },
+    cardSort: { cards: ['Login', 'Pricing', 'Help'], categories: ['Account', 'Support'] },
+    whiteboard: { notes: ['Idea', { label: 'Risk', color: 'pink' }, { label: 'Plan', kind: 'box', color: 'blue' }], links: [{ source: 'idea', target: 'plan' }] },
 };
 
 /** Mount a spec and draw it once. */

@@ -34,7 +34,7 @@ export const api: ApiEntry[] = [
     json: ['edit.remove'],
     summary: "Deletes the targeted datum from the dataset.",
     signatures: [
-      "remove({ pick, threshold, when, gesture }) → Edit",
+      "remove({ pick, threshold, when, gesture, children }) → Edit",
     ],
     options: [
       {
@@ -48,6 +48,16 @@ export const api: ApiEntry[] = [
         type: "string",
         default: "'click'",
         desc: "The gesture that removes the row.",
+      },
+      {
+        name: "children",
+        type: "'remove' | 'keep'",
+        default: "'remove'",
+        desc: (
+          <>
+            On a node of a tree, what becomes of the nodes inside it. <code className="inline">&apos;remove&apos;</code> removes them with it. <code className="inline">&apos;keep&apos;</code> moves them up to its parent, in its place, or makes them top-level nodes when it has none. See <a href="/marks/hierarchy/editing#add-remove">Adding and removing nodes</a>.
+          </>
+        ),
       },
     ],
   },

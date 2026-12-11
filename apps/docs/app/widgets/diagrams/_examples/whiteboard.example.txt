@@ -1,0 +1,23 @@
+const chart = Elicit(widgets.whiteboard({
+  question: "How could we get more people to answer the survey?",
+  notes: [
+    { id: "reach", label: "Reach more people", kind: "box", color: "blue" },
+    { id: "effort", label: "Make it less work", kind: "box", color: "violet" },
+    { label: "Post it in the newsletter", color: "yellow" },
+    { label: "Ask team leads to share it", color: "yellow" },
+    { label: "Cut it to ten questions", color: "green" },
+    { label: "Let people skip a question", color: "green" },
+    { label: "Offer a small prize", color: "pink" },
+    { label: "Ideas, not answers", kind: "text" },
+  ],
+  links: [
+    { source: "post-it-in-the-newsletter", target: "reach" },
+    { source: "ask-team-leads-to-share-it", target: "reach" },
+    { source: "cut-it-to-ten-questions", target: "effort" },
+    { source: "let-people-skip-a-question", target: "effort" },
+  ],
+}));
+mount(chart.dom());
+
+// The whiteboard's own controls: a toolbar of notes and colours, + at a port, a menu.
+ui.attach(chart, widgets.whiteboard.ui(chart), { motion: true });

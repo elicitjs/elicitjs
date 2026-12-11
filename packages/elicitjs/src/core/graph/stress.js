@@ -63,6 +63,45 @@ function hops(N, edges) {
 }
 
 /**
+ * The shortest path in px between every pair of nodes, links taken both ways,
+ * each link as long as `lengths` says. Pairs in different parts of the graph
+ * count as one `length` more than the longest path.
+ * @param {number} N
+ * @param {[number, number][]} edges
+ * @param {number[]} lengths by edge
+ * @param {number} length
+ * @returns {number[][]}
+ */
+function paths(N, edges, lengths, length) {
+    /** @type {[number, number][][]} */
+    const adj = Array.from({ length: N }, () => []);
+    edges.forEach(([s, t], k) => {
+        if (s === t || s < 0 || t < 0 || s >= N || t >= N) return;
+        adj[s].push([t, lengths[k]]); adj[t].push([s, lengths[k]]);
+    });
+    /** @type {number[][]} */
+    const D = [];
+    let longest = length;
+    for (let s = 0; s < N; s++) {
+        // Dijkstra, picking the nearest open node by a scan: N is small.
+        const d = new Array(N).fill(Infinity);
+        const done = new Uint8Array(N);
+        d[s] = 0;
+        for (;;) {
+            let u = -1;
+            for (let v = 0; v < N; v++) if (!done[v] && d[v] < Infinity && (u < 0 || d[v] < d[u])) u = v;
+            if (u < 0) break;
+            done[u] = 1;
+            for (const [w, l] of adj[u]) if (d[u] + l < d[w]) d[w] = d[u] + l;
+        }
+        for (const x of d) if (x < Infinity) longest = Math.max(longest, x);
+        D.push(d);
+    }
+    for (const row of D) for (let j = 0; j < N; j++) if (row[j] === Infinity) row[j] = longest + length;
+    return D;
+}
+
+/**
  * Classical MDS by power iteration: a deterministic start for nodes that have
  * nowhere better to begin.
  * @param {number[][]} D hops
@@ -102,10 +141,11 @@ function classicalMDS(D, length) {
  * Lay out a graph by stress. `start` gives each node's current centre, or null for
  * a node with none yet. With `boxes`, nodes stay inside `walls` and, when `apart`,
  * clear of each other by `gap`; a drawing that starts from nothing is centred on
- * `middle`.
+ * `middle`. `lengths` gives a link its own length in px, in place of `length`
+ * (a path is then as long as its links).
  * @param {(import('./shared.js').Point | null)[]} start
  * @param {[number, number][]} edges
- * @param {{ length?: number, fixed?: Set<number>, boxes?: import('./shared.js').Box[], gap?: number,
+ * @param {{ length?: number, lengths?: number[] | null, fixed?: Set<number>, boxes?: import('./shared.js').Box[], gap?: number,
  *   walls?: { width: number, height: number } | null, apart?: boolean, middle?: import('./shared.js').Point | null }} [options]
  * @returns {{ points: import('./shared.js').Point[], fresh: boolean }} the centres;
  *   `fresh` when the drawing started from nothing (so it may go anywhere)
@@ -115,7 +155,9 @@ export function stress(start, edges, options = {}) {
     const apart = !!(boxes && options.apart);
     const N = start.length;
     if (!N) return { points: [], fresh: false };
-    const D = hops(N, edges);
+    // Hops, or with `lengths` the paths in px over `length`.
+    const lengths = options.lengths && options.lengths.some((l) => l !== length) ? options.lengths : null;
+    const D = lengths ? paths(N, edges, lengths, length).map((r) => r.map((d) => d / length)) : hops(N, edges);
     /** @type {(import('./shared.js').Point | null)[]} */
     const P = start.map((p) => (p ? { x: p.x, y: p.y } : null));
     const known = P.filter(Boolean).length;

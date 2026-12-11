@@ -56,7 +56,7 @@ Most requests have a mark or an example already. Start from the closest one, kee
 - A diagram, mind map or concept map they add to and prune: a network schema, `example:marks/network/from-empty` (see [diagrams.md](references/diagrams.md)).
 - A map with pins or a region: `geoTile` under `geoPoint`, `geoLine` or `geoPolygon`, `example:marks/geo/pins-on-openstreetmap`.
 
-A ready-made widget (`slider`, `allocation`, `ranking`, `likert`, …) is one `{ "widget": { "type": … } }` spec; the MCP server's instructions list them with their options. Use `kanban`, `flowchart` or `dataModel` for a board, a flowchart or a data model: the card adds their + and remove controls. In code, attach them with `ui.attach(chart, widgets.kanban.ui(chart))`.
+A ready-made widget (`slider`, `allocation`, `ranking`, `likert`, …) is one `{ "widget": { "type": … } }` spec; the MCP server's instructions list them with their options. Use `kanban`, `flowchart`, `dataModel`, `conceptMap`, `causalMap`, `decisionTree`, `cardSort` or `whiteboard` for a board or a diagram: the card adds their controls, and each places its nodes, so leave out `x` and `y`. In code, attach them with `ui.attach(chart, widgets.kanban.ui(chart))`.
 
 ## Workflow
 

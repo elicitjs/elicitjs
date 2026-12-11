@@ -472,7 +472,18 @@ export function reverse(options = {}) {
             }
             const d = ctx.datum;
             // The reversed link must not double one already there (the table's `multi`).
-            if (linked(ctx, fields, d[fields.target], d[fields.source], ctx.index ?? null)) return undefined;
+            // The UI does not offer it (`EditInfo.available`); a click that asks anyway is refused.
+            if (linked(ctx, fields, d[fields.target], d[fields.source], ctx.index ?? null)) {
+                if (!ctx.preview) {
+                    warn(
+                        'write-refused', `reverse:opposite:${ctx.table}`,
+                        `edit.network.reverse(): the link from "${d[fields.source]}" to "${d[fields.target]}" ` +
+                        `already has its opposite in "${ctx.table}", and that table does not take two links ` +
+                        'between one pair of nodes, so nothing was reversed. Declare multi: true on it to allow both.'
+                    );
+                }
+                return undefined;
+            }
             // Each end keeps its place on its node: the side and offset columns swap
             // with the ends (an offset is the node's own, clockwise along its side).
             // An end with no column of its own gives the other a null.

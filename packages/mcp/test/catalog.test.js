@@ -56,6 +56,16 @@ describe('elicitjs_docs', () => {
         expect(text).not.toMatch(/Lay parts over a chart/);
     });
 
+    it('gives a board widget its data and the tables its answer comes back as', async () => {
+        const { text } = await call(client, 'elicitjs_docs', { q: 'whiteboard' });
+        expect(text).toMatch(/Data: \{ notes: \[/);
+        expect(text).toMatch(/Answer: read_chart returns these tables:/);
+        expect(text).toMatch(/- notes: id, label, kind \("sticky"\|"box"\|"text"\), color \("yellow"/);
+        expect(text).toMatch(/- links: source, target/);
+        const kanban = (await call(client, 'elicitjs_docs', { q: 'kanban' })).text;
+        expect(kanban).toMatch(/- nesting: child, parent/);
+    });
+
     it('describes one keyword with its JSON form and a JSON example', async () => {
         const { text } = await call(client, 'elicitjs_docs', { q: 'maintainSum' });
         expect(text).toMatch(/JSON: \{ "type": "maintainSum", … \} under "constraints", "constrain"/);

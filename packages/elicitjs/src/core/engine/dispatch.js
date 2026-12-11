@@ -305,6 +305,9 @@ export function createDispatch(chart, deps) {
      * @returns {boolean}
      */
     const runDrivers = (feature, event, edits, index) => {
+        // A commit-gesture edit answers no pointer, whatever its driver takes: only
+        // an event that names it, or the inline editor's commit.
+        edits = edits.filter(e => e.gesture !== 'commit' || event.editName != null || event.type === 'commit');
         if (edits.length === 0) return false;
         const fid = feature.id;
 

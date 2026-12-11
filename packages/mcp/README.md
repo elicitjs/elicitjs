@@ -29,7 +29,7 @@ Configure one entry per job; both run the same `src/cli.js`. `ELICITJS_MCP_TOOLS
 
 ### What the assistant reads
 
-The server keeps what every turn carries small: short tool definitions and the server instructions. The `ask_with_visual` description says when to reach for it in the words a person uses (rate, rank, split a budget, draw a trend, drop pins, add to a diagram). The instructions list the 13 widgets, each with what it asks and its options; the options come from the library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, and only the one-line purposes in `src/recipes.js` are hand-written. So a widget question is one `ask_with_visual` call.
+The server keeps what every turn carries small: short tool definitions and the server instructions. The `ask_with_visual` description says when to reach for it in the words a person uses (rate, rank, split a budget, draw a trend, drop pins, add to a diagram). The instructions first help the model choose by the shape of the answer: a question widget for one value, choice, rating, range or split; a board widget for something the person builds; marks for anything else. They list the question widgets with what each asks and its options, which come from the library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, so a widget question is one `ask_with_visual` call. They name each board widget only by its purpose: `elicitjs_docs("<name>")` gives its data, the tables its answer comes back as (read from the spec the widget builds) and an example. A board costs about 10 tokens a turn, not 30 to 50, so the list can grow. Only the purposes and the boards' short data shapes in `src/recipes.js` are hand-written.
 
 The rest is the `elicit` skill: a short `SKILL.md` and reference files. It ships inside the library's npm package, `elicitjs/skills/elicit/`, so it always matches the library version the tools run. That folder is the only copy. A coding agent without this server reads it from `node_modules`; this server serves it three ways:
 - the [MCP Skills extension](https://modelcontextprotocol.io/seps/2640-skills-extension) (`io.modelcontextprotocol/skills`), as `skill://elicitjs/elicit/SKILL.md`. A host that supports it shows the model only the skill's name and description, and loads the files when the model needs them;
@@ -209,7 +209,7 @@ src/
   setup.js      `elicitjs-mcp setup`: the AGENTS.md block that points at the skill
   server.js     createServer(): tools, instructions, the skills catalog, resources, prompt
   tools/        ask_with_visual (show.js), elicitjs_docs (lookup.js), check_spec and export_html (spec.js), shared input
-  recipes.js    the widget lines in the instructions, from the library
+  recipes.js    the widget lines in the instructions, and a board's data and answer tables, from the library
   runtime.js    headless jsdom runtime: run a spec, record its JSON, summarise, simulate
   catalog.js    the grammar from the library's NAMESPACES, vocabulary tables and .d.ts files
   docs.js       search and read over assets/docs-index.json

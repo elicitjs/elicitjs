@@ -1,0 +1,25 @@
+const chart = Elicit(widgets.causalMap({
+  question: "How do these drive a town's traffic?",
+  factors: [
+    "Traffic",
+    "Road building",
+    "Travel time",
+    "Driving",
+    "Public transport",
+    "Air quality",
+  ],
+  links: [
+    { source: "traffic", target: "travel-time" },
+    { source: "travel-time", target: "road-building" },
+    { source: "road-building", target: "travel-time", sign: "-" },
+    { source: "travel-time", target: "driving", sign: "-" },
+    { source: "driving", target: "traffic" },
+    { source: "travel-time", target: "public-transport" },
+    { source: "public-transport", target: "driving", sign: "-" },
+    { source: "traffic", target: "air-quality", sign: "-" },
+  ],
+}));
+mount(chart.dom());
+
+// The causal map's own controls: + at a factor's side, icons on a link, a menu.
+ui.attach(chart, widgets.causalMap.ui(chart), { motion: true });

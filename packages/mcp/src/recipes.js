@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as A from 'elicitjs/authoring';
+import { widgets } from 'elicitjs';
 import { LIB_DIR } from './config.js';
 import { extractType } from './catalog.js';
 
@@ -31,16 +32,26 @@ export const WIDGET_PURPOSE = {
     kanban: 'cards in columns, with + and remove',
     dataModel: 'tables, fields, relationships',
     flowchart: 'steps, decisions, links',
+    conceptMap: 'concepts and linking phrases',
+    causalMap: 'causes, effects, + or - links',
+    decisionTree: 'decisions, chances, outcomes',
+    cardSort: 'sort cards into categories',
+    whiteboard: 'coloured stickies and arrows',
 };
 
 /**
- * A widget whose full option types are too long for the instructions: its
- * options as a short example shape instead.
+ * The board widgets: what the person builds. The instructions name them by purpose;
+ * elicitjs_docs "<name>" gives this shape and the answer's rows (`boardDetail`).
  */
-const WIDGET_SHAPE = {
+export const BOARD_DATA = {
     kanban: '{ columns: [{ name, cards: [string] }] }',
     dataModel: '{ tables: [{ name, fields: [{ name, type, key: "PK"|"FK" }] }], relationships: [{ source: "table.field", target, label }] }',
     flowchart: '{ steps: [{ id, label, kind: "terminal"|"step"|"decision" }], links: [{ source, target, label }] }',
+    conceptMap: '{ concepts: [string], links: [{ source, target, label }] }',
+    causalMap: '{ factors: [string], links: [{ source, target, sign: "+"|"-" }] }',
+    decisionTree: '{ tree: { label, kind: "decision"|"chance"|"outcome", branch, children } }',
+    cardSort: '{ cards: [string], categories: [string], open: boolean }',
+    whiteboard: '{ notes: [{ id, label, kind: "sticky"|"box"|"text", color: "yellow"|"pink"|"blue"|… }], links: [{ source, target }] }',
 };
 
 /** Top-level members of an interface body: name -> type text. */
@@ -84,13 +95,13 @@ function optionsTypes() {
 }
 
 /**
- * One line per widget: `slider: one number on a scale… { domain: [number, number], step: number, value: number }`.
+ * One line per question widget (a board is `boardRecipes`): `slider: one number on a scale… { domain: [number, number], step: number, value: number }`.
  * @returns {string[]}
  */
 export function widgetRecipes() {
     const dts = fs.readFileSync(path.join(LIB_DIR, 'src', 'types.d.ts'), 'utf8');
     const types = optionsTypes();
-    return Object.entries(A.WIDGET_OPTIONS).map(([name, opts]) => {
+    return Object.entries(A.WIDGET_OPTIONS).filter(([name]) => !BOARD_DATA[name]).map(([name, opts]) => {
         const iface = types[name] && extractType(dts, types[name]);
         const known = iface ? members(iface) : {};
         const parts = opts
@@ -99,9 +110,42 @@ export function widgetRecipes() {
                 const t = known[o] ? jsonType(o, known[o]) : null;
                 return t ? `${o}: ${t}` : o;
             });
-        const shape = WIDGET_SHAPE[name] || `{ ${parts.join(', ')} }`;
-        return `${name}: ${WIDGET_PURPOSE[name] || name}. ${shape}`;
+        return `${name}: ${WIDGET_PURPOSE[name] || name}. { ${parts.join(', ')} }`;
     });
+}
+
+/** One line per board widget: its name and purpose. @returns {string[]} */
+export function boardRecipes() {
+    return Object.keys(BOARD_DATA).map((name) => `${name}: ${WIDGET_PURPOSE[name] || name}`);
+}
+
+const POSITION = new Set(['x', 'y', 'w', 'h']);
+
+/**
+ * A board widget's data and the rows its answer comes back as. The rows are read
+ * from the spec the widget builds, so they follow the library.
+ * @param {string} name
+ * @returns {string[]}
+ */
+export function boardDetail(name) {
+    if (!BOARD_DATA[name]) return [];
+    const lines = ['', `Data: ${BOARD_DATA[name]}`];
+    let tables = {};
+    try { tables = widgets[name]({}).schema.tables || {}; } catch { return lines; }
+    const rows = Object.entries(tables).map(([table, entry]) => {
+        // A table entry is { fields } or, bare, the fields themselves.
+        const fields = Object.entries(entry.fields || entry).filter(([, f]) => f && typeof f === 'object' && !Array.isArray(f));
+        if (fields.some(([, f]) => f.type === 'child')) return `- ${table}: child, parent (which row is inside which)`;
+        const cols = fields.filter(([f]) => !POSITION.has(f)).map(([f, spec]) => {
+            const d = spec.domain;
+            const fixed = Array.isArray(d) && d.length && d.length <= 8 && !spec.open && d.every((v) => typeof v === 'string');
+            return fixed ? `${f} (${d.map((v) => `"${v}"`).join('|')})` : f;
+        });
+        const placed = fields.some(([f]) => POSITION.has(f)) ? ', and its position' : '';
+        return `- ${table}: ${cols.join(', ')}${placed}`;
+    });
+    if (rows.length) lines.push('', 'Answer: read_chart returns these tables:', ...rows);
+    return lines;
 }
 
 /** The options every widget takes, minus the ones JSON can't carry. */

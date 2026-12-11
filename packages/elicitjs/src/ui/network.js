@@ -232,6 +232,10 @@ export function network(options = {}) {
     const { ports = true, links = true, menu = true, resize = true, edits: names = {} } = options;
     warnUnknownNested('ui.network menu', 'menu', menu, UI_NESTED.networkMenu);
     warnUnknownNested('ui.network edits', 'edits', names, UI_NESTED.networkEdits);
+    warnUnknownNested('ui.network links', 'links', links, UI_NESTED.networkLinks);
+    // `links: { items }` adds the author's icons after the built-in ones.
+    const linkItems = links && typeof links === 'object' && Array.isArray(links.items) ? links.items : [];
+    for (const item of linkItems) warnUnknownNested('ui.network links item', 'Action item', item, UI_NESTED.actionItem);
     return {
         type: 'network',
         mount(ctx) {
@@ -279,14 +283,19 @@ export function network(options = {}) {
                 : null;
 
             const showPorts = ports && !!(connect || rewire || unlink);
-            const showLinks = links && !!(reverse || unlink || split);
+            // The author's link icons, each with the edit it names, found once.
+            const extra = linkItems.map((item) => ({
+                item,
+                info: item.edit != null ? findEdit(chart, 'network', { name: item.edit }) : null,
+            })).filter((b) => b.item.edit == null || b.info);
+            const showLinks = !!links && !!(reverse || unlink || split || extra.length);
             if (showPorts || showLinks) {
                 offs.push(mountIcons(ctx, {
                     roles, nodeMark, category,
                     connect: showPorts ? connect : null,
                     rewire: showPorts ? rewire : null,
                     create: showPorts ? create : null,
-                    unlink, reverse, split, showPorts, showLinks,
+                    unlink, reverse, split, extra, showPorts, showLinks,
                 }));
             }
 
@@ -320,7 +329,7 @@ export function network(options = {}) {
  *
  * At a port: "+" adds a node on that side, linked from this one; the link icon
  * connects to a node already there; detach shows where a link is docked.
- * On a link: reverse, a new node in between, and remove.
+ * On a link: reverse, a new node in between, remove, then the author's own.
  * @param {import('../types').UiContext} ctx
  * @param {{
  *   roles: { nodes: string | null, links: string | null },
@@ -332,6 +341,7 @@ export function network(options = {}) {
  *   unlink: import('../types').EditInfo | null,
  *   reverse: import('../types').EditInfo | null,
  *   split: ((link: number, at: import('../types').Point) => void) | null,
+ *   extra: { item: import('../types').ActionItem, info: import('../types').EditInfo | null }[],
  *   showPorts: boolean,
  *   showLinks: boolean,
  * }} found
@@ -339,7 +349,7 @@ export function network(options = {}) {
  */
 function mountIcons(ctx, found) {
     const { chart } = ctx;
-    const { roles, nodeMark, category, connect, rewire, create, unlink, reverse, split, showPorts, showLinks } = found;
+    const { roles, nodeMark, category, connect, rewire, create, unlink, reverse, split, extra, showPorts, showLinks } = found;
     const nodes = /** @type {string} */ (roles.nodes);
     const linksTable = /** @type {string} */ (roles.links);
     const { gap, size } = chart.theme.ui;
@@ -552,7 +562,10 @@ function mountIcons(ctx, found) {
             };
             if (t.kind === 'link') {
                 const index = /** @type {number} */ (t.view.index);
-                if (reverseName) {
+                // A link edit that would change nothing here (a reverse onto a link
+                // whose opposite is there, a locked row) is not offered.
+                const can = (/** @type {string} */ name) => chart.edits({ table: linksTable, index }).some((e) => e.name === name && e.available);
+                if (reverseName && can(reverseName)) {
                     const btn = ctx.button({ icon: 'swap', label: 'Reverse link' });
                     onClick(btn, () => { group.show(null); chart.control(reverseName, index).fire(); });
                     add(btn);
@@ -563,9 +576,26 @@ function mountIcons(ctx, found) {
                     onClick(btn, () => { group.show(null); split(index, at); });
                     add(btn);
                 }
-                if (unlinkName) {
+                if (unlinkName && can(unlinkName)) {
                     const btn = ctx.button({ icon: 'trash', label: 'Remove link', tone: 'danger' });
                     onClick(btn, () => { group.show(null); chart.control(unlinkName, index).fire(); });
+                    add(btn);
+                }
+                // The author's own, as `ui.actions` items: an edit to drive on the link, or a click.
+                const view = t.view;
+                for (const { item, info } of extra) {
+                    if (typeof item.show === 'function' && !item.show(view)) continue;
+                    if (info && (info.table !== linksTable || !can(/** @type {string} */ (info.name)))) continue;
+                    const btn = ctx.button({ icon: item.icon, label: item.label, tone: item.tone });
+                    if (info && info.name != null && info.gesture === 'drag') {
+                        onClear(driveStroke(ctx, btn, info.name, () => ({ index }), stroke));
+                    } else {
+                        onClick(btn, () => {
+                            group.show(null);
+                            if (info && info.name != null) chart.control(info.name, index).fire();
+                            else if (typeof item.onClick === 'function') item.onClick(view);
+                        });
+                    }
                     add(btn);
                 }
                 return;

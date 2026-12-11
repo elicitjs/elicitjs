@@ -8,6 +8,11 @@ import { api } from './api';
 import kanban from './_examples/kanban.example.txt';
 import flowchart from './_examples/flowchart.example.txt';
 import dataModel from './_examples/data-model.example.txt';
+import conceptMap from './_examples/concept-map.example.txt';
+import causalMap from './_examples/causal-map.example.txt';
+import decisionTree from './_examples/decision-tree.example.txt';
+import cardSort from './_examples/card-sort.example.txt';
+import whiteboard from './_examples/whiteboard.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -15,7 +20,7 @@ export default function Layout({ children }) {
 
 # Diagrams
 
-<Lead>`widgets.kanban`, `widgets.flowchart` and `widgets.dataModel` build a board or a diagram from a list of cards, steps or tables. Each returns an `ElicitSpec`, like every [widget](/widgets), and each has a **UI preset**, `widgets.<name>.ui(chart)`, with the controls it needs: a **+** that adds a card, a bin that removes one, a right-click menu.</Lead>
+<Lead>The board and diagram widgets build a kanban, a flowchart, a data model, a concept map, a causal map, a decision tree, a card sort or a whiteboard from a list of cards, steps, tables or notes. Each places what you give it, so positions are optional. Each returns an `ElicitSpec`, like every [widget](/widgets), and each has a **UI preset**, `widgets.<name>.ui(chart)`, with the controls it needs: a **+** that adds a card, a bin that removes one, a right-click menu.</Lead>
 
 <ApiReference entries={api} />
 
@@ -87,9 +92,105 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 </Section>
 
+<Section id="concept-map" title="Concept map">
+
+`concepts` lists the concepts. A string is a concept with that label, and `id` defaults to the label in lower case with dashes. `links` joins two concepts by id, and its `label` is the linking phrase. A concept with no `x` and `y` is placed by its links, with room for the phrases.
+
+<Example
+  code={conceptMap}
+  title="Concept map"
+  blurb="Concepts joined by linking phrases."
+  tall
+  try={(
+    <>
+      Bring the pointer to a concept&rsquo;s edge and click <b>+</b> to add a linked concept. <b>Drag</b> from a port to link two concepts. <b>Double-click</b> a concept or a link to type. <b>Right-click</b> the board to add a concept.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="causal-map" title="Causal map">
+
+`factors` lists the factors, like `concepts`. A link runs from cause to effect. Its `sign` is `"+"` (the default) when more of the cause means more of the effect, and `"-"` when it means less. Each sign has its own colour and a disc near the arrowhead. Links curve, so a pair of opposite links both show.
+
+<Example
+  code={causalMap}
+  title="Causal map"
+  blurb="Factors joined by + and − links, with a feedback loop."
+  tall
+  try={(
+    <>
+      Hover a link and click its sign icon to flip it, or <b>+</b> to put a factor in between. <b>Drag</b> from a factor&rsquo;s port to another factor to link them. <b>Right-click</b> a link to pick its sign, reverse it or remove it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="decision-tree" title="Decision tree">
+
+`tree` is the root node, with its `children` nested. A node is `{ label, kind, branch, children }`. `kind` is `"decision"` (a square), `"chance"` (a circle) or `"outcome"` (a triangle). It defaults to `"decision"` for a node with children and `"outcome"` for a leaf. `branch` labels the link from the node&rsquo;s parent. The tree grows left to right.
+
+<Example
+  code={decisionTree}
+  title="Decision tree"
+  blurb="Decisions, chances and outcomes, with a label on each branch."
+  tall
+  try={(
+    <>
+      Hover a node and click <b>+</b> to add a branch. <b>Double-click</b> a node or a branch to type. <b>Right-click</b> a node to change its kind or remove it with everything under it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="card-sort" title="Card sort">
+
+`cards` start in the **Unsorted** pile. Drag each into one of the `categories`. In an open sort (`open: true`, the default) you can add, rename and remove categories; removing one returns its cards to the pile. In a closed sort (`open: false`) the categories are fixed. An open sort with no `categories` starts with one empty category.
+
+<Example
+  code={cardSort}
+  title="Card sort"
+  blurb="Ten pages to sort into three categories."
+  tall
+  try={(
+    <>
+      <b>Drag</b> a card into a category, or back to the pile. <b>Double-click</b> a category&rsquo;s name to rename it. <b>Right-click</b> the board to add a category.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="whiteboard" title="Whiteboard">
+
+`notes` lists the notes. A string is a yellow sticky. A note is `{ id, label, kind, color, x, y }`: `kind` is `"sticky"` (the default), `"box"` or `"text"`, and `color` is `"yellow"`, `"orange"`, `"pink"`, `"violet"`, `"blue"`, `"green"` or `"grey"`. `links` joins two notes by id. A note with no `x` and `y` is placed in a cluster under the note it links to, and notes with no links follow in rows.
+
+The preset adds a toolbar under the board:
+- buttons that add a sticky, a box or text;
+- swatches that set the colour of new notes and recolour the selected ones;
+- a bin for the selected notes;
+- **Tidy up**, which places every note again in one undo step.
+
+<Example
+  code={whiteboard}
+  title="Whiteboard"
+  blurb="Coloured stickies and boxes, joined by arrows, with a toolbar."
+  tall
+  try={(
+    <>
+      Click a note to select it, then a swatch to recolour it. <b>Drag</b> a note anywhere. <b>Drag</b> from a port to link two notes. <b>Double-click</b> a note to type. Click <b>Tidy up</b> to let the board place every note.
+    </>
+  )}
+/>
+
+</Section>
+
 <Section id="answer" title="The answer">
 
-`getData()` returns the board as rows: a nodes table, a nesting table that puts each card in its column or each field in its table, and a links table for a flowchart&rsquo;s links and a data model&rsquo;s relationships. The rows use the option names: `label`, `kind`, `source`, `target`, `sourceEnd`. A card&rsquo;s or a field&rsquo;s `parent` is its column&rsquo;s or table&rsquo;s id, and a field&rsquo;s id is `"table.field"`.
+`getData()` returns the board as rows: a nodes table, a nesting table that puts each card in its column or category and each field in its table, and a links table for the links and relationships. The rows use the option names: `label`, `kind`, `color`, `sign`, `source`, `target`, `sourceEnd`. A card&rsquo;s or a field&rsquo;s `parent` is its column&rsquo;s, category&rsquo;s or table&rsquo;s id; an unsorted card&rsquo;s `parent` is `"unsorted"`. A field&rsquo;s id is `"table.field"`. A decision tree&rsquo;s branch is its link&rsquo;s `label`.
 
 To change a diagram beyond what the options cover, start from the plain-mark versions on [Diagrams: flowcharts, data models and more](/diagrams).
 

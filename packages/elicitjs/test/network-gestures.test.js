@@ -539,3 +539,35 @@ describe('pinned sides', () => {
         expect(after.flows).toEqual(before.flows);
     });
 });
+
+describe('a commit-gesture connect', () => {
+    // The argument map with its connect answering only a control that names it.
+    const commitOnly = () => {
+        const spec = argumentMap();
+        spec.marks[1] = plot.node({
+            size: 11,
+            edits: [edit.network.connect({ name: 'link', gesture: 'commit' })],
+            channels: { x: { field: 'x' }, y: { field: 'y' } },
+        });
+        return spec;
+    };
+
+    it('makes no link from a pointer drag', async () => {
+        const el = mount(commitOnly());
+        await tick();
+        const before = el.getData().supports;
+        drag(el, dotOf(el, 1), dotOf(el, 2).center);
+        expect(el.getData().supports).toEqual(before);
+    });
+
+    it('makes one from a control that names it', async () => {
+        const el = mount(commitOnly());
+        await tick();
+        const before = el.getData().supports;
+        const c = el.control('link', 1);
+        c.begin();
+        c.emit({ type: 'drag', ...dotOf(el, 2).center });
+        c.end();
+        expect(el.getData().supports).toEqual([...before, { source: 'c2', target: 'c3' }]);
+    });
+});

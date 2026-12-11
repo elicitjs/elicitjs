@@ -673,6 +673,9 @@ export interface Edit {
   multiline?: boolean;
   // With `inline`: what typing does when the text outgrows its box ('grow' | 'scroll').
   overflow?: 'grow' | 'scroll';
+  // A remove's tree nodes inside the removed one: removed too, or kept and moved
+  // up to its parent. The engine reads it when it widens the removal.
+  children?: 'remove' | 'keep';
   // A creator (create/toggle) stamps its `defaults` here so the dev-only create
   // guards can see which fields the author seeds (e.g. a rect's span endpoints) —
   // introspection only; the value the datum gets is applied inside `apply` via the
@@ -745,6 +748,13 @@ export interface CreateOptions extends EditOptions {
 }
 
 export interface ToggleOptions extends CreateOptions {}
+
+export interface RemoveOptions extends EditOptions {
+  /** What becomes of the nodes inside a removed tree node: 'remove' (default)
+   *  removes them with it; 'keep' moves them up to its parent, or makes them roots
+   *  when it has none. One step, judged by the constraints and the lock. */
+  children?: 'remove' | 'keep';
+}
 
 export interface RotateOptions extends EditOptions {
   // 'plot' (default) rotates about the plot centre; 'mark' about the hit node.
@@ -889,7 +899,9 @@ export interface DomainEditResult {
 // schema, plus rows it couples to), or a SELECTION change. One discriminated
 // shape, so commit and preview branch on `kind` and never sniff a sentinel key.
 export type EditResult =
-  | { kind: 'rows'; rows: Datum[] }
+  // `tables`: rows of other tables the same step writes (a removal's kept
+  // children, re-parented in the tree table).
+  | { kind: 'rows'; rows: Datum[]; tables?: Record<string, Datum[]> }
   | { kind: 'domain'; result: DomainEditResult }
   | { kind: 'selection'; selection: { index: number | null; exclusive?: boolean; toggle?: boolean; clear?: boolean } };
 
@@ -3172,8 +3184,10 @@ export interface Dataset {
   // Hold ONE undo entry open: everything committed until the returned function is
   // called (by `set`, a control, a gesture, in any chart) undoes as one step. For
   // an action made of several writes — a new row and then its category, a resize
-  // that moves a width and a centre. `change` still fires per commit. Undo, redo
-  // and `setData` close it; calling the closer twice is harmless.
+  // that moves a width and a centre. The charts draw once, when it closes (a read
+  // or a control inside it draws first; one left open draws at the end of the
+  // task). `change` still fires per commit. Undo, redo and `setData` close it;
+  // calling the closer twice is harmless.
   transaction(): () => void;
   // Subscribe to committed changes ('change': (data)), selection changes
   // ('select': (primary | null, all), as getSelection and getSelectionAll report
@@ -3576,8 +3590,11 @@ export interface EditInfo {
   // Which of several edits that share a `type` this is (`Edit.action`), e.g. the
   // 'add' | 'rename' | 'remove' of `scale.categories`. Absent when the edit has none.
   action?: Edit['action'];
-  // Can it run now: its stage is current, the row is unlocked and, on a port, a
-  // link could land somewhere.
+  // Can it run now: its stage is current, the row is unlocked, on a port a link
+  // could land somewhere and, for a step fired on a row with no value (a click,
+  // or a commit that writes no channel, as `control(name, i).fire()` sends), it
+  // would change something: a reverse onto a link whose opposite is already
+  // there would not.
   available: boolean;
 }
 
@@ -4354,6 +4371,61 @@ export interface FlowchartOptions extends Omit<WidgetOptions, 'stage'> {
   links?: { source: string; target: string; label?: string }[];
 }
 
+export interface ConceptMapOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a concept with that label. `id` defaults to the label in
+   *  lower case with dashes. A concept with no `x` and `y` (0 to 100, y up) is
+   *  placed by its links. */
+  concepts?: (string | { id?: string; label: string; x?: number; y?: number })[];
+  /** From one concept to another, by id. `label` is the linking phrase. */
+  links?: { source: string; target: string; label?: string }[];
+}
+
+export interface CausalMapOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a factor with that label. `id` defaults to the label in
+   *  lower case with dashes. A factor with no `x` and `y` (0 to 100, y up) is
+   *  placed by its links. */
+  factors?: (string | { id?: string; label: string; x?: number; y?: number })[];
+  /** From cause to effect, by id. `sign` is `'+'` (the default) when more of the
+   *  cause means more of the effect, `'-'` when it means less. */
+  links?: { source: string; target: string; sign?: '+' | '-'; label?: string }[];
+}
+
+/** One node of a decision tree. `branch` labels the link from its parent. */
+export interface DecisionTreeNode {
+  label: string;
+  /** Default `'decision'` for a node with children, else `'outcome'`. */
+  kind?: 'decision' | 'chance' | 'outcome';
+  branch?: string;
+  children?: DecisionTreeNode[];
+}
+
+export interface DecisionTreeOptions extends Omit<WidgetOptions, 'stage'> {
+  /** The root, with its children nested. */
+  tree?: DecisionTreeNode;
+}
+
+export interface CardSortOptions extends Omit<WidgetOptions, 'stage'> {
+  /** The cards, all unsorted to begin with. */
+  cards?: string[];
+  /** The categories to sort into. */
+  categories?: string[];
+  /** May people add, rename and remove categories? Default true (an open sort). */
+  open?: boolean;
+}
+
+export interface WhiteboardOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a yellow sticky note. `id` defaults to the label in lower
+   *  case with dashes. A note with no `x` and `y` (0 to 100, y up) is placed for you. */
+  notes?: (string | {
+    id?: string; label: string;
+    kind?: 'sticky' | 'box' | 'text';
+    color?: 'yellow' | 'orange' | 'pink' | 'violet' | 'blue' | 'green' | 'grey';
+    x?: number; y?: number;
+  })[];
+  /** From one note to another, by id. */
+  links?: { source: string; target: string; label?: string }[];
+}
+
 // ── The `ui` layer: menus, icons and handles laid over a chart after it is made
 // (`ui.attach(chart, parts)`). Not part of a spec and with no JSON form. It reads
 // the chart through `scene` / `hit` / `scale` / `edits` and writes through
@@ -4583,8 +4655,12 @@ export interface NetworkOptions {
    * docked. Default true.
    */
   ports?: boolean;
-  /** Icons on a link: reverse, "+" to put a new node on it where the pointer met it, remove. Default true. */
-  links?: boolean;
+  /**
+   * Icons on a link: reverse, "+" to put a new node on it where the pointer met
+   * it, remove. Default true. `{ items }` adds icons of your own after those, in
+   * the shape of `ui.actions` items; `onClick` gets the link's view.
+   */
+  links?: boolean | { items?: ActionItem[] };
   /** The right-click menu. `{ channel }` names the node channel its categories come from (default: a discrete `fill`). */
   menu?: boolean | { channel?: string };
   /** Grips on a node that sizes from data. Default true. */
