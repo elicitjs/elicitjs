@@ -4,7 +4,7 @@ import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { connect, call, SHARES } from './helpers.js';
 import { loadSkill, section, SKILL_URI } from '../src/skill.js';
 import { instructions } from '../src/server.js';
-import { WIDGET_PURPOSE } from '../src/recipes.js';
+import { WIDGET_PURPOSE, BOARD_DATA } from '../src/recipes.js';
 
 describe('the local server', () => {
     let client;
@@ -16,14 +16,16 @@ describe('the local server', () => {
         expect(tools.find((t) => t.name === 'check_spec').inputSchema.properties.code).toBeTruthy();
     });
 
-    it('lists every widget in the instructions, with its options', () => {
+    it('lists every widget in the instructions: a question widget with its options, a board by its purpose', () => {
         const text = instructions('all');
         for (const [name, opts] of Object.entries(A.WIDGET_OPTIONS)) {
             const line = text.split('\n').find((l) => l.startsWith(`- ${name}: `));
             expect(line, name).toBeTruthy();
+            if (BOARD_DATA[name]) { expect(line, name).not.toMatch(/\{/); continue; }
             for (const o of opts.filter((x) => x !== 'stage')) expect(line, `${name}.${o}`).toMatch(new RegExp(`\\b${o}\\b`));
         }
         expect(text).toMatch(/- slider: one number.*\{ domain: \[number, number\]/);
+        expect(text.indexOf('1. One value')).toBeLessThan(text.indexOf('2. Something the person builds'));
         expect(text).toContain(SKILL_URI);
         for (const name of Object.keys(A.WIDGET_OPTIONS)) expect(WIDGET_PURPOSE[name], `a purpose for ${name} in src/recipes.js`).toBeTruthy();
     });
@@ -174,9 +176,9 @@ describe('the token budget', () => {
         expect(tokens(JSON.stringify(all))).toBeLessThan(2150);
         expect(tokens(JSON.stringify(chat))).toBeLessThan(1150);
         expect(tokens(JSON.stringify(build))).toBeLessThan(1200);
-        // 750 until the board widgets added their option shapes: kanban, dataModel and
-        // flowchart about 110, conceptMap, causalMap, decisionTree, cardSort and whiteboard about 165 (all: 1023).
-        for (const mode of ['chat', 'build', 'all']) expect(tokens(instructions(mode)), mode).toBeLessThan(1050);
+        // A board widget costs a name and a purpose here, about 10 each; its data and answer
+        // are one elicitjs_docs call away. The question widgets keep their options (about 430).
+        for (const mode of ['chat', 'build', 'all']) expect(tokens(instructions(mode)), mode).toBeLessThan(900);
     });
 
     it('keeps the guide and every reference short', () => {

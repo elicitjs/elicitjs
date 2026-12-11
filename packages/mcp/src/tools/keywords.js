@@ -3,6 +3,7 @@ import { extractType, interfaceMembers } from '../catalog.js';
 import { examplesUsing } from '../docs.js';
 import { libVersion } from '../config.js';
 import { compact } from './shared.js';
+import { boardDetail } from '../recipes.js';
 
 /** An options interface with the interfaces it extends, up to a length budget. */
 export function typeWithParents(dts, name, budget = 3000, seen = new Set()) {
@@ -86,6 +87,8 @@ export function detail(cat, e, examples) {
     if (e.doc) lines.push('', e.doc);
     if (e.note) lines.push('', e.note);
     lines.push('', ...jsonLines(e));
+    // A board widget: its data in short, and the rows its answer comes back as.
+    if (e.namespace === 'widgets') lines.push(...boardDetail(e.name));
     const members = e.optionsType ? interfaceMembers(cat.typesDts, e.optionsType) : {};
     if (e.options.length) {
         // One signature line, as the types write it; then a line for each option the types explain.

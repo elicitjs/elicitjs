@@ -49,6 +49,22 @@ describe('widgets take one vocabulary', () => {
         expect(widgets.slider().schema.value.domain).toEqual([0, 100]);
     });
 
+    it('warns once for a key a board\'s item does not read, naming the ones it does', async () => {
+        const w = await captureWarnings(() => {
+            widgets.whiteboard({ notes: [{ text: 'a', colour: 'pink' }, { text: 'b' }, 'c'] });
+            widgets.decisionTree({ tree: { label: 'Go?', children: [{ name: 'Yes' }] } });
+        });
+        expect(w).toHaveLength(3);
+        expect(w[0]).toContain('notes[0] has "text"');
+        expect(w[0]).toContain('It reads: id, label, x, y, kind, color');
+        expect(w[1]).toContain('"colour"');
+        expect(w[2]).toContain('tree.children[0] has "name"');
+        expect(await captureWarnings(() => {
+            widgets.whiteboard({ notes: [{ id: 'a', label: 'A', kind: 'box', color: 'blue', x: 10, y: 20 }], links: [{ source: 'a', target: 'a', label: '' }] });
+            widgets.kanban({ columns: ['To do', { name: 'Done', cards: ['x'] }] });
+        })).toEqual([]);
+    });
+
     it('multipleChoice caps the picks with maxChoices', () => {
         const spec = widgets.multipleChoice({ options: ['a', 'b', 'c'], maxChoices: 1 });
         expect(spec.constraints.map((c) => c.type)).toEqual(['unique', 'count']);

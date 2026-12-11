@@ -40,7 +40,7 @@ export function warnUnknownWidgetOptions(widget, opts) {
 // dropped, so the widget's own default is used, or replaced by `use`.
 
 /** @typedef {{ ok: (v: any) => boolean, takes: string }} Shape */
-/** @typedef {Shape & { using: string, use?: any }} Check */
+/** @typedef {Shape & { using: string, use?: any, keys?: string[], nested?: string }} Check */
 
 /** @param {any} v @returns {boolean} */
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -61,6 +61,10 @@ const oneOf = (...values) => ({ ok: (v) => values.includes(v), takes: values.map
 
 /** @param {Shape} shape @param {string} using @param {any} [use] @returns {Check} */
 const check = (shape, using, use) => (use === undefined ? { ...shape, using } : { ...shape, using, use });
+/** A list whose object items read only `keys`; a bare string item is fine. @param {string[]} keys @param {string} [using] @returns {Check} */
+const items = (keys, using = '[]') => ({ ...check(LIST, using), keys });
+const LINK = ['source', 'target', 'label'];
+const PLACED = ['id', 'label', 'x', 'y'];
 
 /** Each widget's options of a fixed shape. `using` names the default the widget then takes. @type {Record<string, Record<string, Check>>} */
 const SHAPES = {
@@ -86,20 +90,42 @@ const SHAPES = {
     histogram: { bins: check(LIST, '["0-1", "1-2", "2-3", "3-4", "4+"]'), domain: check(RANGE, '[0, 40]'), value: check(LIST, 'the domain\'s low end in each bin') },
     region: { value: check(OBJECT, '{}') },
     thermometer: { domain: check(RANGE, '[0, 100]'), step: check(POSITIVE, 'no step') },
-    kanban: { columns: check(LIST, '["To do", "Doing", "Done"]') },
-    dataModel: { tables: check(LIST, '[]'), relationships: check(LIST, '[]') },
-    flowchart: { steps: check(LIST, '[]'), links: check(LIST, '[]') },
-    conceptMap: { concepts: check(LIST, '[]'), links: check(LIST, '[]') },
-    causalMap: { factors: check(LIST, '[]'), links: check(LIST, '[]') },
-    decisionTree: { tree: check(OBJECT, '{ label: "Decision" }') },
+    kanban: { columns: items(['name', 'cards'], '["To do", "Doing", "Done"]') },
+    dataModel: { tables: items(['name', 'fields']), relationships: items([...LINK, 'sourceEnd', 'targetEnd']) },
+    flowchart: { steps: items([...PLACED, 'kind']), links: items(LINK) },
+    conceptMap: { concepts: items(PLACED), links: items(LINK) },
+    causalMap: { factors: items(PLACED), links: items([...LINK, 'sign']) },
+    decisionTree: { tree: { ...check(OBJECT, '{ label: "Decision" }'), keys: ['label', 'kind', 'branch', 'children'], nested: 'children' } },
     cardSort: { cards: check(LIST, '[]'), categories: check(LIST, '[]'), open: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'true', true) },
-    whiteboard: { notes: check(LIST, '[]'), links: check(LIST, '[]') },
+    whiteboard: { notes: items([...PLACED, 'kind', 'color']), links: items(LINK) },
     labeledValue: { input: check(oneOf('number', 'text'), '"number"'), domain: check(RANGE, '[0, 100]') },
 };
 
 /** @param {any} v @returns {string} */
 const show = (v) => (typeof v === 'function' ? 'a function'
     : JSON.stringify(v, (_, x) => (typeof x === 'number' && !Number.isFinite(x) ? String(x) : x)) ?? String(v));
+
+/**
+ * Warn about a key an item of a list option does not read (a note's `text` for
+ * `label`): the item would draw without it. Once per widget, option and key.
+ * @param {string} widget @param {string} key @param {any} value @param {Check} c
+ */
+function checkItemKeys(widget, key, value, c) {
+    const keys = /** @type {string[]} */ (c.keys);
+    /** @param {any} item @param {string} at */
+    const visit = (item, at) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+        for (const k of Object.keys(item)) {
+            if (keys.includes(k)) continue;
+            warn('unknown-option', `widgetitem:${widget}:${key}:${k}`,
+                `widgets.${widget}({ ${key} }): ${at} has "${k}", which it does not read, so it is ignored. It reads: ${keys.join(', ')}.`,
+                { at, hint: 'Fix the spelling or remove it.' });
+        }
+        if (c.nested && Array.isArray(item[c.nested])) item[c.nested].forEach((/** @type {any} */ child, /** @type {number} */ i) => visit(child, `${at}.${c.nested}[${i}]`));
+    };
+    if (Array.isArray(value)) value.forEach((item, i) => visit(item, `${key}[${i}]`));
+    else visit(value, key);
+}
 
 /**
  * Warn about an option value a widget cannot use, and drop it (or replace it), so
@@ -125,7 +151,7 @@ function checkWidgetValues(widget, opts) {
             const v = given[key];
             if (v === undefined) continue;
             const c = shapes[key];
-            if (c.ok(v)) continue;
+            if (c.ok(v)) { if (c.keys) checkItemKeys(widget, key, v, c); continue; }
             warn('invalid-value', `widgetvalue:${widget}:${key}:${show(v)}`,
                 `widgets.${widget}({ ${key} }) is ${c.takes}, got ${show(v)}. Using ${c.using}.`, { at: key });
             fix(key, c.use);

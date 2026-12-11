@@ -17,7 +17,7 @@ import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { readDoc, getCorpus } from './docs.js';
 import { SKILLS_DIR, SKILL_URI, loadSkill } from './skill.js';
-import { widgetRecipes, WIDGET_COMMON } from './recipes.js';
+import { widgetRecipes, boardRecipes, WIDGET_COMMON } from './recipes.js';
 import { libVersion } from './config.js';
 import { registerLookupTool } from './tools/lookup.js';
 import { registerSpecTools } from './tools/spec.js';
@@ -33,11 +33,16 @@ const skills = await loadSkills(SKILLS_DIR, { prefix: 'elicitjs', strict: true }
 
 export const MODES = ['chat', 'build', 'all'];
 
+// Choose first, by the answer's shape; a board's data and answer rows are one lookup away.
 const WIDGETS = () => [
-    'Widgets are ready-made questions. Put one under "widget"; keys beside it, such as "caption", override its own:',
+    'Choose by the shape of the answer:',
+    '1. One value, choice, rating, range or split: a question widget under "widget"; keys beside it, such as "caption", override its own:',
     '{ "widget": { "type": "slider", "question": "How likely is rain tomorrow?", "domain": [0, 100], "value": 40 } }',
-    `Every widget takes ${WIDGET_COMMON.join(', ')}; "value" seeds the answer. The widgets:`,
+    `Every widget takes ${WIDGET_COMMON.join(', ')}; "value" seeds the answer.`,
     ...widgetRecipes().map((l) => `- ${l}`),
+    '2. Something the person builds: a board widget, with its own controls. Read elicitjs_docs "<name>" first for its data and its answer\'s tables.',
+    ...boardRecipes().map((l) => `- ${l}`),
+    `3. Anything else: marks. Load the skill (${SKILL_URI}, or elicitjs_docs "guide") for what ElicitJS draws, with an example each; elicitjs_docs "design" to invent a technique. elicitjs_docs also takes a keyword, a docs id or words.`,
 ];
 const SKILL_LINE = `load the skill (${SKILL_URI}, or elicitjs_docs "guide"): it lists what ElicitJS draws, from faces, gauges and pies to diagrams, sticky notes and maps, with an example for each. To invent a new technique or glyph, read elicitjs_docs "design". elicitjs_docs also takes a keyword, a docs id or words to search.`;
 const CHECK_LINE = 'check_spec tests a spec headlessly: what to fix, the edit names, and with steps, what an answer does to the rows.';
@@ -56,6 +61,8 @@ export function instructions(mode = 'all') {
             '',
             `Widgets (widgets.slider({ … }) in code, { "widget": { "type": "slider", … } } in JSON) take ${WIDGET_COMMON.join(', ')} and their own options:`,
             ...widgetRecipes().map((l) => `- ${l}`),
+            'Board widgets, each with a UI preset (ui.attach(chart, widgets.kanban.ui(chart))); elicitjs_docs "<name>" gives the data and the tables the answer comes back as:',
+            ...boardRecipes().map((l) => `- ${l}`),
         ].join('\n');
     }
     return [
@@ -63,7 +70,6 @@ export function instructions(mode = 'all') {
         '',
         ...WIDGETS(),
         '',
-        `For anything else, ${SKILL_LINE}`,
         ...(mode === 'all' ? [CHECK_LINE] : []),
         'To change a spec, send its specId and a JSON patch, not the whole spec.',
     ].join('\n');
