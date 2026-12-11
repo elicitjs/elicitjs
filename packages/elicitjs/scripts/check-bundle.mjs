@@ -43,7 +43,7 @@ try {
     }
     const fixture = join(dir, 'consumer.mts');
     writeFileSync(fixture, `
-        import { Elicit, plot, edit } from 'elicitjs';
+        import { Elicit, plot, edit, compile, type Chart, type DatasetSpec, type JsonSpec } from 'elicitjs';
         import { encodeChannel } from 'elicitjs/authoring';
         import { Elicit as bundled } from 'elicitjs/dist';
         const chart = Elicit({
@@ -55,6 +55,64 @@ try {
         const field: string | undefined = point.channels?.x?.field;
         // @ts-expect-error A visual constant must use { value }.
         plot.point({ channels: { x: 20 } });
+        const widened: Chart = chart;
+        chart.getData().map(row => row.x);
+        chart.on('change', rows => rows.map(row => row.x));
+        chart.on('select', (first, all) => all.includes(first ?? 0));
+        chart.on('stage', (index, label) => label?.slice(index));
+        chart.on('hover', row => typeof row === 'object' && row?.table);
+        chart.on('render', () => {});
+        chart.on('destroy', () => {});
+        // @ts-expect-error A row can be null or a named table reference.
+        chart.on('hover', row => row.toFixed());
+        // @ts-expect-error The label may be null.
+        chart.on('stage', (i, label) => label.toUpperCase());
+        // @ts-expect-error Selection reports references, not rows.
+        chart.on('select', (first, all) => all[0].x);
+        // @ts-expect-error Render has no payload.
+        chart.on('render', frame => frame);
+        // @ts-expect-error Destroy has no payload.
+        chart.on('destroy', chart => chart);
+        // @ts-expect-error A single table has no nodes key.
+        chart.on('change', data => data.nodes);
+        // @ts-expect-error Dataset listeners cannot observe chart frames.
+        chart.dataset.on('render', () => {});
+        chart.transaction(() => chart.set('x', 2));
+        chart.transaction(() => { throw new Error(); });
+        // @ts-expect-error Transactions are synchronous.
+        chart.transaction(async () => {});
+        chart.selectWhere((row, i) => row.x > i, { all: true });
+        chart.selectWhere(row => !!row.x, undefined, { all: true });
+        chart.selectWhere('x', 1, { all: true });
+        // @ts-expect-error Predicate options are checked.
+        chart.selectWhere(row => !!row.x, { every: true });
+        const network = Elicit.dataset({ schema: { structure: 'network', tables: {
+            nodes: { id: 'categorical' }, links: { source: 'categorical', target: 'categorical' }
+        } } });
+        network.chart({}).dataset.getData().nodes.map(row => row.id);
+        network.on('change', data => data.links.map(link => link.target));
+        Elicit({ schema: { structure: 'table', tables: { data: { x: [0, 1] } } } }).getData().map(d => d.x);
+        Elicit({ schema: { structure: 'table', tables: { scores: { role: 'data', fields: { x: [0, 1] } } } } }).getData().scores.map(d => d.x);
+        const view = compile({ marks: [] });
+        const ds = compile({ schema: { x: [0, 10] } });
+        Elicit.dataset(ds).chart(view);
+        // @ts-expect-error Chart-only specs have no schema.
+        Elicit(view);
+        // @ts-expect-error Dataset-only specs don't declare marks.
+        ds.marks;
+        Elicit(compile({ schema: {}, marks: [] }));
+        Elicit(compile({ widget: { type: 'slider' } }));
+        declare const json: JsonSpec;
+        const dynamic = compile(json);
+        // @ts-expect-error Arbitrary JSON may describe only a view.
+        Elicit(dynamic);
+        if (dynamic.schema) Elicit({ ...dynamic, schema: dynamic.schema });
+        declare const input: DatasetSpec;
+        const data = Elicit.dataset(input).getData();
+        if (Array.isArray(data)) data.map(row => row.x);
+        else data.nodes.map(row => row.id);
+        // @ts-expect-error Keep the top-level spec closed.
+        Elicit({ schema: {}, markz: [] });
         const same: typeof Elicit = bundled;
         void encodeChannel;
         chart.destroy();

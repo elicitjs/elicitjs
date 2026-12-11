@@ -1,18 +1,18 @@
 # Elicit.js public API audit and implementation handoff
 
 Updated 11 December 2026. Baseline `d347c3e` on `main`, package `elicitjs@0.7.0-alpha.0`.
-Phases 1 and 2 share `fix/phase-1-api-audit`. Run commands from the repository root.
+Phases 1–3 share `fix/phase-1-api-audit`. Run commands from the repository root.
 
 ## Start here
 
 The owner approved the direction of phases 1–3 and chose to continue Phase 2 on this branch.
-Phase 1 is commit `fa58daf`. The Phase 2 changes build on it. Keep the full forms valid alongside the new shorthand.
+Phase 1 is commit `fa58daf`. Phase 2 is commit `cdc7af2`. Keep the full forms valid alongside the new shorthand.
 
 | Phase | Status | Next action |
 | --- | --- | --- |
 | 1. Stabilise the public API | Committed as `fa58daf`. | Review the behaviour changes, tests and package diff before merging. |
-| 2. Simplify authoring | Implemented | Review the short forms, generated assets and comparison below before moving to Phase 3. |
-| 3. Unify application APIs | Planned | Start with the predicate overload for `selectWhere`, then synchronous transaction callbacks. |
+| 2. Simplify authoring | Committed as `cdc7af2`. | Keep the comparison below as a baseline for future syntax changes. |
+| 3. Unify application APIs | Implemented | Review the typed consumer examples and the decision to defer a separate commit event. |
 | 4–6. TypeScript migration, deeper performance work, release | Future work | Keep the current checked JavaScript build usable during any migration. No rewrite or release is scheduled. |
 
 Before picking up work, read the root and library `AGENTS.md`, the applicable `.claude/rules/` files, and `apps/docs/STYLE.md` for docs.
@@ -245,14 +245,48 @@ I also checked the 339 JSON examples in `fa58daf:apps/docs/lib/playground/docs-e
 
 ## Phase 3 — Application API contracts
 
-| Task | Current issue | Acceptance criteria |
-| --- | --- | --- |
-| Predicate overload | `selectWhere(fn, { all: true })` silently uses the first match. The options slot is currently third. | Support predicate plus options and field plus value plus options. Preserve the existing three-argument predicate form, context indexing, no-match clearing, one event and one redraw. |
-| Transaction callback | A thrown exception before calling the closer can keep history open. | Retain the closer form. Add a synchronous callback overload with try/finally. Test nesting, exceptions, reads, undo, redo and reseed. Document that grouping writes gives no rollback. Decide how to reject async callbacks. |
-| Typed events | `on` accepts arbitrary argument types. | Type change, select, hover, stage, render and destroy independently. Include negative consumer tests for invalid payload assumptions. |
-| Event metadata | Applications clone all answers to learn what moved. | Evaluate a separate commit event against research and application use cases. Specify domain edits, history, constraints and shared charts before adding it. |
-| Chart lifecycle | Dataset delegates outlive the drawing. | Document which calls still work after destroy and preserve listener cleanup. |
-| Spec typing | `compile` claims every result contains a schema. `getData` always returns a union. | Distinguish chart-only, dataset-only and complete specs. Explore data-shape inference for single and multi-table results without weakening dynamic use. |
+### What applications can write
+
+```js
+chart.selectWhere((row, i) => i > 0 && row.score >= 80, { all: true })
+
+chart.transaction(() => {
+  chart.set("width", 120)
+  chart.set("centre", 60)
+})
+
+const off = chart.on("select", (first, all) => showSelection(first, all))
+```
+
+### Runtime decisions
+
+- **Selection.** `src/core/engine/selection.js` treats the second argument as options for a predicate. An explicit third options object still wins. Field equality continues to use the second argument as the value. Only reported rows reach a predicate. Each is a deep copy, with an index into the primary answer table. The first match wins by default. All matches pass through one selection update. No matches clear it. An unchanged selection emits nothing.
+- **History.** `src/core/dataset.js` keeps the no-argument closer and adds a synchronous callback that returns void. The callback and manual form use the same history hold. A nested callback joins the outer group. A scene read or a control may flush a pending frame. Each committed write still fires change. Successful undo, redo and setData end the group. A throw closes the group in `finally` and propagates. Writes already made remain undoable.
+- **Async boundary.** Await before entering the group. Native async functions are rejected before invocation. A regular function returning a promise or thenable can only be detected after it runs. The library throws a synchronous TypeError, closes the group and handles a rejected result. It cannot cancel later work or reverse earlier writes. A callback typed as returning void can hide a promise from TypeScript, so the runtime guard matters.
+- **Lifecycle.** Destroying a chart stops that view and removes its listeners, including dataset listeners registered through that chart. Future subscriptions through the destroyed chart are inert. Its dataset delegates still read and write the shared dataset. Keep a dataset reference for longer-lived controls. Direct dataset subscriptions need their own unsubscribe.
+
+### TypeScript decisions
+
+- `src/types.d.ts` maps each event to its actual argument tuple. Change receives the answer shape. Select receives a nullable primary reference and every selected reference. Hover takes a nullable reference. Stage takes a numeric index and a nullable label. Render and destroy have zero arguments. Dataset listeners cannot subscribe to the last three.
+- `DataFor` follows `isBareForm` in `src/core/schema.js`. A bare field map and a table structure with the sole table named data report an array. Networks and renamed tables report an object of arrays. Inference flows through dataset.chart, chart.dataset, getData and change listeners. A dynamic schema keeps the union. This infers the container only. Row values, arbitrary table names, the onChange spec option and accepted setData seeds remain broad.
+- `src/index.d.ts` distinguishes a compiled view, dataset, combined spec and widget. Dynamic JSON yields chart options with optional dataset keys. Check for a schema before building a standalone chart. The playground keeps the engine's empty-schema fallback for incomplete drafts. Compilation still leaves validation to the existing runtime. No JSON keywords changed.
+- `scripts/check-bundle.mjs` checks positive and negative examples against the packed declarations. In particular, the consumer cannot assume a view has a schema, a stage has a label, a hover is a number or a render callback receives a frame. Existing code relying on permissive listener types or passing arbitrary JSON directly to Elicit may need to narrow its input.
+
+### Decision on a separate commit event
+
+Defer adding a public event. A survey saving the final answer can read getData on submission. A linked display already gets one change snapshot per commit across charts. A research log of individual actions needs origin, affected rows and domains. Comparing successive snapshots misses domain-only edits and cannot distinguish an undo from a new edit that restores the same value.
+
+The current `notifyChange` in `src/core/dataset.js` skips the data clone when neither onChange nor change listeners exist. A metadata-only subscription should preserve that fast path. Before shipping one, prototype these semantics and measure them on a linked network and a large table with context rows.
+
+| Case | Proposed contract to test |
+| --- | --- |
+| Origin and grouping | Emit once from the dataset per successful commit. Include a dataset-local sequence and undo-group ID so drags and callbacks can be reconstructed. Identify gesture, control, set and domain updates without retaining a chart object. |
+| Constraints and row changes | Report affected tables and fields after constraints and reference repairs. Distinguish inserts, deletes and moves. Use before and after reported indices, exclude context, and indicate a table-wide invalidation when identity cannot be established. |
+| Domains | Include the table, field and old and new domain even if no row changed. Exclude previews, rejected edits and no-ops. |
+| History and resets | Label undo and redo with the affected group. Treat setData as a new baseline, outside the answer stream. Keep selection, hover and render separate. |
+| Linked views and cost | One notification regardless of chart count. Require opt-in bookkeeping, no full snapshot diff on every drag, and tests for unsubscribe, teardown and nested writes. |
+
+Next decision for maintainers is whether a lightweight invalidation signal or a replayable research log is required. A log needs stable row identity and an explicit policy for storing participant values. Neither is assumed here.
 
 ## Longer-term work
 
@@ -266,6 +300,7 @@ I also checked the 339 JSON examples in `fa58daf:apps/docs/lib/playground/docs-e
 Use focused checks while working. These commands run from the monorepo root.
 
 ```sh
+npm test -- transaction.test.js dataset.test.js chart-destroy.test.js
 npm test -- selection.test.js context-rows.test.js control.test.js domain.test.js lock.test.js
 npm test -- channel-shorthand.test.js schema-shorthand.test.js edit-move.test.js spec-schema.test.js
 npm run typecheck
@@ -310,3 +345,11 @@ Check generated diffs for timestamp-only churn. The MCP docs index already diffe
 - Typecheck, export parity, 2,902 library tests in 228 files, the library build, strict packed imports under NodeNext and Bundler, and 106 MCP tests in nine files passed. The consumer fixture also verifies the output channel has a `field` property and rejects a bare number as a channel.
 - `npm run check:changed -- --full` passed after the reserved-name fix. No Elicit warnings across 82 routes. All 435 JSON examples built. The browser run passed 490 checks in 145 tests, including adding a line with short bindings and attaching an edit without losing its field.
 - Repeated `npm run verify:browser -- --json --base=http://localhost:3145` on the same production build. All 490 checks in 145 tests passed. Stopped the temporary server. `git diff --check HEAD` passed.
+
+### Phase 3 verification record
+
+- Six new runtime cases across `context-rows.test.js`, `transaction.test.js` and `dataset.test.js`. All 77 focused tests passed. A separate smoke test against the built library exercised JSON compilation, all-match selection, grouped writes, undo, redo and async rejection.
+- Regenerated authoring declarations and JSON Schema with no content changes. Removed the timestamp-only API index diff. Rebuilt the MCP card and docs index. The existing Rollup warnings about Zod annotations and `codeSplitting` remain.
+- Both the library and docs typechecks passed. The docs check caught a dynamic spec in the playground before the fallback was made explicit.
+- `npm run check:changed -- --full` passed. Export parity, 2,908 library tests in 228 files, the library build, strict packed consumers in NodeNext and Bundler, and 106 MCP tests in nine files passed. No Elicit warnings on 82 routes. All 435 JSON examples built. All 490 browser checks passed in 145 tests.
+- `git diff --check HEAD` passed. Phase 2 is committed locally. Phase 3 is ready for review on the same branch.

@@ -130,17 +130,18 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        A dataset method, carried by every chart: hold one undo entry open across any number of writes. Everything committed until you call the returned function undoes as one step, and the charts draw it once, when it closes. <code className="inline">change</code> still fires per write.
+        Group writes in one undo step. Pass a synchronous callback to close the group automatically, even on a throw. Completed writes stay in the dataset. <code className="inline">change</code> still fires per write.
       </>
     ),
     signatures: [
+      "chart.transaction(() => { /* writes */ });",
       "const end = chart.transaction();",
       "chart.set(\"w\", 140, { index: 0 }); chart.set(\"x\", 30, { index: 0 });",
       "end();",
     ],
     returns: (
       <>
-        The closer. Undo, redo and <code className="inline">setData</code> close an open transaction; calling the closer twice does nothing.
+        With a callback, nothing. With no arguments, the closer. Undo, redo and <code className="inline">setData</code> close an open transaction; calling the closer twice does nothing.
       </>
     ),
   },

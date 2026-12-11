@@ -301,6 +301,7 @@ export function createSelection(state, deps) {
     // only, unless `{ all: true }`. No match clears the selection.
     /** @param {any} where @param {any} [value] @param {any} [options] */
     const selectWhere = (where, value, options) => {
+        if (typeof where === 'function' && options === undefined) options = value;
         const match = typeof where === 'function'
             ? (/** @type {any} */ d, /** @type {number} */ i) => where(structuredClone(d), i)
             : (/** @type {any} */ d) => d && d[where] === value;

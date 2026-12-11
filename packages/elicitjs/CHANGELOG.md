@@ -5,11 +5,14 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 ## Unreleased
 
 **Added**
+- Group writes with `chart.transaction(() => { ... })` or `dataset.transaction(run)`. The group closes even when the callback throws. The closer form still works.
+- TypeScript infers event arguments and the shape of `getData()` from the schema. A compiled view no longer promises a schema. Check for one when compiling dynamic JSON.
 - Bind a column with `channels: { x: "year" }`. Keep the object form to add an edit or scale.
 - Define schema fields with a type name, a numeric pair or a list of strings. JavaScript and JSON accept both short and full forms.
 - Use `edit.move("y")` or `edit.move(["x", "y"])` for a mark-level drag.
 
 **Fixed**
+- `selectWhere(predicate, { all: true })` now selects every matching answer. The three-argument form still works.
 - Strict TypeScript projects can import the package, the bundle and the authoring kit with JavaScript checking disabled.
 - `setDomain` returns false for an unchanged domain and leaves undo and redo alone. Use `null` to reset. An omitted domain now warns and does nothing.
 - `selectWhere`, `lock` and `context` predicates receive copies. Reordering the same selection is silent. Replacing the data reports a cleared selection once.

@@ -95,6 +95,27 @@ describe('context rows', () => {
         expect(el.getData()[0].value).toBeCloseTo(60, 6);
     });
 
+    it('selects all predicate matches once, using reported indices in both call forms', async () => {
+        const { el } = chart();
+        await tick();
+        const seen = [], events = [];
+        let draws = 0;
+        el.on('render', () => draws++);
+        el.on('select', (first, all) => events.push([first, all]));
+        const match = (row, i) => { seen.push([row.year, i]); return true; };
+        expect(el.selectWhere(match, { all: true })).toBe(true);
+        expect(seen).toEqual([[2025, 0], [2030, 1]]);
+        expect(events).toEqual([[0, [0, 1]]]);
+        expect(draws).toBe(1);
+        el.selectWhere(() => false, { all: true });
+        expect(events[1]).toEqual([null, []]);
+        el.selectWhere(match, undefined, { all: true });
+        expect(el.getSelectionAll()).toEqual([0, 1]);
+        el.clearSelection();
+        el.selectWhere('value', 50, { all: true });
+        expect(el.getSelectionAll()).toEqual([0, 1]);
+    });
+
     it('selection speaks reported indices', async () => {
         setWarnings(false);
         const { el } = chart();

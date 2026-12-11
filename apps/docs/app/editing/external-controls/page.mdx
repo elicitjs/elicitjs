@@ -148,17 +148,21 @@ A view from [`chart.scene()`](#reading) carries `index`, `channel` and `side`, s
 
 <Section id="transaction" title="Several writes, one undo step">
 
-`chart.transaction()` holds one undo entry open and returns the function that closes it. Everything committed in between, by `set`, a control or a gesture, undoes as one step and is drawn once, when it closes. `change` still fires for each write.
+Use `chart.transaction(run)` to undo several writes in one step. Every chart on the dataset shares that step. Each commit still fires `change`. Charts draw once at the end unless you read the scene or use a control along the way.
 
 ```js
 // Widen a box by 20 and keep its left edge still: two cells, one step.
-const end = chart.transaction();
-chart.set("w", row.w + 20, { index: i });
-chart.set("x", row.x + 10, { index: i });
-end();
+chart.transaction(() => {
+  chart.set("w", row.w + 20, { index: i });
+  chart.set("x", row.x + 10, { index: i });
+});
 ```
 
-Undo, redo and `setData` close an open transaction.
+Nested calls share the outer step. If the callback throws, the group closes and the error propagates. Completed writes stay in the dataset. Use `undo()` to reverse them.
+
+Finish asynchronous work before you open the group. Passing an async function or returning a promise raises a `TypeError`. The transaction cannot cancel work a callback already started.
+
+For a gesture that spans several events, save `const end = chart.transaction()` at the start and call `end()` when it finishes. Undo, redo and `setData` close an open transaction.
 
 </Section>
 

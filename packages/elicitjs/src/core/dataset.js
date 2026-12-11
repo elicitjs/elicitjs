@@ -425,10 +425,28 @@ export function createDataset(spec, makeChart) {
         due.add(fn);
         if (!dueSoon) { dueSoon = true; queueMicrotask(drawDue); }
     };
-    const transaction = () => {
+    /** @overload @returns {() => void} */
+    /** @overload @param {() => unknown} run @returns {void} */
+    /** @param {() => unknown} [run] */
+    function transaction(run) {
+        const message = '[elicit] transaction: pass a synchronous callback. Await asynchronous work before opening the transaction.';
+        if (run !== undefined && (typeof run !== 'function' || Object.prototype.toString.call(run) === '[object AsyncFunction]')) {
+            throw new TypeError(message);
+        }
         const close = history.transaction();
-        return () => { close(); if (!history.holding()) drawDue(); };
-    };
+        const finish = () => { close(); if (!history.holding()) drawDue(); };
+        if (run === undefined) return finish;
+        try {
+            const result = run();
+            if (result != null && typeof /** @type {any} */ (result).then === 'function') {
+                // The caller receives the synchronous error. Don't leave a rejected promise unhandled.
+                Promise.resolve(result).catch(() => {});
+                throw new TypeError(message);
+            }
+        } finally {
+            finish();
+        }
+    }
 
     /** @type {import('../types').Dataset} */
     const api = {

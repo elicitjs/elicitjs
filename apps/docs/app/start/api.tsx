@@ -325,6 +325,7 @@ export const api: ApiEntry[] = [
       "ds.set(field, value, { index?, table? }) → boolean",
       "ds.on(\"change\" | \"select\" | \"hover\", cb) → () => void",
       "ds.undo() · ds.redo() · ds.canUndo() · ds.canRedo()",
+      "ds.transaction(run) → void",
       "ds.transaction() → () => void",
       "ds.hover(row) · ds.getHover()",
       "ds.select(i) · selectWhere · toggleSelection · selectAll · clearSelection",
@@ -412,12 +413,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "transaction()",
-        type: "→ () => void",
+        name: "transaction(run) / transaction()",
+        type: "→ void / () => void",
         default: "—",
         desc: (
           <>
-            Hold one undo step open. Every write until you call the returned function undoes as one step. See <a href="/editing/external-controls#transaction">Several writes, one undo step</a>.
+            Group writes in one undo step. Pass a synchronous callback or call the returned closer yourself. See <a href="/editing/external-controls#transaction">Several writes, one undo step</a>.
           </>
         ),
       },

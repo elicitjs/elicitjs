@@ -17,6 +17,74 @@ const spec = () => ({
 });
 
 describe('transaction()', () => {
+    it('groups nested callbacks across a chart and dataset, even after a scene read', async () => {
+        const el = mount(spec());
+        await tick();
+        const writes = [];
+        let draws = 0;
+        el.on('render', () => draws++);
+        el.on('change', rows => writes.push(rows[0].x));
+        el.dataset.transaction(() => {
+            el.transaction(() => el.set('x', 60));
+            expect(draws).toBe(0);
+            el.scene();
+            expect(draws).toBe(1);
+            el.set('x', 70);
+            el.set('x', 80);
+        });
+        expect(draws).toBe(2);
+        expect(writes).toEqual([60, 70, 80]);
+        el.undo();
+        expect(el.getData()[0].x).toBe(50);
+        expect(el.canUndo()).toBe(false);
+        el.redo();
+        expect(el.getData()[0].x).toBe(80);
+    });
+
+    it('closes and draws after a throw, retaining completed writes', async () => {
+        const el = mount(spec());
+        await tick();
+        let draws = 0;
+        el.on('render', () => draws++);
+        expect(() => el.transaction(() => {
+            el.set('x', 60);
+            el.transaction(() => { el.set('x', 70); throw new Error('stop'); });
+        })).toThrow('stop');
+        expect(draws).toBe(1);
+        el.set('x', 80);
+        el.undo();
+        expect(el.getData()[0].x).toBe(70);
+        el.undo();
+        expect(el.getData()[0].x).toBe(50);
+    });
+
+    it('ends the group at a reseed and leaves later writes independent', () => {
+        const ds = Elicit.dataset({ schema: spec().schema, data: spec().data });
+        ds.transaction(() => {
+            ds.set('x', 60);
+            ds.setData(spec().data);
+            ds.set('x', 70);
+            ds.set('x', 80);
+        });
+        ds.undo();
+        expect(ds.getData()[0].x).toBe(70);
+        ds.undo();
+        expect(ds.canUndo()).toBe(false);
+    });
+
+    it('rejects async functions before invocation and closes on returned promises', () => {
+        const ds = Elicit.dataset({ schema: spec().schema, data: spec().data });
+        expect(() => ds.transaction(async () => ds.set('x', 60))).toThrow(/synchronous/);
+        expect(ds.canUndo()).toBe(false);
+        expect(() => ds.transaction(() => {
+            ds.set('x', 70);
+            return Promise.reject(new Error('later'));
+        })).toThrow(/synchronous/);
+        ds.set('x', 80);
+        ds.undo();
+        expect(ds.getData()[0].x).toBe(70);
+    });
+
     it('makes several set() calls one undo entry', async () => {
         const el = mount(spec());
         await tick();

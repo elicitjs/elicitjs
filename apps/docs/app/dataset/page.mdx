@@ -192,7 +192,13 @@ Each chart keeps its own marks, size, `theme`, `guides`, `effects` and stages. `
 
 A chart also carries the dataset's methods, so `chart.getData()` and `chart.undo()` work on a chart from `Elicit(spec)`. `chart.dataset` is the dataset itself. A dataset key passed to `ds.chart()`, such as `constraints`, is ignored with a warning that points to `Elicit.dataset`.
 
-`chart.destroy()` detaches one chart. The other charts keep working, and the dataset keeps its rows and history.
+TypeScript uses your schema to infer the shape of `getData()` and the argument to a `change` listener. A bare field map or a single table named `data` gives you an array. A network or a renamed table gives you rows keyed by table name. For a dynamic schema, use `Array.isArray(rows)` to tell the two apart.
+
+A `select` listener receives the first selected row reference or `null`, then the array of all selected references. A `hover` listener receives one reference or `null`. A `stage` listener receives the stage index and its label or `null`. The `render` and `destroy` events take no arguments.
+
+`chart.destroy()` fires `destroy` once, removes subscriptions made through `chart.on()` and stops the chart from drawing. Later calls to `chart.on()` do nothing. Subscriptions made through `ds.on()` stay active.
+
+The other charts keep working. Even after teardown, dataset methods on the old chart still reach the shared rows, domains, history, selection and hover. For example, `chart.undo()` can change a chart still on screen. Keep `ds` for work that outlives the view.
 
 A chart draws the dataset's rows as they are. A [view](#view) shows the same rows another way. To show a summary of them, such as a histogram of another chart's points, compute it in a `change` listener and give it a dataset of its own.
 

@@ -52,6 +52,9 @@ import type {
   EditOptions,
   EditTextOptions,
   Chart,
+  ChartSpec,
+  DataFor,
+  SchemaInput,
   Dataset,
   DatasetSpec,
   ElicitSpec,
@@ -161,10 +164,10 @@ import type {
 export type * from './types.js';
 
 /** A dataset and one chart over it: `Elicit.dataset(spec).chart(spec)` in one call. */
-export function Elicit(spec: ElicitSpec): Chart;
+export function Elicit<S extends SchemaInput>(spec: ElicitSpec & { schema: S }): Chart<DataFor<S>>;
 export namespace Elicit {
   /** A dataset that any number of charts read and write: `ds.chart(spec)`. */
-  function dataset(spec: DatasetSpec): Dataset;
+  function dataset<S extends SchemaInput>(spec: DatasetSpec & { schema: S }): Dataset<DataFor<S>>;
 }
 
 /**
@@ -696,7 +699,11 @@ export interface CompileOptions {
  * `dataset.chart()` takes: `Elicit(compile(json))`. A compiled spec builds one
  * chart, so compile again for another.
  */
-export function compile(json: JsonSpec, options?: CompileOptions): ElicitSpec;
+export function compile<J extends JsonSpec>(json: J, options?: CompileOptions): CompiledSpec<J>;
+export type CompiledSpec<J extends JsonSpec> =
+  J extends { widget: object } ? ElicitSpec :
+  J extends { schema: unknown } ? Exclude<keyof J, keyof DatasetSpec> extends never ? DatasetSpec : ElicitSpec :
+  'schema' extends keyof J ? ChartSpec & Partial<DatasetSpec> : ChartSpec;
 /** Register a function under the name a JSON spec refers to it by. */
 export function registerFunction(name: string, fn: Function): void;
 

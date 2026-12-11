@@ -3150,16 +3150,38 @@ export interface WidgetOptions {
 // Indices count the rows getData() reports.
 export type RowRef = number | { table: string; index: number };
 
+export type DatasetData = Datum[] | Record<string, Datum[]>;
+
+// Mirror isBareForm. Seed rows can be omitted or supplied as a primary array
+// even on a network. Only the schema determines the reported shape.
+export type DataFor<S> = S extends FieldMapInput ? Datum[]
+  : S extends { structure: 'network' } ? Record<string, Datum[]>
+  : S extends { structure: 'table'; tables: infer T }
+    ? string extends keyof T ? DatasetData
+      : keyof T extends 'data' ? Datum[] : Record<string, Datum[]>
+    : DatasetData;
+
+type DatasetEvents<D> = {
+  change: [data: D];
+  select: [primary: RowRef | null, all: RowRef[]];
+  hover: [row: RowRef | null];
+};
+type ChartEvents<D> = DatasetEvents<D> & {
+  stage: [index: number, label: string | null];
+  render: [];
+  destroy: [];
+};
+
 // The dataset `Elicit.dataset(spec)` returns: the rows, their schema, undo history
 // and selection, shared by every chart made from it with `chart(spec)`. Its
 // methods read and replace the data from outside; they add no interaction path —
 // edits + constraints remain the only way a gesture mutates data.
-export interface Dataset {
+export interface Dataset<D extends DatasetData = DatasetData> {
   // Make a chart over this dataset. Append `chart.dom()` to the page.
-  chart(spec: ChartSpec): Chart;
-  // A deep copy of the committed dataset. Shaped like `spec.data`: a bare array for
-  // a single-table dataset, one array per table NAME for a multi-table structure.
-  getData(): Datum[] | Record<string, Datum[]>;
+  chart(spec: ChartSpec): Chart<D>;
+  // A deep copy of the committed rows. A bare schema or sole table named
+  // data returns an array. Networks and renamed tables return rows by name.
+  getData(): D;
   // A deep copy of the dataset's schema, including any DOMAIN an editable axis
   // (edit.axis.*) reshaped. The caller's original spec.schema is never mutated.
   // The original table shape, with type names and domain arrays expanded to field objects.
@@ -3203,13 +3225,15 @@ export interface Dataset {
   // task). `change` still fires per commit. Undo, redo and `setData` close it;
   // calling the closer twice is harmless.
   transaction(): () => void;
+  // Closes on return or throw. Completed writes survive an exception.
+  transaction<T>(run: () => T & (T extends PromiseLike<unknown> ? never : unknown)): void;
   // Subscribe to committed changes ('change': (data)), selection changes
   // ('select': (primary | null, all), as getSelection and getSelectionAll report
   // them) or hover changes ('hover': (row | null), the dataset's hovered row as
   // getHover reports it). Selection is not the belief data, so it has its OWN
   // event — a 'select' listener hears it, 'change'/getData never do. Returns an
   // unsubscribe function.
-  on(type: 'change' | 'select' | 'hover', cb: (...args: any[]) => void): () => void;
+  on<K extends keyof DatasetEvents<D>>(type: K, cb: (...args: DatasetEvents<D>[K]) => void): () => void;
   // ── Hover: the one row under the pointer in a chart whose hover is linked
   // (effects.hovered.link), shown by every linked chart. Interface state like the
   // selection: no 'change', no undo step.
@@ -3249,8 +3273,17 @@ export interface Dataset {
   // predicate function receiving a copy of each tested row). No match clears.
   // `{ all: true }` takes every match; the default is the first only.
   selectWhere(
-    field: string | ((d: Datum, i: number) => boolean),
-    value?: any,
+    predicate: (d: Datum, i: number) => boolean,
+    options?: { all?: boolean }
+  ): boolean;
+  selectWhere(
+    predicate: (d: Datum, i: number) => boolean,
+    ignored: unknown,
+    options: { all?: boolean } | undefined
+  ): boolean;
+  selectWhere(
+    field: string,
+    value?: unknown,
     options?: { all?: boolean }
   ): boolean;
   // Clear the selection entirely.
@@ -3260,18 +3293,18 @@ export interface Dataset {
 // A chart: what `dataset.chart(spec)` and `Elicit(spec)` return. A plain object,
 // not a DOM node — append `dom()`. It carries its dataset's methods too, delegating
 // to `chart.dataset`, so `Elicit(spec).getData()` works.
-export interface Chart extends Omit<Dataset, 'chart' | 'on'> {
+export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset<D>, 'chart' | 'on'> {
   // The chart's container element. Append it to the page.
   dom(): HTMLDivElement;
   // The dataset this chart reads and writes.
-  dataset: Dataset;
+  dataset: Dataset<D>;
   // 'change', 'select' and 'hover' are the dataset's (see Dataset.on); 'stage' is
-  // this chart's: (stageIndex, stageLabel?) on a stage change.
+  // this chart's: (stageIndex, stageLabel | null) on a stage change.
   // 'render' fires after every frame the chart draws (a commit, a resize, each
   // step of an eased motion): the moment to re-read `scene()` and reposition UI
   // laid over the chart. 'destroy' fires once, first thing in `destroy()`. A
   // 'render' listener must not write data.
-  on(type: 'change' | 'stage' | 'select' | 'hover' | 'render' | 'destroy', cb: (...args: any[]) => void): () => void;
+  on<K extends keyof ChartEvents<D>>(type: K, cb: (...args: ChartEvents<D>[K]) => void): () => void;
   // ── Reading the chart: for UI built outside it (menus, handles, icons beside a
   // mark; see the `ui` namespace). Observation only — every value is a copy, and
   // writes stay on `control`, `emit` and `set`. Pixels are INNER (margin-

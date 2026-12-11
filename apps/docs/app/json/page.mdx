@@ -55,6 +55,14 @@ const ds = Elicit.dataset(compile(datasetJson));
 ds.chart(compile(chartJson));
 ```
 
+TypeScript distinguishes a view with just chart options from a dataset with a `schema`. Add chart options to the dataset or use a `widget` for a complete spec. If the JSON shape is unknown, check for a schema before building a standalone chart.
+
+```ts
+const spec = compile(json); // json is a JsonSpec
+if (spec.schema) Elicit({ ...spec, schema: spec.schema });
+else ds.chart(spec);
+```
+
 <Example
   code={aChartFromJson}
   title="A chart from JSON"

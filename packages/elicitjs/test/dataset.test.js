@@ -94,6 +94,26 @@ describe('Elicit.dataset(spec).chart(spec)', () => {
         expect(warnings.filter((w) => w.includes('spec') || w.includes('ignored'))).toEqual([]);
     });
 
+    it('keeps dataset delegates live after destroy and removes chart subscriptions', () => {
+        const ds = Elicit.dataset(data());
+        const chart = attach(ds.chart(view()));
+        const events = [];
+        for (const type of ['change', 'select', 'hover', 'destroy']) chart.on(type, () => events.push(type));
+        ds.on('change', () => events.push('dataset'));
+        chart.destroy();
+        chart.destroy();
+        chart.on('change', () => events.push('late'));
+        chart.transaction(() => chart.set('y', 75));
+        chart.select(1);
+        chart.hover(2);
+        expect(ds.getSelection()).toBe(1);
+        expect(ds.getHover()).toBe(2);
+        expect(chart.getData()[0].y).toBe(75);
+        expect(chart.undo()).toBe(true);
+        expect(ds.getData()[0].y).toBe(50);
+        expect(events).toEqual(['destroy', 'dataset', 'dataset']);
+    });
+
     it('destroy() detaches the chart from its dataset', async () => {
         const ds = Elicit.dataset(data());
         const chart = ds.chart(view());

@@ -131,7 +131,9 @@ export function ChartPane({ spec, rerun, tryText, sourceRoute, stale, onIssues, 
     });
     let made: Chart | null = null;
     try {
-      made = elicit.Elicit(elicit.compile(spec as Record<string, unknown>)) as unknown as Chart;
+      const compiled = elicit.compile(spec as Record<string, unknown>);
+      // A live draft can omit the schema. Keep the engine's empty-schema fallback.
+      made = elicit.Elicit({ ...compiled, schema: compiled.schema ?? {} }) as unknown as Chart;
       el.append(made.dom());
       cb.current.onError(null);
     } catch (err) {

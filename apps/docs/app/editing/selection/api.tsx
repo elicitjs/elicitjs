@@ -49,7 +49,8 @@ export const api: ApiEntry[] = [
       "chart.getSelection() → row | null         ·   chart.getSelectionAll() → row[]",
       "chart.select(row | row[] | null) → boolean      // row: index | { table, index }",
       "chart.toggleSelection(row) → boolean      ·   chart.selectAll() → boolean",
-      "chart.selectWhere(field, value, { all }) → boolean",
+      "chart.selectWhere(field, value, options?) → boolean",
+      "chart.selectWhere(predicate, options?) → boolean",
       "chart.clearSelection() → boolean          ·   chart.on('select', (first, all) => …)",
     ],
     options: [
@@ -73,7 +74,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "selectWhere",
-        type: "(field | predicate, value?, { all }?)",
+        type: "(field, value, options?) or (predicate, options?)",
         default: "all: false",
         desc: "Select by category or predicate. The default takes the first match; { all: true } takes every one, which is what selecting a category usually means.",
       },

@@ -399,6 +399,7 @@ export function createChartApi(chart, deps) {
         dom: () => container,
         // `stage`, `render` and `destroy` are this chart's; `change`, `select` and
         // `hover` are the dataset's, kept in `onDataset` so destroy() removes them.
+        /** @param {Parameters<import('../../types').Chart['on']>[0]} type @param {(...args: any[]) => void} cb */
         on(type, cb) {
             // A destroyed chart fires nothing, so there is nothing to attach. No warning:
             // a React effect may subscribe to a chart a sibling's cleanup just destroyed.
