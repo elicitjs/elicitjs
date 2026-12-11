@@ -195,8 +195,8 @@ const build = defineWidget('causalMap', (opts, look) => {
 
 /**
  * The causal map's controls: + at a factor's side adds a linked factor, icons on
- * a link flip its sign, reverse it or remove it, and a right-click menu adds a
- * factor and sets a link's sign.
+ * a link reverse it, put a factor in between, remove it or flip its sign, and a
+ * right-click menu adds a factor and sets a link's sign.
  * @param {import('../types').Chart} chart
  * @returns {import('../types').UiPart[]}
  */
@@ -210,16 +210,16 @@ function causalMapUi(chart) {
         if (v.index != null) chart.control('sign', v.index).set(sign);
     };
     return [
-        // The link's own icons come from `ui.actions` below, beside the sign's.
-        ui.network({ edits: { connect: 'link', create: 'addFactor', remove: 'removeFactor' }, links: false, menu: false }),
-        ui.actions({
-            on: { mark: 'link' },
-            items: [
-                { icon: 'minus', label: 'Make it −', show: (v) => signOf(v) !== '-', onClick: setSign('-') },
-                { icon: 'plus', label: 'Make it +', show: (v) => signOf(v) === '-', onClick: setSign('+') },
-                { edit: 'reverse', icon: 'swap', label: 'Reverse link' },
-                { edit: 'unlink', icon: 'trash', label: 'Remove link', tone: 'danger' },
-            ],
+        // A link's icons: reverse, a factor in between, remove, then its sign.
+        ui.network({
+            edits: { connect: 'link', create: 'addFactor', remove: 'removeFactor' },
+            links: {
+                items: [
+                    { icon: 'minus', label: 'Make it −', show: (v) => signOf(v) !== '-', onClick: setSign('-') },
+                    { icon: 'plus', label: 'Make it +', show: (v) => signOf(v) === '-', onClick: setSign('+') },
+                ],
+            },
+            menu: false,
         }),
         ui.contextMenu({
             items: [

@@ -9,13 +9,13 @@ import { move, create, remove, editText, network } from '../edit/index.js';
 import { sticker, link } from '../plot/index.js';
 import * as layout from '../layout/index.js';
 import * as ui from '../ui/index.js';
-import { measureText } from '../core/measure.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
 
-/** A concept box's least width, and the room an arrow and a phrase's plate take on a link, in px. */
+/** A concept box's least width, the room an arrow takes on a link, and a usual phrase's width, in px. */
 const BOX = 96;
 const ENDS = 48;
+const PHRASE = 40;
 
 /** @type {(opts?: import('../types').ConceptMapOptions) => import('../types').ElicitSpec} */
 const build = defineWidget('conceptMap', (opts, look) => {
@@ -39,16 +39,12 @@ const build = defineWidget('conceptMap', (opts, look) => {
     }));
     const relations = links.map((l) => ({ source: String(l.source), target: String(l.target), label: l.label ?? '' }));
 
-    // Linked concepts sit far enough apart for the longest phrase to fit between
-    // them, and close enough that a ring of every concept fits across the plot.
+    // Linked concepts sit an arrow's room apart, and the layout makes room for
+    // each phrase. The plot is as tall as a ring of the concepts.
     const margins = boardMargins();
-    const inner = width - margins.left - margins.right;
     const n = Math.max(1, rows.length);
-    const phrase = Math.max(0, ...relations.map((l) => measureText(l.label, { fontSize: 11 })));
-    const wanted = Math.max(160, Math.min(220, BOX + ENDS + phrase));
-    const length = Math.max(130, Math.min(wanted, ((inner - BOX) * Math.PI) / n));
-    // The plot is as tall as that ring.
-    const H = height ?? Math.max(300, Math.min(1000, 40 + (n * length) / Math.PI)) + margins.top + margins.bottom;
+    const length = BOX + ENDS;
+    const H = height ?? Math.max(300, Math.min(1000, 40 + (n * (length + PHRASE)) / Math.PI)) + margins.top + margins.bottom;
 
     return {
         width,

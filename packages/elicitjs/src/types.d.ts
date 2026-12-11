@@ -673,6 +673,9 @@ export interface Edit {
   multiline?: boolean;
   // With `inline`: what typing does when the text outgrows its box ('grow' | 'scroll').
   overflow?: 'grow' | 'scroll';
+  // A remove's tree nodes inside the removed one: removed too, or kept and moved
+  // up to its parent. The engine reads it when it widens the removal.
+  children?: 'remove' | 'keep';
   // A creator (create/toggle) stamps its `defaults` here so the dev-only create
   // guards can see which fields the author seeds (e.g. a rect's span endpoints) —
   // introspection only; the value the datum gets is applied inside `apply` via the
@@ -745,6 +748,13 @@ export interface CreateOptions extends EditOptions {
 }
 
 export interface ToggleOptions extends CreateOptions {}
+
+export interface RemoveOptions extends EditOptions {
+  /** What becomes of the nodes inside a removed tree node: 'remove' (default)
+   *  removes them with it; 'keep' moves them up to its parent, or makes them roots
+   *  when it has none. One step, judged by the constraints and the lock. */
+  children?: 'remove' | 'keep';
+}
 
 export interface RotateOptions extends EditOptions {
   // 'plot' (default) rotates about the plot centre; 'mark' about the hit node.
@@ -889,7 +899,9 @@ export interface DomainEditResult {
 // schema, plus rows it couples to), or a SELECTION change. One discriminated
 // shape, so commit and preview branch on `kind` and never sniff a sentinel key.
 export type EditResult =
-  | { kind: 'rows'; rows: Datum[] }
+  // `tables`: rows of other tables the same step writes (a removal's kept
+  // children, re-parented in the tree table).
+  | { kind: 'rows'; rows: Datum[]; tables?: Record<string, Datum[]> }
   | { kind: 'domain'; result: DomainEditResult }
   | { kind: 'selection'; selection: { index: number | null; exclusive?: boolean; toggle?: boolean; clear?: boolean } };
 
@@ -3576,8 +3588,11 @@ export interface EditInfo {
   // Which of several edits that share a `type` this is (`Edit.action`), e.g. the
   // 'add' | 'rename' | 'remove' of `scale.categories`. Absent when the edit has none.
   action?: Edit['action'];
-  // Can it run now: its stage is current, the row is unlocked and, on a port, a
-  // link could land somewhere.
+  // Can it run now: its stage is current, the row is unlocked, on a port a link
+  // could land somewhere and, for a step fired on a row with no value (a click,
+  // or a commit that writes no channel, as `control(name, i).fire()` sends), it
+  // would change something: a reverse onto a link whose opposite is already
+  // there would not.
   available: boolean;
 }
 
@@ -4638,8 +4653,12 @@ export interface NetworkOptions {
    * docked. Default true.
    */
   ports?: boolean;
-  /** Icons on a link: reverse, "+" to put a new node on it where the pointer met it, remove. Default true. */
-  links?: boolean;
+  /**
+   * Icons on a link: reverse, "+" to put a new node on it where the pointer met
+   * it, remove. Default true. `{ items }` adds icons of your own after those, in
+   * the shape of `ui.actions` items; `onClick` gets the link's view.
+   */
+  links?: boolean | { items?: ActionItem[] };
   /** The right-click menu. `{ channel }` names the node channel its categories come from (default: a discrete `fill`). */
   menu?: boolean | { channel?: string };
   /** Grips on a node that sizes from data. Default true. */

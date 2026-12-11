@@ -9,6 +9,8 @@ import { layered } from '../src/core/graph/layered.js';
 import { tidyTree } from '../src/core/graph/tree.js';
 import { stress } from '../src/core/graph/stress.js';
 import { tidy } from '../src/core/graph/tidy.js';
+import { removeOverlaps, freeSpot } from '../src/core/graph/shared.js';
+import { placeNetwork } from '../src/core/graph/index.js';
 import { mount } from './helpers.js';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -140,6 +142,93 @@ describe('stress (pure)', () => {
         expect(points.slice(0, 3)).toEqual([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }]);
         expect(Math.hypot(points[3].x - 100, points[3].y)).toBeGreaterThan(70);
         expect(Math.hypot(points[3].x - 100, points[3].y)).toBeLessThan(130);
+    });
+});
+
+describe('removeOverlaps (pure)', () => {
+    it('pushes along the other axis when the walls hold both boxes', () => {
+        // Each box is against a side wall, so the push along x has nowhere to go.
+        const boxes = [box(0, 0, 20, 20), box(0, 0, 20, 20)];
+        const pos = [{ x: 20, y: 50 }, { x: 50, y: 55 }];
+        removeOverlaps(boxes, pos, 0, () => 1, { width: 70, height: 200 });
+        expect(overlaps(boxes, pos)).toBe(0);
+        expect(pos[0].x).toBe(20);
+        expect(pos[1].x).toBe(50);
+    });
+
+    it('moves the free box the other way when a held box and a wall pin it', () => {
+        const boxes = [box(0, 0, 20, 20), box(0, 0, 20, 20)];
+        const pos = [{ x: 20, y: 60 }, { x: 30, y: 62 }];
+        removeOverlaps(boxes, pos, 0, (i) => (i === 1 ? 0 : 1), { width: 200, height: 200 });
+        expect(overlaps(boxes, pos)).toBe(0);
+        expect(pos[1]).toEqual({ x: 30, y: 62 });
+    });
+
+    it('gives the push a box cannot take to the other box', () => {
+        const boxes = [box(0, 0, 20, 20), box(0, 0, 20, 20)];
+        const pos = [{ x: 20, y: 50 }, { x: 30, y: 50 }];
+        removeOverlaps(boxes, pos, 0, () => 1, { width: 200, height: 100 }, 1);
+        expect(pos).toEqual([{ x: 20, y: 50 }, { x: 60, y: 50 }]);
+    });
+});
+
+describe('freeSpot (pure)', () => {
+    const taken = [{ x0: 0, y0: 0, x1: 100, y1: 40 }];
+
+    it('takes the first free spot reading left to right', () => {
+        expect(freeSpot(50, 20, taken, { width: 300, gap: 10 })).toEqual({ x: 112, y: 0 });
+        expect(freeSpot(250, 20, taken, { width: 300, gap: 10 })).toEqual({ x: 0, y: 56 });
+    });
+
+    it('takes the free spot nearest a point, inside the walls', () => {
+        expect(freeSpot(40, 40, [], { width: 300, height: 200, near: { x: 150, y: 100 } })).toEqual({ x: 130, y: 80 });
+        const spot = freeSpot(40, 40, [{ x0: 100, y0: 60, x1: 200, y1: 140 }], { width: 300, height: 200, gap: 8, near: { x: 150, y: 100 } });
+        expect(spot.x + 40 + 8 <= 100 || spot.x >= 208 || spot.y + 40 + 8 <= 60 || spot.y >= 148).toBe(true);
+        expect(spot.x).toBeGreaterThanOrEqual(0);
+        expect(spot.y + 40).toBeLessThanOrEqual(200);
+        expect(freeSpot(40, 40, [{ x0: 0, y0: 0, x1: 300, y1: 200 }], { width: 300, height: 200, near: { x: 150, y: 100 } })).toBe(null);
+    });
+});
+
+describe('layered round rows that keep their place (pure)', () => {
+    const layeredSpec = { type: 'network.layered', algorithm: 'layered', options: { direction: 'down', gap: 20, rankGap: 40, place: 'new' } };
+    const run = (boxes, edges, unplaced, width = 600, height = 400) =>
+        placeNetwork(layeredSpec, { boxes, edges, unplaced: new Set(unplaced), locked: new Set(), held: new Set(), width, height });
+
+    it('puts each new node by the placed node nearest it in the graph', () => {
+        // a → b and c → d; a and c are placed far apart.
+        const out = run([box(80, 40), box(0, 0), box(520, 40), box(0, 0)], [[0, 1], [2, 3]], [1, 3]);
+        expect(out.get(1).x).toBeCloseTo(80, 6);
+        expect(out.get(1).y).toBeGreaterThan(40);
+        expect(out.get(3).x).toBeCloseTo(520, 6);
+        expect(out.get(3).y).toBeCloseTo(out.get(1).y, 6);
+    });
+
+    it('keeps a new node linked to a placed one at the edge inside the plot, clear of it', () => {
+        // b sits on the bottom edge; its new child would go below it.
+        const boxes = [box(300, 40), box(300, 385), box(0, 0)];
+        const out = run(boxes, [[0, 1], [1, 2]], [2]);
+        const c = out.get(2);
+        expect(c.y).toBeLessThanOrEqual(400 - 15 + 1e-6);
+        const pts = [{ x: 300, y: 40 }, { x: 300, y: 385 }, c];
+        expect(overlaps(boxes, pts, 20)).toBe(0);
+    });
+
+    it('puts a part with no placed node in free room beside the placed ones', () => {
+        // a → b placed; c → d is new and links to neither.
+        const boxes = [box(300, 120), box(300, 200), box(0, 0), box(0, 0)];
+        const out = run(boxes, [[0, 1], [2, 3]], [2, 3]);
+        const pts = [{ x: 300, y: 120 }, { x: 300, y: 200 }, out.get(2), out.get(3)];
+        expect(overlaps(boxes, pts, 20)).toBe(0);
+        expect(pts[3].y).toBeGreaterThan(pts[2].y);
+        for (const p of pts) {
+            expect(p.x).toBeGreaterThanOrEqual(30);
+            expect(p.x).toBeLessThanOrEqual(570);
+            expect(p.y).toBeGreaterThanOrEqual(15);
+            expect(p.y).toBeLessThanOrEqual(385);
+        }
+        // Beside them, not off in a corner.
+        expect(Math.hypot(pts[2].x - 300, pts[2].y - 160)).toBeLessThan(160);
     });
 });
 

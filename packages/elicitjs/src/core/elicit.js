@@ -327,7 +327,7 @@ function createChart(dataset, spec) {
     // trial commits that decide which drop targets show.
     const {
         frameScalesFor, arbitrates, runEdit,
-        previewEdit, reachableKeys, portAvailable,
+        previewEdit, reachableKeys, portAvailable, stepFires,
     } = createCompute(chart, {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, layoutTables, layoutTableFor, boxHosts,
         fitAxesAt, markContainsGate, contained,
@@ -418,7 +418,7 @@ function createChart(dataset, spec) {
     const view = createView(chart, {
         features, featureNodes, ui, container: /** @type {HTMLElement} */ (container), schemaSpec,
         tableOf, rowIndexOf, reportedIndexOf, frameScalesFor, activeEdits, isLockedIn, selectionIn,
-        portAvailable, handleKey, visibleAt,
+        portAvailable, stepFires, handleKey, visibleAt,
     });
 
     // The public Chart (engine/api.js). Observation only: edits stay the one

@@ -12,6 +12,7 @@ import { composite, rect, text, link } from '../plot/index.js';
 import * as layout from '../layout/index.js';
 import * as ui from '../ui/index.js';
 import { noteBox } from '../core/measure.js';
+import { freeSpot } from '../core/graph/shared.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
 import { toolbar } from './whiteboardToolbar.js';
@@ -91,8 +92,6 @@ function clusterPlaces(items, links, width, taken = []) {
     /** @type {Map<string, { x: number, y: number }>} */
     const at = new Map();
     const boxes = taken.map((b) => ({ ...b }));
-    const clear = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ w, /** @type {number} */ h) =>
-        x0 + w <= width + 0.5 && boxes.every((b) => x0 + w + APART <= b.x0 || b.x1 + APART <= x0 || y0 + h + APART <= b.y0 || b.y1 + APART <= y0);
     let bottom = 0;
     let right = 0;
     for (const members of groups.values()) {
@@ -124,13 +123,7 @@ function clusterPlaces(items, links, width, taken = []) {
         }
         const h = rest.length ? y - GAP : y - GAP * 2;
         // The first free spot, reading left to right.
-        let spot = null;
-        for (let y0 = 0; !spot && y0 < 20000; y0 += 8) {
-            for (let x0 = 0; x0 + Math.min(w, width) <= width + 0.5; x0 += 8) {
-                if (clear(x0, y0, Math.min(w, width), h)) { spot = { x: x0, y: y0 }; break; }
-            }
-        }
-        const o = spot || { x: 0, y: bottom };
+        const o = freeSpot(Math.min(w, width), h, boxes, { width, gap: APART }) || { x: 0, y: bottom };
         const ox = o.x, oy = o.y;
         for (const [id, x, cy] of local) at.set(id, { x: ox + x, y: oy + cy });
         boxes.push({ x0: ox, y0: oy, x1: ox + w, y1: oy + h });

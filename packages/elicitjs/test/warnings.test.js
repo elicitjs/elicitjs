@@ -28,6 +28,41 @@ function capture(fn, listen = () => {}) {
 
 afterEach(() => setWarnings(false));
 
+/**
+ * The lines of a source file where a `warn()` call is malformed: not a code, a
+ * key, a message and an optional info object, or an info-shaped object
+ * (`{ path | at | hint }`) passed to a warn helper anywhere but `warn()`'s fourth
+ * argument. An object of that shape outside a warn call (a placement's `{ at }`)
+ * is not a warning's.
+ * @param {ts.SourceFile} sf
+ * @returns {number[]}
+ */
+function misplacedWarnings(sf) {
+    const bad = [];
+    const isWarn = (n) => ts.isCallExpression(n) && ts.isIdentifier(n.expression)
+        && (n.expression.text === 'warn' || n.expression.text === 'warnOnce');
+    // A call to `warn`, `warnOnce` or a `warn…` helper.
+    const warnLike = (n) => ts.isCallExpression(n) && /^warn/.test(ts.isIdentifier(n.expression) ? n.expression.text
+        : ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : '');
+    const line = (n) => sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+    const visit = (n) => {
+        if (isWarn(n)) {
+            const a = n.arguments;
+            if (a.length < 3 || a.length > 4 || !ts.isStringLiteral(a[0])) bad.push(line(n));
+            if (a[3] && !ts.isObjectLiteralExpression(a[3])) bad.push(line(n));
+        }
+        if (ts.isObjectLiteralExpression(n) && n.properties.length
+            && n.properties.every((q) => q.name && ['path', 'at', 'hint'].includes(q.name.getText()))) {
+            // An argument of a warn call: of that call, not of a call inside its message.
+            const call = ts.isCallExpression(n.parent) && n.parent.arguments.includes(n) ? n.parent : null;
+            if (call && warnLike(call) && !(isWarn(call) && call.arguments[3] === n)) bad.push(line(n));
+        }
+        ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return bad;
+}
+
 describe('warning codes', () => {
     it('lists every code a call site uses, and uses every code it lists', () => {
         const used = new Set();
@@ -48,33 +83,32 @@ describe('warning codes', () => {
 
     it('passes every warn() a code first and its info last', () => {
         const bad = [];
-        const isWarn = (n) => ts.isCallExpression(n) && ts.isIdentifier(n.expression)
-            && (n.expression.text === 'warn' || n.expression.text === 'warnOnce');
         const walk = (dir) => {
             for (const f of fs.readdirSync(dir)) {
                 const p = path.join(dir, f);
                 if (fs.statSync(p).isDirectory()) { walk(p); continue; }
                 if (!p.endsWith('.js') || p.endsWith(path.join('core', 'dev.js'))) continue;
                 const sf = ts.createSourceFile(p, fs.readFileSync(p, 'utf8'), ts.ScriptTarget.Latest, true);
-                const where = (n) => `${path.relative(here, p)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1}`;
-                const visit = (n) => {
-                    if (isWarn(n)) {
-                        const a = n.arguments;
-                        if (a.length < 3 || a.length > 4 || !ts.isStringLiteral(a[0])) bad.push(where(n));
-                        if (a[3] && !ts.isObjectLiteralExpression(a[3])) bad.push(where(n));
-                    }
-                    // An `{ path | at | hint }` object anywhere but warn()'s last argument is misplaced.
-                    if (ts.isObjectLiteralExpression(n) && n.properties.length
-                        && n.properties.every((q) => q.name && ['path', 'at', 'hint'].includes(q.name.getText()))
-                        && n.properties.some((q) => q.initializer && !ts.isIdentifier(q.initializer))
-                        && !(isWarn(n.parent) && n.parent.arguments[3] === n)) bad.push(where(n));
-                    ts.forEachChild(n, visit);
-                };
-                visit(sf);
+                for (const line of misplacedWarnings(sf)) bad.push(`${path.relative(here, p)}:${line}`);
             }
         };
         walk(path.join(here, '../src'));
         expect(bad).toEqual([]);
+    });
+
+    it('reads an `{ at }` object as a warning\'s info only inside a warn call', () => {
+        const lines = (src) => misplacedWarnings(ts.createSourceFile('a.js', src, ts.ScriptTarget.Latest, true));
+        // Not a warning's: a placement, a returned point, a destructuring.
+        expect(lines("ctx.place(el, () => p, { at: 'top' });")).toEqual([]);
+        expect(lines('function f(p) { return { at: p.center }; }')).toEqual([]);
+        expect(lines("let at; ({ at } = spot); ({ at = 'top' } = opts);")).toEqual([]);
+        expect(lines("warn('x', 'k', `m ${f({ at: d.x })}`, { at: 'y' });")).toEqual([]);
+        expect(lines("warn('x', 'k', 'm', { at: key, hint: 'h' });")).toEqual([]);
+        // A warning's, in the wrong place.
+        expect(lines("warn('x', 'k', { at: 'y' });")).toEqual([1]);
+        expect(lines("warnInvalid(call, key, value, { at: key });")).toEqual([1]);
+        // Five arguments, a fourth that is not the info, and the info fifth.
+        expect(lines("warn('x', 'k', 'm' + 1, 'h', { at: 'y' });")).toEqual([1, 1, 1]);
     });
 
     it('declares the same codes in index.d.ts', () => {

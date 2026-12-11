@@ -179,7 +179,7 @@ export const EDIT_OPTIONS = {
     cycle: [],
     create: ['defaults'],
     toggle: ['defaults'],
-    remove: [],
+    remove: ['children'],
     set: [],
     editText: ['inline', 'multiline', 'overflow'],
     rank: [],

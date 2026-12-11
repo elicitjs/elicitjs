@@ -135,10 +135,8 @@ const build = defineWidget('decisionTree', (opts, look) => {
                     editText(),
                     // gesture: 'commit' answers no pointer: only the UI fires these.
                     remove({ name: named('remove', kind), gesture: 'commit' }),
-                    // The UI's + links the node it adds from here. A pointer drag
-                    // would reach it too (drivers take any gesture), so `when`
-                    // turns the pointer away; a control that names it is not asked.
-                    network.connect({ name: named('branch', kind), gesture: 'commit', when: () => false, defaults: { label: '' } }),
+                    // The UI's + links the node it adds from here.
+                    network.connect({ name: named('branch', kind), gesture: 'commit', defaults: { label: '' } }),
                     ...(kind === 'outcome' ? [create({ name: 'addNode', gesture: 'commit', defaults: { kind: 'outcome', label: 'Outcome' } })] : []),
                 ],
                 channels: {

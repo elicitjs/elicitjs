@@ -4,6 +4,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { plot, layout, setWarnings } from '../src/index.js';
 import { tidyTree } from '../src/core/graph/tree.js';
 import { stress } from '../src/core/graph/stress.js';
+import { placeNetwork } from '../src/core/graph/index.js';
 import { mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });
@@ -63,6 +64,110 @@ describe('layout.network.force', () => {
         const first = mount({ ...network(scattered(ids), links, [layout.network.force({ place: 'all' })]), ...big }).getData().nodes;
         const second = mount({ ...network(first, links, [layout.network.force({ place: 'all' })]), ...big }).getData().nodes;
         expect(second).toEqual(first);
+    });
+});
+
+/** Run the force layout on 60 x 30 boxes; `at` gives a node's centre, or null for none. */
+const forceRun = (at, edges, { labels = null, width = 600, height = 400, length = 100, gap = 8, place = 'new' } = {}) => {
+    const out = placeNetwork(
+        { type: 'network.force', algorithm: 'force', options: { length, gap, place } },
+        {
+            boxes: at.map((p) => ({ cx: p ? p.x : width / 2, cy: p ? p.y : height / 2, hw: 30, hh: 15 })),
+            edges, labels, unplaced: new Set(at.map((p, i) => (p ? -1 : i)).filter((i) => i >= 0)),
+            locked: new Set(), held: new Set(), width, height,
+        },
+    );
+    return at.map((p, i) => out.get(i) || p);
+};
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+describe('layout.network.force and link labels', () => {
+    it('draws a labelled link long enough for its label between the two boxes', () => {
+        const plain = forceRun([null, null], [[0, 1]]);
+        expect(far(plain[0], plain[1])).toBeCloseTo(100, 0);
+        const labelled = forceRun([null, null], [[0, 1]], { labels: [{ w: 120, h: 20 }] });
+        expect(far(labelled[0], labelled[1])).toBeGreaterThanOrEqual(30 + 30 + 120 - 0.5);
+    });
+
+    it('reads the labels a link mark draws', () => {
+        const nodes = () => ['a', 'b', 'c'].map((id) => ({ id, x: null, y: null }));
+        const links = pairs([['a', 'b'], ['b', 'c']]).map((l) => ({ ...l, label: 'a long linking phrase' }));
+        const spec = (marks) => ({ ...network(nodes(), links, [layout.network.force({ length: 80 })]), width: 900, height: 600, marks });
+        const plain = mount(spec([plot.link({ id: 'links' }), boxMark()])).getData().nodes;
+        const labelled = mount(spec([plot.link({ id: 'links', channels: { text: { field: 'label' } } }), boxMark()])).getData().nodes;
+        expect(far(labelled[0], labelled[1])).toBeGreaterThan(far(plain[0], plain[1]) + 40);
+    });
+});
+
+describe('layout.network.force with parts that do not link', () => {
+    // A chain of three, a pair and a lone node.
+    const edges = [[0, 1], [1, 2], [3, 4]];
+    const partOf = [0, 0, 0, 1, 1, 2];
+    const clearOf = (pts, gap) => {
+        for (let i = 0; i < pts.length; i++) {
+            for (let j = i + 1; j < pts.length; j++) {
+                if (partOf[i] === partOf[j]) continue;
+                const apart = Math.abs(pts[i].x - pts[j].x) >= 60 + gap - 0.5 || Math.abs(pts[i].y - pts[j].y) >= 30 + gap - 0.5;
+                if (!apart) return false;
+            }
+        }
+        return true;
+    };
+
+    it('packs the parts round the middle of the plot, gap apart, away from the walls', () => {
+        const pts = forceRun(new Array(6).fill(null), edges);
+        expect(clearOf(pts, 8)).toBe(true);
+        for (const p of pts) {
+            expect(p.x).toBeGreaterThan(30 + 20);
+            expect(p.x).toBeLessThan(570 - 20);
+            expect(p.y).toBeGreaterThan(15 + 20);
+            expect(p.y).toBeLessThan(385 - 20);
+        }
+        const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+        expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(300, 0);
+        expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(200, 0);
+    });
+
+    it('keeps the parts where they are when it runs on its own drawing', () => {
+        const first = forceRun(new Array(6).fill(null), edges);
+        const second = forceRun(first, edges, { place: 'all' });
+        second.forEach((p, i) => {
+            expect(p.x).toBeCloseTo(first[i].x, 6);
+            expect(p.y).toBeCloseTo(first[i].y, 6);
+        });
+        const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+        const links = pairs([['a', 'b'], ['b', 'c'], ['d', 'e']]);
+        const big = { width: 900, height: 700 };
+        const once = mount({ ...network(ids.map((id) => ({ id, x: null, y: null })), links, [layout.network.force({ place: 'all' })]), ...big }).getData().nodes;
+        const twice = mount({ ...network(once, links, [layout.network.force({ place: 'all' })]), ...big }).getData().nodes;
+        expect(twice).toEqual(once);
+    });
+
+    it('keeps a placed node where it is and packs a new part clear of it', () => {
+        // The lone node is placed mid-plot; the rest are new.
+        const at = [null, null, null, null, null, { x: 300, y: 200 }];
+        const pts = forceRun(at, edges);
+        expect(pts[5]).toEqual({ x: 300, y: 200 });
+        expect(clearOf(pts, 8)).toBe(true);
+    });
+});
+
+describe('layout.network.force in a plot too small for its links', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+    const chain = pairs(ids.slice(1).map((id, i) => [ids[i], id]));
+
+    it('warns when the walls hold the links well short of their length', async () => {
+        const lines = await captureWarnings(() => {
+            mount(network(ids.map((id) => ({ id, x: null, y: null })), chain, [layout.network.force({ length: 300 })]));
+        });
+        expect(lines.some((l) => l.includes('degraded-drawing') && l.includes('of the length they want'))).toBe(true);
+    });
+
+    it('does not warn when the links fit', async () => {
+        const lines = await captureWarnings(() => {
+            mount({ ...network(ids.map((id) => ({ id, x: null, y: null })), chain, [layout.network.force({ length: 80 })]), width: 900, height: 700 });
+        });
+        expect(lines).toEqual([]);
     });
 });
 

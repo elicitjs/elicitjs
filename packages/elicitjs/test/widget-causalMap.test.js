@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // widgets.causalMap: factors joined by + and - links, placed by their links, and
 // the edits its UI preset fires.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { widgets, ui, compile } from '../src/index.js';
-import { mount, tick, captureWarnings } from './helpers.js';
+import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 const factors = ['Births', 'Population', 'Deaths', { id: 'food', label: 'Food per person' }];
 const links = [
@@ -112,5 +112,41 @@ describe('widgets.causalMap', () => {
         const spec = compile({ widget: { type: 'causalMap', question: 'Q', factors, links } });
         expect(spec.data.factors).toHaveLength(4);
         expect(spec.data.links.map((l) => l.sign)).toEqual(['+', '+', '+', '-', '-']);
+    });
+});
+
+describe('widgets.causalMap: the icons on a link', () => {
+    // The UI's linger and frame throttle run on timers: fake them.
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const draw = async () => {
+        const chart = mount(widgets.causalMap({ factors, links }));
+        await tick();
+        ui.attach(chart, widgets.causalMap.ui(chart));
+        return chart;
+    };
+    const near = async (chart, index) => {
+        const line = chart.scene({ mark: 'link', index }).find((v) => v.type === 'path' && !v.channel);
+        const c = chart.toClient(line.center);
+        chart.dom().dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: c.x, clientY: c.y }));
+        await wait(40);
+    };
+    const shown = (chart) => [...chart.dom().querySelectorAll('.elicit-ui-group:not([hidden]) .elicit-ui-button')];
+    const names = (chart) => shown(chart).map((b) => b.getAttribute('aria-label'));
+
+    it('offers reverse, a factor in between, remove and the sign flip', async () => {
+        const chart = await draw();
+        await near(chart, 4);
+        expect(names(chart)).toEqual(['Reverse link', 'Add a node in between', 'Remove link', 'Make it +']);
+        shown(chart).find((b) => b.getAttribute('aria-label') === 'Make it +').click();
+        expect(chart.getData().links[4].sign).toBe('+');
+    });
+
+    it('offers no reverse on a link whose opposite is there', async () => {
+        const chart = await draw();
+        // births -> population, and population -> births.
+        await near(chart, 0);
+        expect(names(chart)).toEqual(['Add a node in between', 'Remove link', 'Make it −']);
     });
 });

@@ -3,7 +3,7 @@ import { resolveChannels } from '../../edit/route.js';
 import { sameRows } from '../../edit/shared.js';
 import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.js';
 import { axisOf } from '../encoding.js';
-import { treeOf, nestingOf } from '../hierarchy.js';
+import { treeOf, nestingOf, keptChildren } from '../hierarchy.js';
 import { fitChannelsOf } from '../fit.js';
 import { containerAt, nestedRows } from '../../edit/hierarchy.js';
 import { warn } from '../dev.js';
@@ -12,7 +12,7 @@ import { warn } from '../dev.js';
  * Runs an edit from gesture to commit. `editContext` builds apply()'s ctx,
  * `computeEdit` runs apply and the data invariants, `runEdit` / `commitDomainEdit`
  * commit, `previewEdit` parks the proposal as a ghost, and `reachableKeys` /
- * `portAvailable` are trial commits.
+ * `portAvailable` / `stepFires` are trial commits.
  *
  * @param {import('./state.js').ChartState} chart
  * @param {{
@@ -253,6 +253,8 @@ export function createCompute(chart, deps) {
                 // Every column the edit writes; `field` is the first of them.
                 fields: own && resolved.length ? resolved.map((c) => c.field) : undefined,
                 scales: chart.scales, markChannels,
+                children: own ? edit.children : undefined,
+                preview: ctx.preview,
             }, own ? edit.constrain : []);
             if (!checked) return null;
             if (markContainsGate && forTable === nestingTable
@@ -307,6 +309,14 @@ export function createCompute(chart, deps) {
 
         const rows = runInvariants(newData);
         if (!rows) return null;
+        // A removal that keeps the nodes inside moves them up in the tree table, in
+        // this step and under that table's rules: if they refuse, nothing is removed.
+        const lifted = edit.children === 'keep' ? keptChildren(schemaSpec, chart.tables, targetTable, rows) : null;
+        if (lifted) {
+            const tree = runInvariants(lifted.rows, lifted.table);
+            if (!tree) return null;
+            return { kind: 'rows', rows, tables: { [lifted.table]: tree } };
+        }
         return { kind: 'rows', rows };
     };
 
@@ -372,6 +382,7 @@ export function createCompute(chart, deps) {
         const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
         const tablesBefore = { ...chart.tables };
         chart.tables[targetTable] = proposed.rows;
+        for (const [name, rows] of Object.entries(proposed.tables || {})) chart.tables[name] = rows;
         // A node row made inside a container joins it, in this same step.
         const joined = joinedNesting(edit, event, targetTable, proposed.rows);
         if (joined && nestingTable) chart.tables[nestingTable] = joined;
@@ -542,18 +553,49 @@ export function createCompute(chart, deps) {
         return keys;
     };
 
-    // Can a link start from this port? Cached until any table array is replaced.
+    // Can a link start from this port? Would a step fire? Cached until any table
+    // array is replaced.
     /** @type {Map<string, boolean>} */
     const availCache = new Map();
+    /** @type {Map<any, Map<string, boolean>>} */
+    const firesCache = new Map();
     /** @type {any[]} */
     let availSig = [];
-    /** @param {any} feature @param {any} node @returns {boolean} */
-    const portAvailable = (feature, node) => {
+    const freshTables = () => {
         const sig = Object.keys(chart.tables).map((k) => chart.tables[k]);
         if (sig.length !== availSig.length || sig.some((t, i) => t !== availSig[i])) {
             availCache.clear();
+            firesCache.clear();
             availSig = sig;
         }
+    };
+
+    // Would firing this edit on a row change anything? Asked of a step the UI fires
+    // with no value and no pointer travel (`control(name, i).fire()`): a direct
+    // click, or a commit that writes no channel. A value edit, a drag and a typed
+    // edit are not asked: they need a value or a pointer to say. A trial commit
+    // (apply and invariants) as a preview, so the edit says nothing.
+    /** @param {any} feature @param {import('../../types').Edit} edit @param {any} node @returns {boolean} */
+    const stepFires = (feature, edit, node) => {
+        if (edit.pick !== 'direct' || edit.inline || !node || node.index == null) return true;
+        if (!['click', 'dblclick', 'commit'].includes(edit.gesture)) return true;
+        if (edit.gesture === 'commit' && resolveChannels(edit.channels, feature.channels || {}, chart.scales, feature).length) return true;
+        freshTables();
+        let byNode = firesCache.get(edit.apply);
+        if (!byNode) { byNode = new Map(); firesCache.set(edit.apply, byNode); }
+        const key = `${feature.id}\u0000${edit.name}\u0000${node.index}`;
+        const hit = byNode.get(key);
+        if (hit !== undefined) return hit;
+        // `when` chooses between pointer gestures, so it is not asked (`latched`).
+        const event = { type: edit.gesture, node, editName: edit.name, latched: true, x: node.cx || 0, y: node.cy || 0 };
+        const ok = computeEdit(feature, edit, event, node.index, true) !== null;
+        byNode.set(key, ok);
+        return ok;
+    };
+
+    /** @param {any} feature @param {any} node @returns {boolean} */
+    const portAvailable = (feature, node) => {
+        freshTables();
         const key = `${feature.id}\u0000${node.index}\u0000${node.side}`;
         const hit = availCache.get(key);
         if (hit !== undefined) return hit;
@@ -574,6 +616,6 @@ export function createCompute(chart, deps) {
 
     return {
         frameScalesFor, arbitrates, runEdit,
-        commitDomainEdit, previewEdit, reachableKeys, portAvailable,
+        commitDomainEdit, previewEdit, reachableKeys, portAvailable, stepFires,
     };
 }

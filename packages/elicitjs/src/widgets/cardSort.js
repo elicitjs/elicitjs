@@ -269,7 +269,9 @@ const build = defineWidget('cardSort', (opts, look) => {
 });
 
 /**
- * Remove a category, its cards back to the pile first, as one step.
+ * Remove a category, its cards back to the pile first, as one step. Not
+ * `remove({ children: 'keep' })`: a category has no parent, so its cards would
+ * become roots, and the pile is its sibling.
  * @param {import('../types').Chart} chart
  * @param {number | null} index the category's row
  */

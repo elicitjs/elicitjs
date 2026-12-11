@@ -7,14 +7,16 @@ import { clamp } from '../util.js';
 /**
  * @typedef {{ cx: number, cy: number, hw: number, hh: number }} Box
  * @typedef {{ x: number, y: number }} Point
+ * @typedef {{ x0: number, y0: number, x1: number, y1: number }} Rect
  */
 
 /**
  * Push overlapping boxes apart along the axis of least overlap, until each pair
  * keeps `gap` px clear or the passes run out. `weight(i)` is how readily box `i`
- * moves: 0 holds it still. With `walls`, a box that moves stays inside them.
- * Each pass sweeps the boxes in order of `x`, so it only compares boxes whose
- * columns meet. Changes `pos` in place.
+ * moves: 0 holds it still. With `walls`, a box that moves stays inside them:
+ * what one box cannot take of a push against a wall the other takes, and what
+ * neither can goes along the other axis. Each pass sweeps the boxes in order of
+ * `x`, so it only compares boxes whose columns meet. Changes `pos` in place.
  * @param {Box[]} boxes the sizes
  * @param {Point[]} pos the centres to move
  * @param {number} gap
@@ -30,6 +32,32 @@ export function removeOverlaps(boxes, pos, gap, weight = () => 1, walls = null, 
         const p = pos[i], b = boxes[i];
         p.x = clamp(p.x, b.hw, Math.max(b.hw, walls.width - b.hw));
         p.y = clamp(p.y, b.hh, Math.max(b.hh, walls.height - b.hh));
+    };
+    /**
+     * How far box `i` can move along `axis` (forward when `s` is 1) before a wall.
+     * @param {number} i @param {'x' | 'y'} axis @param {number} s
+     */
+    const room = (i, axis, s) => {
+        if (!weight(i)) return 0;
+        if (!walls) return Infinity;
+        const h = axis === 'x' ? boxes[i].hw : boxes[i].hh;
+        const hi = Math.max(h, (axis === 'x' ? walls.width : walls.height) - h);
+        return Math.max(0, s > 0 ? hi - pos[i][axis] : pos[i][axis] - h);
+    };
+    /**
+     * Push `i` back and `j` forward along `axis` by `o` in all, shared by weight,
+     * within the walls. Returns what neither could take.
+     * @param {number} i @param {number} j @param {'x' | 'y'} axis @param {number} s @param {number} o
+     */
+    const push = (i, j, axis, s, o) => {
+        const wa = weight(i), wb = weight(j);
+        const ra = room(i, axis, -s), rb = room(j, axis, s);
+        let da = Math.min((o * wa) / (wa + wb), ra), db = Math.min((o * wb) / (wa + wb), rb);
+        db += Math.min(o - da - db, rb - db);
+        da += Math.min(o - da - db, ra - da);
+        pos[i][axis] -= s * da;
+        pos[j][axis] += s * db;
+        return o - da - db;
     };
     /** @type {number[]} */
     const order = [];
@@ -58,15 +86,13 @@ export function removeOverlaps(boxes, pos, gap, weight = () => 1, walls = null, 
                 const ox = boxes[i].hw + boxes[j].hw + gap - Math.abs(dx);
                 const oy = boxes[i].hh + boxes[j].hh + gap - Math.abs(dy);
                 if (ox <= 0.01 || oy <= 0.01) continue;
-                const wa = weight(i), wb = weight(j);
-                if (wa + wb <= 0) continue;
-                const fa = wa / (wa + wb), fb = wb / (wa + wb);
+                if (weight(i) + weight(j) <= 0) continue;
+                const sx = dx === 0 ? 1 : Math.sign(dx), sy = dy === 0 ? 1 : Math.sign(dy);
+                // The walls hold back part of the push: the rest goes along the other axis.
                 if (ox < oy) {
-                    const s = dx === 0 ? 1 : Math.sign(dx);
-                    a.x -= s * ox * fa; b.x += s * ox * fb;
-                } else {
-                    const s = dy === 0 ? 1 : Math.sign(dy);
-                    a.y -= s * oy * fa; b.y += s * oy * fb;
+                    if (push(i, j, 'x', sx, ox) > 0.01) push(i, j, 'y', sy, oy);
+                } else if (push(i, j, 'y', sy, oy) > 0.01) {
+                    push(i, j, 'x', sx, ox);
                 }
                 inside(i);
                 inside(j);
@@ -75,6 +101,81 @@ export function removeOverlaps(boxes, pos, gap, weight = () => 1, walls = null, 
         }
         if (!moved) return;
     }
+}
+
+/**
+ * The top left of the first free spot for a `w` x `h` box, `step` px apart,
+ * clear of each box in `taken` by `gap`. With no `near` it reads left to right,
+ * then down, within `width` (and `height`); with `near` it is the spot inside
+ * `width` x `height` whose middle is closest to that point. Null when none is free.
+ * @param {number} w
+ * @param {number} h
+ * @param {Rect[]} taken
+ * @param {{ width: number, height?: number, gap?: number, step?: number, near?: Point | null }} room
+ * @returns {Point | null}
+ */
+export function freeSpot(w, h, taken, { width, height = Infinity, gap = 0, step = 8, near = null }) {
+    const clear = (/** @type {number} */ x0, /** @type {number} */ y0) =>
+        taken.every((b) => x0 + w + gap <= b.x0 || b.x1 + gap <= x0 || y0 + h + gap <= b.y0 || b.y1 + gap <= y0);
+    if (!near) {
+        for (let y0 = 0; y0 + h <= height + 0.5 && y0 < 20000; y0 += step) {
+            for (let x0 = 0; x0 + w <= width + 0.5; x0 += step) if (clear(x0, y0)) return { x: x0, y: y0 };
+        }
+        return null;
+    }
+    // Spots `step` apart, lined up on the one centred on `near`, and the walls.
+    const line = (/** @type {number} */ ideal, /** @type {number} */ max) => {
+        if (max <= 0) return [max / 2];
+        const out = [0, max];
+        for (let v = ideal - Math.floor(ideal / step) * step; v < max; v += step) if (v > 0) out.push(v);
+        return out;
+    };
+    const xs = line(near.x - w / 2, width - w), ys = line(near.y - h / 2, (Number.isFinite(height) ? height : near.y * 2) - h);
+    /** @type {[number, number, number][]} */
+    const spots = [];
+    for (const y0 of ys) for (const x0 of xs) spots.push([(x0 + w / 2 - near.x) ** 2 + (y0 + h / 2 - near.y) ** 2, x0, y0]);
+    spots.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]);
+    for (const [, x0, y0] of spots) if (clear(x0, y0)) return { x: x0, y: y0 };
+    return null;
+}
+
+/**
+ * The connected parts of a graph, links taken both ways, each a list of nodes in
+ * order, the parts in the order of their first node.
+ * @param {number} n
+ * @param {[number, number][]} edges
+ * @returns {number[][]}
+ */
+export function components(n, edges) {
+    const up = Array.from({ length: n }, (_, i) => i);
+    const root = (/** @type {number} */ i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (const [s, t] of edges) if (s >= 0 && t >= 0 && s < n && t < n) up[root(s)] = root(t);
+    /** @type {Map<number, number[]>} */
+    const parts = new Map();
+    for (let i = 0; i < n; i++) {
+        const r = root(i);
+        if (!parts.has(r)) parts.set(r, []);
+        /** @type {number[]} */ (parts.get(r)).push(i);
+    }
+    return [...parts.values()];
+}
+
+/**
+ * The box round some of the boxes at `pos`, as edges.
+ * @param {Box[]} boxes
+ * @param {(Point | null)[]} pos
+ * @param {number[]} which
+ * @returns {Rect}
+ */
+export function boundsOf(boxes, pos, which) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const i of which) {
+        const p = pos[i];
+        if (!p) continue;
+        x0 = Math.min(x0, p.x - boxes[i].hw); x1 = Math.max(x1, p.x + boxes[i].hw);
+        y0 = Math.min(y0, p.y - boxes[i].hh); y1 = Math.max(y1, p.y + boxes[i].hh);
+    }
+    return { x0, y0, x1, y1 };
 }
 
 /**

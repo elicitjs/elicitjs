@@ -274,9 +274,10 @@ export function warnNestAlone(feature, edits) {
 // unarbitrated drag edit on the same mark (e.g. `move`) carries the source node
 // under the pointer, so connect sees a release on itself and does nothing. The fix
 // is `when`: `move({ when: when.noShift })` beside `connect({ when: when.shift })`.
+// A commit-gesture connect answers no pointer, so no drag reaches it.
 /** @param {any} feature @param {import('../types').Edit[]} edits */
 export function warnConnectConflict(feature, edits) {
-    const connects = edits.filter(e => e.type === 'network.connect' && !e.when);
+    const connects = edits.filter(e => e.type === 'network.connect' && !e.when && e.gesture !== 'commit');
     if (!connects.length) return;
     const rivals = edits.filter(e =>
         e.type !== 'network.connect' && e.pick === 'direct' && e.gesture === 'drag' && !e.when);

@@ -33,6 +33,7 @@ import type {
   TreeLayoutOptions,
   CountOptions,
   CreateOptions,
+  RemoveOptions,
   CrosshairGuideOptions,
   CustomLayoutOptions,
   DodgeLayoutOptions,
@@ -293,7 +294,7 @@ export const edit: {
   // ── existence ─────────────────────────────────────────────────────────────
   create(options?: CreateOptions): Edit;
   toggle(options?: ToggleOptions): Edit;
-  remove(options?: EditOptions): Edit;
+  remove(options?: RemoveOptions): Edit;
   // ── value ─────────────────────────────────────────────────────────────────
   set(options?: EditOptions): Edit;
   editText(options?: EditTextOptions): Edit;

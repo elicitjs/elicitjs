@@ -274,6 +274,46 @@ describe('ui.network: on a link', () => {
         expect(el.getData().flows).toEqual([{ source: 's1', target: 's2', fromSide: 'right', toSide: 'left' }]);
     });
 
+    it('does not offer to reverse a link whose opposite is already there', async () => {
+        const el = await mount(flowSpec({ links: [
+            { source: 's1', target: 's2', fromSide: 'right', toSide: 'left' },
+            { source: 's2', target: 's1', fromSide: 'bottom', toSide: 'bottom' },
+        ] }));
+        await near(el, lineOf(el).center);
+        expect(names(el)).toEqual(['Add a node in between', 'Remove link']);
+        // The menu lists it, greyed out.
+        fire(el.dom(), 'contextmenu', lineOf(el).center);
+        const reverse = rowsOf(el).find((r) => r.textContent === 'Reverse');
+        expect(reverse.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('adds the author\'s own icons after the built-in ones', async () => {
+        const seen = [];
+        const el = await mount(flowSpec(), { links: { items: [
+            { icon: 'minus', label: 'Mine', onClick: (view) => seen.push([view.table, view.index]) },
+            { icon: 'plus', label: 'Hidden', show: () => false },
+            { icon: 'trash', label: 'Drop it', edit: 'unlink', tone: 'danger' },
+        ] } });
+        await near(el, lineOf(el).center);
+        expect(names(el)).toEqual(['Reverse link', 'Add a node in between', 'Remove link', 'Mine', 'Drop it']);
+        button(el, 'Mine').click();
+        expect(seen).toEqual([['flows', 0]]);
+        await near(el, lineOf(el).center);
+        button(el, 'Drop it').click();
+        expect(el.getData().flows).toEqual([]);
+    });
+
+    it('warns on a key `links` or one of its items does not have', async () => {
+        const seen = [];
+        const orig = console.warn;
+        console.warn = (...a) => seen.push(a.join(' '));
+        setWarnings(true);
+        try { await mount(flowSpec(), { links: { items: [{ icon: 'minus', label: 'x', onclick: () => {} }], extra: 1 } }); }
+        finally { console.warn = orig; setWarnings(false); }
+        expect(seen.some((m) => m.includes('ui.network links({ extra: … })'))).toBe(true);
+        expect(seen.some((m) => m.includes('ui.network links item({ onclick: … })'))).toBe(true);
+    });
+
     it('a port\'s icons take over from a link\'s near the port', async () => {
         const el = await mount(flowSpec());
         await near(el, lineOf(el).center);

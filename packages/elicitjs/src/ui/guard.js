@@ -27,6 +27,7 @@ export const UI_NESTED = {
     drag: ['start', 'move', 'end', 'cancel', 'click'],
     capture: ['move', 'press', 'cancel'],
     networkMenu: ['channel'],
+    networkLinks: ['items'],
     networkEdits: ['connect', 'rewire', 'reverse', 'unlink', 'remove', 'create'],
 };
 

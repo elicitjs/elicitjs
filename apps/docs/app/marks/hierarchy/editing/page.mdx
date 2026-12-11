@@ -54,6 +54,8 @@ This holds however the `create` fires: a click, [`chart.control(name).emit({ typ
 
 `remove` on a node removes everything inside it, at every depth, with the nesting rows and the links that name them. It is one undo step, and constraints judge the whole removal. A [locked](/editing/existence#seed) node inside refuses it: nothing is removed, and the console logs a warning.
 
+`remove({ children: "keep" })` keeps what the node holds instead. Its children move up to its parent and take its place there, or become top-level nodes when it has none. The links of the removed node go with it. It is one undo step, and the nesting table's constraints and lock judge the move: if they refuse it, nothing is removed.
+
 </Section>
 
 <Section id="external" title="Reading and setting from outside">
