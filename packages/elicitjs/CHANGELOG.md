@@ -2,7 +2,7 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.7.0-alpha.0
 
 **Added**
 - `edit.remove({ children: 'keep' })`: removing a tree node moves what it holds up to the nearest node that stays (or to the top level), in its place, as one undo step. `'remove'` (default) removes everything inside, as before.
