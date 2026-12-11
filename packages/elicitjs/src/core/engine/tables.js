@@ -81,28 +81,32 @@ export function createTables(state, deps) {
         const rows = state.tables[name] || [];
         return state.contextRows[name] ? rows.filter((d) => !isContextRow(name, d)) : rows;
     };
-    // A reported index -> the row's index in the table, or -1.
-    /** @param {string} name @param {number} i @returns {number} */
-    const rowIndexOf = (name, i) => {
-        if (!state.contextRows[name]) return i;
+    // Selection and scene queries translate many indices at once. Context
+    // membership is fixed for each table array. Undo and reseeds replace it.
+    /** @type {WeakMap<any[], { internal: number[], reported: number[] }>} */
+    const indices = new WeakMap();
+    /** @param {string} name */
+    const indicesOf = (name) => {
         const rows = state.tables[name] || [];
-        let k = -1;
-        for (let j = 0; j < rows.length; j++) {
-            if (isContextRow(name, rows[j])) continue;
-            if (++k === i) return j;
-        }
-        return -1;
+        const cached = indices.get(rows);
+        if (cached) return cached;
+        /** @type {number[]} */
+        const internal = [];
+        /** @type {number[]} */
+        const reported = [];
+        rows.forEach((row, j) => {
+            if (isContextRow(name, row)) return;
+            reported[j] = internal.length;
+            internal.push(j);
+        });
+        const maps = { internal, reported };
+        indices.set(rows, maps);
+        return maps;
     };
-    // A table index -> its reported index, or null for a context row.
-    /** @param {string} name @param {number} j @returns {number | null} */
-    const reportedIndexOf = (name, j) => {
-        if (!state.contextRows[name]) return j;
-        const rows = state.tables[name] || [];
-        if (isContextRow(name, rows[j])) return null;
-        let k = 0;
-        for (let m = 0; m < j && m < rows.length; m++) if (!isContextRow(name, rows[m])) k++;
-        return k;
-    };
+    /** @param {string} name @param {number} i */
+    const rowIndexOf = (name, i) => state.contextRows[name] ? indicesOf(name).internal[i] ?? -1 : i;
+    /** @param {string} name @param {number} j */
+    const reportedIndexOf = (name, j) => state.contextRows[name] ? indicesOf(name).reported[j] ?? null : j;
     // The reported dataset for getData/onChange: a bare array for a single-table
     // chart, else keyed by table.
     const shapeData = () => {

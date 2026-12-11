@@ -198,3 +198,34 @@ describe('a reversed declared domain', () => {
         expect(r.domains.v).toEqual([10, -10]);
     });
 });
+
+it('equal normalised domains preserve history, redo and change listeners', () => {
+    const ds = Elicit.dataset({ schema: {
+        x: { type: 'quantitative', domain: [0, null] },
+        t: { type: 'temporal', domain: ['2020-01-01', '2021-01-01'] },
+        g: { type: 'categorical', domain: ['a', 'b'] },
+    } });
+    let changes = 0;
+    ds.on('change', () => changes++);
+    expect(ds.setDomain('x', [0, null])).toBe(false);
+    expect(ds.setDomain('t', ['2020-01-01', '2021-01-01'])).toBe(false);
+    expect(ds.setDomain('g', null)).toBe(false);
+    expect(ds.canUndo()).toBe(false);
+    expect(changes).toBe(0);
+    expect(ds.setDomain('g', ['b', 'a'])).toBe(true);
+    ds.undo();
+    expect(ds.setDomain('g', ['a', 'b'])).toBe(false);
+    expect(ds.canRedo()).toBe(true);
+    expect(changes).toBe(2);
+});
+
+it('refuses missing domains and inherited field or table names without a write', () => {
+    const ds = Elicit.dataset({ schema: { x: { type: 'quantitative' } }, data: [{ x: 1 }] });
+    ds.setDomain('x', [1, 2]);
+    expect(ds.setDomain('x', undefined)).toBe(false);
+    expect(ds.setDomain('constructor', [0, 1])).toBe(false);
+    expect(ds.set('toString', 3)).toBe(false);
+    expect(ds.set('x', 3, { table: 'constructor' })).toBe(false);
+    expect(ds.getSchema().x.domain).toEqual([1, 2]);
+    expect(ds.getData()).toEqual([{ x: 1 }]);
+});

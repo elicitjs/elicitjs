@@ -23,6 +23,7 @@ npm run build:lib && npm run check:bundle && \
 npm run check:warnings && npm run verify:browser
 ```
 
+- `npm run check:bundle` checks the built bundle and typechecks imports from the packed library under strict NodeNext and Bundler resolution.
 - `npm run check:changed` — runs only the checks that cover the diff against `main`; `-- --dry` prints
   the plan. Use it for everyday changes instead of the full chain. On `main` it compares with what is
   pushed, and a library change runs every unit test.

@@ -87,7 +87,9 @@ chart.on("select", (first, all) => …);
 
 A row of the primary table is its index. On a network or hierarchy, a row of another table is `{ table, index }`: `chart.select({ table: "links", index: 1 })`, and `getSelectionAll()` returns `[0, 2, { table: "links", index: 1 }]`.
 
-`selectWhere` takes the first match by default. Pass `{ all: true }` for every row of a category, which is usually what a control that names a value wants.
+`selectWhere` takes the first match by default. Pass `{ all: true }` for every row of a category, which is usually what a control that names a value wants. A predicate such as `chart.selectWhere(d => d.score > 80)` receives a copy of each row it tests.
+
+Selecting the same rows in a different order returns `false` and leaves `select` listeners quiet. If you have a selection, `setData()` clears it and your listener receives `(null, [])` once.
 
 </Section>
 

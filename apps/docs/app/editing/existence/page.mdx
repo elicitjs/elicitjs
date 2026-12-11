@@ -133,7 +133,7 @@ Pass a predicate to lock rows by their fields. Here the quarters that already ha
 
 <Section id="context" title="Context rows">
 
-A locked row is still part of your answer: `getData()` returns it. When the given rows are only for reference, mark them as **context** instead. `context: true` makes every row in `data` context. A predicate picks the rows it accepts (`context: (d) => d.year <= 2020`).
+A locked row is still part of your answer: `getData()` returns it. When the given rows are only for reference, mark them as **context** instead. `context: true` makes every row in `data` context. A predicate picks the rows it accepts (`context: (d) => d.year <= 2020`). Both `context` and `lock` predicates receive a copy of each row they test.
 
 Context rows belong to the same table, so they share its columns and schema. Every mark over the table draws them, and they are read-only, like locked rows. `getData()` and `onChange` leave them out, so a one-table chart still reports a bare array of your answers. The selection API and `control()` count reported rows only, so `getData()[i]` and `select(i)` name the same row.
 

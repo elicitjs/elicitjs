@@ -74,11 +74,12 @@ export function createChartApi(chart, deps) {
     // An event as dispatch takes it, or null after a warning. A view from
     // `scene()` / `hit()` given as `node` stands for the node it was read from.
     /** @param {any} event @param {string} call */
-    const eventOf = (event, call) => {
+    const eventOf = (event, call, scoped = false) => {
         if (!event || typeof event !== 'object' || typeof event.type !== 'string') {
             warn('bad-call', 'emit:event', `${call}: an event is an object with a \`type\`, such as { type: "click", x, y } in inner pixels. Nothing was sent.`);
             return null;
         }
+        if (scoped) return event;
         const node = event.node;
         if (node && typeof node === 'object' && node.featureId == null && typeof node.mark === 'string') {
             const live = nodeOf(node);
@@ -293,18 +294,19 @@ export function createChartApi(chart, deps) {
             // for the datum. A plane edit gets no node, so its `x`/`y` route through
             // the plane.
             emit(/** @type {any} */ event) {
-                const given = eventOf(event, `chart.control("${name}").emit(event)`);
+                const given = eventOf(event, `chart.control("${name}").emit(event)`, true);
                 if (!given) return;
                 event = given;
                 const s = strokes.get(name);
                 let node = s ? s.node : undefined;
                 if (!s) {
                     const found = findNamedEdit(name);
-                    const row = found && Number.isInteger(index) && index >= 0 ? rowOf(found.feature) : -1;
-                    if (found && found.edit.pick === 'direct' && row >= 0) node = nodeFor(found.feature, found.edit, row, ref) || undefined;
+                    if (!found) return;
+                    const row = Number.isInteger(index) && index >= 0 ? rowOf(found.feature) : -1;
+                    if (found.edit.pick === 'direct' && row >= 0) node = nodeFor(found.feature, found.edit, row, ref) || undefined;
                 }
                 if (s && event && event.x != null && event.y != null) s.at = { x: event.x, y: event.y };
-                send({ node, editName: name, ...event });
+                send({ ...event, node, editName: name });
             },
             // The values this channel accepts, read off its scale, for external UI.
             accepts() {
@@ -328,12 +330,12 @@ export function createChartApi(chart, deps) {
                     temporal: !!(scale && scale.temporal),
                     invertible: !!(scale && scale.invertible),
                     // The value set (discrete) or [min, max] (continuous).
-                    domain,
+                    domain: copyOf(domain),
                     values: (
                         (scale && (scale.kind === 'band' || scale.kind === 'point' || (scale.kind === 'discrete' && !scale.ramp)))
                         || isDiscreteMeasure(measure)
-                    ) ? domain : null,
-                    range,
+                    ) ? copyOf(domain) : null,
+                    range: copyOf(range),
                 };
             },
         };
@@ -361,6 +363,7 @@ export function createChartApi(chart, deps) {
     // structuredClone refuses.
     /** @param {any} v @returns {any} */
     const copyOf = (v) => {
+        if (v instanceof Date) return new Date(v.getTime());
         if (Array.isArray(v)) return v.map(copyOf);
         if (!v || typeof v !== 'object') return v;
         const proto = Object.getPrototypeOf(v);

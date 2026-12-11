@@ -45,7 +45,7 @@ export default function Layout({ children }) {
 
 Use `control` when the write should act like the gesture: an edit's own `constrain`, a click edit such as `cycle`, a rotate about the mark. Give the edit a `name`, then call `chart.control(name)`.
 
-An edit maps a gesture to data by *inverting* a channel's scale. `control(name).set(value)` runs that scale *forward* to find the gesture, then runs the ordinary edit. A value edit (`set`, `editText`) takes the value directly, with no pixel step. A value outside a closed categorical domain is refused with a warning; one outside a numeric or temporal domain is clamped to it. `control(name).accepts()` reports what the channel's scale allows, so a picker or slider can offer only valid values.
+An edit maps a gesture to data by *inverting* a channel's scale. `control(name).set(value)` runs that scale *forward* to find the gesture, then runs the ordinary edit. A value edit (`set`, `editText`) takes the value directly, with no pixel step. A value outside a closed categorical domain is refused with a warning; one outside a numeric or temporal domain is clamped to it. `control(name).accepts()` reports what the channel's scale allows, so a picker or slider can offer only valid values. You can sort or change the returned arrays without changing the scale.
 
 A control names its edit, so the edit's `when` is not asked: `when` chooses between pointer gestures. Constraints, the lock and the edit's stage still apply. For an edit only a control should fire, give it `gesture: "commit"`, a gesture no pointer makes, and drive it with `.fire()`.
 
@@ -105,7 +105,7 @@ Each facial parameter is a channel. Bind it to a field with a named `set()` edit
 
 <Section id="plane" title="Sweep and nearest edits">
 
-`control(name, index)` names its row, so it also drives an edit whose pick only chooses a row: `nearest` and `sweep`. `.set(v)` writes row `index`, whichever row the pointer would have found. An edit that needs a pointer path or position, such as `edit.line.draw()`, a brush or `create()`, logs a warning on `.set()` and writes nothing. Drive those with `control(name).emit({ type, x, y })` in plot pixels, which runs that edit alone at the point.
+`control(name, index)` names its row, so it also drives an edit whose pick only chooses a row: `nearest` and `sweep`. `.set(v)` writes row `index`, whichever row the pointer would have found. An edit that needs a pointer path or position, such as `edit.line.draw()`, a brush or `create()`, logs a warning on `.set()` and writes nothing. Drive those with `control(name).emit({ type, x, y })` in plot pixels, which runs that edit alone at the point. The control supplies the edit name and target. Use `chart.emit()` to supply your own `node` or `editName`.
 
 ```js
 // create({ name: "add", gesture: "commit" }) on a mark: add a row at a plot pixel.

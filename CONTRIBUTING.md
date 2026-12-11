@@ -49,7 +49,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run typecheck` | `tsc --noEmit` against `src/types.d.ts` |
 | `npm test` | Unit tests (vitest): dispatch, option validation, the vocabulary gates, a jsdom smoke round-trip |
 | `npm run check:exports` | Gate: the runtime surface, `src/index.d.ts` and `src/vocabulary.js` agree in both directions |
-| `npm run check:bundle` | Gate: the built bundle still carries its `[elicit]` diagnostics and ships in the tarball |
+| `npm run check:bundle` | Gate: the built bundle still carries its `[elicit]` diagnostics and ships in the tarball. Strict TypeScript consumers check all three code entry points from the tarball under NodeNext and Bundler resolution. |
 | `npm run verify:browser` | Regression gate: real Chromium driving gestures over the docs |
 | `npm run check:warnings` | Regression gate: zero `[elicit]` warnings on every docs route |
 | `npm run check:changed` | Run only the checks that cover what changed since `main` (see below) |

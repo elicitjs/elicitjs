@@ -254,3 +254,22 @@ describe('every mark ignores a row with none of its columns', () => {
         });
     }
 });
+
+it('translates interleaved context indices through writes, undo and reseeds', () => {
+    const ds = Elicit.dataset({
+        schema: { x: { type: 'quantitative' } },
+        data: [0, 1, 2, 3, 4].map(x => ({ x })),
+        context: d => d.x % 2 === 0,
+    });
+    ds.selectAll();
+    expect(ds.getSelectionAll()).toEqual([0, 1]);
+    ds.set('x', 6, { index: 1 });
+    expect(ds.getData()).toEqual([{ x: 1 }, { x: 6 }]);
+    ds.undo();
+    expect(ds.getSelectionAll()).toEqual([0, 1]);
+    expect(ds.select(2)).toBe(true);
+    expect(ds.getSelectionAll()).toEqual([]);
+    ds.setData([{ x: 2 }]);
+    ds.selectAll();
+    expect(ds.getSelectionAll()).toEqual([0]);
+});

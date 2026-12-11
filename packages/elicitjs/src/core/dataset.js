@@ -255,10 +255,10 @@ export function createDataset(spec, makeChart) {
         recountSeed();
         layout.pending = true;
         for (const c of charts) c.drop('reseed');
-        selected.clear(); // a reseed's row indices are new; drop the old selection
-        clearHover();
         // A reseed is a new starting point, so undo history is cleared.
         history.reset();
+        selectionFns.resetSelection();
+        clearHover();
         refresh();
     };
 
@@ -266,8 +266,8 @@ export function createDataset(spec, makeChart) {
     /** @param {string} field @param {any[] | null} domain @param {{ table?: string }} [options] */
     const setDomain = (field, domain, options = {}) => {
         const table = options && options.table != null ? options.table : schemaSpec.primary;
-        const t = schemaSpec.tables[table];
-        if (!t || !t.fields[field]) {
+        const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
+        if (!t || !Object.hasOwn(t.fields, field)) {
             warn(
                 'unknown-column', `setDomain:field:${table}.${field}`,
                 `setDomain("${field}"): table "${table}" declares no field "${field}". ` +
@@ -276,9 +276,11 @@ export function createDataset(spec, makeChart) {
             return false;
         }
         const seed = seedSchemaSpec.tables[table] && seedSchemaSpec.tables[table].fields[field];
-        const next = domain == null ? (seed && seed.domain) : readDomain(domain, t.fields[field].type);
+        const next = domain === null ? (seed && seed.domain) : readDomain(domain, t.fields[field].type);
+        const current = t.fields[field].domain;
+        if (domain === null && next === undefined && current === undefined) return false;
         // Declared with no domain: null takes a written one away again (a map's window).
-        if (domain == null && !Array.isArray(next) && t.fields[field].domain !== undefined) {
+        if (domain === null && !Array.isArray(next) && t.fields[field].domain !== undefined) {
             history.endTxn();
             history.recordHistory();
             const { domain: _written, ...bare } = t.fields[field];
@@ -290,7 +292,7 @@ export function createDataset(spec, makeChart) {
             return true;
         }
         if (!Array.isArray(next)) {
-            warn('bad-call', `setDomain:domain:${field}`, `setDomain("${field}"): no domain to set (none declared to restore).`);
+            warn('bad-call', `setDomain:domain:${field}`, `setDomain("${field}"): expected a domain array or null to restore the declared domain.`);
             return false;
         }
         const problem = domainProblem(next, t.fields[field]);
@@ -301,6 +303,8 @@ export function createDataset(spec, makeChart) {
             );
             return false;
         }
+        if (Array.isArray(current) && current.length === next.length
+            && current.every((v, i) => sameCell(v, next[i]))) return false;
         history.endTxn();
         history.recordHistory();
         t.fields[field] = { ...t.fields[field], domain: structuredClone(next) };
@@ -318,8 +322,8 @@ export function createDataset(spec, makeChart) {
     const set = (field, value, options = {}) => {
         const table = options && options.table != null ? options.table : schemaSpec.primary;
         const index = options && options.index != null ? options.index : 0;
-        const t = schemaSpec.tables[table];
-        if (!t || !t.fields[field]) {
+        const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
+        if (!t || !Object.hasOwn(t.fields, field)) {
             warn(
                 'unknown-column', `set:field:${table}.${field}`,
                 `set("${field}"): table "${table}" declares no field "${field}". ` +

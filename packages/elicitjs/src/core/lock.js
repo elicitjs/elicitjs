@@ -38,7 +38,7 @@ function rowKey(row) {
  */
 export function resolveLock(lock, seedCount, table) {
     if (lock == null || lock === false) return null;
-    if (typeof lock === 'function') return (d, i) => !!lock(d, i, table);
+    if (typeof lock === 'function') return (d, i) => !!lock(structuredClone(d), i, table);
     if (lock === true || lock === 'seed') return (_d, i) => i < seedCount();
     warn(
         'invalid-value', 'spec:lock',
@@ -62,7 +62,7 @@ export function resolveLock(lock, seedCount, table) {
 export function resolveContext(context, table) {
     if (context == null || context === false) return null;
     if (context === true) return () => true;
-    if (typeof context === 'function') return (d, i) => !!context(d, i, table);
+    if (typeof context === 'function') return (d, i) => !!context(structuredClone(d), i, table);
     warn(
         'invalid-value', 'spec:context',
         `spec.context: expected true (every seeded row) or a (datum, index, table) => ` +

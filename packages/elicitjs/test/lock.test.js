@@ -57,3 +57,14 @@ describe('ds.set on a locked row', () => {
         expect(w).toEqual([]);
     });
 });
+
+it('keeps lock and context predicates from modifying answers', () => {
+    const ds = Elicit.dataset({
+        schema: { x: { type: 'quantitative' } }, data: [{ x: 1 }],
+        context: d => { d.x = 2; return false; },
+        lock: d => { d.x = 3; return true; },
+    });
+    expect(ds.getData()).toEqual([{ x: 1 }]);
+    expect(ds.set('x', 4)).toBe(false);
+    expect(ds.getData()).toEqual([{ x: 1 }]);
+});

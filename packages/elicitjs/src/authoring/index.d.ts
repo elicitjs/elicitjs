@@ -937,9 +937,25 @@ export const SPEC_POSITIONAL: Record<string, string[]>;
  *  @type {string[]} */
 export const SPEC_OPAQUE: string[];
 // ── from src/json/index.js ──────────────────────────────────────────────────
+export type Namespaces = {
+    plot: any;
+    elements: any;
+    guides: any;
+    looks: any;
+    layout: any;
+    constraints: any;
+    edit: any;
+    widgets: any;
+    format: any;
+    renderers: Record<string, new () => any>;
+};
+/**
+ * @typedef {{ plot: any, elements: any, guides: any, looks: any, layout: any, constraints: any, edit: any,
+ *   widgets: any, format: any, renderers: Record<string, new () => any> }} Namespaces
+ */
 /** The library's own namespaces, which `compile` resolves keywords in.
- *  @type {import('../json/keywords.js').Namespaces} */
-export const NAMESPACES: import("../json/keywords.js").Namespaces;
+ *  @type {Namespaces} */
+export const NAMESPACES: Namespaces;
 // ── from src/core/format.js ─────────────────────────────────────────────────
 /**
  * Resolve a format option into a `(value) => string` function.
@@ -1357,6 +1373,8 @@ export type Shape = {
 export type Check = Shape & {
     using: string;
     use?: any;
+    keys?: string[];
+    nested?: string;
 };
 /**
  * A widget's look: its tokens, the design they name, and the theme to put on the

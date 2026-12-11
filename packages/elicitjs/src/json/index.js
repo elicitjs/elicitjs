@@ -22,8 +22,13 @@ import { createRecorder } from './record.js';
 
 export { registerFunction } from './functions.js';
 
+/**
+ * @typedef {{ plot: any, elements: any, guides: any, looks: any, layout: any, constraints: any, edit: any,
+ *   widgets: any, format: any, renderers: Record<string, new () => any> }} Namespaces
+ */
+
 /** The library's own namespaces, which `compile` resolves keywords in.
- *  @type {import('../json/keywords.js').Namespaces} */
+ *  @type {Namespaces} */
 export const NAMESPACES = {
     plot, elements, edit, constraints, guides, looks, layout, widgets, format,
     renderers: { svg: D3Renderer, canvas: CanvasRenderer },

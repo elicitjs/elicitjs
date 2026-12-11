@@ -2,6 +2,15 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Fixed**
+- Strict TypeScript projects can import the package, the bundle and the authoring kit with JavaScript checking disabled.
+- `setDomain` returns false for an unchanged domain and leaves undo and redo alone. Use `null` to reset. An omitted domain now warns and does nothing.
+- `selectWhere`, `lock` and `context` predicates receive copies. Reordering the same selection is silent. Replacing the data reports a cleared selection once.
+- `control().emit()` keeps its own edit and target. `accepts()` returns copies of the scale metadata.
+- Bulk selection and undo avoid repeated scans when restoring rows in place.
+
 ## 0.7.0-alpha.0
 
 **Added**

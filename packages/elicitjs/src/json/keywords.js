@@ -3,8 +3,7 @@
 // keyword the moment it is exported; nothing is listed by hand.
 
 /**
- * @typedef {{ plot: any, elements: any, guides: any, looks: any, layout: any, constraints: any, edit: any,
- *   widgets: any, format: any, renderers: Record<string, new () => any> }} Namespaces
+ * @typedef {import('./index.js').Namespaces} Namespaces
  * @typedef {Record<string, Map<string, Function>>} KeywordTables
  */
 

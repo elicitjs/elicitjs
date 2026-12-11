@@ -28,7 +28,7 @@ export function markLabel(feature) {
 // Each edit scope names the mark capability it needs. A mismatch is a silent no-op
 // (the `when` gate never fires), so warn once per feature+edit. A new mark family
 // adds a row here.
-/** @type {Record<string, { flag?: string, test?: (f: any) => boolean, expects: string }>} */
+/** @type {Record<NonNullable<import('../types.js').Edit['scope']>, { flag?: string, test?: (f: any) => boolean, expects: string }>} */
 export const SCOPE_CAPABILITY = {
     line: { flag: 'supportsSeries', expects: 'a line mark (line/area)' },
     geo: { flag: 'supportsGeo', expects: 'a geo* mark (geoPoint, geoLine, …)' },

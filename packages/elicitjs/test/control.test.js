@@ -137,3 +137,29 @@ describe('control() on a face', () => {
         expect(d.brow).toBe(0.4);
     });
 });
+
+it('a raw control event cannot redirect its edit or row', async () => {
+    const el = mount({
+        schema: { x: { type: 'quantitative' }, y: { type: 'quantitative' } },
+        data: [{ x: 1, y: 2 }, { x: 3, y: 4 }],
+        marks: [plot.point({ id: 'p', channels: {
+            x: { field: 'x', edit: edit.set({ name: 'x' }) },
+            y: { field: 'y', edit: edit.set({ name: 'y' }) },
+        } })],
+    });
+    await tick();
+    const other = el.scene({ mark: 'p' }).find(v => v.index === 1);
+    expect(other).toBeDefined();
+    el.control('x', 0).emit({ type: 'commit', editName: 'y', node: other, value: 3 });
+    expect(el.getData()).toEqual([{ x: 3, y: 2 }, { x: 3, y: 4 }]);
+});
+
+it('accepts returns independent scale metadata under zoom', async () => {
+    const el = scatter();
+    await tick();
+    el.setDomain('x', [20, 40]);
+    const control = el.control('move');
+    const domain = control.accepts().domain;
+    domain[0] = 99;
+    expect(control.accepts().domain).toEqual([0, 100]);
+});

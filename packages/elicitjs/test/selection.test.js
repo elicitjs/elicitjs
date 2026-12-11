@@ -241,3 +241,45 @@ describe('select, selectWhere and clearSelection', () => {
         expect(el.getData().every((d) => !('selected' in d))).toBe(true);
     });
 });
+
+describe('dataset selection changes', () => {
+    const make = () => Elicit.dataset({
+        schema: { x: { type: 'quantitative', domain: [0, 10] }, t: { type: 'temporal' } },
+        data: [1, 2, 3].map(x => ({ x, t: new Date(2020, 0, x) })),
+        lock: true,
+    });
+
+    it('isolates the predicate from live values, including dates', () => {
+        const ds = make();
+        const before = ds.getData();
+        ds.selectWhere(row => {
+            row.x = 88;
+            row.t.setFullYear(1950);
+            return true;
+        });
+        expect(ds.getData()).toEqual(before);
+        expect(ds.canUndo()).toBe(false);
+        expect(ds.getSelection()).toBe(0);
+    });
+
+    it('reports a reseed once, after clearing history and selection', () => {
+        const ds = make();
+        ds.selectAll();
+        ds.setDomain('x', [2, 5]);
+        const heard = [];
+        ds.on('select', (first, all) => heard.push([first, all, ds.canUndo(), ds.getData()]));
+        ds.setData([{ x: 2 }]);
+        ds.setData([]);
+        expect(heard).toEqual([[null, [], false, [{ x: 2 }]]]);
+    });
+
+    it('compares membership even when callers reorder or repeat rows', () => {
+        const ds = make();
+        const heard = vi.fn();
+        ds.on('select', heard);
+        expect(ds.select([2, 1, 0])).toBe(true);
+        expect(ds.select([0, 2, 1, 1])).toBe(false);
+        expect(ds.selectAll()).toBe(false);
+        expect(heard).toHaveBeenCalledExactlyOnceWith(0, [0, 1, 2]);
+    });
+});

@@ -105,7 +105,11 @@ export function createSelection(state, deps) {
             const at = new Map();
             now.forEach((d, j) => { if (d && typeof d === 'object') at.set(d, j); });
             const key = keyOf(table);
+            // Undo restores copies. With no surviving neighbours the whole
+            // table is one span, so test the same slot once per selected row.
+            const copied = was.length === now.length && !was.some(d => at.has(d));
             for (const i of byTable[table]) {
+                if (copied && now[i] && (!key || sameValue(now[i][key], was[i][key]))) continue;
                 const j = rowAfter(was, now, i, at, key);
                 if (j !== i) moves.set(rowKey(table, i), j == null ? null : rowKey(table, j));
             }
@@ -181,6 +185,7 @@ export function createSelection(state, deps) {
     // With no `sel` it only follows the rows, after a commit replaced them.
     /** @param {{ index?: number | null, exclusive?: boolean, toggle?: boolean, clear?: boolean } | null} sel */
     const commitSelectionEdit = (sel, table = schemaSpec.primary) => {
+        if (!sel && !selected.size) return false;
         const before = [...selected].join(',');
         follow();
         if (sel) applySelection(sel, table);
@@ -195,7 +200,6 @@ export function createSelection(state, deps) {
     // when exclusive, but any member when additive.
     /** @param {{ index?: number | null, exclusive?: boolean, toggle?: boolean, clear?: boolean }} sel */
     const applySelection = (sel, table = schemaSpec.primary) => {
-        follow();
         if (sel.clear || sel.index == null) { selected.clear(); return; }
         // A key added now names a row of the table as it is now.
         seen[table] = state.tables[table] || [];
@@ -238,9 +242,10 @@ export function createSelection(state, deps) {
         const named = ref != null && typeof ref === 'object';
         const table = named ? ref.table : schemaSpec.primary;
         const index = named ? ref.index : ref;
-        if (typeof table !== 'string' || !(schemaSpec.tables || {})[table]) return null;
-        if (!Number.isInteger(index) || index < 0 || index >= reportedRows(table).length) return null;
-        return { table, index: rowIndexOf(table, index) };
+        if (typeof table !== 'string' || !Object.hasOwn(schemaSpec.tables, table)) return null;
+        if (!Number.isInteger(index) || index < 0) return null;
+        const j = rowIndexOf(table, index);
+        return j < 0 || j >= state.tables[table].length ? null : { table, index: j };
     };
 
     /** How a row reference reads in a message. @param {any} ref */
@@ -254,17 +259,18 @@ export function createSelection(state, deps) {
         const given = Array.isArray(ref) ? ref : ref == null ? [] : [ref];
         const rows = /** @type {{ table: string, index: number }[]} */ (given.map(rowOf).filter(Boolean));
         // An out-of-range index clears, as documented; a table that is not there is a mistake.
-        const stray = /** @type {any} */ (given.find((r) => r != null && typeof r === 'object' && !(schemaSpec.tables || {})[r.table]));
+        const stray = /** @type {any} */ (given.find((r) => r != null && typeof r === 'object' && !Object.hasOwn(schemaSpec.tables, r.table)));
         if (stray) {
             warn('unknown-table', 'select:table', `select(${show(stray)}): the dataset has no table "${stray.table}", so that row was not selected. ` +
                 `Its tables are ${Object.keys(schemaSpec.tables || {}).map((t) => `"${t}"`).join(', ')}.`);
         }
         if (!rows.length) return driveSelection({ index: null, clear: true });
-        // One commit: `select` fires and the chart renders once.
-        const before = [...selected].join(',');
-        follow();
-        rows.forEach((r, k) => applySelection({ index: r.index, exclusive: k === 0, toggle: false }, r.table));
-        if ([...selected].join(',') === before) return false;
+        // A replacement already names the current rows. Build it in one pass.
+        const next = new Set(rows.map(r => rowKey(r.table, r.index)));
+        if (next.size === selected.size && [...next].every(key => selected.has(key))) return false;
+        selected.clear();
+        for (const r of rows) seen[r.table] = state.tables[r.table];
+        for (const key of next) selected.add(key);
         notifySelect();
         deps.update();
         return true;
@@ -296,7 +302,7 @@ export function createSelection(state, deps) {
     /** @param {any} where @param {any} [value] @param {any} [options] */
     const selectWhere = (where, value, options) => {
         const match = typeof where === 'function'
-            ? /** @type {(d: any, i: number) => boolean} */ (where)
+            ? (/** @type {any} */ d, /** @type {number} */ i) => where(structuredClone(d), i)
             : (/** @type {any} */ d) => d && d[where] === value;
         const rows = reportedRows(schemaSpec.primary);
         if (options && options.all) {
@@ -310,8 +316,16 @@ export function createSelection(state, deps) {
     // Clear the selection entirely.
     const clearSelection = () => driveSelection({ index: null, clear: true });
 
+    // A reseed has no surviving rows to follow. The dataset redraws all charts.
+    const resetSelection = () => {
+        for (const name of Object.keys(seen)) delete seen[name];
+        if (!selected.size) return;
+        selected.clear();
+        notifySelect();
+    };
+
     return {
-        selectionIn, selectionPrimary, selectionList, commitSelectionEdit,
+        selectionIn, selectionPrimary, selectionList, commitSelectionEdit, resetSelection,
         api: { getSelection, getSelectionAll, select, toggleSelection, selectAll, selectWhere, clearSelection },
     };
 }

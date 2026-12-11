@@ -8,8 +8,12 @@
 // dist/elicit.js — it is one 350KB line — so count with node.
 //
 // Run after `npm run build:lib`: npm run check:bundle
-import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import ts from 'typescript';
 
 const bundle = readFileSync(new URL('../dist/elicit.js', import.meta.url), 'utf8');
 const n = bundle.split('[elicit]').length - 1;
@@ -19,10 +23,50 @@ if (n < MIN) {
     process.exit(1);
 }
 
-const pack = execSync('npm pack --dry-run --json', { encoding: 'utf8' });
-const files = JSON.parse(pack)[0].files.map((f) => f.path);
-if (!files.includes('dist/elicit.js')) {
-    console.error('check-bundle: `npm pack` would not include dist/elicit.js — check package.json#files against .gitignore.');
-    process.exit(1);
+// Resolve only the shipped files. The workspace uses allowJs, which can
+// hide declarations that depend on private, untyped JavaScript modules.
+const dir = mkdtempSync(join(tmpdir(), 'elicit-consumer-'));
+try {
+    const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', dir], { encoding: 'utf8' }));
+    if (!pack.files.some(f => f.path === 'dist/elicit.js')) {
+        throw new Error('The tarball is missing dist/elicit.js. Check package.json#files.');
+    }
+    const pkg = join(dir, 'node_modules', 'elicitjs');
+    mkdirSync(pkg, { recursive: true });
+    execFileSync('tar', ['-xzf', join(dir, pack.filename), '-C', pkg, '--strip-components=1']);
+    // Link only declared dependencies, using the installed lockfile versions.
+    const resolve = createRequire(import.meta.url).resolve;
+    for (const name of Object.keys(JSON.parse(readFileSync(join(pkg, 'package.json'), 'utf8')).dependencies || {})) {
+        const dest = join(dir, 'node_modules', name);
+        mkdirSync(dirname(dest), { recursive: true });
+        symlinkSync(dirname(resolve(name + '/package.json')), dest, 'junction');
+    }
+    const fixture = join(dir, 'consumer.mts');
+    writeFileSync(fixture, `
+        import { Elicit, plot } from 'elicitjs';
+        import { encodeChannel } from 'elicitjs/authoring';
+        import { Elicit as bundled } from 'elicitjs/dist';
+        const chart = Elicit({
+            schema: { x: { type: 'quantitative' } },
+            marks: [plot.point({ channels: { x: { field: 'x' } } })],
+        });
+        const same: typeof Elicit = bundled;
+        void encodeChannel;
+        chart.destroy();
+    `);
+    for (const resolution of ['NodeNext', 'Bundler']) {
+        const program = ts.createProgram([fixture], {
+            strict: true, noEmit: true, allowJs: false, skipLibCheck: false, types: [],
+            target: ts.ScriptTarget.ESNext,
+            module: resolution === 'NodeNext' ? ts.ModuleKind.NodeNext : ts.ModuleKind.ESNext,
+            moduleResolution: ts.ModuleResolutionKind[resolution],
+        });
+        const diagnostics = ts.getPreEmitDiagnostics(program);
+        if (diagnostics.length) throw new Error(resolution + '\n' + ts.formatDiagnostics(diagnostics, {
+            getCurrentDirectory: () => dir, getCanonicalFileName: f => f, getNewLine: () => '\n',
+        }));
+    }
+    console.log(`check-bundle: OK — ${n} diagnostics, ${pack.files.length} files, strict NodeNext and Bundler imports passed`);
+} finally {
+    rmSync(dir, { recursive: true, force: true });
 }
-console.log(`check-bundle: OK — ${n} diagnostics in dist/elicit.js; ${files.length} files in the tarball, dist/elicit.js included`);

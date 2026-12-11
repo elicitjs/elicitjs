@@ -1,4 +1,4 @@
-import { ScaleLinear, ScaleBand, ScaleOrdinal } from 'd3';
+import type { ScaleLinear, ScaleBand, ScaleOrdinal } from 'd3-scale';
 
 export type Datum = Record<string, any>;
 
@@ -582,9 +582,8 @@ export interface Edit {
   // capability flag — supportsSeries / supportsWaffle / supportsGeo /
   // isAxis — and the engine dev-warns when the mark it's attached to lacks it,
   // instead of leaving you a silently dead gesture. See SCOPE_CAPABILITY in
-  // core/elicit.js.
-  // Typed off the engine's capability table, so the union cannot drift from it.
-  scope: keyof typeof import('./core/guards.js').SCOPE_CAPABILITY | null;
+  // core/guards.js. Its capability table must cover every scope.
+  scope: 'line' | 'geo' | 'stack' | 'waffle' | 'axis' | 'view' | 'trend' | 'network' | 'legend' | 'scale' | null;
   // Which TABLE this edit's proposal replaces, by role or by name, as a
   // constraint's `table`; one that names neither warns. Omitted (all but the
   // graph edits), it writes the table its own mark draws. `edit.network.connect`
@@ -3152,13 +3151,14 @@ export interface Dataset {
   // field map back, so the engine's canonical form never leaks.
   getSchema(): SchemaInput;
   // Replace the rows and re-render. Bypasses constraints (trusted seed/reset).
-  // Also clears the undo history: a reseed is a new starting point, not an edit.
+  // Clears history and selection. A non-empty selection fires select(null, []).
   setData(data: Datum[] | Record<string, Datum[]>): void;
   /**
    * Set a field's DOMAIN from outside — the external twin of `edit.view.zoom` /
    * `edit.axis.scale`: a zoom button, a "reset view" control. Undoable, and
    * notifies `change`. `null` restores the declared domain. Returns false (and
-   * warns) when the field is not declared.
+   * warns) when the field is not declared. An unchanged domain returns false
+   * without a warning, a history entry or a change event.
    */
   setDomain(field: string, domain: any[] | null, options?: { table?: string }): boolean;
   /**
@@ -3232,7 +3232,7 @@ export interface Dataset {
   // Select every row of the primary table.
   selectAll(): boolean;
   // Select by CATEGORY / predicate: select rows matching { field: value } (or a
-  // predicate function). The "select a category" entry point. No match clears.
+  // predicate function receiving a copy of each tested row). No match clears.
   // `{ all: true }` takes every match; the default is the first only.
   selectWhere(
     field: string | ((d: Datum, i: number) => boolean),
@@ -3662,7 +3662,7 @@ export interface EditControl {
   // on the datum's node. `.set` covers commit/drag edits; `.fire` covers these. Pass
   // a gesture to override the edit's own.
   fire(gesture?: string): void;
-  // Raw event passthrough to this edit alone, auto-scoped to its node for the datum.
+  // This control supplies the node and edit name, overriding both on the event.
   // A plane edit gets no node: `control('add').emit({ type, x, y })` runs it at a point.
   emit(event: GestureEvent): void;
   // What values this channel ACCEPTS, read off its scale — so external UI (dropdown

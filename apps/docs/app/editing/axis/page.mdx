@@ -226,6 +226,8 @@ A plain wheel runs every `edit.view.zoom()` in the view. Declare one per axis wi
 
 On a numeric or temporal field, a value may be anywhere in the declared domain or the current one, whichever reaches further. A narrower domain zooms in and leaves the declared limit. A wider one lets values reach its ends.
 
+If the domain already matches, `setDomain` returns `false` without a warning, a `change` event or an undo step.
+
 `setDomain` returns `false` and logs a warning when the table declares no such field, or when the domain doesn't fit the field's type. A numeric or temporal field takes `[min, max]`; a categorical or ordinal one takes a list of distinct values. Pass `{ table }` to name a field of a table other than the primary one.
 
 It writes the domain as given. Clamp to the declared domain yourself when zooming out, as the buttons above do:
