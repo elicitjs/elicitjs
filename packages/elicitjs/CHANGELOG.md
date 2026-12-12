@@ -34,8 +34,13 @@ for custom connector geometry, tile records or widget validators.
 - Bind a column with `channels: { x: "year" }`. Keep the object form to add an edit or scale.
 - Define schema fields with a type name, a numeric pair or a list of strings. JavaScript and JSON accept both short and full forms.
 - Use `edit.move("y")` or `edit.move(["x", "y"])` for a mark-level drag.
+- `edit.brushSelect({ shape, multi, exclusive, clear, live })`: drag a marquee rectangle (`'rect'`), freehand polygon (`'lasso'`), or 1D band (`'x'` / `'y'`) to select every mark inside across any positional scale (including `where`-split node marks and link segments in networks and hierarchies).
+- `edit.duplicate({ channels, defaults, mode, when })`: Alt+drag (by default) clones a mark with its row data — or every selected mark in a multi-selection — and drags the copy(ies) in one undo step while leaving the originals untouched. Automatically mints fresh keys when the schema declares `key: true`, and pairs directly with `edit.move()` on the same mark.
+- Multi-selection support across edits: acting on any mark inside a multi-row selection applies to every selected unlocked row for `edit.move()`, `edit.duplicate()`, `edit.cycle()`, `edit.remove()`, `edit.slide()`, `edit.resize()`, `edit.rotate()`, and `edit.hierarchy.nest()` (in addition to `edit.legend.category()` and `edit.legend.value()`).
 
 **Fixed**
+- SVG renderer in `planeOnTop` mode now keeps `unclipped` margin chrome (legend swatches and axis handles) interactive while the interaction plane handles plot gestures.
+- Hierarchy `CARRY` no longer double-shifts children that were already moved directly in the same commit (such as when moving a brushed container together with its child).
 - A selected row keeps its selection when a write changes its values and moves it past other rows with a unique scalar key. Undo and redo reuse the saved snapshot and match large selections faster.
 - `selectWhere(predicate, { all: true })` now selects every matching answer. The three-argument form still works.
 - Strict TypeScript projects can import the package, the bundle and the authoring kit with JavaScript checking disabled.
