@@ -118,7 +118,7 @@ export function autoEditGuides(features) {
             if (edit.guide === false) return;
             if (!edit.guide) {
                 const driver = driverFor(edit);
-                if (!(driver && driver.selects)) return;
+                if (!(driver && (driver.selects || typeof driver.guide === 'function'))) return;
             }
             const key = `${feature.id}:edit-${edit.type}-${i}`;
             if (seen.has(key)) return;
@@ -184,10 +184,14 @@ function buildEditGuide(feature, edit, ctx) {
         }
     }
 
-    // The catchment ring, for any driver that declares `selects`.
+    // The catchment ring, for any driver that declares `selects`, and any driver-drawn guide (e.g. brushSelect).
     const driver = driverFor(edit);
     if (driver && driver.selects) {
         nodes.push(...catchmentGuide(feature, ctx, parts.catchment));
+    }
+    if (driver && typeof driver.guide === 'function' && edit.guide !== false) {
+        const info = ctx.ui && ctx.ui.session && ctx.ui.session[feature.id];
+        nodes.push(...(driver.guide(info, edit, ctx) || []));
     }
 
     // Where each of this feature's handles can travel.

@@ -37,6 +37,8 @@ import { sweepDriver } from './sweep.js';
 import { drawDriver } from './draw.js';
 import { brushDriver } from './brush.js';
 import { brushRectDriver } from './brushRect.js';
+import { brushSelectDriver } from './brushSelect.js';
+import { duplicateDriver } from './duplicate.js';
 import { probeDriver } from './probe.js';
 import { axisDragDriver } from './axisDrag.js';
 import { slideDriver } from './slide.js';
@@ -67,8 +69,13 @@ import { panDriver } from './pan.js';
  * @property {any} event
  * @property {import('../../types').Edit[]} edits
  * @property {any[]} marks
+ * @property {any[]} [tableMarks] every row-drawing node over the feature's table (including sibling `where`-split marks)
+ * @property {boolean} [multiTableBrush] true when multiple tables carry active plane selection edits
  * @property {any[]} data
  * @property {import('../../types').ScaleMap} scales
+ * @property {number} [width] plot inner width in px
+ * @property {number} [height] plot inner height in px
+ * @property {number[]} [selected] selected row indices in the feature's table, ascending
  * @property {number | null} index the datum a direct gesture landed on, or null
  *   for a plane gesture, where the driver resolves its own target.
  * @property {DriverSession} session
@@ -94,10 +101,12 @@ import { panDriver } from './pan.js';
  *   `chart.control(name, index)` can run its edits on a named row directly
  * @property {string} [cursor] the raised plane's resting cursor while this
  *   driver's edits are active; a session `cursor` overrides it per hover
+ * @property {(info: any, edit: import('../../types').Edit, ctx: any) => import('../../types').FeatureNode[]} [guide]
+ *   optional guide overlay drawn while this driver's session is active
  */
 
 /** @type {Driver[]} */
-export const drivers = [planeDriver, nearestDriver, sweepDriver, drawDriver, brushDriver, brushRectDriver, probeDriver, axisDragDriver, slideDriver, moveDriver, moveSeriesDriver, connectDriver, nestDriver, panDriver];
+export const drivers = [planeDriver, nearestDriver, sweepDriver, drawDriver, brushDriver, brushRectDriver, brushSelectDriver, duplicateDriver, probeDriver, axisDragDriver, slideDriver, moveDriver, moveSeriesDriver, connectDriver, nestDriver, panDriver];
 
 /**
  * Register a custom driver, or replace a built-in with the same `name`.

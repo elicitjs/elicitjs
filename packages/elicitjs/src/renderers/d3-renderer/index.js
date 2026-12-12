@@ -212,9 +212,12 @@ export class D3Renderer extends SvgGestures {
     this._defs.writeImageFills();
 
     // Plane-on-top (proximity) mode: the plane sits above the marks and owns
-    // every pointer event.
+    // pointer events inside the plot; unclipped chrome in the margins (legend
+    // swatches, axis handles) stays interactive outside the plane.
     if (planeOnTop) {
-      g.selectAll(".mark, .mark-hit").style("pointer-events", "none");
+      g.selectAll(".mark, .mark-hit")
+        .filter((/** @type {any} */ d) => !(d && d.unclipped))
+        .style("pointer-events", "none");
       // Target order [..., plane, effects, editor]. Skip the DOM move when it
       // already holds: re-insertion drops pointer capture and blurs. The editor
       // layer never moves, so an open editor keeps its focus.

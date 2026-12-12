@@ -656,7 +656,12 @@ export function createNodes(chart, deps) {
         /** @type {number[] | null} */
         let out = null;
         for (const s of Object.values(ui.session || {})) {
-            if (s && s.nestFrom != null) (out || (out = [])).push(s.nestFrom);
+            if (!s) continue;
+            if (Array.isArray(s.nestRows) && s.nestRows.length) {
+                (out || (out = [])).push(...s.nestRows);
+            } else if (s.nestFrom != null) {
+                (out || (out = [])).push(s.nestFrom);
+            }
         }
         return out;
     };

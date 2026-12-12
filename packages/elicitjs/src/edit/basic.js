@@ -3,10 +3,11 @@
 // Each factory is a preset over `makeEdit` that fixes a `gesture` and an `apply`
 // mapping the gesture back to data through the channel's scale.
 
-import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
+import { makeEdit, markCenter, resolveMarkNode, invertChannel, recenterSpan, mintDatum, withKey, translateRow, linearInvert, channelDomain, discreteDomain, acceptPick, acceptGesture, PICKS, STEP_GESTURES, invertAlongTrack, walkedAlongTrack, seriesKeyOf, checkOneOf, warnInvalid, numOf, isLon, aroundGlobe } from './shared.js';
+import { when } from './when.js';
 import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure } from '../core/encoding.js';
 import { warn } from '../core/dev.js';
-import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
+import { coerceToType, fitToDomain, valueField, keyFieldOf } from '../core/schema.js';
 import { clamp } from '../core/util.js';
 import { moveOptions, MOVE_MODE } from '../vocabulary.js';
 
@@ -54,6 +55,33 @@ const PLACES = 'it places a new row at the pointer, so it names no row';
 const COMMIT = 'it writes the value a commit carries';
 
 /**
+ * The selected row indices when the touched row belongs to a multi-row selection
+ * (and was not explicitly single-row addressed via `chart.control`), else null.
+ * @param {any} ctx
+ * @returns {number[] | null}
+ */
+function selectedGroup(ctx) {
+    if (!ctx || ctx.addressed || ctx.index == null) return null;
+    const list = (ctx.grab && Array.isArray(ctx.grab.selected) && ctx.grab.selected.length > 1)
+        ? ctx.grab.selected
+        : ctx.selected;
+    return Array.isArray(list) && list.length > 1 && list.includes(ctx.index) ? list : null;
+}
+
+/**
+ * Write `value` into `field` on every selected unlocked row (returning the full
+ * array), or on `ctx.datum` alone when not acting on a multi-selection.
+ * @param {any} ctx @param {string} field @param {any} value
+ */
+function writeToSelection(ctx, field, value) {
+    const group = selectedGroup(ctx);
+    if (!group) return { ...ctx.datum, [field]: value };
+    const set = new Set(group);
+    return ctx.data.map((/** @type {any} */ d, /** @type {number} */ i) =>
+        (set.has(i) && !(ctx.locked && ctx.locked(d, i)) ? { ...d, [field]: value } : d));
+}
+
+/**
  * move — inverts the pointer on each positional channel through its scale.
  *
  * Modes:
@@ -84,6 +112,25 @@ export function move(input = {}) {
         mode,
         ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            // Multi-selection drag: when the grabbed mark belongs to a multi-row
+            // selection, move every selected row together by the pointer's travel.
+            const grab = /** @type {any} */ (ctx).grab;
+            if (grab && Array.isArray(grab.selected) && grab.selected.length > 1
+                && ctx.index != null && grab.selected.includes(ctx.index)
+                && grab.start && Array.isArray(grab.startRows)) {
+                const dx = ctx.pointer.x - grab.start.x;
+                const dy = ctx.pointer.y - grab.start.y;
+                const data = ctx.data.slice();
+                let moved = false;
+                for (const i of grab.selected) {
+                    if (!data[i] || !grab.startRows[i]) continue;
+                    if (ctx.locked && ctx.locked(data[i], i)) continue;
+                    const res = translateRow(grab.startRows[i], data[i], ctx.channels, dx, dy, ctx.markChannels);
+                    if (res.moved) { data[i] = res.row; moved = true; }
+                }
+                return moved ? data : undefined;
+            }
+
             const next = { ...ctx.datum };
             const center = markCenter(resolveMarkNode(ctx));
             // Relative: re-encode the dragstart value, add the pointer's displacement
@@ -391,7 +438,21 @@ export function slide(options = {}) {
                 if (!a || typeof a.startValue !== 'number') return undefined;
                 const moved = (px - a.startPx) * (towardSmaller ? -1 : 1);
                 const l = numOf(loVal), h = numOf(hiVal);
-                const v = clamp(a.startValue + (moved / span) * (h - l), Math.min(l, h), Math.max(l, h));
+                const lo = Math.min(l, h), hi = Math.max(l, h);
+                const delta = (moved / span) * (h - l);
+                const group = selectedGroup(ctx);
+                const startRows = /** @type {any} */ (ctx).grab && /** @type {any} */ (ctx).grab.startRows;
+                if (group && Array.isArray(startRows)) {
+                    const set = new Set(group);
+                    return ctx.data.map((d, i) => {
+                        if (!set.has(i) || (ctx.locked && ctx.locked(d, i))) return d;
+                        const base = startRows[i] ? numOf(startRows[i][ch.field]) : NaN;
+                        if (!Number.isFinite(base)) return d;
+                        const v = clamp(base + delta, lo, hi);
+                        return { ...d, [ch.field]: ch.scale && ch.scale.temporal ? new Date(v) : v };
+                    });
+                }
+                const v = clamp(a.startValue + delta, lo, hi);
                 return { ...ctx.datum, [ch.field]: ch.scale && ch.scale.temporal ? new Date(v) : v };
             }
 
@@ -401,7 +462,7 @@ export function slide(options = {}) {
             const { pxLo, pxHi } = trackOf(c, ch);
             const v = linearInvert(px, pxLo, pxHi, loVal, hiVal, ch.scale);
             if (v === undefined) return undefined;
-            return { ...ctx.datum, [ch.field]: v };
+            return writeToSelection(ctx, ch.field, v);
         }
     });
     if (mode !== 'absolute') return made;
@@ -440,7 +501,7 @@ export function resize(options = {}) {
             const c = markCenter(resolveMarkNode(ctx));
             if (!ch || !ch.scale || !ch.scale.invertible || !c) return undefined;
             const radius = Math.hypot(ctx.pointer.x - c.cx, ctx.pointer.y - c.cy);
-            return { ...ctx.datum, [ch.field]: ch.scale.invertValue(radius) };
+            return writeToSelection(ctx, ch.field, ch.scale.invertValue(radius));
         }
     });
 }
@@ -509,9 +570,15 @@ export function rotate(options = {}) {
                 const delta = Math.abs(deg - refDeg);
                 return { ...d, [ch.field]: scale.invertValue(delta) };
             };
-            // A targeted row (a grabbed needle, a row the driver chose): that row only.
+            // A targeted row (a grabbed needle, a row the driver chose): that row, or
+            // every selected row when dragging part of a multi-selection.
             if (ctx.index != null) {
                 if (!ctx.datum) return undefined;
+                const group = selectedGroup(ctx);
+                if (group) {
+                    const set = new Set(group);
+                    return ctx.data.map((d, i) => (set.has(i) && !(ctx.locked && ctx.locked(d, i)) ? writeOne(d) : d));
+                }
                 return writeOne(ctx.datum);
             }
             // No row targeted: the whole table turns together.
@@ -566,7 +633,7 @@ export function cycle(options = {}) {
             const domain = cycleDomain(ch, ctx.schema);
             if (!domain || !domain.length) return undefined;
             const i = domain.indexOf(ctx.datum[ch.field]);
-            return { ...ctx.datum, [ch.field]: domain[(i + 1) % domain.length] };
+            return writeToSelection(ctx, ch.field, domain[(i + 1) % domain.length]);
         }
     });
 }
@@ -642,6 +709,88 @@ export function toggle(options = {}) {
 }
 
 /**
+ * duplicate — Alt+drag (by default) clones the grabbed row — or every selected
+ * row when dragging part of a multi-selection — and drags the copy(ies) across
+ * the mark's positional channels while leaving the original row(s) untouched.
+ *
+ * Options:
+ *   defaults — field overrides applied to the copied row(s).
+ *   mode     — 'relative' (default): the copy moves by drag travel from the press;
+ *              'absolute': single-row copy jumps to the pointer's inverted value.
+ *   when     — defaults to `when.alt`. Pass another predicate, or `null` for plain drag.
+ * @param {import('../types').DuplicateOptions} [options]
+ * @returns {import('../types').Edit}
+ */
+export function duplicate(options = {}) {
+    const { defaults = {}, mode: rawMode, when: givenWhen, ...rest } = acceptPick(
+        options, 'duplicate', ['direct'], 'duplicate clones the mark you grab', true
+    );
+    checkOneOf('edit.duplicate', 'mode', rawMode, MOVE_MODE, 'Using "relative".');
+    const mode = rawMode === 'absolute' ? 'absolute' : 'relative';
+    const made = makeEdit({
+        type: 'duplicate',
+        inverts: true,
+        gesture: 'drag',
+        channels: ['x', 'y', 'xOffset', 'yOffset', 'x1', 'x2', 'y1', 'y2', 'lon', 'lat'],
+        pick: 'direct',
+        cardinality: 'append',
+        defaults,
+        mode,
+        ...rest,
+        when: givenWhen === undefined ? when.alt : givenWhen,
+        apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            const lock = ctx.session && /** @type {any} */ (ctx.session).duplicate;
+            if (!lock || !Array.isArray(lock.sources) || !lock.sources.length) return undefined;
+            const dx = ctx.pointer.x - lock.grab.x;
+            const dy = ctx.pointer.y - lock.grab.y;
+            const center = markCenter(resolveMarkNode(ctx));
+            /** @param {any} srcRow @param {any} baseRow */
+            const place = (srcRow, baseRow) => {
+                if (mode === 'absolute' && lock.sources.length === 1) {
+                    const next = { ...baseRow };
+                    for (const ch of ctx.channels) {
+                        const v = invertChannel(ch, ctx.pointer, center);
+                        if (v !== undefined) next[ch.field] = v;
+                    }
+                    return next;
+                }
+                return translateRow(srcRow, baseRow, ctx.channels, dx, dy, ctx.markChannels).row;
+            };
+
+            if (!lock.created) {
+                const nextData = ctx.data.slice();
+                const keyField = keyFieldOf(ctx.schema);
+                for (const { row } of lock.sources) {
+                    const base = { ...structuredClone(row), ...defaults };
+                    if (keyField && !Object.prototype.hasOwnProperty.call(defaults, keyField)) {
+                        delete base[keyField];
+                    }
+                    const placed = place(row, base);
+                    const keyed = withKey(placed, ctx.schema, nextData);
+                    if (!keyed) return undefined;
+                    nextData.push(keyed);
+                }
+                return nextData;
+            }
+
+            const count = lock.sources.length;
+            const startIdx = ctx.data.length - count;
+            if (startIdx < 0) return undefined;
+            const nextData = ctx.data.slice();
+            for (let k = 0; k < count; k++) {
+                const existing = nextData[startIdx + k];
+                if (!existing) return undefined;
+                nextData[startIdx + k] = place(lock.sources[k].row, existing);
+            }
+            return nextData;
+        },
+    });
+    // Claims the drag stroke when its `when` accepts, so a sibling `move` on the
+    // same mark leaves the original row untouched during Alt+drag.
+    return /** @type {any} */ ({ ...made, claimsStroke: true });
+}
+
+/**
  * remove — deletes the targeted datum. `pick` is 'direct' (the clicked mark),
  * 'nearest' or 'probe'. When another click edit is on the mark, split them with `when`
  * (e.g. `cycle({ when: when.noAlt })` + `remove({ when: when.alt })`).
@@ -663,6 +812,11 @@ export function remove(options = {}) {
         children: given.children === 'keep' ? 'keep' : 'remove',
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             if (ctx.index == null) return undefined; // no target resolved
+            const group = selectedGroup(ctx);
+            if (group) {
+                const set = new Set(group);
+                return ctx.data.filter((d, i) => !set.has(i) || (ctx.locked && ctx.locked(d, i)));
+            }
             return ctx.data.filter((_, i) => i !== ctx.index);
         }
     });
@@ -845,6 +999,56 @@ export function select(options = {}) {
             const additive = multi && !!(e.shiftKey || e.metaKey);
             return { index: ctx.index, exclusive: additive ? false : exclusive, toggle };
         }
+    });
+}
+
+/**
+ * brushSelect — drag a marquee rectangle (`rect`), 1D band (`x` or `y`), or
+ * freehand polygon (`lasso`) to select every mark inside. Works across any
+ * positional scale because hit-testing runs in rendered pixel space.
+ *
+ * Options:
+ *   shape     — 'rect' (default) | 'lasso' | 'x' | 'y'
+ *   multi     — true (default): Shift- or Meta-drag adds to the selection
+ *   exclusive — true (default): a plain brush replaces; false always adds
+ *   clear     — true (default): clicking empty space clears the selection
+ *   live      — true (default): update selection while dragging, else on release
+ * @param {import('../types').BrushSelectOptions} [options]
+ * @returns {import('../types').Edit}
+ */
+export function brushSelect(options = {}) {
+    const {
+        shape: rawShape,
+        multi = true,
+        exclusive = true,
+        clear = true,
+        live = true,
+        ...rest
+    } = acceptPick(options, 'brushSelect', ['brushSelect'], 'the brushSelect driver tracks the brush region', true);
+    checkOneOf('edit.brushSelect', 'shape', rawShape, ['rect', 'lasso', 'x', 'y'], 'Using "rect".');
+    const shape = rawShape === 'lasso' || rawShape === 'x' || rawShape === 'y' ? rawShape : 'rect';
+    return makeEdit({
+        type: 'brushSelect',
+        gesture: 'drag',
+        pick: 'brushSelect',
+        target: 'selection',
+        shape,
+        multi,
+        exclusive,
+        clear,
+        live,
+        ...rest,
+        apply: (/** @type {import('../types').EditContext} */ ctx) => {
+            const st = ctx.session && /** @type {any} */ (ctx.session).brushSelect;
+            if (!st) return undefined;
+            if (st.clear) return { clear: true };
+            const hits = Array.isArray(st.hits) ? st.hits : [];
+            const base = Array.isArray(st.base) ? st.base : [];
+            const indices = base.length
+                ? [...new Set([...base, ...hits])].sort((a, b) => a - b)
+                : hits;
+            return { indices, exclusive: true, ...(st.tableOnly ? { tableOnly: true } : {}) };
+        },
     });
 }
 

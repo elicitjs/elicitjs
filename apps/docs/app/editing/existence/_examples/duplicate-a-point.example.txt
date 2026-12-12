@@ -1,0 +1,25 @@
+const chart = Elicit({
+  width: 400, height: 260,
+  margins: { top: 16, right: 16, bottom: 32, left: 40 },
+  data: [
+    { x: 25, y: 70, group: "A" },
+    { x: 50, y: 50, group: "B" },
+    { x: 75, y: 30, group: "A" },
+  ],
+  schema: {
+    x: [0, 100],
+    y: [0, 100],
+    group: ["A", "B"],
+  },
+  marks: [
+    point({
+      size: 9,
+      channels: { x: "x", y: "y", fill: "group" },
+      edits: [
+        edit.move(["x", "y"]),
+        edit.duplicate(),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

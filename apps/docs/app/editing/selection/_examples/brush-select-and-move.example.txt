@@ -1,0 +1,31 @@
+const chart = Elicit({
+  width: 400, height: 260,
+  margins: { top: 16, right: 16, bottom: 32, left: 40 },
+  data: [
+    { x: 20, y: 70, group: "A" },
+    { x: 30, y: 60, group: "A" },
+    { x: 25, y: 48, group: "A" },
+    { x: 70, y: 35, group: "B" },
+    { x: 80, y: 25, group: "B" },
+  ],
+  schema: {
+    x: [0, 100],
+    y: [0, 100],
+    group: ["A", "B"],
+  },
+  marks: [
+    point({
+      size: 8,
+      channels: { x: "x", y: "y", fill: "group" },
+      edits: [
+        edit.brushSelect(),
+        edit.select({ multi: true }),
+        edit.move(["x", "y"]),
+      ],
+    }),
+  ],
+  elements: [
+    elements.legendColor({ channel: "fill", anchor: "top", edit: edit.legend.category() }),
+  ],
+});
+mount(chart.dom());

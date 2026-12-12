@@ -7,6 +7,8 @@ import { api } from './api';
 
 import selectABar from './_examples/select-a-bar.example.txt';
 import selectSeveral from './_examples/select-several.example.txt';
+import brushSelectAndMove from './_examples/brush-select-and-move.example.txt';
+import brushSelectBars from './_examples/brush-select-bars.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -62,6 +64,36 @@ An edit that writes the selected row writes **all** selected rows, so one swatch
   try={(
     <>
       Choose <b>Select values above 10</b> to select A and C. <b>Shift-click</b> to add or remove a bar, then click a legend swatch.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="brush" title="Brush and lasso selection">
+
+`edit.brushSelect()` drags a region over empty space and selects every mark inside it. Set `shape` to `"rect"` (default), `"lasso"` for a freehand polygon, `"x"` for a full-height vertical band, or `"y"` for a full-width horizontal band. Hold <kbd>Shift</kbd> (or <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>) while brushing to add to the current selection. Click empty space to clear it.
+
+When multiple rows are selected, acting on any selected mark applies to the whole selection: `edit.move()` moves them together, `edit.duplicate()` clones all of them, `edit.cycle()` and `edit.legend.category()` recategorise them, `edit.slide()` / `edit.resize()` / `edit.rotate()` adjust them together, `edit.remove()` deletes them in one step, and `edit.hierarchy.nest()` reparents them together. Acting on an unselected mark affects only that mark.
+
+<Example
+  code={brushSelectAndMove}
+  title="Brush-select points, move or recolour them together"
+  blurb="Drag a box on empty space to select a cluster, then drag a selected dot or click a legend swatch."
+  try={(
+    <>
+      <b>Drag</b> across empty space to box-select points · <b>drag</b> a selected point to move all of them · <b>click</b> a legend swatch to recategorise them · <b>click</b> empty space to clear.
+    </>
+  )}
+/>
+
+<Example
+  code={brushSelectBars}
+  title="Band-select bars and adjust heights together"
+  blurb='brushSelect({ shape: "x" }) sweeps across categories; dragging one selected bar shifts all of them.'
+  try={(
+    <>
+      <b>Drag</b> across empty space above two bars to select them · <b>drag</b> either selected bar up or down to move both heights together.
     </>
   )}
 />

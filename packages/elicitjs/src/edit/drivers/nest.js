@@ -8,14 +8,17 @@
 /** @type {import('./index.js').Driver} */
 export const nestDriver = {
     name: 'nest',
-    sessionKeys: ['nestFrom'],
+    sessionKeys: ['nestFrom', 'nestRows', 'nestTargets'],
     wants: (e) => e.type === 'hierarchy.nest',
-    onEvent({ event, edits, index, session, runEdit, previewEdit, preview }) {
+    onEvent({ event, edits, index, selected, session, runEdit, previewEdit, preview }) {
         if (!edits.length) return false;
 
         if (event.type === 'dragstart') {
             if (index == null) return false;
-            session.set({ nestFrom: index });
+            const nestRows = Array.isArray(selected) && selected.length > 1 && selected.includes(index)
+                ? selected
+                : [index];
+            session.set({ nestFrom: index, nestRows, nestTargets: nestRows });
             return true;
         }
 
@@ -33,8 +36,11 @@ export const nestDriver = {
             return true;
         }
         if (event.type === 'dragend') {
-            session.clear();
+            // Clear in-flight state first so containers re-fit on commit, while
+            // keeping `nestTargets` for `apply` to read during this commit.
+            session.set({ nestFrom: null, nestRows: null });
             for (const edit of edits) runEdit(edit, from);
+            session.clear();
             preview.clear();
             return true;
         }

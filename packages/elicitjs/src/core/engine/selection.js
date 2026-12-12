@@ -256,7 +256,7 @@ export function createSelection(state, deps) {
     // Commit a selection edit to `selected`, skipping constraints and undo.
     // Returns whether the selection moved; it does not render (the caller does).
     // With no `sel` it only follows the rows, after a commit replaced them.
-    /** @param {{ index?: number | null, exclusive?: boolean, toggle?: boolean, clear?: boolean } | null} sel */
+    /** @param {{ index?: number | null, indices?: number[], exclusive?: boolean, toggle?: boolean, clear?: boolean } | null} sel */
     const commitSelectionEdit = (sel, table = schemaSpec.primary) => {
         if (!sel && !selected.size) return false;
         const before = [...selected].join(',');
@@ -268,12 +268,33 @@ export function createSelection(state, deps) {
         return true;
     };
 
-    // Apply a selection descriptor. `clear` empties; `exclusive` replaces the set;
-    // otherwise the write is additive. `toggle` deselects only the sole selection
-    // when exclusive, but any member when additive.
-    /** @param {{ index?: number | null, exclusive?: boolean, toggle?: boolean, clear?: boolean }} sel */
+    // Apply a selection descriptor. `clear` empties; `exclusive` replaces the set
+    // (or only `table`'s entries when `tableOnly` is true); otherwise the write is
+    // additive. `indices` sets or adds a list of rows at once (brush/lasso select).
+    // `toggle` deselects only the sole selection when exclusive, but any member when additive.
+    /** @param {{ index?: number | null, indices?: number[], exclusive?: boolean, toggle?: boolean, clear?: boolean, tableOnly?: boolean }} sel */
     const applySelection = (sel, table = schemaSpec.primary) => {
-        if (sel.clear || sel.index == null) { selected.clear(); return; }
+        if (sel.clear) { selected.clear(); return; }
+        if (Array.isArray(sel.indices)) {
+            seen[table] = state.tables[table] || [];
+            if (sel.exclusive !== false) {
+                if (sel.tableOnly) {
+                    for (const key of [...selected]) {
+                        if (selParse(key).table === table) selected.delete(key);
+                    }
+                } else {
+                    selected.clear();
+                }
+            }
+            for (const i of sel.indices) {
+                if (i == null) continue;
+                const key = rowKey(table, i);
+                if (sel.exclusive === false && sel.toggle && selected.has(key)) selected.delete(key);
+                else selected.add(key);
+            }
+            return;
+        }
+        if (sel.index == null) { selected.clear(); return; }
         // A key added now names a row of the table as it is now.
         seen[table] = state.tables[table] || [];
         const key = rowKey(table, sel.index);

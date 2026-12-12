@@ -29,6 +29,7 @@
  * @property {string | null} strokeTable  the layout table the current stroke is dragging in
  * @property {any[] | null} strokeNodes  the layout table's rows as the current stroke began
  * @property {number | null} strokeRow  the layout table row the current stroke grabbed
+ * @property {Set<number> | null} [strokeRows]  every layout table row moved by the current stroke (multi-selection)
  * @property {boolean} snapNext  draw the next frame at once, not eased (data arrived from outside)
  * @property {import('./fold.js').FoldView | null} [folding]  what the last frame's fold hid and merged
  */

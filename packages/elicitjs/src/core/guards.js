@@ -360,7 +360,7 @@ export function warnCreateEmptyExtent(feature, edits, schema) {
     const named = spanFields.filter(Boolean);
     if (!named.length) return;
     for (const e of edits) {
-        if (!isDatasetCreator(e)) continue;
+        if (!isDatasetCreator(e) || e.pick === 'direct') continue;
         const seeded = new Set(Object.keys(e.defaults || {}));
         const missing = named.filter((f) =>
             !seeded.has(f) && !(schema && schema[f] && schema[f].default !== undefined));

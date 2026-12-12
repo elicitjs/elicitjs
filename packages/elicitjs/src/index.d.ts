@@ -17,6 +17,7 @@ import type {
   ViewPanOptions,
   BarOptions,
   BrushRectOptions,
+  BrushSelectOptions,
   BrushSpanOptions,
   CellGridGuideOptions,
   ChartElement,
@@ -33,6 +34,7 @@ import type {
   TreeLayoutOptions,
   CountOptions,
   CreateOptions,
+  DuplicateOptions,
   RemoveOptions,
   CrosshairGuideOptions,
   CustomLayoutOptions,
@@ -298,6 +300,7 @@ export const edit: {
   cycle(options?: EditOptions): Edit;
   // ── existence ─────────────────────────────────────────────────────────────
   create(options?: CreateOptions): Edit;
+  duplicate(options?: DuplicateOptions): Edit;
   toggle(options?: ToggleOptions): Edit;
   remove(options?: RemoveOptions): Edit;
   // ── value ─────────────────────────────────────────────────────────────────
@@ -306,6 +309,7 @@ export const edit: {
   rank(options?: EditOptions): Edit;
   // ── chart state (writes no data row) ─────────────────────────────────────
   select(options?: SelectEditOptions): Edit;
+  brushSelect(options?: BrushSelectOptions): Edit;
   // ── escape hatch: the one factory whose options are an open bag, for the
   //    knobs a custom driver (registerDriver) reads off the descriptor ───────
   custom(fn: Edit['apply'], options?: EditOptions & Record<string, unknown>): Edit;

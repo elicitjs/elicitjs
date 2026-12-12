@@ -30,11 +30,11 @@ export {
     // magnitude, angle, discrete step
     slide, resize, rotate, cycle,
     // existence
-    create, toggle, remove,
+    create, duplicate, toggle, remove,
     // value
     set, editText, rank,
     // chart state (writes no data row)
-    select,
+    select, brushSelect,
     // escape hatch
     custom,
 } from './basic.js';

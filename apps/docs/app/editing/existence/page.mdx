@@ -6,6 +6,7 @@ import { Lead } from '../../../components/Lead';
 import { api } from './api';
 
 import clickToAddAPoint from './_examples/click-to-add-a-point.example.txt';
+import duplicateAPoint from './_examples/duplicate-a-point.example.txt';
 import existenceMoveOnOneMark from './_examples/existence-move-on-one-mark.example.txt';
 import arbitrationClickRecoloursAltClickDeletes from './_examples/arbitration-click-recolours-alt-click-deletes.example.txt';
 import contextRows from './_examples/context-rows.example.txt';
@@ -63,6 +64,25 @@ In a [hierarchy](/marks/hierarchy/editing#add-remove), a node made inside a cont
   try={(
     <>
       <b>Click</b> empty space to add a point · <b>drag</b> to move it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="duplicate" title="Duplicate — Alt+drag to copy">
+
+`edit.duplicate()` clones a mark with all of its row fields when you <kbd>Alt</kbd>+drag it, and drags the copy into place while leaving the original row untouched. If the schema declares a `key` field, the copy receives a fresh key. Pass `defaults` to override specific fields on the copy, or `when` to change the trigger modifier.
+
+Pair `edit.duplicate()` directly with `edit.move()` on the same mark: plain drag moves the mark, and <kbd>Alt</kbd>+drag duplicates it. When multiple rows are selected, <kbd>Alt</kbd>+dragging a selected mark copies the whole selection together in one undo step.
+
+<Example
+  code={duplicateAPoint}
+  title="Alt+drag to duplicate a point"
+  blurb="Plain drag moves a point; Alt+drag clones it with its group and drags the copy."
+  try={(
+    <>
+      <b>Drag</b> a dot to move it · <b><kbd>Alt</kbd>+drag</b> a dot to copy it with its colour and data.
     </>
   )}
 />

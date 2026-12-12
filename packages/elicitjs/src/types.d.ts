@@ -462,6 +462,21 @@ export interface EditContext {
   // (transient pipeline state — ui.selection), or null. So an edit's apply/when can read or target the selection: edit.select
   // reads whether the touched row is already selected to decide toggle-off.
   selection?: number | null;
+  // Every live selected row index in the written table, ascending.
+  selected?: number[];
+  // True when external control (`chart.control`) explicitly addressed this edit.
+  addressed?: boolean;
+  // Active direct grab snapshot (start pointer, start rows, selection at press).
+  grab?: {
+    featureId: string;
+    index: number;
+    handle: string;
+    at: { x: number; y: number } | null;
+    start: { x: number; y: number } | null;
+    startRows: Datum[] | null;
+    selected: number[];
+    offset: { x: number; y: number };
+  } | null;
   // The edit being dispatched, so a `when` predicate can arbitrate against the
   // edit's own knobs (when.near reads its `threshold`). Purely informational.
   edit?: Edit;
@@ -756,6 +771,15 @@ export interface CreateOptions extends EditOptions {
   defaults?: Record<string, any>;
 }
 
+export interface DuplicateOptions extends EditOptions {
+  // Field overrides applied on top of the cloned datum's values.
+  defaults?: Record<string, any>;
+  // 'relative' (default): the copy moves by drag travel from the press, keeping
+  // its grab offset and any span size. 'absolute': a single-row copy jumps to
+  // the pointer's inverted value.
+  mode?: 'absolute' | 'relative';
+}
+
 export interface ToggleOptions extends CreateOptions {}
 
 export interface RemoveOptions extends EditOptions {
@@ -882,6 +906,20 @@ export interface SelectEditOptions extends EditOptions {
   multi?: boolean;
 }
 
+export interface BrushSelectOptions extends EditOptions {
+  // Brush geometry: 'rect' (default, 2D box), 'lasso' (freehand closed polygon),
+  // 'x' (full-height vertical band), or 'y' (full-width horizontal band).
+  shape?: 'rect' | 'lasso' | 'x' | 'y';
+  // Shift- or meta-drag adds to the selection instead of replacing it (default true).
+  multi?: boolean;
+  // A plain brush replaces the selection (default true); false always adds.
+  exclusive?: boolean;
+  // Clicking empty space clears the selection (default true).
+  clear?: boolean;
+  // Update selection live during the drag (default true); false commits on release.
+  live?: boolean;
+}
+
 // The result an edit with `target: 'domain'` returns from apply(): the schema
 // domains to write, plus (for a coupled schema+data edit like category-remove) a
 // replacement dataset, and (for grow-the-chart numeric drag) a chart resize hint.
@@ -912,7 +950,7 @@ export type EditResult =
   // children, re-parented in the tree table).
   | { kind: 'rows'; rows: Datum[]; tables?: Record<string, Datum[]> }
   | { kind: 'domain'; result: DomainEditResult }
-  | { kind: 'selection'; selection: { index: number | null; exclusive?: boolean; toggle?: boolean; clear?: boolean } };
+  | { kind: 'selection'; selection: { index?: number | null; indices?: number[]; exclusive?: boolean; toggle?: boolean; clear?: boolean; tableOnly?: boolean } };
 
 export type ChannelFn = (d: Datum, i?: number, data?: Datum[]) => any;
 

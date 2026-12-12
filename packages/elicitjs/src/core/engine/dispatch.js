@@ -33,6 +33,7 @@ import { drawsRows } from '../util.js';
  *   applyStage: (n: number) => void,
  *   arbitrates: (feature: any, edit: import('../../types').Edit, event: any) => boolean,
  *   frameScalesFor: (feature: any, node: any, index?: number | null) => import('../../types').ScaleMap | null,
+ *   selectionList?: (table?: string) => number[],
  *   runEdit: (feature: any, edit: import('../../types').Edit, event: any, index: number | null) => boolean,
  *   previewEdit: (feature: any, edit: import('../../types').Edit, event: any, index: number | null, live?: boolean) => boolean,
  *   reachableKeys: (feature: any, edit: import('../../types').Edit, index: number | null, node: any, session?: any, editName?: string) => string[] | null,
@@ -54,6 +55,7 @@ export function createDispatch(chart, deps) {
     const {
         features, featureById, ui, effects, tracksPointer, featureNodes, hierarchyNodes, layoutTables, boxHosts,
         tableOf, activeEdits, getStage, applyStage, arbitrates, frameScalesFor,
+        selectionList,
         runEdit, previewEdit, reachableKeys, settledNodes, heldStill, ownsLayout, notifyChange,
         handleKey, visibleAt, hoverLink, hoverWide, commitHover, followsPointer,
     } = deps;
@@ -137,6 +139,9 @@ export function createDispatch(chart, deps) {
         if (!event.nudge) {
             if (event.type === 'dragstart') {
                 direct = direct.filter(e => arbitrates(feature, e, event));
+                if (direct.some(e => /** @type {any} */ (e).claimsStroke)) {
+                    direct = direct.filter(e => /** @type {any} */ (e).claimsStroke);
+                }
                 strokeDirect = { [feature.id]: direct };
             } else if ((event.type === 'drag' || event.type === 'dragend') && strokeDirect[feature.id]) {
                 const held = strokeDirect[feature.id];
@@ -211,8 +216,8 @@ export function createDispatch(chart, deps) {
         // driver only chooses the row (nearest, sweep).
         const drags = feature && datum && index != null
             ? activeEdits(feature).filter((e) => rowTargeted(e) && e.gesture === 'drag'
-                // A drop (connect, nest) and a domain edit are not a row's value.
-                && !e.target && typeof e.targets !== 'function'
+                // A drop (connect, nest), creator, and a domain edit are not a row's value.
+                && !e.target && !e.cardinality && typeof e.targets !== 'function'
                 && grabsNode(e, node))
             : [];
         for (const edit of drags) {
@@ -374,12 +379,25 @@ export function createDispatch(chart, deps) {
                     ui.session[fid] = { ...ui.session[fid], ...nulls };
                 }
             };
+            const tableMarks = feature.table != null
+                ? features.filter((f) => drawsRows(f) && f.table === feature.table)
+                    .flatMap((f) => featureNodes[f.id] || [])
+                : (featureNodes[fid] || []);
+            const brushTables = new Set(
+                features.filter((f) => f.table != null && activeEdits(f).some((e) => e.pick !== 'direct' && e.target === 'selection'))
+                    .map((f) => f.table)
+            );
             const dctx = {
                 feature, event, edits: matching,
                 marks: featureNodes[fid] || [],
+                tableMarks,
+                multiTableBrush: brushTables.size > 1,
                 data: tableOf(feature),
                 // Read-only global scales, for a driver that encodes a channel (brush).
                 scales: chart.scales,
+                width: chart.innerWidth,
+                height: chart.innerHeight,
+                selected: selectionList ? selectionList(feature.table) : [],
                 index: index != null ? index : null,
                 session,
                 preview,
@@ -486,12 +504,16 @@ export function createDispatch(chart, deps) {
     /** @param {any} event */
     const grabOf = (event) => {
         const { featureId, index } = event.node;
+        const feature = featureById.get(featureId);
         const handle = handleKey(event.node);
         const drawn = (featureNodes[featureId] || []).find((n) => n && !n.ghost && handleKey(n) === handle);
         const c = markCenter(drawn);
         const at = event.x != null && event.y != null ? { x: event.x, y: event.y } : (c ? { x: c.cx, y: c.cy } : null);
         return {
             featureId, index, handle, at,
+            start: at ? { x: at.x, y: at.y } : null,
+            startRows: feature ? tableOf(feature) : null,
+            selected: !event.editName && selectionList && feature && feature.table ? selectionList(feature.table) : [],
             offset: at && c ? { x: at.x - c.cx, y: at.y - c.cy } : { x: 0, y: 0 },
         };
     };
@@ -655,7 +677,12 @@ export function createDispatch(chart, deps) {
                     chart.stroking = true;
                     chart.strokeTable = t;
                     chart.strokeNodes = chart.tables[t];
-                    chart.strokeRow = event.node && event.node.index != null ? event.node.index : null;
+                    const rowIdx = event.node && event.node.index != null ? event.node.index : null;
+                    chart.strokeRow = rowIdx;
+                    const sel = !event.editName && selectionList ? selectionList(t) : [];
+                    chart.strokeRows = rowIdx != null && sel.length > 1 && sel.includes(rowIdx)
+                        ? new Set(sel)
+                        : (rowIdx != null ? new Set([rowIdx]) : null);
                 }
             } else if (event.type === 'drag' && chart.strokeTable) {
                 chart.stroking = true;
@@ -719,14 +746,16 @@ export function createDispatch(chart, deps) {
             chart.stroking = false;
             const since = chart.strokeNodes;
             const strokeRow = chart.strokeRow;
+            const strokeRows = chart.strokeRows;
             chart.strokeTable = null;
             chart.strokeNodes = null;
             chart.strokeRow = null;
+            chart.strokeRows = null;
             if (t) {
-                // The dropped row never pushes a container aside; it gives way instead.
+                // The dropped row(s) never push a container aside; they give way instead.
                 const settled = ownsLayout() ? settledNodes(chart.tables, null, heldStill(), {
                     since,
-                    yields: strokeRow != null ? new Set([strokeRow]) : null,
+                    yields: strokeRows || (strokeRow != null ? new Set([strokeRow]) : null),
                 }, t) : chart.tables[t];
                 if (settled !== chart.tables[t]) {
                     recordHistory();
@@ -784,6 +813,7 @@ export function createDispatch(chart, deps) {
         chart.strokeTable = null;
         chart.strokeNodes = null;
         chart.strokeRow = null;
+        chart.strokeRows = null;
     };
 
     return { handleEvent, rowTargeted, resetInteraction };

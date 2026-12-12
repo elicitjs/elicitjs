@@ -41,6 +41,7 @@ import { warn } from '../dev.js';
  *   activeEdits: (feature: any) => import('../../types').Edit[],
  *   fold?: ReturnType<typeof import('./fold.js').createFold>,
  *   selectionPrimary: () => number | null,
+ *   selectionList?: (table?: string) => number[],
  *   commitSelectionEdit: (sel: any, table?: string) => boolean,
  *   recordHistory: () => void,
  *   notifyChange: () => void,
@@ -54,7 +55,7 @@ export function createCompute(chart, deps) {
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
-        selectionPrimary, commitSelectionEdit, recordHistory, notifyChange,
+        selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,
     } = deps;
     const applyResize = deps.applyResize;
     // The tree table whose rows say which node is inside which.
@@ -182,8 +183,13 @@ export function createCompute(chart, deps) {
             contains: containsRule,
             // Channels of the mark drawing the written table, when it is another table.
             targetChannels: targetTable !== feature.table ? channelsDrawing(targetTable) : null,
-            // The primary selected index.
+            // The primary selected index, and every selected index in the written table.
             selection: selectionPrimary(),
+            selected: selectionList ? selectionList(targetTable) : [],
+            // True when external control (`chart.control`) explicitly named this edit.
+            addressed: addressed(edit, event),
+            // Active direct grab snapshot (start pointer, start rows, selection at press).
+            grab: ui.grab || null,
             // The edit itself, so `when` can read its options.
             edit,
             preview,
@@ -294,7 +300,7 @@ export function createCompute(chart, deps) {
 
         // A selection edit returns a selection descriptor; it skips the invariants and undo.
         if (edit.target === 'selection') {
-            return (result && typeof result === 'object' && 'index' in result)
+            return (result && typeof result === 'object' && ('index' in result || Array.isArray(result.indices) || result.clear))
                 ? { kind: 'selection', selection: result }
                 : null;
         }
@@ -372,7 +378,26 @@ export function createCompute(chart, deps) {
         // The table the edit writes, which may not be the one its mark draws.
         const targetTable = targetTableOf(feature, edit);
         // The rows it already holds: accepted, with nothing to undo or announce.
+        // Exception: a drag-creator's release (`dragend`) still checks hierarchy
+        // container landing (`joinedNesting`) even when the pointer didn't move
+        // since the last drag tick.
+        const appendDrop = edit.cardinality === 'append' && event && event.type === 'dragend';
         if (sameRows(proposed.rows, chart.tables[targetTable] || [])) {
+            if (appendDrop) {
+                const joined = joinedNesting(edit, event, targetTable, proposed.rows);
+                if (joined && nestingTable) {
+                    recordHistory();
+                    const settleTarget = layoutTableFor(nestingTable) || hierarchyNodes;
+                    const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
+                    const tablesBefore = { ...chart.tables };
+                    chart.tables[nestingTable] = joined;
+                    if (fold) fold.openOnDrop(tablesBefore);
+                    if (settleTarget) settleNodes(nodesBefore, heldStill(), { since: nodesBefore }, settleTarget);
+                    ui.preview = null;
+                    notifyChange();
+                    return true;
+                }
+            }
             ui.preview = null;
             return true;
         }
@@ -384,7 +409,11 @@ export function createCompute(chart, deps) {
         chart.tables[targetTable] = proposed.rows;
         for (const [name, rows] of Object.entries(proposed.tables || {})) chart.tables[name] = rows;
         // A node row made inside a container joins it, in this same step.
-        const joined = joinedNesting(edit, event, targetTable, proposed.rows);
+        // Skip mid-drag ticks (a drag-creator like `duplicate` joins on release).
+        const grew = proposed.rows.length > (tablesBefore[targetTable] || []).length;
+        const joined = event && event.type !== 'drag' && (grew || appendDrop)
+            ? joinedNesting(edit, event, targetTable, proposed.rows)
+            : null;
         if (joined && nestingTable) chart.tables[nestingTable] = joined;
         // Drop rows whose `ref` no longer resolves.
         enforceRefs(schemaSpec, chart.tables);
@@ -392,9 +421,12 @@ export function createCompute(chart, deps) {
         if (fold && (targetTable === nestingTable || joined)) fold.openOnDrop(tablesBefore);
         // Settle layout geometry (carry, arrange, dodge, fit, custom).
         if (settleTarget) {
+            const yields = chart.strokeRows && chart.strokeTable === settleTarget
+                ? chart.strokeRows
+                : (index != null && feature.table === settleTarget ? new Set([index]) : null);
             settleNodes(nodesBefore, heldStill(), {
                 since: (chart.strokeTable === settleTarget && chart.strokeNodes) || nodesBefore,
-                yields: index != null && feature.table === settleTarget ? new Set([index]) : null,
+                yields,
             }, settleTarget);
         }
         ui.preview = null;

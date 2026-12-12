@@ -34,16 +34,32 @@ export function nest(options = {}) {
             const nesting = nestingOf(c.schemaSpec, c.table);
             if (!nesting || ctx.index == null || !c.nodeBox) return undefined;
             const rows = (c.tables || {})[nesting.nodes] || [];
-            const child = rows[ctx.index];
-            const childId = child ? child[nesting.key] : null;
-            if (childId === undefined || childId === null) return undefined;
-
             const tree = treeOf(c.schemaSpec, c.tables, c.table);
-            const off = new Set([ctx.index, ...tree.descendantsOf(ctx.index)]);
+            const raw = c.session && Array.isArray(c.session.nestTargets) && c.session.nestTargets.length
+                ? c.session.nestTargets
+                : [ctx.index];
+            const rawSet = new Set(raw);
+            // Only reparent top-level dragged rows: a child whose ancestor is also
+            // dragged rides along inside it instead of being flattened to its sibling.
+            const targets = raw.filter((/** @type {number} */ i) =>
+                rows[i] && rows[i][nesting.key] != null && !tree.ancestorsOf(i).some((a) => rawSet.has(a)));
+            if (!targets.length) return undefined;
+
+            const off = new Set(targets.flatMap((/** @type {number} */ i) => [i, ...tree.descendantsOf(i)]));
             const into = containerAt(ctx.pointer, rows, c.nodeBox, tree, c.contains, off);
-            const current = tree.parentOf(ctx.index);
-            if (into === current) return undefined; // already there
-            return nestedRows(ctx, nesting, childId, into === null ? null : rows[into][nesting.key], defaults);
+            const parentKey = into === null ? null : rows[into][nesting.key];
+
+            let next = ctx.data;
+            let changed = false;
+            for (const i of targets) {
+                if (tree.parentOf(i) === into) continue;
+                const childId = rows[i][nesting.key];
+                const updated = nestedRows({ ...ctx, data: next }, nesting, childId, parentKey, defaults);
+                if (!updated) return undefined;
+                next = updated;
+                changed = true;
+            }
+            return changed ? next : undefined;
         },
     });
 }

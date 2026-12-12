@@ -334,7 +334,7 @@ function createChart(dataset, spec) {
         tableOf, targetTableOf, isLockedIn, checkRows,
         nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
-        selectionPrimary, commitSelectionEdit, recordHistory, notifyChange,
+        selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,
         applyResize: (size) => applyResize(size),
     });
 
@@ -379,6 +379,7 @@ function createChart(dataset, spec) {
     const { handleEvent, rowTargeted, resetInteraction } = createDispatch(chart, {
         features, featureById, ui, effects, tracksPointer, featureNodes, hierarchyNodes, layoutTables, boxHosts,
         history: txn, tableOf, activeEdits, getStage, applyStage, arbitrates, frameScalesFor,
+        selectionList,
         runEdit, previewEdit, reachableKeys, settledNodes, heldStill, notifyChange,
         ownsLayout: () => port.ownsLayout(),
         handleKey, visibleAt, hoverLink, hoverWide, commitHover,

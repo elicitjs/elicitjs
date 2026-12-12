@@ -30,6 +30,40 @@ export const api: ApiEntry[] = [
     ],
   },
   {
+    name: "duplicate(options)",
+    json: ['edit.duplicate'],
+    summary: "Alt+drag (by default) clones a mark with its data and drags the copy to a new position, leaving the original row untouched. Dragging part of a multi-selection duplicates every selected row together.",
+    signatures: [
+      "duplicate({ channels, defaults, mode, when }) → Edit",
+    ],
+    options: [
+      {
+        name: "channels",
+        type: "string[]",
+        default: "positional channels",
+        desc: "Positional channels moved on the copy during the drag. Defaults to every positional channel the mark encodes (x, y, x1/x2, y1/y2, lon/lat, offsets).",
+      },
+      {
+        name: "defaults",
+        type: "object",
+        default: "{}",
+        desc: "Field overrides applied on top of the cloned datum's values.",
+      },
+      {
+        name: "mode",
+        type: "'relative' | 'absolute'",
+        default: "'relative'",
+        desc: "'relative' shifts the copy by drag travel from the press, preserving grab offsets and spans. 'absolute' jumps a single-row copy to the pointer.",
+      },
+      {
+        name: "when",
+        type: "(ctx) => boolean | null",
+        default: "when.alt",
+        desc: "Arbitration predicate. Defaults to Alt+drag so it pairs directly with edit.move(); pass another predicate or null for plain drag.",
+      },
+    ],
+  },
+  {
     name: "remove(options)",
     json: ['edit.remove'],
     summary: "Deletes the targeted datum from the dataset.",

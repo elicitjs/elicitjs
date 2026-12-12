@@ -610,3 +610,58 @@ test('Reading the chart, without the ui namespace', async ({ page }) => {
     await regionChecks('polygon', 'closed', ['x', 'y']);
     }
 });
+
+test('brushSelect and duplicate (/editing/selection, /editing/existence)', async ({ page }) => {
+    // 1. Brush-select a cluster of points on /editing/selection#brush, move all
+    //    selected points together, and recategorise them via the legend swatch.
+    await open('/editing/selection', '#brush .chart svg circle.mark');
+    const firstSvg = page.locator('#brush .chart svg').first();
+    await firstSvg.scrollIntoViewIfNeeded();
+    await settled();
+    const before = await rowsOf('brush');
+    const c0 = await centreOf(firstSvg.locator('circle.mark').nth(0));
+    const c1 = await centreOf(firstSvg.locator('circle.mark').nth(1));
+    const c2 = await centreOf(firstSvg.locator('circle.mark').nth(2));
+    const x0 = Math.min(c0.x, c1.x, c2.x) - 18;
+    const y0 = Math.min(c0.y, c1.y, c2.y) - 18;
+    const x1 = Math.max(c0.x, c1.x, c2.x) + 18;
+    const y1 = Math.max(c0.y, c1.y, c2.y) + 18;
+    // Drag a marquee over the left cluster (points 0, 1, 2).
+    await dragPath({ x: x0, y: y0 }, { x: x1, y: y1 });
+    const selOutlines = await firstSvg.locator('.effects-layer .effect').count();
+    check('brushSelect: marquee highlights the 3 brushed points', selOutlines >= 3, `${selOutlines} overlays`);
+    // Drag point 0 right by +40px.
+    const p0 = await centreOf(firstSvg.locator('circle.mark').first());
+    await dragPath(p0, { x: p0.x + 40, y: p0.y });
+    const after = await rowsOf('brush');
+    const dx0 = after[0].x - before[0].x;
+    const movedGroup = dx0 > 5 && [0, 1, 2].every((i) => Math.abs((after[i].x - before[i].x) - dx0) < 2);
+    const untouchedRest = [3, 4].every((i) => Math.abs(after[i].x - before[i].x) < 0.5);
+    check('brushSelect: dragging one selected point moves all 3 selected points together',
+        movedGroup && untouchedRest, JSON.stringify(after.map((d) => d.x)));
+    // Click legend swatch B to recategorise the 3 brushed points together.
+    const swatchB = firstSvg.locator('rect.mark').nth(1);
+    const swB = await centreOf(swatchB);
+    await page.mouse.click(swB.x, swB.y);
+    await settled();
+    const recoloured = await rowsOf('brush');
+    check('brushSelect: clicking a legend swatch recategorises all selected points',
+        [0, 1, 2].every((i) => recoloured[i].group === 'B'),
+        JSON.stringify(recoloured.map((d) => d.group)));
+
+    // 2. Alt+drag a point on /editing/existence#duplicate to clone it with its data.
+    await open('/editing/existence', '#duplicate .chart svg circle.mark');
+    const dupBefore = await rowsOf('duplicate');
+    const target = await centreOf(page.locator('#duplicate .chart svg circle.mark').first());
+    await page.keyboard.down('Alt');
+    await dragPath(target, { x: target.x + 80, y: target.y });
+    await page.keyboard.up('Alt');
+    await settled();
+    const dupAfter = await rowsOf('duplicate');
+    check('duplicate: Alt+drag creates a new row with the source data and leaves original untouched',
+        dupAfter.length === dupBefore.length + 1
+        && Math.abs(dupAfter[0].x - dupBefore[0].x) < 0.5
+        && dupAfter[dupAfter.length - 1].group === dupBefore[0].group
+        && dupAfter[dupAfter.length - 1].x > dupBefore[0].x + 10,
+        `${dupBefore.length} -> ${dupAfter.length}, orig=${dupAfter[0]?.x}, copy=${dupAfter[dupAfter.length - 1]?.x}`);
+});

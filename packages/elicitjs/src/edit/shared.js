@@ -2,8 +2,8 @@
 // shared.js — the kit every edit factory builds on: the descriptor normalizer
 // (makeEdit) plus datum, series and inversion helpers.
 
-import { visualForChannel, pointerForChannel, axisOf, screenAxisOf } from '../core/encoding.js';
-import { rangeExtent, isDiscrete } from '../core/scales.js';
+import { visualForChannel, pointerForChannel, axisOf, screenAxisOf, offsetParentOf } from '../core/encoding.js';
+import { rangeExtent, isDiscrete, slotOf } from '../core/scales.js';
 import { schemaDefaults, keyFieldOf } from '../core/schema.js';
 import { warn } from '../core/dev.js';
 import { numOf, seriesKeyOf, clamp } from '../core/util.js';
@@ -43,7 +43,7 @@ export const andWhen = (guard, userWhen) =>
  * the driver registry.
  */
 export const BUILTIN_PICKS = [
-    'direct', 'plane', 'nearest', 'sweep', 'draw', 'brush', 'brushRect', 'probe',
+    'direct', 'plane', 'nearest', 'sweep', 'draw', 'brush', 'brushRect', 'brushSelect', 'duplicate', 'probe',
     'axisDrag', 'slide', 'move', 'moveSeries', 'connect', 'nest', 'pan',
 ];
 
@@ -834,4 +834,78 @@ export function recenterSpan(node, chA, chB, pointer, datum) {
     const va = chA.scale.invertValue(p1);
     const vb = chB.scale.invertValue(p2);
     return numOf(va) <= numOf(vb) ? { a: va, b: vb } : { a: vb, b: va };
+}
+
+/**
+ * Translate a row's positional channels by (dx, dy) pixels from `startRow`,
+ * writing into a copy of `targetRow`. Works across continuous, discrete
+ * (band/point), offset (xOffset/yOffset), span (x1/x2, y1/y2), and paired
+ * geographic (lon/lat) scales.
+ * @param {any} startRow the row as it stood at dragstart
+ * @param {any} targetRow the row object to copy non-moved fields from
+ * @param {import('../types').ResolvedChannel[]} channels
+ * @param {number} dx @param {number} dy
+ * @param {Record<string, any>} [markChannels]
+ * @returns {{ row: any, moved: boolean }}
+ */
+export function translateRow(startRow, targetRow, channels, dx, dy, markChannels = {}) {
+    const next = { ...targetRow };
+    let moved = false;
+    if (!startRow || !channels || !channels.length) return { row: next, moved };
+
+    // Paired channels (lon, lat): shift in screen space as a pair.
+    const hasPaired = channels.some((ch) => ch.scale && ch.scale.paired);
+    const pairedAt = hasPaired ? rowPixel(channels, startRow) : null;
+    const pairedPtr = pairedAt ? { x: pairedAt.x + dx, y: pairedAt.y + dy } : null;
+
+    // Span pairs (x1/x2, y1/y2): keep each span's pixel width rigid against range edges.
+    /** @type {Set<string>} */
+    const handledSpans = new Set();
+    for (const [loName, hiName, axis] of /** @type {const} */ ([['x1', 'x2', 'x'], ['y1', 'y2', 'y']])) {
+        const chA = channels.find((c) => c.name === loName);
+        const chB = channels.find((c) => c.name === hiName);
+        if (!chA || !chB || !chA.scale || !chB.scale || !chA.scale.invertible || !chB.scale.invertible) continue;
+        if (chA.scale.paired || chB.scale.paired) continue;
+        const pa = chA.scale.encode(startRow[chA.field]);
+        const pb = chB.scale.encode(startRow[chB.field]);
+        if (typeof pa !== 'number' || Number.isNaN(pa) || typeof pb !== 'number' || Number.isNaN(pb)) continue;
+        const rawDelta = axis === 'y' ? dy : dx;
+        const [rLo, rHi] = reachExtent(chA.scale);
+        const lo = Math.min(pa, pb), hi = Math.max(pa, pb);
+        const clamped = hi - lo >= rHi - rLo ? 0 : clamp(rawDelta, rLo - lo, rHi - hi);
+        next[chA.field] = chA.scale.invertValue(pa + clamped);
+        next[chB.field] = chB.scale.invertValue(pb + clamped);
+        handledSpans.add(loName);
+        handledSpans.add(hiName);
+        moved = true;
+    }
+
+    for (const ch of channels) {
+        if (!ch || !ch.field || !ch.scale || !ch.scale.invertible) continue;
+        if (handledSpans.has(ch.name) || ch.name === 'length') continue;
+        if (ch.scale.paired) {
+            if (!pairedPtr) continue;
+            const v = invertChannel(ch, pairedPtr);
+            if (v !== undefined) { next[ch.field] = v; moved = true; }
+            continue;
+        }
+        const parent = offsetParentOf(ch.name);
+        if (parent && /** @type {any} */ (ch.scale).parent) {
+            const parentField = markChannels[parent] && markChannels[parent].field;
+            const parentSlot = parentField != null ? slotOf(/** @type {any} */ (ch.scale).parent, startRow[parentField]) : null;
+            const localPx = ch.scale.encode(startRow[ch.field]);
+            if (!parentSlot || typeof localPx !== 'number' || Number.isNaN(localPx)) continue;
+            const v = ch.scale.invertValue(parentSlot.start + localPx + (parent === 'y' ? dy : dx));
+            if (v !== undefined) { next[ch.field] = v; moved = true; }
+            continue;
+        }
+        const axis = axisOf(ch.name);
+        if (axis !== 'x' && axis !== 'y') continue;
+        if (startRow[ch.field] === undefined) continue;
+        const from = ch.scale.encode(startRow[ch.field]);
+        if (typeof from !== 'number' || Number.isNaN(from)) continue;
+        const v = ch.scale.invertValue(from + (axis === 'y' ? dy : dx));
+        if (v !== undefined) { next[ch.field] = v; moved = true; }
+    }
+    return { row: next, moved };
 }

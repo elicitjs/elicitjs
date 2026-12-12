@@ -717,7 +717,11 @@ export function settleLayout({
         });
         for (const [i, d] of movers) {
             if (tree.ancestorsOf(i).some((a) => movers.has(a))) continue;
-            for (const j of tree.descendantsOf(i)) shift(j, d.dx, d.dy);
+            for (const j of tree.descendantsOf(i)) {
+                // Skip descendants the commit already moved directly (e.g. multi-selection move).
+                if (rows[j] !== before[j]) continue;
+                shift(j, d.dx, d.dy);
+            }
         }
     }
 

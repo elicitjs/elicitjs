@@ -1,0 +1,25 @@
+const chart = Elicit({
+  width: 400, height: 240,
+  margins: { top: 16, right: 16, bottom: 32, left: 40 },
+  data: [
+    { name: "Q1", value: 30 },
+    { name: "Q2", value: 55 },
+    { name: "Q3", value: 45 },
+    { name: "Q4", value: 70 },
+  ],
+  schema: {
+    name: ["Q1", "Q2", "Q3", "Q4"],
+    value: [0, 100],
+  },
+  marks: [
+    barY({
+      fill: "#50AEB7",
+      channels: { x: "name", y: { field: "value", edit: move() } },
+      edits: [
+        edit.brushSelect({ shape: "x" }),
+        edit.select({ multi: true }),
+      ],
+    }),
+  ],
+});
+mount(chart.dom());

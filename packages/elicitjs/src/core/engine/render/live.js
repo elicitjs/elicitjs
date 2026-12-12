@@ -56,7 +56,7 @@ function strokeRows(ctx, table) {
     const held = isHierarchy ? heldStill() : null;
     const settle = () => settledNodes(chart.tables, null, null, {
         since: chart.strokeNodes, preview: true, keepSize: held,
-        yields: chart.strokeRow != null ? new Set([chart.strokeRow]) : null,
+        yields: chart.strokeRows || (chart.strokeRow != null ? new Set([chart.strokeRow]) : null),
     }, table);
     if (!layoutTracks.has(table)) return settle();
     const found = isHierarchy ? nestingOf(schemaSpec) : null;

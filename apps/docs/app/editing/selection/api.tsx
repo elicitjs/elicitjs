@@ -38,6 +38,50 @@ export const api: ApiEntry[] = [
     ],
   },
   {
+    name: "edit.brushSelect",
+    json: ['edit.brushSelect'],
+    summary: (
+      <>
+        Drag a marquee box, 1D band, or freehand lasso over the plot to select every mark inside. Works across any positional scale (continuous, temporal, log, band, point, or geographic). Dragging any selected mark with <code className="inline">edit.move()</code> moves every selected row together.
+      </>
+    ),
+    signatures: [
+      "edit.brushSelect({ shape, multi, exclusive, clear, live }) → Edit",
+    ],
+    options: [
+      {
+        name: "shape",
+        type: "'rect' | 'lasso' | 'x' | 'y'",
+        default: "'rect'",
+        desc: "Brush geometry: a 2D rectangle ('rect'), a freehand polygon ('lasso'), a full-height x-band ('x'), or a full-width y-band ('y').",
+      },
+      {
+        name: "multi",
+        type: "boolean",
+        default: "true",
+        desc: "Shift- or meta-drag adds the brushed marks to the existing selection; a plain brush replaces it.",
+      },
+      {
+        name: "exclusive",
+        type: "boolean",
+        default: "true",
+        desc: "A plain brush replaces the selection. false makes every brush additive with no modifier.",
+      },
+      {
+        name: "clear",
+        type: "boolean",
+        default: "true",
+        desc: "Clicking empty space clears the selection. false leaves the selection intact.",
+      },
+      {
+        name: "live",
+        type: "boolean",
+        default: "true",
+        desc: "Updates the selection during the drag. false commits only on release.",
+      },
+    ],
+  },
+  {
     name: "Selection API",
     json: false,
     summary: (

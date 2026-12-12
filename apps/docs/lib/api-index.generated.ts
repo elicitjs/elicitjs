@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.7.0-alpha.0";
-export const API_GENERATED_AT = "2026-12-11T17:43:46.645Z";
+export const API_GENERATED_AT = "2026-12-12T22:05:11.734Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -31,7 +31,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "edit",
     "blurb": "Edits map a gesture back through a scale to write a column.",
-    "count": 56
+    "count": 58
   },
   {
     "namespace": "constraints",
@@ -1713,6 +1713,46 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "edit",
     "group": "edit",
+    "name": "brushSelect",
+    "qualified": "edit.brushSelect",
+    "call": "edit.brushSelect(options)",
+    "own": [
+      "shape",
+      "multi",
+      "exclusive",
+      "clear",
+      "live"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit",
     "name": "brushSpan",
     "qualified": "edit.brushSpan",
     "call": "edit.brushSpan(options)",
@@ -1856,6 +1896,43 @@ export const API_INDEX: ApiIndexEntry[] = [
       "grabs"
     ],
     "docs": "/editing/gestures"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit",
+    "name": "duplicate",
+    "qualified": "edit.duplicate",
+    "call": "edit.duplicate(options)",
+    "own": [
+      "defaults",
+      "mode"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing/existence"
   },
   {
     "namespace": "edit",
