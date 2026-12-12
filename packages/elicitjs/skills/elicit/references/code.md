@@ -16,6 +16,8 @@ Inside `channels`, strings name fields. On the mark, `fill: "red"` sets a consta
 
 - There are no imports. Marks, elements, constraints and the universal edits are bare names (`barY`, `axisX`, `clamp`, `move`). Scoped edits stay under `edit.*`: `edit.line.draw()`.
 - `guides.*`, `layout.*`, `looks.*`, `widgets.*`, `format.*`, `compile`, `registerFunction`, `d3`, `themes` and `vancouver` (the docs' GeoJSON sample) are in scope.
+- Use `authoring.*` for JavaScript helpers such as `authoring.positionalKeys(channels)`. For picking, use `chart.hit(point, { reach })` or `authoring.nearestMark` in a driver. Compute custom geometry locally. These helpers have no JSON keywords.
+- `looks.rough()` works with SVG and canvas. The experimental shader looks need `renderer: "canvas"` and WebGL. Without WebGL the chart remains editable with the shaders skipped.
 - `Elicit()` returns a chart. Mount its node with `mount(chart.dom())`, or end the code with the chart or a spec object.
 - `check_spec` returns the JSON form of the code when it has one. `ask_with_visual` takes only JSON.
 - `code` runs on your machine with your privileges. A 5-second timeout stops an infinite loop; it isn't a sandbox.

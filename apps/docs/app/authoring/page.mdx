@@ -128,16 +128,52 @@ Put a whole-dataset plane gesture (`create`, `rotate`, …) on exactly one mark.
 
 <Section id="helpers" title="Helpers to reuse">
 
-Reuse these for proximity and minting:
+Import helpers by name from `elicitjs/authoring` or use the `authoring` namespace from `elicitjs`.
 
-- `invertChannel` / `recenterSpan` / `markCenter`: pointer ↔ data for positional edits
-- `schemaDefaults(schema)`: mint a row with every field set to its default (or `null`)
-- `authoring.nextSeriesKey(data, seriesField, schema?)`: the next free series id for a new line
-- `nearestMark` / `nearestSeries` / `nearestMarkOnAxis`: shared distance pickers
+```js
+import { categorySlot, positionalKeys } from "elicitjs/authoring";
+
+// In build(data, scales), place a bar inside its category.
+const { xKey } = positionalKeys(channels);
+const { start, width } = categorySlot(scales, channels, "x", d, xKey, i, data);
+```
+
+### Position and scale
+
+- Use `positionalKeys(channels)` for the mark's `xKey` and `yKey`. Read the column that groups rows with `seriesFieldOf(channels)`. For a directional mark, `resolveValueAxis(channels, scales, options)` returns `"x"` or `"y"`.
+- Call `encodeValue(scales, channels, name, value)` to place a computed value such as a fitted mean. Use `baselineOf(scale)` for the pixel nearest zero in the scale's range.
+- Check `isDiscrete(scale)` for a category scale and `isBand(scale)` for one that gives each category a width. Read a row's category with `categoryOf(channels, name, d, key, i, data)`.
+- For a whole band, use `bandStartOf(scale, value)` and `bandwidthOf(scale)`. For grouped bars, `categorySlot` includes the offset within the band.
+- For a radial mark, `angularBand(scale, value)` gives the category's angular interval. Draw its centre line with `arcSpine(cx, cy, radius, startDeg, endDeg)`.
+- Call `projectPoint(projection, lon, lat)` for a map position. Skip the point if the result is `null`.
+
+### Appearance and text
+
+- Read the chart theme with `themeOf(scales)`. Use `markDefaults(scales, name, fallbacks)` for a mark's defaults and `resolveHandles(scales, options)` for the handles' size, colours, visibility and grab behaviour.
+- Resolve a glyph with `resolveSymbol(scales, channels, d, i, data)`. Pass it to `symbolNode(glyph, cx, cy, size)` to centre it on the point.
+- Use `resolveFormat(format)` for a callback or a D3 format string. Measure a label's width with `measureText(text, font)`. Use `wrapText(text, { maxWidth })` for lines or `noteBox(text, options)` for the padded dimensions of a sticker.
+
+### Edits and picking
+
+- Use `resolveMarkNode(ctx)` for the picked node and `markCenter(node)` for its centre. For a multi-handle mark, `claimEdge(edit, name)` restricts the edit to the matching tagged handle. Check `grabsNode(edit, node)` or find a suitable handle with `nodeForRow(nodes, edit, row)`.
+- Use `pickThreshold(edit)` with `nearestMark`, `nearestSeries` or `nearestMarkOnAxis` to limit how far a pick can reach.
+- Invert a pointer with `invertChannel` or move an interval with `recenterSpan`. Use `linearInvert(px, start, end, lo, hi)` for a straight track with its own pixel range. Read the choices for a cycle with `discreteDomain(channel, schema)`.
+- Start a row with `schemaDefaults(schema)`. For a pointer gesture, `mintDatum(ctx)` also fills in values from the gesture. Use `nextCategory(data, field, domain)` for a free category or `nextSeriesKey(data, seriesField, schema)` to start a line.
+- Report an unsupported option with `warn(code, key, message, { at: option })`. Choose a [warning code](/warnings) and reuse the same key for repeated reports of the same problem.
 
 To restyle the built-in [widgets](/widgets), register a design: [`authoring.registerDesign`](/widgets#new-design).
 
 For a custom edit that creates rows, set `cardinality: "append"` so constraints know which row is new. For an edit that runs the pointer back through a scale, set `inverts: true` so the dead-drag guard can check the channel. To drive an edit from external UI, give it a `name` and call [`chart.control(name)`](/editing/external-controls).
+
+</Section>
+
+<Section id="custom-geometry" title="Custom geometry and picking">
+
+Keep the calculations specific to your mark in its `build` function. For example, sample a fitted curve in data units and use `encodeValue` to place each sample. Pass the resulting points to your line so drawing and picking follow the same curve.
+
+For a grouped bar, use `categorySlot` to get its start and width. For a stack, the built-in [bar](/marks/bar) and [arc](/marks/arc) marks support the `stack` channel. If you implement your own stack, compute the segment bounds and keep the row indices in stacking order.
+
+Use [`chart.hit(point, { reach })`](/editing/external-controls) to find the piece under a pointer. In a driver, use `nearestMark(marks, x, y, threshold)` for the row index. Write a custom distance function when your mark needs a different picking rule.
 
 </Section>
 

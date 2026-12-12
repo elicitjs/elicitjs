@@ -5,18 +5,18 @@ Phases 1–3.5 share `fix/phase-1-api-audit`. Run commands from the repository r
 
 ## Start here
 
-The first three phases are committed. The docs and playground review builds on those commits.
+Phases 1 through 5 are committed. Phase 3.5 is `adad35c`, Phase 4 is `50e6508` and Phase 5 is `3529f4b`. The Phase 6 review is on `feat/phase-4-typescript`.
 Phase 1 is commit `fa58daf`. Phase 2 is commit `cdc7af2`. Phase 3 is commit `1617511`. Keep the full forms valid alongside the new shorthand.
 
 | Phase | Status | Next action |
 | --- | --- | --- |
-| 1. Stabilise the public API | Committed as `fa58daf`. | Review the behaviour changes, tests and package diff before merging. |
+| 1. Stabilise the public API | Committed as `fa58daf`. | Preserve the dataset and control contracts. |
 | 2. Simplify authoring | Committed as `cdc7af2`. | Keep the comparison below as a baseline for future syntax changes. |
 | 3. Unify application APIs | Committed as `1617511`. | Review the typed consumer examples and the decision to defer a separate commit event. |
 | 3.5. Review and consolidate | Implemented | Review the live examples, editor changes and verification notes below. |
 | 4. TypeScript and shared definitions | Pilot implemented on `feat/phase-4-typescript` | Review the results below before extending generation. |
 | 5. Dataset performance | Profiled and optimised | Keep change notifications per commit. See the measurements below. |
-| 6. Surface review and release | Future work | Review authoring exports and experimental looks. |
+| 6. Surface review and release readiness | Reviewed | Include the authoring migration notes in the next alpha. |
 
 Before picking up work, read the root and library `AGENTS.md`, the applicable `.claude/rules/` files, and `apps/docs/STYLE.md` for docs.
 For structural work read `packages/elicitjs/ARCHITECTURE.md` and `MARK_CONTRACTS.md`.
@@ -151,8 +151,8 @@ Mean milliseconds per drag event. These small differences from single runs are i
 | Edits and constraints | 28 and 12 | Preserve scoped edit names, `constrain` on an edit and `constraints` on the dataset. |
 | Guides, layout, format | 13, 9, 6 | Keep keyword compatibility across JavaScript and JSON. |
 | Widgets and UI | 21 and 6 | Widgets produce whole specs. Attach UI after chart creation. UI has no JSON form. |
-| Looks | 5 | Already experimental. Exercise canvas and SVG support before making stability claims. |
-| Authoring | 118 | Extension surface. Review each helper's external use and document guarantees before freezing. No removals proposed here. |
+| Looks | 5 | Keep experimental pending broader GPU and browser coverage. |
+| Authoring | 77 | See `AUTHORING-EXPORTS.md` and the package changelog for removals. |
 
 The main entry also exposes `Elicit`, two renderer classes, themes, warning controls and JSON tools.
 Keep `elicitjs/authoring`, `elicitjs/dist`, `elicitjs/spec.schema.json` and `elicitjs/package.json` resolvable.
@@ -407,9 +407,83 @@ Verification passed with 2,914 library tests, 106 MCP tests and 495 browser chec
 in 146 tests. The warning gate covered 82 routes and 435 JSON examples. The
 retained-object reversal kept all 4,000 selected rows across write, undo and redo.
 
-## Longer-term work
+## Phase 6. Surface review and release readiness
 
-- Review authoring exports and experimental looks separately before any API freeze. Preserve existing JSON and saved-answer compatibility. Record any rename or data-meaning change in the package changelog.
+### Authoring
+
+The kit retains the 44 established exports and the 33 helpers documented in the
+authoring guide. All 41 helpers marked for removal in `AUTHORING-EXPORTS.md`
+are internal. The generated subpath declarations also lost seven related types.
+The package changelog covers each migration. Built-in marks and edits continue
+to use the same implementation modules.
+
+The packed gate checks the root and authoring subpath for identical values and
+the bundled kit for matching names and runtime kinds. The three type surfaces
+compile together under strict NodeNext and Bundler resolution. This checks
+availability and compatibility, not the precision of every type. The generated
+kit includes 11 type declarations and 56 function declarations, 11 with an
+explicit `any` return. Review the numeric scale helpers and `claimEdge` first
+when narrowing those types. Arbitrary channel values need separate treatment.
+
+### Experimental looks
+
+Keep all five experimental. `rough` is the first candidate for stabilisation.
+It draws on both renderers and keeps the original hit geometry. The shader
+looks require Canvas with WebGL. SVG reports `renderer-unsupported` for each
+shader. Canvas without a WebGL context reports `load-failed` and draws editable
+unshaded marks. An invalid GLSL body produced an `authoring` warning and the
+chart still accepted a write and undo.
+
+The browser gate checks the actual grain, dots, quantised colour and displaced
+edge in the four shader examples, plus pointer edits under rough, sketch and
+the no-WebGL fallback. The latter disables WebGL in an isolated page. Browser
+coverage here is Chromium only. Before stabilising shaders, test GPU context
+loss and restoration, texture limits and cross-origin imagery on other devices.
+
+A local headless Chromium probe used a 380 by 260 chart with ten points, axes
+and motion disabled. It changed the first y value 24 times, discarded four
+warmups and took the middle time of the remaining 20 writes. Each Canvas
+sample included a one-pixel readback and each SVG sample read layout. Compare
+within a renderer only. The custom fragment swapped red and blue.
+
+| Look | SVG ms | Canvas ms |
+| --- | ---: | ---: |
+| Plain | 0.30 | 0.10 |
+| Rough | 0.30 | 0.40 |
+| Sketch | skipped | 1.50 |
+| Cartoon | skipped | 1.90 |
+| Halftone | skipped | 1.00 |
+| Custom | skipped | 0.80 |
+
+These figures include synchronisation and do not predict frame rates on a
+user's GPU. Every probe restored the previous value with one undo.
+
+### Compatibility
+
+Compared with `v0.7.0-alpha.0`, root export names and the ten namespaces outside
+`authoring` matched. The authoring kit went from 118 to 77 exports. All 339 JSON gallery specs from that tag compiled
+under both versions with identical serialised initial data and schemas. This
+does not establish compatibility for every external saved answer. The public
+version remains unchanged. No release or API freeze was performed.
+
+### Export cleanup verification
+
+The 41 removed runtime names exactly match the original removal list. All 77
+remaining value declarations and 11 retained type declarations match the
+previous commit. The full gate passed with 2,917 library tests, 106 MCP tests,
+503 browser checks in 147 tests and no Elicit warnings across 82 routes.
+The packed checks verify the three authoring surfaces and reject sample
+internal names. The MCP card and docs index were rebuilt.
+
+### Phase 6 verification before the export cleanup
+
+Typechecking, exports, packing, 2,917 library tests and 106 MCP tests passed.
+The warning check covered 82 routes and 435 JSON examples. Chromium crashed
+once on `/marks/text` during the first browser run. The route passed alone,
+then both complete runs passed with four workers on the production gate build.
+JavaScript and JSON each ran 503 checks across 147 tests. The static build
+produced 89 pages. All 33 helper names were present in the exported authoring
+HTML, Markdown and rebuilt MCP index.
 
 ## Verification and maintenance
 

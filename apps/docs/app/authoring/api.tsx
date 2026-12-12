@@ -10,10 +10,10 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "authoring.normalizeMarkOptions(options) → options",
-      "authoring.encodeChannel(scales, channels, name, datum, fallback) → any",
-      "authoring.encodeAngle(scales, channels, datum, fallback?) → number",
-      "authoring.resolveStyle(scales, channels, datum, defaults?) → style",
+      "authoring.normalizeMarkOptions(options, { mark, allow }?) → options",
+      "authoring.encodeChannel(scales, channels, name, datum, fallback?, index?, data?) → any",
+      "authoring.encodeAngle(scales, channels, name, datum, fallback?, index?, data?) → number",
+      "authoring.resolveStyle(scales, channels, datum, defaults?, index?, data?) → style",
     ],
     options: [
       {

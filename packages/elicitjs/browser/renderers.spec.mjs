@@ -146,6 +146,23 @@ test('Looks', async ({ page }) => {
     const halftoneRow = await rowOf(2);
     check('looks: the halftone shader breaks the fill into dots', halftoneRow.clear > 0 && halftoneRow.solid > 0, JSON.stringify(halftoneRow));
 
+    // Cartoon rounds colours to quarters. The custom shader shifts each scanline.
+    const cartoon = await barPixel(page, '#shaders', 1);
+    check('looks: cartoon quantises the bar colour', cartoon[3] === 255 &&
+        cartoon.slice(0, 3).every(c => Math.abs(c - Math.round(c * 4 / 255) * 255 / 4) <= 1), String(cartoon));
+    const edges = await page.locator('#custom .chart canvas').evaluate(c => {
+        const k = c.width / c.clientWidth;
+        const { data, width } = c.getContext('2d').getImageData(275 * k, 130 * k, 50 * k, 75 * k);
+        const offsets = new Set();
+        for (let i = 0; i < data.length; i += width * 4) {
+            for (let j = 0; j < width; j++) {
+                if (data[i + j * 4 + 3] > 128) { offsets.add(j); break; }
+            }
+        }
+        return offsets.size;
+    });
+    check('looks: the custom shader bends the bar edge', edges >= 3, String(edges));
+
     const sketchBefore = await ysOf('#shaders');
     await page.locator('#shaders .chart canvas').first().scrollIntoViewIfNeeded();
     const skBox = await page.locator('#shaders .chart canvas').first().boundingBox();
@@ -177,6 +194,45 @@ test('Looks', async ({ page }) => {
     await settled();
     const energyAfter = await energyOf();
     check('looks: a glyph part under rough still takes its drag', energyAfter > energyBefore + 0.05, `energy ${energyBefore} -> ${energyAfter}`);
+});
+
+// Inside bar D, away from the edge and the custom shader's displacement.
+function barPixel(page, section, index) {
+    return page.locator(section + ' .chart canvas').nth(index).evaluate(c => {
+        const k = c.width / c.clientWidth;
+        return [...c.getContext('2d').getImageData(Math.round(320 * k), Math.round(190 * k), 1, 1).data];
+    });
+}
+
+test('Looks keep the canvas editable without WebGL', async ({ page }) => {
+    await page.addInitScript(() => {
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+            return kind === 'webgl' ? null : original.call(this, kind, ...args);
+        };
+    });
+    const warnings = [];
+    page.on('console', m => { if (m.text().includes('looks: this browser gave no WebGL')) warnings.push(m.text()); });
+    await open('/looks', '#order .chart canvas');
+    check('looks: missing WebGL warns once', warnings.length === 1, warnings.join(' | '));
+    const plain = await barPixel(page, '#shaders', 0);
+    check('looks: fallback paints an opaque bar', plain[3] === 255 && plain[0] !== plain[1], String(plain));
+    for (const [section, index] of [['#shaders', 1], ['#shaders', 2], ['#custom', 0]]) {
+        const pixel = await barPixel(page, section, index);
+        check(`looks: fallback ${section} ${index} matches the unshaded bar`, String(pixel) === String(plain), String(pixel));
+    }
+    const canvas = page.locator('#shaders .chart canvas').first();
+    await canvas.evaluate(c => c.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await settled();
+    const box = await canvas.boundingBox();
+    const before = await ysOf('#shaders');
+    await page.mouse.move(box.x + 324, box.y + 150);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 324, box.y + 60, { steps: 10 });
+    await page.mouse.up();
+    await settled();
+    const after = await ysOf('#shaders');
+    check('looks: fallback edits the original bar', after[3] > before[3] + 5, JSON.stringify({ before, after, box }));
 });
 
 test('The space-saving axis puts its labels inside the plot (/marks/axes)', async ({ page }) => {

@@ -171,10 +171,10 @@ describe('a chart with looks', () => {
         chart.destroy();
     });
 
-    it('warns when its renderer cannot run a shader, and not for geometry', () => {
-        const seen = captureWarnings(() => Elicit(spec({ looks: [looks.rough(), looks.halftone()] })).destroy());
+    it.each(['sketch', 'cartoon', 'halftone', 'custom'])('SVG skips %s and keeps rough', (name) => {
+        const seen = captureWarnings(() => Elicit(spec({ looks: [looks.rough(), make[name]()] })).destroy());
         expect(seen).toHaveLength(1);
-        expect(seen[0]).toMatch(/looks\.halftone\(\) is a shader, which this renderer cannot run/);
+        expect(seen[0]).toContain(`looks.${name}() is a shader, which this renderer cannot run`);
     });
 
     it('does not warn on a renderer that supports shaders', () => {

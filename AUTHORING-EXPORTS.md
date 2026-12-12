@@ -1,8 +1,34 @@
 # `authoring.*` exports: decision list (D8)
 
-Recomputed 2026-12-08 on `fix/audit-decisions`, after the seven unused names were dropped.
+## Phase 6 decision, 11 December 2026
 
-## How usage was counted
+The authoring kit now exports **77 runtime names**. The 41 helpers marked
+**drop** below remain internal to the library. This breaks direct imports from
+`elicitjs/authoring` and calls through the root or bundled `authoring` namespace.
+The [changelog](packages/elicitjs/CHANGELOG.md#unreleased) lists every removal,
+the seven associated TypeScript types and migration options.
+
+The decision keeps 44 established helpers and metadata exports plus the 33
+helpers documented in `/authoring#helpers`. The MCP catalog and widget recipes
+read the grammar metadata. The square example uses `positionalKeys` and forwards
+row indices and data to derived channels.
+
+Use the chart's public hit query for picking, `categorySlot` for grouped bands
+and `projectPoint` with the chart projection for geographic marks. Custom
+geometry, sampling, grouping and validation can live with the extension.
+The packed consumer check compares all three entry points and verifies that
+representative internal names are absent from JavaScript and TypeScript.
+
+The counts in the original inventory describe the 8 December search. A follow-up
+scan of docs, browser checks, scripts, the skill and MCP source found no calls
+through the public kit to the 41 removed helpers. Internal tests can still import
+the implementation modules. External applications may need to migrate.
+
+## Original inventory, 8 December 2026
+
+Recomputed on `fix/audit-decisions` after the seven unused names were dropped.
+
+### How usage was counted
 
 A script (`scratchpad/usage.mjs`) took every name `src/authoring/index.js` re-exports and searched for
 it as a whole word in `packages/elicitjs/test`, `packages/elicitjs/scripts`, root `scripts`,
@@ -18,7 +44,7 @@ I then read each hit and threw out the ones that are not a use of the export:
 - `resolveHandles`: `test/allow-lists.test.js` matches the call's text in the library source; it does not call the export.
 - `resolveFormat`: `test/json-compile.test.js` asserts that it is *not* in `format`.
 - `valueAt`, `sampleLines`: a parameter and a local variable with the same name.
-- `mintDatum`: only prose. `apps/docs/STYLE.md` says it is "an internal helper, not exported", which is out of date: it is exported.
+- `mintDatum` appeared in prose about the creation tutorial. The authoring kit exports it.
 
 **Result:** there were 125 exports; 59 are used outside `src` and 66 are not. Of the 66, the seven
 below are removed now and **59 remain for decision**. The audit counted 53 (46 left after the seven).
@@ -26,8 +52,8 @@ My count is stricter: comments, prose, matching on library source text, and
 same-named locals do not count.
 
 **Note on test uses:** most tests import from the source file (`../src/edit/pick.js`), not
-through `authoring`. Dropping such an export does not touch the test. Only `resolveValueAxis` and
-`designNames` are reached through `authoring` in tests.
+through `authoring`. Dropping such an export does not touch the test. Examples of tests that do go through the barrel include `resolveValueAxis`,
+`designNames`, `registerDesign`, `registerDriver` and `registerIcon`.
 
 Already removed (D8 part 1): `invertPoint`, `AXIS_CHROME`, `isWebMercator`, `DEFAULT_PICK_THRESHOLD`,
 `STANDARD_STYLE_CHANNELS`, `degToRad`, `paramChannels`.
@@ -41,8 +67,7 @@ Totals. For the 59 used nowhere: keep and document 27, drop 32. For the 59 used 
 keep and document 6 (used only by a test, an exploration or an example scope: `bandwidthOf`, `baselineOf`,
 `resolveValueAxis`, `nextCategory`, `wrapText`, `noteBox`); drop 9 (used only by tests that import the
 source file: `slotOf`, `slotWidthOf`, `LINK_SHAPES`, `stackOrder`, `distanceToMark`, `hitTest`,
-`createProjection`, `tileCover`, `tileUrl`). If every drop were taken, `authoring` would go from 118 names
-to 77.
+`createProjection`, `tileCover`, `tileUrl`). Phase 6 applied all 41 removals.
 
 ---
 
@@ -55,7 +80,7 @@ to 77.
 | `encodeAngle` | Resolves the `angle` channel to math degrees. | docs: authoring `api.tsx` | **keep**. |
 | `categoryOf` | A datum's category on a band or point axis. | nowhere | **keep and document**: the counterpart of `encodeChannel` for a category axis, and the rules require it. |
 | `categorySlot` | The pixel interval a datum takes on a category axis, offsets included. | nowhere (a comment in `test/offset.test.js`) | **keep and document**: a band mark that honours `xOffset`/`yOffset` needs it. |
-| `positionalKeys` | The `xKey`/`yKey` a mark reports to edits and constraints. | nowhere | **keep and document**: the `Mark` contract (`xKey`, in `api.tsx`) asks for these, and the rules say to take them from here. |
+| `positionalKeys` | The `xKey`/`yKey` a mark reports to edits and constraints. | custom square example | **keep and document**: the `Mark` contract (`xKey`, in `api.tsx`) asks for these, and the rules say to take them from here. |
 | `resolveValueAxis` | Which axis a directional mark's value runs along. | test: orientation (through `authoring`) | **keep and document**: a custom directional mark answers orientation the library's way. |
 | `orientationOf` | Turns `'x'`/`'y'` into `'horizontal'`/`'vertical'`. | nowhere | **drop**: a one-line ternary. |
 | `seriesFieldOf` | The field that groups rows into series. | nowhere | **keep and document**: a custom line-family mark needs the same series rule as `line`. |
@@ -89,7 +114,7 @@ to 77.
 | `warnUnknownElementOptions` | The unknown-option check for a chart element. | nowhere | **drop**: there is no custom element to write, and no docs for one. |
 | `themeOf` | The theme a mark's `build` sees. | nowhere | **keep and document**: a custom mark takes its default ink from it. |
 | `markDefaults` | A mark's default style with `theme.marks[name]` layered on. | nowhere | **keep and document**: what a custom mark passes to `resolveStyle` as defaults. |
-| `warn` | The library's one way to report a problem to the spec author. | nowhere (the `authoring` warning code points to /authoring) | **keep and document**: "no silent degradation" applies to custom marks too, and the `authoring` warning code sends readers to a page that does not show `warn`. |
+| `warn` | The library's one way to report a problem to the spec author. | nowhere (the `authoring` warning code points to /authoring) | **keep and document**: "no silent degradation" applies to custom marks too, and the `authoring` warning code sends readers to this guide. |
 
 ## Polar geometry
 
@@ -142,7 +167,7 @@ can edit would need every one of them.
 | --- | --- | --- | --- |
 | `measureText` | A string's rendered width in px. | nowhere (canvas stubs only) | **keep and document**: a custom mark or guide that sizes a label. The public-api rule names it as authoring. |
 | `wrapText` | Word-wraps a string to a width. | explorations gallery (a tip `text` function) | **keep and document**: same use. |
-| `noteBox` | The box `sticker` sizes a note to. | docs example scope (`apps/docs/lib/elicitScope.ts`), MCP scope (`packages/mcp/src/scope.js`), explorations | **keep and document**: both example scopes expose it, but no page shows it. |
+| `noteBox` | The box `sticker` sizes a note to. | docs example scope (`apps/docs/lib/elicitScope.ts`), MCP scope (`packages/mcp/src/scope.js`), explorations | **keep and document**: both example scopes expose it. |
 
 ## Option lists and the JSON grammar
 
@@ -172,7 +197,7 @@ may not import another by path, so these must stay exported.
 | `SPEC_POSITIONAL` | Positional factory arguments in JSON. | same | **keep**. |
 | `SPEC_OPAQUE` | Options that hold the author's data, passed through as is. | scripts, MCP | **keep**. |
 | `NAMESPACES` | The namespaces `compile` resolves keywords in. | tests, scripts, docs generator, MCP | **keep**. |
-| `resolveFormat` | Turns a `format` option (function or d3 specifier) into a formatter. | nowhere (a test asserts it is not in `format`) | **keep and document**: a custom guide or mark that takes `format` should read it the library's way. |
+| `resolveFormat` | Turns a `format` option (function or d3 specifier) into a formatter. | packed consumer fixture | **keep and document**: a custom guide or mark that takes `format` should read it the library's way. |
 
 ## Writing an edit
 
@@ -185,7 +210,7 @@ may not import another by path, so these must stay exported.
 | `schemaDefaults` | A new row's starting values from the schema. | docs: authoring page, `api.tsx`; test (by path) | **keep**. |
 | `nextSeriesKey` | A series key not yet in the data. | docs: authoring page; test (by path) | **keep**. |
 | `nextCategory` | The first declared category no row uses. | test: series-keys (by path) | **keep and document**: a custom creator on a category field needs it; documented next to `nextSeriesKey`. |
-| `mintDatum` | Mints one new row: schema defaults, then `defaults`, then the inverted pointer. | nowhere (STYLE.md wrongly says it is not exported) | **keep and document**: the core every creator is built on. A custom create edit needs it. Fix the STYLE.md lines either way. |
+| `mintDatum` | Mints one new row: schema defaults, then `defaults`, then the inverted pointer. | authoring guide | **keep and document**: the core every creator is built on. A custom create edit needs it. |
 | `claimEdge` | Keeps an edit to one tagged handle of a multi-handle feature. | nowhere | **keep and document**: the authoring page's "Glyphs" section tells readers to "use `node.channel` with a `when` guard", which the marks rule forbids (a plane or probe edit has no node). It should point to `claimEdge`. |
 | `grabsNode` | Does this edit act on this node. | nowhere | **keep and document**: a custom driver that picks a node must respect `grabs`. |
 | `nodeForRow` | The node an edit acts on for a row. | nowhere | **keep and document**: a custom driver going from a row to the node to pass to `runEdit`. |

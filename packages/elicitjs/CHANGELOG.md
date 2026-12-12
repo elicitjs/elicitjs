@@ -4,6 +4,30 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 ## Unreleased
 
+**Breaking changes to the authoring kit**
+
+The following helpers are now internal. Remove their named imports from
+`elicitjs/authoring` and replace calls through `authoring` in `elicitjs` or
+`elicitjs/dist`. Built-in marks, edits, JSON keywords and saved row formats
+are unchanged by this cleanup.
+
+| Removed names | Migration |
+| --- | --- |
+| `orientationOf`, `bandSpan`, `rangeExtent`, `slotOf`, `slotWidthOf`, `offsetScaleOf` | Use `resolveValueAxis` for the value axis, `categorySlot` for a grouped band and the scale's `range()` for its endpoints. |
+| `HANDLE_DEFAULTS`, `warnUnknownElementOptions` | Use `resolveHandles` for resolved handle sizes and colours. Validate custom options locally and report problems with `warn`. |
+| `arcSpan`, `needleTriangle` | Supply your own angles and vertices using `polarToXY`, `arcPath` or `arcSpine`. |
+| `readParams`, `anchorsOf`, `valueAt`, `lineSegment`, `envelopePolygon`, `nestedEnvelopes`, `sampleLines` | Use `plot.trend` or `plot.trendBand`. For a custom fit, compute the samples locally and position them with `encodeValue`. |
+| `LINK_SHAPES`, `sampleQuadratic`, `sampleCubic` | Use a built-in `plot.link` curve or supply your own path and sampled points in a custom mark. |
+| `groupByPosition`, `stackFieldOf`, `stackOrder`, `orderMembers`, `stackLayout`, `stackDescriptor` | Use the `stack` channel on bars or arcs. A custom stack needs its own grouping, bounds and edit geometry. |
+| `channelDomain`, `acceptPick`, `acceptGesture`, `PICKS`, `STEP_GESTURES`, `andWhen`, `nudgeTarget` | Read the scale domain or use `discreteDomain`. Set `pick`, `gesture` and a combined `when` on `makeEdit`. The engine handles keyboard nudges. |
+| `distanceToMark`, `hitTest`, `edgeInsetOf` | Use `chart.hit(point, { reach })` for a scene view or `nearestMark` for a row index. Define custom distance and inset rules locally. |
+| `widgetLook` | Use `theme.widget` and `registerDesign` to style a widget. |
+| `projectBounds`, `createProjection`, `tileCover`, `tileUrl` | Use `ctx.projection` in a mark, project corners with `projectPoint` and configure map tiles through `plot.geoTile`. |
+
+The subpath also stops exporting the TypeScript types `LinkShape`, `LinkSegment`,
+`LinkBox`, `LinkShapeOptions`, `Tile`, `Shape` and `Check`. Define local types
+for custom connector geometry, tile records or widget validators.
+
 **Added**
 - Group writes with `chart.transaction(() => { ... })` or `dataset.transaction(run)`. The group closes even when the callback throws. The closer form still works.
 - TypeScript infers event arguments and the shape of `getData()` from the schema. A compiled view no longer promises a schema. Check for one when compiling dynamic JSON.
@@ -12,6 +36,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - Use `edit.move("y")` or `edit.move(["x", "y"])` for a mark-level drag.
 
 **Fixed**
+- A selected row keeps its selection when a write changes its values and moves it past other rows with a unique scalar key. Undo and redo reuse the saved snapshot and match large selections faster.
 - `selectWhere(predicate, { all: true })` now selects every matching answer. The three-argument form still works.
 - Strict TypeScript projects can import the package, the bundle and the authoring kit with JavaScript checking disabled.
 - `setDomain` returns false for an unchanged domain and leaves undo and redo alone. Use `null` to reset. An omitted domain now warns and does nothing.

@@ -8,14 +8,13 @@ function square(options = {}) {
     type: "square",
     channels,
     discreteScale: "point",
-    xKey: channels.x && channels.x.field,
-    yKey: channels.y && channels.y.field,
+    ...authoring.positionalKeys(channels),
     build(data, scales, width, height) {
       return data.map((d, i) => {
-        const style = authoring.resolveStyle(scales, channels, d, { fill: "#50AEB7" });
-        const cx = authoring.encodeChannel(scales, channels, "x", d, width / 2);
-        const cy = authoring.encodeChannel(scales, channels, "y", d, height / 2);
-        const r = authoring.encodeChannel(scales, channels, "size", d, 8);
+        const style = authoring.resolveStyle(scales, channels, d, { fill: "#50AEB7" }, i, data);
+        const cx = authoring.encodeChannel(scales, channels, "x", d, width / 2, i, data);
+        const cy = authoring.encodeChannel(scales, channels, "y", d, height / 2, i, data);
+        const r = authoring.encodeChannel(scales, channels, "size", d, 8, i, data);
         const side = Math.max(0, r * 2);
         return {
           type: "rect",

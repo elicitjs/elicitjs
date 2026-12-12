@@ -224,29 +224,6 @@ export function normalizeMarkOptions(options?: any, { except, mark, allow }?: {
     mark?: string;
     allow?: string[];
 }): any;
-/**
- * Validate a chart element's options (`views: 'scale'`). The diagnostics half of
- * normalizeMarkOptions, without the shorthand desugar: an element has no datum,
- * and must not accept the mark style shorthands.
- * @param {string} element the factory name, for the message
- * @param {any} options
- * @param {string[]} allow the element's own option vocabulary
- * @returns {void}
- */
-export function warnUnknownElementOptions(element: string, options: any, allow: string[]): void;
-/**
- * The default handle radius. A mark's `handles` option is one of:
- *   unset   drawn where an edit reaches the row (the default)
- *   true    drawn and grabbable; drawn as ink when nothing edits the mark
- *   false   neither drawn nor grabbable
- *   'hit'   invisible but grabbable, where the shape itself is the affordance
- * `handleRule` turns the option into what a mark draws.
- * @type {{ size: number }}
- */
-export const HANDLE_DEFAULTS: {
-    size: number;
-};
-export function orientationOf(axis: "x" | "y"): "horizontal" | "vertical";
 // ── from src/core/scales.js ─────────────────────────────────────────────────
 /**
  * @param {any} scale
@@ -260,12 +237,6 @@ export function isBand(scale: any): boolean;
  * @returns {boolean}
  */
 export function isDiscrete(scale: any): boolean;
-/**
- * The min/max pixel bounds of a scale's (possibly reversed) range.
- * @param {any} scale
- * @returns {[number, number]}
- */
-export function rangeExtent(scale: any): [number, number];
 /**
  * Thickness a band occupies (bar width/height); fallback for non-band scales.
  * @param {any} scale
@@ -285,59 +256,6 @@ export function bandwidthOf(scale: any, fallback?: any): any;
  * @returns {any}
  */
 export function bandStartOf(scale: any, value: any, fallback?: any): any;
-/**
- * The width of one category's slot on a discrete axis: a band's bandwidth, a
- * point's step (the distance between two ticks, centred on each). Undefined for
- * a continuous scale, which has no slot. What an offset channel's range spans.
- * @param {any} scale
- * @returns {number | undefined}
- */
-export function slotWidthOf(scale: any): number | undefined;
-/**
- * The pixel interval a category occupies on a discrete axis: a band's own
- * interval, or a point's step centred on its tick. Null when the scale is not
- * discrete or the value is not in its domain.
- * @param {any} scale
- * @param {any} value
- * @returns {{ start: number, width: number } | null}
- */
-export function slotOf(scale: any, value: any): {
-    start: number;
-    width: number;
-} | null;
-/**
- * The offset scale nested inside a positional axis for one mark's channel map, or
- * null when the mark declares no offset there, or its parent is not discrete (an
- * offset subdivides a category's slot; a number line has none). Same lookup as
- * every encoding read: the (channel, field) key first, the bare channel after.
- * @param {Record<string, any>} scales
- * @param {Record<string, any> | undefined} channels
- * @param {'x' | 'y'} axis
- * @returns {any}
- */
-export function offsetScaleOf(scales: Record<string, any>, channels: Record<string, any> | undefined, axis: "x" | "y"): any;
-/**
- * The pixel span a mark occupies along a (possibly categorical) axis:
- *   band scale   -> the category's interval [start, start+bandwidth]
- *   no band      -> the full axis extent [0, fullLength]  (rug / strip plot)
- * `inset` (px) shrinks each end; `length` (px) gives a fixed segment centred on
- * the span.
- * @param {any} scale the axis scale for the span dimension (may be null/linear)
- * @param {any} value the datum's category on that axis (band case)
- * @param {number} fullLength the inner pixel length of that axis (no-band case)
- * @param {{ inset?: number, length?: number, slot?: { start: number, width: number } }} [opts]
- *   `slot` states the interval outright — a mark's `categorySlot`, which is the
- *   sub-band when an offset is nested in this axis.
- * @returns {[number, number]} [start, end] in pixels
- */
-export function bandSpan(scale: any, value: any, fullLength: number, { inset, length, slot }?: {
-    inset?: number;
-    length?: number;
-    slot?: {
-        start: number;
-        width: number;
-    };
-}): [number, number];
 /**
  * Pixel baseline (value origin) of a value scale — where a bar starts from.
  * Uses 0 when in the domain, clamped into the range so bars never escape it.
@@ -362,18 +280,6 @@ export function polarToXY(cx: number, cy: number, r: number, deg: number): {
     x: number;
     y: number;
 };
-/**
- * Resolve a mark's arc span in degrees from `arc` / `start` / `end`.
- *   arc: 'semi' (default: left → top → right) | 'full'
- * Explicit start/end win over the named arc.
- * @param {{ arc?: 'semi' | 'full', start?: number, end?: number }} opts
- * @returns {[number, number]}
- */
-export function arcSpan(opts?: {
-    arc?: "semi" | "full";
-    start?: number;
-    end?: number;
-}): [number, number];
 /**
  * SVG path `d` for an annular sector (or a simple arc when innerRadius is 0).
  * Outer rim from startDeg → endDeg, optional inner rim back. Used by axisRadial
@@ -407,397 +313,6 @@ export function arcSpine(cx: number, cy: number, radius: number, startDeg: numbe
  * @returns {[number, number] | null}
  */
 export function angularBand(scale: any, value: any): [number, number] | null;
-/**
- * Triangle vertices for a tapered needle pointing at `deg`.
- * @param {number} cx
- * @param {number} cy
- * @param {number} length
- * @param {number} deg
- * @param {number} [baseWidth]
- * @returns {[number, number][]}
- */
-export function needleTriangle(cx: number, cy: number, length: number, deg: number, baseWidth?: number): [number, number][];
-// ── from src/plot/trendGeometry.js ──────────────────────────────────────────
-/**
- * Read one row's line (`a`, `b`) and the bounds on each. With no uncertainty
- * declared the bounds equal the line (a zero-width band).
- * @param {any} datum
- * @param {Record<string, any>} channels
- * @param {import('../types.js').ScaleMap} scales
- * @param {number} [index]
- * @param {any[]} [data]
- * @returns {{ a: number, b: number, aLo: number, aHi: number, bLo: number, bHi: number }}
- */
-export function readParams(datum: any, channels: Record<string, any>, scales: import("../types.js").ScaleMap, index?: number, data?: any[]): {
-    a: number;
-    b: number;
-    aLo: number;
-    aHi: number;
-    bLo: number;
-    bHi: number;
-};
-/**
- * The two x positions a trend's handles use.
- *   anchor — the pivot the intercept handle sits at and the slope rotates about.
- *            Defaults to 0 when in the x domain, else the domain's first end.
- *   probe  — the slope handle's column under `grip: 'probe'`. Defaults to the
- *            domain's last end.
- * @param {import('../types.js').ScaleMap} scales
- * @param {{ anchor?: number, probe?: number }} [opts]
- * @returns {{ anchor: number, probe: number }}
- */
-export function anchorsOf(scales: import("../types.js").ScaleMap, opts?: {
-    anchor?: number;
-    probe?: number;
-}): {
-    anchor: number;
-    probe: number;
-};
-/**
- * The line y = a + b·x clipped to the plot, extended edge to edge rather than
- * stopping at the domain ends.
- * @param {{ a: number, b: number }} params
- * @param {import('../types.js').ScaleMap} scales
- * @param {Record<string, any>} channels
- * @param {number} width
- * @param {number} height
- * @returns {{ x1: number, y1: number, x2: number, y2: number } | null}
- */
-export function lineSegment(params: {
-    a: number;
-    b: number;
-}, scales: import("../types.js").ScaleMap, channels: Record<string, any>, width: number, height: number): {
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-} | null;
-/**
- * The envelope polygon of a line family, in plot pixels, clipped to the plot.
- * Exact on straight scales: the x-domain ends plus x = 0 (the kink) when that lies
- * between them. Sampled on a bent scale, where each edge is a curve.
- * @param {{ aLo: number, aHi: number, bLo: number, bHi: number }} params
- * @param {import('../types.js').ScaleMap} scales
- * @param {Record<string, any>} channels
- * @param {number} width
- * @param {number} height
- * @returns {[number, number][]}
- */
-export function envelopePolygon(params: {
-    aLo: number;
-    aHi: number;
-    bLo: number;
-    bHi: number;
-}, scales: import("../types.js").ScaleMap, channels: Record<string, any>, width: number, height: number): [number, number][];
-/**
- * `levels` nested envelopes, innermost first: the band at increasing fractions of
- * its spread. Stacked at low opacity they darken toward the line.
- * @param {{ a: number, b: number, aLo: number, aHi: number, bLo: number, bHi: number }} params
- * @param {number} levels
- * @param {import('../types.js').ScaleMap} scales
- * @param {Record<string, any>} channels
- * @param {number} width
- * @param {number} height
- * @returns {[number, number][][]}
- */
-export function nestedEnvelopes(params: {
-    a: number;
-    b: number;
-    aLo: number;
-    aHi: number;
-    bLo: number;
-    bHi: number;
-}, levels: number, scales: import("../types.js").ScaleMap, channels: Record<string, any>, width: number, height: number): [number, number][][];
-/**
- * Draw `samples` lines from the family.
- *
- * `'normal'` treats the bounds as a `sigma`-wide envelope (default 1.96, so ~95%
- * of draws land inside). Each side is scaled separately, so an asymmetric range
- * samples asymmetrically; a symmetric one is `Normal(mid, spread / sigma)`.
- * `'uniform'` draws flat across the bounds.
- * @param {{ a: number, b: number, aLo: number, aHi: number, bLo: number, bHi: number }} params
- * @param {{ samples?: number, seed?: number, distribution?: string, sigma?: number }} [opts]
- * @returns {{ a: number, b: number }[]}
- */
-export function sampleLines(params: {
-    a: number;
-    b: number;
-    aLo: number;
-    aHi: number;
-    bLo: number;
-    bHi: number;
-}, opts?: {
-    samples?: number;
-    seed?: number;
-    distribution?: string;
-    sigma?: number;
-}): {
-    a: number;
-    b: number;
-}[];
-export function valueAt(p: {
-    a: number;
-    b: number;
-}, x: number): number;
-// ── from src/plot/linkGeometry.js ───────────────────────────────────────────
-export type LinkShape = {
-    /**
-     * authored SVG path
-     */
-    d?: string | undefined;
-    /**
-     * polyline the renderer interpolates
-     */
-    points?: [number, number][] | undefined;
-    /**
-     * d3 curve name for `points`
-     */
-    curve?: string | undefined;
-    /**
-     * sampled polyline for the grab path
-     */
-    hit?: [number, number][] | undefined;
-    /**
-     * the shape's own source endpoint
-     */
-    start: {
-        x: number;
-        y: number;
-    };
-    /**
-     * the shape's own target endpoint
-     */
-    end: {
-        x: number;
-        y: number;
-    };
-    /**
-     * where a label sits
-     */
-    mid: {
-        x: number;
-        y: number;
-    };
-    /**
-     * unit vector into the source end
-     */
-    tangentIn: {
-        x: number;
-        y: number;
-    };
-    /**
-     * unit vector out of the target end
-     */
-    tangentOut: {
-        x: number;
-        y: number;
-    };
-    /**
-     * where a label may sit, when not on the
-     * drawn line (a loop's label sits past its apex)
-     */
-    labelPath?: [number, number][] | undefined;
-};
-export type LinkSegment = {
-    x1: number;
-    y1: number;
-    x2: number;
-    y2: number;
-};
-/**
- * A node's rectangle in scene coordinates, as centre plus half-extents.
- */
-export type LinkBox = {
-    cx: number;
-    cy: number;
-    hw: number;
-    hh: number;
-    /**
-     * turned about its centre, math degrees
-     */
-    angle?: number | undefined;
-};
-export type LinkShapeOptions = {
-    /**
-     * how far a self-loop reaches from its node
-     */
-    loopRadius?: number | undefined;
-    /**
-     * corner rounding for the routed kinds
-     */
-    cornerRadius?: number | undefined;
-    /**
-     * the source node's box (box-anchored kinds)
-     */
-    source?: LinkBox | undefined;
-    /**
-     * the target node's box
-     */
-    target?: LinkBox | undefined;
-    /**
-     * clearance from the source edge, in px
-     */
-    sourceGap?: number | undefined;
-    /**
-     * clearance from the target edge, in px
-     */
-    targetGap?: number | undefined;
-    /**
-     * a self-loop's node: the outline point `along` px clockwise from a side's midpoint
-     */
-    dock?: ((side: string, along: number) => {
-        x: number;
-        y: number;
-    }) | undefined;
-    /**
-     * a pinned source edge's outward normal, for a curved kind's tangent
-     */
-    sourceNormal?: {
-        x: number;
-        y: number;
-    } | undefined;
-    /**
-     * a pinned target edge's outward normal
-     */
-    targetNormal?: {
-        x: number;
-        y: number;
-    } | undefined;
-    /**
-     * a routed kind's polyline, found over the whole table
-     */
-    route?: [number, number][] | null | undefined;
-    /**
-     * the edge a self-loop leaves by (`loopSides`)
-     */
-    loopOut?: string | undefined;
-    /**
-     * the edge a self-loop returns by
-     */
-    loopIn?: string | undefined;
-    /**
-     * how many loops sit inside this one on its edge
-     */
-    nest?: number | undefined;
-};
-/**
- * The link shapes, keyed by kind. `loop` is internal: it is used only for a row
- * referencing one node twice, never named by an author.
- *
- * `anchors` says what the `seg` passed to `build` means: `'chord'`, the two ends
- * on the outlines (the link backs them off by its gaps along the shape's own
- * tangents); `'box'`, the two node centres, with the boxes and resolved ends in
- * `opts`. `dock` is how an unpinned end meets its node under `dock: 'auto'`:
- * `'side'`, or (unstated) `'slide'`. `routed`: the link routes every such row of
- * the table in one pass (`routeLinks`, `linkRoutes.js`) and hands each its
- * polyline as `opts.route`.
- * @type {Record<string, { anchors: string, dock?: string, routed?: boolean, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }>}
- */
-export const LINK_SHAPES: Record<string, {
-    anchors: string;
-    dock?: string;
-    routed?: boolean;
-    build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null;
-}>;
-// ── from src/plot/hitpath.js ────────────────────────────────────────────────
-/**
- * Sample a quadratic Bézier into a polyline. `samples` lets a rounded corner
- * (linkGeometry.js) use fewer segments.
- * @param {[number, number]} p1 @param {[number, number]} c @param {[number, number]} p2
- * @param {number} [samples] segments to divide the curve into
- * @returns {[number, number][]}
- */
-export function sampleQuadratic(p1: [number, number], c: [number, number], p2: [number, number], samples?: number): [number, number][];
-/**
- * Sample a cubic Bézier into a polyline.
- * @param {[number, number]} p1 @param {[number, number]} c1
- * @param {[number, number]} c2 @param {[number, number]} p2
- * @returns {[number, number][]}
- */
-export function sampleCubic(p1: [number, number], c1: [number, number], c2: [number, number], p2: [number, number]): [number, number][];
-// ── from src/plot/stack.js ──────────────────────────────────────────────────
-/**
- * The field that names each part of a whole: the `stack` channel's field, or null.
- * `stack` is a raw channel, so marks list it in `Mark.rawChannels`.
- * @param {Record<string, any>} [channels]
- * @returns {string | null}
- */
-export function stackFieldOf(channels?: Record<string, any>): string | null;
-/**
- * The stack field's category order: its declared schema domain, then the other
- * values in first-seen order across the data (the order an open domain takes).
- * @param {any[]} data
- * @param {string} field
- * @param {import('../types.js').FieldSchema | undefined} fieldSchema
- * @returns {any[]}
- */
-export function stackOrder(data: any[], field: string, fieldSchema: import("../types.js").FieldSchema | undefined): any[];
-/**
- * A group's members sorted by their stack value's place in `order`, so a part sits
- * at the same place in every group. Ties keep data order; a value outside `order`
- * sorts last (`stackOrder` lists every value in the data). With no field, data order.
- * @param {number[]} members global row indices, in data order
- * @param {any[]} data
- * @param {string | null} field
- * @param {any[]} order
- * @returns {number[]}
- */
-export function orderMembers(members: number[], data: any[], field: string | null, order: any[]): number[];
-/**
- * Which rows form one group. The positional channels in `keys` that carry a field
- * partition the dataset; with none bound, every row is one group. Keys resolve
- * through `categoryOf`, so `{ fn }` and `{ datum }` channels group the way they
- * draw. Each group keeps its rows' global indices in first-seen order.
- *
- * @param {any[]} data the chart's dataset
- * @param {Record<string, any>} channels the mark's channel map
- * @param {string[]} keys positional channels that may group (e.g. ['x'] or ['x','y'])
- * @param {Record<string, string | undefined>} [fallbackKeys] each channel's xKey/yKey fallback
- * @returns {{ key: string, rep: any, members: number[] }[]} groups, in first-seen order
- */
-export function groupByPosition(data: any[], channels: Record<string, any>, keys: string[], fallbackKeys?: Record<string, string | undefined>): {
-    key: string;
-    rep: any;
-    members: number[];
-}[];
-/**
- * One group's shares and cumulative bounds, in the magnitude field's data units.
- * `bounds[local]` is `[lo, hi]`: the running total before and after this row.
- * Non-finite and negative magnitudes count as 0.
- *
- * @param {number[]} members global row indices, in stack order
- * @param {any[]} data the chart's dataset
- * @param {string | undefined} field the magnitude column
- * @returns {{ mags: number[], total: number, bounds: [number, number][] }}
- */
-export function stackLayout(members: number[], data: any[], field: string | undefined): {
-    mags: number[];
-    total: number;
-    bounds: [number, number][];
-};
-/**
- * What a mark stamps on a segment node or boundary handle so `edit.stack.*` can
- * invert the layout. Pure data, no closures or scales: edits re-derive magnitudes
- * from the live dataset each tick and read only `members`/`geometry` from it.
- *
- * `geometry` says how a pointer becomes a position along the stack:
- *   { kind: 'linear',  axis }                            value axis, through its scale
- *   { kind: 'angular', cx, cy, spanStart, spanEnd, pad } around a ring
- *
- * @param {{ members: number[], local?: number, field: string | undefined, geometry: any }} spec
- * @returns {{ members: number[], local: number | undefined, field: string | undefined, geometry: any }}
- */
-export function stackDescriptor({ members, local, field, geometry }: {
-    members: number[];
-    local?: number;
-    field: string | undefined;
-    geometry: any;
-}): {
-    members: number[];
-    local: number | undefined;
-    field: string | undefined;
-    geometry: any;
-};
 // ── from src/core/measure.js ────────────────────────────────────────────────
 /**
  * The rendered width of a string, in px.
@@ -966,28 +481,6 @@ export const NAMESPACES: Namespaces;
 export declare function resolveFormat(format: string | ((v: any) => string) | null | undefined): (v: any) => string;
 // ── from src/edit/shared.js ─────────────────────────────────────────────────
 /**
- * Drop a `pick` the edit cannot honour, and warn. The edit then keeps its own
- * default. A pick that names an author's driver passes, unless `bound`: an edit
- * that needs one driver's lifecycle (a brush's zone, a connect's drop) takes no
- * other driver at all.
- * @param {any} options
- * @param {string} type the edit's type
- * @param {string[]} accepted the picks it takes
- * @param {string} [why] what the edit needs, for the message
- * @param {boolean} [bound] drop any pick outside `accepted`, an author's driver too
- * @returns {any} the options, without `pick` when it was dropped
- */
-export function acceptPick(options: any, type: string, accepted: string[], why?: string, bound?: boolean): any;
-/**
- * Drop a `gesture` the edit cannot honour, and warn. The edit keeps its own.
- * @param {any} options
- * @param {string} type the edit's type
- * @param {string[]} accepted the gestures it takes
- * @param {string} [why] what goes wrong with another, for the message
- * @returns {any} the options, without `gesture` when it was dropped
- */
-export function acceptGesture(options: any, type: string, accepted: string[], why?: string): any;
-/**
  * Does this edit act on this node? An edit with no `grabs` acts on every node.
  * @param {any} edit @param {any} node
  * @returns {boolean}
@@ -1093,17 +586,6 @@ export function markCenter(node: any): {
     cy: number;
 } | null;
 /**
- * The pixel one keyboard step along `scale` moves the pointer to, so an arrow key
- * drives the same edit a drag does. On a discrete axis a step is the next
- * category; on a continuous one it is a fraction of the range.
- * @param {any} scale the axis scale (may be null / non-invertible)
- * @param {number} at current pixel position on that axis
- * @param {-1 | 0 | 1} dir step direction in pixel space
- * @param {boolean} [coarse] a bigger step (Shift)
- * @returns {number} the new pixel position (unchanged when it can't step)
- */
-export function nudgeTarget(scale: any, at: number, dir: -1 | 0 | 1, coarse?: boolean): number;
-/**
  * Map a pixel on a track [pxAt0 → pxAt1] linearly to a value in [loVal → hiVal],
  * clamped to the track. Used by `slide`. Domain-linear on purpose: the track is a
  * UI segment, not the scale's pixel range.
@@ -1116,16 +598,6 @@ export function nudgeTarget(scale: any, at: number, dir: -1 | 0 | 1, coarse?: bo
  * @returns {any} the value, or undefined for a zero-length track
  */
 export function linearInvert(px: number, pxAt0: number, pxAt1: number, loVal: any, hiVal: any, scale?: any): any;
-/**
- * The domain extremes [lo, hi] of a resolved channel, from its scale's
- * `domainConfig`. Under a zoom they are the declared domain's (`limit`), in the
- * order the drawn domain runs. Falls back to [0, 1].
- * @param {import('../types.js').ResolvedChannel | { scale?: any } | null | undefined} ch
- * @returns {[number, number]}
- */
-export function channelDomain(ch: import("../types.js").ResolvedChannel | {
-    scale?: any;
-} | null | undefined): [number, number];
 /**
  * The discrete values a channel steps through (what `cycle` advances along): the
  * scale's domain, else the field's schema domain. Channels with `scale: null` or
@@ -1170,15 +642,6 @@ export function recenterSpan(node: any, chA: import("../types.js").ResolvedChann
     a: any;
     b: any;
 } | undefined;
-export function andWhen(guard: (ctx: any) => boolean, userWhen: ((ctx: any) => boolean) | null | undefined): (ctx: any) => boolean;
-export namespace PICKS {
-    let row: string[];
-    let paint: string[];
-    let place: string[];
-}
-/** The gestures of an edit that takes one step per gesture (a click edit). A drag
- *  would run it on every tick. */
-export const STEP_GESTURES: string[];
 // ── from src/core/schema.js ─────────────────────────────────────────────────
 /**
  * The starting values a minted datum gets from the dataset schema: every declared
@@ -1190,21 +653,6 @@ export const STEP_GESTURES: string[];
  */
 export function schemaDefaults(schema: Record<string, import("../types.js").FieldSchema> | undefined): Record<string, any>;
 // ── from src/edit/pick.js ───────────────────────────────────────────────────
-/**
- * Distance from pointer to a mark, per mark type:
- *   circle -> euclidean distance to the centre.
- *   ellipse -> distance to the centre.
- *   rect   -> with a `bandAxis` (a bar), distance to its band interval along that
- *             axis, so any point in the column selects the bar; else distance to
- *             the box on both axes.
- *   line   -> point-to-segment distance.
- *   path   -> 0 inside a filled polygon, else distance to the polyline.
- * @param {any} mark
- * @param {number} px
- * @param {number} py
- * @returns {number}
- */
-export function distanceToMark(mark: any, px: number, py: number): number;
 /**
  * The datum index of the nearest mark within `threshold`, or null. `series`
  * restricts the search to one line's handles.
@@ -1244,18 +692,6 @@ export function nearestSeries(marks: any[], px: number, py: number, threshold: n
  */
 export function nearestMarkOnAxis(marks: any[], px: number, py: number, threshold: number, axis: "x" | "y", series?: any, accept?: (mark: any) => boolean): number | null;
 /**
- * The topmost editable mark containing the pointer, or null. The geometric
- * hit test for renderers without DOM hit-testing (canvas). Walks the scene
- * back to front, and skips nodes that are not `editable` (or `hoverable` on
- * hover), locked, guides, backgrounds, or `pointerEvents: 'none'`.
- * @param {any[]} marks
- * @param {number} px
- * @param {number} py
- * @param {boolean} [hover] also accept a `hoverable` node (what a hover reports, not what a press grabs)
- * @returns {any | null} the hit node object (not its index), or null
- */
-export function hitTest(marks: any[], px: number, py: number, hover?: boolean): any | null;
-/**
  * The snap radius for an edit: its `threshold`, else `fallback` (a driver may
  * pass a tighter default).
  * @param {import('../types.js').Edit | null | undefined} edit
@@ -1263,11 +699,6 @@ export function hitTest(marks: any[], px: number, py: number, hover?: boolean): 
  * @returns {number}
  */
 export function pickThreshold(edit: import("../types.js").Edit | null | undefined, fallback?: number): number;
-/**
- * @param {import('../types.js').Edit} edit
- * @returns {number}
- */
-export function edgeInsetOf(edit: import("../types.js").Edit): number;
 // ── from src/edit/drivers/index.js ──────────────────────────────────────────
 export type DriverSession = {
     get: () => any;
@@ -1363,30 +794,6 @@ export function registerDriver(driver: Driver): void;
  * @returns {void}
  */
 export function registerIcon(name: string, path: string): void;
-// ── from src/widgets/shared.js ──────────────────────────────────────────────
-export type Shape = {
-    ok: (v: any) => boolean;
-    takes: string;
-};
-export type Check = Shape & {
-    using: string;
-    use?: any;
-    keys?: string[];
-    nested?: string;
-};
-/**
- * A widget's look: its tokens, the design they name, and the theme to put on the
- * spec. The spec's theme carries the resolved widget tokens, so a guide (which
- * reads the theme each frame) and a mark (which took its paint when the widget
- * was built) cannot disagree.
- * @param {import('../types.js').ThemeSpec | undefined} [theme]
- * @returns {{ t: import('../types.js').WidgetTokens, design: import('../types.js').ResolvedWidgetDesign, theme: import('../types.js').ThemeSpec }}
- */
-export function widgetLook(theme?: import("../types.js").ThemeSpec | undefined): {
-    t: import("../types.js").WidgetTokens;
-    design: import("../types.js").ResolvedWidgetDesign;
-    theme: import("../types.js").ThemeSpec;
-};
 // ── from src/widgets/designs.js ─────────────────────────────────────────────
 /**
  * A label centred on (x, y), wrapped to `width` when given.
@@ -1462,18 +869,6 @@ export type ProjectionOptions = {
     [k: string]: any;
 };
 /**
- * Build the chart's projection context from `spec.projection` and the plot frame.
- * Returns null when no projection is configured.
- *
- * @param {string | ProjectionOptions | any | null | undefined} projectionOpt
- * @param {{ width: number, height: number }} dims inner plot size (margins already subtracted)
- * @returns {ProjectionContext | null}
- */
-export function createProjection(projectionOpt: string | ProjectionOptions | any | null | undefined, dims: {
-    width: number;
-    height: number;
-}): ProjectionContext | null;
-/**
  * Project a lon/lat pair through the chart projection. Returns null if missing.
  * @param {ProjectionContext | null | undefined} projection
  * @param {number} lon
@@ -1484,66 +879,6 @@ export function projectPoint(projection: ProjectionContext | null | undefined, l
     x: number;
     y: number;
 } | null;
-/**
- * Geographic AABB → screen rectangle: the pixel bounding box of the four projected
- * corners. Exact on a cylindrical projection, where a lon/lat box is a rectangle;
- * elsewhere the box's edges can bow past it.
- * @param {ProjectionContext | null | undefined} projection
- * @param {number} west
- * @param {number} south
- * @param {number} east
- * @param {number} north
- * @returns {{ x: number, y: number, width: number, height: number } | null}
- */
-export function projectBounds(projection: ProjectionContext | null | undefined, west: number, south: number, east: number, north: number): {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-} | null;
-// ── from src/core/tiles.js ──────────────────────────────────────────────────
-export type Tile = {
-    z: number;
-    x: number;
-    y: number;
-    px: number;
-    py: number;
-    size: number;
-    key: string;
-};
-/**
- * @typedef {{ z: number, x: number, y: number, px: number, py: number, size: number, key: string }} Tile
- */
-/**
- * The tiles covering the plot frame, with their pixel placement.
- * Returns null when the projection can't carry tiles.
- *
- * @param {ProjectionContext | null | undefined} projection
- * @param {number} width @param {number} height  inner plot size
- * @param {{ tileSize?: number, minZoom?: number, maxZoom?: number, zoomOffset?: number }} [opts]
- * @returns {{ z: number, size: number, tiles: Tile[] } | null}
- */
-export function tileCover(projection: ProjectionContext | null | undefined, width: number, height: number, opts?: {
-    tileSize?: number;
-    minZoom?: number;
-    maxZoom?: number;
-    zoomOffset?: number;
-}): {
-    z: number;
-    size: number;
-    tiles: Tile[];
-} | null;
-/**
- * Resolve a tile URL from a template (`{z}/{x}/{y}`, with an optional `{s}`
- * subdomain) or a function. Subdomains are rotated by tile coords so a row of
- * tiles spreads across the server's hosts, as Leaflet does.
- *
- * @param {string | ((t: Tile) => string)} url
- * @param {Tile} tile
- * @param {string[]} subdomains
- * @returns {string}
- */
-export function tileUrl(url: string | ((t: Tile) => string), tile: Tile, subdomains?: string[]): string;
 // ── from src/core/theme.js ──────────────────────────────────────────────────
 /**
  * The theme a mark's build() sees, stamped on the scale map by the engine.

@@ -46,9 +46,18 @@ try {
     execFileSync(process.execPath, ['--input-type=module', '-e', `
         import assert from 'node:assert/strict';
         import { authoring } from 'elicitjs';
-        import { resolveFormat } from 'elicitjs/authoring';
+        import * as kit from 'elicitjs/authoring';
         import { authoring as bundled } from 'elicitjs/dist';
-        assert.equal(authoring.resolveFormat, resolveFormat);
+        const { resolveFormat } = kit;
+        for (const key of ['LINK_SHAPES', 'hitTest', 'stackLayout', 'tileCover']) {
+            assert.equal(key in kit, false, key);
+        }
+        assert.deepEqual(Object.keys(bundled).sort(), Object.keys(kit).sort());
+        assert.deepEqual(Object.keys(authoring), Object.keys(kit));
+        for (const key of Object.keys(kit)) {
+            assert.equal(authoring[key], kit[key], key);
+            assert.equal(typeof bundled[key], typeof kit[key], key);
+        }
         for (const format of [resolveFormat, bundled.resolveFormat]) {
             assert.equal(format('.2f')(1.2), '1.20');
             assert.equal(format('.2f')(''), '');
@@ -60,6 +69,16 @@ try {
     const fixture = join(dir, 'consumer.mts');
     writeFileSync(fixture, `
         import { Elicit, plot, edit, compile, type Chart, type DatasetSpec, type JsonSpec } from 'elicitjs';
+        import { authoring } from 'elicitjs';
+        import * as kit from 'elicitjs/authoring';
+        import { authoring as bundledKit } from 'elicitjs/dist';
+        // @ts-expect-error The renderer's private picker is not an authoring helper.
+        kit.hitTest;
+        // @ts-expect-error Link implementation types are private.
+        type PrivateLink = import('elicitjs/authoring').LinkShape;
+        const rootKit: typeof kit = authoring;
+        const subpathKit: typeof authoring = kit;
+        const distKit: typeof kit = bundledKit;
         import { encodeChannel, resolveFormat } from 'elicitjs/authoring';
         import { Elicit as bundled } from 'elicitjs/dist';
         const chart = Elicit({

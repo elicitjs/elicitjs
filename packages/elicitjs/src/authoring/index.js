@@ -30,40 +30,21 @@ export {
     markCommon,
     // a handle's radius, paint and visibility (`handles: true|false|'hit'`).
     resolveHandles,
-    HANDLE_DEFAULTS,
     // the xKey/yKey a mark reports back to the edit layer.
-    positionalKeys, resolveValueAxis, orientationOf,
+    positionalKeys, resolveValueAxis,
     // which field groups rows into a series (the line family).
     seriesFieldOf,
-    // a chart element's unknown-option check.
-    warnUnknownElementOptions,
 } from '../plot/mark.js';
 
 // Band geometry on a discrete scale.
 export {
-    isBand, isDiscrete, bandwidthOf, bandStartOf, bandSpan, baselineOf, rangeExtent,
-    // one category's slot, and the offset scale nested inside an axis.
-    slotOf, slotWidthOf, offsetScaleOf,
+    isBand, isDiscrete, bandwidthOf, bandStartOf, baselineOf,
 } from '../core/scales.js';
 
 // Polar geometry, for a mark drawn around a centre (arc / needle / axisRadial).
 export {
-    polarToXY, arcPath, arcSpine, arcSpan, angularBand, needleTriangle,
+    polarToXY, arcPath, arcSpine, angularBand,
 } from '../plot/polar.js';
-
-// Parametric-line geometry shared by `trend` and `trendBand`.
-export {
-    readParams, anchorsOf, valueAt, lineSegment,
-    envelopePolygon, nestedEnvelopes, sampleLines,
-} from '../plot/trendGeometry.js';
-
-// The shape table `link` draws from. A new connector shape is a row here.
-export { LINK_SHAPES } from '../plot/linkGeometry.js';
-// A `d`-only shape must return a sampled polyline, so picking and canvas can use it.
-export { sampleQuadratic, sampleCubic } from '../plot/hitpath.js';
-
-// Stack layout shared by stacked bars and pies.
-export { groupByPosition, stackFieldOf, stackOrder, orderMembers, stackLayout, stackDescriptor } from '../plot/stack.js';
 
 // Text measurement (one lazy context, safe under SSR). `noteBox` is `sticker`'s
 // sizing rule, for sizing something else to match a note.
@@ -93,12 +74,8 @@ export {
     makeEdit,
     // claim an edit for one tagged handle of a multi-handle feature.
     claimEdge,
-    // drop a `pick` or `gesture` an edit cannot honour, and say so; the pick sets.
-    acceptPick, acceptGesture, PICKS, STEP_GESTURES,
     // does an edit act on a node (its `grabs`), and which of a row's nodes it acts on.
     grabsNode, nodeForRow,
-    // compose an edit's own structural guard with an author-supplied `when`.
-    andWhen,
     // the single seed-and-invert core every creator builds on.
     mintDatum,
     // identity for a minted row: a fresh series key, or a fresh category.
@@ -113,20 +90,15 @@ export {
     resolveMarkNode,
     // pixel -> value on an arbitrary straight track (not the scale's own range).
     linearInvert,
-    // a channel's [lo, hi] domain, and the discrete value set `cycle` steps through.
-    channelDomain, discreteDomain,
-    // where a keyboard nudge would put the pointer, asked of the scale.
-    nudgeTarget,
+    // the discrete value set `cycle` steps through.
+    discreteDomain,
 } from '../edit/shared.js';
 
 // A new row's starting values, from the schema.
 export { schemaDefaults } from '../core/schema.js';
 
-// Target selection. `pickThreshold`/`edgeInsetOf` give a driver its grab radius.
-export {
-    nearestMark, nearestSeries, nearestMarkOnAxis, distanceToMark, hitTest,
-    pickThreshold, edgeInsetOf,
-} from '../edit/pick.js';
+// Target selection and grab radius.
+export { nearestMark, nearestSeries, nearestMarkOnAxis, pickThreshold } from '../edit/pick.js';
 
 // Register a driver for a multi-event lifecycle (hover/dragstart/drag/dragend).
 export { registerDriver } from '../edit/drivers/index.js';
@@ -138,16 +110,13 @@ export { registerIcon } from '../ui/icons.js';
 // ── Writing a widget, or a design for the built-in ones ─────────────────────
 // The default widget tokens are `DEFAULT_THEME.widget`. The widgets' guides
 // (`options`, `cellGrid`, …) are `guides.*`.
-// A widget's tokens, its design, and the theme to pin on the spec.
-export { widgetLook } from '../widgets/shared.js';
 // A design draws every widget's parts. Register one, and name it in
 // `theme.widget.design`; the node helpers draw the pieces designs share.
 export { registerDesign, designNames, labelNode, checkNode, controlNodes } from '../widgets/designs.js';
 
 // ── Chart-level services a custom mark may need ─────────────────────────────
-// A geographic projection: apply / invert, and the tile arithmetic a basemap uses.
-export { createProjection, projectPoint, projectBounds } from '../core/projection.js';
-export { tileCover, tileUrl } from '../core/tiles.js';
+// Project a coordinate through the chart's projection.
+export { projectPoint } from '../core/projection.js';
 // The theme a mark reads its default ink from.
 export { themeOf, markDefaults } from '../core/theme.js';
 // The one way the library talks to a spec author. Never `console.warn` directly.
