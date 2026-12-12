@@ -63,7 +63,9 @@ export function createHistory(state, deps) {
 
     /** @param {any} snap */
     const restoreSnapshot = (snap) => {
-        state.tables = structuredClone(snap.tables);
+        // Undo and redo pop this private snapshot. Its rows can become live
+        // directly because no entry in either stack still owns them.
+        state.tables = snap.tables;
         for (const [name, idx] of Object.entries(snap.context)) {
             /** @type {WeakSet<object>} */
             const set = new WeakSet();
@@ -75,7 +77,7 @@ export function createHistory(state, deps) {
             const live = schemaSpec.tables[name] && schemaSpec.tables[name].fields;
             if (!live) continue;
             for (const k of Object.keys(live)) delete live[k];
-            Object.assign(live, structuredClone(fields));
+            Object.assign(live, fields);
         }
         // A chart attached after the snapshot has no entry; it restores nothing.
         for (const c of charts) c.restore(snap.charts.get(c));

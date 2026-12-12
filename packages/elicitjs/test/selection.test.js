@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The selection: which rows are selected, how they are named, and how it follows its rows.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);
@@ -78,6 +78,66 @@ describe('the selection follows its row', () => {
         el.redo();
         expect(el.getData()[el.getSelection()]).toMatchObject({ x: 10 });
         expect(el.getSelection()).toBe(0);
+    });
+
+    it('follows a rewritten key past surviving neighbours and through history', () => {
+        const ds = Elicit.dataset({
+            schema: { id: { type: 'quantitative', key: true }, x: [0, 10] },
+            data: [0, 1, 2, 3].map(id => ({ id, x: 0 })),
+            constraints: [constraints.custom(({ data }) => data.slice().reverse())],
+        });
+        ds.select([0, 2]);
+        ds.set('x', 4);
+        expect(ds.getSelectionAll()).toEqual([1, 3]);
+        ds.undo();
+        expect(ds.getSelectionAll()).toEqual([0, 2]);
+        ds.redo();
+        expect(ds.getSelectionAll()).toEqual([1, 3]);
+    });
+
+    it('counts unselected duplicates when matching a resized copy', () => {
+        const ds = Elicit.dataset({
+            schema: { x: [0, 10], y: [0, 10] },
+            data: [{ x: 1, y: 2 }, { y: 2, x: 1 }, { x: 3, y: 4 }],
+            constraints: [constraints.custom(({ oldData }) => [{ x: 5, y: 6 }, ...oldData])],
+        });
+        ds.select([1, 2]);
+        ds.set('x', 9);
+        expect(ds.getSelectionAll()).toEqual([2, 3]);
+        ds.undo();
+        expect(ds.getSelectionAll()).toEqual([1, 2]);
+        ds.redo();
+        expect(ds.getSelectionAll()).toEqual([2, 3]);
+    });
+
+    it('matches date values in resized copies', () => {
+        const ds = Elicit.dataset({
+            schema: { x: [0, 10], t: { type: 'temporal' } },
+            data: [1, 2, 3].map(t => ({ x: 0, t: new Date(t) })),
+            constraints: [constraints.custom(({ oldData }) => oldData.slice(1))],
+        });
+        ds.selectAll();
+        ds.set('x', 1);
+        expect(ds.getSelectionAll()).toEqual([0, 1]);
+        ds.undo();
+        expect(ds.getSelectionAll()).toEqual([1, 2]);
+        ds.redo();
+        expect(ds.getSelectionAll()).toEqual([0, 1]);
+    });
+
+    it('keeps duplicate key ranks when a copied table shrinks', () => {
+        const ds = Elicit.dataset({
+            schema: { id: { type: 'quantitative', key: true }, x: [0, 10] },
+            data: [0, 1, 1, 2].map((id, x) => ({ id, x })),
+            constraints: [constraints.custom(({ oldData }) => oldData.slice(1))],
+        });
+        ds.select([0, 2, 3]);
+        ds.set('x', 8);
+        expect(ds.getSelectionAll()).toEqual([1, 2]);
+        ds.undo();
+        expect(ds.getSelectionAll()).toEqual([2, 3]);
+        ds.redo();
+        expect(ds.getSelectionAll()).toEqual([1, 2]);
     });
 
     it('keeps its index while the row is only rewritten', async () => {

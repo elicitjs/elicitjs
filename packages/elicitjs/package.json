@@ -62,7 +62,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "bench": "node scripts/bench.mjs"
+    "bench": "node scripts/bench.mjs",
+    "bench:dataset": "node scripts/bench-dataset.mjs"
   },
   "keywords": [
     "visualization",

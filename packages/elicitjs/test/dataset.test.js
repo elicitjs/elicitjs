@@ -66,6 +66,22 @@ describe('Elicit.dataset(spec).chart(spec)', () => {
         expect(chart.getSchema().y.domain).toEqual([0, 200]);
     });
 
+    it('keeps restored rows and domains independent of other undo steps', () => {
+        const ds = Elicit.dataset(data());
+        ds.on('change', rows => { rows[0].y = -1; });
+        for (const value of [60, 70]) ds.transaction(() => {
+            ds.set('y', value);
+            ds.setDomain('y', [0, value]);
+        });
+        for (const [action, value, upper] of [
+            ['undo', 60, 60], ['undo', 50, 100], ['redo', 60, 60], ['redo', 70, 70],
+        ]) {
+            expect(ds[action]()).toBe(true);
+            expect(ds.getData()[0].y).toBe(value);
+            expect(ds.getSchema().y.domain).toEqual([0, upper]);
+        }
+    });
+
     it('setData re-renders the chart and clears history', async () => {
         const ds = Elicit.dataset(data());
         const chart = attach(ds.chart(view()));

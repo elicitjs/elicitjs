@@ -15,7 +15,8 @@ Phase 1 is commit `fa58daf`. Phase 2 is commit `cdc7af2`. Phase 3 is commit `161
 | 3. Unify application APIs | Committed as `1617511`. | Review the typed consumer examples and the decision to defer a separate commit event. |
 | 3.5. Review and consolidate | Implemented | Review the live examples, editor changes and verification notes below. |
 | 4. TypeScript and shared definitions | Pilot implemented on `feat/phase-4-typescript` | Review the results below before extending generation. |
-| 5–6. Performance and release | Future work | Profile history and listener costs next. |
+| 5. Dataset performance | Profiled and optimised | Keep change notifications per commit. See the measurements below. |
+| 6. Surface review and release | Future work | Review authoring exports and experimental looks. |
 
 Before picking up work, read the root and library `AGENTS.md`, the applicable `.claude/rules/` files, and `apps/docs/STYLE.md` for docs.
 For structural work read `packages/elicitjs/ARCHITECTURE.md` and `MARK_CONTRACTS.md`.
@@ -343,9 +344,71 @@ only universal inherited options. Before extending it, test a factory that inher
 shared options such as handles and one with a callback or nested factory slot.
 Those carry JSON metadata that a list of keys alone cannot express.
 
+## Phase 5. Dataset performance
+
+Run `npm run bench:dataset -w elicitjs` on a quiet machine. The baseline used the
+same script with the library at `50e6508`. Node 22.22.2, median milliseconds of
+five fresh datasets after one warmup. The script checks data and selection after
+each operation and keeps those reads outside the timing.
+
+### Undo and selection
+
+Each structural edit starts with 4,000 rows and every other row selected. A
+custom constraint inserts or removes the first 1,000 rows or reverses a copy.
+The network has 4,000 nodes and 3,999 links. The context case has 3,000 reference
+rows and 1,000 answers. Only that case has a change listener in this table.
+
+| Undo after | Before (ms) | After (ms) |
+| --- | ---: | ---: |
+| One write | 2.45 | 1.12 |
+| Network node write | 5.47 | 2.66 |
+| Write with context | 3.23 | 1.99 |
+| Keyed insertion | 269.30 | 3.82 |
+| Keyed deletion | 132.48 | 2.15 |
+| Keyed reversal | 211.63 | 2.62 |
+| Unkeyed insertion | 649.66 | 6.01 |
+| Unkeyed deletion | 359.03 | 3.90 |
+
+Undo and redo still snapshot the state they leave. The snapshot popped off the
+other stack is private, so its rows and schema fields can become live directly.
+Gestures and transactions keep their existing history boundaries.
+
+Selection used to rescan neighbours and recount duplicates for each selected
+copy. It now indexes unique scalar keys and tracks duplicate occurrences for
+resized copies of flat records. A pure deletion keeps surviving identities.
+In a separate reversal with retained row objects, the previous code lost the
+rewritten row even though its unique key survived. It now follows that key.
+Duplicate or structured keys and unkeyed records with dates, nested values or
+other values that JSON cannot distinguish can still require repeated scans.
+
+### Notifications and callbacks
+
+At 4,000 rows a transaction with 32 writes took 2.29 ms without a listener,
+39.44 ms with one and 38.79 ms with four. Counting full-table structured clones
+separately showed one history snapshot in each case and 0, 32 and 32 notification
+copies respectively. Listeners share a payload per commit. A bulk operation
+would need an explicit decision about intermediate events. Keep the existing
+contract until a caller needs a different one.
+
+A no-match field scan took 0.09 ms and an isolated predicate scan 3.62 ms.
+A write with a predicate lock took 4.04 ms against 1.36 ms without it.
+These measurements include callback work. The benchmark mutates the predicate
+argument to check that no mutation reaches the dataset. Keep isolation in place.
+
+### Linked charts and networks
+
+Chromium, five strokes of 100 events, `npm run bench -w elicitjs`. The force
+network moved from 2.17 to 2.14 ms per event and three linked charts from
+1.32 to 1.37 ms. Each chart drew once per event. These small differences are
+inconclusive. Profiles with `-- --profile --only=shared` and `-- --profile --only=network`
+showed SVG style writes among the largest costs in both workloads.
+
+Verification passed with 2,914 library tests, 106 MCP tests and 495 browser checks
+in 146 tests. The warning gate covered 82 routes and 435 JSON examples. The
+retained-object reversal kept all 4,000 selected rows across write, undo and redo.
+
 ## Longer-term work
 
-- Profile history snapshots, per-commit listener copying, callback isolation and variable-length selected tables. Keep history grouped by gesture. Include network, context-heavy and linked chart cases.
 - Review authoring exports and experimental looks separately before any API freeze. Preserve existing JSON and saved-answer compatibility. Record any rename or data-meaning change in the package changelog.
 
 ## Verification and maintenance

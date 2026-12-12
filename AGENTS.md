@@ -49,6 +49,7 @@ npm run check:warnings && npm run verify:browser
 - `npm run test:mcp` — the MCP's tests. `npm run build:mcp` rebuilds its docs index and `show`
   card; run it after a docs or library change the MCP should see. `test:mcp` fails, in CI too,
   when a docs page or example changed and the index was not rebuilt.
+- `npm run bench:dataset -w elicitjs` measures history, listeners, predicate copies and selection in Node. Run before and after dataset changes on a quiet machine.
 - `npm run bench -w elicitjs` — times one drag event (dispatch, constraints and a full render) on
   five charts in Chromium. `-- --save=name` keeps a run in `packages/elicitjs/.bench/` (not
   committed) and `-- --against=name` prints the change since it; `--profile --only=scatter` lists the

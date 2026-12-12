@@ -4,6 +4,57 @@ import { sameValue } from '../../edit/shared.js';
 import { warn } from '../dev.js';
 import { rowKey } from '../util.js';
 
+// A unique scalar key follows a rewritten row even across surviving neighbours.
+// Ambiguous or structured keys need the span and sameValue rules below.
+/** @param {any[]} rows @param {string} key */
+function uniqueKeys(rows, key) {
+    /** @type {Map<any, number>} */
+    const index = new Map();
+    for (let i = 0; i < rows.length; i++) {
+        const value = rows[i]?.[key];
+        // Map treats -0 and +0 alike, unlike sameValue.
+        if (value == null || typeof value === 'object' || Object.is(value, -0) || index.has(value)) return null;
+        index.set(value, i);
+    }
+    return index;
+}
+
+// For ordinary flat records, sorted entries give the same equality as
+// sameValue. Leave values that JSON would erase or conflate to rowAfter.
+/** @param {any} row */
+function flatKey(row) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || row instanceof Date) return null;
+    const entries = [];
+    for (const name of Object.keys(row).sort()) {
+        const v = row[name];
+        if (v !== null && typeof v !== 'boolean' && typeof v !== 'string' &&
+            !(Number.isFinite(v) && !Object.is(v, -0))) return null;
+        entries.push([name, v]);
+    }
+    return JSON.stringify(entries);
+}
+
+/** Match a copied, resized table by occurrence, including unselected duplicates.
+ * @param {any[]} before @param {any[]} after */
+function copiedPositions(before, after) {
+    /** @type {Map<string, number[]>} */
+    const positions = new Map();
+    for (let i = after.length - 1; i >= 0; i--) {
+        const value = flatKey(after[i]);
+        if (value === null) return null;
+        const indices = positions.get(value);
+        if (indices) indices.push(i);
+        else positions.set(value, [i]);
+    }
+    const result = [];
+    for (const row of before) {
+        const value = flatKey(row);
+        if (value === null) return null;
+        result.push(positions.get(value)?.pop() ?? null);
+    }
+    return result;
+}
+
 /**
  * Selection: which rows the reader has picked, and the API that drives it.
  *
@@ -105,12 +156,34 @@ export function createSelection(state, deps) {
             const at = new Map();
             now.forEach((d, j) => { if (d && typeof d === 'object') at.set(d, j); });
             const key = keyOf(table);
-            // Undo restores copies. With no surviving neighbours the whole
-            // table is one span, so test the same slot once per selected row.
-            const copied = was.length === now.length && !was.some(d => at.has(d));
-            for (const i of byTable[table]) {
-                if (copied && now[i] && (!key || sameValue(now[i][key], was[i][key]))) continue;
-                const j = rowAfter(was, now, i, at, key);
+            const copied = !was.some(d => at.has(d));
+            const sameSize = was.length === now.length;
+            // A pure deletion leaves no replacement candidates in any gap.
+            let next = 0;
+            if (!copied && now.length < was.length) {
+                for (const row of was) if (row === now[next]) next++;
+            }
+            const deletion = next === now.length;
+            const indices = byTable[table];
+            const positions = copied && !sameSize && !key && indices.length > 1
+                ? copiedPositions(was, now) : null;
+            // Lazily index only if a selected row actually needs matching.
+            let keyed;
+            for (const i of indices) {
+                /** @type {number | null | undefined} */
+                let j = at.get(was[i]);
+                if (j === i) continue;
+                if (j === undefined && deletion) j = null;
+                if (copied && sameSize && now[i] && (!key || sameValue(now[i][key], was[i][key]))) continue;
+                if (j === undefined && key) {
+                    // A single in-place rewrite needs no full key index.
+                    if (sameSize && now[i] && sameValue(was[i][key], now[i][key]) &&
+                        (i === 0 || at.get(was[i - 1]) === i - 1) &&
+                        (i === was.length - 1 || at.get(was[i + 1]) === i + 1)) continue;
+                    if (keyed === undefined) keyed = uniqueKeys(was, key) && uniqueKeys(now, key);
+                    if (keyed) j = keyed.get(was[i][key]) ?? null;
+                }
+                if (j === undefined) j = positions ? positions[i] : rowAfter(was, now, i, at, key);
                 if (j !== i) moves.set(rowKey(table, i), j == null ? null : rowKey(table, j));
             }
         }

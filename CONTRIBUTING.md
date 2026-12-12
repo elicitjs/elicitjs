@@ -229,6 +229,12 @@ the line and branch counts of every source file should not go down.
 
 ### The benchmark
 
+`npm run bench:dataset -w elicitjs` runs the dataset alone in Node at 1,000 and
+4,000 rows. It reports median milliseconds for five trials after a warmup. Each
+trial checks committed data, undo grouping, listener counts or selected row
+identities outside the timed calls. Compare the same script on both revisions
+when changing history, selection or callbacks. There are no timing thresholds.
+
 `npm run bench -w elicitjs` mounts five charts in Chromium (a 200-point line, a 500-point
 scatter, a 100-node force network, a map with a 10,000-vertex basemap, three charts on one
 dataset), drags across each and prints the mean time of one drag event: dispatch,
