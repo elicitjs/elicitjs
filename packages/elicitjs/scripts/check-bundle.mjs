@@ -41,10 +41,26 @@ try {
         mkdirSync(dirname(dest), { recursive: true });
         symlinkSync(dirname(resolve(name + '/package.json')), dest, 'junction');
     }
+    // Execute the packed JS with its peer installed, outside the workspace.
+    symlinkSync(dirname(dirname(resolve('d3'))), join(dir, 'node_modules/d3'), 'junction');
+    execFileSync(process.execPath, ['--input-type=module', '-e', `
+        import assert from 'node:assert/strict';
+        import { authoring } from 'elicitjs';
+        import { resolveFormat } from 'elicitjs/authoring';
+        import { authoring as bundled } from 'elicitjs/dist';
+        assert.equal(authoring.resolveFormat, resolveFormat);
+        for (const format of [resolveFormat, bundled.resolveFormat]) {
+            assert.equal(format('.2f')(1.2), '1.20');
+            assert.equal(format('.2f')(''), '');
+            assert.equal(format(null)(null), '');
+            const callback = value => String(value);
+            assert.equal(format(callback), callback);
+        }
+    `], { cwd: dir });
     const fixture = join(dir, 'consumer.mts');
     writeFileSync(fixture, `
         import { Elicit, plot, edit, compile, type Chart, type DatasetSpec, type JsonSpec } from 'elicitjs';
-        import { encodeChannel } from 'elicitjs/authoring';
+        import { encodeChannel, resolveFormat } from 'elicitjs/authoring';
         import { Elicit as bundled } from 'elicitjs/dist';
         const chart = Elicit({
             schema: { x: [0, 10], y: 'quantitative', g: ['A', 'B', 'C'] },
@@ -114,6 +130,9 @@ try {
         // @ts-expect-error Keep the top-level spec closed.
         Elicit({ schema: {}, markz: [] });
         const same: typeof Elicit = bundled;
+        const formatted: string = resolveFormat('.1f')(2);
+        // @ts-expect-error A format is a specifier or a callback.
+        resolveFormat(2);
         void encodeChannel;
         chart.destroy();
     `);

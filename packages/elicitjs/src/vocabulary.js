@@ -4,6 +4,15 @@
 // `allow-lists.test.js` and `check:exports` keep the lists, types and factories
 // in agreement. Each kind's universal options are listed once, not per entry.
 
+// Generated from types.d.ts by gen:source
+const POINT_KEYS = ['shape'];
+export const POINT_SHAPE = ['circle', 'square'];
+const MOVE_KEYS = ['mode'];
+export const MOVE_MODE = ['absolute', 'relative'];
+const COUNT_KEYS = ['max', 'strategy'];
+export const COUNT_STRATEGY = ['replace', 'reject'];
+// End generated options
+
 /** Options every mark accepts. (`constraints` belongs on the spec, not a mark.)
  *  @type {string[]} */
 export const MARK_UNIVERSAL_OPTIONS = ['channels', 'id', 'edits', 'table', 'tip', 'clip', 'motion', 'contains', 'where'];
@@ -57,7 +66,7 @@ export const MARK_OPTIONS = {
     ],
     needle: ['length', 'handleSize', 'baseWidth', 'tipWidth'],
     node: ['shape', 'format'],
-    point: ['shape'],
+    point: POINT_KEYS,
     shape: [],
     track: ['path', 'join'],
     rect: ['orientation', 'width', 'height', 'cornerRadius', 'gradient'],
@@ -169,7 +178,7 @@ export const EDIT_UNIVERSAL_OPTIONS = [
  *  A type with no entry is not validated.
  *  @type {Record<string, string[]>} */
 export const EDIT_OPTIONS = {
-    move: ['mode'],
+    move: MOVE_KEYS,
     moveSpan: [],
     brushSpan: ['edgeInset', 'spans'],
     brushRect: ['edgeInset', 'resize', 'move'],
@@ -231,7 +240,7 @@ export const CONSTRAINT_UNIVERSAL_OPTIONS = ['table'];
 export const CONSTRAINT_OPTIONS = {
     clamp: ['min', 'max', 'field'],
     snap: ['step', 'origin', 'field'],
-    count: ['max', 'strategy'],
+    count: COUNT_KEYS,
     unique: ['field', 'max', 'strategy'],
     maintainSum: ['total', 'field', 'strategy'],
     ordering: ['field', 'strategy'],

@@ -86,7 +86,7 @@ const docsFiles = changed.filter((f) => f.startsWith('apps/docs/'));
 const mcpFiles = changed.filter((f) => f.startsWith('packages/mcp/') && !f.endsWith('.md'));
 // Every package's dependencies come from these two.
 const deps = changed.some((f) => f === 'package.json' || f === 'package-lock.json');
-const libConfig = changed.filter((f) => /^packages\/elicitjs\/(package\.json|tsconfig\.json|vite\.lib\.config\.js|vitest\.config\.js|spec\.schema\.json)$/.test(f));
+const libConfig = changed.filter((f) => /^packages\/elicitjs\/(package\.json|tsconfig\.json|scripts\/(gen-source|check-bundle)\.mjs|vite\.lib\.config\.js|vitest\.config\.js|spec\.schema\.json)$/.test(f));
 const FULL = process.argv.includes('--full') || deps;
 // The browser gate itself. A spec file covers only its own tests; the rest covers them all.
 const gateSpecs = changed.map((f) => f.match(/^packages\/elicitjs\/browser\/(\w+)\.spec\.mjs$/)?.[1]).filter((s) => s && specNames().includes(s));

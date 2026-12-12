@@ -52,7 +52,8 @@ Running `check:warnings` or `verify:browser` directly still starts `next dev`.
 - `npm run test:coverage` — the unit tests with line and branch coverage, written to `coverage/` (`index.html`). Run it before deleting a test or moving one, and compare.
 - `npm run check:exports` — runtime exports ↔ `src/index.d.ts`, both directions; option interfaces ↔ `vocabulary.js`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
 - `npm run check:bundle` — after the build, unpack the tarball and check strict consumer imports of the root, `/dist` and `/authoring` with NodeNext and Bundler resolution.
-- `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc. Never hand-edit that file.
+- `npm run gen:source` — regenerate `src/core/format.js` from its TypeScript sibling and the marked block in `src/vocabulary.js` from `src/types.d.ts`. Commit the outputs. Typecheck and the build check them.
+- `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc and TypeScript. Never hand-edit that file.
 - `npm run gen:schema` — regenerates `spec.schema.json` (the JSON spec's JSON Schema) from the vocabulary, the `SPEC_*` tables, the drivers and the `.d.ts` files. `npm run gen:warnings` regenerates `skills/elicit/references/warnings.md` from `WARNINGS` in `src/core/dev.js`. `npm test` fails when either is stale; never hand-edit them.
 - `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It provokes one warning itself (`chart.emit({})`) and fails if that does not print, so a silenced build cannot pass. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
 - `npm run verify:browser` — boots `apps/docs`, drives real Chromium pointer events. A gesture's effect on the data goes in a unit test (`chart.emit` or DOM events in jsdom). A browser check is for what jsdom cannot see: layout and measured positions, CSS, scrolling, real pointer and touch order, motion over real frames, and one real-page check for each kind of gesture. A red test on a dev server is often noise; run it again with `--last-failed` first.
@@ -113,7 +114,7 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
   - `path` is a spec path from the root (`joinPath(feature.specPath, 'table')`; the engine stamps `specPath` on marks). `at` is relative to the current `warnScope`, which `compile` sets around each factory call and the render pass around each mark's and guide's `build`, so a factory passes `{ at: key }`.
   - `onWarning(listener)` hands hosts the record `{ code, message, path, hint, key }`.
 - **Every feature kind carries `type`** — the keyword that built it (`'bar'`, `'line.draw'`, `'clamp'`, `'rule'`).
-- **New option = three edits:** the list in `src/vocabulary.js`, the interface in `types.d.ts`, and the factory body. `check:exports` and `test/allow-lists.test.js` hold them together.
+- **New option** — For `point`, `move` and `count`, edit the interface and factory, then run `gen:source`. For other factories update the list in `src/vocabulary.js`, the interface in `types.d.ts`, and the factory body. `check:exports` and `test/allow-lists.test.js` hold them together.
 
 ## Naming conventions
 

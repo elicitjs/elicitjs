@@ -14,7 +14,8 @@ Phase 1 is commit `fa58daf`. Phase 2 is commit `cdc7af2`. Phase 3 is commit `161
 | 2. Simplify authoring | Committed as `cdc7af2`. | Keep the comparison below as a baseline for future syntax changes. |
 | 3. Unify application APIs | Committed as `1617511`. | Review the typed consumer examples and the decision to defer a separate commit event. |
 | 3.5. Review and consolidate | Implemented | Review the live examples, editor changes and verification notes below. |
-| 4–6. TypeScript migration, deeper performance work, release | Future work | Keep the current checked JavaScript build usable during any migration. No rewrite or release is scheduled. |
+| 4. TypeScript and shared definitions | Pilot implemented on `feat/phase-4-typescript` | Review the results below before extending generation. |
+| 5–6. Performance and release | Future work | Profile history and listener costs next. |
 
 Before picking up work, read the root and library `AGENTS.md`, the applicable `.claude/rules/` files, and `apps/docs/STYLE.md` for docs.
 For structural work read `packages/elicitjs/ARCHITECTURE.md` and `MARK_CONTRACTS.md`.
@@ -308,12 +309,42 @@ Reviewed the public surface at `1617511` against the package README, starter gui
 2. Prefer `move()` on one bound channel. State channels explicitly when the edit belongs to the mark. Keep options for named controls and pick behaviour. The link-weight example now relies on its bound y channel. Its recorded edit omits the redundant channels list.
 3. The editor still infers structure from partially written JSON. It cannot safely apply every runtime default to an incomplete draft. A future shared schema model should expose field paths and table roles to the editor without requiring complete valid data. Start with a fixture for a network whose links precede renamed nodes.
 4. The history demonstration reads a small snapshot to enumerate four rows and sends a change event for each write. For large tables, measure snapshot and listener costs before adding a bulk-write method. Preserve the documented one-step history behaviour.
-5. Keep the current JavaScript build during the TypeScript pilot. Start with a narrow module and compare the packed declarations, schema output and editor hints before changing the authoring workflow.
+
+## Phase 4. TypeScript and shared definitions
+
+Compared with `adad35c` on Node 22.22.2. The root and authoring barrels keep their
+JavaScript imports. The docs alias and MCP workspace use those same files. The
+checked-in emit of `core/format.ts` lets a checkout run without a build or TS loader.
+The package excludes the implementation TypeScript. The packed consumer gate now
+executes `resolveFormat` through the root, authoring and bundled entries and checks
+valid and invalid TypeScript calls.
+
+`PointOptions`, `MoveOptions` and `CountOptions` supply their own option keys and
+the choices for shape, mode and strategy. The existing schema generator reads the
+same declarations for editor metadata. The factories retain defaults, fallback
+behaviour and diagnostic wording. The vocabulary still imports nothing.
+
+- Packed root and shared declarations were byte-identical. The authoring declaration
+  changed only in the formatter comment and the redundant ambient `declare` modifier.
+- JSON Schema and regenerated playground hints were byte-identical. The hints still
+  come from the docs API tables.
+- The ESM bundle grew from 1,088,307 to 1,088,393 bytes (+86), or 320,227 to
+  320,297 (+70) with Node's default gzip. Both builds contained 35 warning prefixes.
+- Compiling a spec with invalid shape, mode and strategy and misspelled point and
+  count keys produced five identical warning records, including paths and hints.
+
+Verification passed with 2,909 library tests, 106 MCP tests and 495 browser checks
+in 146 tests. The warning gate covered 82 routes and 435 JSON examples. In a
+scratch copy, the generator rejected a missing formatter and a stale choice list,
+then regenerated both and passed its freshness check.
+
+Keep this limited to the pilot. The extractor assumes a direct literal union and
+only universal inherited options. Before extending it, test a factory that inherits
+shared options such as handles and one with a callback or nested factory slot.
+Those carry JSON metadata that a list of keys alone cannot express.
 
 ## Longer-term work
 
-- Keep checked JavaScript operational. Before migrating a module to TypeScript, establish emitted JavaScript entry points for npm, the docs source alias, the MCP workspace import and the authoring subpath.
-- Prototype shared type, validation and metadata definitions on one mark, one edit and one constraint before replacing the vocabulary system. Compare bundle size and diagnostics.
 - Profile history snapshots, per-commit listener copying, callback isolation and variable-length selected tables. Keep history grouped by gesture. Include network, context-heavy and linked chart cases.
 - Review authoring exports and experimental looks separately before any API freeze. Preserve existing JSON and saved-answer compatibility. Record any rename or data-meaning change in the package changelog.
 

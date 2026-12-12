@@ -8,7 +8,7 @@ import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure 
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain, valueField } from '../core/schema.js';
 import { clamp } from '../core/util.js';
-import { moveOptions } from '../vocabulary.js';
+import { moveOptions, MOVE_MODE } from '../vocabulary.js';
 
 const warnRelativePaired = () => warn(
     'ignored-option', 'move:relative:paired',
@@ -71,7 +71,7 @@ export function move(input = {}) {
     const options = moveOptions(input);
     const relative = options.mode === 'relative';
     const type = /** @type {any} */ (options).type || 'move';
-    if (options.mode !== null) checkOneOf(`edit.${type}`, 'mode', options.mode, ['absolute', 'relative'], 'Using "absolute".');
+    if (options.mode !== null) checkOneOf(`edit.${type}`, 'mode', options.mode, MOVE_MODE, 'Using "absolute".');
     // Unstated, `mode` stays unset on the descriptor: absolute, except on a
     // track's `length`, where the `move` driver walks the grab along the route.
     const { mode, ...rest } = relative

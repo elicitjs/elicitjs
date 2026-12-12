@@ -131,6 +131,25 @@ describe('warning codes', () => {
 });
 
 describe('onWarning', () => {
+    it('lists the declared choices at the offending mark, edit and constraint paths', () => {
+        const { records } = capture(() => compile({
+            schema: { x: [0, 1] },
+            marks: [{ type: 'point', shape: 'hexagon', channels: { x: 'x' },
+                edits: [{ type: 'move', mode: 'sideways' }] }],
+            constraints: [{ type: 'count', max: 2, strategy: 'drop' }],
+        }));
+        expect(records).toHaveLength(3);
+        for (const [path, choices] of [
+            ['marks[0].shape', 'circle, square'],
+            ['marks[0].edits[0].mode', '"absolute" or "relative"'],
+            ['constraints[0].strategy', '"replace" or "reject"'],
+        ]) {
+            expect(records).toContainEqual(expect.objectContaining({
+                code: 'invalid-value', path, message: expect.stringContaining(choices),
+            }));
+        }
+    });
+
     it('hands over a record and prints the code after the prefix', () => {
         const { records, lines } = capture(() => compile({ marks: [{ type: 'bar', gapp: 1 }] }));
         expect(records).toHaveLength(1);

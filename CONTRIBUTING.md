@@ -60,6 +60,17 @@ npm run dev            # the docs site, live → http://localhost:3000
 Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, …) run in the package:
 `npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
 
+For the TypeScript pilot, edit `packages/elicitjs/src/core/format.ts` and run
+`npm run gen:source -w elicitjs`. Commit the emitted `format.js` beside it so Node,
+the docs and the MCP can run from a fresh checkout. Only the JavaScript ships at runtime.
+Run `npm run gen:types -w elicitjs` when the authoring declaration changes.
+
+The same source generator reads the properties declared directly on `PointOptions`, `MoveOptions`
+and `CountOptions` in `src/types.d.ts` and the string choices for `shape`, `mode`
+and `strategy`. Edit those interfaces and the corresponding factories. Regenerate
+the marked block in `src/vocabulary.js` and run `npm run gen:schema -w elicitjs`
+for schema changes. Both typecheck and the build reject stale source output.
+
 `gen:schema` writes `packages/elicitjs/spec.schema.json`, the JSON Schema of a JSON spec, from the
 keyword and option tables and the `.d.ts` files. `gen:warnings` writes the skill's
 `references/warnings.md` from the warning codes in `src/core/dev.js`. `npm test` fails when either
@@ -108,7 +119,7 @@ deleted files). On `main` itself it compares with what is pushed.
 | the rest of the browser gate (`browser/kit.mjs`, its scripts) | both browser gates in full |
 | the MCP (`packages/mcp/`, not its `*.md`) | the MCP's unit tests |
 | the root `package.json` or the lockfile | the full chain and the MCP's unit tests |
-| the library's `package.json`, `tsconfig.json`, vite or vitest config, `spec.schema.json` | typecheck, `check:exports`, every unit test, the build and `check:bundle` (the schema also runs both browser gates on `/playground`) |
+| the library's `package.json`, `tsconfig.json`, vite or vitest config, `scripts/gen-source.mjs`, `scripts/check-bundle.mjs`, `spec.schema.json` | typecheck, `check:exports`, every unit test, the build and `check:bundle` (the schema also runs both browser gates on `/playground`) |
 | prose (`*.md`), workflows, anything else | nothing |
 
 The table from a library area to its spec files is `AREAS` in `scripts/check-changed.mjs`.

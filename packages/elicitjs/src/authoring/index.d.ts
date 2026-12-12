@@ -961,11 +961,9 @@ export const NAMESPACES: Namespaces;
  * Resolve a format option into a `(value) => string` function.
  *   - function  → used as-is
  *   - string    → d3.format(specifier)
- *   - falsy     → String(v) (null/undefined → '')
- * @param {string | ((v: any) => string) | null | undefined} format
- * @returns {(v: any) => string}
+ *   - null or undefined → String(v) (null/undefined → '')
  */
-export function resolveFormat(format: string | ((v: any) => string) | null | undefined): (v: any) => string;
+export declare function resolveFormat(format: string | ((v: any) => string) | null | undefined): (v: any) => string;
 // ── from src/edit/shared.js ─────────────────────────────────────────────────
 /**
  * Drop a `pick` the edit cannot honour, and warn. The edit then keeps its own

@@ -5,10 +5,8 @@
 // puts the dot at the centre of that dimension.
 
 import { resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, placeRow } from './mark.js';
-import { MARK_OPTIONS } from '../vocabulary.js';
+import { MARK_OPTIONS, POINT_SHAPE as SHAPES } from '../vocabulary.js';
 import { warn } from '../core/dev.js';
-
-const SHAPES = ['circle', 'square'];
 
 /**
  * @param {any} [options]
