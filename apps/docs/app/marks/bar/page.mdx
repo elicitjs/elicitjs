@@ -42,7 +42,7 @@ The band axis places the bars. The linear axis sets their length from a baseline
 <Example
   code={colourByAField}
   title="Colour by a field"
-  blurb={'fill: { field: "kind" } tints each bar through the ordinal palette.'}
+  blurb={'Inside channels, fill: "kind" colours each bar by its kind. Set fill on the mark for one fixed colour.'}
 />
 
 `gradient: { stops, direction }` fills each bar with a linear gradient over its own box. Each stop is `[offset, colour]`, from 0 to 1. `direction: 'vertical'` (the default) runs from the bottom of the bar to its top; `'horizontal'` runs left to right. `area` and `rect` take the same option.
@@ -78,7 +78,7 @@ The `stack` field names each segment, and must be categorical or ordinal. Segmen
 <Example
   code={aStackedBarChart}
   title="A stacked bar chart"
-  blurb={'stack and fill both on { field: "asset" }. The pct domain covers the total, [0, 100].'}
+  blurb={'stack and fill both use "asset". The pct domain covers the total, [0, 100].'}
 />
 
 </Section>
@@ -92,7 +92,7 @@ Sub-bands touch by default, and the gap between categories is the `x` band's pad
 <Example
   code={groupedBars}
   title="Grouped bars"
-  blurb={'xOffset: { field: "year" } splits each region into three sub-bands. y carries edit: move().'}
+  blurb={'xOffset: "year" splits each region into three sub-bands. y carries edit: move().'}
   try={<><b>Drag</b> any bar up or down.</>}
 />
 

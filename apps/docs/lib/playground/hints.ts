@@ -2,6 +2,7 @@
  * What the docs say about a keyword or an option, read from the API tables
  * (hints.generated.json, made by scripts/gen-playground-hints.mjs).
  */
+import { schemaFieldPath, type Spec } from './spec';
 import data from './hints.generated.json';
 import { keywordsOf, walk, type Keyword, type Path, type Step } from './schema';
 import { PURPOSE } from './purpose';
@@ -113,10 +114,11 @@ export function docAt(spec: unknown, path: Path): Doc | undefined {
   if (typeof seg === 'number') return docAt(spec, path.slice(0, -1));
   const parentSeg = path[path.length - 2];
   // A field in the schema.
-  if (path[0] === 'schema' && path.length === 2) {
-    return { title: seg, kind: 'field', summary: 'A column of the data. Its type and domain decide its scale.', route: '/schema' };
+  const field = schemaFieldPath(spec as Spec, path);
+  if (field && path.length === field.length) {
+    return { title: seg, kind: 'field', summary: 'Use a type name, a numeric pair, a list of category names or an object with field options.', route: '/schema' };
   }
-  if (path[0] === 'schema' && path.length === 3 && FIELD_DOCS[seg]) {
+  if (field && path.length === field.length + 1 && FIELD_DOCS[seg]) {
     return { title: seg, kind: 'field option', ...FIELD_DOCS[seg], summary: FIELD_DOCS[seg].desc, route: '/schema' };
   }
   if (parentSeg === 'channels') {

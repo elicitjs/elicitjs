@@ -8,13 +8,13 @@ const chart = Elicit({
     { name: "D", value: 6  },
   ],
   schema: {
-    name:  { type: "categorical", domain: ["A", "B", "C", "D"] },
-    value: { type: "quantitative", domain: [0, 16] },
+    name:  ["A", "B", "C", "D"],
+    value: [0, 16],
   },
   marks: [
     barY({
       fill: "#50AEB7",
-      channels: { x: { field: "name" }, y: { field: "value", edit: move() } },
+      channels: { x: "name", y: { field: "value", edit: move() } },
       edits: [ edit.select() ]
     }),
   ],

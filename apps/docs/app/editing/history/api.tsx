@@ -6,10 +6,12 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        On the dataset, and on every chart through it. Snapshots, not inverse operations: an edit’s <code className="inline">apply()</code> is already a pure data → data function, so the state <i>before</i> it is the undo, and no edit ever has to describe how to reverse itself.
+        Every chart on the dataset shares its history. Undo restores the snapshot from before a gesture or a group of writes.
       </>
     ),
     signatures: [
+      "chart.transaction(run) → void",
+      "chart.transaction() → () => void",
       "chart.undo() → boolean",
       "chart.redo() → boolean",
       "chart.canUndo() → boolean",
@@ -17,7 +19,13 @@ export const api: ApiEntry[] = [
     ],
     options: [
       {
-        name: "the unit is a gesture",
+        name: "transaction(run) / transaction()",
+        type: "→ void / () => void",
+        default: "—",
+        desc: "Group several writes into one step. Use a synchronous callback or call the returned closer when the gesture ends.",
+      },
+      {
+        name: "gesture",
         type: "—",
         default: "—",
         desc: "A drag commits on every pointermove, so a per-commit history would replay the drag backwards one pixel at a time. A transaction opens when a gesture starts and closes when it ends; the first commit inside it records the pre-gesture state, once. A click, a keyboard nudge, and a typed commit are each their own step.",
@@ -38,7 +46,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            For a button’s disabled state. Re-check them on <code className="inline">change</code>, which fires for edits, undo and redo alike.
+            For a button’s disabled state. Re-check them on <code className="inline">change</code>, after edits, undo and redo. Refresh them yourself after <code className="inline">setData()</code>.
           </>
         ),
       },

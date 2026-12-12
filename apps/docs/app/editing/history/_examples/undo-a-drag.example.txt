@@ -2,21 +2,26 @@ const chart = Elicit({
   width: 420, height: 240,
   margins: { top: 16, right: 16, bottom: 30, left: 40 },
   schema: {
-    q: { type: "categorical",  domain: ["Q1", "Q2", "Q3", "Q4"] },
-    n: { type: "quantitative", domain: [0, 100] },
+    q: ["Q1", "Q2", "Q3", "Q4"],
+    n: [0, 100],
   },
   data: [
     { q: "Q1", n: 40 }, { q: "Q2", n: 55 },
     { q: "Q3", n: 35 }, { q: "Q4", n: 60 },
   ],
   marks: [
-    barY({ channels: { x: { field: "q" },
-                       y: { field: "n", edit: move() } } }),
+    barY({ channels: { x: "q", y: { field: "n", edit: move() } } }),
   ],
 });
 mount(chart.dom());
 
-// Nothing here is special to undo: it is the ordinary chart API.
+// A single Undo restores all four quarters.
+const level = document.createElement("button");
+level.textContent = "Set all to 50";
+level.onclick = () => chart.transaction(() => {
+  chart.getData().forEach((row, index) => chart.set("n", 50, { index }));
+});
+
 const controls = document.createElement("div");
 controls.style.cssText = "display:flex;gap:8px;margin-top:10px;font:12px system-ui";
 const undo = document.createElement("button");
@@ -35,5 +40,5 @@ const sync = () => {
 chart.on("change", sync);
 sync();
 
-controls.append(undo, redo);
+controls.append(level, undo, redo);
 mount(controls);

@@ -21,7 +21,7 @@ export default function Layout({ children }) {
 
 A history transaction opens when a gesture starts and closes when it ends. A whole drag is one undo step.
 
-`undo()` and `redo()` return a boolean: whether the history moved. Both fire the `change` event, so your listeners update.
+`undo()` and `redo()` return a boolean: whether the history moved. Each successful step fires `change` once.
 
 <Example
   code={undoADrag}
@@ -29,7 +29,7 @@ A history transaction opens when a gesture starts and closes when it ends. A who
   blurb="chart.undo() / chart.redo() step the answer. canUndo() / canRedo() drive the button states."
   try={(
     <>
-      <b>Drag</b> a bar, then press <b>Undo</b> — the bar resets in one step.
+      Drag a bar, then press <b>Undo</b>. Try <b>Set all to 50</b> and undo all four writes in one step.
     </>
   )}
 />
@@ -38,10 +38,12 @@ A history transaction opens when a gesture starts and closes when it ends. A who
 
 <Section id="transactions" title="Transaction boundaries & snapshots">
 
+Use [`chart.transaction(run)`](/editing/external-controls#transaction) to group writes from your own controls. The callback runs synchronously. Each write still fires `change`. If the callback throws, the group closes and you can undo the completed writes.
+
 A snapshot holds the data rows, the schema's domains (added categories, rescaled axes) and the chart size.
 
 - **Gesture unit**: a drag, a sweep, a category addition and a keyboard nudge are each one transaction.
 - **Redo branch**: a new edit after an undo drops the redo branch.
-- **Reseed**: `chart.setData()` sets a new baseline and clears the undo stack.
+- **Reseed**: `chart.setData()` sets a new baseline and clears both stacks. Refresh your buttons after a reset because it skips `change`.
 
 </Section>

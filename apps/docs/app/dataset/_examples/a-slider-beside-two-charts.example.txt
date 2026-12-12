@@ -2,8 +2,8 @@
 // for a drag in either chart and for the slider below.
 const ds = Elicit.dataset({
   schema: {
-    party: { type: "categorical",  domain: ["D", "R", "O"] },
-    share: { type: "quantitative", domain: [0, 100] },
+    party: ["D", "R", "O"],
+    share: [0, 100],
   },
   data: [
     { party: "D", share: 45 },
@@ -20,7 +20,7 @@ const pie = ds.chart({
   marks: [
     arc({
       outerRadius: 85,
-      channels: { theta: { field: "share" }, fill: { field: "party" } },
+      channels: { theta: "share", fill: "party" },
     }),
   ],
 });
@@ -30,9 +30,9 @@ const bars = ds.chart({
   marks: [
     barY({
       channels: {
-        x: { field: "party" },
+        x: "party",
         y: { field: "share", edit: move() },
-        fill: { field: "party" },
+        fill: "party",
       },
     }),
   ],

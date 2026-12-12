@@ -1,18 +1,19 @@
 # Elicit.js public API audit and implementation handoff
 
 Updated 11 December 2026. Baseline `d347c3e` on `main`, package `elicitjs@0.7.0-alpha.0`.
-Phases 1–3 share `fix/phase-1-api-audit`. Run commands from the repository root.
+Phases 1–3.5 share `fix/phase-1-api-audit`. Run commands from the repository root.
 
 ## Start here
 
-The owner approved the direction of phases 1–3 and chose to continue Phase 2 on this branch.
-Phase 1 is commit `fa58daf`. Phase 2 is commit `cdc7af2`. Keep the full forms valid alongside the new shorthand.
+The first three phases are committed. The docs and playground review builds on those commits.
+Phase 1 is commit `fa58daf`. Phase 2 is commit `cdc7af2`. Phase 3 is commit `1617511`. Keep the full forms valid alongside the new shorthand.
 
 | Phase | Status | Next action |
 | --- | --- | --- |
 | 1. Stabilise the public API | Committed as `fa58daf`. | Review the behaviour changes, tests and package diff before merging. |
 | 2. Simplify authoring | Committed as `cdc7af2`. | Keep the comparison below as a baseline for future syntax changes. |
-| 3. Unify application APIs | Implemented | Review the typed consumer examples and the decision to defer a separate commit event. |
+| 3. Unify application APIs | Committed as `1617511`. | Review the typed consumer examples and the decision to defer a separate commit event. |
+| 3.5. Review and consolidate | Implemented | Review the live examples, editor changes and verification notes below. |
 | 4–6. TypeScript migration, deeper performance work, release | Future work | Keep the current checked JavaScript build usable during any migration. No rewrite or release is scheduled. |
 
 Before picking up work, read the root and library `AGENTS.md`, the applicable `.claude/rules/` files, and `apps/docs/STYLE.md` for docs.
@@ -288,6 +289,27 @@ The current `notifyChange` in `src/core/dataset.js` skips the data clone when ne
 
 Next decision for maintainers is whether a lightweight invalidation signal or a replayable research log is required. A log needs stable row identity and an explicit policy for storing participant values. Neither is assumed here.
 
+## Phase 3.5 — Docs and application review
+
+Reviewed the public surface at `1617511` against the package README, starter guide, API tables, live examples and JSON playground. This pass changes author guidance and the editor. It adds no library runtime methods, types or JSON keywords.
+
+### What changed
+
+- **Getting started and datasets.** The reference now distinguishes schema inputs from expanded schema outputs, arrays from named tables, and the empty selection or hover from a row reference. Network examples explain which table receives an array seed. The introduction links to history and event payloads.
+- **Examples.** Fifteen JavaScript examples across bars, linked charts, selection, controls, history and network schemas now use short forms. The diff removes 31 field-only wrappers and shortens 34 domain declarations. Other examples keep the full forms, including channel edits, custom scales, legend settings and keys. Keep these in regression coverage.
+- **History.** On `/editing/history#undo`, drag a bar, press **Set all to 50**, then **Undo**. One click restores all four previous values. The reference covers both transaction forms and explains why a reset needs its own button refresh.
+- **Selection.** On `/editing/selection#multi`, **Select values above 10** selects A and C. Shift-click and legend editing still work on the same selection. The API reference describes predicate arguments, first versus all, and when clearing emits an event.
+- **Playground.** A click on a key now focuses that property's value for the inspector. The type helper follows the actual field path, including named tables and their optional `fields` wrappers. Editing a numeric pair retains its domain. The flat declaration helper stays out of structured schemas so it cannot add a column beside `tables`.
+- **Network diagnostics.** Twelve valid gallery examples used to report unknown columns on links. Completion, hover, lint, field pickers and suggestions now share `fieldsForMark` in `apps/docs/lib/playground/spec.ts`. The default primary table comes from its name or role, independent of declaration order. A link with no explicit table uses the sole links candidate. Multiple candidates require an explicit choice for reliable suggestions. A flat column named `tables` still works.
+
+### Compatibility and remaining design questions
+
+1. Keep the two placements of colour explicit in examples. A string inside `channels.fill` names a column. A string on the mark sets a constant. Moving more channel keys to the mark would make this harder to teach.
+2. Prefer `move()` on one bound channel. State channels explicitly when the edit belongs to the mark. Keep options for named controls and pick behaviour. The link-weight example now relies on its bound y channel. Its recorded edit omits the redundant channels list.
+3. The editor still infers structure from partially written JSON. It cannot safely apply every runtime default to an incomplete draft. A future shared schema model should expose field paths and table roles to the editor without requiring complete valid data. Start with a fixture for a network whose links precede renamed nodes.
+4. The history demonstration reads a small snapshot to enumerate four rows and sends a change event for each write. For large tables, measure snapshot and listener costs before adding a bulk-write method. Preserve the documented one-step history behaviour.
+5. Keep the current JavaScript build during the TypeScript pilot. Start with a narrow module and compare the packed declarations, schema output and editor hints before changing the authoring workflow.
+
 ## Longer-term work
 
 - Keep checked JavaScript operational. Before migrating a module to TypeScript, establish emitted JavaScript entry points for npm, the docs source alias, the MCP workspace import and the authoring subpath.
@@ -352,4 +374,12 @@ Check generated diffs for timestamp-only churn. The MCP docs index already diffe
 - Regenerated authoring declarations and JSON Schema with no content changes. Removed the timestamp-only API index diff. Rebuilt the MCP card and docs index. The existing Rollup warnings about Zod annotations and `codeSplitting` remain.
 - Both the library and docs typechecks passed. The docs check caught a dynamic spec in the playground before the fallback was made explicit.
 - `npm run check:changed -- --full` passed. Export parity, 2,908 library tests in 228 files, the library build, strict packed consumers in NodeNext and Bundler, and 106 MCP tests in nine files passed. No Elicit warnings on 82 routes. All 435 JSON examples built. All 490 browser checks passed in 145 tests.
-- `git diff --check HEAD` passed. Phase 2 is committed locally. Phase 3 is ready for review on the same branch.
+- `git diff --check HEAD` passed. Phase 3 was committed locally as `1617511`.
+
+### Phase 3.5 verification record
+
+- Regenerated the docs API tables, editor hints and gallery examples with `npm run gen:api -w elicitjs-docs`. Dropped the timestamp-only API index change. Rebuilt the MCP docs index and card. The existing Rollup warnings about Zod and `codeSplitting` remain.
+- Compared the generated gallery against `1617511`. All 339 previous JSON specs compiled. The IDs and order stayed the same. Thirteen changed JSON specs produced equal initial data, schemas and scenes in jsdom. The link-weight example has a different edit descriptor. The same drag changed strength from 0.9 to 0.5 in both versions and undo restored the same state. The other two revised examples use shared datasets outside this gallery.
+- Ran CodeMirror's `collectProblems` with a fully parsed editor state and no runtime issues for each of the 339 gallery specs. The 12 false positives disappeared. Checked that a misspelt short binding still suggests the correct field on both a bare schema and renamed nodes. These corpus comparisons were one-off checks. Browser coverage lives in `browser/site.spec.mjs` and `browser/edits.spec.mjs` in the library.
+- The full check passed library types, exports, 2,908 library tests, bundle and strict packed imports, 106 MCP tests and the warning gate. The first new browser test exposed that clicking a property name targeted its parent. Fixed the inspector path. A later test assumed only one colour channel used strength. Scoped it to the field value in either stroke channel.
+- The final docs typecheck passed. The rebuilt production docs passed the warning gate on all 82 routes and built 435 JSON examples. Reran the entire browser suite against that build in JavaScript and JSON modes. Both passed 495 checks in 146 tests. The temporary server was stopped. `git diff --check HEAD` passed.

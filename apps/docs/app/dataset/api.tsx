@@ -15,7 +15,7 @@ export const api: ApiEntry[] = [
     options: [
       {
         name: "schema",
-        type: "Schema",
+        type: "SchemaInput",
         default: "required",
         desc: (
           <>
@@ -25,7 +25,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "data",
-        type: "Datum[] | Record<table, Datum[]>",
+        type: "Datum[] | Record<string, Datum[]>",
         default: "[]",
         desc: "The seed rows.",
       },

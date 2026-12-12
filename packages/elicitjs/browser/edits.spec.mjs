@@ -235,6 +235,19 @@ test('Undo/redo, driven the way a caller would', async ({ page }) => {
     const hRedone = await page.$eval('#undo .chart > div', (e) => e.__chart.getData());
     check('redo button: replays the gesture',
         Math.abs(hRedone[0].n - hAfter[0].n) < 0.01, `${hRedone[0].n} vs ${hAfter[0].n}`);
+
+    await page.getByRole('button', { name: 'Set all to 50' }).click();
+    const level = await rowsOf('undo');
+    check('transaction: one button updates all four bars', level.length === 4 && level.every(d => d.n === 50));
+    await undoBtn.click();
+    check('transaction: one Undo restores every previous value', JSON.stringify(await rowsOf('undo')) === JSON.stringify(hRedone));
+});
+
+test('Select matching bars from a button (/editing/selection)', async ({ page }) => {
+    await open('/editing/selection', '#multi .chart svg');
+    await page.getByRole('button', { name: 'Select values above 10' }).click();
+    const selected = await page.$eval('#multi .chart > div', e => e.__chart.getSelectionAll());
+    check('predicate selection: the button selects A and C', JSON.stringify(selected) === '[0,2]');
 });
 
 test('External controls: drive an edit from outside the chart', async ({ page }) => {

@@ -140,6 +140,31 @@ test('Playground: spec editor', async ({ page }) => {
     check('playground: a docs example loads by keyword', (await editorText()).includes('"maintainSum"'));
     state = await chartOk();
     check('playground: the docs example draws', state.svgs === 1 && state.stale === 0, JSON.stringify(state));
+
+    // Type helpers must edit the field inside the table, leaving schema.tables intact.
+    await page.locator('.sp-select').click();
+    await page.locator('.sp-picker input').fill('A bar of link weights');
+    await page.keyboard.press('Enter');
+    await page.locator('.sp-editor .cm-content').getByText('"strength"', { exact: true }).first().click();
+    await page.locator('.sp-chip', { hasText: 'strength: type' }).click({ timeout: 4000 });
+    await page.locator('.sp-picker input').fill('quantitative');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => JSON.parse(document.querySelector('.sp-editor .cm-content').innerText)
+        .schema.tables.links.strength.type === 'quantitative', null, { timeout: 4000 });
+    const tables = JSON.parse(await editorText()).schema.tables;
+    check('playground: a nested type helper preserves the domain and sibling tables',
+        JSON.stringify(tables.links.strength.domain) === '[0,1]' && !!tables.nodes && !tables.type);
+
+    await page.locator('.sp-select').click();
+    await page.locator('.sp-picker input').fill('Weighted links');
+    await page.keyboard.press('Enter');
+    // Both stroke and strokeWidth bind strength. Either offers the link fields.
+    await page.locator('.sp-editor .cm-line').filter({ hasText: /"field":\s*"strength"/ }).first()
+        .getByText('"strength"', { exact: true }).click();
+    await page.locator('.sp-chip', { hasText: /^stroke(Width)? ← field$/ }).click({ timeout: 4000 });
+    const choices = await page.locator('.sp-picker-list li').allTextContents();
+    check('playground: a link offers the weight from its links table',
+        choices.some(text => text.includes('strength')) && !choices.some(text => text.includes('name')), JSON.stringify(choices));
 });
 
 test('Responsive sizing', async ({ page }) => {

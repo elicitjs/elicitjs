@@ -198,7 +198,7 @@ The [UI layer](/ui) is built on these methods and on `control`.
 
 The selection is interface state, kept beside the data, so it has its own API and its own `select` event. `chart.select(index)` picks a **specific row**. `chart.selectWhere(field, value)` picks by **category**: the first matching row, or every match with `{ all: true }`. Both set the selection as a click with `edit.select()` does. The selected row gets the highlight outline, and a legend picker edits it. `on("select")` reports the change. `getData` and `on("change")` stay silent, because no answer data changed.
 
-Pass an array to `chart.select` for several rows at once. See [Selection](/editing/selection) for multi-select, the `selected` effect and the edits that read the selection.
+Pass an array to `chart.select` for several rows at once. Use `chart.selectWhere(row => row.value > 10, { all: true })` to select by a condition. See [Selection](/editing/selection) for multi-select, the `selected` effect and the edits that read the selection.
 
 <Example
   code={selectItemOrCategory}

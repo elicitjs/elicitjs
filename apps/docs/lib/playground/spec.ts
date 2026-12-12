@@ -14,13 +14,35 @@ export function channelField(binding: unknown): string | undefined {
   return isObject(binding) && typeof binding.field === 'string' ? binding.field : undefined;
 }
 
+function schemaTables(spec: Spec): Spec | undefined {
+  const schema = spec.schema;
+  if (!isObject(schema) || (schema.structure !== 'table' && schema.structure !== 'network')) return;
+  return isObject(schema.tables) ? schema.tables : {};
+}
+
+/** The field under the caret. Table metadata such as role is outside the field map. */
+export function schemaFieldPath(spec: Spec, path: Path): Path | undefined {
+  if (!isObject(spec) || path[0] !== 'schema' || typeof path[1] !== 'string') return;
+  const tables = schemaTables(spec);
+  if (!tables) return path.slice(0, 2);
+  if (path[1] !== 'tables' || typeof path[2] !== 'string') return;
+  const table = tables[path[2]];
+  if (!isObject(table)) return;
+  if (isObject(table.fields)) {
+    if (path[3] !== 'fields' || typeof path[4] !== 'string') return;
+    return path.slice(0, 5);
+  }
+  if (typeof path[3] === 'string') return path.slice(0, 4);
+}
+
 /** The field schemas of a table: the flat schema, or one table of a structure. */
 function fieldTable(spec: Spec, table?: string): Record<string, unknown> {
   const schema = spec.schema;
   if (!isObject(schema)) return {};
-  if (isObject(schema.tables)) {
-    const tables = schema.tables as Record<string, unknown>;
-    const t = (table && tables[table]) ?? Object.values(tables)[0];
+  const tables = schemaTables(spec);
+  if (tables) {
+    const role = table ?? (schema.structure === 'network' ? 'nodes' : 'data');
+    const t = tables[role] ?? Object.values(tables).find(t => isObject(t) && t.role === role);
     if (!isObject(t)) return {};
     return isObject(t.fields) ? t.fields : t;
   }
@@ -39,14 +61,32 @@ export function fieldsOf(spec: Spec, table?: string): Field[] {
   });
 }
 
+// A link mark without a table reads the sole links table, even when it has
+// a custom name. Avoid guessing while a draft has several possible joins.
+export function fieldsForMark(spec: Spec, mark: unknown): Field[] {
+  if (!isObject(mark)) return fieldsOf(spec);
+  if (typeof mark.table === 'string') return fieldsOf(spec, mark.table);
+  if (mark.type !== 'link') return fieldsOf(spec);
+  const links = Object.entries(schemaTables(spec) ?? {}).filter(([name, table]) => {
+    if (!isObject(table)) return false;
+    if (name === 'links' || table.role === 'links') return true;
+    const fields = isObject(table.fields) ? table.fields : table;
+    return Object.values(fields).some(f => {
+      const type = isObject(f) ? f.type : f;
+      return type === 'source' || type === 'target' || type === 'parent' || type === 'child';
+    });
+  });
+  return links.length === 1 ? fieldsOf(spec, links[0][0]) : [];
+}
+
 export function tablesOf(spec: Spec): string[] {
-  const schema = spec.schema;
-  if (isObject(schema) && isObject(schema.tables)) return Object.keys(schema.tables);
-  return [];
+  return Object.keys(schemaTables(spec) ?? {});
 }
 
 /** The columns in the data rows that the schema does not declare yet. */
 export function undeclaredColumns(spec: Spec): string[] {
+  // The declare-column helper writes to the top-level field map only.
+  if (schemaTables(spec)) return [];
   const declared = new Set(fieldsOf(spec).map((f) => f.name));
   const rows = Array.isArray(spec.data) ? spec.data : [];
   const out = new Set<string>();

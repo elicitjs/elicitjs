@@ -21,7 +21,7 @@ import {
   type Schema,
   type Step,
 } from './schema';
-import { fieldsOf, getAt, markPathOf, tablesOf, undeclaredColumns, type Spec } from './spec';
+import { fieldsForMark, getAt, markPathOf, tablesOf, undeclaredColumns, type Spec } from './spec';
 import { docNode } from './docNode';
 import { templateFor } from './templates';
 
@@ -158,7 +158,7 @@ function keyOptions(spec: Spec, path: Path, steps: Step[], present: Set<string>,
   if (parentSeg === 'channels') {
     const markPath = path.slice(0, -1);
     const markSteps = walk(spec, markPath);
-    const fields = fieldsOf(spec, getAt(spec, [...markPath, 'table']) as string | undefined);
+    const fields = fieldsForMark(spec, getAt(spec, markPath));
     const mKeys = ownerKeys(markPath, markSteps, markSteps.length - 1);
     for (const [name, node] of props) {
       if (present.has(name)) continue;
@@ -207,8 +207,8 @@ function valueOptions(spec: Spec, path: Path, steps: Step[]): Completion[] {
   }
   if (key === 'field' || (path.at(-2) === 'channels' && typeof key === 'string')) {
     const markPath = markPathOf(path);
-    const table = markPath ? (getAt(spec, [...markPath, 'table']) as string | undefined) : undefined;
-    for (const f of fieldsOf(spec, table)) out.push(str(f.name, f.type, { title: f.name, kind: 'field', summary: f.domain ? `Domain: ${JSON.stringify(f.domain)}` : undefined }, 2, 'variable'));
+    const mark = markPath ? getAt(spec, markPath) : undefined;
+    for (const f of fieldsForMark(spec, mark)) out.push(str(f.name, f.type, { title: f.name, kind: 'field', summary: f.domain ? `Domain: ${JSON.stringify(f.domain)}` : undefined }, 2, 'variable'));
   }
   if (key === 'channel' || key === 'channels') {
     const markPath = markPathOf(path);

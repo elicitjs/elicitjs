@@ -10,18 +10,18 @@ const chart = Elicit({
     { year: "2024", asset: "cash",   pct: 15 },
   ],
   schema: {
-    year:  { type: "categorical", domain: ["2023", "2024"] },
-    asset: { type: "categorical", domain: ["stocks", "bonds", "cash"] },
-    pct:   { type: "quantitative", domain: [0, 100] },
+    year:  ["2023", "2024"],
+    asset: ["stocks", "bonds", "cash"],
+    pct:   [0, 100],
   },
   legends: true,
   marks: [
     bar({
       channels: {
-        x:     { field: "year" },
-        y:     { field: "pct" },
-        stack: { field: "asset" },
-        fill:  { field: "asset" },
+        x:     "year",
+        y:     "pct",
+        stack: "asset",
+        fill:  "asset",
       },
     }),
   ],

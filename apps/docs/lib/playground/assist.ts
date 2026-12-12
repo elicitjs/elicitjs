@@ -7,7 +7,7 @@ import type { EditorState } from '@codemirror/state';
 import { appendAt, CARET, setAt, type Change } from './edits';
 import { keywordAt, keywordDoc, optionDoc, ownerKeys } from './hints';
 import { describe, keywordsOf, literalValues, primaryType, propertiesAt, propertySchema, resolve, walk, SPEC_SCHEMA, type Keyword, type Path } from './schema';
-import { channelField, editsOf, fieldsOf, getAt, guessType, markPathOf, marksOf, undeclaredColumns, type Spec } from './spec';
+import { channelField, editsOf, fieldsForMark, getAt, guessType, markPathOf, marksOf, schemaFieldPath, undeclaredColumns, type Spec } from './spec';
 import { templateFor } from './templates';
 
 export type Choice = {
@@ -82,12 +82,11 @@ export function helpersAt(spec: Spec, path: Path): Helper[] {
     const chan = path[chanAt + 1] as string;
     const chanPath = [...markPath, 'channels', chan];
     const fieldPath = typeof getAt(spec, chanPath) === 'string' ? chanPath : [...chanPath, 'field'];
-    const table = getAt(spec, [...markPath, 'table']) as string | undefined;
     out.push({
       id: 'field',
       label: `${chan} ← field`,
       noun: 'field',
-      choices: fieldsOf(spec, table).map((f) => ({
+      choices: fieldsForMark(spec, mark).map((f) => ({
         label: f.name,
         detail: f.type,
         summary: f.domain ? `Domain: \`${JSON.stringify(f.domain)}\`` : undefined,
@@ -188,13 +187,14 @@ export function helpersAt(spec: Spec, path: Path): Helper[] {
       });
     }
   }
-  if (path[0] === 'schema' && path.length >= 2 && typeof path[1] === 'string') {
-    const field = path[1];
-    const input = getAt(spec, ['schema', field]);
+  const fieldPath = schemaFieldPath(spec, path);
+  if (fieldPath) {
+    const field = fieldPath.at(-1);
+    const input = getAt(spec, fieldPath);
     const setType = (type: string) => (s: EditorState) => {
-      if (typeof input === 'string') return setAt(s, ['schema', field], type);
-      if (Array.isArray(input)) return setAt(s, ['schema', field], { type, domain: input });
-      return setAt(s, ['schema', field, 'type'], type);
+      if (typeof input === 'string') return setAt(s, fieldPath, type);
+      if (Array.isArray(input)) return setAt(s, fieldPath, { type, domain: input });
+      return setAt(s, [...fieldPath, 'type'], type);
     };
     out.push({
       id: 'field-type',
@@ -287,7 +287,7 @@ export type Suggestion = {
 /** The value channel of a mark: the one its edits most likely write. */
 function valueChannel(mark: Record<string, unknown>, spec: Spec): string | null {
   const channels = isObject(mark.channels) ? mark.channels : {};
-  const fields = fieldsOf(spec, typeof mark.table === 'string' ? mark.table : undefined);
+  const fields = fieldsForMark(spec, mark);
   const typeOf = (c: string) => {
     const field = channelField(channels[c]);
     const f = fields.find((x) => x.name === field);
@@ -334,7 +334,7 @@ export function suggestionsFor(spec: Spec): Suggestion[] {
   const edits = editsOf(mark);
   const vc = valueChannel(mark, spec);
   const field = vc ? channelField(getAt(mark, ['channels', vc])) : undefined;
-  const valueField = fieldsOf(spec, typeof mark.table === 'string' ? mark.table : undefined).find(f => f.name === field);
+  const valueField = fieldsForMark(spec, mark).find(f => f.name === field);
   if (!edits.length && vc) {
     out.push({
       id: 'move',

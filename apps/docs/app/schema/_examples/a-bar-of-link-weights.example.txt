@@ -10,9 +10,9 @@ const chart = Elicit({
         y: { type: "quantitative", domain: [0, 100] },
       },
       links: {
-        source: { type: "source" },
-        target: { type: "target" },
-        strength: { type: "quantitative", domain: [0, 1] },
+        source: "source",
+        target: "target",
+        strength: [0, 1],
       },
     },
   },
@@ -33,8 +33,8 @@ const chart = Elicit({
       table: "links",
       fill: "#50AEB7",
       channels: {
-        x: { field: "source" },
-        y: { field: "strength", edit: move({ channels: ["y"] }) },
+        x: "source",
+        y: { field: "strength", edit: move() },
       },
     }),
   ],

@@ -127,7 +127,7 @@ Three ways to get the elicited data:
   try={<><b>Drag</b> a bar — the numbers below follow.</>}
 />
 
-The chart also carries `getSchema()`, `setData()`, `on("stage" | "select", cb)`, `undo()`, `redo()` and `destroy()`. Call `destroy()` when you unmount it in a framework, to release its resize observer and pointer handlers.
+Use `getSchema()` to read the current domains and `setData()` to reset the rows. [Group writes](/editing/history#transactions) with `transaction(run)` so one `undo()` or `redo()` covers them all. See [dataset and chart events](/dataset#shared) for listener arguments. Call `destroy()` when you unmount it in a framework, to release its resize observer and pointer handlers.
 
 </Section>
 

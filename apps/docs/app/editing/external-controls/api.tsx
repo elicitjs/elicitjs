@@ -58,7 +58,7 @@ export const api: ApiEntry[] = [
         default: "target: 0",
         desc: (
           <>
-            A handle bound to that edit and that row. <code className="inline">target</code> is a row index, or <code className="inline">{'{ index, channel, side }'}</code> to name one of the row&rsquo;s handles: a port&rsquo;s side, a link&rsquo;s <code className="inline">"source"</code> or <code className="inline">"target"</code> end. The edit&rsquo;s <code className="inline">when</code> is not asked. Ask for the handle again after the data changes; it resolves the edit on each call.
+            A handle bound to that edit and that row. <code className="inline">target</code> is a row index, or <code className="inline">{'{ index, channel, side }'}</code> to name one of the row&rsquo;s handles: a port&rsquo;s side, a link&rsquo;s <code className="inline">"source"</code> or <code className="inline">"target"</code> end. The edit&rsquo;s <code className="inline">when</code> is not asked. The handle resolves the edit on each call. Its index counts the rows in <code className="inline">getData()</code>, excluding context rows.
           </>
         ),
       },
@@ -126,7 +126,7 @@ export const api: ApiEntry[] = [
     ),
   },
   {
-    name: "chart.transaction()",
+    name: "chart.transaction(run) · chart.transaction()",
     json: false,
     summary: (
       <>
@@ -199,7 +199,7 @@ export const api: ApiEntry[] = [
         Selection is transient <em>pipeline</em> state, not a <code className="inline">selected</code> data
         column. Put <code className="inline">edit.select()</code> on a mark to select it by click; drive the
         same state from outside with <code className="inline">chart.select(index)</code> (a specific item) or{' '}
-        <code className="inline">chart.selectWhere(field, value)</code> (a category — the first matching row).
+        <code className="inline">chart.selectWhere(field, value)</code> (the first matching row). Pass a predicate to select by condition. Both forms accept <code className="inline">{"{ all: true }"}</code> for every match.
         The selected row gets the highlight outline, and a legend picker's{' '}
         <code className="inline">row</code> defaults to it. A <code className="inline">select</code> event
         fires; <code className="inline">on("change")</code>/<code className="inline">getData</code> never do.
@@ -208,6 +208,7 @@ export const api: ApiEntry[] = [
     signatures: [
       "edits: [ select() ]            // click a mark to select it",
       "chart.select(2)                   // select a SPECIFIC item by index",
+      "chart.selectWhere(row => row.value > 10, { all: true })",
       "chart.selectWhere(\"group\", \"North\")  // select by CATEGORY (first match)",
       "chart.getSelection()             // → the lowest index | null",
       "chart.clearSelection()           // deselect all",

@@ -8,15 +8,15 @@ const chart = Elicit({
     { name: "D", value: 6,  group: "West"  },
   ],
   schema: {
-    name:  { type: "categorical", domain: ["A", "B", "C", "D"] },
-    group: { type: "categorical", domain: ["North", "South", "East", "West"] },
-    value: { type: "quantitative", domain: [0, 16] },
+    name:  ["A", "B", "C", "D"],
+    group: ["North", "South", "East", "West"],
+    value: [0, 16],
   },
   marks: [
     barY({
       channels: {
-        x: { field: "name" },
-        y: { field: "value" },
+        x: "name",
+        y: "value",
         fill: { field: "group", edit: edit.legend.category() },
       },
       edits: [ edit.select({ multi: true }) ]
@@ -24,3 +24,8 @@ const chart = Elicit({
   ],
 });
 mount(chart.dom());
+
+const high = document.createElement("button");
+high.textContent = "Select values above 10";
+high.onclick = () => chart.selectWhere(row => row.value > 10, { all: true });
+mount(high);

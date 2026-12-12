@@ -97,7 +97,7 @@ schema: {
 }
 ```
 
-`data` is keyed by table name, and so are `getData()`, `onChange` and `setData`. Omit a table and it starts empty.
+For a network, `getData()` and `onChange` report arrays keyed by table name. You can also pass this shape to `data` and `setData()`. A bare array supplies the primary table. Omitted tables start empty.
 
 Give a table a `role` to name it for your data: `claims: { role: "nodes", fields: { … } }`. A links table can also state facts about its links, such as `directed` or `tree`, and several links tables can share a dataset. See [Structure](/structure) for networks and hierarchies.
 
@@ -138,7 +138,7 @@ With no `table`, a mark draws the **primary** table: the only one on a `structur
 Use `table` when you want an ordinary mark over another table:
 
 ```js
-barY({ table: "links", channels: { x: { field: "source" }, y: { field: "strength" } } })
+barY({ table: "links", channels: { x: "source", y: "strength" } })
 ```
 
 An edit on that mark writes rows of that table, and `getData()` shows the change there. A name the schema does not declare is reported, and the mark falls back to the primary table.

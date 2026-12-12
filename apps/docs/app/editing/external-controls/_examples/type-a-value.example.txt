@@ -7,7 +7,7 @@ const chart = Elicit({
   margins: { top: 14, right: 16, bottom: 28, left: 36 },
   schema: {
     q: { type: "categorical",  domain: quarters },
-    n: { type: "quantitative", domain: [0, 100] },
+    n: [0, 100],
   },
   data: quarters.map((q) => ({ q, n: 40 })),
   // The dataset's rules hold for a typed value as they do for a drag.
@@ -15,7 +15,7 @@ const chart = Elicit({
   marks: [
     barY({
       fill: "#50AEB7",
-      channels: { x: { field: "q" }, y: { field: "n", edit: move() } },
+      channels: { x: "q", y: { field: "n", edit: move() } },
     }),
   ],
 });

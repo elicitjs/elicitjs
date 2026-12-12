@@ -70,19 +70,19 @@ export const api: ApiEntry[] = [
         name: "toggleSelection / selectAll",
         type: "(row) / ()",
         default: "—",
-        desc: "Add or remove one row, leaving the rest alone (the external counterpart of a shift-click); or take every row.",
+        desc: "Add or remove one row, leaving the rest alone (the external counterpart of a shift-click); or select every reported row in the primary table.",
       },
       {
         name: "selectWhere",
         type: "(field, value, options?) or (predicate, options?)",
         default: "all: false",
-        desc: "Select by category or predicate. The default takes the first match; { all: true } takes every one, which is what selecting a category usually means.",
+        desc: "Search the primary table. The predicate receives a copy of each row and its reported index. Pass { all: true } for every match. The default takes the first. No match clears the selection.",
       },
       {
         name: "clearSelection",
         type: "()",
         default: "—",
-        desc: "Empty the selection. The same commit path, so the select event fires.",
+        desc: "Clear the selection. The select event fires only if a row was selected.",
       },
       {
         name: "on('select')",

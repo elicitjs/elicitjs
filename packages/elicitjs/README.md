@@ -78,8 +78,9 @@ A spec has a few parts:
 
 - `onChange(data)` on the spec fires once per committed edit. Hover previews never fire it.
 - `chart.getData()` returns a deep copy of the dataset. `chart.getSchema()` returns the schema, including any domain an editable axis changed.
-- `chart.on("change" | "select" | "hover" | "stage", cb)` subscribes and returns an unsubscribe function.
-- `undo()` / `redo()` step through history one gesture at a time.
+- `chart.on("change", rows => save(rows))` returns an unsubscribe function. The dataset also emits `select` and `hover`. Each chart emits `stage`, `render` and `destroy`.
+- `chart.selectWhere(row => row.score > 80, { all: true })` selects every match. Omit the options for the first match.
+- `undo()` / `redo()` step through history one gesture at a time. Use `chart.transaction(() => { /* writes */ })` to group synchronous writes into one undo step. Completed writes survive a thrown error.
 - `setData(rows)`, `set(field, value, { index })` and `setDomain(field, domain)` change the data from outside the chart.
 - `chart.control(name, index).set(value)` drives a named edit from your own UI.
 - `chart.scene()`, `chart.hit(point)` and `chart.scale(channel)` report what is drawn and where, for UI you place over the chart. `chart.on("render", cb)` runs after each frame.

@@ -6,7 +6,7 @@ import { syntaxTree } from '@codemirror/language';
 import { pathOf, propertyKey, rootValue, unquote, valueOf } from './jsonTree';
 import { docAt, keywordAt, keywordDoc, type Doc } from './hints';
 import { walk } from './schema';
-import { fieldsOf, getAt, markPathOf, type Spec } from './spec';
+import { fieldsForMark, getAt, markPathOf, type Spec } from './spec';
 import { docNode } from './docNode';
 
 export const specHover = hoverTooltip((view, pos, side) => {
@@ -33,8 +33,8 @@ export const specHover = hoverTooltip((view, pos, side) => {
       }
     } else if (key === 'field' || objPath.at(-1) === 'channels') {
       const markPath = markPathOf(objPath);
-      const table = markPath ? (getAt(spec, [...markPath, 'table']) as string | undefined) : undefined;
-      const f = fieldsOf(spec, table).find((x) => x.name === value);
+      const mark = markPath ? getAt(spec, markPath) : undefined;
+      const f = fieldsForMark(spec, mark).find((x) => x.name === value);
       doc = f
         ? { title: f.name, kind: `${f.type ?? 'untyped'} field`, summary: f.domain ? `Domain: \`${JSON.stringify(f.domain)}\`` : 'No domain declared.', route: '/schema' }
         : { title: value, kind: 'unknown field', summary: 'The schema does not declare this field. Add it under `schema`.', route: '/schema' };

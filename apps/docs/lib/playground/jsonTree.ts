@@ -211,7 +211,12 @@ export function caretAt(state: EditorState, pos: number): Caret {
 /** The path the caret is about: the deepest value it sits in or on. */
 export function focusPath(state: EditorState, pos: number): Path {
   const c = caretAt(state, pos);
-  if (c.kind === 'item') return [...c.path];
+  // Completion needs the containing object. The inspector and helpers need
+  // the selected property's own path, even when the caret is on its name.
+  if (c.kind === 'key' && c.to > c.from) {
+    const node = syntaxTree(state).resolveInner(pos, -1);
+    if (node.name === 'PropertyName') return [...c.path, unquote(text(state, node))];
+  }
   return c.path;
 }
 

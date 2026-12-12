@@ -9,15 +9,15 @@ const chart = Elicit({
     { region: "West",  year: "2024", sales: 58 },
   ],
   schema: {
-    region: { type: "categorical", domain: ["North", "South", "West"] },
-    year:   { type: "categorical", domain: ["2022", "2023", "2024"] },
-    sales:  { type: "quantitative", domain: [0, 80] },
+    region: ["North", "South", "West"],
+    year:   ["2022", "2023", "2024"],
+    sales:  [0, 80],
   },
   marks: [
     barY({
       channels: {
-        x:       { field: "region" },
-        xOffset: { field: "year" },
+        x:       "region",
+        xOffset: "year",
         y:       { field: "sales", edit: move() },
         fill:    { field: "year", legend: { anchor: "top", title: false } },
       },

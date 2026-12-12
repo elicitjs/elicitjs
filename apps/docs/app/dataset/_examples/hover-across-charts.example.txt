@@ -1,9 +1,9 @@
 // Six districts: what people pay, and what they earn.
 const ds = Elicit.dataset({
   schema: {
-    district: { type: "categorical",  domain: ["Ash", "Birch", "Cedar", "Dale", "Elm", "Fern"] },
-    rent:     { type: "quantitative", domain: [0, 3000] },
-    income:   { type: "quantitative", domain: [0, 100] },
+    district: ["Ash", "Birch", "Cedar", "Dale", "Elm", "Fern"],
+    rent:     [0, 3000],
+    income:   [0, 100],
   },
   data: [
     { district: "Ash",   rent: 2400, income: 82 },
@@ -23,7 +23,7 @@ const bars = ds.chart({
   marks: [
     bar({
       fill: "#50AEB7",
-      channels: { x: { field: "district" }, y: { field: "rent", edit: move() } },
+      channels: { x: "district", y: { field: "rent", edit: move() } },
     }),
   ],
 });
@@ -36,7 +36,7 @@ const scatter = ds.chart({
   marks: [
     point({
       fill: "#F4A259", size: 7,
-      channels: { x: { field: "income" }, y: { field: "rent" } },
+      channels: { x: "income", y: "rent" },
     }),
   ],
 });

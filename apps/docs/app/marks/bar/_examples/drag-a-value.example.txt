@@ -6,14 +6,14 @@ const chart = Elicit({
     { x: "C", y: 30 }, { x: "D", y: 60 },
   ],
   schema: {
-    x: { type: "categorical", domain: ["A", "B", "C", "D"] },
-    y: { type: "quantitative", domain: [0, 100] },
+    x: ["A", "B", "C", "D"],
+    y: [0, 100],
   },
   marks: [
     bar({
       fill: "#50AEB7",
       channels: {
-        x: { field: "x" },
+        x: "x",
         y: { field: "y", edit: move() },
       },
     }),

@@ -8,7 +8,7 @@ import type { EditorView } from '@codemirror/view';
 import { syntaxTree } from '@codemirror/language';
 import { locate, rootValue, valueOf } from './jsonTree';
 import { branchesFor, describe, isDescriptorSlot, itemSchema, keywordsOf, propertySchema, SPEC_SCHEMA, type Path, type Schema } from './schema';
-import { channelField, closest, fieldsOf, formatPath, marksOf, type Spec } from './spec';
+import { channelField, closest, fieldsForMark, formatPath, marksOf, type Spec } from './spec';
 import { removeAt, setAt, toTransaction } from './edits';
 
 /** A problem the chart reported when it was built. */
@@ -141,7 +141,7 @@ function checkFields(state: EditorState, spec: unknown, out: Problem[]) {
   for (const { path, mark } of marksOf(spec as Spec)) {
     const channels = mark.channels;
     if (!channels || typeof channels !== 'object') continue;
-    const declared = fieldsOf(spec as Spec, typeof mark.table === 'string' ? mark.table : undefined).map((f) => f.name);
+    const declared = fieldsForMark(spec as Spec, mark).map((f) => f.name);
     if (!declared.length) continue;
     for (const [name, ch] of Object.entries(channels as Record<string, unknown>)) {
       const field = channelField(ch);

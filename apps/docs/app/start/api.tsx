@@ -34,7 +34,7 @@ export const api: ApiEntry[] = [
     options: [
       {
         name: "schema",
-        type: "Schema",
+        type: "SchemaInput",
         default: "required",
         desc: (
           <>
@@ -44,11 +44,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "data",
-        type: "Datum[]",
+        type: "Datum[] | Record<string, Datum[]>",
         default: "[]",
         desc: (
           <>
-            The seed rows. Every mark in every chart is a <i>view</i> over them. May be empty when <code className="inline">create</code> will mint rows from the schema.
+            Pass an array for the primary table or key the seed rows by table name. Every mark in every chart is a <i>view</i> over them. May be empty when <code className="inline">create</code> will mint rows from the schema.
           </>
         ),
       },
@@ -318,8 +318,8 @@ export const api: ApiEntry[] = [
     ),
     signatures: [
       "ds.chart(spec) → Chart",
-      "ds.getData() → Datum[]",
-      "ds.getSchema() → Schema",
+      "ds.getData() → DatasetData",
+      "ds.getSchema() → SchemaOutput",
       "ds.setData(data) → void",
       "ds.setDomain(field, domain, { table? }) → boolean",
       "ds.set(field, value, { index?, table? }) → boolean",
@@ -344,21 +344,21 @@ export const api: ApiEntry[] = [
       },
       {
         name: "getData()",
-        type: "→ Datum[]",
+        type: "→ DatasetData",
         default: "—",
         desc: (
           <>
-            A deep <b>copy</b> of the committed data — the elicited answer. Copy, because handing out the live rows would let a caller mutate past every constraint the dataset just enforced.
+            A deep copy of the answer, excluding context rows. A bare schema or a single table named <code className="inline">data</code> returns an array. Networks and renamed tables return arrays keyed by table name.
           </>
         ),
       },
       {
         name: "getSchema()",
-        type: "→ Schema",
+        type: "→ SchemaOutput",
         default: "—",
         desc: (
           <>
-            A deep copy of the dataset&rsquo;s schema, including any domain an <a href="/editing/axis">editable axis</a> reshaped. Your original <code className="inline">spec.schema</code> is never mutated.
+            A deep copy of the schema with short field definitions expanded into objects, including any domain an <a href="/editing/axis">editable axis</a> reshaped. Your original <code className="inline">spec.schema</code> is never mutated.
           </>
         ),
       },
@@ -424,7 +424,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "hover(row) / getHover()",
-        type: "→ boolean / row",
+        type: "→ boolean / RowRef | null",
         default: "—",
         desc: (
           <>
@@ -438,15 +438,15 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Set which rows are selected, by index or by a field match. Every chart shows the selection. See <a href="/editing/selection">Selection</a>.
+            Select by row reference, field value or predicate. Pass <code className="inline">{"{ all: true }"}</code> to <code className="inline">selectWhere</code> for every match. Every chart shows the selection. See <a href="/editing/selection">Selection</a>.
           </>
         ),
       },
       {
         name: "getSelection() / getSelectionAll()",
-        type: "→ row | row[]",
+        type: "→ RowRef | null / RowRef[]",
         default: "—",
-        desc: "The selected row (the lowest index), and every selected row. A row of the primary table is its index; a row of another table is { table, index }.",
+        desc: "The first selected row or null, and the full list of selected rows. A row of the primary table is its index; a row of another table is { table, index }.",
       },
     ],
     returns: (
@@ -567,7 +567,7 @@ export const api: ApiEntry[] = [
         name: "destroy()",
         type: "void",
         default: "—",
-        desc: "Detach the chart from its dataset and stop its observers. Call it when you unmount the chart — a resize-observing chart outlives its node otherwise. Other charts on the dataset keep working.",
+        desc: "Detach the chart from its dataset and stop its observers. Call it when you unmount the chart — a resize-observing chart outlives its node otherwise. Subscriptions through chart.on end. Dataset methods on the chart still work and can change other views.",
       },
       {
         name: "destroyed",

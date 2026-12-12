@@ -6,16 +6,16 @@ const chart = Elicit({
     { cat: "C", n: 22, kind: "low" },  { cat: "D", n: 47, kind: "high" },
   ],
   schema: {
-    cat:  { type: "categorical", domain: ["A", "B", "C", "D"] },
-    n:    { type: "quantitative", domain: [0, 60] },
-    kind: { type: "categorical", domain: ["low", "high"] },
+    cat:  ["A", "B", "C", "D"],
+    n:    [0, 60],
+    kind: ["low", "high"],
   },
   marks: [
     bar({
       channels: {
-        x: { field: "cat" },
-        y: { field: "n" },
-        fill: { field: "kind" },
+        x: "cat",
+        y: "n",
+        fill: "kind",
       },
     }),
   ],

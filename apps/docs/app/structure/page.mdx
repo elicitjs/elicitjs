@@ -40,7 +40,7 @@ schema: {
 
 The nodes table has a `key: true` column that identifies each node. A links table has one row per link. A table that states a fact, such as `directed`, puts its columns under `fields`.
 
-`data` is keyed by table name, and so are `getData()`, `onChange` and `setData`. A table you leave out starts empty.
+For a network, `getData()` and `onChange` report arrays keyed by table name. You can also pass this shape to `data` and `setData()`. A bare array supplies the primary table. Omitted tables start empty.
 
 A table called `nodes` needs no `role`. Give a table another name with one: `claims: { role: "nodes", fields: { … } }`. A table with end columns, or a fact, is a links table without the `role`.
 
