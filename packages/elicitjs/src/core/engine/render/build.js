@@ -9,7 +9,7 @@ import { titleNodes } from '../../titles.js';
 import { treeOf } from '../../hierarchy.js';
 import { fieldsOf } from '../../schema.js';
 import { warnScope } from '../../dev.js';
-import { cursorFor } from '../../../edit/cursor.js';
+import { cursorOf } from '../../../edit/cursor.js';
 import {
     markLabel,
     warnScaleRequirements, warnScopeMismatch, warnImageSupport, warnOffsetSupport,
@@ -70,7 +70,7 @@ function mergedBadges(nodes, counts, theme) {
  * @param {PassContext} ctx
  */
 export function buildPass(ctx) {
-    const { chart, scene, spec, theme, renderer, features, featureNodes, schemaSpec, hierarchyNodes, fold, fade, nodeMotion, activeEdits, targetTableOf, tableOf, isLockedIn, nodeBoxRule, nodePortsRule, mayHold, inFlight, hoverWide } = ctx;
+    const { chart, scene, spec, theme, renderer, features, featureNodes, schemaSpec, hierarchyNodes, fold, fade, nodeMotion, activeEdits, targetTableOf, tableOf, isLockedIn, nodeBoxRule, nodePortsRule, mayHold, inFlight, hoverWide, ui, handleKey } = ctx;
     warnDuplicatePlaneEdits(features, activeEdits, targetTableOf);
     warnUnreachableLegendRow(features, activeEdits, tableOf);
 
@@ -134,9 +134,13 @@ export function buildPass(ctx) {
         const keyEdits = activeEdits(feature).filter(e => e.pick !== 'direct' && e.gesture === 'drag'
             && rowTargeted(e) && !e.target && typeof e.targets !== 'function');
         // The cursor the edits imply. Per node only when an edit `grabs` some nodes.
+        // At rest only the edits with no `when` count; the hovered node shows the
+        // edits whose `when` accepted the hover (`ui.hover.edits`, set by dispatch).
+        const restEdits = directEdits.filter(e => !e.when);
+        const gated = restEdits.length < directEdits.length;
         const perNode = directEdits.some(e => typeof e.grabs === 'function');
-        const authored = directEdits.some(e => e.cursor);
-        const sharedCursor = perNode ? null : cursorFor(directEdits, feature, chart.scales);
+        const shared = perNode ? null : cursorOf(restEdits, feature, chart.scales);
+        const hover = gated && ui.hover && ui.hover.featureId === feature.id && ui.hover.edits ? ui.hover : null;
         // A host whose only edit lives on its ports still answers hover (not drag).
         const portHosted = features.some((f) => f.portHost === feature);
 
@@ -180,10 +184,18 @@ export function buildPass(ctx) {
             if (locked) node.locked = true;
             if (editable && !locked) {
                 node.editable = true;
-                // An edit's own cursor, then the node's, then the heuristic.
-                const implied = perNode ? cursorFor(directEdits, feature, chart.scales, node) : sharedCursor;
-                if (authored && implied) node.cursor = implied;
+                // A declared cursor (the edit's or its driver's), then the node's, then the heuristic.
+                const hovered = hover && hover.index === node.index && handleKey(hover.node) === handleKey(node);
+                const counted = hovered ? hover.edits : restEdits;
+                const { cursor: implied, declared } = hovered || perNode || !shared ? cursorOf(counted, feature, chart.scales, node) : shared;
+                if (implied && declared) node.cursor = implied;
+                else if (hovered && !implied) node.cursor = 'default';
                 else if (!node.cursor) node.cursor = implied || 'default';
+                // The renderer reports hover and modifier keys over it, so the cursor can follow `when`.
+                if (gated) node.gated = true;
+                // A handle held in the hand shows it.
+                if (node.cursor === 'grab' && ui.grab && ui.grab.featureId === feature.id
+                    && ui.grab.handle === handleKey(node)) node.cursor = 'grabbing';
             }
             else if (portHosted && !locked && node.pointerEvents == null) node.hoverable = true;
             else if (rowHover && node.index != null && node.pointerEvents == null) node.hoverable = true;

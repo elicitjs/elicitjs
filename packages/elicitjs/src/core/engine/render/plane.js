@@ -5,8 +5,8 @@ import { planeCursorFor } from '../../../edit/cursor.js';
 /** @typedef {import('../render.js').PassContext} PassContext */
 
 /**
- * PLANE: whether the interaction plane sits on top, listens to the wheel, and which
- * cursor it shows.
+ * PLANE: whether the interaction plane sits on top, listens to the wheel, which
+ * cursor it shows (null: none), and whether it reports hover while lowered.
  * @param {PassContext} ctx
  */
 export function planeState(ctx) {
@@ -16,12 +16,17 @@ export function planeState(ctx) {
     const planeOnTop = features.some(feature => needsPlaneOnTop(activeEdits(feature)));
     const hasWheel = features.some(feature => activeEdits(feature).some(e => e.gesture === 'wheel'));
     chart.planeRaised = planeOnTop;
-    // Resting cursor from the plane-picked edits; a hover or session overrides it.
-    let planeCursor = planeOnTop
-        ? planeCursorFor(features.map(feature => ({
-            feature, edits: activeEdits(feature).filter(e => e.pick !== 'direct'),
-        })), chart.scales)
-        : 'pointer';
+    // The plane's cursor, raised or not: from its edits with no `when`, and those
+    // whose `when` accepted the last hover (`ui.planeHover`).
+    // `planeGated`: the renderer reports hover on a lowered plane too, so those can be asked.
+    const planeHover = ui.planeHover || {};
+    let planeGated = false;
+    let planeCursor = planeCursorFor(features.map(feature => {
+        const plane = activeEdits(feature).filter(e => e.pick !== 'direct');
+        if (plane.some(e => e.when)) planeGated = true;
+        const accepted = planeHover[feature.id] || [];
+        return { feature, edits: plane.filter(e => !e.when || accepted.includes(e)) };
+    }), chart.scales);
     // Over a grabbable mark, show its cursor; else a driver's session cursor hint.
     const hoveredNode = planeOnTop && ui.hover && ui.hover.node;
     if (hoveredNode && hoveredNode.editable) planeCursor = hoveredNode.cursor || 'move';
@@ -31,5 +36,5 @@ export function planeState(ctx) {
             if (cur) { planeCursor = cur; break; }
         }
     }
-    return { planeOnTop, hasWheel, planeCursor };
+    return { planeOnTop, hasWheel, planeCursor, planeGated };
 }

@@ -11,6 +11,7 @@
 /** @type {import('./index.js').Driver} */
 export const connectDriver = {
     name: 'connect',
+    cursor: 'alias',
     sessionKeys: ['fromIndex', 'fromSide', 'fromPoint', 'targets'],
     wants: (e) => e.type === 'network.connect' || e.type === 'network.rewire',
     onEvent({ event, edits, index, session, runEdit, previewEdit, preview, reachable }) {

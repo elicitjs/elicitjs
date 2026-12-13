@@ -665,3 +665,25 @@ test('brushSelect and duplicate (/editing/selection, /editing/existence)', async
         && dupAfter[dupAfter.length - 1].x > dupBefore[0].x + 10,
         `${dupBefore.length} -> ${dupAfter.length}, orig=${dupAfter[0]?.x}, copy=${dupAfter[dupAfter.length - 1]?.x}`);
 });
+
+test('Cursors show what a press does (/editing/existence)', async ({ page }) => {
+    // The cursor is CSS and a modifier key is a window event: jsdom sees neither
+    // the computed cursor nor a real Alt press over a hovered mark.
+    await open('/editing/existence', '#duplicate .chart svg circle.mark');
+    const planeCursor = await page.$eval('#create .chart svg rect.plane', (el) => getComputedStyle(el).cursor);
+    check('cursor: empty space under create() shows crosshair', planeCursor === 'crosshair', planeCursor);
+    const dot = page.locator('#duplicate .chart svg circle.mark').first();
+    const cursorOfDot = () => dot.evaluate((el) => getComputedStyle(el).cursor);
+    const c = await centreOf(dot);
+    await page.mouse.move(c.x, c.y);
+    await settled();
+    const rest = await cursorOfDot();
+    await page.keyboard.down('Alt');
+    await settled();
+    const held = await cursorOfDot();
+    await page.keyboard.up('Alt');
+    await settled();
+    const released = await cursorOfDot();
+    check('cursor: a dot with move() and duplicate() shows move, copy with Alt held, move again',
+        rest === 'move' && held === 'copy' && released === 'move', `${rest} -> ${held} -> ${released}`);
+});

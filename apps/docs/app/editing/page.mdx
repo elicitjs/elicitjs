@@ -61,3 +61,25 @@ Any other pick logs a warning, and the edit keeps its default. So does a drag `g
 />
 
 </Section>
+
+<Section id="cursors" title="Cursors">
+
+The cursor shows what a press does, read from the edits. Over a mark it comes from the mark's edits. Over empty space it comes from the plane edits, such as `create`.
+
+| What the press does | Cursor |
+| --- | --- |
+| Drag along x / along y | `ew-resize` / `ns-resize` |
+| Drag on both axes | `move` |
+| Click (`select`, `cycle`, `remove`) | `pointer` |
+| Type (`editText`) | `text` |
+| Add a row at the pointer (`create`, `toggle`, `edit.line.anchor()`) | `crosshair` |
+| Copy the mark (`duplicate`) | `copy` |
+| Draw a link from the mark (`edit.network.connect()`) | `alias` |
+| Turn on the plot (`rotate` with `pick: "plane"`), pan | `grab` |
+| Hold a `grab` handle | `grabbing` |
+
+An edit with `when` shows its cursor only while `when` accepts. Hold <kbd>Alt</kbd> over a mark with `move()` and `duplicate()`, and the cursor turns from `move` to `copy`. A modifier key changes it without moving the pointer.
+
+Set `cursor` on an edit to choose your own.
+
+</Section>

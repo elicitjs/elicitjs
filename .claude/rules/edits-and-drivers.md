@@ -79,9 +79,11 @@ paths:
 ## Cursors
 
 - The cursor comes from the edits, never the node's shape (`edit/cursor.js`): a drag along x → `ew-resize`, along y → `ns-resize`, both or unknown → `move`; click → `pointer`; typed → `text`. The axis is the edit's travel `axis` (slide), else its resolved channels.
-- Order on a node: the author's `cursor` option, the node's own `cursor` (a handle the mark knows better: a needle's `grab`), then the heuristic.
+- A driver declares the cursor of what its edits do (`Driver.cursor`): duplicate → `copy`, connect → `alias`, draw and brushSelect → `crosshair`, pan → `grab`. It counts on the node for a direct pick and on the plane for any other.
+- Order on a node: an edit that `claimsStroke` leaves out the other drags; then the author's `cursor` option, the driver's, the node's own `cursor` (a handle the mark knows better: a needle's `grab`), then the heuristic. A held `grab` handle shows `grabbing`.
 - An edit's `grabs(node)` keeps its cursor off the other nodes, as it keeps the edit off them.
-- The raised plane's resting cursor: an edit's `cursor`, its `Driver.cursor` (draw → `crosshair`), the travel axis of row-targeting drags, else `pointer`. A session `cursor` overrides per hover.
+- The plane has a cursor raised or lowered (`render/plane.js`): an edit's `cursor`, its driver's, the travel axis of row-targeting drags, `crosshair` for an edit that places a row (`cardinality` append/appendMany/toggle on a click), `grab` for a plane drag, `pointer` for any other pointer edit, else none. A session `cursor` overrides it per hover while raised.
+- `when` decides the cursor too. At rest only edits with no `when` count. A node with a gated edit is stamped `gated`: the renderer reports its hover, and again on a modifier key, and dispatch keeps the edits a press would run on `ui.hover.edits`. A plane with a gated edit (`planeGated`) reports hover while lowered too, and `ui.planeHover` keeps the plane edits that accepted it. Never set a cursor from a modifier in a renderer.
 
 ## Axis edits, zoom, pan
 

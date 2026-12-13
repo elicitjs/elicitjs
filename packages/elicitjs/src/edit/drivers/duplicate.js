@@ -9,6 +9,7 @@ import { nearestMark, pickThreshold } from '../pick.js';
 /** @type {import('./index.js').Driver} */
 export const duplicateDriver = {
     name: 'duplicate',
+    cursor: 'copy',
     sessionKeys: ['duplicate'],
     wants: (e) => e.type === 'duplicate',
     onEvent({ event, edits, marks, data, index, selected, session, runEdit }) {

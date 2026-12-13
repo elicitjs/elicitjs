@@ -228,4 +228,36 @@ describe('the canvas pointer binding', () => {
         move(150, 150);
         expect(events.map((e) => e.type)).toEqual(['pointerover', 'pointerout']);
     });
+
+    it('shows the plane cursor over empty space, and asks a gated plane on hover', () => {
+        const canvas = document.createElement('canvas');
+        const events = [];
+        const ctx = { scene: { children: [] }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, planeCursor: 'crosshair', onEvent: (e) => events.push(e) };
+        const { unbind } = bindPointerEvents(canvas, () => ctx);
+        canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 20, clientY: 20 }));
+        expect(canvas.style.cursor).toBe('crosshair');
+        expect(events.length).toBe(0);
+        ctx.planeGated = true;
+        canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 30, clientY: 30 }));
+        expect(events.map((e) => e.type)).toEqual(['hover']);
+        // A modifier key under a still pointer asks again.
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }));
+        expect(events.map((e) => e.type)).toEqual(['hover', 'hover']);
+        expect(events[1].rawEvent.altKey).toBe(true);
+        unbind();
+    });
+
+    it('re-reports a gated node when a modifier key changes over it', () => {
+        const canvas = document.createElement('canvas');
+        const node = { type: 'circle', cx: 50, cy: 50, r: 10, featureId: 'f', index: 0, editable: true, gated: true, cursor: 'move' };
+        const events = [];
+        const ctx = { scene: { children: [node] }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, onEvent: (e) => events.push(e) };
+        const { unbind } = bindPointerEvents(canvas, () => ctx);
+        canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 50, clientY: 50 }));
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', altKey: true }));
+        expect(events.map((e) => e.type)).toEqual(['pointerover', 'pointerover']);
+        expect(events[1].node).toBe(node);
+        expect(events[1].rawEvent.altKey).toBe(true);
+        unbind();
+    });
 });

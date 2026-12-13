@@ -756,7 +756,9 @@ export interface EditOptions {
   target?: 'domain' | 'selection';
   // CSS cursor over this edit's marks (or the plot, for a plane pick). Defaults to
   // one read from the edit: a drag along x → 'ew-resize', along y → 'ns-resize',
-  // both → 'move'; a click → 'pointer'; a typed edit → 'text'.
+  // both → 'move'; a click → 'pointer'; a typed edit → 'text'; a placed row →
+  // 'crosshair'; a duplicate → 'copy'; a connect → 'alias'. An edit with a `when`
+  // shows its cursor only while `when` accepts.
   cursor?: string;
   // CLOSED: a factory's own knobs are typed on its options interface (SlideOptions,
   // BrushRectOptions, …), and `edit.custom` alone takes an open bag for a custom
@@ -2341,6 +2343,10 @@ export interface FeatureNode {
   // ports, or any row's node when the chart's hover is row-wide): no cursor, no
   // drag, never a hit-test target. A press on it is routed as a plane gesture.
   hoverable?: boolean;
+  // Set by the engine when one of the node's edits has a `when`: the renderer reports
+  // hover over it, and again when a modifier key changes, so its cursor shows only
+  // the edits a press would run (Alt over a mark with `duplicate` → `copy`).
+  gated?: boolean;
   // Set by the engine when the node's row is READ-ONLY (DatasetSpec.lock): the node
   // is never `editable`, is pointer-transparent, and proximity picking skips it. A
   // line's connector path is locked when every row of its series is.
@@ -3429,7 +3435,11 @@ export interface RenderContext {
   // True when active edits are plane-driven (sweep/draw/nearest): the renderer must
   // route all gestures as plane events (no node) rather than hit-testing marks.
   planeOnTop?: boolean;
-  planeCursor?: string;
+  /** The plane's cursor, raised or lowered; null when no plane edit answers the pointer. */
+  planeCursor?: string | null;
+  /** A plane edit has a `when`: the renderer reports `hover` on the plane while it is
+   *  lowered too, and again when a modifier key changes, so the cursor can follow it. */
+  planeGated?: boolean;
   /** The rect the marks are confined to, in plot-local pixels (the plot rect,
    *  grown by `ClipSpec.padding`), or null when the chart does not clip. */
   clip?: ClipRect | null;

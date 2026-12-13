@@ -104,7 +104,7 @@ export const api: ApiEntry[] = [
         default: "from the edit",
         desc: (
           <>
-            The CSS cursor over the edit&rsquo;s marks. The default follows the edit: a drag along x shows <code className="inline">ew-resize</code>, along y <code className="inline">ns-resize</code>, on both <code className="inline">move</code>; a click shows <code className="inline">pointer</code>; a typed edit shows <code className="inline">text</code>. Set it to override, e.g. <code className="inline">move({"{"} cursor: &quot;grab&quot; {"}"})</code>.
+            The CSS cursor over the edit&rsquo;s marks, or over empty space for a plane edit. The default follows the edit; see <a href="/editing#cursors">Cursors</a>. Set it to override, e.g. <code className="inline">move({"{"} cursor: &quot;grab&quot; {"}"})</code>.
           </>
         ),
       },

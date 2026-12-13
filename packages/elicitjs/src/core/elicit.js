@@ -160,12 +160,16 @@ function createChart(dataset, spec) {
     //              drawn as an inert ghost of the rows it would change. Never reaches
     //              onChange or getData; cleared on commit, hoverout and stage change.
     //   selection  selected rows, qualified by table: the dataset's set (engine/selection.js)
-    //   hover      the feature+row under the pointer, from the renderer's hover events
+    //   hover      the feature+row under the pointer, from the renderer's hover events;
+    //              on a node with a `when`-gated edit, also the edits a press would run
+    //              (`edits`), which its cursor shows
+    //   planeHover per feature, the plane edits that accepted the last plane hover,
+    //              which the plane's cursor shows
     //   grab       the feature+row a drag is on, so the state pass decides `grabbed`
     //   pointer, hit, hits  the pointer in scene coordinates and the rows under it,
     //              recorded only when a guide `tracksPointer`; never dispatched
-    /** @type {{ session: Record<string, any>, preview: Record<string, { table: string, rows: any[], pointer?: { x: number, y: number }, dropInto?: number | null }> | null, selection: Set<string>, hover: { featureId: string, index: number, node?: any } | null, grab: { featureId: string, index: number } | null, pointer: { x: number, y: number } | null, hit: { featureId: string, index: number, node: any } | null, hits: { featureId: string, index: number, node: any }[], strokeScales: any }} */
-    const ui = { session: {}, preview: null, selection: dataset.selection, hover: null, grab: null, pointer: null, hit: null, hits: [], strokeScales: null };
+    /** @type {{ session: Record<string, any>, preview: Record<string, { table: string, rows: any[], pointer?: { x: number, y: number }, dropInto?: number | null }> | null, selection: Set<string>, hover: { featureId: string, index: number, node?: any, edits?: any[] } | null, planeHover: Record<string, any[]>, grab: { featureId: string, index: number } | null, pointer: { x: number, y: number } | null, hit: { featureId: string, index: number, node: any } | null, hits: { featureId: string, index: number, node: any }[], strokeScales: any }} */
+    const ui = { session: {}, preview: null, selection: dataset.selection, hover: null, planeHover: {}, grab: null, pointer: null, hit: null, hits: [], strokeScales: null };
 
     // This chart's way into the dataset (attached below, once the chart is built).
     // Commits made through it are this chart's.

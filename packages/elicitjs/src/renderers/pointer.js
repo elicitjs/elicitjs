@@ -59,15 +59,20 @@ export function bindPointerEvents(surface, getCtx) {
         bound.push([type, fn, opts]);
     };
 
-    // Re-report the plane hover when a modifier key changes under a still pointer,
-    // so `when`-gated edits re-arbitrate. Bound only while the pointer is over the plane.
+    // Re-report the hover when a modifier key changes under a still pointer, so
+    // `when`-gated edits re-arbitrate: the raised plane's, a `gated` mark's, or
+    // the lowered plane's when `planeGated`. Bound only while one is under it.
     /** @type {{ x: number, y: number } | null} */
     let modifierHover = null;
     /** @param {KeyboardEvent} e */
     const onModifier = (e) => {
         if (!MODIFIER_KEYS.has(e.key) || gesture || !modifierHover) return;
         const ctx = getCtx();
-        if (ctx.planeOnTop) ctx.onEvent({ type: 'hover', x: modifierHover.x, y: modifierHover.y, rawEvent: e });
+        const { x, y } = modifierHover;
+        if (ctx.planeOnTop) { ctx.onEvent({ type: 'hover', x, y, rawEvent: e }); return; }
+        const node = pick(ctx, x, y, true);
+        if (node && node.gated) ctx.onEvent({ type: 'pointerover', node, x, y, rawEvent: e });
+        else if (!node && ctx.planeGated) ctx.onEvent({ type: 'hover', x, y, rawEvent: e });
     };
     /** @param {number} x @param {number} y */
     const watchModifiers = (x, y) => {
@@ -130,7 +135,8 @@ export function bindPointerEvents(surface, getCtx) {
         }
         if (!at) return;
         const node = pick(ctx, at.x, at.y, true);
-        surface.style.cursor = node ? cursorOf(node) : 'default';
+        // Empty space shows what a click there does (create → crosshair).
+        surface.style.cursor = node ? cursorOf(node) : (ctx.planeCursor || 'default');
     };
 
     /**
@@ -223,9 +229,13 @@ export function bindPointerEvents(surface, getCtx) {
                 if (key !== hoverKey) {
                     hoverKey = key;
                     ctx.onEvent(node
-                        ? { type: 'pointerover', node, rawEvent: e }
+                        ? { type: 'pointerover', node, x, y, rawEvent: e }
                         : { type: 'pointerout', rawEvent: e });
                 }
+                // Empty space under a gated plane edit: hover asks its `when`.
+                if (!node && ctx.planeGated) ctx.onEvent({ type: 'hover', x, y, rawEvent: e });
+                if ((node && node.gated) || (!node && ctx.planeGated)) watchModifiers(x, y);
+                else unwatchModifiers();
             }
             refresh();
             return;

@@ -99,8 +99,9 @@ import { panDriver } from './pan.js';
  *   edits get a catchment guide
  * @property {boolean} [targetsRow] only chooses the row, so
  *   `chart.control(name, index)` can run its edits on a named row directly
- * @property {string} [cursor] the raised plane's resting cursor while this
- *   driver's edits are active; a session `cursor` overrides it per hover
+ * @property {string} [cursor] the cursor over what this driver's edits act on:
+ *   the node for a direct pick, the plane for any other. A session `cursor`
+ *   overrides it on the plane per hover
  * @property {(info: any, edit: import('../../types').Edit, ctx: any) => import('../../types').FeatureNode[]} [guide]
  *   optional guide overlay drawn while this driver's session is active
  */

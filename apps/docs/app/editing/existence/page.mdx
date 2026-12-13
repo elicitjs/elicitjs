@@ -51,7 +51,7 @@ Creation writes dataset **rows**, so it goes on a data mark with an invertible p
 
 <Section id="create" title="Create — click to add">
 
-`create()` inverts a click on empty space into a new row and appends it. A constraint such as `count({ max })` caps the number of rows.
+`create()` inverts a click on empty space into a new row and appends it. Empty space shows a `crosshair` cursor. A constraint such as `count({ max })` caps the number of rows.
 
 Declare a creator on one mark only. Each mark on the table that carries one appends a row on the same click. A `create` with `gesture: "commit"` answers no click, so each mark may carry its own for a control or the [UI layer](/ui) to fire.
 
@@ -74,7 +74,7 @@ In a [hierarchy](/marks/hierarchy/editing#add-remove), a node made inside a cont
 
 `edit.duplicate()` clones a mark with all of its row fields when you <kbd>Alt</kbd>+drag it, and drags the copy into place while leaving the original row untouched. If the schema declares a `key` field, the copy receives a fresh key. Pass `defaults` to override specific fields on the copy, or `when` to change the trigger modifier.
 
-Pair `edit.duplicate()` directly with `edit.move()` on the same mark: plain drag moves the mark, and <kbd>Alt</kbd>+drag duplicates it. When multiple rows are selected, <kbd>Alt</kbd>+dragging a selected mark copies the whole selection together in one undo step.
+Pair `edit.duplicate()` directly with `edit.move()` on the same mark: plain drag moves the mark, and <kbd>Alt</kbd>+drag duplicates it. When multiple rows are selected, <kbd>Alt</kbd>+dragging a selected mark copies the whole selection together in one undo step. Holding <kbd>Alt</kbd> over a mark turns the cursor to `copy`.
 
 <Example
   code={duplicateAPoint}

@@ -432,9 +432,10 @@ export function createDispatch(chart, deps) {
     // dragstart, so a modifier released mid-drag can't strand a driver without its dragend.
     /** @type {Record<string, import('../../types').Edit[]>} */
     let strokeLive = {};
-    // The plane edits that accepted each feature's last hover.
+    // The plane edits that accepted each feature's last hover. The plane's cursor
+    // reads it (render/plane.js), so an edit with a `when` shows only when it accepts.
     /** @type {Record<string, import('../../types').Edit[]>} */
-    let hoverLive = {};
+    const hoverLive = ui.planeHover;
     /**
      * @param {any} feature
      * @param {any} event
@@ -473,6 +474,18 @@ export function createDispatch(chart, deps) {
         // Nothing under the finger: the nearest small mark within its reach.
         const all = features.flatMap((f) => visibleAt(featureNodes[f.id] || [], x, y));
         return hitTestTouch(all, x, y, reach, hover);
+    };
+    // The direct edits on `node` whose `when` accepts a press there now, each asked
+    // as the gesture it answers. For the cursor only: nothing runs.
+    /** @param {any} node @param {any} event @returns {import('../../types').Edit[]} */
+    const pressEdits = (node, event) => {
+        const owner = featureById.get(node.featureId);
+        if (!owner) return [];
+        const c = markCenter(node);
+        const x = event.x != null ? event.x : c ? c.cx : undefined;
+        const y = event.y != null ? event.y : c ? c.cy : undefined;
+        return activeEdits(owner).filter((e) => e.pick === 'direct' && grabsNode(e, node)
+            && arbitrates(owner, e, { type: e.gesture === 'drag' ? 'dragstart' : e.gesture, x, y, node, rawEvent: event.rawEvent }));
     };
     // The gestures a stroke fires. A click edit takes none of them, so a press on
     // its mark is left to the plane (the click that follows still reaches it).
@@ -584,12 +597,24 @@ export function createDispatch(chart, deps) {
             const stale = event.type === 'pointerout' && ui.hover && node
                 && !same(ui.hover, { featureId: node.featureId, index: node.index, node });
             if (!stale && !same(ui.hover, next)) {
+                // A gated node's cursor is rebuilt as the pointer comes and goes.
+                if ((ui.hover && ui.hover.edits) || (next && node.gated)) shouldRender = true;
                 ui.hover = next;
                 const h = effects.hovered;
                 if (h && h.enabled !== false && (h.outline || elementEffectOf(h) || hoverWide())) shouldRender = true;
                 // A port shows on hover whatever the `hovered` effect says.
                 if (chart.sceneHasOnHover) shouldRender = true;
                 if (publishHover()) shouldRender = true;
+            }
+            // Over a node whose edits have a `when`, the cursor shows the edits a
+            // press would run, asked with the keys held now (build.js reads them).
+            if (ui.hover && next && node.gated && same(ui.hover, next)) {
+                const edits = pressEdits(node, event);
+                const was = ui.hover.edits;
+                if (!was || was.length !== edits.length || was.some((/** @type {any} */ e, /** @type {number} */ k) => e !== edits[k])) {
+                    ui.hover.edits = edits;
+                    shouldRender = true;
+                }
             }
             if (shouldRender) update();
             return;
@@ -633,7 +658,7 @@ export function createDispatch(chart, deps) {
         if (!event.node && event.type === 'hover' && event.x != null && chart.planeRaised) {
             const hit = grabbableAt(event, 'dragstart');
             if (hit) {
-                if (!ui.hover || ui.hover.node !== hit) handleEvent({ type: 'pointerover', node: hit });
+                if (!ui.hover || ui.hover.node !== hit || hit.gated) handleEvent({ type: 'pointerover', node: hit, x: event.x, y: event.y, rawEvent: event.rawEvent });
                 event = { ...event, type: 'hoverout' };
             } else if (ui.hover) {
                 handleEvent({ type: 'pointerout', node: ui.hover.node });
@@ -647,7 +672,7 @@ export function createDispatch(chart, deps) {
                 if (event.type === 'hover' || event.type === 'hoverout') {
                     // No plane edit listens: hover the mark under the pointer instead.
                     const hit = event.type === 'hover' ? hitAny(event.x, event.y, true) : null;
-                    if (hit) { if (!ui.hover || ui.hover.node !== hit) handleEvent({ type: 'pointerover', node: hit }); }
+                    if (hit) { if (!ui.hover || ui.hover.node !== hit || hit.gated) handleEvent({ type: 'pointerover', node: hit, x: event.x, y: event.y, rawEvent: event.rawEvent }); }
                     else if (ui.hover) handleEvent({ type: 'pointerout', node: ui.hover.node });
                 } else {
                     const hit = fallbackHit(event);
@@ -702,6 +727,8 @@ export function createDispatch(chart, deps) {
             ui.grab = next;
             const g = effects.grabbed;
             if (changed && g && g.enabled !== false && (g.outline || elementEffectOf(g))) shouldRender = true;
+            // A `grab` cursor turns to `grabbing` (render/build.js).
+            if (changed && event.node && (event.node.cursor === 'grab' || event.node.cursor === 'grabbing')) shouldRender = true;
         } else if (event.type === 'drag' && ui.grab && event.x != null && event.y != null) {
             // Where the stroke's pointer is now. Same object for the whole stroke.
             ui.grab.at = { x: event.x, y: event.y };
@@ -721,10 +748,14 @@ export function createDispatch(chart, deps) {
                 // hoverout first, so it drops its hover ring.
                 if (event.type === 'hover') {
                     const accepted = live !== undefined ? live : livePlaneEdits(feature, event);
-                    const declined = (hoverLive[feature.id] || []).filter(e => !accepted.includes(e));
+                    const was = hoverLive[feature.id] || [];
+                    const declined = was.filter(e => !accepted.includes(e));
+                    // A gated edit coming or going changes the plane's cursor.
+                    if (declined.some(e => e.when) || accepted.some(e => e.when && !was.includes(e))) shouldRender = true;
                     hoverLive[feature.id] = accepted;
                     if (declined.length && runDrivers(feature, { ...event, type: 'hoverout' }, declined, null)) shouldRender = true;
                 } else if (event.type === 'hoverout') {
+                    if ((hoverLive[feature.id] || []).some(e => e.when)) shouldRender = true;
                     delete hoverLive[feature.id];
                 }
                 if (dispatchPlaneEdits(feature, event, live)) shouldRender = true;

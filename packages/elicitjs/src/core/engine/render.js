@@ -192,7 +192,7 @@ export function createRender(chart, deps) {
         scene.clear();
         layoutPass(ctx);
         const moved = resolvePass(ctx);
-        const { planeOnTop, hasWheel, planeCursor } = planeState(ctx);
+        const { planeOnTop, hasWheel, planeCursor, planeGated } = planeState(ctx);
         buildPass(ctx);
         ghostPass(ctx);
         pointerPass(ctx);
@@ -210,6 +210,7 @@ export function createRender(chart, deps) {
             spec,
             planeOnTop,
             planeCursor,
+            planeGated,
             tracksPointer,
             hasWheel,
             clip: clipNow(),

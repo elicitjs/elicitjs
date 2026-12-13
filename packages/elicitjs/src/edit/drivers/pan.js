@@ -6,6 +6,7 @@
 /** @type {import('./index.js').Driver} */
 export const panDriver = {
     name: 'pan',
+    cursor: 'grab',
     sessionKeys: ['panFrom', 'cursor'],
     onEvent({ event, edits, session, runEdit }) {
         if (!edits.length) return false;

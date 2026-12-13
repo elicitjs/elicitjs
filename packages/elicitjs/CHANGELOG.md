@@ -38,6 +38,10 @@ for custom connector geometry, tile records or widget validators.
 - `edit.duplicate({ channels, defaults, mode, when })`: Alt+drag (by default) clones a mark with its row data — or every selected mark in a multi-selection — and drags the copy(ies) in one undo step while leaving the originals untouched. Automatically mints fresh keys when the schema declares `key: true`, and pairs directly with `edit.move()` on the same mark.
 - Multi-selection support across edits: acting on any mark inside a multi-row selection applies to every selected unlocked row for `edit.move()`, `edit.duplicate()`, `edit.cycle()`, `edit.remove()`, `edit.slide()`, `edit.resize()`, `edit.rotate()`, and `edit.hierarchy.nest()` (in addition to `edit.legend.category()` and `edit.legend.value()`).
 
+**Changed**
+- The cursor shows more of what a press does. Empty space shows `crosshair` where a click adds a row (`create`, `toggle`, `edit.line.anchor()`, `edit.line.newSeries()`, `edit.geo.createRect()`), `grab` where a drag on the plot turns it (`rotate` with `pick: 'plane'`), and nothing where no pointer edit acts. It used to be the default arrow. A mark shows `copy` for `duplicate`, `alias` for `edit.network.connect()` and `rewire`, and a held `grab` handle shows `grabbing`.
+- An edit with `when` shows its cursor only while `when` accepts, asked as the pointer comes over a mark or the plot and again when a modifier key changes. Alt over a mark with `move()` and `duplicate()` turns `move` into `copy`. A mark whose only edit is gated shows the default arrow until it accepts. `when` is now also called on hover, with the keys held then.
+
 **Fixed**
 - SVG renderer in `planeOnTop` mode now keeps `unclipped` margin chrome (legend swatches and axis handles) interactive while the interaction plane handles plot gestures.
 - Hierarchy `CARRY` no longer double-shifts children that were already moved directly in the same commit (such as when moving a brushed container together with its child).

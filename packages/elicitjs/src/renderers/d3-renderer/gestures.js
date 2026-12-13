@@ -31,6 +31,11 @@ export class SvgGestures {
     this._planeRaised = false;
     // Is a direct-pick (d3.drag) stroke open? See _endMarkDrag.
     this._markDragLive = false;
+    // The gated node under the pointer, and the key listener that re-reports it.
+    /** @type {any} */
+    this._markModifierNode = null;
+    /** @type {((event: KeyboardEvent) => void) | null} */
+    this._markModifierKey = null;
     /** @type {any} the d3.drag behaviour, made once (see render) */
     this._drag = null;
     // TOUCH_REACH in scene px for this frame, and the reach of the last press
@@ -64,6 +69,7 @@ export class SvgGestures {
   _unbindGestures(g) {
     this._abortPlaneGesture();
     this._unwatchModifiers();
+    this._unwatchMarkModifiers();
     this._track.cancel();
     this._trackPointer = null;
     const svg = g && g.node() ? d3.select(g.node().ownerSVGElement) : null;
@@ -141,8 +147,10 @@ export class SvgGestures {
    * @param {(event: any) => [number, number]} pointer
    * @param {(e: any) => void} onEvent
    * @param {boolean} planeOnTop
+   * @param {boolean} [planeGated] a plane edit has a `when`: report hover on the
+   *   lowered plane too, so the engine can ask it for the cursor
    */
-  _bindPlaneGestures(plane, pointer, onEvent, planeOnTop) {
+  _bindPlaneGestures(plane, pointer, onEvent, planeOnTop, planeGated = false) {
     this._planeRaised = planeOnTop;
     plane
       .on("click", (/** @type {any} */ event) => {
@@ -168,8 +176,23 @@ export class SvgGestures {
     if (!planeOnTop) {
       // The mode can flip between renders: abandon any in-flight plane gesture.
       this._abortPlaneGesture();
-      this._unwatchModifiers();
-      plane.on("pointerdown", null).on("pointermove", null).on("pointerleave", null);
+      plane.on("pointerdown", null);
+      if (planeGated) {
+        // Hover only: a lowered plane's press is the native click.
+        plane
+          .on("pointermove", (/** @type {any} */ event) => {
+            const [px, py] = pointer(event);
+            this._watchModifiers(px, py, onEvent);
+            onEvent({ type: "hover", x: px, y: py, rawEvent: event });
+          })
+          .on("pointerleave", (/** @type {any} */ event) => {
+            this._unwatchModifiers();
+            onEvent({ type: "hoverout", rawEvent: event });
+          });
+      } else {
+        this._unwatchModifiers();
+        plane.on("pointermove", null).on("pointerleave", null);
+      }
       return;
     }
 
@@ -223,6 +246,31 @@ export class SvgGestures {
     };
     window.addEventListener("keydown", this._modifierKey);
     window.addEventListener("keyup", this._modifierKey);
+  }
+
+  /**
+   * Over a `gated` node, re-report its hover when a modifier key changes, so
+   * the engine asks its edits' `when` again (Alt over a mark → `copy`).
+   * @param {any} node
+   * @param {(e: any) => void} onEvent
+   */
+  _watchMarkModifiers(node, onEvent) {
+    this._markModifierNode = node;
+    if (this._markModifierKey || typeof window === "undefined") return;
+    this._markModifierKey = (/** @type {KeyboardEvent} */ event) => {
+      if (!MODIFIER_KEYS.has(event.key) || this._markDragLive || !this._markModifierNode) return;
+      onEvent({ type: "pointerover", node: this._markModifierNode, rawEvent: event });
+    };
+    window.addEventListener("keydown", this._markModifierKey);
+    window.addEventListener("keyup", this._markModifierKey);
+  }
+
+  _unwatchMarkModifiers() {
+    this._markModifierNode = null;
+    if (!this._markModifierKey || typeof window === "undefined") return;
+    window.removeEventListener("keydown", this._markModifierKey);
+    window.removeEventListener("keyup", this._markModifierKey);
+    this._markModifierKey = null;
   }
 
   _unwatchModifiers() {
@@ -436,8 +484,10 @@ export class SvgGestures {
     };
     /** @param {any} event */
     const pointer = (event) => d3.pointer(event, this._sceneG.node());
+    // A `gated` node (an edit with a `when`) reports hover even with the
+    // `hovered` effect off: its cursor follows the keys held over it.
     /** @param {any} d */
-    const hovers = (d) => this._hoverOn && d && (d.editable || d.hoverable);
+    const hovers = (d) => !!d && ((this._hoverOn && (d.editable || d.hoverable)) || !!d.gated);
     return {
       // d3.drag suppresses the click after a real drag.
       click: (/** @type {any} */ event, /** @type {any} */ d) => {
@@ -480,11 +530,14 @@ export class SvgGestures {
           rawEvent: event,
         });
       },
-      enter: (/** @type {any} */ _event, /** @type {any} */ d) => {
-        if (hovers(d)) onEvent({ type: "pointerover", node: d });
+      enter: (/** @type {any} */ event, /** @type {any} */ d) => {
+        if (!hovers(d)) return;
+        if (d.gated) this._watchMarkModifiers(d, onEvent);
+        onEvent({ type: "pointerover", node: d, rawEvent: event });
       },
-      leave: (/** @type {any} */ _event, /** @type {any} */ d) => {
-        if (hovers(d)) onEvent({ type: "pointerout", node: d });
+      leave: (/** @type {any} */ event, /** @type {any} */ d) => {
+        this._unwatchMarkModifiers();
+        if (hovers(d)) onEvent({ type: "pointerout", node: d, rawEvent: event });
       },
     };
   }

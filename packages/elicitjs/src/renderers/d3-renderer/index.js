@@ -122,7 +122,8 @@ export class D3Renderer extends SvgGestures {
       height,
       margins,
       planeOnTop = false,
-      planeCursor = "pointer",
+      planeCursor = null,
+      planeGated = false,
       responsive = "fixed",
       overflow = "hidden",
       focusOutline = false,
@@ -161,7 +162,7 @@ export class D3Renderer extends SvgGestures {
     /** @param {any} event */
     const pointer = (event) => d3.pointer(event, g.node());
 
-    this._bindPlaneGestures(plane, pointer, onEvent, planeOnTop);
+    this._bindPlaneGestures(plane, pointer, onEvent, planeOnTop, planeGated);
     this._bindPointerTracking(d3.select(container).select("svg"), pointer, onEvent, !!context.tracksPointer);
     this._bindWheel(d3.select(container).select("svg"), pointer, onEvent, !!context.hasWheel);
     this._bindTouch(d3.select(container).select("svg"));
@@ -245,7 +246,8 @@ export class D3Renderer extends SvgGestures {
       const effectsNode = layers.effects.node();
       const topNode = layers.top.node();
       if (parent && topNode && topNode.previousElementSibling !== effectsNode) parent.insertBefore(effectsNode, topNode);
-      plane.style("cursor", null);
+      // Empty space shows what a click there does (create → crosshair).
+      plane.style("cursor", planeCursor || null);
     }
     // A frame drawn while the editor is open repaints the text it covers, and
     // may resize the box it types in (a draft).
