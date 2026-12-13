@@ -1,6 +1,6 @@
 // The docs site itself: the intro walkthrough, the playground and responsive sizing.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
-import { test, check, open, errors, settled, at, drag } from './kit.mjs';
+import { test, check, open, errors, settled, at, drag, JSON_SPECS } from './kit.mjs';
 
 test('Intro walkthrough and mark gallery (/)', async ({ page }) => {
     // The home page drives its charts with external control: scrolling moves
@@ -206,4 +206,63 @@ test('Responsive sizing', async ({ page }) => {
         const svgW = await page.$eval(`#${id} svg`, (e) => Math.round(e.getBoundingClientRect().width));
         check(`${id}: chart scales to its column`, Math.abs(svgW - colW) <= 2, `svg ${svgW} vs col ${colW}`);
     }
+});
+
+test('Example code: typing through Enter and empty lines (/marks/point)', async ({ page }) => {
+    // The JSON run shows the spec read-only: there is no editor to type in.
+    test.skip(JSON_SPECS, 'no editor in JSON mode');
+    // Each editor line is a <span> ending in its "\n". Chromium typed the key after
+    // Enter at the end of the line above, and dropped the "\n" of an empty line it
+    // typed into. Pauses past the eval debounce put the example in its error state
+    // between keys, as a reader's typing does.
+    await open('/marks/point', '.live-editor');
+    const editor = page.locator('.live-editor').first();
+    await editor.scrollIntoViewIfNeeded();
+    await editor.click();
+    const pre = page.locator('.live-editor-wrap pre').first();
+    await pre.waitFor();
+    await settled();
+    // The caret just before the first `Elicit(`.
+    await pre.evaluate((el) => {
+        const at = el.textContent.indexOf('Elicit(');
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        let left = at;
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (left < n.textContent.length) return getSelection().collapse(n, left);
+            left -= n.textContent.length;
+        }
+    });
+    const press = async (keys) => {
+        for (const k of keys) {
+            await page.keyboard.press(k);
+            await page.waitForTimeout(350);
+        }
+    };
+    await press(['a', 'b', 'Enter', 'c', 'd', 'Enter', 'Enter']);
+    // Into the empty line that the second Enter left, as a reader would.
+    const line = await pre.evaluate((el) => {
+        const r = el.children[2].getBoundingClientRect();
+        return { x: el.getBoundingClientRect().left + 14, y: r.top + r.height / 2 };
+    });
+    await page.mouse.click(line.x, line.y);
+    await press(['e', 'f']);
+    const text = await pre.evaluate((el) => el.textContent);
+    check('editor: typing after Enter and on an empty line keeps every newline in place',
+        text.includes('= ab\ncd\nef\nElicit('), JSON.stringify(text.slice(0, 60)));
+
+    // Fast typing: a key goes down after a hesitation just under the eval
+    // debounce and is still held when the eval redraws the example. That redraw
+    // must not reach the editor, which would put the caret back where it was at
+    // the last key-up and type the next keys in front of the held one.
+    const word = 'ghijklmnopqr';
+    for (const [i, ch] of [...word].entries()) {
+        await page.keyboard.down(ch);
+        await page.waitForTimeout(i % 4 === 3 ? 120 : 30);
+        await page.keyboard.up(ch);
+        await page.waitForTimeout(i % 4 === 2 ? 220 : 40);
+    }
+    await page.waitForTimeout(400);
+    const fast = await pre.evaluate((el) => el.textContent);
+    check('editor: fast typing over the eval keeps every key in order',
+        fast.includes(`ef${word}\nElicit(`), JSON.stringify(fast.slice(0, 60)));
 });

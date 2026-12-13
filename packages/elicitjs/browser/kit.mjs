@@ -9,7 +9,7 @@ export const BASE = (process.env.ELICIT_BASE || 'http://localhost:3111').replace
 // `--json` runs every check on charts built from JSON: each example is recorded as a
 // JSON spec and compiled back (`?spec=json`, see ExampleLive in the docs). A check
 // that passes without the flag and fails with it is a gap in the JSON grammar.
-const JSON_SPECS = process.env.ELICIT_SPEC === 'json';
+export const JSON_SPECS = process.env.ELICIT_SPEC === 'json';
 /** @param {string} route */
 const specRoute = (route) => {
     if (!JSON_SPECS) return route;

@@ -206,22 +206,55 @@ function normalizeExampleCode(code: unknown): string {
 /** The editor's <pre>, as react-live draws it, so the folded view lines up with it. */
 const EDITOR_PRE_STYLE: CSSProperties = { margin: 0, outline: 'none', padding: 10, fontFamily: 'inherit' };
 
-/** Put the caret `offset` characters into an editable element. */
+/**
+ * Put the caret `offset` characters into an editable element. An offset at the
+ * end of one text node goes to the start of the next: see `caretAfterNewline`.
+ */
 function placeCaret(root: HTMLElement, offset: number) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let left = offset;
+  let last: Node | null = null;
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const length = node.textContent?.length ?? 0;
-    if (left <= length) {
-      const range = document.createRange();
-      range.setStart(node, left);
-      range.collapse(true);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+    if (left < length) {
+      window.getSelection()?.collapse(node, left);
       return;
     }
     left -= length;
+    last = node;
+  }
+  if (last) window.getSelection()?.collapse(last, last.textContent?.length ?? 0);
+}
+
+/**
+ * Each line of the editor is a <span> that ends with its "\n". After Enter,
+ * use-editable puts the caret just after that "\n", still inside the line's
+ * span, and Chromium types there as if it were before the newline: the next
+ * character lands at the end of the line above. Move such a caret to the start
+ * of the next line's text, the same offset in the code.
+ */
+function caretAfterNewline(root: HTMLElement) {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || !selection.isCollapsed) return;
+  const node = selection.anchorNode;
+  const offset = selection.anchorOffset;
+  if (!node || !root.contains(node)) return;
+  let before: Node | null;
+  if (node.nodeType === Node.TEXT_NODE) {
+    if (offset !== (node.textContent?.length ?? 0)) return;
+    before = node;
+  } else {
+    before = offset > 0 ? node.childNodes[offset - 1] ?? null : null;
+    while (before && before.nodeType !== Node.TEXT_NODE) before = before.lastChild;
+  }
+  if (!before?.textContent?.endsWith('\n')) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  walker.currentNode = before;
+  for (let next = walker.nextNode(); next; next = walker.nextNode()) {
+    if (next.textContent) {
+      selection.collapse(next, 0);
+      return;
+    }
   }
 }
 
@@ -253,19 +286,17 @@ function keepUnderPointer(pre: HTMLElement, clientY: number | null) {
 }
 
 /**
- * Isolated from chart/error state so parent re-renders (after debounce eval)
- * do not remount the editor and jump the caret.
+ * Isolated from chart/error state: the example's re-renders (the debounced
+ * eval, its error, the Undo button) must not re-render the editor. On every
+ * render use-editable puts the caret back where it was at the last key-up, so
+ * a re-render while the next key is down leaves that key's caret behind and
+ * the keys after it type into the middle of the word. `source` is read only on
+ * mount, so a new value of it alone is no reason to render (see `samePane`).
  *
  * Code with `data` rows shows them folded until the reader clicks into it; the
  * editor then opens at that spot, and folds again when it loses focus.
  */
-const CodePane = memo(function CodePane({
-  source,
-  external,
-  onDraftChange,
-  onUndo,
-  onRedo,
-}: {
+type CodePaneProps = {
   /** The code when the pane mounts. A new preset remounts it (key on parent). */
   source: string;
   /** Undo, redo and reset write the code here, keeping the editor open. */
@@ -273,7 +304,15 @@ const CodePane = memo(function CodePane({
   onDraftChange: (value: string) => void;
   onUndo: () => void;
   onRedo: () => void;
-}) {
+};
+
+const CodePane = memo(function CodePane({
+  source,
+  external,
+  onDraftChange,
+  onUndo,
+  onRedo,
+}: CodePaneProps) {
   const [value, setValue] = useState(source);
   const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
@@ -298,6 +337,9 @@ const CodePane = memo(function CodePane({
   // ⌘Z / Ctrl+Z, ⇧⌘Z / Ctrl+Y go to the example's own history, which the
   // toolbar buttons share, instead of the editor's.
   const onKeyDownCapture = (e: KeyboardEvent) => {
+    // Before the key types anything, in case `selectionchange` has not run yet.
+    const pre = wrap.current?.querySelector('pre');
+    if (pre && e.target === pre) caretAfterNewline(pre);
     if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
     const key = e.key.toLowerCase();
     const redo = (key === 'z' && e.shiftKey) || (key === 'y' && e.ctrlKey && !e.shiftKey);
@@ -315,6 +357,43 @@ const CodePane = memo(function CodePane({
   // up again without refocusing. Left alone, that first re-render is the
   // reader's first keystroke, which lands nowhere. Re-render once as soon as
   // the Editor mounts, before anyone types and before it takes focus below.
+  // The caret use-editable restores after Enter: see `caretAfterNewline`.
+  //
+  // Typed text goes into the code here, as use-editable inserts Enter and
+  // paste, not through Chromium's own editing: on a line that holds nothing
+  // but its "\n", Chromium drops that "\n" and types onto the next line.
+  // use-editable's observer sees the inserted node and reports the new code
+  // on keyup, as it does for any keystroke.
+  useEffect(() => {
+    const editor = () => {
+      const pre = wrap.current?.querySelector('pre');
+      return pre && document.activeElement === pre ? pre : null;
+    };
+    const onSelectionChange = () => {
+      const pre = editor();
+      if (pre) caretAfterNewline(pre);
+    };
+    const onBeforeInput = (e: InputEvent) => {
+      if (e.inputType !== 'insertText' || !e.data || e.isComposing) return;
+      const pre = editor();
+      const selection = window.getSelection();
+      if (!pre || e.target !== pre || !selection || selection.rangeCount === 0) return;
+      const range = selection.getRangeAt(0);
+      if (!pre.contains(range.startContainer) || !pre.contains(range.endContainer)) return;
+      e.preventDefault();
+      range.deleteContents();
+      const text = document.createTextNode(e.data);
+      range.insertNode(text);
+      selection.collapse(text, text.length);
+    };
+    document.addEventListener('selectionchange', onSelectionChange);
+    document.addEventListener('beforeinput', onBeforeInput, true);
+    return () => {
+      document.removeEventListener('selectionchange', onSelectionChange);
+      document.removeEventListener('beforeinput', onBeforeInput, true);
+    };
+  }, []);
+
   const [settled, settleEditor] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     settleEditor();
@@ -386,7 +465,17 @@ const CodePane = memo(function CodePane({
       />
     </div>
   );
-});
+}, samePane);
+
+/** CodePane's props, but `source`, which it reads only when it mounts. */
+function samePane(a: CodePaneProps, b: CodePaneProps) {
+  return (
+    a.external === b.external &&
+    a.onDraftChange === b.onDraftChange &&
+    a.onUndo === b.onUndo &&
+    a.onRedo === b.onRedo
+  );
+}
 
 const ReadOnlyCode = memo(function ReadOnlyCode({
   code,
