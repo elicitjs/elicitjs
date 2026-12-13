@@ -2,7 +2,7 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.7.0-alpha.1
 
 **Breaking changes to the authoring kit**
 
