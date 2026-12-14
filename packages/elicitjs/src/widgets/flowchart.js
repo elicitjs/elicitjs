@@ -9,8 +9,10 @@ import { move, create, remove, editText, network } from '../edit/index.js';
 import { composite, sticker, shape, text, link } from '../plot/index.js';
 import * as layout from '../layout/index.js';
 import * as ui from '../ui/index.js';
+import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
+import { DIAGRAM } from './palette.js';
 
 const KINDS = ['terminal', 'step', 'decision'];
 const is = (/** @type {string} */ kind) => (/** @type {any} */ d) => d.kind === kind;
@@ -43,6 +45,8 @@ const build = defineWidget('flowchart', (opts, look) => {
         height,
     } = opts;
     const { t } = look;
+    const resolved = resolveTheme(opts.theme);
+    const backdrop = resolved.background || resolved.handleStroke || t.surface;
 
     const given = steps.map((s) => (typeof s === 'string' ? { label: s } : s));
     const ids = uniqueIds(given.map((s, i) => (s.id != null ? String(s.id) : slug(String(s.label ?? '')) || `step-${i + 1}`)));
@@ -99,14 +103,14 @@ const build = defineWidget('flowchart', (opts, look) => {
                 id: 'link',
                 table: 'links',
                 curve: 'orthogonal',
-                cornerRadius: 6,
+                cornerRadius: DIAGRAM.cardRadius,
                 stroke: t.grip,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.connectorWidth,
                 fill: t.label,
                 fontSize: 11,
-                labelBackground: t.soft,
-                labelRadius: 6,
-                labelPadding: 4,
+                labelBackground: backdrop,
+                labelRadius: DIAGRAM.labelRadius,
+                labelPadding: DIAGRAM.labelPadding,
                 labelOpacity: 1,
                 channels: { text: { field: 'label' } },
                 edits: [
@@ -123,6 +127,7 @@ const build = defineWidget('flowchart', (opts, look) => {
                 where: is('terminal'),
                 fill: t.tint,
                 stroke: t.accent,
+                strokeWidth: DIAGRAM.borderWidth,
                 fontSize: 12,
                 padding: 10,
                 cornerRadius: 18,
@@ -144,10 +149,11 @@ const build = defineWidget('flowchart', (opts, look) => {
                 id: 'step',
                 where: is('step'),
                 fill: t.surface,
-                stroke: t.grip,
+                stroke: t.stroke,
+                strokeWidth: DIAGRAM.borderWidth,
                 fontSize: 12,
                 padding: 10,
-                cornerRadius: 6,
+                cornerRadius: DIAGRAM.cardRadius,
                 minWidth: 140,
                 maxWidth: 160,
                 edits: [
@@ -173,7 +179,7 @@ const build = defineWidget('flowchart', (opts, look) => {
                         size: 64,
                         fill: t.soft,
                         stroke: t.accent,
-                        strokeWidth: 1.5,
+                        strokeWidth: DIAGRAM.borderWidth,
                         edits: [
                             editText(),
                             create({ name: 'addDecision', gesture: 'commit', defaults: { label: 'Yes or no?', kind: 'decision' } }),

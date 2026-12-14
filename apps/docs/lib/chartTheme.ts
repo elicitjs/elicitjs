@@ -70,12 +70,19 @@ export const DD_DARK = {
   },
   widget: {
     accent: DARK.blueLight,
+    onAccent: '#0D1B2A',
+    tint: '#1B3A54',
+    surface: '#162A3E',
+    soft: '#1C344C',
+    stroke: '#2C4761',
     ring: DARK.line,
     track: DARK.grid,
     cellFill: DARK.well,
     cellStroke: DARK.line,
     label: DARK.grey300,
     question: DARK.grey100,
+    grip: '#8AA1B5',
+    shadow: 'rgba(0, 0, 0, 0.5)',
   },
 } as const;
 

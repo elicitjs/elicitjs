@@ -47,7 +47,7 @@ describe('link markers', () => {
     it('the names list matches the table', () => {
         expect(LINK_MARKER_NAMES).toEqual(Object.keys(LINK_MARKERS));
         expect(LINK_MARKER_NAMES).toEqual([
-            'triangle', 'open', 'dot', 'circle', 'diamond', 'bar',
+            'triangle', 'open', 'dot', 'circle', 'diamond', 'hollowTriangle', 'hollowDiamond', 'bar',
             'one', 'onlyOne', 'zeroOrOne', 'many', 'oneOrMany', 'zeroOrMany',
         ]);
     });

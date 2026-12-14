@@ -98,6 +98,39 @@ const SHAPES = {
     decisionTree: { tree: { ...check(OBJECT, '{ label: "Decision" }'), keys: ['label', 'kind', 'branch', 'children'], nested: 'children' } },
     cardSort: { cards: check(LIST, '[]'), categories: check(LIST, '[]'), open: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'true', true) },
     whiteboard: { notes: items([...PLACED, 'kind', 'color']), links: items(LINK) },
+    stateMachine: {
+        states: { ...check(LIST, '[]'), keys: [...PLACED, 'kind', 'color', 'states'], nested: 'states' },
+        transitions: items(['source', 'target', 'event']),
+        initial: check({ ok: (v) => v === false || typeof v === 'string', takes: 'a state\'s id or false' }, 'the first state'),
+        direction: check(oneOf('down', 'right'), 'right when it fits'),
+    },
+    swimlanes: {
+        lanes: items(['name', 'color']),
+        steps: items([...PLACED, 'lane', 'kind', 'color']),
+        links: items(LINK),
+        direction: check(oneOf('right', 'down'), '"right"'),
+    },
+    classDiagram: {
+        classes: items([...PLACED, 'stereotype', 'attributes', 'methods', 'color']),
+        relations: items([...LINK, 'kind', 'sourceMultiplicity', 'targetMultiplicity']),
+        direction: check(oneOf('down', 'right'), '"down"'),
+    },
+    sequence: {
+        participants: items(['name', 'kind', 'color']),
+        messages: items(['source', 'target', 'label', 'kind']),
+        autonumber: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'false'),
+        showActivations: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'false'),
+    },
+    phases: {
+        phases: items(['name', 'color']),
+        tasks: items(['id', 'label', 'phase', 'section', 'after', 'status', 'color']),
+        links: items(['source', 'target']),
+    },
+    architecture: {
+        nodes: { ...check(LIST, '[]'), keys: [...PLACED, 'kind', 'technology', 'description', 'external', 'color', 'nodes'], nested: 'nodes' },
+        relationships: items(LINK),
+        direction: check(oneOf('down', 'right'), '"down"'),
+    },
     labeledValue: { input: check(oneOf('number', 'text'), '"number"'), domain: check(RANGE, '[0, 100]') },
 };
 

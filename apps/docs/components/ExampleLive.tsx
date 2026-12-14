@@ -989,14 +989,16 @@ export function ExampleLive({
         </div>
       ) : (
         <div className={`body ex-body${fluid ? ' is-fluid' : ''}`}>
-          <div className={`code-wrap${tall ? ' tall' : ''}`}>{codeBody}</div>
           <div className={resultClass} style={resultStyle}>
             {hint}
             <div className="chart" ref={chartRef} />
             {errorBox}
             {!error ? <DataPanel chart={elicited} /> : null}
           </div>
-          {toolbar}
+          <div className="ex-source">
+            {toolbar}
+            <div className={`code-wrap${tall ? ' tall' : ''}`}>{codeBody}</div>
+          </div>
         </div>
       )}
     </div>

@@ -1,0 +1,24 @@
+const chart = Elicit(widgets.stateMachine({
+  question: "How does a video player move between states?",
+  states: [
+    "Idle",
+    {
+      label: "Active",
+      states: ["Playing", "Paused", "Buffering"],
+    },
+    { id: "done", kind: "final" },
+  ],
+  transitions: [
+    { source: "idle", target: "playing", event: "play" },
+    { source: "playing", target: "paused", event: "pause" },
+    { source: "paused", target: "playing", event: "resume" },
+    { source: "playing", target: "buffering", event: "stall" },
+    { source: "buffering", target: "playing", event: "ready" },
+    { source: "playing", target: "playing", event: "seek" },
+    { source: "active", target: "idle", event: "stop" },
+    { source: "idle", target: "done", event: "quit" },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.stateMachine.ui(chart), { motion: true });

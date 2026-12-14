@@ -56,7 +56,7 @@ export default function Layout({ children }) {
 
 <Section id="categorical" title="Add, rename & remove categories">
 
-`axisX({ edit: edit.scale.categories() })` makes each category label a rename target (double-click to type). Each label gets an × to remove it, and a ＋ at the end adds a new one. A rename relabels matching rows, and a removal deletes them, so the schema and data stay in step.
+`axisX({ edit: edit.scale.categories() })` makes each category label a rename target (double-click to type). Each label gets an × to remove it, and a ＋ at the end adds a new one. A rename relabels matching rows, and a removal deletes them, so the schema and data stay in step. The factory returns three edits, told apart by `action` (`"add"`, `"rename"`, `"remove"`); pass only some and the axis draws only their controls, so `edit.scale.categories().filter((e) => e.action !== "add")` renames and removes but adds nothing.
 
 The domain belongs to the **scale**, so the same edit works on any element that draws it, including a [legend](/editing/legend#domain-authoring). When one scale spans several columns or tables, it writes all of them.
 

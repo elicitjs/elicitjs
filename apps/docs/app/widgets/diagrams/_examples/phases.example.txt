@@ -1,0 +1,17 @@
+const chart = Elicit(widgets.phases({
+  question: "How should we roll out the redesign across phases?",
+  phases: ["Audit", "Build", "Verify", "Release"],
+  tasks: [
+    { id: "tokens", label: "Audit dark tokens", phase: "Audit", status: "done" },
+    { id: "cards", label: "Unify card styles", phase: "Audit", status: "done" },
+    { id: "arch", label: "Redesign architecture", phase: "Build", after: "cards", status: "doing" },
+    { id: "seq", label: "Simplify sequence", phase: "Build", after: "tokens", status: "doing" },
+    { id: "phases-w", label: "Add phases widget", phase: "Build" },
+    { id: "tests", label: "Run browser suite", phase: "Verify", after: ["arch", "seq", "phases-w"] },
+    { id: "docs", label: "Update docs & MCP", phase: "Verify" },
+    { id: "ship", label: "Publish package", phase: "Release", after: ["tests", "docs"] },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.phases.ui(chart), { motion: true });

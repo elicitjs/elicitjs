@@ -107,6 +107,11 @@ describe('link markers', () => {
         expect(lines.some((l) => /ignored-option/.test(l) && /targetArrow/.test(l))).toBe(true);
     });
 
+    it('stays quiet when `arrow` is read per row, as another row may carry the marker', () => {
+        const lines = captureWarnings(() => build({ channels: { arrow: { fn: () => 'target' }, sourceArrow: { fn: () => 'diamond' } } }));
+        expect(lines.some((l) => /ignored-option/.test(l))).toBe(false);
+    });
+
     it('an arrowSize that is not a positive number warns and draws 8px', () => {
         let out;
         const lines = captureWarnings(() => { out = build({ arrow: 'target', arrowSize: -3 }); });

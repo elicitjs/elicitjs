@@ -28,7 +28,7 @@ function labelsOf(r, d) {
   const g = r._sceneG;
   const same = (/** @type {any} */ n) =>
     n.featureId === d.featureId && n.index === d.index;
-  return g.selectAll("text").filter((/** @type {any} */ n) => {
+  const all = g.selectAll("text").filter((/** @type {any} */ n) => {
     if (!n || n.type !== "text") return false;
     // A text node is its own label. `category` tells an axis's labels apart.
     if (d.type === "text") {
@@ -37,6 +37,12 @@ function labelsOf(r, d) {
     if (n.editable || n.editText || n.index !== d.index) return false;
     return d.glyph ? n.glyph === d.glyph : n.featureId === d.featureId;
   });
+  // In a multi-compartment glyph, match the label bound to the same column.
+  if (d.type !== "text" && d.editField) {
+    const byField = all.filter((/** @type {any} */ n) => n.textField === d.editField);
+    if (byField.size()) return byField;
+  }
+  return all;
 }
 
 /**
@@ -135,7 +141,9 @@ export function editText(r, event, d) {
   const area = multiline || wraps;
   // A rect shows through the field and bare text sits on what it sat on;
   // an `editBox` (a link's or a legend's label) is backed so its text reads.
-  const background = d.editBox ? theme.background || "#fff" : "transparent";
+  const background = d.editBox
+    ? (theme.background || theme.handleStroke || (theme.widget && theme.widget.surface) || "#fff")
+    : "transparent";
 
   const fo = g.select(":scope > g.editor-layer")
     .append("foreignObject")
@@ -216,7 +224,8 @@ export function editText(r, event, d) {
     const tt = textOf();
     const wrap = wrapAt();
     // Width first: the textarea's height depends on where it wraps.
-    const w = (wrap != null ? Math.max(wrapWidth(field.value, wrap), size) : Math.max(widest(field.value), size)) + 2;
+    const emptyFloor = wrap != null && !field.value ? Math.min(wrap, 96) : size;
+    const w = (wrap != null ? Math.max(wrapWidth(field.value, wrap), emptyFloor) : Math.max(widest(field.value), size)) + 2;
     field.style.width = w + "px";
     field.style.height = "auto";
     const full = Math.max(step, area ? field.scrollHeight : step);

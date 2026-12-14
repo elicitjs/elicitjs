@@ -1,0 +1,29 @@
+const chart = Elicit(widgets.architecture({
+  question: "How does the shop handle an order?",
+  nodes: [
+    {
+      id: "frontend", label: "Frontend",
+      nodes: [
+        { id: "web", label: "Web app", technology: "React", description: "Browse and checkout" },
+        { id: "mobile", label: "Mobile app", technology: "Swift", description: "Track orders" },
+      ],
+    },
+    {
+      id: "backend", label: "Backend",
+      nodes: [
+        { id: "api", label: "Shop API", technology: "Node.js", description: "Manage carts and orders" },
+        { id: "db", label: "Orders", kind: "database", technology: "PostgreSQL", description: "Store purchase history" },
+        { id: "events", label: "Events", kind: "queue", technology: "Kafka", description: "Queue order updates" },
+      ],
+    },
+  ],
+  relationships: [
+    { source: "web", target: "api", label: "Place order" },
+    { source: "mobile", target: "api", label: "Check status" },
+    { source: "api", target: "db", label: "SQL" },
+    { source: "api", target: "events", label: "Publish" },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.architecture.ui(chart), { motion: true });

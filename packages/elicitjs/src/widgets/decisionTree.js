@@ -13,8 +13,10 @@ import * as ui from '../ui/index.js';
 import { measureBlock, measureText } from '../core/measure.js';
 import { tidyTree } from '../core/graph/tree.js';
 import { warn } from '../core/dev.js';
+import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug } from './shared.js';
+import { DIAGRAM } from './palette.js';
 
 /** @typedef {'decision' | 'chance' | 'outcome'} Kind */
 const KINDS = /** @type {Kind[]} */ (['decision', 'chance', 'outcome']);
@@ -90,6 +92,8 @@ const build = defineWidget('decisionTree', (opts, look) => {
         height,
     } = opts;
     const { t } = look;
+    const resolved = resolveTheme(opts.theme);
+    const backdrop = resolved.background || resolved.handleStroke || t.surface;
 
     const flat = flatten(tree);
     const ids = idsFrom(flat.nodes.map((n) => slug(n.label) || n.kind));
@@ -203,11 +207,11 @@ const build = defineWidget('decisionTree', (opts, look) => {
                 gap: 0,
                 arrow: false,
                 stroke: t.grip,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.connectorWidth,
                 fill: t.label,
                 fontSize: BRANCH_SIZE,
-                labelBackground: t.surface,
-                labelRadius: 6,
+                labelBackground: backdrop,
+                labelRadius: DIAGRAM.labelRadius,
                 labelPadding: PLATE,
                 labelOpacity: 1,
                 channels: { text: { field: 'label' } },

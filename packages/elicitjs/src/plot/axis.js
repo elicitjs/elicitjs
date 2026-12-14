@@ -435,6 +435,13 @@ export function axis(options = {}) {
             // axis: draggable end-handles.
             const discrete = editable && isDiscrete(scale);
             const continuous = editable && scale.kind === 'continuous';
+            // Each affordance is drawn only when an edit takes it: an axis that
+            // renames but never adds has no "+".
+            /** @param {any} probe */
+            const taken = (probe) => edits.some((e) => e.pick === 'direct' && (typeof e.grabs !== 'function' || e.grabs(probe)));
+            const canAdd = discrete && taken({ addCategory: true });
+            const canRemove = discrete && taken({ removeCategory: '' });
+            const canRename = discrete && taken({ category: '' });
 
             // Domain spine.
             if (c.line) {
@@ -492,18 +499,21 @@ export function axis(options = {}) {
                         text, textAnchor: labelAnchorOf(false, dir, c), ...paint,
                     };
                 }
-                if (discrete) {
+                if (canRename) {
                     nodes.push({ ...label, ...categoryLabel({ x: label.x, y: label.y, textAnchor: label.textAnchor, v, format, fill: labelFill, fontSize: c.fontSize }) });
-                    nodes.push(isX
-                        ? removeGlyph({ x: label.x, y: label.y + c.fontSize, v, fontSize: c.fontSize })
-                        : removeGlyph({ x: label.x + dir * (c.fontSize + 4), y: label.y, v, fontSize: c.fontSize }));
                 } else {
                     nodes.push({ ...label, background: true, pointerEvents: 'none' });
+                }
+                if (canRemove) {
+                    nodes.push(isX
+                        ? removeGlyph({ x: label.x, y: label.y + c.fontSize, v, fontSize: c.fontSize })
+                        // Past the label's far end: the label runs away from the axis.
+                        : removeGlyph({ x: label.x + dir * (measureText(text, { fontSize: c.fontSize, fontWeight: c.fontWeight }) + c.fontSize * 0.5 + 4), y: label.y, v, fontSize: c.fontSize }));
                 }
             });
 
             // A "+" to add a category, or the two end-handles the axisDrag driver grabs.
-            if (discrete) {
+            if (canAdd) {
                 const addX = isX ? t.x + width + c.fontSize : t.x;
                 const addY = isX ? t.y + dir * (c.tickSize + c.fontSize) : t.y + height + dir * (c.tickSize + c.fontSize);
                 nodes.push({

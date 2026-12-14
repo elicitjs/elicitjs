@@ -185,7 +185,7 @@ describe("question defaults to '' on every widget", () => {
     const OPTIONS = { matrix: { questions: ['q1', 'q2'] } };
     const NAMES = Object.keys(widgets);
 
-    it('there are 21 widgets', () => expect(NAMES.length).toBe(21));
+    it('there are 27 widgets', () => expect(NAMES.length).toBe(27));
 
     for (const name of NAMES) {
         it(`${name} draws no prompt, and keeps its margins`, async () => {

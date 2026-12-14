@@ -1,0 +1,21 @@
+const chart = Elicit(widgets.sequence({
+  question: "What happens when someone signs in?",
+  participants: [
+    { name: "User", kind: "actor" },
+    "Web app",
+    "Auth service",
+    { name: "Users DB", kind: "database" },
+  ],
+  messages: [
+    { source: "User", target: "Web app", label: "Submit credentials" },
+    { source: "Web app", target: "Auth service", label: "POST /login" },
+    { source: "Auth service", target: "Users DB", label: "Find user" },
+    { source: "Users DB", target: "Auth service", label: "User record", kind: "reply" },
+    { source: "Auth service", target: "Auth service", label: "Check hash" },
+    { source: "Auth service", target: "Web app", label: "Session token", kind: "reply" },
+    { source: "Web app", target: "User", label: "Dashboard", kind: "reply" },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.sequence.ui(chart), { motion: true });

@@ -4,6 +4,29 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 ## Unreleased
 
+**Added**
+- Six diagram widgets, each with a UI preset:
+  - `widgets.stateMachine({ states, transitions, initial, direction })`: states, composite states that hold others, a start dot, final states and choices, with transitions labelled by event.
+  - `widgets.architecture({ nodes, relationships, direction })`: a structured software architecture diagram. People, systems, containers, components, databases and queues as cards with optional groups and labelled relationships.
+  - `widgets.swimlanes({ lanes, steps, links, direction })`: steps in the lanes of who does them. Drag a step across a line to hand it to that lane; add, rename and remove lanes on their axis.
+  - `widgets.classDiagram({ classes, relations, direction })`: UML classes in three compartments you type in, stereotypes, and the six relation kinds with their multiplicities.
+  - `widgets.sequence({ participants, messages, autonumber, showActivations })`: participants with lifelines, and messages in order. Drag a message to reorder it, drag either end to another lifeline, and rename a participant on its axis or remove it from the menu. Activation bars are optional.
+  - `widgets.phases({ phases, tasks, links })`: a plan of action across discrete phases, without continuous dates. Drag a task between phases or up and down to reorder, edit phases on the top axis, and optionally link tasks.
+- `hollowTriangle` and `hollowDiamond` link markers: UML's generalization and aggregation ends.
+- `text` takes an `x1`/`x2` (or `y1`/`y2`) pair and sits at the middle of the span.
+- A context menu row takes `swatch` (a colour beside its label) and `checked` (a tick).
+
+**Changed**
+- An axis draws each category control only when one of its edits takes it: no ＋ without an add edit, no × without a remove edit, and plain labels without a rename edit.
+- A `shape`'s node box follows its outline's width and height, not a square of its size, so links meet a wide shape on the side that faces them.
+- A link with `arrow` read per row no longer warns that `sourceArrow` or `targetArrow` is unused.
+- On a vertical axis, a category's × sits past the end of its label.
+
+**Fixed**
+- `layout.network.tree` keeps sibling order when two extents differ by under a pixel.
+
+## 0.7.0-alpha.1
+
 **Breaking changes to the authoring kit**
 
 The following helpers are now internal. Remove their named imports from

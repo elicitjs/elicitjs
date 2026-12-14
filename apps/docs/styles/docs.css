@@ -233,29 +233,32 @@
     content: none;
   }
 
+  /* Wrap at the space this example needs, including the chart's measured
+     width. Oversized charts scroll inside .chart on their own row. */
   .ex-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) fit-content(62%);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "tools result"
-      "code  result";
-    column-gap: 1.75rem;
-    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem 1.75rem;
     min-width: 0;
   }
-  /* A responsive chart takes an even share of the row. */
-  .ex-body.is-fluid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .ex-source {
+    /* Keep the chart before the toolbar in the DOM (see ExampleLive). */
+    order: -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    flex: 1 1 25rem;
+    min-width: 0;
   }
-  .ex-body > .ex-toolbar { grid-area: tools; }
-  .ex-body > .code-wrap { grid-area: code; }
-  .ex-body > .result { grid-area: result; }
+  .ex-body.is-fluid > .result {
+    flex: 1 1 25rem;
+  }
 
   /* The code panel's header: JavaScript / JSON on the left, history and
      Reset on the right. Attached to the code below it. */
   .ex-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
@@ -268,6 +271,7 @@
   }
   .ex-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.1rem;
     margin-left: auto;
@@ -470,11 +474,11 @@
   /* Beside the chart, the code takes the chart column's height, whatever its
      own length: `contain: size` keeps its lines out of the row's sizing, and
      it scrolls instead. */
-  .ex-body > .code-wrap {
+  .ex-source > .code-wrap {
     contain: size;
     min-height: 17rem;
   }
-  .card-tall .ex-body > .code-wrap {
+  .card-tall .ex-source > .code-wrap {
     min-height: min(70vh, 720px);
   }
   .live-editor,
@@ -812,23 +816,14 @@
   }
 
   @media (max-width: 940px) {
-    /* Stacked: toolbar, code, then the chart column. */
-    .ex-body,
-    .ex-body.is-fluid {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto auto;
-      grid-template-areas:
-        "tools"
-        "code"
-        "result";
+    .ex-source,
+    .ex-body.is-fluid > .result {
+      flex-basis: 100%;
     }
-    .ex-body > .code-wrap {
+    .ex-source > .code-wrap {
       contain: none;
       min-height: 12rem;
       max-height: 420px;
-    }
-    .ex-body > .result {
-      margin-top: 1.25rem;
     }
     /* A responsive chart needs a DEFINITE width to measure/scale into,
        otherwise a reflow chart shrink-wraps its own svg. */

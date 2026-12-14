@@ -840,7 +840,9 @@ export function link(options = {}) {
             });
 
             // `sourceArrow` / `targetArrow` asked for, on an end no row puts a marker on.
-            if (reads.some(Boolean)) {
+            // Not when `arrow` is read per row: another row may carry one later.
+            const arrowPerRow = !!(channels.arrow && (typeof channels.arrow.fn === 'function' || channels.arrow.field != null));
+            if (reads.some(Boolean) && !arrowPerRow) {
                 for (const end of /** @type {('source' | 'target')[]} */ (['source', 'target'])) {
                     const name = `${end}Arrow`;
                     if ((opts[name] === undefined && !channels[name]) || markerUsed[end]) continue;

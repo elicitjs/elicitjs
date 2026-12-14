@@ -150,6 +150,12 @@ export const WIDGET_OPTIONS = {
     decisionTree: ['tree'],
     cardSort: ['cards', 'categories', 'open'],
     whiteboard: ['notes', 'links'],
+    stateMachine: ['states', 'transitions', 'initial', 'direction'],
+    architecture: ['nodes', 'relationships', 'direction'],
+    swimlanes: ['lanes', 'steps', 'links', 'direction'],
+    classDiagram: ['classes', 'relations', 'direction'],
+    sequence: ['participants', 'messages', 'autonumber', 'showActivations'],
+    phases: ['phases', 'tasks', 'links'],
 };
 
 /** The options each `ui.*` part reads (ui/). Not spec keywords: the `ui` layer

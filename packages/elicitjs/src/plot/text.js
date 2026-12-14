@@ -16,10 +16,13 @@
 // raw channels (unscaled). `format` only changes the display.
 //
 //   text  — position from x AND y
+//
+// An x1/x2 (or y1/y2) pair puts the label at the middle of the span: a label
+// between two categories, or over an interval.
 //   textX — value on x, y parked at the vertical centre (a 1-D label along x)
 //   textY — value on y, x parked at the horizontal centre (a 1-D label along y)
 
-import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, rawChannel, markDefaults, positionalKeys, markCommon, themeOf, missingValue, oriented } from './mark.js';
+import { encodeChannel, encodeAngle, resolveStyle, normalizeMarkOptions, rawChannel, markDefaults, positionalKeys, markCommon, themeOf, missingValue, oriented, hasSpan, spanEnds } from './mark.js';
 import { MARK_OPTIONS } from '../vocabulary.js';
 import { measureBlock } from '../core/measure.js';
 import { turn } from './linkRouter.js';
@@ -156,7 +159,7 @@ export function text(options = {}) {
         build: (currentData, scales, width, height) => {
             return currentData.flatMap((d, i) => {
                 // A row with no x or y value has no position: no label.
-                if (missingValue(channels, 'x', d) || missingValue(channels, 'y', d)) return [];
+                if (unplaced(d)) return [];
                 const { x, y } = anchorOf(d, i, currentData, scales, width, height);
                 return [textNodeAt(scales, channels, d, i, x, y, {
                     format, data: currentData, wrap: wrapAt(d, i, currentData, width), lineHeight,
@@ -210,10 +213,31 @@ export function text(options = {}) {
     function anchorOf(d, i, rows, scales, width, height) {
         const forcedAxis = opts.orientation === 'vertical' ? 'y'
             : opts.orientation === 'horizontal' ? 'x' : null;
-        return {
-            x: forcedAxis === 'y' ? width / 2 : encodeChannel(scales, channels, 'x', d, width / 2, i, rows),
-            y: forcedAxis === 'x' ? height / 2 : encodeChannel(scales, channels, 'y', d, height / 2, i, rows),
+        /** @param {'x' | 'y'} axis @param {number} park */
+        const at = (axis, park) => {
+            if (hasSpan(channels, axis)) {
+                const [a, b] = spanEnds(scales, channels, axis, d, i, rows);
+                return a === undefined || b === undefined ? park : (a + b) / 2;
+            }
+            return encodeChannel(scales, channels, axis, d, park, i, rows);
         };
+        return {
+            x: forcedAxis === 'y' ? width / 2 : at('x', width / 2),
+            y: forcedAxis === 'x' ? height / 2 : at('y', height / 2),
+        };
+    }
+
+    /**
+     * Does this row lack its position? A span lacks it only when every end it
+     * binds is missing, as a rule's does.
+     * @param {any} d
+     */
+    function unplaced(d) {
+        return /** @type {('x' | 'y')[]} */ (['x', 'y']).some((axis) => {
+            if (!hasSpan(channels, axis)) return missingValue(channels, axis, d);
+            const bound = [`${axis}1`, `${axis}2`].filter((c) => channels[c] && channels[c].field != null);
+            return bound.length > 0 && bound.every((c) => missingValue(channels, c, d));
+        });
     }
 }
 

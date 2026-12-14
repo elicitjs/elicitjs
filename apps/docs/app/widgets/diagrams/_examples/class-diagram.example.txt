@@ -1,0 +1,19 @@
+const chart = Elicit(widgets.classDiagram({
+  question: "How are the classes of the shop related?",
+  classes: [
+    { id: "payable", label: "Payable", stereotype: "interface", methods: ["+ pay(amount: number): Receipt"] },
+    { id: "order", label: "Order", attributes: ["- id: string", "- placed: Date"], methods: ["+ total(): number", "+ ship(): void"] },
+    { id: "line", label: "LineItem", attributes: ["- quantity: number", "- price: number"] },
+    { id: "customer", label: "Customer", attributes: ["- name: string", "- email: string"] },
+    { id: "status", label: "Status", stereotype: "enum", attributes: ["OPEN", "PAID", "SHIPPED"] },
+  ],
+  relations: [
+    { source: "order", target: "payable", kind: "realization" },
+    { source: "order", target: "line", kind: "composition", sourceMultiplicity: "1", targetMultiplicity: "1..*" },
+    { source: "customer", target: "order", kind: "association", label: "places", sourceMultiplicity: "1", targetMultiplicity: "*" },
+    { source: "order", target: "status", kind: "dependency" },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.classDiagram.ui(chart), { motion: true });
