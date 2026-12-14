@@ -5,8 +5,9 @@
 // Plain-chart twin: a network whose nodes are classes, each with a `stereotype`
 // and its `attributes` and `methods` as lines of text, and a directed links table
 // whose `kind` picks the line and the marker at each end. Each class is one
-// glyph: a box in three compartments, each one a shape you type in. The seed is
-// placed by its relations, a superclass above its subclasses. Its UI preset is
+// glyph: a box in three compartments, each bound to its own text column so
+// double-clicking edits that compartment inline. The seed is placed by its
+// relations, a superclass above its subclasses. Its UI preset is
 // `classDiagram.ui(chart)`.
 
 import { move, create, remove, editText, network } from '../edit/index.js';
@@ -15,13 +16,23 @@ import { custom } from '../guides/custom.js';
 import * as layout from '../layout/index.js';
 import * as ui from '../ui/index.js';
 import { measureBlock, measureText } from '../core/measure.js';
+import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
 import { placeFitting, toData } from './place.js';
-import { COLORS, TINTS, colorName, colorChannels, colorPaint } from './palette.js';
+import { COLORS, DIAGRAM, colorName, colorChannels, colorPaint, inkChannel, swatchOf } from './palette.js';
 
 const STEREOTYPES = ['', 'interface', 'abstract', 'enum'];
 const KINDS = ['association', 'inheritance', 'realization', 'composition', 'aggregation', 'dependency'];
+/** Human-readable relation names with their notation, for menus and tooltips. */
+const KIND_LABELS = {
+    association: 'Association (→)',
+    inheritance: 'Inheritance — extends (▷)',
+    realization: 'Realization — implements (⇢▷)',
+    composition: 'Composition — owns (◆—)',
+    aggregation: 'Aggregation — has (◇—)',
+    dependency: 'Dependency — uses (⇢)',
+};
 /** The multiplicities the menu offers. Any text may be typed in the options. */
 const MULTIPLICITIES = ['', '1', '0..1', '*', '1..*', '0..*'];
 /** How each kind of relation is drawn: the marker at each end, and whether the line is dashed. */
@@ -40,14 +51,14 @@ const drag = move({ channels: ['x', 'y'], mode: 'relative' });
 
 /** Fonts, and the room round the text, in px. */
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-const NAME = { fontSize: 13, fontWeight: 600 };
+const NAME = { fontSize: 12.5, fontWeight: 600 };
 const STEREO = { fontSize: 10 };
 const MEMBER = { fontSize: 11, fontFamily: MONO, lineHeight: 16 };
 const PAD = 12;
-const MIN_W = 150;
+const MIN_W = 160;
 const MAX_W = 300;
-const EMPTY = 12;
-const LABEL_SIZE = 10;
+const EMPTY = 22;
+const LABEL_SIZE = 10.5;
 
 /** The lines a compartment holds, from a list or a string. @param {any} v */
 const linesOf = (v) => (Array.isArray(v) ? v.map(String).join('\n') : v == null ? '' : String(v));
@@ -74,13 +85,13 @@ function geometry(d) {
     const inner = w - 2 * PAD;
     const name = measureBlock(label, { maxWidth: inner, ...NAME });
     const block = (/** @type {string} */ s) => (s ? measureBlock(s, { maxWidth: inner, ...MEMBER }).height : 0);
-    const headH = 8 + (stereo ? 13 : 0) + name.height + 8;
-    const attrH = attrs ? block(attrs) + 10 : EMPTY;
-    const methH = meths ? block(meths) + 10 : EMPTY;
+    const headH = 9 + (stereo ? 14 : 0) + name.height + 9;
+    const attrH = attrs ? block(attrs) + 12 : EMPTY;
+    const methH = meths ? block(meths) + 12 : EMPTY;
     const h = headH + attrH + methH;
     const x0 = -w / 2, x1 = w / 2, y0 = -h / 2, y1 = h / 2;
     const a = y0 + headH, b = a + attrH;
-    const r = 6;
+    const r = DIAGRAM.cardRadius;
     /** @param {number} n */
     const f = (n) => Math.round(n * 100) / 100;
     const corners = ` M${f(x0)},${f(y0)} M${f(x1)},${f(y1)}`;
@@ -96,10 +107,10 @@ function geometry(d) {
             + `L${f(x0 + r)},${f(y1)} Q${f(x0)},${f(y1)} ${f(x0)},${f(y1 - r)} Z${corners}`,
         size: Math.max(w, h) / 2,
         stereo,
-        stereoY: y0 + 8 + 6,
-        nameTop: y0 + 8 + (stereo ? 13 : 0),
-        attrTop: a + 5,
-        methTop: b + 5,
+        stereoY: y0 + 9 + 6,
+        nameTop: y0 + 9 + (stereo ? 14 : 0),
+        attrTop: a + (attrs ? 6 : 3),
+        methTop: b + (meths ? 6 : 3),
         left: x0 + PAD,
         inner,
     };
@@ -138,10 +149,12 @@ function inFrom(pts, back) {
 }
 
 /**
- * Each relation's multiplicities, by its ends, to one side of the line.
+ * Each relation's multiplicities, by its ends, to one side of the line with a
+ * subtle backing pill so they never clash with lines or box borders.
  * @param {string} ink
+ * @param {string} backdrop
  */
-function multiplicities(ink) {
+function multiplicities(ink, backdrop) {
     return custom((/** @type {any} */ ctx) => {
         const drawn = (ctx.featureNodes && ctx.featureNodes.relation) || [];
         /** @type {any[]} */
@@ -151,14 +164,26 @@ function multiplicities(ink) {
             for (const [end, pts] of /** @type {const} */ ([['sourceMultiplicity', n.linkRoute], ['targetMultiplicity', [...n.linkRoute].reverse()]])) {
                 const label = n.data[end];
                 if (!label) continue;
-                const at = inFrom(pts, 20);
+                const at = inFrom(pts, 22);
                 if (!at) continue;
                 // Off the line, on its left as it leaves the end.
-                const side = 9;
+                const side = 11;
+                const text = String(label);
+                const x = at.x + at.uy * side;
+                const y = at.y - at.ux * side;
+                const anchor = Math.abs(at.uy) > 0.5 ? (at.uy > 0 ? 'start' : 'end') : 'middle';
+                const tw = measureText(text, { fontSize: LABEL_SIZE }) + 6;
+                const th = LABEL_SIZE + 4;
+                const rx = anchor === 'start' ? x - 3 : anchor === 'end' ? x - tw + 3 : x - tw / 2;
                 out.push({
-                    type: 'text', x: at.x + at.uy * side, y: at.y - at.ux * side,
-                    text: String(label), fontSize: LABEL_SIZE, fill: ink,
-                    textAnchor: Math.abs(at.uy) > 0.5 ? (at.uy > 0 ? 'start' : 'end') : 'middle',
+                    type: 'path',
+                    d: `M${rx + 3},${y - th / 2} h${tw - 6} q3,0 3,3 v${th - 6} q0,3 -3,3 h${-(tw - 6)} q-3,0 -3,-3 v${-(th - 6)} q0,-3 3,-3 Z`,
+                    fill: backdrop, fillOpacity: 0.9, stroke: 'none',
+                });
+                out.push({
+                    type: 'text', x, y,
+                    text, fontSize: LABEL_SIZE, fill: ink,
+                    textAnchor: anchor,
                     dominantBaseline: 'central',
                 });
             }
@@ -179,6 +204,8 @@ const build = defineWidget('classDiagram', (opts, look) => {
         height,
     } = opts;
     const { t } = look;
+    const resolved = resolveTheme(opts.theme);
+    const backdrop = resolved.background || resolved.handleStroke || t.surface;
 
     const given = classes.map((c) => (typeof c === 'string' ? { label: c } : (c || {})));
     const ids = uniqueIds(given.map((c, i) => (c.id != null ? String(c.id) : slug(String(c.label ?? '')) || `class-${i + 1}`)));
@@ -228,26 +255,39 @@ const build = defineWidget('classDiagram', (opts, look) => {
         }
     }
 
-    const body = colorChannels({ fill: t.surface, stroke: t.grip });
-    const head = colorPaint({ fill: t.soft, stroke: t.grip });
-    const plain = colorPaint({ fill: t.surface, stroke: t.grip });
-    /** A compartment you type in: its shape, which takes the drag and the typing. @param {'head' | 'attrs' | 'meths'} part @param {any} paint @param {any} typing */
-    const compartment = (part, paint, typing) => shape({
+    const body = colorChannels({ fill: t.surface, stroke: t.stroke }, t);
+    const head = colorPaint({ fill: t.soft, stroke: t.stroke }, t);
+    const plain = colorPaint({ fill: t.surface, stroke: t.stroke }, t);
+    const primaryInk = inkChannel(t.question, t, 'ink');
+    const secondaryInk = inkChannel(t.label, t, 'muted');
+
+    /**
+     * A compartment you type in: bound to `field` on its `text` channel so
+     * `editText` reads, previews and writes that exact column.
+     * @param {'head' | 'attrs' | 'meths'} part
+     * @param {'label' | 'attributes' | 'methods'} field
+     * @param {any} paint
+     * @param {any} typing
+     */
+    const compartment = (part, field, paint, typing) => shape({
         id: `class/${part}`,
         symbol: (/** @type {any} */ d) => geo(d)[part],
-        strokeWidth: 1.5,
+        strokeWidth: DIAGRAM.hairlineWidth,
         edits: [drag, typing],
-        channels: { size: { fn: (/** @type {any} */ d) => geo(d).size, scale: null }, ...paint },
+        channels: {
+            size: { fn: (/** @type {any} */ d) => geo(d).size, scale: null },
+            text: { field },
+            ...paint,
+        },
     });
-    const member = (/** @type {string} */ field, /** @type {'attrTop' | 'methTop'} */ top) => text({
+    const member = (/** @type {'attributes' | 'methods'} */ field, /** @type {'attrTop' | 'methTop'} */ top) => text({
         ...MEMBER,
         textAnchor: 'start',
         lineAnchor: 'top',
         wrap: (/** @type {any} */ d) => geo(d).inner,
-        fill: t.question,
         dx: (/** @type {any} */ d) => geo(d).left,
         dy: (/** @type {any} */ d) => geo(d)[top],
-        channels: { text: { field } },
+        channels: { text: { field }, fill: primaryInk },
     });
     /** A new class of each stereotype. @param {string} name @param {string} stereotype @param {string} label */
     const make = (name, stereotype, label) => create({
@@ -298,7 +338,7 @@ const build = defineWidget('classDiagram', (opts, look) => {
         layout: [layout.network.layered({ table: 'relations', direction: placed.direction, gap: 48, rankGap: 72 })],
         guides: [
             ...(question ? [prompt(question, { y: -18 })] : []),
-            multiplicities(t.label),
+            multiplicities(t.label, backdrop),
         ],
         marks: [
             // A relation: right angles between two classes, its kind's line and ends.
@@ -306,16 +346,16 @@ const build = defineWidget('classDiagram', (opts, look) => {
                 id: 'relation',
                 table: 'relations',
                 curve: 'orthogonal',
-                cornerRadius: 6,
+                cornerRadius: DIAGRAM.cardRadius,
                 gap: 18,
-                arrowSize: 9,
-                stroke: t.label,
-                strokeWidth: 1.25,
+                arrowSize: 10,
+                stroke: t.grip,
+                strokeWidth: DIAGRAM.connectorWidth,
                 fill: t.label,
                 fontSize: LABEL_SIZE,
-                labelBackground: t.surface,
-                labelRadius: 6,
-                labelPadding: 3,
+                labelBackground: backdrop,
+                labelRadius: DIAGRAM.labelRadius,
+                labelPadding: DIAGRAM.labelPadding,
                 labelOpacity: 1,
                 channels: {
                     text: { field: 'label' },
@@ -325,7 +365,7 @@ const build = defineWidget('classDiagram', (opts, look) => {
                     } },
                     sourceArrow: { fn: (/** @type {any} */ d) => draw(d).source || 'triangle' },
                     targetArrow: { fn: (/** @type {any} */ d) => draw(d).target || 'triangle' },
-                    strokeDash: { fn: (/** @type {any} */ d) => (draw(d).dashed ? '6 4' : null), scale: null },
+                    strokeDash: { fn: (/** @type {any} */ d) => (draw(d).dashed ? '5 4' : null), scale: null },
                 },
                 edits: [
                     network.rewire({ name: 'rewire' }),
@@ -342,7 +382,7 @@ const build = defineWidget('classDiagram', (opts, look) => {
                     shape({
                         id: 'class/box',
                         symbol: (/** @type {any} */ d) => geo(d).box,
-                        strokeWidth: 1.5,
+                        strokeWidth: DIAGRAM.borderWidth,
                         edits: [
                             drag,
                             // gesture: 'commit' answers no pointer: only the UI fires these.
@@ -358,23 +398,22 @@ const build = defineWidget('classDiagram', (opts, look) => {
                             ports: { value: true, edit: network.connect({ name: 'link', table: 'relations', defaults: { kind: 'association', label: '', sourceMultiplicity: '', targetMultiplicity: '' } }) },
                         },
                     }),
-                    compartment('head', head, editText()),
-                    compartment('attrs', plain, editText({ multiline: true })),
-                    compartment('meths', plain, editText({ multiline: true })),
+                    compartment('head', 'label', head, editText({ name: 'editName' })),
+                    compartment('attrs', 'attributes', plain, editText({ name: 'editAttributes', multiline: true })),
+                    compartment('meths', 'methods', plain, editText({ name: 'editMethods', multiline: true })),
                     text({
                         ...STEREO,
-                        fill: t.label,
                         dy: (/** @type {any} */ d) => geo(d).stereoY,
-                        channels: { text: { fn: (/** @type {any} */ d) => geo(d).stereo } },
+                        channels: { text: { fn: (/** @type {any} */ d) => geo(d).stereo }, fill: secondaryInk },
                     }),
                     text({
                         ...NAME,
                         lineAnchor: 'top',
                         wrap: (/** @type {any} */ d) => geo(d).inner,
-                        fill: t.question,
                         dy: (/** @type {any} */ d) => geo(d).nameTop,
                         channels: {
                             text: { field: 'label' },
+                            fill: primaryInk,
                             fontStyle: { fn: (/** @type {any} */ d) => (d.stereotype === 'abstract' ? 'italic' : 'normal'), scale: null },
                         },
                     }),
@@ -388,9 +427,10 @@ const build = defineWidget('classDiagram', (opts, look) => {
 
 /**
  * The class diagram's controls: + at a class's side adds an associated class,
- * icons on a relation reverse or remove it, and a right-click menu adds a class,
- * an interface, an abstract class or an enum, and sets a class's stereotype and
- * colour and a relation's kind and multiplicities.
+ * icons on a relation cycle its kind, reverse or remove it, and a right-click
+ * menu adds a class, an interface, an abstract class or an enum, appends an
+ * attribute or method, and sets a class's stereotype and colour and a
+ * relation's kind and multiplicities.
  * @param {import('../types').Chart} chart
  * @returns {import('../types').UiPart[]}
  */
@@ -410,9 +450,27 @@ function classDiagramUi(chart) {
             onSelect: () => chart.set(field, v, { table, index: view.index }),
         }));
     };
-    const kindName = (/** @type {string} */ k) => k[0].toUpperCase() + k.slice(1);
+    const appendMember = (/** @type {any} */ view, /** @type {'attributes' | 'methods'} */ field, /** @type {string} */ line) => {
+        const row = rowOf(view, 'classes');
+        if (!row) return;
+        const cur = String(row[field] || '').trim();
+        chart.set(field, cur ? `${cur}\n${line}` : line, { table: 'classes', index: view.index });
+    };
+    const cycleKind = (/** @type {any} */ view) => {
+        const row = rowOf(view, 'relations');
+        if (!row) return;
+        const next = KINDS[(KINDS.indexOf(row.kind) + 1) % KINDS.length];
+        chart.set('kind', next, { table: 'relations', index: view.index });
+    };
+    const t = chart.theme && chart.theme.widget;
     return [
-        ui.network({ edits: { connect: 'link', create: 'addClass', remove: 'removeClass' }, menu: false }),
+        ui.network({
+            edits: { connect: 'link', create: 'addClass', remove: 'removeClass' },
+            links: {
+                items: [{ icon: 'rotate', label: 'Change relation kind', onClick: cycleKind }],
+            },
+            menu: false,
+        }),
         ui.contextMenu({
             items: (/** @type {any} */ { view }) => {
                 const onClass = !!rowOf(view, 'classes');
@@ -423,15 +481,18 @@ function classDiagramUi(chart) {
                     { edit: 'addAbstract', label: 'Add an abstract class' },
                     { edit: 'addEnum', label: 'Add an enum' },
                     ...(onClass ? [
+                        { separator: true },
+                        { label: 'Add attribute', icon: 'plus', onSelect: () => appendMember(view, 'attributes', '- field: string') },
+                        { label: 'Add method', icon: 'plus', onSelect: () => appendMember(view, 'methods', '+ method(): void') },
                         { heading: 'Stereotype' },
                         ...choose(view, 'classes', 'stereotype', STEREOTYPES, (s) => (s ? `«${s}»` : 'None')),
                         { heading: 'Colour' },
-                        ...choose(view, 'classes', 'color', COLORS, (c) => c).map((row, k) => (k ? { ...row, swatch: TINTS[/** @type {keyof typeof TINTS} */ (COLORS[k])].fill } : row)),
+                        ...choose(view, 'classes', 'color', COLORS, (c) => c).map((row, k) => (k ? { ...row, swatch: swatchOf(COLORS[k], t) } : row)),
                         { separator: true },
                     ] : []),
                     ...(onRelation ? [
-                        { heading: 'Kind' },
-                        ...choose(view, 'relations', 'kind', KINDS, kindName),
+                        { heading: 'Relation kind' },
+                        ...choose(view, 'relations', 'kind', KINDS, (k) => KIND_LABELS[/** @type {keyof typeof KIND_LABELS} */ (k)]),
                         { heading: 'At the source' },
                         ...choose(view, 'relations', 'sourceMultiplicity', MULTIPLICITIES, (m) => m || 'None'),
                         { heading: 'At the target' },

@@ -148,6 +148,11 @@ export function buildPass(ctx) {
         const inlineEdit = activeEdits(feature).find(e => e.inline);
         if (inlineEdit) warnNoTextEditor(feature, inlineEdit, renderer);
 
+        // The column a text mark binds, so a multi-compartment glyph's inline
+        // editor hides and measures only the label its edit writes.
+        const textField = feature.type === 'text' && feature.channels && feature.channels.text && feature.channels.text.field
+            ? feature.channels.text.field
+            : null;
         // The edited column's current value, so the editor opens with it even
         // on a node that paints no text (a sticker's box).
         const inlineField = inlineEdit
@@ -201,13 +206,17 @@ export function buildPass(ctx) {
             else if (rowHover && node.index != null && node.pointerEvents == null) node.hoverable = true;
             else if (node.pointerEvents == null) node.pointerEvents = 'none';
             if (!node.editable && !locked && node.index != null && keyEdits.some((e) => grabsNode(e, node))) node.focusable = true;
+            if (textField != null && node.type === 'text') node.textField = textField;
             if (inlineEdit && !locked) {
                 node.editText = true;
                 if (inlineEdit.multiline) node.multiline = true;
                 if (inlineEdit.overflow === 'scroll') node.editOverflow = 'scroll';
-                if (inlineField != null && node.data) {
-                    const current = node.data[inlineField];
-                    if (current != null) node.editValue = String(current);
+                if (inlineField != null) {
+                    node.editField = inlineField;
+                    if (node.data) {
+                        const current = node.data[inlineField];
+                        if (current != null) node.editValue = String(current);
+                    }
                 }
             }
         });

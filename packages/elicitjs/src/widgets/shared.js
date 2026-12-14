@@ -119,10 +119,12 @@ const SHAPES = {
         participants: items(['name', 'kind', 'color']),
         messages: items(['source', 'target', 'label', 'kind']),
         autonumber: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'false'),
+        showActivations: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'false'),
     },
-    gantt: {
-        tasks: items(['id', 'label', 'section', 'start', 'end', 'days', 'after', 'milestone', 'progress', 'color']),
-        today: check({ ok: (v) => typeof v === 'boolean' || typeof v === 'string' || typeof v === 'number' || v instanceof Date, takes: 'true, false or a date' }, 'false'),
+    phases: {
+        phases: items(['name', 'color']),
+        tasks: items(['id', 'label', 'phase', 'section', 'after', 'status', 'color']),
+        links: items(['source', 'target']),
     },
     architecture: {
         nodes: { ...check(LIST, '[]'), keys: [...PLACED, 'kind', 'technology', 'description', 'external', 'color', 'nodes'], nested: 'nodes' },

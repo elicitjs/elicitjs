@@ -15,9 +15,10 @@ import { axis } from '../elements/index.js';
 import { custom } from '../guides/custom.js';
 import * as ui from '../ui/index.js';
 import { measureText } from '../core/measure.js';
+import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, slug, uniqueIds } from './shared.js';
-import { COLORS, TINTS, colorName, colorChannels, colorPaint } from './palette.js';
+import { COLORS, DIAGRAM, colorName, colorChannels, colorPaint, tintsFor, inkChannel } from './palette.js';
 
 const KINDS = ['step', 'decision', 'terminal'];
 const is = (/** @type {string} */ kind) => (/** @type {any} */ d) => d.kind === kind;
@@ -61,6 +62,9 @@ const build = defineWidget('swimlanes', (opts, look) => {
         height,
     } = opts;
     const { t } = look;
+    const resolved = resolveTheme(opts.theme);
+    const backdrop = resolved.background || resolved.handleStroke || t.surface;
+    const table = tintsFor(t);
     const across = direction !== 'down';
 
     // The lanes: as given, then any a step names that is not among them.
@@ -118,9 +122,10 @@ const build = defineWidget('swimlanes', (opts, look) => {
         color: colorName(s.color),
     }));
 
-    const tone = colorChannels({ fill: t.surface, stroke: t.grip });
-    const terminal = colorPaint({ fill: t.tint, stroke: t.accent });
-    const decision = colorPaint({ fill: t.soft, stroke: t.accent });
+    const tone = colorChannels({ fill: t.surface, stroke: t.stroke }, t);
+    const terminal = colorPaint({ fill: t.tint, stroke: t.accent }, t);
+    const decision = colorPaint({ fill: t.soft, stroke: t.accent }, t);
+    const decisionInk = inkChannel(t.question, t, 'ink');
     const drag = move({ channels: ['x', 'y'], mode: 'relative' });
     const laneChannel = across
         ? { y: { field: 'lane', scale: { padding: 0, reverse: true } } }
@@ -140,15 +145,15 @@ const build = defineWidget('swimlanes', (opts, look) => {
         const out = [];
         s.domain().forEach((/** @type {string} */ name, /** @type {number} */ k) => {
             const c = s.encode(name) - bw / 2;
-            const tint = TINTS[/** @type {keyof typeof TINTS} */ (laneColor.get(name))];
+            const tint = table[/** @type {keyof typeof table} */ (laneColor.get(name))];
             const fill = tint ? tint.fill : (k % 2 ? t.cellFill : 'none');
             // The header runs out into the margin the lane names sit in.
             const head = across ? margins.left - 6 : 30;
             if (across) {
-                out.push({ type: 'rect', x: -head, y: c, width: w + head, height: bw, fill, fillOpacity: tint ? 0.55 : 1, stroke: 'none', background: true });
+                out.push({ type: 'rect', x: -head, y: c, width: w + head, height: bw, fill, fillOpacity: tint ? 0.45 : 1, stroke: 'none', background: true });
                 if (k) out.push({ type: 'line', x1: -head, x2: w, y1: c, y2: c, stroke: t.stroke, strokeWidth: 1, background: true });
             } else {
-                out.push({ type: 'rect', x: c, y: -head, width: bw, height: h + head, fill, fillOpacity: tint ? 0.55 : 1, stroke: 'none', background: true });
+                out.push({ type: 'rect', x: c, y: -head, width: bw, height: h + head, fill, fillOpacity: tint ? 0.45 : 1, stroke: 'none', background: true });
                 if (k) out.push({ type: 'line', x1: c, x2: c, y1: -head, y2: h, stroke: t.stroke, strokeWidth: 1, background: true });
             }
         });
@@ -222,14 +227,14 @@ const build = defineWidget('swimlanes', (opts, look) => {
                 id: 'flow',
                 table: 'flows',
                 curve: 'orthogonal',
-                cornerRadius: 6,
+                cornerRadius: DIAGRAM.cardRadius,
                 stroke: t.grip,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.connectorWidth,
                 fill: t.label,
                 fontSize: LABEL_SIZE,
-                labelBackground: t.surface,
-                labelRadius: 6,
-                labelPadding: 3,
+                labelBackground: backdrop,
+                labelRadius: DIAGRAM.labelRadius,
+                labelPadding: DIAGRAM.labelPadding,
                 labelOpacity: 1,
                 channels: { text: { field: 'label' } },
                 edits: [
@@ -244,8 +249,8 @@ const build = defineWidget('swimlanes', (opts, look) => {
                 id: 'step',
                 where: is('step'),
                 ...STEP,
-                cornerRadius: 6,
-                strokeWidth: 1.5,
+                cornerRadius: DIAGRAM.cardRadius,
+                strokeWidth: DIAGRAM.borderWidth,
                 edits: [
                     drag,
                     editText({ multiline: true }),
@@ -269,7 +274,7 @@ const build = defineWidget('swimlanes', (opts, look) => {
                 ...STEP,
                 minWidth: 88,
                 cornerRadius: 16,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.borderWidth,
                 edits: [
                     drag,
                     editText(),
@@ -293,7 +298,7 @@ const build = defineWidget('swimlanes', (opts, look) => {
                     shape({
                         symbol: 'M -1 0 L 0 -0.62 L 1 0 L 0 0.62 Z',
                         size: DIAMOND,
-                        strokeWidth: 1.5,
+                        strokeWidth: DIAGRAM.borderWidth,
                         edits: [
                             drag,
                             editText(),
@@ -306,7 +311,7 @@ const build = defineWidget('swimlanes', (opts, look) => {
                             ports: { value: true, edit: port('linkDecision', 'yes') },
                         },
                     }),
-                    text({ fontSize: STEP.fontSize, fill: t.question, wrap: DIAMOND * 1.2, channels: { text: { field: 'label' } } }),
+                    text({ fontSize: STEP.fontSize, wrap: DIAMOND * 1.2, channels: { text: { field: 'label' }, fill: decisionInk } }),
                 ],
             }),
         ],

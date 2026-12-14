@@ -1,24 +1,27 @@
 const chart = Elicit(widgets.architecture({
-  question: "How does the online shop fit together?",
+  question: "How does the shop handle an order?",
   nodes: [
-    { id: "shopper", label: "Shopper", kind: "person", description: "Buys things on the web and on mobile." },
     {
-      id: "shop", label: "Online shop",
+      id: "frontend", label: "Frontend",
       nodes: [
-        { id: "web", label: "Web app", technology: "React", description: "Lets shoppers browse and pay." },
-        { id: "api", label: "API", technology: "Node.js", description: "Orders, carts and accounts." },
-        { id: "db", label: "Orders", kind: "database", technology: "PostgreSQL" },
-        { id: "events", label: "Events", kind: "queue", technology: "Kafka" },
+        { id: "web", label: "Web app", technology: "React", description: "Browse and checkout" },
+        { id: "mobile", label: "Mobile app", technology: "Swift", description: "Track orders" },
       ],
     },
-    { id: "payments", label: "Payment provider", kind: "system", external: true, description: "Takes card payments." },
+    {
+      id: "backend", label: "Backend",
+      nodes: [
+        { id: "api", label: "Shop API", technology: "Node.js", description: "Manage carts and orders" },
+        { id: "db", label: "Orders", kind: "database", technology: "PostgreSQL", description: "Store purchase history" },
+        { id: "events", label: "Events", kind: "queue", technology: "Kafka", description: "Queue order updates" },
+      ],
+    },
   ],
   relationships: [
-    { source: "shopper", target: "web", label: "Shops on" },
-    { source: "web", target: "api", label: "Calls [JSON/HTTPS]" },
-    { source: "api", target: "db", label: "Reads and writes [SQL]" },
-    { source: "api", target: "events", label: "Publishes to" },
-    { source: "api", target: "payments", label: "Charges cards [HTTPS]" },
+    { source: "web", target: "api", label: "Place order" },
+    { source: "mobile", target: "api", label: "Check status" },
+    { source: "api", target: "db", label: "SQL" },
+    { source: "api", target: "events", label: "Publish" },
   ],
 }));
 mount(chart.dom());

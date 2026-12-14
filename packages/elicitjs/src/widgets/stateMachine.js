@@ -13,10 +13,11 @@ import { composite, rect, sticker, text, point, shape, link } from '../plot/inde
 import * as layout from '../layout/index.js';
 import * as ui from '../ui/index.js';
 import { noteBox, measureText } from '../core/measure.js';
+import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
 import { placeFitting, toData } from './place.js';
-import { COLORS, colorName, colorChannels, colorPaint } from './palette.js';
+import { COLORS, DIAGRAM, colorName, colorChannels, colorPaint, inkChannel } from './palette.js';
 
 const KINDS = ['state', 'composite', 'initial', 'final', 'choice'];
 const is = (/** @type {string} */ kind) => (/** @type {any} */ d) => d.kind === kind;
@@ -58,6 +59,8 @@ const build = defineWidget('stateMachine', (opts, look) => {
         height,
     } = opts;
     const { t } = look;
+    const resolved = resolveTheme(opts.theme);
+    const backdrop = resolved.background || resolved.handleStroke || t.surface;
 
     // Flatten the nested states, each with its parent's id.
     /** @type {{ given: any, parent: number | null }[]} */
@@ -142,9 +145,10 @@ const build = defineWidget('stateMachine', (opts, look) => {
         d.h = Math.round(p ? p.h : 100);
     }
 
-    const tone = colorChannels({ fill: t.surface, stroke: t.grip });
+    const tone = colorChannels({ fill: t.surface, stroke: t.stroke }, t);
     // A composite is tinted like its states, on the theme's softer box.
-    const box = colorPaint({ fill: t.soft, stroke: t.stroke });
+    const box = colorPaint({ fill: t.soft, stroke: t.stroke }, t);
+    const titleInk = inkChannel(t.question, t, 'ink');
 
     return {
         width,
@@ -204,8 +208,8 @@ const build = defineWidget('stateMachine', (opts, look) => {
                 parts: [
                     rect({
                         id: 'composite/box',
-                        cornerRadius: 16,
-                        strokeWidth: 1.5,
+                        cornerRadius: DIAGRAM.groupRadius,
+                        strokeWidth: DIAGRAM.hairlineWidth,
                         edits: [
                             drag,
                             hierarchy.nest(),
@@ -224,12 +228,11 @@ const build = defineWidget('stateMachine', (opts, look) => {
                     text({
                         fontSize: 12,
                         fontWeight: 600,
-                        fill: t.question,
                         textAnchor: 'start',
                         dx: (/** @type {any} */ d) => -d.w / 2 + 14,
                         dy: (/** @type {any} */ d) => -d.h / 2 + 18,
                         edits: [drag, editText()],
-                        channels: { text: { field: 'label' } },
+                        channels: { text: { field: 'label' }, fill: titleInk },
                     }),
                 ],
             }),
@@ -242,7 +245,7 @@ const build = defineWidget('stateMachine', (opts, look) => {
                 cornerRadius: STATE.cornerRadius,
                 minWidth: STATE.minWidth,
                 maxWidth: STATE.maxWidth,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.borderWidth,
                 edits: [
                     editText({ multiline: true }),
                     hierarchy.nest(),
@@ -307,7 +310,7 @@ const build = defineWidget('stateMachine', (opts, look) => {
                 where: is('choice'),
                 symbol: 'M -1 0 L 0 -1 L 1 0 L 0 1 Z',
                 size: CHOICE,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.borderWidth,
                 edits: [
                     hierarchy.nest(),
                     create({ name: 'addChoice', gesture: 'commit', defaults: { kind: 'choice', label: '', color: 'none' } }),
@@ -325,15 +328,15 @@ const build = defineWidget('stateMachine', (opts, look) => {
                 id: 'transition',
                 table: 'transitions',
                 curve: 'orthogonal',
-                cornerRadius: 8,
+                cornerRadius: DIAGRAM.cardRadius,
                 gap: 18,
                 stroke: t.grip,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.connectorWidth,
                 fill: t.label,
                 fontSize: LABEL_SIZE,
-                labelBackground: t.surface,
-                labelRadius: 6,
-                labelPadding: 3,
+                labelBackground: backdrop,
+                labelRadius: DIAGRAM.labelRadius,
+                labelPadding: DIAGRAM.labelPadding,
                 labelOpacity: 1,
                 channels: { text: { field: 'event' } },
                 edits: [

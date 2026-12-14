@@ -35,7 +35,7 @@ const OPTIONS = {
     swimlanes: { lanes: ['Sales', 'Ops'], steps: [{ label: 'Order', lane: 'Sales', kind: 'terminal' }, { label: 'Ship?', lane: 'Ops', kind: 'decision' }, { label: 'Pack', lane: 'Ops' }], links: [{ source: 'order', target: 'ship' }, { source: 'ship', target: 'pack', label: 'yes' }] },
     classDiagram: { classes: [{ label: 'Animal', stereotype: 'abstract', attributes: ['+ name: string'], methods: ['+ speak(): void'] }, 'Dog'], relations: [{ source: 'dog', target: 'animal', kind: 'inheritance', targetMultiplicity: '1' }] },
     sequence: { participants: [{ name: 'User', kind: 'actor' }, 'App', { name: 'DB', kind: 'database' }], messages: [{ source: 'User', target: 'App', label: 'open' }, { source: 'App', target: 'DB', label: 'read' }, { source: 'DB', target: 'App', label: 'rows', kind: 'reply' }, { source: 'App', target: 'App', label: 'render' }], autonumber: true },
-    gantt: { tasks: [{ id: 'plan', label: 'Plan', section: 'Design', start: '2026-03-02', days: 4, progress: 0.5 }, { id: 'build', label: 'Build the app', section: 'Build', after: 'plan', days: 6 }, { id: 'ship', label: 'Ship', after: 'build', milestone: true }], today: '2026-03-05' },
+    phases: { phases: ['Discover', 'Build', 'Ship'], tasks: [{ id: 'a', label: 'Audit', phase: 'Discover', status: 'done' }, { id: 'b', label: 'Implement', phase: 'Build', after: 'a', status: 'doing' }, { id: 'c', label: 'Release', phase: 'Ship', after: 'b' }] },
     architecture: { nodes: [{ label: 'User', kind: 'person' }, { label: 'App', nodes: ['Web', { label: 'DB', kind: 'database' }] }], relationships: [{ source: 'user', target: 'web', label: 'Uses' }, { source: 'web', target: 'db' }] },
 };
 
@@ -83,6 +83,16 @@ describe('every widget in every design', () => {
         // The widget's own `theme` option is plain data too.
         const made = compile({ widget: { type: 'ranking', options: ['a', 'b'], theme: 'surveyLines' } });
         expect(made.theme.widget.design).toBe('line');
+    });
+    it('draws diagram widgets with dark surfaces and light text in dark mode', () => {
+        const diagrams = ['dataModel', 'classDiagram', 'architecture', 'sequence', 'phases', 'stateMachine', 'swimlanes', 'flowchart', 'kanban'];
+        for (const name of diagrams) {
+            const el = mount(widgets[name]({ ...OPTIONS[name], theme: 'dark' }));
+            const rects = all(el, 'rect').map((r) => (r.getAttribute('fill') || '').toLowerCase());
+            expect(rects.includes('#ffffff'), `${name} should not paint pure white surfaces in dark mode`).toBe(false);
+            expect(rects.includes('#f1f5f9'), `${name} should not paint light slate surfaces in dark mode`).toBe(false);
+            el.destroy();
+        }
     });
 });
 

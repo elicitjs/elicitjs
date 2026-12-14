@@ -4547,12 +4547,12 @@ export interface ArchitectureNode {
   label?: string;
   /** Default `'container'`; `'boundary'` for a node with `nodes`. */
   kind?: 'person' | 'system' | 'container' | 'component' | 'database' | 'queue' | 'boundary';
-  /** What it is built with, shown as `[Container: technology]`. On a boundary, its type: default `'Software System'`. */
+  /** What it is built with, shown beside the kind. On a group, an optional subtitle. */
   technology?: string;
   description?: string;
-  /** Outside the system being drawn: grey. */
+  /** Draw a dashed outline for an external system. */
   external?: boolean;
-  /** A tint in place of the kind's colour. */
+  /** Optional card tint. */
   color?: DiagramColor;
   nodes?: (string | ArchitectureNode)[];
   x?: number; y?: number;
@@ -4637,36 +4637,34 @@ export interface SequenceOptions extends Omit<WidgetOptions, 'stage'> {
   messages?: { source: string; target: string; label?: string; kind?: SequenceMessageKind }[];
   /** Number the messages in order. Default `false`. */
   autonumber?: boolean;
+  /** Show activation bars from each call to its reply. Default false. */
+  showActivations?: boolean;
 }
 
-/** One task of a Gantt chart. */
-export interface GanttTask {
+/** One task of a phases diagram. */
+export interface PhaseTask {
   id?: string;
   label?: string;
-  /** The section it is listed under. A task with none stays in the section above. */
+  /** The phase it sits in. Defaults to the task above's phase, else the first phase. */
+  phase?: string;
+  /** Optional workstream / section listed on the left. Stays in the section above when omitted. */
   section?: string;
-  /** A Date, a time in ms, or text such as `"2026-03-02"`. Default: when the
-   *  tasks in `after` end, else when the task above ends. */
-  start?: Date | string | number;
-  /** Default `start` plus `days`. */
-  end?: Date | string | number;
-  /** How long, when there is no `end`. Default 3. */
-  days?: number;
-  /** The ids of the tasks it waits for. Each is drawn as a dependency. */
+  /** Optional ids of tasks this task follows, drawn as dependency links. */
   after?: string | string[];
-  /** A diamond on its start date, with no length. */
-  milestone?: boolean;
-  /** How much is done, 0 to 1. */
-  progress?: number;
+  /** Default `'todo'`. */
+  status?: 'todo' | 'doing' | 'done';
   color?: DiagramColor;
 }
 
-export interface GanttOptions extends Omit<WidgetOptions, 'stage'> {
+export interface PhasesOptions extends Omit<WidgetOptions, 'stage'> {
+  /** Discrete phases, left to right, each a name or `{ name, color }`.
+   *  A phase named by a task that is not listed here is added automatically. */
+  phases?: (string | { name: string; color?: DiagramColor })[];
   /** Top to bottom. A bare string is a task with that label. `id` defaults to
    *  the label in lower case with dashes. */
-  tasks?: (string | GanttTask)[];
-  /** A line on today's date (`true`) or on the date given. Default `false`. */
-  today?: boolean | Date | string | number;
+  tasks?: (string | PhaseTask)[];
+  /** Optional dependency links between tasks by id, in addition to each task's `after`. */
+  links?: { source: string; target: string }[];
 }
 
 export interface WhiteboardOptions extends Omit<WidgetOptions, 'stage'> {

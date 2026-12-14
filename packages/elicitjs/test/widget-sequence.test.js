@@ -56,6 +56,15 @@ describe('widgets.sequence', () => {
         expect(label.x + label.width / 2).toBeCloseTo((x('User') + x('App')) / 2, 0);
     });
 
+    it('only draws activation bars when requested', async () => {
+        const plain = mount(widgets.sequence({ participants, messages }));
+        const detailed = mount(compile({ widget: { type: 'sequence', participants, messages, showActivations: true } }));
+        await tick();
+        const bars = (chart) => chart.dom().querySelectorAll('rect[width="7"][rx="3.5"]');
+        expect(bars(plain)).toHaveLength(0);
+        expect(bars(detailed)).toHaveLength(2);
+    });
+
     it('starts an activation at a call and ends it at the reply', () => {
         expect(activations(messages.map((m, i) => ({ kind: 'sync', ...m, order: i + 1 })))).toEqual([
             { name: 'DB', from: 2, to: 3, depth: 0 },
@@ -107,6 +116,20 @@ describe('widgets.sequence', () => {
         expect(chart.getData().messages[0]).toMatchObject({ source: 'App', target: 'User' });
     });
 
+    it('removes a participant and its messages from the card and undoes both', async () => {
+        const chart = mount(widgets.sequence({ participants, messages }));
+        await tick();
+        expect(chart.dom().textContent).not.toContain('×');
+        chart.control('removeParticipant', 2).fire();
+        await tick();
+        expect(chart.scale('x').domain).toEqual(['User', 'App']);
+        expect(chart.getData().messages.map((m) => m.label)).toEqual(['open', 'render', 'page']);
+        chart.undo();
+        await tick();
+        expect(chart.getData().participants).toHaveLength(3);
+        expect(chart.getData().messages).toHaveLength(5);
+    });
+
     it('renames a participant from the axis in every row, and draws no + there', async () => {
         const chart = mount(widgets.sequence({ participants, messages }));
         await tick();
@@ -122,6 +145,29 @@ describe('widgets.sequence', () => {
         const data = chart.getData();
         expect(data.participants.map((d) => d.name)).toEqual(['User', 'Server', 'DB']);
         expect(data.messages[0]).toMatchObject({ source: 'User', target: 'Server' });
+    });
+
+    it('keeps lifelines solid, dashes replies meaningfully, and edits message labels inline', async () => {
+        const chart = mount(widgets.sequence({ participants, messages }));
+        await tick();
+        const lifelines = [...chart.dom().querySelectorAll('line')].filter((l) => l.getAttribute('y1') === '-6');
+        expect(lifelines.length).toBe(3);
+        expect(lifelines.every((l) => !l.getAttribute('stroke-dasharray'))).toBe(true);
+        const lines = [...chart.dom().querySelectorAll('line.mark')].filter((l) => l.__data__ && l.__data__.featureId === 'message/line');
+        const reply = lines.find((l) => l.__data__.data.kind === 'reply');
+        const sync = lines.find((l) => l.__data__.data.kind === 'sync');
+        expect(reply.getAttribute('stroke-dasharray')).toBeTruthy();
+        expect(sync.getAttribute('stroke-dasharray')).toBeFalsy();
+
+        const hit = [...chart.dom().querySelectorAll('rect.mark')].find((r) => r.__data__ && r.__data__.featureId === 'message/hit' && r.__data__.index === 0);
+        hit.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+        const field = chart.dom().querySelector('foreignObject.text-editor input, foreignObject.text-editor textarea');
+        expect(field).toBeTruthy();
+        field.value = 'load page';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await tick();
+        expect(chart.getData().messages[0].label).toBe('load page');
     });
 
     it('compiles from JSON', () => {

@@ -14,6 +14,7 @@ import { custom } from '../guides/custom.js';
 import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
+import { DIAGRAM } from './palette.js';
 
 const SIGNS = ['+', '-'];
 const drag = move({ channels: ['x', 'y'], mode: 'relative' });
@@ -81,7 +82,9 @@ const build = defineWidget('causalMap', (opts, look) => {
     } = opts;
     const { t } = look;
     // + in the accent, - in the theme's danger red: both read on light and dark.
-    const { ui: chrome, background } = resolveTheme(opts.theme);
+    const resolved = resolveTheme(opts.theme);
+    const { ui: chrome } = resolved;
+    const backdrop = resolved.background || resolved.handleStroke || t.surface;
     const colours = [t.accent, chrome.danger];
 
     const given = factors.map((f) => (typeof f === 'string' ? { label: f } : f));
@@ -139,7 +142,7 @@ const build = defineWidget('causalMap', (opts, look) => {
         layout: [layout.network.force({ table: 'links', length: LENGTH, gap: 28 })],
         guides: [
             ...(question ? [prompt(question, { y: -18 })] : []),
-            signs(background || t.surface),
+            signs(backdrop),
         ],
         marks: [
             // A link: an arc, so a pair of opposite links bow apart, in its sign's colour.
@@ -148,12 +151,12 @@ const build = defineWidget('causalMap', (opts, look) => {
                 table: 'links',
                 curve: 'arc',
                 curvature: 0.12,
-                strokeWidth: 1.75,
+                strokeWidth: 1.6,
                 fontSize: 11,
                 fill: t.label,
-                labelBackground: t.soft,
-                labelRadius: 6,
-                labelPadding: 4,
+                labelBackground: backdrop,
+                labelRadius: DIAGRAM.labelRadius,
+                labelPadding: DIAGRAM.labelPadding,
                 labelOpacity: 1,
                 channels: {
                     stroke: { field: 'sign', scale: { range: colours }, edit: set({ name: 'sign' }) },
@@ -171,10 +174,11 @@ const build = defineWidget('causalMap', (opts, look) => {
             sticker({
                 id: 'factor',
                 fill: t.surface,
-                stroke: t.grip,
+                stroke: t.stroke,
+                strokeWidth: DIAGRAM.borderWidth,
                 fontSize: 12,
                 padding: 10,
-                cornerRadius: 8,
+                cornerRadius: DIAGRAM.cardRadius,
                 minWidth: 100,
                 maxWidth: 150,
                 edits: [

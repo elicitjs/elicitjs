@@ -18,7 +18,7 @@ import architecture from './_examples/architecture.example.txt';
 import swimlanes from './_examples/swimlanes.example.txt';
 import classDiagram from './_examples/class-diagram.example.txt';
 import sequence from './_examples/sequence.example.txt';
-import gantt from './_examples/gantt.example.txt';
+import phases from './_examples/phases.example.txt';
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -26,7 +26,7 @@ export default function Layout({ children }) {
 
 # Diagrams
 
-<Lead>The board and diagram widgets build a kanban, a flowchart, a data model, a concept map, a causal map, a decision tree, a state machine, an architecture diagram, swimlanes, a class diagram, a sequence diagram, a Gantt chart, a card sort or a whiteboard from a list of cards, steps, tables or notes. Each places what you give it, so positions are optional. Each returns an `ElicitSpec`, like every [widget](/widgets), and each has a **UI preset**, `widgets.<name>.ui(chart)`, with the controls it needs: a **+** that adds a card, a bin that removes one, a right-click menu.</Lead>
+<Lead>The board and diagram widgets build a kanban, a flowchart, a data model, a concept map, a causal map, a decision tree, a state machine, an architecture diagram, swimlanes, a class diagram, a sequence diagram, a phases plan, a card sort or a whiteboard from a list of cards, steps, tables or notes. Each places what you give it, so positions are optional. Each returns an `ElicitSpec`, like every [widget](/widgets), and each has a **UI preset**, `widgets.<name>.ui(chart)`, with the controls it needs: a **+** that adds a card, a bin that removes one, a right-click menu.</Lead>
 
 <ApiReference entries={api} />
 
@@ -172,16 +172,18 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="architecture" title="Architecture">
 
-`nodes` lists the parts of a system in the C4 model&rsquo;s terms. A node is `{ id, label, kind, technology, description, external, color }`. `kind` is `"person"`, `"system"`, `"container"` (the default), `"component"`, `"database"` or `"queue"`; each has its C4 colour, and an `external` one is grey. A node with `nodes` is a boundary that holds them; its `technology` is its type, `"Software System"` by default. `relationships` joins two nodes or boundaries by id, and its `label` says what it does: `"Reads from [SQL]"`. Nodes are placed by their relationships, top to bottom.
+Each card shows the node’s `label`, `description`, `kind` and `technology`. Set `kind` to `"person"`, `"system"`, `"container"` (the default), `"component"`, `"database"` or `"queue"`. Set `external: true` for a dashed border or `color` for a tint.
+
+Give a node its own `nodes` list to group cards under one heading. The group’s `technology` is an optional subtitle. Each entry in `relationships` connects two ids, even across groups. In this example, the web and mobile apps both call the Shop API.
 
 <Example
   code={architecture}
   title="Architecture"
-  blurb="A shopper, a system boundary with its containers, and an external system."
+  blurb="Two frontend apps share a backend."
   tall
   try={(
     <>
-      Bring the pointer to an element&rsquo;s edge and click <b>+</b> to add a linked container. Hover the boundary and click <b>+</b> under it to add one inside. <b>Double-click</b> a name, a technology, a description or a label to type. <b>Right-click</b> an element to change its kind, mark it external or colour it, or the board to add a person, a system, a database or a queue.
+      Bring the pointer to an element&rsquo;s edge and click <b>+</b> to add a linked container. Hover the group and click <b>+</b> under it to add one inside. <b>Double-click</b> a name, a technology, a description or a label to type. <b>Right-click</b> an element to change its kind, mark it external or colour it, or the board to add a group. Drag a card into a group to move it there.
     </>
   )}
 />
@@ -227,7 +229,7 @@ Each lane is a band, and a step sits on its lane&rsquo;s line, so dragging a ste
   tall
   try={(
     <>
-      <b>Double-click</b> a class&rsquo;s name, its attributes or its methods to type; each line is one member. Bring the pointer to a class&rsquo;s edge and click <b>+</b> to add an associated class. <b>Right-click</b> a relation to change its kind or its multiplicities, or a class to set its stereotype and colour.
+      <b>Double-click</b> a class&rsquo;s name, its attributes or its methods to type; press <b>Enter</b> to add another line and <b>Cmd/Ctrl+Enter</b> or click outside to commit. Bring the pointer to a class&rsquo;s edge and click <b>+</b> to add an associated class or drag from a port to link two classes. Hover a relation to cycle its kind, or <b>right-click</b> it to pick its kind or multiplicities.
     </>
   )}
 />
@@ -236,13 +238,13 @@ Each lane is a band, and a step sits on its lane&rsquo;s line, so dragging a ste
 
 <Section id="sequence" title="Sequence diagram">
 
-`participants` lists who takes part, left to right: a name, or `{ name, kind, color }`, where `kind` is `"participant"` (a box, the default), `"actor"` (a figure), `"database"` or `"queue"`. `messages` run top to bottom as `{ source, target, label, kind }`, between two participants by name or from one to itself. A name a message uses that `participants` doesn't list is added at the right. `kind` draws the message:
+`participants` lists who takes part, left to right: a name, or `{ name, kind, color }`, where `kind` is `"participant"` (the default), `"actor"`, `"database"` or `"queue"`. `messages` run top to bottom as `{ source, target, label, kind }`, between two participants by name or from one to itself. A name a message uses that `participants` doesn't list is added at the right. Lifelines are solid. The message kind determines the arrow.
 
 - `"sync"` (the default): a call, a solid line with a filled arrowhead;
 - `"async"`: a solid line with an open arrowhead;
 - `"reply"`: a dashed line with an open arrowhead.
 
-A call starts an activation bar on its target, and the next reply from that target ends it. `autonumber: true` numbers the messages. The answer is two tables: `participants` as `{ name, kind, color }` and `messages` with an `order` from 1 at the top.
+Set `showActivations: true` to draw a bar from each call to its reply. `autonumber: true` numbers the messages. The answer is two tables: `participants` as `{ name, kind, color }` and `messages` with an `order` from 1 at the top.
 
 <Example
   code={sequence}
@@ -251,27 +253,29 @@ A call starts an activation bar on its target, and the next reply from that targ
   tall
   try={(
     <>
-      <b>Drag</b> a message up or down to move it in the order, or drag its arrowhead or its tail to another lifeline. <b>Double-click</b> a message to type its label, or a participant&rsquo;s name to rename it everywhere. <b>Right-click</b> to add a message where you clicked or a participant, to change a message&rsquo;s kind, or a participant&rsquo;s kind and colour.
+      <b>Drag</b> a message up or down to move it in the order, or drag its arrowhead or its tail to another lifeline. <b>Double-click</b> a message to type its label, or a participant&rsquo;s name to rename it everywhere. <b>Right-click</b> to add a message where you clicked or a participant, to change a message&rsquo;s kind, or to change or remove a participant.
     </>
   )}
 />
 
 </Section>
 
-<Section id="gantt" title="Gantt chart">
+<Section id="phases" title="Phases">
 
-`tasks` run top to bottom as `{ id, label, section, start, end, days, after, milestone, progress, color }`. A date is text such as `"2026-03-02"`, a `Date` or a time in ms. A task with no `start` starts when the tasks in `after` end, else when the task above ends; with no `end`, it lasts `days` (3 by default). Each id in `after` is drawn as a dependency, from the end of that task to the start of this one. A task with no `section` stays in the section above. A `milestone` is a diamond on its date. `progress`, 0 to 1, darkens that much of the bar. `today: true` draws a line on today's date, or give a date.
+`phases` lists discrete stages left to right as names or `{ name, color }`. `tasks` run top to bottom as `{ id, label, phase, section, after, status, color }`, without continuous dates. A task with no `phase` stays in the phase above; any phase a task names that `phases` omits is added at the right. `after` and `links` are optional: leave them out for a plain phased plan, or pass task ids to draw dependency arrows. `status` is `"todo"` (the default), `"doing"` or `"done"`.
 
-Dates are whole days. When a task moves past the start of one that comes after it, that one moves with it. The answer is two tables: `tasks`, with each task's `start`, `end`, `order` from 1 at the top, `section` and `progress`, and `dependencies`.
+The diagram sizes columns to fit the task names and wraps long names inside their cards. Adding a phase widens the diagram so existing cards keep their width.
+
+The phase names are the top axis: double-click one to rename it across every task, click its × to remove it, and double-click ＋ to add a phase. The answer is two tables: `tasks` with each task&rsquo;s `phase`, `order` from 1 at the top, `section` and `status`, and `links`.
 
 <Example
-  code={gantt}
-  title="Gantt chart"
-  blurb="A launch plan in three sections, with two milestones."
+  code={phases}
+  title="Phases"
+  blurb="A multi-phase plan of action with status badges and optional dependencies."
   tall
   try={(
     <>
-      <b>Drag</b> a bar to move it in time, or up and down the list; drag either edge to change when it starts or ends. Drag from the dot at a bar&rsquo;s end to another bar to add a dependency. <b>Double-click</b> a bar to rename it. <b>Right-click</b> to add a task or a milestone on the day you clicked, or to set a task&rsquo;s progress, section or colour.
+      <b>Drag</b> a task across columns to move it to another phase, or up and down to reorder it. <b>Double-click</b> a task to rename it, or a phase header to rename that phase across every task. Hover a task&rsquo;s right edge to link it or click <b>+</b> to add a follow-up task. <b>Right-click</b> to add a task in a phase or set its status and colour.
     </>
   )}
 />
@@ -322,7 +326,7 @@ The preset adds a toolbar under the board:
 
 <Section id="answer" title="The answer">
 
-`getData()` returns the board as rows: a nodes table, a nesting table that puts each card in its column or category and each field in its table, and a links table for the links and relationships. The rows use the option names: `label`, `kind`, `color`, `sign`, `source`, `target`, `sourceEnd`. A card&rsquo;s or a field&rsquo;s `parent` is its column&rsquo;s, category&rsquo;s or table&rsquo;s id; an unsorted card&rsquo;s `parent` is `"unsorted"`. A field&rsquo;s id is `"table.field"`. A decision tree&rsquo;s branch is its link&rsquo;s `label`. A sequence diagram and a Gantt chart also number their rows top to bottom in an `order` column, and a Gantt task&rsquo;s `start` and `end` are dates.
+`getData()` returns the board as rows: a nodes table, a nesting table that puts each card in its column or category and each field in its table, and a links table for the links and relationships. The rows use the option names: `label`, `kind`, `color`, `sign`, `source`, `target`, `sourceEnd`. A card&rsquo;s or a field&rsquo;s `parent` is its column&rsquo;s, category&rsquo;s or table&rsquo;s id; an unsorted card&rsquo;s `parent` is `"unsorted"`. A field&rsquo;s id is `"table.field"`. A decision tree&rsquo;s branch is its link&rsquo;s `label`. Sequence and phases diagrams number their rows from top to bottom in the `order` column.
 
 To change a diagram beyond what the options cover, start from the plain-mark versions on [Diagrams: flowcharts, data models and more](/diagrams).
 

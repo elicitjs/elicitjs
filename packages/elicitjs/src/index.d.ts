@@ -97,8 +97,8 @@ import type {
   SequenceOptions,
   SequenceParticipant,
   SequenceMessageKind,
-  GanttOptions,
-  GanttTask,
+  PhasesOptions,
+  PhaseTask,
   DiagramColor,
   DiagramDirection,
   LegendEditOptions,
@@ -595,8 +595,8 @@ export const widgets: {
   classDiagram: WidgetWithUi<ClassDiagramOptions>;
   /** Participants side by side and the messages between them, in order. `sequence.ui(chart)` adds messages and participants and a menu for kinds. */
   sequence: WidgetWithUi<SequenceOptions>;
-  /** Tasks as bars in time, in sections, with dependencies and milestones. `gantt.ui(chart)` adds tasks and a menu for progress, section and colour. */
-  gantt: WidgetWithUi<GanttOptions>;
+  /** A plan of action across discrete phases, with optional task dependencies and status. `phases.ui(chart)` adds tasks, links and a menu for status, section and colour. */
+  phases: WidgetWithUi<PhasesOptions>;
 };
 
 /**

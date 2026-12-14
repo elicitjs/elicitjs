@@ -13,6 +13,7 @@ import * as ui from '../ui/index.js';
 import { measureText } from '../core/measure.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
+import { DIAGRAM } from './palette.js';
 
 const isTable = (/** @type {any} */ d) => d.kind === 'table';
 const isField = (/** @type {any} */ d) => d.kind === 'field';
@@ -126,9 +127,10 @@ const build = defineWidget('dataModel', (opts, look) => {
                 parts: [
                     rect({
                         id: 'table/box',
-                        cornerRadius: 6,
+                        cornerRadius: DIAGRAM.cardRadius,
                         fill: t.soft,
                         stroke: t.stroke,
+                        strokeWidth: DIAGRAM.borderWidth,
                         edits: [
                             drag,
                             // gesture: 'commit' answers no pointer: only the UI fires these.
@@ -170,6 +172,7 @@ const build = defineWidget('dataModel', (opts, look) => {
                         id: 'field/row',
                         fill: t.surface,
                         stroke: t.stroke,
+                        strokeWidth: DIAGRAM.hairlineWidth,
                         edits: [
                             drag,
                             hierarchy.nest(),
@@ -204,14 +207,15 @@ const build = defineWidget('dataModel', (opts, look) => {
                 id: 'relationship',
                 table: 'links',
                 curve: 'orthogonal',
+                cornerRadius: DIAGRAM.cardRadius,
                 arrow: 'both',
                 stroke: t.accent,
-                strokeWidth: 1.5,
-                fontSize: 10,
+                strokeWidth: DIAGRAM.connectorWidth,
+                fontSize: 10.5,
                 fill: t.accent,
                 labelBackground: t.tint,
-                labelRadius: 8,
-                labelPadding: 4,
+                labelRadius: DIAGRAM.labelRadius,
+                labelPadding: DIAGRAM.labelPadding,
                 channels: {
                     text: { field: 'label' },
                     sourceArrow: { field: 'sourceEnd' },

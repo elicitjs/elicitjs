@@ -295,7 +295,7 @@ test('Board widgets: the whiteboard toolbar adds and recolours notes, the card s
     }
 });
 
-test('Diagram widgets: a sequence message reorders, a Gantt bar moves by days, and their menus list their rows', async ({ page }) => {
+test('Diagram widgets: sequence reordering, class editing and phase tasks', async ({ page }) => {
     await open('/widgets/diagrams', '#sequence .chart svg');
 
     // -- Sequence: drag the first message down two rows
@@ -318,27 +318,143 @@ test('Diagram widgets: a sequence message reorders, a Gantt bar moves by days, a
     check('sequence: the menu on a message offers its kinds and Reverse', ['Call', 'Reply', 'Reverse'].every((r) => seqRows.some((t) => t.includes(r))), JSON.stringify(seqRows));
     await page.keyboard.press('Escape');
 
-    // -- Gantt: drag a bar two days later
-    const gantt = page.locator('#gantt .chart > div').first();
-    await gantt.scrollIntoViewIfNeeded();
+    // -- Class diagram: double-click attributes to add a line, and empty methods to add a method
+    const cls = page.locator('#class-diagram .chart > div').first();
+    await cls.scrollIntoViewIfNeeded();
     await settled();
-    const move = await gantt.evaluate((e) => {
+    const attrsAt = await cls.evaluate((e) => {
         const c = e.__chart;
-        const bar = c.scene({ mark: 'task/bar' }).find((v) => v.datum.id === 'api');
-        const x = c.scale('x');
-        const day = 86400000;
-        const by = x.encode(new Date(+bar.datum.start + 2 * day)) - x.encode(new Date(bar.datum.start));
-        return { from: c.toClient(bar.center), to: c.toClient({ x: bar.center.x + by, y: bar.center.y }), start: bar.datum.start };
+        const idx = c.getData().classes.findIndex((d) => d.id === 'order');
+        const v = c.scene({ mark: 'class/attrs' }).find((s) => s.index === idx);
+        return c.toClient({ x: v.center.x, y: v.box.y + v.box.height / 2 });
     });
-    await drag(move.from, move.to);
-    const api = (await data('gantt')).tasks.find((d) => d.id === 'api');
-    const days = Math.round((new Date(api.start) - new Date(move.start)) / 86400000);
-    check('gantt: a bar dragged two days later starts two whole days later', days === 2, `${days} days`);
-
-    // -- Gantt: right-click a bar lists progress
-    await page.mouse.click(move.to.x, move.to.y, { button: 'right' });
+    await page.mouse.dblclick(attrsAt.x, attrsAt.y);
     await settled();
-    const ganttRows = await menuRows('gantt');
-    check('gantt: the menu on a task offers its progress', ganttRows.some((t) => t.includes('50%')), JSON.stringify(ganttRows));
+    const attrEditor = cls.locator('foreignObject.text-editor textarea');
+    check('classDiagram: double-clicking attributes opens a multiline editor', (await attrEditor.count()) === 1);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('- note: string');
+    await page.keyboard.press('Meta+Enter');
+    await settled();
+    const orderAttrs = (await data('class-diagram')).classes.find((d) => d.id === 'order').attributes;
+    check('classDiagram: pressing Enter adds a new attribute line', orderAttrs.includes('- note: string'), orderAttrs);
+
+    // -- Class diagram: double-clicking an empty methods compartment adds a method
+    const emptyMethAt = await cls.evaluate((e) => {
+        const c = e.__chart;
+        const idx = c.getData().classes.findIndex((d) => d.id === 'customer');
+        const v = c.scene({ mark: 'class/meths' }).find((s) => s.index === idx);
+        return c.toClient({ x: v.center.x, y: v.box.y + v.box.height - 10 });
+    });
+    await page.mouse.dblclick(emptyMethAt.x, emptyMethAt.y);
+    await settled();
+    await page.keyboard.type('+ greet(): string');
+    await page.keyboard.press('Control+Enter');
+    await settled();
+    const customerMeths = (await data('class-diagram')).classes.find((d) => d.id === 'customer').methods;
+    check('classDiagram: double-clicking empty methods adds a method', customerMeths === '+ greet(): string', customerMeths);
+
+    // -- Phases: drag a task to another phase, reorder vertically, and open status menu
+    const ph = page.locator('#phases .chart > div').first();
+    await ph.scrollIntoViewIfNeeded();
+    await settled();
+    const phaseDrag = await ph.evaluate((e) => {
+        const c = e.__chart;
+        const bar = c.scene({ mark: 'task/bar' }).find((v) => v.datum.id === 'phases-w');
+        const verifyX = c.scale('x').encode('Verify');
+        return { from: c.toClient(bar.center), to: c.toClient({ x: verifyX, y: bar.center.y }) };
+    });
+    await drag(phaseDrag.from, phaseDrag.to);
+    const movedTask = (await data('phases')).tasks.find((d) => d.id === 'phases-w');
+    check('phases: dragging a task across columns moves it to that phase', movedTask.phase === 'Verify', JSON.stringify(movedTask));
+
+    await page.mouse.click(phaseDrag.to.x, phaseDrag.to.y, { button: 'right' });
+    await settled();
+    const phaseRows = await menuRows('phases');
+    check('phases: right-clicking a task offers Status choices', phaseRows.some((t) => t.includes('In progress')) && phaseRows.some((t) => t.includes('Done')), JSON.stringify(phaseRows));
     await page.keyboard.press('Escape');
+
+    // -- Dark mode: diagram cards use dark surfaces, never white-on-white
+    await page.evaluate(() => document.documentElement.classList.add('dark'));
+    await settled();
+    await page.waitForTimeout(150);
+    const darkFills = await page.evaluate(() => {
+        const out = {};
+        for (const id of ['data-model', 'class-diagram', 'architecture', 'sequence', 'phases']) {
+            const rects = [...document.querySelectorAll(`#${id} .chart svg rect`)].map((r) => (r.getAttribute('fill') || '').toLowerCase());
+            out[id] = rects.filter((f) => f === '#ffffff' || f === '#f1f5f9').length;
+        }
+        return out;
+    });
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
+    await settled();
+    check('dark mode: diagram widgets render dark card surfaces without white boxes',
+        Object.values(darkFills).every((n) => n === 0), JSON.stringify(darkFills));
+});
+
+test('Wide diagrams leave room for code and keep scrolling local', async ({ page }) => {
+    await open('/widgets/diagrams', '#swimlanes .chart svg');
+    for (const width of [1600, 1228, 960, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await settled();
+        const sizes = await page.locator('#swimlanes .ex-body').evaluate((body) => {
+            const code = body.querySelector('.code-wrap').getBoundingClientRect();
+            const chart = body.querySelector('.chart').getBoundingClientRect();
+            const toolbar = body.querySelector('.ex-toolbar');
+            return {
+                room: code.width >= Math.min(body.clientWidth, 380),
+                separate: code.right <= chart.left || code.bottom <= chart.top,
+                contained: chart.right <= window.innerWidth && toolbar.scrollWidth <= toolbar.clientWidth + 1,
+            };
+        });
+        check(`swimlanes at ${width}px: readable editor and contained chart`, Object.values(sizes).every(Boolean), JSON.stringify(sizes));
+    }
+});
+
+test('Architecture groups move together and sequence names open their card menu', async ({ page }) => {
+    await open('/widgets/diagrams', '#architecture .chart svg');
+    const front = page.locator('#architecture .chart svg text').filter({ hasText: /^Frontend$/ });
+    await front.scrollIntoViewIfNeeded();
+    await settled();
+    const web = page.locator('#architecture .chart svg text').filter({ hasText: /^Web app$/ });
+    const start = await front.boundingBox();
+    const before = await web.boundingBox();
+    await drag({ x: start.x + 10, y: start.y + 5 }, { x: start.x + 50, y: start.y + 5 });
+    const after = await web.boundingBox();
+    check('architecture: moving Frontend moves its web app', Math.abs(after.x - before.x - 40) < 2);
+    const db = page.locator('#sequence .chart svg text').filter({ hasText: /^Users DB$/ });
+    await db.scrollIntoViewIfNeeded();
+    await settled();
+    await db.click({ button: 'right' });
+    await page.locator('#sequence .elicit-ui-menu').getByText('Remove participant', { exact: true }).click();
+    await settled();
+    const result = await data('sequence');
+    check('sequence: removing the database also removes its messages',
+        result.participants.length === 3 && result.messages.length === 5);
+});
+
+test('Phases keeps task names clear of status icons after adding a column', async ({ page }) => {
+    await open('/widgets/diagrams', '#phases .chart svg');
+    const board = page.locator('#phases .chart > div').first();
+    const measure = () => board.evaluate((el) => {
+        const bars = el.__chart.scene({ mark: 'task/bar' });
+        const text = [...el.querySelectorAll('svg text')];
+        return bars.map(({ box, datum }) => {
+            const label = text.find((t) => t.__data__?.featureId === 'task/label' && t.__data__.data.id === datum.id);
+            const r = label.getBoundingClientRect();
+            const left = el.__chart.toClient({ x: box.x, y: box.y }).x;
+            const right = el.__chart.toClient({ x: box.x + box.width, y: box.y }).x;
+            return { width: box.width, fits: r.left >= left + (datum.status === 'todo' ? 8 : 22) && r.right <= right - 8 };
+        });
+    });
+    const before = await measure();
+    await board.getByText('＋', { exact: true }).dblclick();
+    const input = board.locator('foreignObject.text-editor :is(input, textarea)');
+    await input.fill('Review');
+    await input.press('Enter');
+    await settled();
+    const after = await measure();
+    check('phases: a fifth column preserves card width', await board.evaluate((el) => el.__chart.scale('x').domain.length === 5)
+        && Math.abs(before[0].width - after[0].width) < 1);
+    check('phases: every label fits with padding on both sides', [...before, ...after].every((v) => v.fits), JSON.stringify(after));
 });

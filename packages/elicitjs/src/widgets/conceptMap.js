@@ -9,8 +9,10 @@ import { move, create, remove, editText, network } from '../edit/index.js';
 import { sticker, link } from '../plot/index.js';
 import * as layout from '../layout/index.js';
 import * as ui from '../ui/index.js';
+import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
+import { DIAGRAM } from './palette.js';
 
 /** A concept box's least width, the room an arrow takes on a link, and a usual phrase's width, in px. */
 const BOX = 96;
@@ -28,6 +30,8 @@ const build = defineWidget('conceptMap', (opts, look) => {
         height,
     } = opts;
     const { t } = look;
+    const resolved = resolveTheme(opts.theme);
+    const backdrop = resolved.background || resolved.handleStroke || t.surface;
 
     const given = concepts.map((c) => (typeof c === 'string' ? { label: c } : c));
     const ids = uniqueIds(given.map((c, i) => (c.id != null ? String(c.id) : slug(String(c.label ?? '')) || `concept-${i + 1}`)));
@@ -86,12 +90,12 @@ const build = defineWidget('conceptMap', (opts, look) => {
                 id: 'link',
                 table: 'links',
                 stroke: t.grip,
-                strokeWidth: 1.5,
+                strokeWidth: DIAGRAM.connectorWidth,
                 fill: t.label,
                 fontSize: 11,
-                labelBackground: t.soft,
-                labelRadius: 6,
-                labelPadding: 4,
+                labelBackground: backdrop,
+                labelRadius: DIAGRAM.labelRadius,
+                labelPadding: DIAGRAM.labelPadding,
                 labelOpacity: 1,
                 channels: { text: { field: 'label' } },
                 edits: [
@@ -108,9 +112,10 @@ const build = defineWidget('conceptMap', (opts, look) => {
                 table: 'concepts',
                 fill: t.surface,
                 stroke: t.accent,
+                strokeWidth: DIAGRAM.borderWidth,
                 fontSize: 12,
                 padding: 10,
-                cornerRadius: 14,
+                cornerRadius: DIAGRAM.cardRadius,
                 minWidth: 96,
                 maxWidth: 140,
                 edits: [

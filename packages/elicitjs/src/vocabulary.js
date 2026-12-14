@@ -154,8 +154,8 @@ export const WIDGET_OPTIONS = {
     architecture: ['nodes', 'relationships', 'direction'],
     swimlanes: ['lanes', 'steps', 'links', 'direction'],
     classDiagram: ['classes', 'relations', 'direction'],
-    sequence: ['participants', 'messages', 'autonumber'],
-    gantt: ['tasks', 'today'],
+    sequence: ['participants', 'messages', 'autonumber', 'showActivations'],
+    phases: ['phases', 'tasks', 'links'],
 };
 
 /** The options each `ui.*` part reads (ui/). Not spec keywords: the `ui` layer

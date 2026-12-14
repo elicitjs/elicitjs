@@ -7,13 +7,13 @@ const chart = Elicit(widgets.sequence({
     { name: "Users DB", kind: "database" },
   ],
   messages: [
-    { source: "User", target: "Web app", label: "submit email and password" },
+    { source: "User", target: "Web app", label: "Submit credentials" },
     { source: "Web app", target: "Auth service", label: "POST /login" },
-    { source: "Auth service", target: "Users DB", label: "find user" },
-    { source: "Users DB", target: "Auth service", label: "user row", kind: "reply" },
-    { source: "Auth service", target: "Auth service", label: "check hash" },
-    { source: "Auth service", target: "Web app", label: "session token", kind: "reply" },
-    { source: "Web app", target: "User", label: "dashboard", kind: "reply" },
+    { source: "Auth service", target: "Users DB", label: "Find user" },
+    { source: "Users DB", target: "Auth service", label: "User record", kind: "reply" },
+    { source: "Auth service", target: "Auth service", label: "Check hash" },
+    { source: "Auth service", target: "Web app", label: "Session token", kind: "reply" },
+    { source: "Web app", target: "User", label: "Dashboard", kind: "reply" },
   ],
 }));
 mount(chart.dom());
