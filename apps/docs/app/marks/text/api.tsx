@@ -89,6 +89,11 @@ export const api: ApiEntry[] = [
         desc: "Position. A missing axis parks the label at that dimension’s centre.",
       },
       {
+        name: "x1 / x2 · y1 / y2",
+        type: "linear | band",
+        desc: "A span: the label sits at its middle. A missing end is the baseline, as on a rule.",
+      },
+      {
         name: "text",
         type: "field | const",
         desc: (

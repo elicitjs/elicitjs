@@ -253,6 +253,7 @@ export type LinkArrow = 'none' | 'target' | 'source' | 'both' | 'auto';
 // 'zeroOrMany' (nearest the node the most, further out the least).
 export type LinkMarker =
   | 'triangle' | 'open' | 'dot' | 'circle' | 'diamond' | 'bar'
+  | 'hollowTriangle' | 'hollowDiamond'
   | 'one' | 'onlyOne' | 'zeroOrOne' | 'many' | 'oneOrMany' | 'zeroOrMany';
 
 // One table, canonical: what every internal reader sees after normalizeSchema.
@@ -4508,6 +4509,166 @@ export interface CardSortOptions extends Omit<WidgetOptions, 'stage'> {
   open?: boolean;
 }
 
+/** A diagram node's colour: a light tint with its edge, or `'none'` for the theme's own box. */
+export type DiagramColor = 'none' | 'blue' | 'green' | 'yellow' | 'orange' | 'pink' | 'violet' | 'grey';
+
+/** Which way a diagram's links run when the widget places its nodes. */
+export type DiagramDirection = 'down' | 'right';
+
+/** One state. A state with `states` is a composite state that holds them. */
+export interface StateMachineState {
+  id?: string;
+  label?: string;
+  /** Default `'state'`; `'composite'` for a state with `states`. */
+  kind?: 'state' | 'composite' | 'initial' | 'final' | 'choice';
+  color?: DiagramColor;
+  states?: (string | StateMachineState)[];
+  x?: number; y?: number;
+}
+
+export interface StateMachineOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a state with that label. `id` defaults to the label in lower
+   *  case with dashes. A state with no `x` and `y` (0 to 100, y up) is placed by its transitions. */
+  states?: (string | StateMachineState)[];
+  /** From one state to another, by id; the same id twice is a self-loop. `event`
+   *  is the label, in UML's form `event [guard] / action`. */
+  transitions?: { source: string; target: string; event?: string }[];
+  /** The state the machine starts in: a start dot leads to it. Default the first
+   *  top-level state; `false` draws no start. Ignored when a state has `kind: 'initial'`. */
+  initial?: string | false;
+  /** Which way transitions run as the widget places states. Default `'right'`
+   *  when the states fit across the board that way, else `'down'`. */
+  direction?: DiagramDirection;
+}
+
+/** One node of an architecture diagram. A node with `nodes` is a boundary that holds them. */
+export interface ArchitectureNode {
+  id?: string;
+  label?: string;
+  /** Default `'container'`; `'boundary'` for a node with `nodes`. */
+  kind?: 'person' | 'system' | 'container' | 'component' | 'database' | 'queue' | 'boundary';
+  /** What it is built with, shown as `[Container: technology]`. On a boundary, its type: default `'Software System'`. */
+  technology?: string;
+  description?: string;
+  /** Outside the system being drawn: grey. */
+  external?: boolean;
+  /** A tint in place of the kind's colour. */
+  color?: DiagramColor;
+  nodes?: (string | ArchitectureNode)[];
+  x?: number; y?: number;
+}
+
+export interface ArchitectureOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a container with that label. `id` defaults to the label in
+   *  lower case with dashes. A node with no `x` and `y` (0 to 100, y up) is placed by its relationships. */
+  nodes?: (string | ArchitectureNode)[];
+  /** From one node (or boundary) to another, by id. `label` says what it does, as `"Reads from [SQL]"`. */
+  relationships?: { source: string; target: string; label?: string }[];
+  /** Which way relationships run as the widget places nodes. Default `'down'`,
+   *  or `'right'` when that is narrower than a drawing too wide for the board. */
+  direction?: DiagramDirection;
+}
+
+export interface SwimlanesOptions extends Omit<WidgetOptions, 'stage'> {
+  /** The lanes, first on top (or on the left), each a name or `{ name, color }`.
+   *  A lane a step names that is not here is added after them. */
+  lanes?: (string | { name: string; color?: DiagramColor })[];
+  /** A bare string is a step in the first lane. `id` defaults to the label in lower
+   *  case with dashes, `kind` to `'step'`. A step with no `x` (no `y` with lanes
+   *  down), 0 to 100 along the flow, is placed by its links. */
+  steps?: (string | {
+    id?: string; label: string; lane?: string;
+    kind?: 'step' | 'decision' | 'terminal';
+    color?: DiagramColor;
+    x?: number; y?: number;
+  })[];
+  /** From one step to another, by id. */
+  links?: { source: string; target: string; label?: string }[];
+  /** Which way the flow runs: `'right'` (the default) with lanes one above
+   *  another, or `'down'` with lanes side by side. */
+  direction?: DiagramDirection;
+}
+
+/** One class. `attributes` and `methods` are lines, as a list or one string with a line each. */
+export interface ClassDiagramClass {
+  id?: string;
+  label: string;
+  stereotype?: '' | 'interface' | 'abstract' | 'enum';
+  attributes?: string[] | string;
+  methods?: string[] | string;
+  color?: DiagramColor;
+  x?: number; y?: number;
+}
+
+/** How two classes relate. The source is the subclass, the implementer, the whole or the user. */
+export type ClassRelationKind = 'association' | 'inheritance' | 'realization' | 'composition' | 'aggregation' | 'dependency';
+
+export interface ClassDiagramOptions extends Omit<WidgetOptions, 'stage'> {
+  /** A bare string is a class with that name. `id` defaults to the name in lower
+   *  case with dashes. A class with no `x` and `y` (0 to 100, y up) is placed by its relations. */
+  classes?: (string | ClassDiagramClass)[];
+  /** From one class to another, by id. `kind` defaults to `'association'`. The
+   *  multiplicities are drawn by each end: `"1"`, `"0..1"`, `"*"`, `"1..*"`. */
+  relations?: {
+    source: string; target: string; kind?: ClassRelationKind; label?: string;
+    sourceMultiplicity?: string; targetMultiplicity?: string;
+  }[];
+  /** Which way relations run as the widget places classes, a parent above its
+   *  children. Default `'down'`. */
+  direction?: DiagramDirection;
+}
+
+/** One participant of a sequence diagram. */
+export interface SequenceParticipant {
+  name: string;
+  /** Default `'participant'`, a box. */
+  kind?: 'participant' | 'actor' | 'database' | 'queue';
+  color?: DiagramColor;
+}
+
+/** A message: a call (default), an asynchronous message or a reply. */
+export type SequenceMessageKind = 'sync' | 'async' | 'reply';
+
+export interface SequenceOptions extends Omit<WidgetOptions, 'stage'> {
+  /** Left to right. A bare string is a participant with that name. A name a
+   *  message uses that is not listed here is added at the right. */
+  participants?: (string | SequenceParticipant)[];
+  /** Top to bottom, from one participant to another by name, or to itself. */
+  messages?: { source: string; target: string; label?: string; kind?: SequenceMessageKind }[];
+  /** Number the messages in order. Default `false`. */
+  autonumber?: boolean;
+}
+
+/** One task of a Gantt chart. */
+export interface GanttTask {
+  id?: string;
+  label?: string;
+  /** The section it is listed under. A task with none stays in the section above. */
+  section?: string;
+  /** A Date, a time in ms, or text such as `"2026-03-02"`. Default: when the
+   *  tasks in `after` end, else when the task above ends. */
+  start?: Date | string | number;
+  /** Default `start` plus `days`. */
+  end?: Date | string | number;
+  /** How long, when there is no `end`. Default 3. */
+  days?: number;
+  /** The ids of the tasks it waits for. Each is drawn as a dependency. */
+  after?: string | string[];
+  /** A diamond on its start date, with no length. */
+  milestone?: boolean;
+  /** How much is done, 0 to 1. */
+  progress?: number;
+  color?: DiagramColor;
+}
+
+export interface GanttOptions extends Omit<WidgetOptions, 'stage'> {
+  /** Top to bottom. A bare string is a task with that label. `id` defaults to
+   *  the label in lower case with dashes. */
+  tasks?: (string | GanttTask)[];
+  /** A line on today's date (`true`) or on the date given. Default `false`. */
+  today?: boolean | Date | string | number;
+}
+
 export interface WhiteboardOptions extends Omit<WidgetOptions, 'stage'> {
   /** A bare string is a yellow sticky note. `id` defaults to the label in lower
    *  case with dashes. A note with no `x` and `y` (0 to 100, y up) is placed for you. */
@@ -4689,6 +4850,10 @@ export interface MenuEntry {
   /** The row's text, or the heading over a channel's values (`false` for none). */
   label?: string | false;
   icon?: UiIcon;
+  /** A row of your own: a colour chip in place of an icon. */
+  swatch?: string;
+  /** A row of your own that is one of a set of choices: true on the current one. */
+  checked?: boolean;
   tone?: 'danger';
   disabled?: boolean;
   /** Where the entry shows: 'plane' for empty space, or the pieces a SceneQuery matches (`{ mark: 'nodes' }`). Default: wherever it applies. */

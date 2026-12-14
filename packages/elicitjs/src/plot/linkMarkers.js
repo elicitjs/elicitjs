@@ -144,6 +144,33 @@ export const LINK_MARKERS = {
             };
         },
     },
+    // UML's hollow ends: a triangle (a generalization) and a diamond (an
+    // aggregation), filled with the background and stroked, so the line stops at
+    // the base. The tip sits half a stroke behind, so its outline stays off the node's.
+    hollowTriangle: {
+        build: (s, sw) => {
+            const tip = -sw / 2;
+            const len = s * 1.15;
+            const half = s * 0.6;
+            return {
+                parts: [{ points: [[tip, 0], [tip - len, half], [tip - len, -half]], closed: true, paint: 'hollow' }],
+                inset: len - tip,
+                reach: len - tip,
+            };
+        },
+    },
+    hollowDiamond: {
+        build: (s, sw) => {
+            const tip = -sw / 2;
+            const len = s * DIAMOND_LEN;
+            const h = s * DIAMOND_HALF;
+            return {
+                parts: [{ points: [[tip, 0], [tip - len / 2, h], [tip - len, 0], [tip - len / 2, -h]], closed: true, paint: 'hollow' }],
+                inset: len - tip,
+                reach: len - tip,
+            };
+        },
+    },
     // A tee flush against the outline; the line runs into it.
     bar: {
         build: (s, sw) => ({

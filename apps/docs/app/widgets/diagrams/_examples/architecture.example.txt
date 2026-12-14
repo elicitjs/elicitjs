@@ -1,0 +1,26 @@
+const chart = Elicit(widgets.architecture({
+  question: "How does the online shop fit together?",
+  nodes: [
+    { id: "shopper", label: "Shopper", kind: "person", description: "Buys things on the web and on mobile." },
+    {
+      id: "shop", label: "Online shop",
+      nodes: [
+        { id: "web", label: "Web app", technology: "React", description: "Lets shoppers browse and pay." },
+        { id: "api", label: "API", technology: "Node.js", description: "Orders, carts and accounts." },
+        { id: "db", label: "Orders", kind: "database", technology: "PostgreSQL" },
+        { id: "events", label: "Events", kind: "queue", technology: "Kafka" },
+      ],
+    },
+    { id: "payments", label: "Payment provider", kind: "system", external: true, description: "Takes card payments." },
+  ],
+  relationships: [
+    { source: "shopper", target: "web", label: "Shops on" },
+    { source: "web", target: "api", label: "Calls [JSON/HTTPS]" },
+    { source: "api", target: "db", label: "Reads and writes [SQL]" },
+    { source: "api", target: "events", label: "Publishes to" },
+    { source: "api", target: "payments", label: "Charges cards [HTTPS]" },
+  ],
+}));
+mount(chart.dom());
+
+ui.attach(chart, widgets.architecture.ui(chart), { motion: true });

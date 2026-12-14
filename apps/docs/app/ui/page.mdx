@@ -80,7 +80,7 @@ A part names its edit, so the edit's `when` is not asked. `when` chooses between
 - `{ edit }` fires a named edit: on the row under the pointer, or at the pointer for an edit that adds a row.
 - `{ channel }` lists the values of a mark's channel, with the row's current value checked. Choosing one writes it.
 - `{ edit, channel }` lists the same values over empty space. Choosing one adds a row there with that value, as one undo step.
-- `{ label, onSelect }` is a row of your own. `onSelect` receives `{ view, point }`.
+- `{ label, onSelect }` is a row of your own. `onSelect` receives `{ view, point }`. `swatch` puts a colour chip in place of an icon, and `checked: true` ticks the current one of a set of choices.
 
 An entry shows only where it applies, so one list serves the plane and every mark. `on` narrows it further: `"plane"`, or a [scene query](/editing/external-controls#reading) such as `{ mark: "note" }`. With no `items`, the menu offers what the spec's named edits allow.
 

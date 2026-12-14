@@ -25,7 +25,7 @@ export default function Layout({ children }) {
 
 <Section id="basics" title="Labels from data">
 
-`x`/`y` position the label, and `text` is its string. `text`, `fontSize`, `textAnchor`, `lineAnchor`, `dx` and `dy` take a field or a constant and are used as-is. `angle` is in degrees. Offset and anchor keep a label clear of the mark it labels.
+`x`/`y` position the label, and `text` is its string. An `x1`/`x2` pair (or `y1`/`y2`) puts it at the middle of the span, as a label over a bar's range or between two categories. `text`, `fontSize`, `textAnchor`, `lineAnchor`, `dx` and `dy` take a field or a constant and are used as-is. `angle` is in degrees. Offset and anchor keep a label clear of the mark it labels.
 
 <Example
   code={aLabelledScatter}

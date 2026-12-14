@@ -154,6 +154,7 @@ const WIDGET_FILE = {
     histogram: 'histogram', region: 'region', thermometer: 'thermometer', labeledValue: 'labeledValue',
     kanban: 'kanban', dataModel: 'dataModel', flowchart: 'flowchart',
     conceptMap: 'conceptMap', causalMap: 'causalMap', decisionTree: 'decisionTree', cardSort: 'cardSort', whiteboard: 'whiteboard',
+    stateMachine: 'stateMachine', architecture: 'architecture', swimlanes: 'swimlanes', classDiagram: 'classDiagram', sequence: 'sequence', gantt: 'gantt',
 };
 
 /** Option names a widget reads off `opts` (its own `options` option is not the bag).

@@ -1,6 +1,6 @@
 // Widgets: the matrix probe, the ranking card, the designs and the tokens.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
-import { test, check, open, settled, data, at, drag, near, buttons, chartOf } from './kit.mjs';
+import { test, check, open, settled, data, at, drag, near, buttons, menuRows, chartOf } from './kit.mjs';
 
 test('Probe on a matrix: no flicker, no stale preview', async ({ page }) => {
     // The matrix was the worst case: substituting the whole dataset for a hover
@@ -293,4 +293,52 @@ test('Board widgets: the whiteboard toolbar adds and recolours notes, the card s
         await settled();
         check('decisionTree: + adds a branch', (await data('decision-tree')).links.length === links + 1);
     }
+});
+
+test('Diagram widgets: a sequence message reorders, a Gantt bar moves by days, and their menus list their rows', async ({ page }) => {
+    await open('/widgets/diagrams', '#sequence .chart svg');
+
+    // -- Sequence: drag the first message down two rows
+    const seq = page.locator('#sequence .chart > div').first();
+    await seq.scrollIntoViewIfNeeded();
+    await settled();
+    const [first, third] = await seq.evaluate((e) => {
+        const c = e.__chart;
+        const box = (i) => c.scene({ mark: 'message/hit' }).find((v) => v.index === i);
+        return [0, 2].map((i) => c.toClient({ x: box(i).center.x - 30, y: box(i).center.y }));
+    });
+    await drag(first, { x: first.x, y: third.y });
+    const order = (await data('sequence')).messages.map((d) => d.order);
+    check('sequence: a message dragged down two rows takes the third place', order[0] === 3 && order[1] === 1, JSON.stringify(order));
+
+    // -- Sequence: right-click a message lists its kinds
+    await page.mouse.click(first.x, third.y, { button: 'right' });
+    await settled();
+    const seqRows = await menuRows('sequence');
+    check('sequence: the menu on a message offers its kinds and Reverse', ['Call', 'Reply', 'Reverse'].every((r) => seqRows.some((t) => t.includes(r))), JSON.stringify(seqRows));
+    await page.keyboard.press('Escape');
+
+    // -- Gantt: drag a bar two days later
+    const gantt = page.locator('#gantt .chart > div').first();
+    await gantt.scrollIntoViewIfNeeded();
+    await settled();
+    const move = await gantt.evaluate((e) => {
+        const c = e.__chart;
+        const bar = c.scene({ mark: 'task/bar' }).find((v) => v.datum.id === 'api');
+        const x = c.scale('x');
+        const day = 86400000;
+        const by = x.encode(new Date(+bar.datum.start + 2 * day)) - x.encode(new Date(bar.datum.start));
+        return { from: c.toClient(bar.center), to: c.toClient({ x: bar.center.x + by, y: bar.center.y }), start: bar.datum.start };
+    });
+    await drag(move.from, move.to);
+    const api = (await data('gantt')).tasks.find((d) => d.id === 'api');
+    const days = Math.round((new Date(api.start) - new Date(move.start)) / 86400000);
+    check('gantt: a bar dragged two days later starts two whole days later', days === 2, `${days} days`);
+
+    // -- Gantt: right-click a bar lists progress
+    await page.mouse.click(move.to.x, move.to.y, { button: 'right' });
+    await settled();
+    const ganttRows = await menuRows('gantt');
+    check('gantt: the menu on a task offers its progress', ganttRows.some((t) => t.includes('50%')), JSON.stringify(ganttRows));
+    await page.keyboard.press('Escape');
 });

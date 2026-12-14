@@ -31,6 +31,12 @@ const OPTIONS = {
     decisionTree: { tree: { label: 'Launch?', children: [{ branch: 'Yes', label: 'Market', kind: 'chance', children: [{ branch: 'Good', label: 'Profit' }, { branch: 'Bad', label: 'Loss' }] }, { branch: 'No', label: 'Nothing' }] } },
     cardSort: { cards: ['Login', 'Pricing', 'Help'], categories: ['Account', 'Support'] },
     whiteboard: { notes: ['Idea', { label: 'Risk', color: 'pink' }, { label: 'Plan', kind: 'box', color: 'blue' }], links: [{ source: 'idea', target: 'plan' }] },
+    stateMachine: { states: ['Idle', { label: 'On', states: ['A', 'B'] }], transitions: [{ source: 'idle', target: 'a', event: 'go' }, { source: 'a', target: 'b' }] },
+    swimlanes: { lanes: ['Sales', 'Ops'], steps: [{ label: 'Order', lane: 'Sales', kind: 'terminal' }, { label: 'Ship?', lane: 'Ops', kind: 'decision' }, { label: 'Pack', lane: 'Ops' }], links: [{ source: 'order', target: 'ship' }, { source: 'ship', target: 'pack', label: 'yes' }] },
+    classDiagram: { classes: [{ label: 'Animal', stereotype: 'abstract', attributes: ['+ name: string'], methods: ['+ speak(): void'] }, 'Dog'], relations: [{ source: 'dog', target: 'animal', kind: 'inheritance', targetMultiplicity: '1' }] },
+    sequence: { participants: [{ name: 'User', kind: 'actor' }, 'App', { name: 'DB', kind: 'database' }], messages: [{ source: 'User', target: 'App', label: 'open' }, { source: 'App', target: 'DB', label: 'read' }, { source: 'DB', target: 'App', label: 'rows', kind: 'reply' }, { source: 'App', target: 'App', label: 'render' }], autonumber: true },
+    gantt: { tasks: [{ id: 'plan', label: 'Plan', section: 'Design', start: '2026-03-02', days: 4, progress: 0.5 }, { id: 'build', label: 'Build the app', section: 'Build', after: 'plan', days: 6 }, { id: 'ship', label: 'Ship', after: 'build', milestone: true }], today: '2026-03-05' },
+    architecture: { nodes: [{ label: 'User', kind: 'person' }, { label: 'App', nodes: ['Web', { label: 'DB', kind: 'database' }] }], relationships: [{ source: 'user', target: 'web', label: 'Uses' }, { source: 'web', target: 'db' }] },
 };
 
 /** Mount a spec and draw it once. */

@@ -42,10 +42,13 @@ export function tidyTree(boxes, edges, options = {}) {
     // Radial: clockwise round the centre from the top, which is how it is drawn, so
     // a radial drawing read back gives the same order.
     const turn = radial ? turnsAbout(local, radialCentre(local, kids, hasParent)) : null;
+    // Under a pixel apart is drawn in one place: rows that have not been placed
+    // yet all start there, and their order is the rows'.
+    const apart = (/** @type {number} */ d) => (Math.abs(d) < 1 ? 0 : d);
     const across = turn
         ? (/** @type {number} */ a, /** @type {number} */ b) => turn[a] - turn[b] || a - b
-        : (/** @type {number} */ a, /** @type {number} */ b) => local[a].cx - local[b].cx || a - b;
-    const byPos = [...Array(N).keys()].sort(turn ? across : (a, b) => local[a].cy - local[b].cy || local[a].cx - local[b].cx);
+        : (/** @type {number} */ a, /** @type {number} */ b) => apart(local[a].cx - local[b].cx) || a - b;
+    const byPos = [...Array(N).keys()].sort(turn ? across : (a, b) => apart(local[a].cy - local[b].cy) || apart(local[a].cx - local[b].cx) || a - b);
     const seen = new Set();
     /** @type {TreeNode[]} */
     const roots = [];

@@ -61,6 +61,11 @@ export function shape(options = {}) {
             const r = box.hw;
             box.outline = unitOutline(unitOf(resolveSymbol(scales, channels, d, i, rows)))
                 .map(([x, y]) => /** @type {[number, number]} */ ([x * r, y * r]));
+            // The box is the outline's: a wide shape is not as tall as its radius.
+            if (box.outline.length) {
+                box.hw = Math.max(...box.outline.map((p) => Math.abs(p[0])));
+                box.hh = Math.max(...box.outline.map((p) => Math.abs(p[1])));
+            }
             return box;
         },
 

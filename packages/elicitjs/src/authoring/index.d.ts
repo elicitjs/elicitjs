@@ -726,8 +726,28 @@ export type DriverContext = {
     event: any;
     edits: import("../types.js").Edit[];
     marks: any[];
+    /**
+     * every row-drawing node over the feature's table (including sibling `where`-split marks)
+     */
+    tableMarks?: any[] | undefined;
+    /**
+     * true when multiple tables carry active plane selection edits
+     */
+    multiTableBrush?: boolean | undefined;
     data: any[];
     scales: import("../types.js").ScaleMap;
+    /**
+     * plot inner width in px
+     */
+    width?: number | undefined;
+    /**
+     * plot inner height in px
+     */
+    height?: number | undefined;
+    /**
+     * selected row indices in the feature's table, ascending
+     */
+    selected?: number[] | undefined;
     /**
      * the datum a direct gesture landed on, or null
      * for a plane gesture, where the driver resolves its own target.
@@ -775,10 +795,15 @@ export type Driver = {
      */
     targetsRow?: boolean | undefined;
     /**
-     * the raised plane's resting cursor while this
-     * driver's edits are active; a session `cursor` overrides it per hover
+     * the cursor over what this driver's edits act on:
+     * the node for a direct pick, the plane for any other. A session `cursor`
+     * overrides it on the plane per hover
      */
     cursor?: string | undefined;
+    /**
+     * optional guide overlay drawn while this driver's session is active
+     */
+    guide?: ((info: any, edit: import("../types.js").Edit, ctx: any) => import("../types.js").FeatureNode[]) | undefined;
 };
 /**
  * Register a custom driver, or replace a built-in with the same `name`.

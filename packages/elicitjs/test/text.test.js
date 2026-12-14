@@ -33,3 +33,17 @@ describe('text wrap: true', () => {
         expect(node.lines.every((l) => l.includes(' '))).toBe(true);
     });
 });
+
+describe('text over a span', () => {
+    const schema = { lo: { type: 'quantitative', domain: [0, 3] }, hi: { type: 'quantitative', domain: [0, 3] }, y: xy.y, t: { type: 'categorical' } };
+    it('sits at the middle of x1 and x2', async () => {
+        const el = await mount({ schema, data: [{ lo: 0, hi: 2, y: 50, t: 'mid' }], marks: [plot.text({ channels: { x1: { field: 'lo' }, x2: { field: 'hi' }, y: { field: 'y' }, text: { field: 't' } } })] });
+        const [node] = nodesOf(el, 'text');
+        expect(node.x).toBeCloseTo(100, 5);
+        expect(node.y).toBeCloseTo(100, 5);
+    });
+    it('draws nothing for a row with neither end', async () => {
+        const el = await mount({ schema, data: [{ lo: null, hi: null, y: 50, t: 'gone' }, { lo: 1, hi: 3, y: 50, t: 'kept' }], marks: [plot.text({ channels: { x1: { field: 'lo' }, x2: { field: 'hi' }, y: { field: 'y' }, text: { field: 't' } } })] });
+        expect(nodesOf(el, 'text').map((n) => n.text)).toEqual(['kept']);
+    });
+});

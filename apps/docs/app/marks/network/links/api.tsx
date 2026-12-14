@@ -94,7 +94,7 @@ export const api: ApiEntry[] = [
       },
       {
         name: "sourceArrow / targetArrow",
-        type: '"triangle" | "open" | "dot" | "circle" | "diamond" | "bar" | "one" | "onlyOne" | "zeroOrOne" | "many" | "oneOrMany" | "zeroOrMany"',
+        type: '"triangle" | "open" | "dot" | "circle" | "diamond" | "bar" | "hollowTriangle" | "hollowDiamond" | "one" | "onlyOne" | "zeroOrOne" | "many" | "oneOrMany" | "zeroOrMany"',
         default: '"triangle"',
         desc: (
           <>

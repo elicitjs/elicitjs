@@ -2,6 +2,29 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## Unreleased
+
+**Added**
+- Six diagram widgets, each with a UI preset:
+  - `widgets.stateMachine({ states, transitions, initial, direction })`: states, composite states that hold others, a start dot, final states and choices, with transitions labelled by event.
+  - `widgets.architecture({ nodes, relationships, direction })`: a C4 diagram. People, systems, containers, components, databases and queues in their C4 colours, boundaries that hold them, and labelled relationships.
+  - `widgets.swimlanes({ lanes, steps, links, direction })`: steps in the lanes of who does them. Drag a step across a line to hand it to that lane; add, rename and remove lanes on their axis.
+  - `widgets.classDiagram({ classes, relations, direction })`: UML classes in three compartments you type in, stereotypes, and the six relation kinds with their multiplicities.
+  - `widgets.sequence({ participants, messages, autonumber })`: participants with lifelines, and messages in order. Drag a message to reorder it, drag either end to another lifeline, and rename or remove a participant on its axis. Activation bars follow the calls and replies.
+  - `widgets.gantt({ tasks, today })`: tasks as bars in time, in sections, with dependencies, milestones and progress. Drag a bar to move it or reorder it, and an edge to change one end. Dates are whole days, and moving a task pushes the tasks that depend on it.
+- `hollowTriangle` and `hollowDiamond` link markers: UML's generalization and aggregation ends.
+- `text` takes an `x1`/`x2` (or `y1`/`y2`) pair and sits at the middle of the span.
+- A context menu row takes `swatch` (a colour beside its label) and `checked` (a tick).
+
+**Changed**
+- An axis draws each category control only when one of its edits takes it: no ＋ without an add edit, no × without a remove edit, and plain labels without a rename edit.
+- A `shape`'s node box follows its outline's width and height, not a square of its size, so links meet a wide shape on the side that faces them.
+- A link with `arrow` read per row no longer warns that `sourceArrow` or `targetArrow` is unused.
+- On a vertical axis, a category's × sits past the end of its label.
+
+**Fixed**
+- `layout.network.tree` keeps sibling order when two extents differ by under a pixel.
+
 ## 0.7.0-alpha.1
 
 **Breaking changes to the authoring kit**

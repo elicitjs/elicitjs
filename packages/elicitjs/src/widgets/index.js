@@ -23,6 +23,12 @@ export { causalMap } from './causalMap.js';
 export { decisionTree } from './decisionTree.js';
 export { cardSort } from './cardSort.js';
 export { whiteboard } from './whiteboard.js';
+export { stateMachine } from './stateMachine.js';
+export { architecture } from './architecture.js';
+export { swimlanes } from './swimlanes.js';
+export { classDiagram } from './classDiagram.js';
+export { sequence } from './sequence.js';
+export { gantt } from './gantt.js';
 
 // The widget guides (options, cell grid, slider track, prompt, quadrants) are
 // `guides.*`. How every widget is drawn is a design (designs.js), named by

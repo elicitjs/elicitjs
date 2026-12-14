@@ -20,7 +20,7 @@ export const UI_NESTED = {
     query: ['mark', 'table', 'index', 'channel', 'side'],
     motion: ['duration'],
     actionItem: ['icon', 'label', 'tone', 'edit', 'onClick', 'show'],
-    menuEntry: ['edit', 'channel', 'mark', 'values', 'label', 'icon', 'tone', 'disabled', 'on', 'onSelect', 'separator', 'heading'],
+    menuEntry: ['edit', 'channel', 'mark', 'values', 'label', 'icon', 'swatch', 'checked', 'tone', 'disabled', 'on', 'onSelect', 'separator', 'heading'],
     menuItem: ['label', 'icon', 'swatch', 'checked', 'disabled', 'tone', 'onSelect', 'separator', 'heading'],
     placement: ['at', 'offset', 'dx', 'dy'],
     button: ['icon', 'label', 'tone', 'onClick'],

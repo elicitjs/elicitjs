@@ -86,6 +86,21 @@ import type {
   DecisionTreeNode,
   CardSortOptions,
   WhiteboardOptions,
+  StateMachineOptions,
+  StateMachineState,
+  ArchitectureOptions,
+  ArchitectureNode,
+  SwimlanesOptions,
+  ClassDiagramOptions,
+  ClassDiagramClass,
+  ClassRelationKind,
+  SequenceOptions,
+  SequenceParticipant,
+  SequenceMessageKind,
+  GanttOptions,
+  GanttTask,
+  DiagramColor,
+  DiagramDirection,
   LegendEditOptions,
   LegendElementOptions,
   LegendColorOptions,
@@ -570,6 +585,18 @@ export const widgets: {
   cardSort: WidgetWithUi<CardSortOptions>;
   /** Coloured notes, boxes and text, joined by links. `whiteboard.ui(chart)` adds a toolbar and a menu. */
   whiteboard: WidgetWithUi<WhiteboardOptions>;
+  /** States, composite states and the transitions between them. `stateMachine.ui(chart)` adds linked states and a menu. */
+  stateMachine: WidgetWithUi<StateMachineOptions>;
+  /** People, systems, containers, databases and queues in boundaries (C4). `architecture.ui(chart)` adds linked elements and a menu for kind and colour. */
+  architecture: WidgetWithUi<ArchitectureOptions>;
+  /** Steps in the lanes of the teams that do them, and the flows between. `swimlanes.ui(chart)` adds linked steps and a menu. */
+  swimlanes: WidgetWithUi<SwimlanesOptions>;
+  /** UML classes and the relations between them. `classDiagram.ui(chart)` adds classes and a menu for stereotypes, kinds and multiplicities. */
+  classDiagram: WidgetWithUi<ClassDiagramOptions>;
+  /** Participants side by side and the messages between them, in order. `sequence.ui(chart)` adds messages and participants and a menu for kinds. */
+  sequence: WidgetWithUi<SequenceOptions>;
+  /** Tasks as bars in time, in sections, with dependencies and milestones. `gantt.ui(chart)` adds tasks and a menu for progress, section and colour. */
+  gantt: WidgetWithUi<GanttOptions>;
 };
 
 /**

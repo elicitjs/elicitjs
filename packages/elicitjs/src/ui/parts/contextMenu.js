@@ -143,6 +143,8 @@ function resolveEntries(ctx, entries, target) {
             out.push({
                 label: entry.label,
                 ...(entry.icon != null ? { icon: entry.icon } : {}),
+                ...(entry.swatch != null ? { swatch: entry.swatch } : {}),
+                ...(entry.checked != null ? { checked: !!entry.checked } : {}),
                 ...(entry.tone ? { tone: entry.tone } : {}),
                 ...(entry.disabled ? { disabled: true } : {}),
                 onSelect: () => { if (typeof onSelect === 'function') onSelect(target); },
