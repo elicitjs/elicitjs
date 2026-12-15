@@ -10,6 +10,7 @@ import { resolveEffects } from './effects.js';
 import { hasNeighbours } from './neighbours.js';
 import { resolveTheme } from './theme.js';
 import { nestingOf } from './hierarchy.js';
+import { membershipOf } from './sets.js';
 import { warn } from './dev.js';
 import { createDataset } from './dataset.js';
 import { createChartState } from './engine/state.js';
@@ -218,10 +219,12 @@ function createChart(dataset, spec) {
     const nodesTableName = schemaSpec.byRole.nodes || null;
     desugarPorts(features, nodesTableName);
 
-    // The node table the dataset's tree joins, or null. Whether this chart draws
-    // it as containers is the chart's to say (engine/nodes.js).
+    // The node table the dataset's tree or sets table joins, or null. Whether this
+    // chart draws them as containers is the chart's to say (engine/nodes.js).
     const tree = nestingOf(schemaSpec);
     const hierarchyNodes = tree ? tree.nodes : null;
+    const setsSpec = membershipOf(schemaSpec);
+    const setsNodes = setsSpec ? setsSpec.nodes : null;
     // `mark.contains` sugar, plus guards for removed channel syntax (engine/features.js).
     const markContains = desugarContains(features, hierarchyNodes);
     // A `fold` channel on the hierarchy's node mark, and its button (engine/features.js).
@@ -244,10 +247,11 @@ function createChart(dataset, spec) {
     const {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
         nodeBoxRule, nodePortsRule, containsRule, markContainsGate, contained,
+        setsContainsRule, setsContained,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     } = createNodes(chart, {
         features, schemaSpec, ui, specLayout: spec.layout || [], markContains, constraintsIn, checkRows,
-        nodesTableName, hierarchyNodes, isLockedIn, foldRule,
+        nodesTableName, hierarchyNodes, setsNodes, isLockedIn, foldRule,
         settleTurn: (stroking) => port.settleTurn(stroking),
     });
     // The channel map of the mark that draws a table (engine/features.js).
@@ -337,10 +341,10 @@ function createChart(dataset, spec) {
         frameScalesFor, arbitrates, runEdit,
         previewEdit, reachableKeys, portAvailable, stepFires,
     } = createCompute(chart, {
-        schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, layoutTables, layoutTableFor, boxHosts,
-        fitAxesAt, markContainsGate, contained,
+        schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, setsNodes, layoutTables, layoutTableFor, boxHosts,
+        fitAxesAt, markContainsGate, contained, setsContained,
         tableOf, targetTableOf, isLockedIn, checkRows,
-        nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
+        nodeBoxRule, nodePortsRule, containsRule, setsContainsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,
         applyResize: (size) => applyResize(size),
@@ -359,7 +363,7 @@ function createChart(dataset, spec) {
     // Rendering (engine/render.js): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
     const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, rowIndexOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, mayHold: contained ? containsRule : null, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, setsNodes, setsContained, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, rowIndexOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, mayHold: contained ? containsRule : (setsContained ? setsContainsRule : null), settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),

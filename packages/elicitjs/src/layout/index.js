@@ -51,6 +51,62 @@ function contain(options = {}) {
 export const hierarchy = { contain };
 
 /**
+ * Set container enclosure geometry: inner `padding` and auto-sizing (`fit`,
+ * default `true`) for sets `where` picks. Which rows may act as sets is decided
+ * by `constraints.sets({ set })`, never the layout.
+ * @param {import('../types').SetsContainLayoutOptions} [options]
+ * @returns {import('../types').LayoutSpec}
+ */
+function setsContain(options = {}) {
+    const type = 'sets.contain';
+    const { where, padding, fit = true, table } = layoutOptions(type, options);
+    let resolvedFit = fit;
+    if (!VALID_FIT.includes(/** @type {any} */ (fit))) {
+        warn(
+            'invalid-value', 'layout:sets.contain:fit',
+            `layout.sets.contain({ fit: ${JSON.stringify(fit)} }): use true, false, "x" or "y". Ignoring.`, { at: 'fit' }
+        );
+        resolvedFit = true;
+    }
+    checkPadding(padding, { key: `layout:${type}`, said: (p) => `layout.${type}({ ${p} })`, at: 'padding' });
+    return makeLayout({
+        type,
+        pass: 'setsContain',
+        structure: 'sets',
+        needs: 'sets',
+        table,
+        options: { where: rowTest(type, where), padding, fit: resolvedFit },
+    });
+}
+
+/**
+ * Auto-layout for sets: clusters members sharing sets, pushes non-members clear
+ * of set containers they do not belong to, and dodges overlapping items.
+ * @param {import('../types').SetsArrangeLayoutOptions} [options]
+ * @returns {import('../types').LayoutSpec}
+ */
+function setsArrange(options = {}) {
+    const type = 'sets.arrange';
+    const { gap, margin, place, where, table } = layoutOptions(type, options);
+    return makeLayout({
+        type,
+        pass: 'setsArrange',
+        structure: 'sets',
+        needs: 'sets',
+        table,
+        options: {
+            gap: pixels(type, 'gap', gap, DEFAULT_GAP),
+            margin: pixels(type, 'margin', margin, 12),
+            place: oneOf(type, 'place', place, ['all', 'new']),
+            where: rowTest(type, where),
+        },
+    });
+}
+
+/** Layouts that need a sets table: they place and fit its containers and members. */
+export const sets = { contain: setsContain, arrange: setsArrange };
+
+/**
  * One of `allowed`, else the first, with a warning.
  * @param {string} type @param {string} key @param {any} value @param {string[]} allowed
  * @returns {string}

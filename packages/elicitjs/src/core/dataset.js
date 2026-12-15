@@ -1,6 +1,7 @@
 // @ts-check
 import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, valueField, domainProblem, readDomain } from './schema.js';
 import { nestingOf, enforceTree } from './hierarchy.js';
+import { membershipOf, enforceSets } from './sets.js';
 import { warn } from './dev.js';
 import { createTables } from './engine/tables.js';
 import { sameCell } from '../constraints/define.js';
@@ -101,8 +102,9 @@ export function createDataset(spec, makeChart) {
     // Check the seed rows against the schema once. An edit cannot add an
     // undeclared column, so the seed is the only source of a mismatch.
     validateTables(schemaSpec, state.tables);
-    // A hierarchy must be a tree: drop the rows validateTables flagged.
+    // A hierarchy must be a tree and sets must be acyclic: drop flagged rows.
     enforceTree(schemaSpec, state.tables);
+    enforceSets(schemaSpec, state.tables);
     // Name the seed rows a constraint already rejects (kept as they are).
     auditRows();
 
@@ -246,10 +248,11 @@ export function createDataset(spec, makeChart) {
         state.tables = next;
         // A reseed is new seed data, so it gets the same contract check as spec.data.
         validateTables(schemaSpec, state.tables, 'setData()');
-        // A hierarchy gets the same ref and tree repairs a commit gets.
-        if (nestingOf(schemaSpec)) {
+        // A hierarchy or sets table gets the same ref and structure repairs a commit gets.
+        if (nestingOf(schemaSpec) || membershipOf(schemaSpec)) {
             enforceRefs(schemaSpec, state.tables);
             enforceTree(schemaSpec, state.tables);
+            enforceSets(schemaSpec, state.tables);
         }
         auditRows();
         recountSeed();

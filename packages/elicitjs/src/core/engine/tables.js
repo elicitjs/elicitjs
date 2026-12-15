@@ -2,6 +2,7 @@
 import { resolveLock, resolveContext, lockConstraint } from '../lock.js';
 import { isBareForm, fieldsOf, linksIn, tableNamed as namedTable } from '../schema.js';
 import { treeProblems, removedInside, nestingOf } from '../hierarchy.js';
+import { setsProblems } from '../sets.js';
 import { applyConstraint } from '../../constraints/define.js';
 import { constraintLabel, describe } from '../guards.js';
 import { warn, joinPath } from '../dev.js';
@@ -208,7 +209,7 @@ export function createTables(state, deps) {
     /**
      * @param {string} table
      * @param {any[]} rows the proposed rows
-     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean }} [context]
+     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean, tables?: Record<string, any[]> }} [context]
      *   the touched row and column(s); an edit also passes its scales and channels,
      *   which give a constraint's `domain` (else the schema's), and a removal what
      *   becomes of the nodes inside (`edit.remove({ children })`)
@@ -238,6 +239,7 @@ export function createTables(state, deps) {
         }
         const lockRows = lockRowsIn(table);
         const invariants = [...constraintsIn(table), ...extra, ...(lockRows ? [lockRows] : [])];
+        const tablesView = context.tables || state.tables;
         const cctx = {
             activeIndex: context.activeIndex ?? null,
             scales: context.scales, markChannels: context.markChannels,
@@ -245,7 +247,7 @@ export function createTables(state, deps) {
             // `fields` is every column, when the edit writes several.
             field: context.field,
             fields: context.fields,
-            tables: state.tables, table,
+            tables: tablesView, table,
             schema: fieldsOf(schemaSpec, table),
             // The table as declared: with `schema`, the limit on a value (`valueDomain`).
             seedSchema: seedSchemaSpec ? fieldsOf(seedSchemaSpec, table) : undefined,
@@ -273,7 +275,8 @@ export function createTables(state, deps) {
             out = r;
         }
         const links = linksIn(schemaSpec, table);
-        if (links && links.tree && treeProblems(schemaSpec, { ...state.tables, [table]: out }, table).length) return null;
+        if (links && links.tree && treeProblems(schemaSpec, { ...tablesView, [table]: out }, table).length) return null;
+        if (links && links.sets && setsProblems(schemaSpec, { ...tablesView, [table]: out }, table).length) return null;
         return out;
     };
 

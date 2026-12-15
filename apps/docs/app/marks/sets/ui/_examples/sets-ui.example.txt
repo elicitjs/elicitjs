@@ -1,0 +1,110 @@
+const chart = Elicit({
+  width: 560, height: 340,
+  margins: { top: 28, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true, default: "Shared" },
+        kind: { type: "categorical", domain: ["set", "item"], default: "item" },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600], default: 120 },
+        h: { type: "quantitative", domain: [0, 400], default: 72 },
+      },
+      memberships: {
+        sets: true,
+        fields: {
+          set: { type: "set" },
+          member: { type: "member" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "a", label: "Research", kind: "set", x: 30, y: 55, w: 160, h: 110 },
+      { id: "b", label: "Design", kind: "set", x: 70, y: 55, w: 160, h: 110 },
+      { id: "i1", label: "Interviews", kind: "item", x: 20, y: 55, w: 86, h: 26 },
+      { id: "i2", label: "Prototype", kind: "item", x: 50, y: 55, w: 86, h: 26 },
+      { id: "i3", label: "Tokens", kind: "item", x: 80, y: 55, w: 86, h: 26 },
+    ],
+    memberships: [
+      { set: "a", member: "i1" },
+      { set: "a", member: "i2" },
+      { set: "b", member: "i2" },
+      { set: "b", member: "i3" },
+    ],
+  },
+  constraints: [
+    constraints.sets({
+      set: (d) => d.kind === "set",
+      member: (d) => d.kind === "item",
+      maxDepth: 1,
+    }),
+  ],
+  layout: [
+    layout.sets.contain({ padding: { top: 28, right: 14, bottom: 14, left: 14 }, fit: true }),
+    layout.sets.arrange({ gap: 10, margin: 14 }),
+  ],
+  marks: [
+    rect({
+      id: "sets",
+      where: (d) => d.kind === "set",
+      cornerRadius: 10,
+      fillOpacity: 0.14,
+      strokeWidth: 1.8,
+      edits: [
+        move({ channels: ["x", "y"], mode: "relative" }),
+        edit.remove({ name: "dissolve", gesture: "commit" }),
+        edit.sets.union({ name: "merge", gesture: "commit" }),
+        edit.sets.intersect({ name: "extract", gesture: "commit", defaults: { kind: "set", label: "Intersection", w: 110, h: 68 } }),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+        fill: { field: "label" },
+        stroke: { field: "label" },
+      },
+    }),
+    rect({
+      id: "items",
+      where: (d) => d.kind === "item",
+      cornerRadius: 13,
+      fill: "#FFFFFF",
+      stroke: "#46596B",
+      edits: [
+        move({ channels: ["x", "y"], mode: "relative" }),
+        edit.sets.assign({ when: edit.when.plain }),
+        edit.sets.join({ when: edit.when.shift }),
+        edit.sets.leave({ when: edit.when.alt }),
+        edit.sets.toggle({ name: "toggleSet", gesture: "commit" }),
+        select(),
+        brushSelect(),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    text({
+      fontSize: 11,
+      fill: "#20555A",
+      avoidOverlap: true,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());
+ui.attach(chart, [ui.sets()], { motion: true });

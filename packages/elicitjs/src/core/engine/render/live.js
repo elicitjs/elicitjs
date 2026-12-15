@@ -1,5 +1,6 @@
 // @ts-check
 import { treeOf, nestingOf } from '../../hierarchy.js';
+import { setsOf, membershipOf } from '../../sets.js';
 import { layoutIO } from '../../fit.js';
 import { easeRows } from '../../motion.js';
 
@@ -51,17 +52,21 @@ function easedLayout(ctx, table, rows, flying, isContainer, snapAll) {
  * @param {PassContext} ctx @param {string} table
  */
 function strokeRows(ctx, table) {
-    const { chart, hierarchyNodes, heldStill, settledNodes, layoutTracks, schemaSpec, strokeMemos } = ctx;
+    const { chart, hierarchyNodes, setsNodes, heldStill, settledNodes, layoutTracks, schemaSpec, strokeMemos } = ctx;
     const isHierarchy = table === hierarchyNodes;
-    const held = isHierarchy ? heldStill() : null;
+    const isSets = table === setsNodes;
+    const held = (isHierarchy || isSets) ? heldStill() : null;
     const settle = () => settledNodes(chart.tables, null, null, {
         since: chart.strokeNodes, preview: true, keepSize: held,
         yields: chart.strokeRows || (chart.strokeRow != null ? new Set([chart.strokeRow]) : null),
     }, table);
     if (!layoutTracks.has(table)) return settle();
     const found = isHierarchy ? nestingOf(schemaSpec) : null;
+    const foundSets = isSets ? membershipOf(schemaSpec) : null;
     const nesting = found ? found.table : null;
+    const setsTbl = foundSets ? foundSets.table : null;
     const key = [chart.tables[table], nesting ? chart.tables[nesting] : null,
+        setsTbl ? chart.tables[setsTbl] : null,
         chart.strokeNodes, chart.strokeRow, held ? [...held].join() : '', layoutSignature(ctx, table)];
     const memo = strokeMemos.get(table);
     if (!memo || key.some((k, i) => k !== memo.key[i])) {
@@ -82,7 +87,7 @@ function strokeRows(ctx, table) {
  * @param {PassContext} ctx @param {boolean} snapAll
  */
 export function liveTables(ctx, snapAll) {
-    const { chart, hasLayout, ui, featureById, layoutTables, hierarchyNodes, layoutTracks, fold, schemaSpec, inFlight } = ctx;
+    const { chart, hasLayout, ui, featureById, layoutTables, hierarchyNodes, setsNodes, layoutTracks, fold, schemaSpec, inFlight } = ctx;
     /** A live proposal of `table`, drawn in place of its rows (a nest drop, a typed draft). @param {string} table */
     const liveOf = (table) => Object.values(ui.preview || {}).find((p) => p && p.live && p.table === table);
     /** @type {Record<string, any[]> | null} */
@@ -98,6 +103,7 @@ export function liveTables(ctx, snapAll) {
     for (const table of layoutTables) {
         const committed = chart.tables[table] || [];
         const isHierarchy = table === hierarchyNodes;
+        const isSets = table === setsNodes;
         const live = liveOf(table);
         /** @type {any[] | null} */
         let rows = live && live.rows.length === committed.length ? live.rows : null;
@@ -108,9 +114,14 @@ export function liveTables(ctx, snapAll) {
         const folds = isHierarchy && fold.on;
         if (!hasTrack && !folds && (!rows || rows === committed)) continue;
         const tree = isHierarchy ? treeOf(schemaSpec, chart.tables) : null;
-        const roots = isHierarchy ? [...(inFlight() || [])] : [];
+        const setGraph = isSets ? setsOf(schemaSpec, chart.tables) : null;
+        const roots = (isHierarchy || isSets) ? [...(inFlight() || [])] : [];
         if (grabbed && grabbed.table === table && ui.grab.index != null) roots.push(ui.grab.index);
-        const flying = new Set(tree ? roots.flatMap((i) => [i, ...tree.descendantsOf(i)]) : roots);
+        const flying = new Set(roots.flatMap((i) => [
+            i,
+            ...(tree ? tree.descendantsOf(i) : []),
+            ...(setGraph ? setGraph.descendantsOf(i) : []),
+        ]));
         // Any other row the stroke itself is writing follows the pointer too.
         const before = chart.stroking && chart.strokeTable === table ? chart.strokeNodes : null;
         if (before && before.length === committed.length) {
@@ -121,7 +132,7 @@ export function liveTables(ctx, snapAll) {
             : committed;
         // A folded node is drawn at its folded size, eased like any size change.
         if (folds) drawn = fold.drawRows(drawn, chart.tables);
-        if (hasTrack) drawn = easedLayout(ctx, table, drawn, flying, (i) => (tree ? tree.hasChildren(i) : false), snapAll);
+        if (hasTrack) drawn = easedLayout(ctx, table, drawn, flying, (i) => (tree ? tree.hasChildren(i) : false) || (setGraph ? setGraph.hasMembers(i) : false), snapAll);
         if (drawn !== committed) (overrides || (overrides = {}))[table] = drawn;
     }
     return overrides ? { ...chart.tables, ...overrides } : chart.tables;

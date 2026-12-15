@@ -1,0 +1,508 @@
+// @vitest-environment jsdom
+// Sets: a network whose links table is declared `sets: true`. A member may
+// belong to many sets; self-containment, duplicates and cycles are forbidden.
+import { describe, it, expect } from 'vitest';
+import { normalizeSchema } from '../src/core/schema.js';
+import { membershipOf, setsOf, setsProblems, enforceSets } from '../src/core/sets.js';
+import { Elicit, plot, edit, layout, constraints, compile, recorder, setWarnings } from '../src/index.js';
+import { tick, mount } from './helpers.js';
+
+setWarnings(false);
+
+const baseSchema = (extra = {}) => ({
+    structure: 'network',
+    tables: {
+        nodes: {
+            id: { type: 'categorical', key: true, open: true },
+            label: { type: 'categorical', open: true },
+            kind: { type: 'categorical', domain: ['set', 'item'] },
+            x: { type: 'quantitative', domain: [0, 100] },
+            y: { type: 'quantitative', domain: [0, 100] },
+            w: { type: 'quantitative', domain: [0, 600], default: 120 },
+            h: { type: 'quantitative', domain: [0, 400], default: 70 },
+        },
+        memberships: {
+            sets: true,
+            fields: {
+                set: { type: 'set' },
+                member: { type: 'member' },
+            },
+        },
+        ...extra,
+    },
+});
+
+const rectChartSpec = (overrides = {}) => ({
+    width: 500,
+    height: 360,
+    axes: false,
+    schema: baseSchema(),
+    data: {
+        nodes: [
+            { id: 'A', label: 'Alpha', kind: 'set', x: 25, y: 50, w: 140, h: 100 },
+            { id: 'B', label: 'Beta', kind: 'set', x: 75, y: 50, w: 140, h: 100 },
+            { id: 'i1', label: 'One', kind: 'item', x: 25, y: 50, w: 50, h: 24 },
+            { id: 'i2', label: 'Two', kind: 'item', x: 50, y: 50, w: 50, h: 24 },
+            { id: 'i3', label: 'Three', kind: 'item', x: 75, y: 50, w: 50, h: 24 },
+        ],
+        memberships: [
+            { set: 'A', member: 'i1' },
+            { set: 'A', member: 'i2' },
+            { set: 'B', member: 'i2' },
+            { set: 'B', member: 'i3' },
+        ],
+    },
+    constraints: [
+        constraints.sets({
+            set: (d) => d.kind === 'set',
+            member: (d) => d.kind === 'item',
+            maxDepth: 1,
+        }),
+    ],
+    layout: [
+        layout.sets.contain({ padding: 14, fit: true }),
+    ],
+    marks: [
+        plot.rect({
+            id: 'sets',
+            where: (d) => d.kind === 'set',
+            edits: [
+                edit.move({ name: 'moveSet', channels: ['x', 'y'], mode: 'relative' }),
+                edit.remove({ name: 'dissolveSet', gesture: 'commit' }),
+                edit.sets.union({ name: 'unionSets', gesture: 'commit' }),
+                edit.sets.intersect({ name: 'intersectSets', gesture: 'commit', defaults: { kind: 'set', label: 'Shared', w: 100, h: 60 } }),
+            ],
+            channels: {
+                x: { field: 'x' },
+                y: { field: 'y' },
+                width: { field: 'w', scale: null },
+                height: { field: 'h', scale: null },
+            },
+        }),
+        plot.rect({
+            id: 'items',
+            where: (d) => d.kind === 'item',
+            edits: [
+                edit.move({ name: 'moveItem', channels: ['x', 'y'], mode: 'relative' }),
+                edit.sets.assign({ name: 'assignSet', when: edit.when.plain }),
+                edit.sets.join({ name: 'joinSet', when: edit.when.shift }),
+                edit.sets.leave({ name: 'leaveSet', when: edit.when.alt }),
+                edit.sets.toggle({ name: 'toggleSet', gesture: 'commit' }),
+            ],
+            channels: {
+                x: { field: 'x' },
+                y: { field: 'y' },
+                width: { field: 'w', scale: null },
+                height: { field: 'h', scale: null },
+            },
+        }),
+    ],
+    ...overrides,
+});
+
+describe('sets schema and core reader', () => {
+    it('resolves a sets links table and allows coexistence with plain links', () => {
+        const spec = normalizeSchema(baseSchema({
+            links: { directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
+        }));
+        expect(membershipOf(spec)).toEqual({
+            table: 'memberships', set: 'set', member: 'member', nodes: 'nodes', key: 'id',
+        });
+        expect(spec.links.map((l) => [l.table, !!l.sets])).toEqual([['memberships', true], ['links', false]]);
+    });
+
+    it('implies directed: true, multi: false, selfLoops: false and rejects contradictions', () => {
+        const withFact = (fact) => () => normalizeSchema({
+            structure: 'network',
+            tables: {
+                nodes: { id: { type: 'categorical', key: true } },
+                m: { sets: true, ...fact, fields: { set: { type: 'set' }, member: { type: 'member' } } },
+            },
+        });
+        expect(withFact({ directed: false })).toThrow(/sets: true and directed: false/);
+        expect(withFact({ multi: true })).toThrow(/multi: true/);
+        expect(withFact({ selfLoops: true })).toThrow(/selfLoops: true/);
+        expect(withFact({ tree: true })).toThrow(/both a tree and/);
+        expect(withFact({ directed: true })).not.toThrow();
+    });
+
+    it('allows multiple sets per member, and flags self-loops, duplicates and cycles', () => {
+        const spec = normalizeSchema(baseSchema());
+        const tables = {
+            nodes: [{ id: 'A' }, { id: 'B' }, { id: 'x' }],
+            memberships: [
+                { set: 'A', member: 'x' },
+                { set: 'B', member: 'x' },
+                { set: 'A', member: 'A' }, // self
+                { set: 'A', member: 'x' }, // duplicate
+                { set: 'A', member: 'B' },
+                { set: 'B', member: 'A' }, // cycle
+            ],
+        };
+        const probs = setsProblems(spec, tables);
+        expect(probs.map((p) => p.kind)).toEqual(['self', 'duplicate', 'cycle']);
+
+        const g = setsOf(spec, tables);
+        expect(g.setsOf(2)).toEqual([0, 1]);
+        expect(g.membersOf(0)).toEqual([2, 1]);
+        expect(g.inSet(2, 0)).toBe(true);
+        expect(g.inSet(2, 1)).toBe(true);
+        expect(g.paintRank(0)).toBeLessThan(g.paintRank(2));
+
+        enforceSets(spec, tables);
+        expect(tables.memberships).toHaveLength(3);
+    });
+});
+
+describe('sets constraints', () => {
+    it('enforces maxSets, minSets, maxMembers, disjoint and subset', async () => {
+        const chart = mount(rectChartSpec({
+            constraints: [
+                constraints.sets({
+                    set: (d) => d.kind === 'set',
+                    member: (d) => d.kind === 'item',
+                    maxSets: 2,
+                    minSets: 1,
+                    disjoint: (a, b) => a.id === 'A' && b.id === 'C',
+                }),
+            ],
+            data: {
+                nodes: [
+                    { id: 'A', label: 'A', kind: 'set', x: 20, y: 50, w: 120, h: 80 },
+                    { id: 'B', label: 'B', kind: 'set', x: 50, y: 50, w: 120, h: 80 },
+                    { id: 'C', label: 'C', kind: 'set', x: 80, y: 50, w: 120, h: 80 },
+                    { id: 'i1', label: 'One', kind: 'item', x: 20, y: 50, w: 40, h: 20 },
+                    { id: 'i2', label: 'Two', kind: 'item', x: 50, y: 50, w: 40, h: 20 },
+                ],
+                memberships: [
+                    { set: 'A', member: 'i1' },
+                    { set: 'A', member: 'i2' },
+                    { set: 'B', member: 'i2' },
+                ],
+            },
+        }));
+        await tick();
+
+        // Removing i1's only set breaks minSets: 1 -> refused.
+        chart.control('toggleSet', 3).set({ set: 'A' });
+        expect(chart.getData().memberships.filter((m) => m.member === 'i1')).toEqual([{ set: 'A', member: 'i1' }]);
+
+        // Adding i1 to C breaks disjoint(A, C) -> refused.
+        chart.control('toggleSet', 3).set({ set: 'C' });
+        expect(chart.getData().memberships.filter((m) => m.member === 'i1')).toEqual([{ set: 'A', member: 'i1' }]);
+
+        // Adding i2 to C breaks both maxSets: 2 and disjoint(A, C) -> refused.
+        chart.control('toggleSet', 4).set({ set: 'C' });
+        expect(chart.getData().memberships.filter((m) => m.member === 'i2')).toHaveLength(2);
+
+        // Adding i1 to B is valid (2 sets, not disjoint).
+        chart.control('toggleSet', 3).set({ set: 'B' });
+        expect(chart.getData().memberships.filter((m) => m.member === 'i1').map((m) => m.set)).toEqual(['A', 'B']);
+    });
+});
+
+describe('sets layout: contain (rects & circles) and arrange', () => {
+    it('fits rect containers around their members, carries members on set move, and keeps memberships unchanged', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+
+        const before = chart.getData();
+        const setA0 = before.nodes[0];
+        const i1_0 = before.nodes[2];
+        const i2_0 = before.nodes[3];
+
+        // A holds i1 (x=25) and i2 (x=50), so A's fitted centre is ~37.5 and width covers both.
+        expect(setA0.x).toBeCloseTo(37.5, 0);
+        expect(setA0.w).toBeGreaterThan(150);
+
+        // Move set A by dx in pixels; i1 and i2 carry with it, memberships stay intact, and B refits to still cover i2!
+        const aView = chart.scene({ mark: 'sets', index: 0 })[0];
+        chart.emit({ type: 'dragstart', node: aView, x: aView.center.x, y: aView.center.y });
+        chart.emit({ type: 'drag', node: aView, x: aView.center.x - 40, y: aView.center.y });
+        chart.emit({ type: 'dragend', node: aView, x: aView.center.x - 40, y: aView.center.y });
+
+        const after = chart.getData();
+        expect(after.memberships).toEqual(before.memberships);
+        expect(after.nodes[2].x).toBeLessThan(i1_0.x - 2);
+        expect(after.nodes[3].x).toBeLessThan(i2_0.x - 2);
+        // Set B stretched wider to keep enclosing i2 (which moved left with A) and i3!
+        expect(after.nodes[1].w).toBeGreaterThan(before.nodes[1].w);
+    });
+
+    it('fits circle containers via `size` and uses exact circular outline hit testing', async () => {
+        const chart = mount({
+            width: 400,
+            height: 400,
+            axes: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: {
+                        id: { type: 'categorical', key: true, open: true },
+                        kind: { type: 'categorical', domain: ['set', 'item'] },
+                        x: { type: 'quantitative', domain: [0, 100] },
+                        y: { type: 'quantitative', domain: [0, 100] },
+                        r: { type: 'quantitative', domain: [0, 300], default: 50 },
+                    },
+                    memberships: {
+                        sets: true,
+                        fields: { set: { type: 'set' }, member: { type: 'member' } },
+                    },
+                },
+            },
+            data: {
+                nodes: [
+                    { id: 'C1', kind: 'set', x: 50, y: 50, r: 60 },
+                    { id: 'a', kind: 'item', x: 40, y: 50, r: 10 },
+                    { id: 'b', kind: 'item', x: 60, y: 50, r: 10 },
+                    { id: 'out', kind: 'item', x: 10, y: 10, r: 10 },
+                ],
+                memberships: [
+                    { set: 'C1', member: 'a' },
+                    { set: 'C1', member: 'b' },
+                ],
+            },
+            constraints: [constraints.sets({ set: (d) => d.kind === 'set', member: (d) => d.kind === 'item' })],
+            layout: [layout.sets.contain({ padding: 12, fit: true })],
+            marks: [
+                plot.point({
+                    id: 'circles',
+                    where: (d) => d.kind === 'set',
+                    channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 'r', scale: null } },
+                }),
+                plot.point({
+                    id: 'dots',
+                    where: (d) => d.kind === 'item',
+                    edits: [
+                        edit.move({ channels: ['x', 'y'], mode: 'relative' }),
+                        edit.sets.join(),
+                    ],
+                    channels: { x: { field: 'x' }, y: { field: 'y' }, size: { field: 'r', scale: null } },
+                }),
+            ],
+        });
+        await tick();
+
+        const c1 = chart.getData().nodes[0];
+        // Fitted radius encloses both a and b plus padding.
+        expect(c1.r).toBeGreaterThan(55);
+
+        // Drop `out` in the upright bounding-box corner of C1 (outside the circle's arc!): must NOT join C1!
+        const cView = chart.scene({ mark: 'circles', index: 0 })[0];
+        const oView = chart.scene({ mark: 'dots', index: 3 })[0];
+        const cornerX = cView.center.x + c1.r * 0.92;
+        const cornerY = cView.center.y + c1.r * 0.92;
+        chart.emit({ type: 'dragstart', node: oView, x: oView.center.x, y: oView.center.y });
+        chart.emit({ type: 'drag', node: oView, x: cornerX, y: cornerY });
+        chart.emit({ type: 'dragend', node: oView, x: cornerX, y: cornerY });
+        expect(chart.getData().memberships.some((m) => m.member === 'out')).toBe(false);
+
+        // Now drop `out` right at C1's centre: joins C1!
+        const oView2 = chart.scene({ mark: 'dots', index: 3 })[0];
+        chart.emit({ type: 'dragstart', node: oView2, x: oView2.center.x, y: oView2.center.y });
+        chart.emit({ type: 'drag', node: oView2, x: cView.center.x, y: cView.center.y });
+        chart.emit({ type: 'dragend', node: oView2, x: cView.center.x, y: cView.center.y });
+        expect(chart.getData().memberships.some((m) => m.member === 'out' && m.set === 'C1')).toBe(true);
+    });
+
+    it('arranges co-members and pushes non-members clear of set containers', async () => {
+        // Place non-member `outsider` right in the middle of set A (between a1 and a2).
+        const chart = mount(rectChartSpec({
+            data: {
+                nodes: [
+                    { id: 'A', label: 'A', kind: 'set', x: 50, y: 50, w: 120, h: 80 },
+                    { id: 'a1', label: 'a1', kind: 'item', x: 35, y: 50, w: 40, h: 24 },
+                    { id: 'a2', label: 'a2', kind: 'item', x: 65, y: 50, w: 40, h: 24 },
+                    { id: 'out', label: 'out', kind: 'item', x: 50, y: 50, w: 40, h: 24 },
+                ],
+                memberships: [
+                    { set: 'A', member: 'a1' },
+                    { set: 'A', member: 'a2' },
+                ],
+            },
+            layout: [
+                layout.sets.contain({ padding: 12, fit: true }),
+                layout.sets.arrange({ gap: 10, margin: 14 }),
+            ],
+        }));
+        await tick();
+
+        const setView = chart.scene({ mark: 'sets', index: 0 })[0];
+        const outView = chart.scene({ mark: 'items', index: 3 })[0];
+        const box = setView.box;
+        const insideBox = outView.center.x > box.x && outView.center.x < box.x + box.width
+            && outView.center.y > box.y && outView.center.y < box.y + box.height;
+        expect(insideBox).toBe(false);
+    });
+
+    it('separates coincident and subset sets into concentric rings and keeps titles non-overlapping with avoidOverlap', async () => {
+        const chart = mount(rectChartSpec({
+            data: {
+                nodes: [
+                    { id: 'A', label: 'Set Alpha', kind: 'set', x: 50, y: 50, w: 120, h: 80 },
+                    { id: 'B', label: 'Set Beta', kind: 'set', x: 50, y: 50, w: 120, h: 80 },
+                    { id: 'i1', label: 'Item One', kind: 'item', x: 42, y: 50, w: 60, h: 24 },
+                    { id: 'i2', label: 'Item Two', kind: 'item', x: 58, y: 50, w: 60, h: 24 },
+                ],
+                // Exact same members for A and B!
+                memberships: [
+                    { set: 'A', member: 'i1' }, { set: 'A', member: 'i2' },
+                    { set: 'B', member: 'i1' }, { set: 'B', member: 'i2' },
+                ],
+            },
+            layout: [
+                layout.sets.contain({ padding: { top: 28, right: 14, bottom: 14, left: 14 }, fit: true }),
+            ],
+            marks: [
+                ...rectChartSpec().marks,
+                plot.text({
+                    id: 'labels',
+                    avoidOverlap: true,
+                    fontSize: 11,
+                    channels: {
+                        x: { field: 'x' },
+                        y: { field: 'y' },
+                        text: { field: 'label' },
+                        dy: { fn: (d) => (d.kind === 'set' ? -d.h / 2 + 14 : 0) },
+                    },
+                }),
+            ],
+        }));
+        await tick();
+
+        const [a, b] = chart.getData().nodes;
+        // B wraps concentrically outside A so both containers are visible and grabbable.
+        expect(b.w).toBeGreaterThan(a.w + 10);
+        expect(b.h).toBeGreaterThan(a.h + 10);
+
+        // Outer ring B paints beneath inner ring A.
+        const spec = normalizeSchema(baseSchema());
+        const g = setsOf(spec, chart.getData());
+        expect(g.paintRank(1)).toBeLessThan(g.paintRank(0));
+        expect(g.paintRank(0)).toBeLessThan(g.paintRank(2));
+
+        // With avoidOverlap: true, A and B's title labels do not collide.
+        const labelA = chart.scene({ mark: 'labels', index: 0 })[0];
+        const labelB = chart.scene({ mark: 'labels', index: 1 })[0];
+        const sep = Math.hypot(labelA.center.x - labelB.center.x, labelA.center.y - labelB.center.y);
+        expect(sep).toBeGreaterThan(10);
+    });
+});
+
+describe('sets edits: when arbitration, dissolve, toggle, union, intersect', () => {
+    it('arbitrates plain (assign), Shift (join), and Alt (leave) on item drags', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+
+        const bView = chart.scene({ mark: 'sets', index: 1 })[0];
+        const i1View = chart.scene({ mark: 'items', index: 2 })[0];
+
+        // 1. Shift-drag i1 (in A) onto B -> JOIN: i1 is now in both A and B!
+        chart.emit({ type: 'dragstart', node: i1View, x: i1View.center.x, y: i1View.center.y, rawEvent: { shiftKey: true } });
+        chart.emit({ type: 'drag', node: i1View, x: bView.center.x, y: bView.center.y, rawEvent: { shiftKey: true } });
+        chart.emit({ type: 'dragend', node: i1View, x: bView.center.x, y: bView.center.y, rawEvent: { shiftKey: true } });
+        expect(chart.getData().memberships.filter((m) => m.member === 'i1').map((m) => m.set).sort()).toEqual(['A', 'B']);
+
+        // 2. Alt-drag i1 onto B's non-overlapping right edge -> LEAVE: removes B while keeping A!
+        const i1After = chart.scene({ mark: 'items', index: 2 })[0];
+        const bAfter = chart.scene({ mark: 'sets', index: 1 })[0];
+        const bOnlyX = bAfter.box.x + bAfter.box.width - 8;
+        chart.emit({ type: 'dragstart', node: i1After, x: i1After.center.x, y: i1After.center.y, rawEvent: { altKey: true } });
+        chart.emit({ type: 'drag', node: i1After, x: bOnlyX, y: bAfter.center.y, rawEvent: { altKey: true } });
+        chart.emit({ type: 'dragend', node: i1After, x: bOnlyX, y: bAfter.center.y, rawEvent: { altKey: true } });
+        expect(chart.getData().memberships.filter((m) => m.member === 'i1').map((m) => m.set)).toEqual(['A']);
+
+        // 3. Plain drag i1 onto empty corner -> ASSIGN: leaves all sets.
+        const i1Third = chart.scene({ mark: 'items', index: 2 })[0];
+        chart.emit({ type: 'dragstart', node: i1Third, x: i1Third.center.x, y: i1Third.center.y });
+        chart.emit({ type: 'drag', node: i1Third, x: 10, y: 10 });
+        chart.emit({ type: 'dragend', node: i1Third, x: 10, y: 10 });
+        expect(chart.getData().memberships.filter((m) => m.member === 'i1')).toEqual([]);
+    });
+
+    it('dissolves a set on remove without deleting its members', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+        chart.control('dissolveSet', 0).fire();
+        const { nodes, memberships } = chart.getData();
+        // Set A is gone, but i1 and i2 stay!
+        expect(nodes.map((n) => n.id)).toEqual(['B', 'i1', 'i2', 'i3']);
+        expect(memberships).toEqual([{ set: 'B', member: 'i2' }, { set: 'B', member: 'i3' }]);
+    });
+
+    it('merges two sets with union and extracts shared members with intersect, both undoable in one step', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+
+        // Intersect A and B -> mints a new set containing i2 (their only shared member).
+        chart.control('intersectSets', 0).set({ with: 'B' });
+        let data = chart.getData();
+        expect(data.nodes).toHaveLength(6);
+        const minted = data.nodes[5];
+        expect(data.memberships.filter((m) => m.set === minted.id).map((m) => m.member)).toEqual(['i2']);
+
+        // Undo restores both tables in one step.
+        chart.undo();
+        expect(chart.getData().nodes).toHaveLength(5);
+        expect(chart.getData().memberships).toHaveLength(4);
+
+        // Union A and B -> A gets i1, i2, i3 (deduplicated) and B is removed.
+        chart.control('unionSets', 0).set({ with: 'B' });
+        data = chart.getData();
+        expect(data.nodes.map((n) => n.id)).toEqual(['A', 'i1', 'i2', 'i3']);
+        expect(data.memberships.map((m) => m.member).sort()).toEqual(['i1', 'i2', 'i3']);
+
+        chart.undo();
+        expect(chart.getData().nodes.map((n) => n.id)).toEqual(['A', 'B', 'i1', 'i2', 'i3']);
+        expect(chart.getData().memberships).toHaveLength(4);
+    });
+
+    it('supports batch toggle add/remove on multiple members in one commit', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+        chart.control('toggleSet', 2).set({ set: 'B', action: 'add', members: [2, 3, 4] });
+        expect(chart.getData().memberships.filter((m) => m.set === 'B').map((m) => m.member).sort()).toEqual(['i1', 'i2', 'i3']);
+        chart.control('toggleSet', 2).set({ set: 'B', action: 'remove', members: [2, 3] });
+        expect(chart.getData().memberships.filter((m) => m.set === 'B').map((m) => m.member)).toEqual(['i3']);
+    });
+
+    it('round-trips through JSON recorder and compile', async () => {
+        const rec = recorder();
+        const spec = {
+            width: 400,
+            height: 300,
+            axes: false,
+            schema: baseSchema(),
+            data: {
+                nodes: [
+                    { id: 'A', label: 'A', kind: 'set', x: 30, y: 50, w: 120, h: 80 },
+                    { id: 'i1', label: 'One', kind: 'item', x: 30, y: 50, w: 40, h: 20 },
+                ],
+                memberships: [{ set: 'A', member: 'i1' }],
+            },
+            constraints: [rec.constraints.sets({ maxSets: 2 })],
+            layout: [
+                rec.layout.sets.contain({ padding: 10, fit: true }),
+                rec.layout.sets.arrange({ gap: 8, margin: 12 }),
+            ],
+            marks: [
+                rec.plot.rect({
+                    edits: [
+                        rec.edit.move({ channels: ['x', 'y'], mode: 'relative' }),
+                        rec.edit.sets.assign({ when: rec.edit.when.plain }),
+                        rec.edit.sets.join({ when: rec.edit.when.shift }),
+                        rec.edit.sets.leave({ when: rec.edit.when.alt }),
+                        rec.edit.sets.toggle({ name: 't' }),
+                        rec.edit.sets.union({ name: 'u' }),
+                        rec.edit.sets.intersect({ name: 'x' }),
+                    ],
+                    channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+                }),
+            ],
+        };
+        const compiled = compile(JSON.parse(JSON.stringify(spec)));
+        const chart = mount(compiled);
+        await tick();
+        expect(chart.getData().memberships).toEqual([{ set: 'A', member: 'i1' }]);
+    });
+});

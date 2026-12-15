@@ -1,0 +1,90 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import circles from './_examples/circles.example.txt';
+import concentric from './_examples/concentric.example.txt';
+import rules from './_examples/rules.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Containers & shapes
+
+<Lead>`constraints.sets` decides which nodes may act as sets or members and enforces cardinality, disjoint and subset rules. `layout.sets.contain` draws sets as overlapping rects, circles or ellipses that grow around their members and separate nested or identical sets into concentric rings.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="fitting" title="Fitted containers and shapes">
+
+`layout.sets.contain({ padding, fit })` reads whichever size channels the container mark binds: `width`/`height` or `x1`/`x2`/`y1`/`y2` for rects, `size` for circles (`plot.point`), or `rx`/`ry` for ellipses. `fit` defaults to `true`, so containers expand and shrink automatically as members join or leave.
+
+Declare a schema `default` on every fitted size column. When a set loses its last member, it returns to its schema `default` size.
+
+Drop targets test each container&rsquo;s actual outline, so dropping an item in the empty corner outside a circle&rsquo;s arc leaves the circle untouched.
+
+<Example
+  code={circles}
+  title="Circular set containers"
+  blurb="Use point() with a size channel. Fitting, arrangement and outline hit testing all follow the circle."
+  try={(
+    <>
+      <b>Drag</b> Cleanup into the overlap between Urgent and Important to join both.{" "}
+      <b>Shift-drag</b> Bug into Important to grow both circles around it.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="concentric" title="Subsets and coincident sets">
+
+When one set&rsquo;s members are a subset of another&rsquo;s — or two sets contain the exact same members — fitting both to the same box would bury one container under the other.
+
+`layout.sets.contain` fits smaller sets first and wraps supersets and equal-member peers concentrically outside them. Larger outer sets paint beneath smaller inner sets, and items paint on top of every container. Both borders, headers and drag targets stay visible and reachable.
+
+<Example
+  code={concentric}
+  title="Concentric rings for equal and subset sets"
+  blurb="Core Team and On-Call share identical members; Product Launch is a superset of both."
+  try={(
+    <>
+      <b>Drag</b> any of the three container frames to carry its members.{" "}
+      <b>Shift-drag</b> Sam into On-Call to see On-Call expand to match Product Launch while
+      staying distinct.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="rules" title="Membership rules">
+
+`constraints.sets()` enforces pure-data invariants on every edit and `ds.set` call. Seed rows that break a rule are kept and reported once; an edit is refused only for a violation it adds.
+
+- `set` and `member` gate which node rows may act as sets or members.
+- `maxSets` and `minSets` bound how many sets a member can belong to (`maxSets: 1` enforces a partition; `minSets: 1` enforces a cover).
+- `maxMembers` and `minMembers` bound set sizes; `maxDepth: 1` keeps sets flat.
+- `disjoint(setA, setB)` forbids any member from belonging to both sets.
+- `subset(sub, sup)` requires every member of `sub` to belong to `sup`.
+
+A drop a rule refuses shows no highlight and leaves the dataset unchanged.
+
+<Example
+  code={rules}
+  title="Disjoint sets and cardinality limits"
+  blurb="minSets: 1, maxSets: 2, and disjoint(High Risk, Low Risk)."
+  try={(
+    <>
+      <b>Shift-drag</b> Auth into Low Risk: it is refused because High Risk and Low Risk are
+      disjoint. <b>Shift-drag</b> Auth into Needs Review instead. <b>Drag</b> Docs onto empty
+      space: refused by <code className="inline">minSets: 1</code>.
+    </>
+  )}
+/>
+
+</Section>

@@ -4,8 +4,10 @@ import { sameRows } from '../../edit/shared.js';
 import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.js';
 import { axisOf } from '../encoding.js';
 import { treeOf, nestingOf, keptChildren } from '../hierarchy.js';
+import { setsOf, membershipOf } from '../sets.js';
 import { fitChannelsOf } from '../fit.js';
 import { containerAt, nestedRows } from '../../edit/hierarchy.js';
+import { containersAt, setMembershipRows } from '../../edit/sets.js';
 import { warn } from '../dev.js';
 
 /**
@@ -21,12 +23,14 @@ import { warn } from '../dev.js';
  *   ui: any,
  *   featureNodes: Record<string, any[]>,
  *   hierarchyNodes: string | null,
+ *   setsNodes?: string | null,
  *   layoutTables: string[],
  *   layoutTableFor: (table: string) => string | null,
  *   boxHosts: any[],
  *   fitAxesAt: (table: string, row: any, i: number, rows: any[]) => { x: boolean, y: boolean },
  *   markContainsGate: ((nestRows: any[], nodeRows: any[]) => boolean) | null,
  *   contained: boolean,
+ *   setsContained?: boolean,
  *   tableOf: (feature: any) => any[],
  *   targetTableOf: (feature: any, edit: import('../../types').Edit) => string,
  *   isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
@@ -34,6 +38,7 @@ import { warn } from '../dev.js';
  *   nodeBoxRule: () => import('../../types').NodeBoxRule | null,
  *   nodePortsRule: ((row: any, i: number, rows: any[]) => Record<string, string> | null) | null,
  *   containsRule: ((row: any, i: number, rows: any[]) => boolean) | null,
+ *   setsContainsRule?: ((row: any, i: number, rows: any[]) => boolean) | null,
  *   channelsDrawing: (name: string) => Record<string, any> | null,
  *   settleNodes: (before?: any[] | null, frozen?: Set<number> | null, dodge?: any, table?: string | null) => void,
  *   settledNodes: (from: Record<string, any[]>, before: any[] | null, frozen: Set<number> | null, dodge?: any, table?: string | null) => any[],
@@ -50,10 +55,10 @@ import { warn } from '../dev.js';
  */
 export function createCompute(chart, deps) {
     const {
-        schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, layoutTableFor, boxHosts,
-        fitAxesAt, markContainsGate, contained,
+        schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, setsNodes = null, layoutTableFor, boxHosts,
+        fitAxesAt, markContainsGate, contained, setsContained = false,
         tableOf, targetTableOf, isLockedIn, checkRows,
-        nodeBoxRule, nodePortsRule, containsRule, channelsDrawing,
+        nodeBoxRule, nodePortsRule, containsRule, setsContainsRule = null, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,
     } = deps;
@@ -61,6 +66,8 @@ export function createCompute(chart, deps) {
     // The tree table whose rows say which node is inside which.
     const nesting = hierarchyNodes ? nestingOf(schemaSpec) : null;
     const nestingTable = nesting ? nesting.table : null;
+    const setsSpec = setsNodes ? membershipOf(schemaSpec) : null;
+    const setsTable = setsSpec ? setsSpec.table : null;
     /** A box with every part a number. @param {any} b */
     const finiteBox = (b) => !!b && [b.cx, b.cy, b.hw, b.hh].every(Number.isFinite);
     /** The node box rule as the fold draws it. @param {import('../../types').NodeBoxRule | null} rule */
@@ -179,8 +186,9 @@ export function createCompute(chart, deps) {
             // A folded node is aimed at by its folded box; a row inside one has none.
             nodeBox: foldedBoxes(nodeBoxRule()),
             nodePorts: nodePortsRule,
-            // Which node rows may hold others.
+            // Which node rows may hold others (hierarchy and sets).
             contains: containsRule,
+            setsContains: setsContainsRule,
             // Channels of the mark drawing the written table, when it is another table.
             targetChannels: targetTable !== feature.table ? channelsDrawing(targetTable) : null,
             // The primary selected index, and every selected index in the written table.
@@ -249,9 +257,10 @@ export function createCompute(chart, deps) {
          * @param {any[]} rows
          * @param {string} [forTable] the table these rows belong to (default: the
          *   written table)
+         * @param {Record<string, any[]>} [tablesOverlay]
          * @returns {any[] | null} the repaired rows, or null if rejected
          */
-        const runInvariants = (rows, forTable = targetTable) => {
+        const runInvariants = (rows, forTable = targetTable, tablesOverlay = undefined) => {
             const own = forTable === targetTable;
             const checked = checkRows(forTable, rows, {
                 activeIndex: own ? activeIndexOf(rows) : null,
@@ -261,6 +270,7 @@ export function createCompute(chart, deps) {
                 scales: chart.scales, markChannels,
                 children: own ? edit.children : undefined,
                 preview: ctx.preview,
+                tables: tablesOverlay,
             }, own ? edit.constrain : []);
             if (!checked) return null;
             if (markContainsGate && forTable === nestingTable
@@ -305,6 +315,25 @@ export function createCompute(chart, deps) {
                 : null;
         }
 
+        // A multi-table edit (e.g. sets.union, sets.intersect) returns `{ rows, tables }`:
+        // every table runs its own invariants against the combined overlay, so one
+        // refusal rejects the entire atomic commit.
+        if (/** @type {any} */ (edit).multiTable && result && typeof result === 'object' && Array.isArray(result.rows)) {
+            const rows = runInvariants(result.rows);
+            if (!rows) return null;
+            /** @type {Record<string, any[]>} */
+            const checkedTables = {};
+            const overlay = { ...chart.tables, [targetTable]: rows };
+            for (const [name, otherRows] of Object.entries(result.tables || {})) {
+                if (!Array.isArray(otherRows)) continue;
+                const checked = runInvariants(otherRows, name, overlay);
+                if (!checked) return null;
+                checkedTables[name] = checked;
+                overlay[name] = checked;
+            }
+            return { kind: 'rows', rows, tables: checkedTables };
+        }
+
         // A whole-dataset edit (create appends, remove filters) returns an array; a
         // mark edit returns the new datum, spliced in at `index`. With no row to
         // take it, a datum writes nothing.
@@ -324,6 +353,37 @@ export function createCompute(chart, deps) {
             return { kind: 'rows', rows, tables: { [lifted.table]: tree } };
         }
         return { kind: 'rows', rows };
+    };
+
+    /**
+     * A node row an edit just appended at a point inside set container(s): joins
+     * every enclosing set under the sets table's invariants.
+     * @param {import('../../types').Edit} edit
+     * @param {any} event
+     * @param {string} table
+     * @param {any[]} rows
+     * @returns {any[] | null}
+     */
+    const joinedSets = (edit, event, table, rows) => {
+        if (!setsContained || !setsSpec || table !== setsNodes || edit.cardinality !== 'append') return null;
+        if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return null;
+        const nodeBox = foldedBoxes(nodeBoxRule());
+        const memberIdx = rows.length - 1;
+        const memberId = rows[memberIdx] ? rows[memberIdx][setsSpec.key] : null;
+        if (!nodeBox || memberId === undefined || memberId === null) return null;
+        const point = { x: event.x, y: event.y };
+        const under = containersAt(point, rows, nodeBox, setsContainsRule, new Set([memberIdx]));
+        if (!under.length) return null;
+        const setKeys = under.map((i) => rows[i] && rows[i][setsSpec.key]).filter((k) => k != null);
+        if (!setKeys.length) return null;
+        const next = setMembershipRows({
+            data: chart.tables[setsSpec.table] || [],
+            schema: fieldsOf(schemaSpec, setsSpec.table),
+            channels: [],
+            pointer: point,
+        }, setsSpec, memberId, setKeys);
+        if (!next) return null;
+        return checkRows(setsSpec.table, next, { tables: { ...chart.tables, [table]: rows } });
     };
 
     // A node row an edit just appended, at a point inside a container: the nesting
@@ -391,16 +451,20 @@ export function createCompute(chart, deps) {
         // container landing (`joinedNesting`) even when the pointer didn't move
         // since the last drag tick.
         const appendDrop = edit.cardinality === 'append' && event && event.type === 'dragend';
-        if (sameRows(proposed.rows, chart.tables[targetTable] || [])) {
+        if (sameRows(proposed.rows, chart.tables[targetTable] || []) && !proposed.tables) {
             if (appendDrop) {
                 const joined = joinedNesting(edit, event, targetTable, proposed.rows);
-                if (joined && nestingTable) {
+                const joinedS = joinedSets(edit, event, targetTable, proposed.rows);
+                if ((joined && nestingTable) || (joinedS && setsTable)) {
                     recordHistory();
-                    const settleTarget = layoutTableFor(nestingTable) || hierarchyNodes;
+                    const settleTarget = (joined && nestingTable && (layoutTableFor(nestingTable) || hierarchyNodes))
+                        || (joinedS && setsTable && (layoutTableFor(setsTable) || setsNodes))
+                        || null;
                     const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
                     const tablesBefore = { ...chart.tables };
-                    chart.tables[nestingTable] = joined;
-                    if (fold) fold.openOnDrop(tablesBefore);
+                    if (joined && nestingTable) chart.tables[nestingTable] = joined;
+                    if (joinedS && setsTable) chart.tables[setsTable] = joinedS;
+                    if (fold && joined) fold.openOnDrop(tablesBefore);
                     if (settleTarget) settleNodes(nodesBefore, heldStill(), { since: nodesBefore }, settleTarget);
                     ui.preview = null;
                     used();
@@ -413,7 +477,7 @@ export function createCompute(chart, deps) {
         }
         recordHistory();
         const settleTarget = targetTable === nestingTable ? hierarchyNodes
-            : layoutTableFor(targetTable);
+            : (targetTable === setsTable ? setsNodes : layoutTableFor(targetTable));
         const nodesBefore = settleTarget ? chart.tables[settleTarget] : null;
         const tablesBefore = { ...chart.tables };
         chart.tables[targetTable] = proposed.rows;
@@ -425,6 +489,10 @@ export function createCompute(chart, deps) {
             ? joinedNesting(edit, event, targetTable, proposed.rows)
             : null;
         if (joined && nestingTable) chart.tables[nestingTable] = joined;
+        const joinedS = event && event.type !== 'drag' && (grew || appendDrop)
+            ? joinedSets(edit, event, targetTable, proposed.rows)
+            : null;
+        if (joinedS && setsTable) chart.tables[setsTable] = joinedS;
         // Drop rows whose `ref` no longer resolves.
         enforceRefs(schemaSpec, chart.tables);
         // A folded node that took a new child opens (`fold: { drop: 'open' }`).
@@ -536,6 +604,21 @@ export function createCompute(chart, deps) {
                 }, hierarchyNodes),
                 pointer,
                 dropInto: index != null ? tree.parentOf(index) : null,
+                live: true,
+            };
+            return true;
+        }
+        if (setsNodes && table === setsTable && boxHosts.length) {
+            const overlay = { ...chart.tables, [table]: newData };
+            const sg = setsOf(schemaSpec, overlay);
+            ui.preview[feature.id] = {
+                table: setsNodes,
+                rows: settledNodes(overlay, null, null, {
+                    anchors: index != null ? [index] : null, preview: true,
+                    yields: index != null ? new Set([index]) : null,
+                }, setsNodes),
+                pointer,
+                dropInto: index != null ? sg.setsOf(index) : [],
                 live: true,
             };
             return true;

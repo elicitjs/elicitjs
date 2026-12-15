@@ -1,0 +1,67 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import arrange from './_examples/arrange.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Arranging & labels
+
+<Lead>`layout.sets.arrange()` clusters members that share sets and pushes non-members out of containers they do not belong to. `avoidOverlap: true` on `plot.text()` keeps set titles clear of each other, of item labels, and of overlapping borders.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="arrange" title="Clearing false overlaps">
+
+Fitted containers wrap the bounding box of their members. When an item joins a second set across the chart, the stretched box can pass behind unrelated items that do not belong to that set.
+
+`layout.sets.arrange({ gap, margin })` runs after membership changes and on initial data:
+
+- Items that share sets pull toward the centre of their shared sets and cluster by membership signature.
+- Overlapping items separate by at least `gap` px.
+- Any item that does not belong to a set is pushed outside that set&rsquo;s rectangle or circle by `margin` px.
+- Dragging a set container moves its members directly and leaves the carried placement intact.
+
+Pass `place: "new"` to arrange only rows that arrive with missing `x` or `y` values while keeping seeded positions fixed.
+
+<Example
+  code={arrange}
+  title="Auto-layout and non-overlapping titles"
+  blurb="Docs was seeded between Frontend and Backend and pushed clear automatically. Container titles pick open corners."
+  tall
+  try={(
+    <>
+      <b>Shift-drag</b> UI Kit into Security to create a new intersection and watch the
+      boxes and unrelated items settle cleanly. <b>Drag</b> Frontend to move it freely.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="labels" title="Non-overlapping titles">
+
+Overlapping containers often place their headers along the same top edge or arc. Set `avoidOverlap: true` (or a gap in px) on `plot.text()` to keep labels readable without changing row data:
+
+```js
+plot.text({
+  avoidOverlap: true,
+  fontSize: 11,
+  channels: {
+    x: { field: "x" },
+    y: { field: "y" },
+    text: { field: "label" },
+    dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0) },
+  },
+})
+```
+
+Labels centred inside their own node stay pinned on the item. Perimeter titles — labels offset with `dx` or `dy` to a container&rsquo;s edge — choose the clearest corner (for rects) or perimeter arc (for circles) and dodge any remaining collisions. See [Text](/marks/text) for all label options.
+
+</Section>

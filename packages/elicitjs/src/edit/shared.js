@@ -44,7 +44,7 @@ export const andWhen = (guard, userWhen) =>
  */
 export const BUILTIN_PICKS = [
     'direct', 'plane', 'nearest', 'sweep', 'draw', 'brush', 'brushRect', 'brushSelect', 'duplicate', 'probe',
-    'axisDrag', 'slide', 'move', 'moveSeries', 'connect', 'nest', 'pan',
+    'axisDrag', 'slide', 'move', 'moveSeries', 'connect', 'nest', 'sets', 'pan',
 ];
 
 /**

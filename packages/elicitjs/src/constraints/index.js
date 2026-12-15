@@ -15,4 +15,6 @@ export { follow } from './follow.js';
 export { symmetric } from './symmetric.js';
 // Hierarchy rules: who may contain whom in the `nesting` table.
 export { contain } from './contain.js';
+// Sets rules: who may belong to which sets in a `sets` table.
+export { sets } from './sets.js';
 

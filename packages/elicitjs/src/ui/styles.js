@@ -38,6 +38,10 @@ const CSS = `
 .elicit-ui-handle[data-kind=move]{cursor:move}
 .elicit-ui-handle[data-kind]:hover,.elicit-ui-handle[data-kind]:focus-visible,.elicit-ui-handle[data-kind][data-active]{color:var(--elicit-ui-surface)}
 .elicit-ui-handle:hover,.elicit-ui-handle:focus-visible,.elicit-ui-handle[data-active]{background:var(--elicit-ui-accent);outline:none}
+.elicit-ui-chips{pointer-events:auto;display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--elicit-ui-border);border-radius:var(--elicit-ui-radius);background:var(--elicit-ui-surface);box-shadow:0 4px 14px var(--elicit-ui-shadow)}
+.elicit-ui-chip{pointer-events:auto;box-sizing:border-box;padding:2px 8px;border:1px solid var(--elicit-ui-border);border-radius:calc(var(--elicit-ui-radius) - 2px);background:var(--elicit-ui-surface);color:var(--elicit-ui-ink);font:inherit;font-size:.92em;white-space:nowrap;cursor:pointer;user-select:none;-webkit-user-select:none}
+.elicit-ui-chip:hover,.elicit-ui-chip:focus-visible{border-color:var(--elicit-ui-accent);color:var(--elicit-ui-accent);outline:none}
+.elicit-ui-chip[data-active]{border-color:var(--elicit-ui-accent);background:color-mix(in srgb,var(--elicit-ui-accent) 14%,var(--elicit-ui-surface));color:var(--elicit-ui-accent);font-weight:600}
 `;
 
 const MARK = 'data-elicit-ui';

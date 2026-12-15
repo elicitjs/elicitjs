@@ -52,6 +52,7 @@ A links table names its two ends by column type, so the column names and their o
 
 - `source` and `target` on any links table.
 - `parent` and `child` on a tree.
+- `set` and `member` on a sets table.
 
 Each end is a reference to the nodes table&rsquo;s key, so its values are node identities and its domain is the key column&rsquo;s values. A row that names a missing node is reported when you seed it. Delete a node and its links go with it.
 
@@ -67,6 +68,7 @@ A links table states facts about its links as keys beside `fields`:
 | `multi` | A pair of nodes may hold more than one link. |
 | `selfLoops` | A link may join a node to itself. |
 | `tree` | Every node has at most one parent, and no node sits under itself. `nesting` is the same fact under its other name. |
+| `sets` | A member can belong to many sets, with no self-containment, duplicate pairs or cycles. See [Sets](/marks/sets). |
 
 A fact brings what it implies. A tree is directed, with one link between two nodes and no loops, so stating the opposite beside it (`directed: false`, `multi: true`, `selfLoops: true`) throws.
 

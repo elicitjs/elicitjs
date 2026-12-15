@@ -72,6 +72,17 @@ export const api: ApiEntry[] = [
         desc: "Pixel step between wrapped lines.",
       },
       {
+        name: "avoidOverlap",
+        type: "boolean | number",
+        default: "false",
+        desc: (
+          <>
+            Reposition colliding labels so titles and annotations do not overlap.{" "}
+            <code className="inline">true</code> keeps a 4 px gap; a number sets the gap in px.
+          </>
+        ),
+      },
+      {
         name: "edits",
         type: "Edit[]",
         default: "—",
