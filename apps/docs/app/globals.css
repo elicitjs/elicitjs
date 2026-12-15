@@ -18,7 +18,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../styles/brand.css";
+@import "../styles/site.css";
 @import "../styles/docs.css";
+@import "../styles/landing.css";
 @import "../styles/playground.css";
 
 @custom-variant dark (&:is(.dark *));

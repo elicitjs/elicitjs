@@ -92,7 +92,7 @@ export const house = (ink: Ink) => P.composite({
       fill: { value: '#EE7B5E' }, stroke: { value: ink.line }, strokeWidth: { value: 2 },
     } }),
     P.text({ channels: { y: { field: 'share', frame: on(0.98) }, text: { fn: (d: any) => `${Math.round(d.share)}%` }, fontSize: { value: 16 } } }),
-    P.text({ channels: { y: { frame: -1.32 }, text: { fn: (d: any) => `${ICON[d.cause]} ${d.cause}` }, fontSize: { value: 13 } } }),
+    P.text({ channels: { y: { frame: -1.32 }, text: { fn: (d: any) => [ICON[d.cause], d.cause].filter(Boolean).join(' ') }, fontSize: { value: 13 } } }),
   ],
 });
 

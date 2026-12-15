@@ -348,7 +348,7 @@ export const TILES: Tile[] = [
 ];
 
 /** The keys a dataset reads; the rest of a spec is the chart's. */
-const DATASET_KEYS = ['schema', 'data', 'constraints', 'lock', 'context'];
+const DATASET_KEYS = ['schema', 'data', 'constraints', 'lock', 'context', 'onChange'];
 export function splitSpec(spec: Record<string, any>) {
   const dataset: Record<string, any> = {}, chart: Record<string, any> = {};
   for (const [k, v] of Object.entries(spec)) (DATASET_KEYS.includes(k) ? dataset : chart)[k] = v;

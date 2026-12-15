@@ -165,7 +165,7 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 | File | What it covers |
 |---|---|
 | `routes` | one test for each docs route: every example on it evaluates |
-| `site` | the intro walkthrough, the playground, responsive sizing |
+| `site` | the landing page and site shell, the intro walkthrough, the playground, responsive sizing |
 | `marks`, `glyphs`, `stacks` | marks and scales; the face and composites; stacks and arcs |
 | `edits` | gestures, locks, keyboard, undo, external controls, probe, selection, shared datasets |
 | `guides`, `legends` | guides, constraints and effects; legends |

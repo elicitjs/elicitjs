@@ -100,12 +100,9 @@
     letter-spacing: 0.05em;
   }
 
-  /* The sticky "On this page" strip's height; anchor jumps clear it. */
-  :root {
-    --anchor-strip: 2.5rem;
-  }
+  /* With the page's scroll-padding (styles/site.css), anchor jumps land clear of the navbar. */
   section {
-    scroll-margin-top: calc(var(--anchor-strip) + 1.25rem);
+    scroll-margin-top: 1.25rem;
   }
   .lead {
     color: var(--muted-foreground);
@@ -904,7 +901,7 @@
 
   /* ── API reference block ───────────────────────────────────────────────── */
   section.api {
-    scroll-margin-top: calc(var(--anchor-strip) + 1.25rem);
+    scroll-margin-top: 1.25rem;
   }
   .api-entry {
     margin: 1rem 0 1.75rem;
@@ -1173,96 +1170,6 @@
     color: var(--primary-foreground);
   }
 
-  /* ── Home hero ───────────────────────────────────────────────────────── */
-  /* Short: it hands off to the "What you can elicit" gallery below it. */
-  .hero {
-    position: relative;
-    margin: 0 0 2rem;
-    padding: 2rem 0 1.75rem;
-    border-bottom: 1px solid var(--border);
-  }
-  .hero h1 {
-    margin: 0 0 0.6rem;
-    font-size: clamp(2.2rem, 1.6rem + 2.4vw, 3.2rem);
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.05;
-    background: linear-gradient(100deg, var(--blue-600) 20%, var(--teal-500) 85%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    width: fit-content;
-  }
-  .dark .hero h1 {
-    background-image: linear-gradient(100deg, var(--blue-300) 10%, var(--teal-400) 80%);
-  }
-  .hero-tag {
-    color: var(--muted-foreground);
-    font-size: 1.08rem;
-    max-width: 60ch;
-    margin: 0 0 1.25rem;
-    line-height: 1.6;
-  }
-  .hero-tag b { color: var(--foreground); font-weight: 600; }
-  .hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    align-items: center;
-  }
-  /* Mirrors shadcn's Button (outline / default) for links authored in MDX. */
-  .hero-btn {
-    display: inline-flex;
-    align-items: center;
-    height: 2.25rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    padding: 0 0.9rem;
-    border-radius: var(--radius);
-    text-decoration: none;
-    border: 1px solid var(--border);
-    color: var(--foreground);
-    background: var(--background);
-    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
-  }
-  :where(.docs-content) a.hero-btn { text-decoration: none; color: var(--foreground); }
-  .hero-btn:hover,
-  :where(.docs-content) a.hero-btn:hover {
-    background: var(--muted);
-    border-color: var(--border-strong);
-    color: var(--foreground);
-  }
-  .hero-btn.primary,
-  :where(.docs-content) a.hero-btn.primary {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: var(--primary-foreground);
-  }
-  .hero-btn.primary:hover,
-  :where(.docs-content) a.hero-btn.primary:hover {
-    background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
-    color: var(--primary-foreground);
-  }
-  .hero-install {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    height: 2.25rem;
-    font-family: var(--font-mono);
-    font-size: 0.82rem;
-    padding: 0 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--foreground);
-    background: var(--surface-subtle);
-  }
-  .hero-install .sigil { color: var(--brand); user-select: none; }
-  .hero-alpha {
-    margin: 1rem 0 0;
-    font-size: 0.82rem;
-    color: var(--muted-foreground);
-  }
-
   /* ── Getting started (/start) ────────────────────────────────────────── */
   .steps { counter-reset: step; }
   .step { counter-increment: step; margin: 1.4rem 0; }
@@ -1309,18 +1216,7 @@
   .next-card span { display: block; font-size: 0.82rem; color: var(--muted-foreground); }
 }
 
-/* Below lg the sticky top bar (3.5rem) sits over the page too, above the
-   strip; anchor jumps must land under both. */
-@layer components {
-  @media (max-width: 1023.98px) {
-    section,
-    section.api {
-      scroll-margin-top: calc(3.5rem + var(--anchor-strip) + 1.25rem);
-    }
-  }
-}
-
-/* ── Intro walkthrough (/) ─────────────────────────────────────────────
+/* ── Intro walkthrough (/intro) ─────────────────────────────────────────────
    Steps scroll on the left; the spec and the live chart stay pinned beside
    them (components/intro/Walkthrough.tsx). Below 940px the chart pins to the
    top and each step carries its own spec. */
@@ -1358,8 +1254,8 @@
 
   .walk-stage {
     position: sticky;
-    top: 1.5rem;
-    height: calc(100vh - 3rem);
+    top: calc(var(--site-header) + 1.5rem);
+    height: calc(100vh - var(--site-header) - 3rem);
     min-height: 32rem;
     display: grid;
     grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);

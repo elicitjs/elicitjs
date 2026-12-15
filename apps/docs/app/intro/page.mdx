@@ -1,40 +1,24 @@
-import { DocShell } from "../components/DocShell";
-import { Section } from "../components/Section";
-import { Walkthrough } from "../components/intro/Walkthrough";
-import { MarkGallery } from "../components/intro/MarkGallery";
+import { DocShell } from "../../components/DocShell";
+import { Section } from "../../components/Section";
+import { Lead } from "../../components/Lead";
+import { Walkthrough } from "../../components/intro/Walkthrough";
+import { MarkGallery } from "../../components/intro/MarkGallery";
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
 }
 
-<div className="hero">
+# Introduction
 
-# Elicit.js
-
-<div className="hero-tag">
-  Elicit.js is a grammar for <b>visual elicitation</b>. It gives you a concise
-  way to build visualisations that work as elicitation interfaces: charts people
+<Lead>
+  Elicit.js is a grammar for **visual elicitation**. It gives you a concise way
+  to build visualisations that work as elicitation interfaces: charts people
   can change to tell you what they think.
-</div>
+</Lead>
 
-<div className="hero-actions">
-  <a className="hero-btn primary" href="/start">
-    Get started →
-  </a>
-  <a className="hero-btn" href="/api">
-    API reference
-  </a>
-  <span className="hero-install">
-    <span className="sigil">$</span> npm install elicitjs
-  </span>
-</div>
-
-<div className="hero-alpha">
-  Alpha: pre-1.0 and under active development, so expect breaking changes.
-  ESM-only, with `d3` v7 as a peer dependency.
-</div>
-
-</div>
+Alpha: pre-1.0 and under active development, so expect breaking changes.
+Elicit.js is ESM-only, with `d3` v7 as a peer dependency. Install it with
+`npm install elicitjs`.
 
 <Section id="walkthrough" title="Turn a chart into a question">
 

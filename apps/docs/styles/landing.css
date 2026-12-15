@@ -1,0 +1,441 @@
+/* ==========================================================================
+   Landing page (/) — components/landing
+   --------------------------------------------------------------------------
+   Two columns: the copy (tagline with the wordmark and two reels, subtitle,
+   actions) and the showcase (one large live interface over a grid of small
+   ones). Below lg they stack. Colours come only from semantic tokens.
+   ========================================================================== */
+
+@layer components {
+  /* The interfaces set these (Landing.tsx): one variable or data attribute each. */
+  .landing {
+    --accent-l: 0.52;
+    --landing-accent: var(--brand-text);
+    position: relative;
+    isolation: isolate;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+  .dark .landing { --accent-l: 0.8; }
+  @media (min-width: 640px) { .landing { padding: 0 2rem; } }
+
+  /* ── Hero ───────────────────────────────────────────────────────────── */
+  .landing-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+    padding: 2.5rem 0 3.5rem;
+  }
+  @media (min-width: 1024px) {
+    .landing-hero {
+      grid-template-columns: minmax(0, var(--split-l, 0.82fr)) minmax(0, var(--split-r, 1.18fr));
+      transition: grid-template-columns 0.3s ease;
+      gap: 3.5rem;
+      align-items: center;
+      min-height: calc(100svh - var(--site-header));
+      padding: 2rem 0;
+    }
+  }
+  .landing-copy { display: flex; flex-direction: column; align-items: flex-start; }
+
+  .landing-tagline {
+    margin: 0;
+    font-family: var(--font-raleway), var(--font-geist-sans), sans-serif;
+    font-weight: var(--tag-weight, 600);
+    font-size: calc(clamp(2.5rem, 4.6vw, 4rem) * var(--tag-scale, 1));
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+    color: var(--foreground);
+  }
+  /* One line each: a reel widening for a peek then moves nothing else. */
+  .landing-tagline-line { display: block; white-space: nowrap; }
+  /* The reel words' side padding (it keeps glyphs unclipped) would indent them. */
+  .landing-tagline .reel-wrap { margin-left: -0.06em; }
+
+  .landing-sub {
+    margin: 1.5rem 0 0;
+    max-width: 34rem;
+    font-size: calc(clamp(1rem, 1.6vw, 1.15rem) * var(--sub-scale, 1));
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+
+  .landing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin-top: 2rem;
+  }
+  .landing-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 2.375rem;
+    padding: 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--foreground);
+    text-decoration: none;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  .landing-btn:hover { background: var(--muted); }
+  .landing-btn.is-primary { background: var(--primary); border-color: transparent; color: var(--primary-foreground); }
+  .landing-btn.is-primary:hover { background: color-mix(in oklab, var(--primary) 88%, black); }
+  .landing-install {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.375rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--muted);
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+  }
+  .landing-install > span { color: var(--brand-text); }
+
+  /* ── Tagline reels (components/landing/Tagline.tsx) ─────────────────── */
+  .reel-wrap { position: relative; display: inline-block; vertical-align: bottom; }
+  .reel {
+    position: relative;
+    display: block;
+    height: 1.22em;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    outline: none;
+    border-radius: 0.14em;
+    transition: width 0.6s cubic-bezier(0.34, 1.45, 0.64, 1), background-color 0.2s;
+    /* A soft edge, so a peeking word fades in at the rim. */
+    mask-image: linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
+  }
+  .reel:hover,
+  .reel:focus-visible { background: var(--accent); }
+  .reel.is-grabbing { cursor: grabbing; }
+  /* A peek widens the reel first and fast, so the word it looks at shows whole. */
+  .reel.is-peeking { transition: width 0.3s cubic-bezier(0.3, 0, 0.2, 1), background-color 0.2s; }
+  .reel-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    transform: translateY(0);
+    will-change: transform;
+  }
+  .reel-track > span {
+    height: 1.22em;
+    line-height: 1.22em;
+    padding: 0 0.06em;
+    white-space: nowrap;
+    color: var(--landing-accent);
+    opacity: 0.35;
+    user-select: none;
+    transition: opacity 0.3s;
+  }
+  .reel-track > span.is-current,
+  .reel.is-peeking .reel-track > span { opacity: 1; }
+  .reel.is-peeking .reel-track > span:not(.is-current) { opacity: 0.6; }
+
+  .reel-chevron {
+    position: absolute;
+    left: 50%;
+    width: 0.2em;
+    height: 0.2em;
+    border: solid var(--landing-accent);
+    border-width: 2.5px 2.5px 0 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+  }
+  .reel-chevron.is-up { top: -0.16em; transform: translate(-50%, 0.1em) rotate(-45deg); }
+  .reel-chevron.is-down { bottom: -0.16em; transform: translate(-50%, -0.1em) rotate(135deg); }
+  .reel-wrap:hover .reel-chevron,
+  .reel:focus-visible ~ .reel-chevron { opacity: 0.9; }
+  .reel-wrap:hover .reel-chevron.is-up,
+  .reel:focus-visible ~ .reel-chevron.is-up { transform: translate(-50%, 0) rotate(-45deg); }
+  .reel-wrap:hover .reel-chevron.is-down,
+  .reel:focus-visible ~ .reel-chevron.is-down { transform: translate(-50%, 0) rotate(135deg); }
+
+  /* ── Showcase (components/landing/LandingShowcase.tsx) ─────────────── */
+  .landing-show { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  /* No borders: a panel is a soft surface. The hourglass cuts its glass out
+     of this same colour (LandingShowcase.tsx), so keep the two in step. */
+  .landing-feature {
+    display: flex;
+    flex-direction: column;
+    height: clamp(22rem, 56svh, 36rem);
+    border-radius: calc(var(--radius) + 8px);
+    background: var(--surface-subtle);
+    overflow: hidden;
+  }
+  .landing-feature-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.1rem 0;
+  }
+  .landing-feature-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--foreground); }
+  .landing-feature-head p { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--muted-foreground); }
+  .landing-feature-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.9rem; font-size: 0.82rem; }
+  .landing-feature-actions button {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .landing-feature-actions button:hover { color: var(--foreground); }
+  .landing-feature-actions a { color: var(--link); text-decoration: none; }
+  .landing-feature-chart {
+    flex: 1;
+    min-height: 0;
+    padding: 0.75rem 1rem 1rem;
+    animation: landing-in 0.35s ease both;
+  }
+
+  /* A chart box. Each chart draws with responsive: 'scale': the library's
+     viewBox fits the drawing to its svg, and the svg is sized to fit the box
+     both ways and centred in it, so the box never scrolls. The library sizes
+     its container and svg for width only (height: auto); these fit the height too. */
+  .landing-fit {
+    position: relative;
+    overflow: hidden;
+    color: var(--foreground);
+    font-family: system-ui, sans-serif; /* the font the library measures text with */
+    line-height: 1.5;
+  }
+  .landing-fit > div {
+    width: 100% !important;
+    height: 100% !important;
+    box-sizing: border-box;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  /* The chart's own svg only: the UI layer's icons and menus keep their size.
+     It keeps its drawing's shape (--ar, set from chart.metrics()), as large as
+     the box allows: the library maps the pointer and places its UI from the
+     svg's box, which must not be letterboxed. */
+  .landing-fit > div > svg {
+    display: block;
+    width: min(100cqw, 100cqh * var(--ar, 1)) !important;
+    height: auto !important;
+  }
+  /* Stacked, the panel takes its height from the chart, not the screen. */
+  @media (max-width: 1023.98px) {
+    .landing-feature { height: auto; }
+    .landing-feature-chart { flex: none; aspect-ratio: 4 / 3; }
+  }
+  @keyframes landing-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.99); }
+  }
+
+  .landing-thumbs {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  @media (max-width: 639.98px) { .landing-thumbs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .landing-thumb {
+    aspect-ratio: 5 / 4;
+    min-width: 0;
+    padding: 0.3rem;
+    border: 0;
+    border-radius: calc(var(--radius) + 5px);
+    background: var(--surface-subtle);
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .landing-thumb:hover { opacity: 1; transform: translateY(-2px); }
+  .landing-thumb:focus-visible { outline: none; opacity: 1; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+  /* The one shown large: full strength, lifted, with the brand's shadow under it. */
+  .landing-thumb.is-active {
+    opacity: 1;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -10px color-mix(in oklab, var(--brand) 70%, transparent);
+  }
+  /* A picture to pick, not a chart to answer: the large copy takes the gestures. */
+  .landing-thumb > .landing-fit { width: 100%; height: 100%; }
+
+  .landing-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-top: 1px solid var(--border);
+    margin-top: 1rem;
+    padding: 1.5rem 0 2rem;
+    font-size: 0.8rem;
+    color: var(--faint-foreground);
+  }
+
+  /* ── What the interfaces change (showcase.ts) ──────────────────────── */
+  .landing-hero { position: relative; }
+  .landing-copy { position: relative; }
+  /* The line chart: the drawn line under the last word. */
+  .landing-underline {
+    position: absolute;
+    left: 0.04em;
+    right: 0.04em;
+    bottom: -0.1em;
+    width: calc(100% - 0.08em);
+    height: 0.24em;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .landing-underline path {
+    fill: none;
+    stroke: var(--landing-accent);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  /* The map: a dot for each pin. */
+  .landing-pins { position: absolute; inset: -1rem; z-index: -1; pointer-events: none; }
+  .landing-pins > i {
+    position: absolute;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--landing-accent);
+    box-shadow: 0 0 0 0.45rem color-mix(in oklab, var(--landing-accent) 18%, transparent);
+    transform: translate(-50%, -50%);
+    transition: left 0.3s ease, top 0.3s ease;
+  }
+  /* The waffle: the page painted from the bottom up. */
+  .landing-paint {
+    position: absolute;
+    inset: auto -1rem 0;
+    z-index: -2;
+    height: calc(var(--fill, 0) * 100%);
+    /* A soft top edge, so the paint reads as a level, not a box. */
+    background: linear-gradient(to top, color-mix(in oklab, var(--landing-accent) 11%, transparent) 70%, transparent);
+    transition: height 0.35s ease;
+    pointer-events: none;
+  }
+  /* The checkboxes. */
+  .landing[data-grid] {
+    background-image: radial-gradient(color-mix(in oklab, var(--foreground) 16%, transparent) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
+  .landing[data-serif] .landing-tagline { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: -0.01em; }
+  .landing:not([data-round]) :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install, .landing-card, .landing-steps > li) { border-radius: 2px; }
+  .landing[data-shadows] :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install, .landing-card, .landing-steps > li) {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 10px 24px -12px rgb(0 0 0 / 0.28);
+  }
+  /* The buckets: a kind drawn big takes two columns and two rows. */
+  .landing-thumbs { grid-auto-flow: dense; }
+  .landing-thumb.is-big { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
+  .landing-thumb[hidden] { display: none; }
+  /* The large card's note on what the answer changes. */
+  .landing-feature-head p.landing-changes {
+    margin: 0;
+    color: var(--landing-accent);
+    font-weight: 500;
+  }
+
+  /* The notes beside the large chart (LandingShowcase.tsx): what to do, in
+     a margin outside the drawing, with a line to the piece to do it to. They
+     step aside while the pointer is on something it can act on, or presses. */
+  .landing-note {
+    width: max-content;
+    max-width: 8.5rem;
+    color: var(--foreground);
+    font: 500 0.8rem/1.3 var(--font-sans, system-ui, sans-serif);
+    text-wrap: balance;
+    pointer-events: none;
+  }
+  .landing-note[data-side='left'] { text-align: right; }
+  .landing-note:is([data-side='top'], [data-side='bottom']) { max-width: 22rem; text-align: center; }
+  .landing-note-lines {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .landing-note-lines path { fill: none; stroke: var(--muted-foreground); stroke-width: 1; }
+  .landing-note-lines circle { fill: var(--foreground); }
+  .landing-note, .landing-note-lines { transition: opacity 0.25s ease-out !important; }
+  [data-acting] > .elicit-ui > :is(.landing-note, .landing-note-lines) { opacity: 0; }
+
+  /* ── How it works, and the feature cards (Features.tsx) ─────────────── */
+  .landing-features { padding: 3rem 0 2rem; }
+  .landing-features h2 {
+    margin: 0 0 1.25rem;
+    font-family: var(--font-raleway), var(--font-geist-sans), sans-serif;
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .landing-features h2 + .landing-group,
+  .landing-steps + h2 { margin-top: 3rem; }
+  .landing-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  @media (max-width: 899.98px) { .landing-steps { grid-template-columns: minmax(0, 1fr); } }
+  .landing-steps > li {
+    counter-increment: step;
+    min-width: 0;
+    padding: 1.25rem;
+    border-radius: calc(var(--radius) + 8px);
+    background: var(--surface-subtle);
+  }
+  .landing-steps h3::before { content: counter(step) '. '; color: var(--landing-accent); }
+  .landing-steps h3,
+  .landing-card h3,
+  .landing-group > h3 { margin: 0 0 0.35rem; font-size: 1rem; font-weight: 600; }
+  .landing-steps p,
+  .landing-card p { margin: 0; font-size: 0.9rem; line-height: 1.55; color: var(--muted-foreground); }
+  .landing-steps pre {
+    margin: 0.9rem 0 0;
+    padding: 0.75rem 0.85rem;
+    overflow: auto;
+    max-height: 13rem;
+    border-radius: var(--radius);
+    background: var(--background);
+    font: 0.75rem/1.55 var(--font-geist-mono), ui-monospace, monospace;
+  }
+  .landing-group { margin-top: 1.25rem; }
+  .landing-group > h3 { color: var(--muted-foreground); font-weight: 500; }
+  .landing-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+  @media (max-width: 1023.98px) { .landing-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 539.98px) { .landing-cards { grid-template-columns: minmax(0, 1fr); } }
+  .landing-card {
+    display: block;
+    padding: 1.1rem 1.2rem 1.2rem;
+    border-radius: calc(var(--radius) + 8px);
+    background: var(--surface-subtle);
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 0.15s, transform 0.15s;
+  }
+  .landing-card:hover { background: color-mix(in oklab, var(--landing-accent) 8%, var(--surface-subtle)); transform: translateY(-2px); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reel,
+    .reel-track,
+    .landing-thumb { transition: none !important; }
+    .landing-feature-chart { animation: none; }
+  }
+}

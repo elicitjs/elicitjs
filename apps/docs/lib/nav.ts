@@ -4,7 +4,7 @@ export const SITE: NavGroup[] = [
   {
     group: "Start",
     pages: [
-      { href: "/", title: "Intro" },
+      { href: "/intro", title: "Introduction" },
       { href: "/start", title: "Getting started" },
       { href: "/start/agents", title: "Coding agents" },
       { href: "/concepts", title: "Core concepts" },
