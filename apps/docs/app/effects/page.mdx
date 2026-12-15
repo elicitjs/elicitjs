@@ -38,7 +38,7 @@ Every effect answers four questions. Each has its own option.
 
 A state's own options are its **highlight**. `others` is its **mute**: it restyles every row in no state, for as long as the state holds a row. A row in any state is never muted.
 
-By default, hover lights only the editable mark under the pointer. Set `others` or `neighbours` on `hovered`, or link hover across charts, and hover lights the whole row: every mark that draws it, view-only marks too.
+By default, hover lights only the editable mark under the pointer. Set `others` or `neighbours` on `hovered`, or link hover across charts, and hover lights the whole row: every mark that draws it, view-only marks too. In a [hierarchy](/marks/hierarchy), the row brings everything nested inside it, so the mute never fades a hovered container's contents.
 
 `motion` sits beside the states and fades every change in and out. It is on by default wherever a highlight changes other rows: a mute, `neighbours`, or a linked hover. See [Fade in and out](#motion).
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono, Raleway } from 'next/font/google';
 import { ThemeProvider } from '@/components/site/theme';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { SiteShell } from '@/components/site/site-shell';
 import { cn } from '@/lib/utils';
 import './globals.css';
 
@@ -33,7 +34,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body suppressHydrationWarning>
         <ThemeProvider>
-          <TooltipProvider>{children}</TooltipProvider>
+          <TooltipProvider>
+            <SiteShell>{children}</SiteShell>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

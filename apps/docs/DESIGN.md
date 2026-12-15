@@ -14,7 +14,7 @@ light/dark, Lucide icons. Fonts: Geist (UI), Geist Mono (code), Raleway
 | --- | --- | --- |
 | 1. Palette | `styles/brand.css` | Seeds (`--brand-teal`, `--brand-blue`, `--brand-ink`) and the scales mixed from them: `--teal-50…950`, `--blue-50…950`, `--neutral-0…950`. |
 | 2. Roles | `app/globals.css` | Semantic tokens for light (`:root`) and dark (`.dark`): shadcn's roles (`--background`, `--primary`, `--muted-foreground`, `--border`, `--ring`, `--sidebar-*`, `--chart-1…5`) and the docs' own (`--brand`, `--link`, `--surface-subtle`, `--code`, `--success`, `--syntax-*`, …). `@theme inline` exposes them as utilities (`bg-card`, `text-faint-foreground`, `border-border-strong`). |
-| 3. Components | `components/ui/*`, `components/site/*`, `styles/docs.css`, `styles/playground.css` | shadcn primitives; the site shell (sidebar, mobile sheet, brand, theme toggle); and the component classes MDX pages emit (`.lead`, `.intro`, `code.inline`, `.card`, `.api-*`, `.hero-*`). |
+| 3. Components | `components/ui/*`, `components/site/*`, `components/landing/*`, `styles/site.css`, `styles/docs.css`, `styles/landing.css`, `styles/playground.css` | shadcn primitives; the site shell (navbar, sidebar, mobile sheet, brand, theme toggle); the landing page; and the component classes MDX pages emit (`.lead`, `.intro`, `code.inline`, `.card`, `.api-*`). |
 
 Each tier reads only from the tier above. A component never names a hex value
 or a scale step; it names a role.
@@ -32,7 +32,7 @@ or a scale step; it names a role.
 ## Light and dark
 
 `next-themes` puts `.dark` on `<html>`. The default is light, and the reader
-can choose Light, Dark or System from the toggle in the sidebar or top bar.
+can choose Light, Dark or System from the toggle in the navbar.
 
 Code follows the mode too. Every code view (the live editor, read-only and
 folded code, the getData() readout, prose fences, API signatures) colours
@@ -47,23 +47,37 @@ and so do colours an example hardcodes.
 
 ## Layout and breakpoints
 
-- **≥ 1024px (`lg`):** a sticky sidebar beside the content. There is no
-  full-width header, but the "On this page" strip (below) does stick to the top
-  of the content. The library's browser gate drags charts at viewport
-  coordinates, so a chart scrolled under that strip can't be grabbed until it
-  is scrolled down.
-- **< 1024px:** a sticky top bar. The page list opens in a `Sheet`; the strip
-  sticks just under the bar.
+- **The site shell** (`components/site/site-shell.tsx`, in the root layout): a
+  sticky navbar on every route (Home, Docs, MCP, Playground, GitHub, the theme
+  toggle). Its height is `--site-header` in `styles/site.css`; the page's
+  `scroll-padding-top` keeps anchor jumps and scrolled-to elements clear of it.
+  The library's browser gate drags charts at viewport coordinates, so a chart
+  under the navbar can't be grabbed until it is scrolled down.
+- **≥ 1024px (`lg`):** the docs sidebar is a grid column beside the page, 0
+  wide on the landing page and the playground and 16.5rem on every docs route.
+  Moving between the two eases the column open or shut while the nav slides in,
+  so the docs never appear in one frame. The shell stays mounted, so moving
+  between two docs pages changes nothing.
+- **< 1024px:** the navbar's menu button opens the site sections and the page
+  list in a `Sheet`.
 - **The page list** (`lib/nav.ts`, drawn by `components/site/docs-nav.tsx`):
   groups are always open. A group with `chips: true` (Marks, Data, Walkthroughs,
   Editing, UI layer, Appearance) draws its pages as icon chips: add a `chip` short label for a long
   title (the page keeps its full title), and a glyph in
   `components/site/nav-icons.tsx`, keyed by slug for a mark (`bar`) and by full
   route for any other page (`/editing/handles`).
-- **"On this page"** (`PageAnchors`): a thin horizontal strip at the top of the
-  content, one pill per section, sticky. Its height is `--anchor-strip` in
-  `styles/docs.css`, which anchor jumps (`scroll-margin-top`) use to land clear
-  of it.
+- **"On this page"** (`PageToc`, in `components/DocShell.tsx`): a rail beside
+  the page from 1440px, sticky under the navbar, marking the section in view.
+  Narrower, the examples need the width, so it is hidden.
+- **The landing page** (`/`, `components/landing/`): the tagline on the left
+  and a live showcase on the right (`styles/landing.css`). The tagline's two
+  words are reels; the second one picks the large interface, and picking an
+  interface turns it. Each interface's answer changes something in the hero
+  only, so nothing below the fold moves while you use one. Under the hero, the
+  story (`Story.tsx`, steps in `story-steps.tsx`) scrolls chapters on the left
+  beside a pinned stage: a rail of the chapters, the code each step needs and
+  the live interface it builds. Below `lg` the interface pins to the top and
+  each step shows its own code.
 - **> 940px:** an example is a two-column workspace: the code panel (toolbar
   + code) on the left, the chart column (Try hint, chart, getData()) on the
   right. Both share a top and a bottom edge; the code scrolls inside.

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { SITE } from '@/lib/nav';
 import type { NavGroup, NavPage } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -10,9 +10,9 @@ import { NavIcon } from '@/components/site/nav-icons';
 export type Anchor = { id: string; title: string };
 
 /**
- * Sidebar scroll position per surface. Every docs page renders its own
- * DocShell, so the nav remounts on each navigation; without this it would
- * restart at the top and jump.
+ * Sidebar scroll position per surface. The desktop sidebar stays mounted across
+ * docs pages, but the mobile sheet remounts its nav each time it opens; without
+ * this it would restart at the top.
  */
 const savedScroll: Record<string, number> = {};
 
@@ -168,71 +168,42 @@ function RunHeading({ children }: { children: string }) {
 }
 
 /**
- * The sections of the page being read, as a thin strip that sticks to the top
- * of the content (under the mobile top bar below lg). Renders nothing for a
- * page with no sections to jump to. Its height is `--anchor-strip` in
- * docs.css, which anchor jumps use to land clear of it.
+ * The sections of the page being read, as a rail beside the content (from 1440px).
+ * It sticks under the site header and marks the section in view. Renders
+ * nothing for a page with no sections to jump to.
  */
-export function PageAnchors({
+export function PageToc({
   anchors,
   current,
-  onNavigate,
 }: {
   anchors: Anchor[];
   /** The section currently in view, highlighted among the anchors. */
   current: string | null;
-  onNavigate?: () => void;
 }) {
-  const scroller = useRef<HTMLDivElement>(null);
-
-  // Keep the highlighted section in view inside the strip's own horizontal
-  // scroll, without touching the window's.
-  useEffect(() => {
-    const box = scroller.current;
-    const link = box?.querySelector<HTMLElement>('[aria-current="location"]');
-    if (!box || !link) return;
-    const delta =
-      link.getBoundingClientRect().left -
-      box.getBoundingClientRect().left -
-      (box.clientWidth - link.offsetWidth) / 2;
-    box.scrollTo({ left: Math.max(0, box.scrollLeft + delta), behavior: 'smooth' });
-  }, [current]);
-
   const show = anchors.length > 1 || anchors.some((a) => a.id === 'api');
   if (!show) return null;
   return (
-    <nav
-      aria-label="On this page"
-      className="sticky top-14 z-30 border-b border-sidebar-border bg-sidebar shadow-[0_2px_8px_-2px_rgb(0_0_0/0.08)] lg:top-0"
-    >
-      {/* Same width and gutters as the page, so the text lines up with it. */}
-      <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-10">
-        <div
-          ref={scroller}
-          className="flex h-[var(--anchor-strip)] items-stretch gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <span className="hidden shrink-0 items-center text-[0.68rem] font-semibold tracking-[0.08em] text-faint-foreground uppercase sm:flex">
-            On this page
-          </span>
-          {anchors.map((a) => (
+    <nav aria-label="On this page" className="page-toc">
+      <div className="mb-2.5 text-[0.8rem] font-semibold text-foreground">On this page</div>
+      <ul className="m-0 list-none p-0">
+        {anchors.map((a) => (
+          <li key={a.id}>
             <a
-              key={a.id}
               href={`#${a.id}`}
-              onClick={onNavigate}
               aria-current={current === a.id ? 'location' : undefined}
               className={cn(
-                'flex shrink-0 items-center border-b-2 px-0.5 text-[0.8rem] leading-none whitespace-nowrap no-underline transition-colors',
+                '-ml-px block border-l py-1 pl-3 text-[0.8rem] leading-snug no-underline transition-colors',
                 'outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                 current === a.id
                   ? 'border-brand font-medium text-foreground'
-                  : 'border-transparent text-muted-foreground hover:border-border-strong hover:text-foreground',
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
               {a.title}
             </a>
-          ))}
-        </div>
-      </div>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

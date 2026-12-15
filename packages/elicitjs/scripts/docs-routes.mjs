@@ -2,7 +2,7 @@
 // when one has finished building. Shared by `check:warnings` and `verify:browser`.
 
 export const routes = [
-    '/', '/start', '/start/agents', '/api', '/concepts', '/concepts/contracts', '/sizing', '/mobile', '/renderers', '/authoring',
+    '/', '/intro', '/start', '/start/agents', '/api', '/concepts', '/concepts/contracts', '/sizing', '/mobile', '/renderers', '/authoring',
     '/json',
     '/marks/bar', '/marks/rect', '/marks/area', '/marks/tick', '/marks/point',
     '/marks/ellipse', '/marks/curve',
@@ -34,7 +34,7 @@ export const routes = [
 export const asJson = (route) => `${route}?spec=json`;
 
 // Charts on a page that are not example cards, which `pageReady` waits for by selector.
-const OWN_CHARTS = { '/': '.walk-chart svg', '/playground': '.sp-chart svg, .sp-chart canvas' };
+const OWN_CHARTS = { '/': '.landing-feature[data-ready] svg', '/intro': '.walk-chart svg', '/playground': '.sp-chart svg, .sp-chart canvas' };
 
 /**
  * Wait until a docs page has hydrated and every example on it has finished its

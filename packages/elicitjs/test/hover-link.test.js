@@ -277,6 +277,30 @@ describe('neighbours', () => {
         expect(faded(chart)).toEqual([2]);
     });
 
+    it('a hovered hierarchy node keeps its contents lit, without neighbours', async () => {
+        const chart = attach(Elicit({
+            width: 300, height: 200, motion: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 4] }, y: { type: 'quantitative', domain: [0, 4] } },
+                    nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+                },
+            },
+            data: {
+                nodes: ['g', 'a', 'b', 'z'].map((id, i) => ({ id, x: i, y: 2 })),
+                nesting: [{ child: 'a', parent: 'g' }, { child: 'b', parent: 'a' }],
+            },
+            marks: [plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
+            effects: { hovered: { others: { opacity: 0.2 } } },
+        }));
+        await tick();
+        over(chart, 0);
+        expect(faded(chart)).toEqual([3]);
+        over(chart, 1);
+        expect(faded(chart)).toEqual([0, 3]);
+    });
+
     it('warns on a dataset that links no rows', () => {
         const warnings = captureWarnings(() => Elicit({ ...data(), ...view({ effects: { hovered: { neighbours: true } } }) }).destroy());
         expect(warnings.some((w) => w.includes('effects.hovered.neighbours') && w.includes('a network dataset'))).toBe(true);

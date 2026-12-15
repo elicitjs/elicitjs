@@ -1,14 +1,15 @@
-// The docs site itself: the intro walkthrough, the playground and responsive sizing.
+// The docs site itself: the landing page, the site shell, the intro walkthrough,
+// the playground and responsive sizing.
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
 import { test, check, open, errors, settled, at, drag, JSON_SPECS } from './kit.mjs';
 
-test('Intro walkthrough and mark gallery (/)', async ({ page }) => {
-    // The home page drives its charts with external control: scrolling moves
+test('Intro walkthrough and mark gallery (/intro)', async ({ page }) => {
+    // The intro page drives its charts with external control: scrolling moves
     // a drawn pointer that emits drag events on each step, and scrolling back
     // runs the drag in reverse. Your own pointer over the chart must send it
     // away, and a real drag must edit.
     {
-    await open('/', '.walk-chart svg');
+    await open('/intro', '.walk-chart svg');
     const pull = async (from, to) => {
         await page.mouse.move(from.x, from.y);
         await page.mouse.down();
@@ -81,13 +82,200 @@ test('Intro walkthrough and mark gallery (/)', async ({ page }) => {
     }
 });
 
+// The story's steps, in order (apps/docs/components/landing/story-steps.tsx).
+const STORY_STEPS = ['schema', 'bars', 'stack', 'move', 'change', 'create', 'remove', 'sum', 'count', 'jars', 'faces', 'chat', 'app', 'diagram', 'gallery'];
+
+test('Landing page and site shell (/)', async ({ page }) => {
+    // The landing page: a tagline whose two words are reels, beside one large
+    // live interface and a grid of small ones. The second reel and the large
+    // interface follow each other. Selectors track apps/docs/components/landing.
+    await open('/', '.landing-feature[data-ready] svg');
+    const what = page.locator('.reel[data-reel="what"]');
+    const who = page.locator('.reel[data-reel="who"]');
+    const featured = () => page.locator('.landing-feature').getAttribute('data-tile');
+    check('landing: the reels start on "you" and "anything"',
+        (await who.getAttribute('aria-valuetext')) === 'you' && (await what.getAttribute('aria-valuetext')) === 'anything');
+    const thumbs = await page.locator('.landing-thumb').count();
+    check('landing: every small interface is drawn', thumbs === 16
+        && (await page.locator('.landing-thumb .landing-fit > div > svg').count()) === thumbs, String(thumbs));
+    // The reel holds "anything" and one word for each interface.
+    check('landing: every interface has a word on the reel',
+        Number(await what.getAttribute('aria-valuemax')) === thumbs, await what.getAttribute('aria-valuemax'));
+    // Each chart fits its box: the library's viewBox scales it, and no box scrolls.
+    const scrolls = await page.locator('.landing-fit').evaluateAll((bs) => bs
+        .filter((b) => b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1).length);
+    check('landing: no chart box scrolls', scrolls === 0, `${scrolls} scroll`);
+
+    // -- A reel's word shows its interface large
+    await what.focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(400);
+    check('landing: turning the second reel to "kanban boards" shows the kanban large',
+        (await what.getAttribute('aria-valuetext')) === 'kanban boards' && (await featured()) === 'kanban'
+        && (await page.locator('.landing-thumb.is-active').getAttribute('data-tile')) === 'kanban',
+        `${await what.getAttribute('aria-valuetext')} ${await featured()}`);
+
+    // -- Picking an interface turns the reel (a diagram's board must not swallow the click)
+    await page.locator('.landing-thumb[data-tile="cards"]').click();
+    await page.waitForTimeout(700);
+    check('landing: picking the card sort turns the reel to "card sorts"',
+        (await featured()) === 'cards' && (await what.getAttribute('aria-valuetext')) === 'card sorts',
+        `${await featured()} ${await what.getAttribute('aria-valuetext')}`);
+    await page.locator('.landing-thumb[data-tile="map"]').click();
+    await page.waitForTimeout(700);
+    check('landing: picking the map turns the reel to "maps"',
+        (await featured()) === 'map' && (await what.getAttribute('aria-valuetext')) === 'maps',
+        `${await featured()} ${await what.getAttribute('aria-valuetext')}`);
+
+    // -- Dragging a reel up by a line turns it to the next word
+    const box = await who.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - box.height, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    check('landing: dragging a reel up turns it to the word below', (await who.getAttribute('aria-valuetext')) === 'your app',
+        await who.getAttribute('aria-valuetext'));
+
+    // -- The large interface and its small copy share one dataset
+    await page.waitForSelector('.landing-feature[data-tile="map"][data-ready] svg');
+    const pins = (sel) => page.locator(sel).evaluate((el) => el.__chart.getData().length);
+    const big = '.landing-feature-chart > div', small = '.landing-thumb[data-tile="map"] .landing-fit > div';
+    const before = await pins(big);
+    // -- Notes beside the large interface: outside its drawing, each with a line to its piece
+    await page.mouse.move(2, 2);
+    const outside = await page.locator(big).evaluate((host) => {
+        const d = host.querySelector(':scope > svg').getBoundingClientRect();
+        return [...host.querySelectorAll('.landing-note')].map((n) => {
+            const r = n.getBoundingClientRect();
+            return !n.hidden && r.width > 0
+                && (r.right <= d.left + 1 || r.left >= d.right - 1 || r.bottom <= d.top + 1 || r.top >= d.bottom - 1);
+        });
+    });
+    check('landing: the notes sit outside the drawing', outside.length === 2 && outside.every(Boolean), JSON.stringify(outside));
+    const map = await page.locator(`${big} > svg`).boundingBox();
+    const click = { x: map.x + map.width * 0.42, y: map.y + map.height * 0.6 };
+    await page.mouse.click(click.x, click.y);
+    await settled();
+    check('landing: a pin dropped on the large map shows on its small copy too',
+        (await pins(big)) === before + 1 && (await pins(small)) === before + 1, `${before} -> ${await pins(big)} / ${await pins(small)}`);
+    // The svg keeps its drawing's shape in the box, so the pointer maps true.
+    const pin = await page.locator(big).evaluate((el) => {
+        const c = el.__chart;
+        const v = c.scene().filter((p) => p.type === 'circle').sort((a, b) => b.index - a.index)[0];
+        return c.toClient(v.center);
+    });
+    check('landing: a pin lands where it was clicked', Math.hypot(pin.x - click.x, pin.y - click.y) < 3,
+        `${Math.round(pin.x - click.x)}, ${Math.round(pin.y - click.y)}`);
+    // The notes step aside on something to act on (the pin), and come back off it.
+    const acting = () => page.locator(big).evaluate((el) => el.hasAttribute('data-acting'));
+    await page.mouse.move(pin.x, pin.y);
+    await page.waitForTimeout(150);
+    const onPin = await acting();
+    const card = await page.locator('.landing-feature-chart').boundingBox();
+    await page.mouse.move(card.x + 4, card.y + card.height - 4);
+    await page.waitForTimeout(150);
+    const offPin = await acting();
+    check('landing: the notes step aside on a mark to act on, and come back off it', onPin && !offPin, `${onPin} ${offPin}`);
+
+    // -- Every answer changes something on the page (components/landing/showcase.ts)
+    const dots = await page.locator('.landing-pins > i').count();
+    check('landing: each pin puts a dot behind the tagline', dots === before + 1, `${dots} dots`);
+    await page.evaluate(() => {
+        const c = (id) => document.querySelector(`.landing-thumb[data-tile="${id}"] .landing-fit > div`).__chart;
+        c('dial').set('n', 1, { index: 0 });
+        const k = c('kanban'), d = k.getData();
+        const card = d.nodes.find((n) => n.label === 'Subtitle');
+        const off = d.nodes.find((n) => n.label === 'Off the page');
+        k.set('parent', off.id, { index: d.nesting.findIndex((l) => l.child === card.id), table: 'nesting' });
+    });
+    await page.waitForTimeout(300);
+    const weight = await page.locator('.landing-tagline').evaluate((e) => getComputedStyle(e).fontWeight);
+    check('landing: the dial sets the tagline\'s weight', weight === '900', weight);
+    check('landing: a kanban card moved off the page takes its part off',
+        (await page.locator('.landing-sub').count()) === 0);
+    // The spiral's length sets the tagline's letter spacing; the card sort orders the grid.
+    await page.evaluate(() => {
+        const c = (id) => document.querySelector(`.landing-thumb[data-tile="${id}"] .landing-fit > div`).__chart;
+        c('spiral').set('v', 100, { index: 0 });
+        const s = c('cards'), d = s.getData();
+        const card = d.nodes.find((n) => n.label === 'Surveys');
+        const first = d.nodes.find((n) => n.label === 'Show first');
+        s.set('parent', first.id, { index: d.nesting.findIndex((l) => l.child === card.id), table: 'nesting' });
+    });
+    await page.waitForTimeout(300);
+    const spacing = await page.locator('.landing-tagline').evaluate((e) => parseFloat(getComputedStyle(e).letterSpacing) / parseFloat(getComputedStyle(e).fontSize));
+    check('landing: the spiral sets the tagline\'s letter spacing', Math.abs(spacing - 0.1) < 0.005, spacing.toFixed(3));
+    const firstKind = await page.locator('.landing-thumbs').evaluate((g) => {
+        const shown = [...g.children].filter((b) => !b.hidden);
+        return shown.sort((a, b) => getComputedStyle(a).order - getComputedStyle(b).order)[0].dataset.kind;
+    });
+    check('landing: a kind sorted into "Show first" leads the grid', firstKind === 'Surveys', firstKind);
+
+    // -- The story under the hero (components/landing/Story.tsx): a pinned stage
+    // with the code each step needs and the interface it builds.
+    check('story: eight chapters on the rail', (await page.locator('.story-rail-item').count()) === 8);
+    const step = (id) => page.locator('.story-step').nth(STORY_STEPS.indexOf(id));
+    await step('move').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForSelector('.story-view[data-ready] .story-chart svg');
+    await page.waitForTimeout(400);
+    check('story: the "move" step shows its code', (await page.locator('.story-code-pane .story-code').innerText()).includes('edit: move()'));
+    const hours = () => page.locator('.story-rows tbody tr').nth(1).locator('td').nth(1).innerText();
+    const was = await hours();
+    const bar = await page.locator('.story-chart svg rect').evaluateAll((els) => {
+        const r = els.filter((e) => e.__data__?.editable && e.__data__.index === 1).map((e) => e.getBoundingClientRect())[0];
+        return r && { x: r.x + r.width / 2, y: r.y + 3 };
+    });
+    await page.mouse.move(bar.x, bar.y);
+    await page.mouse.down();
+    await page.mouse.move(bar.x, bar.y - 60, { steps: 8 });
+    await page.mouse.up();
+    await settled();
+    check('story: dragging a bar changes its row in the table', Number(await hours()) > Number(was), `${was} -> ${await hours()}`);
+    await page.locator('.story-rail-item', { hasText: 'Widgets' }).click();
+    await page.waitForTimeout(1200);
+    check('story: the rail jumps to a chapter', (await page.locator('.story-rail-item.is-active').innerText()).includes('Widgets'));
+
+    // -- The sidebar is a column 0 wide off the docs, which opens on them
+    const sidebarWidth = () => page.locator('.site-sidebar').evaluate((e) => e.getBoundingClientRect().width);
+    check('shell: no sidebar on the landing page', (await sidebarWidth()) === 0, String(await sidebarWidth()));
+    await page.locator('.site-header nav a', { hasText: 'Docs' }).click();
+    await page.waitForURL(/\/start\/?$/);
+    await page.waitForTimeout(700);
+    check('shell: the sidebar opens on the docs', (await sidebarWidth()) > 250, String(await sidebarWidth()));
+});
+
 test('Playground: spec editor', async ({ page }) => {
     // The playground builds a chart from the JSON in its editor. Its
     // helpers write JSON into the editor, so this checks the path from a
     // helper, through compile(), to a redrawn chart. Selectors track
     // apps/docs/components/playground/*.
     await open('/playground', '.sp-chart svg');
-    const editorText = () => page.locator('.sp-editor .cm-content').innerText();
+    // The whole document, from CodeMirror's view: the DOM holds only the lines
+    // near the editor's viewport, so innerText loses the rest of a long spec.
+    const docOf = () => {
+        const el = document.querySelector('.sp-editor .cm-content');
+        return el.cmTile?.view?.state.doc.toString() ?? el.innerText;
+    };
+    const editorText = () => page.evaluate(docOf);
+    /** Scroll the editor to the first match of `source` (a RegExp source), so its line is drawn. */
+    const reveal = async (source) => {
+        await page.evaluate((src) => {
+            const view = document.querySelector('.sp-editor .cm-content').cmTile?.view;
+            const at = view?.state.doc.toString().search(new RegExp(src));
+            if (view && at >= 0) view.dispatch({ effects: view.constructor.scrollIntoView(at, { y: 'center' }) });
+        }, source);
+        await settled();
+    };
+    /** Wait until the editor's JSON passes `pred` (4 s at most). */
+    const waitDoc = async (pred) => {
+        for (let i = 0; i < 40; i++) {
+            try { if (pred(JSON.parse(await editorText()))) return; } catch { /* mid-edit */ }
+            await page.waitForTimeout(100);
+        }
+        throw new Error('the editor never reached the expected spec');
+    };
     const chartOk = async () => {
         const svgs = await page.locator('.sp-chart svg:not(.lucide)').count();
         const stale = await page.locator('.sp-stale').count();
@@ -123,10 +311,7 @@ test('Playground: spec editor', async ({ page }) => {
     await page.locator('.sp-chip', { hasText: 'Edit on y' }).click({ timeout: 4000 });
     await page.locator('.sp-picker input').fill('move');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => {
-        const text = document.querySelector('.sp-editor .cm-content').innerText;
-        return JSON.parse(text).marks.at(-1).channels.y?.edit;
-    }, null, { timeout: 4000 });
+    await waitDoc((spec) => spec.marks.at(-1).channels.y?.edit);
     const edited = JSON.parse(await editorText()).marks.at(-1).channels.y;
     check('playground: attaching a move keeps the short binding’s field', edited.field === 'share' && edited.edit.type === 'move');
 
@@ -145,12 +330,12 @@ test('Playground: spec editor', async ({ page }) => {
     await page.locator('.sp-select').click();
     await page.locator('.sp-picker input').fill('A bar of link weights');
     await page.keyboard.press('Enter');
+    await reveal('"strength"');
     await page.locator('.sp-editor .cm-content').getByText('"strength"', { exact: true }).first().click();
     await page.locator('.sp-chip', { hasText: 'strength: type' }).click({ timeout: 4000 });
     await page.locator('.sp-picker input').fill('quantitative');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => JSON.parse(document.querySelector('.sp-editor .cm-content').innerText)
-        .schema.tables.links.strength.type === 'quantitative', null, { timeout: 4000 });
+    await waitDoc((spec) => spec.schema.tables.links.strength.type === 'quantitative');
     const tables = JSON.parse(await editorText()).schema.tables;
     check('playground: a nested type helper preserves the domain and sibling tables',
         JSON.stringify(tables.links.strength.domain) === '[0,1]' && !!tables.nodes && !tables.type);
@@ -159,6 +344,7 @@ test('Playground: spec editor', async ({ page }) => {
     await page.locator('.sp-picker input').fill('Weighted links');
     await page.keyboard.press('Enter');
     // Both stroke and strokeWidth bind strength. Either offers the link fields.
+    await reveal('"field":\\s*"strength"');
     await page.locator('.sp-editor .cm-line').filter({ hasText: /"field":\s*"strength"/ }).first()
         .getByText('"strength"', { exact: true }).click();
     await page.locator('.sp-chip', { hasText: /^stroke(Width)? ← field$/ }).click({ timeout: 4000 });

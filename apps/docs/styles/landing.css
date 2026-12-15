@@ -1,0 +1,800 @@
+/* ==========================================================================
+   Landing page (/) — components/landing
+   --------------------------------------------------------------------------
+   Two columns: the copy (tagline with the wordmark and two reels, subtitle,
+   actions) and the showcase (one large live interface over a grid of small
+   ones). Below lg they stack. Colours come only from semantic tokens.
+   ========================================================================== */
+
+@layer components {
+  /* The interfaces set these (Landing.tsx): one variable or data attribute each. */
+  .landing {
+    --accent-l: 0.52;
+    --landing-accent: var(--brand-text);
+    position: relative;
+    isolation: isolate;
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0 1rem;
+  }
+  .dark .landing { --accent-l: 0.8; }
+  @media (min-width: 640px) { .landing { padding: 0 2rem; } }
+
+  /* ── Hero ───────────────────────────────────────────────────────────── */
+  .landing-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+    padding: 2.5rem 0 3.5rem;
+  }
+  @media (min-width: 1024px) {
+    .landing-hero {
+      grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+      gap: 3.5rem;
+      align-items: center;
+      min-height: calc(100svh - var(--site-header));
+      padding: 2rem 0;
+    }
+  }
+  .landing-copy { display: flex; flex-direction: column; align-items: flex-start; }
+
+  .landing-tagline {
+    margin: 0;
+    font-family: var(--font-raleway), var(--font-geist-sans), sans-serif;
+    font-weight: var(--tag-weight, 600);
+    font-size: calc(clamp(2.5rem, 4.6vw, 4rem) * var(--tag-scale, 1));
+    line-height: 1.22;
+    letter-spacing: var(--tag-tracking, -0.02em);
+    color: var(--foreground);
+  }
+  /* One line each: a reel widening for a peek then moves nothing else. */
+  .landing-tagline-line { display: block; white-space: nowrap; }
+  /* The reel words' side padding (it keeps glyphs unclipped) would indent them. */
+  .landing-tagline .reel-wrap { margin-left: -0.06em; }
+
+  .landing-sub {
+    margin: 1.5rem 0 0;
+    max-width: 34rem;
+    font-size: calc(clamp(1rem, 1.6vw, 1.15rem) * var(--sub-scale, 1));
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+
+  .landing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    margin-top: 2rem;
+  }
+  .landing-btn {
+    display: inline-flex;
+    align-items: center;
+    height: 2.375rem;
+    padding: 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--foreground);
+    text-decoration: none;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+  .landing-btn:hover { background: var(--muted); }
+  .landing-btn.is-primary { background: var(--primary); border-color: transparent; color: var(--primary-foreground); }
+  .landing-btn.is-primary:hover { background: color-mix(in oklab, var(--primary) 88%, black); }
+  .landing-install {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.375rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 2px);
+    background: var(--muted);
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+  }
+  .landing-install > span { color: var(--brand-text); }
+
+  /* ── Tagline reels (components/landing/Tagline.tsx) ─────────────────── */
+  .reel-wrap { position: relative; display: inline-block; vertical-align: bottom; }
+  .reel {
+    position: relative;
+    display: block;
+    height: 1.22em;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    outline: none;
+    border-radius: 0.14em;
+    transition: width 0.6s cubic-bezier(0.34, 1.45, 0.64, 1), background-color 0.2s;
+    /* A soft edge, so a peeking word fades in at the rim. */
+    mask-image: linear-gradient(to bottom, transparent, #000 4%, #000 96%, transparent);
+  }
+  .reel:hover,
+  .reel:focus-visible { background: var(--accent); }
+  .reel.is-grabbing { cursor: grabbing; }
+  /* A peek widens the reel first and fast, so the word it looks at shows whole. */
+  .reel.is-peeking { transition: width 0.3s cubic-bezier(0.3, 0, 0.2, 1), background-color 0.2s; }
+  .reel-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    transform: translateY(0);
+    will-change: transform;
+  }
+  .reel-track > span {
+    height: 1.22em;
+    line-height: 1.22em;
+    padding: 0 0.06em;
+    white-space: nowrap;
+    color: var(--landing-accent);
+    opacity: 0.35;
+    user-select: none;
+    transition: opacity 0.3s;
+  }
+  .reel-track > span.is-current,
+  .reel.is-peeking .reel-track > span { opacity: 1; }
+  .reel.is-peeking .reel-track > span:not(.is-current) { opacity: 0.6; }
+
+  .reel-chevron {
+    position: absolute;
+    left: 50%;
+    width: 0.2em;
+    height: 0.2em;
+    border: solid var(--landing-accent);
+    border-width: 2.5px 2.5px 0 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+  }
+  .reel-chevron.is-up { top: -0.16em; transform: translate(-50%, 0.1em) rotate(-45deg); }
+  .reel-chevron.is-down { bottom: -0.16em; transform: translate(-50%, -0.1em) rotate(135deg); }
+  .reel-wrap:hover .reel-chevron,
+  .reel:focus-visible ~ .reel-chevron { opacity: 0.9; }
+  .reel-wrap:hover .reel-chevron.is-up,
+  .reel:focus-visible ~ .reel-chevron.is-up { transform: translate(-50%, 0) rotate(-45deg); }
+  .reel-wrap:hover .reel-chevron.is-down,
+  .reel:focus-visible ~ .reel-chevron.is-down { transform: translate(-50%, 0) rotate(135deg); }
+
+  /* ── Showcase (components/landing/LandingShowcase.tsx) ─────────────── */
+  .landing-show { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+  /* No borders: a panel is a soft surface. The hourglass cuts its glass out
+     of this same colour (LandingShowcase.tsx), so keep the two in step. */
+  .landing-feature {
+    display: flex;
+    flex-direction: column;
+    height: clamp(22rem, 56svh, 36rem);
+    border-radius: calc(var(--radius) + 8px);
+    background: var(--surface-subtle);
+    overflow: hidden;
+  }
+  .landing-feature-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.9rem 1.1rem 0;
+  }
+  .landing-feature-head h2 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--foreground); }
+  .landing-feature-head p { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--muted-foreground); }
+  .landing-feature-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.9rem; font-size: 0.82rem; }
+  .landing-feature-actions button {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .landing-feature-actions button:hover { color: var(--foreground); }
+  .landing-feature-actions a { color: var(--link); text-decoration: none; }
+  .landing-feature-chart {
+    flex: 1;
+    min-height: 0;
+    padding: 0.75rem 1rem 1rem;
+    animation: landing-in 0.35s ease both;
+  }
+
+  /* A chart box. Each chart draws with responsive: 'scale': the library's
+     viewBox fits the drawing to its svg, and the svg is sized to fit the box
+     both ways and centred in it, so the box never scrolls. The library sizes
+     its container and svg for width only (height: auto); these fit the height too. */
+  .landing-fit {
+    position: relative;
+    overflow: hidden;
+    color: var(--foreground);
+    font-family: system-ui, sans-serif; /* the font the library measures text with */
+    line-height: 1.5;
+  }
+  .landing-fit > div {
+    width: 100% !important;
+    height: 100% !important;
+    box-sizing: border-box;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  /* The chart's own svg only: the UI layer's icons and menus keep their size.
+     It keeps its drawing's shape (--ar, set from chart.metrics()), as large as
+     the box allows: the library maps the pointer and places its UI from the
+     svg's box, which must not be letterboxed. */
+  .landing-fit > div > svg {
+    display: block;
+    width: min(100cqw, 100cqh * var(--ar, 1)) !important;
+    height: auto !important;
+  }
+  /* Stacked, the panel takes its height from the chart, not the screen. */
+  @media (max-width: 1023.98px) {
+    .landing-feature { height: auto; }
+    .landing-feature-chart { flex: none; aspect-ratio: 4 / 3; }
+  }
+  @keyframes landing-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.99); }
+  }
+
+  .landing-thumbs {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  @media (max-width: 639.98px) { .landing-thumbs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .landing-thumb {
+    aspect-ratio: 5 / 4;
+    min-width: 0;
+    padding: 0.3rem;
+    border: 0;
+    border-radius: calc(var(--radius) + 5px);
+    background: var(--surface-subtle);
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+  }
+  .landing-thumb:hover { opacity: 1; transform: translateY(-2px); }
+  .landing-thumb:focus-visible { outline: none; opacity: 1; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
+  /* The one shown large: full strength, lifted, with the brand's shadow under it. */
+  .landing-thumb.is-active {
+    opacity: 1;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px -10px color-mix(in oklab, var(--brand) 70%, transparent);
+  }
+  /* A picture to pick, not a chart to answer: the large copy takes the gestures. */
+  .landing-thumb > .landing-fit { width: 100%; height: 100%; }
+
+  .landing-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-top: 1px solid var(--border);
+    margin-top: 1rem;
+    padding: 1.5rem 0 2rem;
+    font-size: 0.8rem;
+    color: var(--faint-foreground);
+  }
+
+  /* ── What the interfaces change (showcase.ts) ──────────────────────── */
+  .landing-hero { position: relative; }
+  .landing-copy { position: relative; }
+  /* The line chart: the drawn line under the last word. */
+  .landing-underline {
+    position: absolute;
+    left: 0.04em;
+    right: 0.04em;
+    bottom: -0.1em;
+    width: calc(100% - 0.08em);
+    height: 0.24em;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .landing-underline path {
+    fill: none;
+    stroke: var(--landing-accent);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  /* The map: a dot for each pin. */
+  .landing-pins { position: absolute; inset: -1rem; z-index: -1; pointer-events: none; }
+  .landing-pins > i {
+    position: absolute;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--landing-accent);
+    box-shadow: 0 0 0 0.45rem color-mix(in oklab, var(--landing-accent) 18%, transparent);
+    transform: translate(-50%, -50%);
+    transition: left 0.3s ease, top 0.3s ease;
+  }
+  /* The waffle: the page painted from the bottom up. */
+  .landing-paint {
+    position: absolute;
+    inset: auto -1rem 0;
+    z-index: -2;
+    height: calc(var(--fill, 0) * 100%);
+    /* A soft top edge, so the paint reads as a level, not a box. */
+    background: linear-gradient(to top, color-mix(in oklab, var(--landing-accent) 11%, transparent) 70%, transparent);
+    transition: height 0.35s ease;
+    pointer-events: none;
+  }
+  /* The checkboxes. */
+  .landing[data-grid] {
+    background-image: radial-gradient(color-mix(in oklab, var(--foreground) 16%, transparent) 1px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
+  .landing[data-serif] .landing-tagline { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: calc(var(--tag-tracking, -0.02em) + 0.01em); }
+  .landing:not([data-round]) :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install) { border-radius: 2px; }
+  .landing[data-shadows] :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install) {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 10px 24px -12px rgb(0 0 0 / 0.28);
+  }
+  /* The buckets: a kind drawn big takes two columns and two rows. */
+  .landing-thumbs { grid-auto-flow: dense; }
+  .landing-thumb.is-big { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; }
+  .landing-thumb[hidden] { display: none; }
+  /* The large card's note on what the answer changes. */
+  .landing-feature-head p.landing-changes {
+    margin: 0;
+    color: var(--landing-accent);
+    font-weight: 500;
+  }
+
+  /* The notes beside the large chart (LandingShowcase.tsx): what to do, in
+     a margin outside the drawing, with a line to the piece to do it to. They
+     step aside while the pointer is on something it can act on, or presses. */
+  .landing-note {
+    width: max-content;
+    max-width: 8.5rem;
+    color: var(--foreground);
+    font: 500 0.8rem/1.3 var(--font-sans, system-ui, sans-serif);
+    text-wrap: balance;
+    pointer-events: none;
+  }
+  .landing-note[data-side='left'] { text-align: right; }
+  .landing-note:is([data-side='top'], [data-side='bottom']) { max-width: 22rem; text-align: center; }
+  .landing-note-lines {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .landing-note-lines path { fill: none; stroke: var(--muted-foreground); stroke-width: 1; }
+  .landing-note-lines circle { fill: var(--foreground); }
+  .landing-note, .landing-note-lines { transition: opacity 0.25s ease-out !important; }
+  [data-acting] > .elicit-ui > :is(.landing-note, .landing-note-lines) { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reel,
+    .reel-track,
+    .landing-thumb { transition: none !important; }
+    .landing-feature-chart { animation: none; }
+  }
+}
+
+/* ==========================================================================
+   The story under the hero (components/landing/Story.tsx, story-steps.tsx)
+   --------------------------------------------------------------------------
+   Chapters of steps scroll on the left. The stage stays pinned beside them:
+   a rail naming the chapters, the code the step needs, and the live
+   interface it builds. Below lg the interface pins to the top and each step
+   carries its own code.
+   ========================================================================== */
+
+@layer components {
+  .story { padding: 5rem 0 2rem; }
+  .story-intro { max-width: 46rem; }
+  .story-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--landing-accent);
+  }
+  .story-kicker { margin: 0 0 0.75rem; }
+  .story-intro h2,
+  .story-end h2 {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 4.2vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .story-intro p:last-child,
+  .story-end p {
+    margin: 1rem 0 0;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+
+  .story-body {
+    margin-top: 4.5rem;
+    display: grid;
+    grid-template-columns: minmax(17rem, 0.6fr) minmax(0, 1.4fr);
+    gap: 3rem;
+  }
+  .story-steps { min-width: 0; padding: 14vh 0 34vh; }
+
+  .story-chapter + .story-chapter { margin-top: 8vh; }
+
+  .story-step {
+    min-height: 62vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    opacity: 0.32;
+    transform: translateY(0.75rem);
+    transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .story-step.is-active { opacity: 1; transform: none; }
+  /* One paragraph a step; the part to look at is bold, in the text's own colour. */
+  .story-step p { margin: 0; font-size: clamp(1.15rem, 1.35vw, 1.3rem); line-height: 1.6; color: var(--muted-foreground); }
+  .story-step p b { font-weight: 600; color: var(--foreground); }
+  /* A chapter's first step names it, smaller than the text under it. */
+  .story-step p.story-label {
+    margin-bottom: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--landing-accent);
+  }
+  .story-label-num { margin-right: 0.4rem; color: var(--faint-foreground); }
+  .story-step a.story-more {
+    margin-top: 0.9rem;
+    align-self: flex-start;
+    font-size: 0.85rem;
+    color: var(--link);
+    text-decoration: none;
+  }
+  .story-step a.story-more:hover { text-decoration: underline; }
+  .story-step.is-active code.story-ref { cursor: help; border-bottom: 1px dotted var(--landing-accent); }
+  .story-inline { display: none; }
+
+  /* ── The stage ───────────────────────────────────────────────────── */
+  .story-stage {
+    position: sticky;
+    top: calc(var(--site-header) + 1.25rem);
+    height: calc(100svh - var(--site-header) - 2.5rem);
+    min-height: 34rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-self: start;
+    min-width: 0;
+  }
+
+  /* The chapters, each with a line that fills as you pass it. */
+  .story-rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.4rem; }
+  .story-rail-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.6rem 0 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    font: inherit;
+    color: var(--faint-foreground);
+    cursor: pointer;
+    transition: color 0.3s;
+  }
+  .story-rail-item::before,
+  .story-rail-item::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--border);
+  }
+  .story-rail-item::after {
+    background: var(--landing-accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .story-rail-item.is-past::after,
+  .story-rail-item.is-active::after { transform: scaleX(1); }
+  .story-rail-item:hover,
+  .story-rail-item.is-active { color: var(--foreground); }
+  .story-rail-item:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
+  .story-rail-num { font-family: var(--font-mono); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+  .story-rail-item.is-active .story-rail-num { color: var(--landing-accent); }
+  .story-rail-name { overflow: hidden; font-size: 0.8rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+
+  .story-panes {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 0.75rem;
+  }
+  /* A diagram lays itself out across its width: give it the room. */
+  .story-panes[data-wide] { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); }
+  .story-pane {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: calc(var(--radius) + 8px);
+    overflow: hidden;
+  }
+  .story-code-pane { border: 1px solid var(--code-border); background: var(--code); }
+  .story-view-pane { background: var(--surface-subtle); }
+  .story-pane-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid var(--code-border);
+    background: var(--code-chrome);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+  .story-file { color: var(--code-foreground); font-weight: 600; }
+
+  /* The code: the step's lines bright, the rest dimmed; lines come in one by one. */
+  .story-code {
+    flex: 1;
+    margin: 0;
+    padding: 0.75rem 0 3rem;
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.7;
+    color: var(--code-foreground);
+  }
+  .story-code .ln {
+    display: block;
+    padding-right: 1rem;
+    border-left: 3px solid transparent;
+    white-space: pre-wrap;
+    animation: story-line 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 18ms);
+    transition: opacity 0.3s, background-color 0.3s;
+  }
+  .story-code:has(.is-focus) .ln:not(.is-focus, .is-ref) { opacity: 0.5; }
+  .story-code .ln.is-focus {
+    border-left-color: var(--brand);
+    background: color-mix(in oklab, var(--brand) 11%, transparent);
+  }
+  .story-code .ln.is-add { animation-name: story-line, story-add; animation-duration: 0.5s, 1.4s; }
+  .story-code .ln.is-ref { opacity: 1; background: color-mix(in oklab, var(--syntax-number) 18%, transparent); }
+  .story-code .c { color: var(--code-muted); font-style: italic; }
+  .story-code .s { color: var(--syntax-string); }
+  .story-code .n { color: var(--syntax-number); }
+  .story-code .k { color: var(--syntax-keyword); }
+  .story-code .f { color: var(--syntax-function); }
+  @keyframes story-line { from { opacity: 0; transform: translateX(-0.4rem); } }
+  @keyframes story-add { from { background: color-mix(in oklab, var(--brand) 38%, transparent); } }
+
+  /* The interface, its question and its rows. */
+  .story-view {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.1rem 1.2rem 1.2rem;
+    overflow: hidden;
+  }
+  .story-question { margin: 0; font-family: var(--font-heading); font-size: 1.15rem; font-weight: 600; line-height: 1.3; }
+  .story-view { justify-content: center; }
+  /* The widget picks stay at the top; the widget centres in the space below. */
+  .story-view[data-view="widgets"] { justify-content: flex-start; }
+  .story-view[data-view="widgets"] .story-chart { margin-block: auto; }
+  /* The chart's box takes its drawing's shape (--ar), shrinking on a short window. */
+  .story-chart { flex: 0 1 auto; min-height: 6rem; aspect-ratio: var(--ar, 1.4); animation: story-in 0.45s ease both; }
+  @keyframes story-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+
+  /* A chart box, as on the hero: the svg keeps its drawing's shape (--ar) as large as the box allows. */
+  .story-fit {
+    position: relative;
+    overflow: hidden;
+    color: var(--foreground);
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  .story-fit > div {
+    width: 100% !important;
+    height: 100% !important;
+    box-sizing: border-box;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  .story-fit > div > svg {
+    display: block;
+    width: min(100cqw, 100cqh * var(--ar, 1)) !important;
+    height: auto !important;
+  }
+
+  .story-rows {
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--background);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+  .story-rows-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.4rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 0.7rem;
+  }
+  .story-rows-head > :first-child { color: var(--foreground); font-weight: 600; }
+  .story-rows table { width: 100%; border-collapse: collapse; }
+  .story-rows th,
+  .story-rows td { padding: 0.22rem 0.8rem; text-align: left; }
+  .story-rows th { font-weight: 600; color: var(--syntax-property, var(--foreground)); }
+  .story-rows td.is-num { font-variant-numeric: tabular-nums; color: var(--syntax-number); }
+  .story-rows td:not(.is-num) { color: var(--syntax-string); }
+  .story-rows tr + tr td { border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+  .story-rows tbody tr.is-new { animation: story-add 1.2s ease-out; }
+  .story-type {
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--landing-accent) 14%, transparent);
+    font-size: 0.65rem;
+    font-weight: 500;
+    color: var(--landing-accent);
+  }
+  .story-rows.is-big { font-size: 0.92rem; }
+  .story-rows.is-big th,
+  .story-rows.is-big td { padding: 0.5rem 1rem; }
+  .story-rows.is-big { animation: story-in 0.45s ease both; }
+  .story-flash { border-radius: 2px; animation: story-flash 0.6s ease-out; }
+  @keyframes story-flash { from { background: color-mix(in oklab, var(--syntax-number) 30%, transparent); } }
+
+  /* The chat and the app, for the agents' chapter. */
+  .story-chat { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; font-size: 0.88rem; animation: story-in 0.45s ease both; }
+  .story-msg {
+    align-self: flex-start;
+    max-width: 88%;
+    margin: 0;
+    padding: 0.5rem 0.8rem;
+    border-radius: 1rem;
+    background: var(--background);
+    line-height: 1.5;
+  }
+  .story-msg.is-person { align-self: flex-end; background: var(--primary); color: var(--primary-foreground); }
+  .story-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 0 1 auto;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--card);
+    overflow: hidden;
+  }
+  .story-card > .story-fit { flex: 0 1 auto; min-height: 6rem; aspect-ratio: var(--ar, 1.4); margin: 0.5rem; }
+  .story-reads { margin: 0; padding: 0.5rem 0.8rem; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted-foreground); }
+  .story-reads b { color: var(--foreground); font-weight: 600; }
+  .story-view[data-view="chat"] > .story-chat { flex: 0 1 auto; }
+
+  .story-app { display: flex; flex-direction: column; gap: 0.75rem; flex: 0 1 auto; min-height: 0; animation: story-in 0.45s ease both; }
+  .story-log {
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    list-style: none;
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--code);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    line-height: 1.7;
+    color: var(--code-foreground);
+  }
+  .story-log li { animation: story-line 0.5s ease both; }
+  .story-log li:nth-child(2) { animation-delay: 0.25s; }
+  .story-log li:nth-child(3) { animation-delay: 0.5s; }
+  .story-log li:nth-child(4) { animation-delay: 0.75s; }
+  .story-log li:nth-child(5) { animation-delay: 1s; }
+  .story-log li::before { content: "agent  "; color: var(--code-muted); }
+  .story-log li.is-person::before { content: "you    "; color: var(--syntax-keyword); }
+  .story-log code { color: var(--syntax-function); }
+  .story-preview { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); overflow: hidden; }
+  .story-preview-bar { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.7rem; border-bottom: 1px solid var(--border); font-size: 0.7rem; color: var(--muted-foreground); }
+  .story-preview-bar i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--border-strong, var(--border)); }
+  .story-preview-bar span { margin-left: 0.5rem; font-family: var(--font-mono); }
+  .story-preview > .story-fit { flex: 0 1 auto; min-height: 6rem; aspect-ratio: var(--ar, 1.4); margin: 0.5rem; }
+
+  /* The widgets to pick from. */
+  .story-picks { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .story-pick {
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--background);
+    font: inherit;
+    font-size: 0.82rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .story-pick:hover { color: var(--foreground); }
+  .story-pick.is-active { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+
+  /* The drawn pointer that shows each step's gesture. */
+  .story-pointer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .story-pointer.is-on { opacity: 1; }
+  .story-pointer svg { display: block; transform-origin: 3px 2px; transition: transform 0.15s; }
+  .story-pointer path { fill: var(--foreground); stroke: var(--background); stroke-width: 1.6; stroke-linejoin: round; }
+  .story-pointer.is-down svg { transform: scale(0.82); }
+
+  .story-end { padding: 10vh 0 6vh; text-align: center; }
+  .story-end .landing-actions { justify-content: center; }
+
+  /* ── Narrow: the interface pins to the top; each step carries its own code. ── */
+  @media (max-width: 1023.98px) {
+    .story { padding-top: 3rem; }
+    .story-body { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .story-stage {
+      grid-row: 1;
+      z-index: 5;
+      top: var(--site-header);
+      height: auto;
+      min-height: 0;
+      padding: 0.5rem 0;
+      background: var(--background);
+    }
+    .story-rail { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.25rem; }
+    .story-rail-name { display: none; }
+    .story-rail-item { padding-top: 0.4rem; }
+    .story-panes, .story-panes[data-wide] { grid-template-columns: minmax(0, 1fr); }
+    .story-code-pane { display: none; }
+    .story-view { height: 42svh; padding: 0.75rem; gap: 0.5rem; }
+    .story-question { font-size: 0.95rem; }
+    .story-rows { display: none; }
+    .story-view[data-view="rows"] .story-rows { display: block; overflow: auto; }
+    .story-log { display: none; }
+    .story-steps { padding: 4vh 0 20vh; }
+    .story-chapter + .story-chapter { margin-top: 4vh; }
+    .story-step p { font-size: 1.08rem; }
+    .story-body { margin-top: 2rem; }
+    .story-step { min-height: 60svh; }
+    .story-inline { display: block; margin-top: 1rem; border: 1px solid var(--code-border); border-radius: var(--radius); background: var(--code); overflow: hidden; }
+    .story-inline .story-code { max-height: 16rem; padding: 0.5rem 0; font-size: 0.72rem; }
+    .story-inline .story-code .ln { animation: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .story-step,
+    .story-rail-item::after { transition: none; }
+    .story-code .ln,
+    .story-chart,
+    .story-rows,
+    .story-chat,
+    .story-app,
+    .story-log li,
+    .story-flash { animation: none !important; }
+  }
+}

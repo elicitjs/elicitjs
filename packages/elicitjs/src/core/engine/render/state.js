@@ -80,6 +80,13 @@ export function statePass(ctx) {
             if (near != null) addRow(hoveredByTable, f.table, near);
             if (ui.hover && ui.hover.featureId === f.id && ui.hover.index != null) addRow(hoveredByTable, f.table, ui.hover.index);
         }
+        // A hierarchy node's contents are part of it: they light with it, so a
+        // mute never fades what sits inside the hovered node.
+        const nodeRows = hierarchyNodes ? hoveredByTable[hierarchyNodes] : null;
+        if (nodeRows && nodeRows.size) {
+            const tree = treeOf(schemaSpec, chart.tables);
+            for (const i of [...nodeRows]) for (const d of tree.descendantsOf(i)) nodeRows.add(d);
+        }
     }
     withNeighbours(effects.hovered, hoveredByTable);
 
