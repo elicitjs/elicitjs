@@ -1,0 +1,73 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import aCrosshairWithReadouts from './_examples/a-crosshair-with-readouts.example.txt';
+import aTipInYourOwnWords from './_examples/a-tip-in-your-own-words.example.txt';
+import aTipOnEveryBar from './_examples/a-tip-on-every-bar.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Tooltips & crosshair
+
+<Lead>`guides.tip` shows the row under the pointer, and `guides.crosshair` reads both axes under it. `tip: true` on any mark is the short form of a tip. Both follow the pointer and let every gesture pass through, so you can drag a mark while reading it.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="tips" title="Tooltips">
+
+`tip: true` on any mark shows a tooltip of the row under the pointer: one `column: value` line per column. Pass a list of columns (`tip: ["city", "rain"]`) to show only those, or a function of the row (`tip: (d) => string`) for your own wording.
+
+A tip is a guide, so gestures pass through it: drag a bar while its tooltip is showing. It also shows on read-only rows, such as a locked seed or a [context row](/editing/existence#context).
+
+<Example
+  code={aTipOnEveryBar}
+  title="A tip on every bar"
+  blurb="tip: true on a barY with move(). The tooltip follows the pointer; the drag works underneath."
+  try={(
+    <>
+      <b>Hover</b> a bar to read it · <b>drag</b> it while the tip is showing.
+    </>
+  )}
+/>
+
+`guides.tip()` is the long form. `text` takes the columns or a function of the row returning a string or an array of lines. `anchor: "mark"` pins the box beside the mark's centre instead of the pointer, and `mark` limits it to the mark with that `id`. `format` sets how numbers print, as a d3 format specifier or a function.
+
+On a touch screen the tip shows while your finger is on the chart. Set `touch: false` to show it only for a mouse. See [Mobile & touch](/mobile#hover).
+
+<Example
+  code={aTipInYourOwnWords}
+  title="A tip in your own words"
+  blurb={"guides.tip({ anchor: \"mark\", text: (d) => [...] }) writes two lines beside the point."}
+  try={(
+    <>
+      <b>Hover</b> a point to read its share · <b>drag</b> it up or down.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="crosshair" title="Crosshair">
+
+`guides.crosshair()` draws dashed rules through the pointer across the plot. Each rule reads the value under the pointer off its axis, at the plot's bottom and left edges. Set `x: false` or `y: false` to draw one rule, and `readout: false` to drop the labels. `format` sets how the readouts print.
+
+The rules hide when the pointer leaves the plot. Gestures pass through them. On a touch screen they follow your finger while it is down; `touch: false` turns that off.
+
+<Example
+  code={aCrosshairWithReadouts}
+  title="A crosshair with readouts"
+  blurb={"guides.crosshair({ format: \".1f\" }) reads hours and score under the pointer."}
+  try={(
+    <>
+      <b>Move</b> over the plot to read both axes · <b>drag</b> a point to an exact value.
+    </>
+  )}
+/>
+
+</Section>

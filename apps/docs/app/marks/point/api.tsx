@@ -55,7 +55,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A tooltip of the row under the pointer, as on every mark: all columns, the listed ones, or your own text. See <a href="/guides#tips">Tooltips</a>.
+            A tooltip of the row under the pointer, as on every mark: all columns, the listed ones, or your own text. See <a href="/guides/tooltips#tips">Tooltips</a>.
           </>
         ),
       },

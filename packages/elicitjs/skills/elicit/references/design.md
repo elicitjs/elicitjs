@@ -26,7 +26,7 @@ Asking is visualization in reverse: the person encodes what they believe with a 
 
 3. **A glyph whose parts carry the fields**, when one picture should hold several answers: [glyphs.md](glyphs.md).
 4. **Rules and feedback.** Constraints keep the answer valid (`maintainSum`, `ordering`, `snap`). Guides show it while the person works (`remaining`, `tip`).
-5. **Say the gestures** in the `caption`, one short sentence each.
+5. **Say the gestures** in the `caption`, one short sentence each, or on the chart: `guide: { annotate: true }` on an edit writes its gesture beside its mark, and `guides.annotate(text, { at })` says what to do or what a piece means (`example:guides/annotate/annotations-that-say-what-to-do`).
 
 ## Verify
 

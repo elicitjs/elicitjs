@@ -513,7 +513,7 @@ test('gallery-findings features', async ({ page }) => {
         bsAfter.map((d) => d.lo).join(','));
 
     // A tip shows the row under the pointer and never blocks the drag beneath it.
-    await open('/guides', '#tips svg rect.mark');
+    await open('/guides/tooltips', '#tips svg rect.mark');
     const tipBar = await boxCentre(page.locator('#tips svg rect.mark').nth(1));
     await page.mouse.move(tipBar.x, tipBar.y + tipBar.b.height / 4);
     await settled();
@@ -638,7 +638,7 @@ test('gallery-findings features', async ({ page }) => {
         && Math.abs(ibTile.step - ibTile.h) < 0.5, JSON.stringify(ibTile));
 
     // A point on a guides.image picture still drags.
-    await open('/guides', '#image svg circle.mark');
+    await open('/guides/rules', '#image svg circle.mark');
     const giEl = '#image .chart > div';
     const giBefore = await page.$eval(giEl, (e) => JSON.stringify(e.__chart.getData()));
     const gi = await boxCentre(page.locator('#image svg circle.mark').first());

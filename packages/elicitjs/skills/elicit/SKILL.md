@@ -48,7 +48,8 @@ Most requests have a mark or an example already. Start from the closest one, kee
 - A 2-D estimate with spread on each axis: `ellipse`, `example:marks/ellipse/two-uncertainties`.
 - A range on a bar, by its edges or its body: `example:marks/bar/brush-edges-body-together`.
 - How a week is going, as a plant that grows: `example:case-studies/glyphs/wellbeing-plant`.
-- Things placed on a picture or floor plan: `guides.image`, `example:guides/a-floor-plan-to-place-things-on`.
+- Things placed on a picture or floor plan: `guides.image`, `example:guides/rules/a-floor-plan-to-place-things-on`.
+- Annotations on the chart that say what to do or what a piece means: `guides.annotate`, or `guide: { annotate: true }` on an edit, `example:guides/annotate/annotations-that-say-what-to-do`.
 - Sticky notes to write and arrange: `sticker`, `example:marks/sticker/sticky-notes`; a flowchart: `example:marks/sticker/flowchart`.
 - Cards sorted into buckets: a hierarchy, `example:marks/hierarchy/containers/buckets`.
 - Bars or points dragged to an estimate: `barY` with a `move` edit, and `maintainSum` when they must add up.

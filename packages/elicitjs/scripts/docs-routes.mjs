@@ -20,7 +20,7 @@ export const routes = [
     '/editing/external-controls',
     '/ui',
     '/editing/history', '/widgets', '/widgets/diagrams', '/scales', '/schema', '/structure', '/diagrams', '/dataset', '/constraints', '/layout',
-    '/effects', '/guides', '/theming', '/theming/themes', '/looks', '/playground',
+    '/effects', '/guides', '/guides/edit', '/guides/rules', '/guides/tooltips', '/guides/annotate', '/theming', '/theming/themes', '/looks', '/playground',
     '/case-studies/glyphs',
     '/case-studies/du-bois-wrapped', '/case-studies/du-bois-spiral',
 ];

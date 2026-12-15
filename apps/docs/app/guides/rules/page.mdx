@@ -1,0 +1,82 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import aFloorPlanToPlaceThingsOn from './_examples/a-floor-plan-to-place-things-on.example.txt';
+import aTargetBandWithARule from './_examples/a-target-band-with-a-rule.example.txt';
+import howMuchIsLeftToAllocate from './_examples/how-much-is-left-to-allocate.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Rules, regions & counts
+
+<Lead>`guides.rule` draws a reference line, `guides.region` shades a band and `guides.image` puts a picture behind the marks. Each is placed in data space through the chart's scales, so it stays put as the marks move. `guides.remaining` states how much of a total is left to place.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="annotations" title="Rule and region">
+
+Annotations you declare in `guides: [...]`. `guides.region` shades a band, `guides.rule` draws a reference line. Both position in data space through the same scales a mark uses, so they stay put as points move.
+
+<Example
+  code={aTargetBandWithARule}
+  title="A target band with a rule"
+  blurb="guides.region shades 40–60; guides.rule marks the midpoint."
+  try={(
+    <>
+      <b>Drag</b> a dot in and out of the target band.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="image" title="An image behind the marks">
+
+`guides.image({ src })` draws a picture behind the gridlines and marks, as a CSS background image on the plot. With no `x` or `y` it fills the plot, which makes it the chart's background. Give `x: [lo, hi]` and `y: [lo, hi]` in data units to place it, and it moves with the scales. Unset, either axis spans the plot.
+
+`fit` defaults to `'fill'`: the picture stretches to its box, so a position on it reads in the same units as the axes. `fit`, `position` and `repeat` take the same values as on the [`image` channel](/marks/image#settings), so `fit: 'none', repeat: 'repeat'` tiles a texture. `opacity` fades it.
+
+<Example
+  code={aFloorPlanToPlaceThingsOn}
+  title="A floor plan to place things on"
+  blurb="guides.image spans 40 × 30 m, so each point's x and y are metres on the plan."
+  try={(
+    <>
+      <b>Drag</b> the router and the speaker to where you would put them.
+    </>
+  )}
+/>
+
+For a picture per row, or one inside a mark, see [Image](/marks/image).
+
+</Section>
+
+<Section id="remaining" title="What is left to do">
+
+`guides.remaining()` states how much of a budget is still unallocated — the count a reader needs while placing tokens or splitting a total.
+
+```js
+guides.remaining({ field: "y", total: 20, unit: "token" })   // "3 tokens left"
+guides.remaining({ field: "y", total: 100 })                 // "45 of 100 left"
+```
+
+Pass no `total` and it reads the target from the chart's own `maintainSum` constraint, so the number you enforce and the number you show cannot drift apart. With neither a `total` nor a `maintainSum` on the field, the guide draws nothing. Set `unit` for the countable phrasing, `anchor` (`"top-right"` by default) for the corner, and `label` for a function of `(remaining, used, total)` when you want your own wording.
+
+<Example
+  code={howMuchIsLeftToAllocate}
+  title="A budget with its remainder"
+  blurb="guides.remaining reads the target from the maintainSum constraint, so the budget is written once."
+  try={(
+    <>
+      <b>Drag</b> a bar — the count updates as the total moves.
+    </>
+  )}
+/>
+
+</Section>

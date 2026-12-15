@@ -156,6 +156,12 @@ const OVERRIDES = {
   ui: "/ui",
   // Documented in the waffle page's prose, under no headline of its own.
   "edit.waffle.fill": "/marks/waffle",
+  // Named on /guides/rules in one headline without a call, so the namespace's
+  // landing page would win.
+  "guides.rule": "/guides/rules",
+  "guides.region": "/guides/rules",
+  "guides.remaining": "/guides/rules",
+  "guides.proximity": "/guides/rules",
   // /renderers has no API table to harvest.
   D3Renderer: "/renderers",
   CanvasRenderer: "/renderers",
