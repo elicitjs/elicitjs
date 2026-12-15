@@ -123,6 +123,18 @@ export function statePass(ctx) {
     for (const p of Object.values(ui.preview || {})) {
         if (p && p.dropInto != null) dropInto.add(p.dropInto);
     }
+    // The container a drop would land in keeps its whole row and its contents
+    // clear of the mute, in every mark over the node table. Only box hosts
+    // draw its outline.
+    /** @type {Set<number>} */
+    const dropKept = new Set();
+    if (dropInto.size && hierarchyNodes) {
+        const tree = treeOf(schemaSpec, chart.tables);
+        for (const i of dropInto) {
+            dropKept.add(i);
+            for (const d of tree.descendantsOf(i)) dropKept.add(d);
+        }
+    }
     const flyingRoots = inFlight();
     const flyTree = flyingRoots && flyingRoots.length ? treeOf(schemaSpec, chart.tables) : null;
     const flying = flyingRoots
@@ -163,6 +175,9 @@ export function statePass(ctx) {
         // The container a parked nesting proposal would drop into, lit on box hosts only.
         /** @type {Set<number>} */
         const target = boxHosts.includes(feature) ? dropInto : new Set();
+        const kept = feature.table === hierarchyNodes ? dropKept : null;
+        /** Is this row clear of the mute: in a state, or inside the drop target? */
+        const unmuted = (/** @type {number} */ i) => statesByIndex.has(i) || (!!kept && kept.has(i));
 
         /** @type {[Set<number>, any][]} */
         const byState = [
@@ -245,7 +260,7 @@ export function statePass(ctx) {
                 for (const i of indices) on.add(`${s}:${i}`);
             });
             for (const node of marks) {
-                if (!node || node.ghost || node.index == null || statesByIndex.has(node.index)) continue;
+                if (!node || node.ghost || node.index == null || unmuted(node.index)) continue;
                 byState.forEach((_, s) => { if (muting[s]) on.add(`${s}~:${node.index}`); });
             }
             for (const node of marks) {
@@ -280,7 +295,7 @@ export function statePass(ctx) {
                 continue;
             }
             const mutes = byState.flatMap((_, s) => (muting[s] ? [othersBy[s]] : []));
-            if (mutes.length && !statesByIndex.has(node.index)) {
+            if (mutes.length && !unmuted(node.index)) {
                 node.effectStyle = Object.assign({}, ...mutes);
                 continue;
             }
@@ -305,6 +320,20 @@ export function statePass(ctx) {
 
         // Overlay: the outline. A hovered handle is outlined itself; otherwise the
         // row's first node. Eased, a row fading out of a state keeps a fading outline.
+        // A glyph part's outline paints in place, right after the part, so the
+        // parts drawn after it cover it as they cover the part.
+        const inPlace = !!feature.glyph;
+        /** @type {Map<any, any>} the last outline placed after each part */
+        const placedAfter = new Map();
+        /** @param {any} source @param {any} node */
+        const place = (source, node) => {
+            const at = source ? scene.children.indexOf(placedAfter.get(source) || source) : -1;
+            if (at < 0) { scene.add(node); return; }
+            node.inPlace = true;
+            if (source.atop) node.atop = true;
+            scene.children.splice(at + 1, 0, node);
+            placedAfter.set(source, node);
+        };
         byState.forEach(([indices, state], s) => {
             /** @type {Set<number>} */
             let rows = indices;
@@ -320,10 +349,12 @@ export function statePass(ctx) {
                 const handle = state === effects.hovered && hoverHandle && hoverHandle.index === i ? hoverHandle : null;
                 const overlays = handle ? outlineNodes(handle, state) : stateEffectNodes(marks, [i], state);
                 const w = weights ? weightOf(`${s}:${i}`) : 1;
+                const source = inPlace ? handle || marks.find((m) => m && m.index === i && !m.ghost) : null;
                 overlays.forEach((/** @type {any} */ node) => {
                     if (w < 1) node.opacity = (node.opacity != null ? node.opacity : 1) * w;
                     node.guide = true;
-                    scene.add(node);
+                    if (inPlace) place(source, node);
+                    else scene.add(node);
                 });
             }
         });

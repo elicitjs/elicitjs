@@ -457,12 +457,14 @@ function filterOf(n) {
  * @param {any[]} nodes
  */
 function paintMarks(ctx, nodes) {
+    // A glyph part's outline sits among the marks with the effect layer's defaults.
+    const paintOf = (/** @type {any} */ n) => (n.effect ? LAYER_PAINT.effect : LAYER_PAINT.marks);
     for (let i = 0; i < nodes.length;) {
         const filter = filterOf(nodes[i]);
         let j = i + 1;
         while (j < nodes.length && filterOf(nodes[j]) === filter) j++;
-        if (filter) throughFilter(ctx, filter, (c) => { for (let k = i; k < j; k++) drawNode(c, nodes[k], LAYER_PAINT.marks); });
-        else for (let k = i; k < j; k++) drawNode(ctx, nodes[k], LAYER_PAINT.marks);
+        if (filter) throughFilter(ctx, filter, (c) => { for (let k = i; k < j; k++) drawNode(c, nodes[k], paintOf(nodes[k])); });
+        else for (let k = i; k < j; k++) drawNode(ctx, nodes[k], paintOf(nodes[k]));
         i = j;
     }
 }

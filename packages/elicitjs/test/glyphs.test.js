@@ -308,3 +308,32 @@ describe('composite create', () => {
         expect(Math.abs(rows[3].value - 50)).toBeLessThan(3);
     });
 });
+
+describe('outline on a glyph', () => {
+    it("paints right after its part, so the parts drawn after it cover it", async () => {
+        const el = await mount({
+            motion: false,
+            data: [{ v: 0.5 }],
+            schema: { v: { type: 'quantitative', domain: [0, 1] } },
+            marks: [plot.composite({
+                channels: { size: { value: 80 } },
+                parts: [
+                    plot.point({ channels: {
+                        x: { frame: 0 }, y: { field: 'v', frame: [-0.5, 0.5], edit: edit.slide({ axis: 'y', increase: 'up' }) },
+                        size: { value: 20 }, fill: { value: '#c026d3' },
+                    } }),
+                    plot.ruleX({ channels: {
+                        x: { frame: 0 }, y1: { frame: -0.8 }, y2: { frame: 0.8 },
+                        stroke: { value: '#4d7c0f' }, strokeWidth: { value: 6 },
+                    } }),
+                ],
+            })],
+        });
+        const dot = nodesOf(el, 'g.mark-layer circle.mark').find((n) => n.index === 0 && !n.hit);
+        el.emit({ type: 'pointerover', node: dot });
+        const layer = el.dom().querySelector('g.mark-layer');
+        const order = [...layer.querySelectorAll('circle.mark, line.mark, .effect')].filter((n) => !n.__data__.hit).map((n) => `${n.tagName}.${n.getAttribute('class')}`);
+        expect(order).toEqual(['circle.mark', 'circle.effect', 'line.mark']);
+        expect(el.dom().querySelectorAll('g.effects-data > *')).toHaveLength(0);
+    });
+});

@@ -431,7 +431,7 @@ export class D3Renderer extends SvgGestures {
       marks.map((/** @type {any} */ n, /** @type {number} */ i) => [n, i]),
     );
     const sel = markLayer
-      .selectAll(".mark, path.mark-line")
+      .selectAll(".mark, path.mark-line, .effect")
       .filter((/** @type {any} */ d) => order.has(d));
     // Skip the DOM move when already sorted: re-insertion blurs a focused node.
     const nodes = /** @type {Element[]} */ (sel.nodes());
@@ -720,8 +720,12 @@ export class D3Renderer extends SvgGestures {
   _drawMarkLayer(layer, nodes) {
     // Nothing to draw and nothing drawn: skip the joins (the chrome and top layers are mostly empty).
     if (!nodes.length && !layer.node().firstChild) return;
+    // A glyph part's outline (`inPlace`) is drawn here too, in its own join so
+    // the marks keep their elements.
+    const outlines = nodes.filter((/** @type {any} */ n) => n.effect);
+    const own = outlines.length ? nodes.filter((/** @type {any} */ n) => !n.effect) : nodes;
     /** @param {string} t */
-    const ofType = (t) => nodes.filter((/** @type {any} */ n) => n.type === t);
+    const ofType = (t) => own.filter((/** @type {any} */ n) => n.type === t);
     const rects = ofType("rect");
     this._drawMarkJoin(layer, "path", ofType("path"));
     this._drawMarkJoin(layer, "rect", rects);
@@ -730,7 +734,8 @@ export class D3Renderer extends SvgGestures {
     this._drawMarkJoin(layer, "ellipse", ofType("ellipse"));
     this._drawMarkJoin(layer, "line", ofType("line"));
     this._drawMarkJoin(layer, "text", ofType("text"));
-    this._drawTouchTargets(layer, nodes);
+    this._drawTouchTargets(layer, own);
+    if (outlines.length || !layer.select(".effect").empty()) this._drawInert(layer, outlines, EFFECT_JOINS, EFFECT);
     this._orderMarkLayer(layer, nodes);
   }
 
