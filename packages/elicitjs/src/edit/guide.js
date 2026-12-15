@@ -8,6 +8,9 @@ import { isBand, isDiscrete, rangeExtent } from '../core/scales.js';
 import { axisOf } from '../core/encoding.js';
 import { markCenter } from './shared.js';
 import { barOfTrack } from '../plot/trackGeometry.js';
+import { annotateGuide, gestureText } from '../guides/annotate.js';
+import { GUIDE_OPTIONS } from '../vocabulary.js';
+import { warn, warnUnknownKeys } from '../core/dev.js';
 
 const DEFAULT_CONSTRAINT_COLOR = '#e4572e';
 
@@ -135,9 +138,36 @@ export function autoEditGuides(features) {
                 },
             };
             out.push(g);
+            const annotation = annotationOf(feature, edit);
+            if (annotation) out.push(annotation);
         });
     }
     return out;
+}
+
+/**
+ * An edit's own annotation (`guide: { annotate }`), pointed at its mark: `true` says the
+ * gesture, a string is the text, an object is `guides.annotate`'s options with `text`.
+ * @param {any} feature
+ * @param {import('../types').Edit} edit
+ * @returns {import('../types').Guide | null}
+ */
+function annotationOf(feature, edit) {
+    const raw = /** @type {any} */ (edit.guide && typeof edit.guide === 'object' ? edit.guide.annotate : null);
+    if (!raw) return null;
+    const { text: own, ...options } = typeof raw === 'object' ? raw : {};
+    if (typeof raw === 'object') {
+        warnUnknownKeys(raw, {
+            call: 'guide.annotate', id: `guideopt:edit-annotate`, what: 'annotation', subject: 'annotate',
+            known: ['text', ...GUIDE_OPTIONS.annotate],
+        });
+    }
+    const text = typeof raw === 'string' ? raw : own != null ? own : gestureText(edit.gesture);
+    if (text == null) {
+        warn('ignored-option', `guide.annotate:${edit.type}`, `guide: { annotate: true } says the edit's gesture, and a "${edit.gesture}" edit has none to say. Give the annotation its text: guide: { annotate: '…' }.`, { at: 'guide.annotate' });
+        return null;
+    }
+    return annotateGuide(text, options, { owner: { featureId: feature.id, edit } });
 }
 
 /**

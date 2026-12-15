@@ -367,9 +367,18 @@ export function createCompute(chart, deps) {
     const runEdit = (feature, edit, event, index) => {
         const proposed = computeEdit(feature, edit, event, index);
         if (!proposed) return false;
+        // The edits that changed the data, for an annotation shown `until-used` (guides.annotate).
+        const used = () => {
+            if (!ui.used) return;
+            const set = ui.used.get(feature.id) || new Set();
+            set.add(edit);
+            ui.used.set(feature.id, set);
+        };
         // A domain edit reshapes the schema (and maybe the dataset / chart size).
         if (proposed.kind === 'domain') {
-            return commitDomainEdit(proposed.result, targetTableOf(feature, edit));
+            const changed = commitDomainEdit(proposed.result, targetTableOf(feature, edit));
+            if (changed) used();
+            return changed;
         }
         // A selection edit writes ui.selection, not the belief data.
         if (proposed.kind === 'selection') {
@@ -394,6 +403,7 @@ export function createCompute(chart, deps) {
                     if (fold) fold.openOnDrop(tablesBefore);
                     if (settleTarget) settleNodes(nodesBefore, heldStill(), { since: nodesBefore }, settleTarget);
                     ui.preview = null;
+                    used();
                     notifyChange();
                     return true;
                 }
@@ -432,6 +442,7 @@ export function createCompute(chart, deps) {
         ui.preview = null;
         // Rows may have moved under the selection.
         commitSelectionEdit(null);
+        used();
         notifyChange();
         return true;
     };

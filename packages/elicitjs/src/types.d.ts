@@ -1680,6 +1680,10 @@ export interface Guide {
    * movement and re-renders on it; a chart with no such guide never does.
    */
   tracksPointer?: boolean;
+  /** Reads `ui.acting` (the pointer on something it can act on, or pressing); the engine draws again when it changes. */
+  yields?: boolean;
+  /** Room the guide needs beside the plot: a band of the margin on one side, past the legends (`guides.annotate`). */
+  reserve?(theme: any): { side: 'top' | 'right' | 'bottom' | 'left'; size: number } | null;
   /**
    * Emit the nodes. Same five arguments every feature's `build` takes, so the
    * three kinds are one contract: the primary table's rows, the resolved scales,
@@ -2849,6 +2853,8 @@ export interface Theme {
     bounds?: GuidePartStyle;
     catchment?: GuidePartStyle;
     track?: GuidePartStyle;
+    /** `guides.annotate` and an edit's `guide: { annotate }`. A null fill takes the axis label colour; a null stroke the axis colour. `dot` is the radius of the dot at the line's end (0: none). */
+    annotate?: { fill?: string | null; stroke?: string | null; fontSize?: number; fontWeight?: string | number; dot?: number };
   };
   // The constraint-guide colour (a per-edit `guide: { color }` still wins).
   constraint: { color: string };
@@ -2893,6 +2899,8 @@ export interface GuideSpec {
   catchment?: boolean | GuidePartStyle;
   /** Where a handle can travel (`node.dm`); opt-in even under `guide: true`. */
   track?: boolean | GuidePartStyle;
+  /** An annotation pointed at the edit's mark (`guides.annotate`). `true` says the gesture (`'Drag'`); a string is the text. Opt-in even under `guide: true`. */
+  annotate?: boolean | string | EditAnnotateOptions;
   /** Base colour for every part (part-level color still wins). */
   color?: string;
 }
@@ -4396,6 +4404,40 @@ export interface CrosshairGuideOptions {
   format?: string | ((v: any) => string);
   /** Show for a finger, while it is on the chart (default `true`). */
   touch?: GuideOption<boolean>;
+}
+
+/** What an annotation points at. */
+export type AnnotateAnchor =
+  /** A mark's pieces (its `id`; a glyph's id means all its parts). With `index`, that row's pieces; without, the piece nearest the annotation's side. */
+  | { mark?: string; index?: number }
+  /** A point in data values. An omitted one is the middle of the plot on that axis. */
+  | { x?: any; y?: any };
+/** `guides.annotate`: a short annotation about the chart, beside the plot or inside it, with a line to what it is about. */
+export interface AnnotateGuideOptions {
+  id?: string;
+  /** What it points at. Default: the plot (an edit's annotation: the edit's mark). */
+  at?: GuideOption<AnnotateAnchor>;
+  /** Where the annotation sits: outside the plot on one side, which it keeps a band of the margin for, or inside it. Default `'right'`. */
+  side?: 'top' | 'right' | 'bottom' | 'left' | 'inside';
+  /** The line from the annotation to what it points at. Default `'elbow'`. */
+  line?: 'elbow' | 'straight' | false;
+  /** `'always'` (default), `'until-used'`: gone once an edit of what it points at (any edit, when it points at no mark) has changed the data, or `'hover'`: only while the pointer is on the chart. */
+  show?: 'always' | 'until-used' | 'hover';
+  /** Fade while the pointer is on something it can act on, or pressing. Default `true`. */
+  yield?: boolean;
+  /** Where the text wraps, in px. Default 140 beside the plot, 240 above or below it. */
+  width?: number;
+  /** The text colour. Default: the theme's `guide.annotate.fill`, else the axis label colour. */
+  fill?: GuideOption<string>;
+  /** The line's colour. Default: the theme's `guide.annotate.stroke`, else the axis colour. */
+  stroke?: GuideOption<string>;
+  /** Default: the theme's `guide.annotate.fontSize` (12). */
+  fontSize?: number;
+}
+/** An edit's own annotation (`guide: { annotate }`): `guides.annotate`'s options, with its text. `at` defaults to the edit's mark, and an `at` with no `mark` points into it. */
+export interface EditAnnotateOptions extends Omit<AnnotateGuideOptions, 'id'> {
+  /** Default: the edit's gesture (`'Drag'`, `'Click'`, …). */
+  text?: string;
 }
 
 // ── Widgets ────────────────────────────────────────────────────────────────

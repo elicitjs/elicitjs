@@ -43,7 +43,7 @@ export function titleWidth(chart) {
  * @param {PassContext} ctx
  */
 export function layoutPass(ctx) {
-    const { chart, features, liveSpec, dims, theme, spec, authorMargins, hasLegends, hasAxisTitles } = ctx;
+    const { chart, features, liveSpec, dims, theme, spec, authorMargins, hasLegends, hasAxisTitles, allGuides } = ctx;
     // Legend bands depend only on scale domains, so one provisional resolve is
     // enough. Bands from inside out: author margin (axes), legends, titles.
     chart.effectiveMargins = { ...authorMargins };
@@ -79,6 +79,22 @@ export function layoutPass(ctx) {
         bottom: authorMargins.bottom + axisBands.bottom + legendBands.bottom,
         left: authorMargins.left + axisBands.left + legendBands.left,
     };
+    // Annotations beside the plot (guides.annotate), past the legends: the widest on each side.
+    /** @type {Record<string, { from: number, size: number }>} */
+    const annotationBands = {};
+    for (const g of allGuides) {
+        const r = g && typeof g.reserve === 'function' ? g.reserve(theme) : null;
+        if (!r || !(r.side in chart.effectiveMargins)) continue;
+        const was = annotationBands[r.side];
+        annotationBands[r.side] = { from: 0, size: Math.max(was ? was.size : 0, r.size) };
+    }
+    for (const side of /** @type {const} */ (['top', 'right', 'bottom', 'left'])) {
+        const band = annotationBands[side];
+        if (!band) continue;
+        band.from = chart.effectiveMargins[side];
+        chart.effectiveMargins[side] += band.size;
+    }
+    chart.annotationBands = annotationBands;
     // Reserved once the left margin is known, at the width the titles are drawn at.
     const titleBands = reserveTitles(spec, theme, titleWidth(chart));
     chart.effectiveMargins.top += titleBands.top;

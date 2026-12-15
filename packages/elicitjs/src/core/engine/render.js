@@ -44,6 +44,7 @@ import { statePass } from './render/state.js';
  * @property {any[]} boxHosts
  * @property {(table: string) => any[]} boxHostsOf
  * @property {(feature: any) => any[]} tableOf
+ * @property {(table: string, index: number) => number} rowIndexOf  a row as `getData()` counts it, as the engine does
  * @property {(feature: any, edit: import('../../types').Edit) => string} targetTableOf
  * @property {() => any[]} primaryRows
  * @property {(name: string) => ((d: any, i: number) => boolean) | null} isLockedIn
@@ -80,6 +81,7 @@ import { statePass } from './render/state.js';
  * @typedef {RenderDeps & {
  *   chart: import('./state.js').ChartState,
  *   scene: SceneGraph,
+ *   motion: ReturnType<typeof createMotion> | null,
  *   fade: ReturnType<typeof createFade> | null,
  *   nodeMotion: ReturnType<typeof createNodeMotion>,
  *   layoutTracks: Map<string, any>,
@@ -173,7 +175,7 @@ export function createRender(chart, deps) {
     const strokeMemos = new Map();
 
     /** @type {PassContext} */
-    const ctx = { ...deps, chart, scene, fade, nodeMotion, layoutTracks, layoutSigs, strokeMemos };
+    const ctx = { ...deps, chart, scene, motion, fade, nodeMotion, layoutTracks, layoutSigs, strokeMemos };
 
     // LOOK: a geometry look redraws the finished scene. It runs last and
     // only on what the renderer is handed: `featureNodes`, which picking, guides and

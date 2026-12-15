@@ -30,6 +30,7 @@
  * @property {any[] | null} strokeNodes  the layout table's rows as the current stroke began
  * @property {number | null} strokeRow  the layout table row the current stroke grabbed
  * @property {Set<number> | null} [strokeRows]  every layout table row moved by the current stroke (multi-selection)
+ * @property {Record<string, { from: number, size: number }>} [annotationBands]  the margin bands annotations beside the plot sit in (guides.annotate): `from` is the band's distance from the plot
  * @property {boolean} snapNext  draw the next frame at once, not eased (data arrived from outside)
  * @property {import('./fold.js').FoldView | null} [folding]  what the last frame's fold hid and merged
  */

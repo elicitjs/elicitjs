@@ -47,7 +47,7 @@ export function pointerPass(ctx) {
  * @param {PassContext} ctx
  */
 export function guidePass(ctx) {
-    const { chart, scene, spec, allGuides, primaryRows, tableOf, constraintsIn, datasetConstraints, features, featureNodes, ui, effects, theme, getStage } = ctx;
+    const { chart, scene, spec, allGuides, primaryRows, tableOf, rowIndexOf, constraintsIn, datasetConstraints, features, featureNodes, ui, effects, theme, getStage, motion } = ctx;
     const guideCtx = {
         scales: chart.scales,
         // The primary table's rows; a guide about a mark reads its table via tableOf.
@@ -65,6 +65,12 @@ export function guidePass(ctx) {
         theme,
         width: chart.innerWidth,
         height: chart.innerHeight,
+        // The room around the plot, and the bands annotations beside it sit in (guides.annotate).
+        margins: chart.effectiveMargins,
+        annotationBands: chart.annotationBands || {},
+        rowIndexOf,
+        // The chart's one clock, for a guide that fades (guides.annotate); null when motion is off.
+        motion,
         // So an edit's guide can hide while its edit is inactive.
         stage: getStage()
     };

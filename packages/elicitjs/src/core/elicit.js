@@ -168,8 +168,10 @@ function createChart(dataset, spec) {
     //   grab       the feature+row a drag is on, so the state pass decides `grabbed`
     //   pointer, hit, hits  the pointer in scene coordinates and the rows under it,
     //              recorded only when a guide `tracksPointer`; never dispatched
-    /** @type {{ session: Record<string, any>, preview: Record<string, { table: string, rows: any[], pointer?: { x: number, y: number }, dropInto?: number | null }> | null, selection: Set<string>, hover: { featureId: string, index: number, node?: any, edits?: any[] } | null, planeHover: Record<string, any[]>, grab: { featureId: string, index: number } | null, pointer: { x: number, y: number } | null, hit: { featureId: string, index: number, node: any } | null, hits: { featureId: string, index: number, node: any }[], strokeScales: any }} */
-    const ui = { session: {}, preview: null, selection: dataset.selection, hover: null, planeHover: {}, grab: null, pointer: null, hit: null, hits: [], strokeScales: null };
+    //   acting     is the pointer on something it can act on, or pressing? (guides.annotate yields)
+    //   used       per feature, the edits that changed the data (guides.annotate's `until-used`)
+    /** @type {{ session: Record<string, any>, preview: Record<string, { table: string, rows: any[], pointer?: { x: number, y: number }, dropInto?: number | null }> | null, selection: Set<string>, hover: { featureId: string, index: number, node?: any, edits?: any[] } | null, planeHover: Record<string, any[]>, grab: { featureId: string, index: number } | null, pointer: { x: number, y: number } | null, hit: { featureId: string, index: number, node: any } | null, hits: { featureId: string, index: number, node: any }[], strokeScales: any, acting: boolean, used: Map<string, Set<any>> }} */
+    const ui = { session: {}, preview: null, selection: dataset.selection, hover: null, planeHover: {}, grab: null, pointer: null, hit: null, hits: [], strokeScales: null, acting: false, used: new Map() };
 
     // This chart's way into the dataset (attached below, once the chart is built).
     // Commits made through it are this chart's.
@@ -264,6 +266,8 @@ function createChart(dataset, spec) {
     // Does any guide read the pointer? Then the renderers report pointer movement
     // and the engine re-renders on it; otherwise a chart never pays for that.
     const tracksPointer = allGuides.some((g) => g && g.tracksPointer);
+    // Does any guide fade while the pointer is on something to act on (`ui.acting`)?
+    const yields = allGuides.some((g) => g && g.yields);
 
     // Was the plane raised on the last render? Only then does a hover arrive as
     // a plane gesture over a mark (see handleEvent's hover routing).
@@ -355,7 +359,7 @@ function createChart(dataset, spec) {
     // Rendering (engine/render.js): the container and its size, and `update()`,
     // which rebuilds the scene from current state and hands it to the renderer.
     const { container, measure, applyResize, update: draw, stopMotion, followsPointer } = createRender(chart, {
-        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, mayHold: contained ? containsRule : null, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
+        features, featureById, ui, spec, theme, effects, looks, renderer, mode, overflow, focusOutline, designW, authorMargins, dims, liveSpec, schema, schemaSpec, seedSchemaSpec, magnifies, allGuides, datasetConstraints, tracksPointer, hasLegends, hasAxisTitles, featureNodes, hierarchyNodes, hasLayout, layoutTables, boxHosts, boxHostsOf, tableOf, rowIndexOf, targetTableOf, primaryRows, isLockedIn, constraintsIn, nodeBoxRule, nodePortsRule, mayHold: contained ? containsRule : null, settleOwn, settledNodes, heldStill, inFlight, activeEdits, fold, getStage, selectionIn, selectionList, selectionPrimary, hoverRow: dataset.hoverRow, hoverLink, hoverWide, portAvailable, handleKey, clipNow, visibleAt,
         layoutMoved: () => port.layoutMoved(),
         rendered,
         motionDuration: resolveMotion(spec.motion),
@@ -381,7 +385,7 @@ function createChart(dataset, spec) {
     // Event routing (engine/dispatch.js): the one path from a renderer's event to
     // the edits — direct to the touched mark, plane gestures through the drivers.
     const { handleEvent, rowTargeted, resetInteraction } = createDispatch(chart, {
-        features, featureById, ui, effects, tracksPointer, featureNodes, hierarchyNodes, layoutTables, boxHosts,
+        features, featureById, ui, effects, tracksPointer, yields, featureNodes, hierarchyNodes, layoutTables, boxHosts,
         history: txn, tableOf, activeEdits, getStage, applyStage, arbitrates, frameScalesFor,
         selectionList,
         runEdit, previewEdit, reachableKeys, settledNodes, heldStill, notifyChange,

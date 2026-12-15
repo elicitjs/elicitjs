@@ -25,6 +25,7 @@ paths:
 - Guides come from `spec.guides`, `Constraint.guide` and `Edit.guide`, all drawn by `buildEditGuide` in `edit/guide.js`. No second drawer.
 - Validate options with `warnUnknownGuideOptions(name, options, ALLOW)`. Styles resolve through `resolveGuide`; no literal dash/width/opacity.
 - A guide node stamped `background` (`guides.image`) is spliced in at the floor by `guidePass`: after the panel, before gridlines and marks.
+- A guide that needs room beside the plot declares `reserve(theme)` (`guides.annotate`); the layout pass adds the widest band per side past the legends, inside the titles, and hands the bands to guides as `annotationBands`. A guide that fades while the pointer is on something to act on declares `yields` and reads `ui.acting` (set by dispatch); its fade is a track on the motion clock (`ctx.motion`). `ui.used` holds the edits that changed the data, per feature.
 - The pointer is state: renderers report `pointermove`/`pointerleave` from the root, once per frame, only when a guide declares `tracksPointer`. The engine records `ui.pointer`, resolves `ui.hit` with `hitTestAny` over every datum-bearing node (editable or not), and re-renders. Nothing is dispatched; no node's `pointerEvents` changes. `guides.tip` and `guides.crosshair` read it; a mark's `tip:` shorthand desugars to `tip({ mark })`. `guides.quadrants` is the centre-frame guide. Never bind hover listeners to inert nodes.
 
 ## Effects
