@@ -60,6 +60,9 @@
     color: var(--muted-foreground);
   }
 
+  /* The first reel's word, repeated: it changes when the reel turns. */
+  .landing-sub-who { color: var(--landing-accent); font-weight: 600; }
+
   .landing-actions {
     display: flex;
     flex-wrap: wrap;
@@ -326,7 +329,7 @@
     pointer-events: none;
   }
   /* The checkboxes. */
-  .landing[data-grid] {
+  .landing-page[data-grid] {
     background-image: radial-gradient(color-mix(in oklab, var(--foreground) 16%, transparent) 1px, transparent 1.2px);
     background-size: 22px 22px;
   }

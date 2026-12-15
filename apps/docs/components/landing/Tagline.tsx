@@ -31,9 +31,11 @@ type Reel = {
   peek: (dir: -1 | 1) => Promise<void>;
 };
 
-export function Tagline({ what, onWhat, who, peekEvery = 4800, underline, fontKey }: {
+export function Tagline({ what, onWhat, onWho, who, peekEvery = 4800, underline, fontKey }: {
   what?: string;
   onWhat?: (word: string) => void;
+  /** Called with the first reel's word each time it turns to one. */
+  onWho?: (word: string) => void;
   /** The first reel's words. Remount the tagline (a new `key`) to change them. */
   who: string[];
   /** The time between peeks, in ms; 0 for none. */
@@ -48,6 +50,8 @@ export function Tagline({ what, onWhat, who, peekEvery = 4800, underline, fontKe
   const remeasureRef = useRef<() => void>(() => {});
   const onWhatRef = useRef(onWhat);
   onWhatRef.current = onWhat;
+  const onWhoRef = useRef(onWho);
+  onWhoRef.current = onWho;
   const peekRef = useRef(peekEvery);
   peekRef.current = peekEvery;
 
@@ -76,6 +80,7 @@ export function Tagline({ what, onWhat, who, peekEvery = 4800, underline, fontKe
           el.setAttribute('aria-valuetext', items[r.i].textContent || '');
           put(-r.i * u(), reduce ? 0 : ms);
           if (el.dataset.reel === 'what') onWhatRef.current?.(items[r.i].textContent || '');
+          if (el.dataset.reel === 'who') onWhoRef.current?.(items[r.i].textContent || '');
         },
         // dir -1 peeks at the word above, +1 at the word below.
         peek(dir) {

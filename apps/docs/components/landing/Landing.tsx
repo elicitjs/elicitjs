@@ -45,6 +45,14 @@ export function Landing() {
   const hidden = new Set(page.hidden ?? []);
   const styles = new Set(page.styles ?? ['Round corners']);
   const who = page.who ?? WHO_SEED;
+  // The first reel's word, which the subtitle repeats. A new word list remounts
+  // the tagline, which starts again on "you" (or its first word).
+  const [whoWord, setWhoWord] = useState('you');
+  const whoKey = who.join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setWhoWord(who.includes('you') ? 'you' : who[0] ?? 'you'); }, [whoKey]);
+  // The subtitle names who asks as the reel does, "your agent" as "your AI agent".
+  const subject = whoWord === 'your agent' ? 'your AI agent' : whoWord;
   const weight = page.weight ?? 600, scale = page.scale ?? 1;
   const vars = {
     '--tag-weight': weight,
@@ -66,14 +74,13 @@ export function Landing() {
 
   return (
     // Full width and clipped across, so the waffle's paint can reach the window's edges.
-    <div className="landing-page">
+    <div className="landing-page" data-grid={styles.has('Dot grid') || undefined}>
       <div
         className="landing"
         style={vars}
         data-round={styles.has('Round corners') || undefined}
         data-shadows={styles.has('Shadows') || undefined}
         data-serif={styles.has('Serif headline') || undefined}
-        data-grid={styles.has('Dot grid') || undefined}
       >
         <section className="landing-hero">
           <div className="landing-paint" aria-hidden="true" />
@@ -84,18 +91,22 @@ export function Landing() {
               ))}
             </div>
             <Tagline
-              key={who.join('|')}
+              key={whoKey}
               who={who}
               what={word}
               onWhat={onWhat}
+              onWho={setWhoWord}
               peekEvery={page.peekEvery}
               underline={page.underline}
               fontKey={`${weight} ${scale} ${page.tracking ?? -0.02} ${styles.has('Serif headline')}`}
             />
             {!hidden.has('Subtitle') && (
               <p className="landing-sub">
-                Almost anything can be a way for users to give you inputs. Elicit.js builds them from
-                a concise, declarative grammar.
+                Unlike other UI libraries,{' '}
+                <b className="landing-sub-who">{subject === 'you' ? 'you are' : `${subject} is`}</b> not
+                limited to a set of predefined components like buttons, checkboxes, and dropdowns. Almost
+                anything can be a way for users to give <b className="landing-sub-who">{subject}</b> inputs.
+                Elicit.js builds them from a concise, declarative grammar.
               </p>
             )}
             {!hidden.has('Buttons') && <div className="landing-actions">{order.map((k) => buttons[k])}</div>}
