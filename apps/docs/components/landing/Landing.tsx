@@ -65,46 +65,49 @@ export function Landing() {
   const order = page.order ?? Object.keys(buttons);
 
   return (
-    <div
-      className="landing"
-      style={vars}
-      data-round={styles.has('Round corners') || undefined}
-      data-shadows={styles.has('Shadows') || undefined}
-      data-serif={styles.has('Serif headline') || undefined}
-      data-grid={styles.has('Dot grid') || undefined}
-    >
-      <section className="landing-hero">
-        <div className="landing-paint" aria-hidden="true" />
-        <div className="landing-copy">
-          <div className="landing-pins" aria-hidden="true">
-            {(page.pins ?? []).map(([x, y], i) => (
-              <i key={i} style={{ left: `${(x * 100).toFixed(2)}%`, top: `${(y * 100).toFixed(2)}%` }} />
-            ))}
+    // Full width and clipped across, so the waffle's paint can reach the window's edges.
+    <div className="landing-page">
+      <div
+        className="landing"
+        style={vars}
+        data-round={styles.has('Round corners') || undefined}
+        data-shadows={styles.has('Shadows') || undefined}
+        data-serif={styles.has('Serif headline') || undefined}
+        data-grid={styles.has('Dot grid') || undefined}
+      >
+        <section className="landing-hero">
+          <div className="landing-paint" aria-hidden="true" />
+          <div className="landing-copy">
+            <div className="landing-pins" aria-hidden="true">
+              {(page.pins ?? []).map(([x, y], i) => (
+                <i key={i} style={{ left: `${(x * 100).toFixed(2)}%`, top: `${(y * 100).toFixed(2)}%` }} />
+              ))}
+            </div>
+            <Tagline
+              key={who.join('|')}
+              who={who}
+              what={word}
+              onWhat={onWhat}
+              peekEvery={page.peekEvery}
+              underline={page.underline}
+              fontKey={`${weight} ${scale} ${page.tracking ?? -0.02} ${styles.has('Serif headline')}`}
+            />
+            {!hidden.has('Subtitle') && (
+              <p className="landing-sub">
+                Almost anything can be a way for users to give you inputs. Elicit.js builds them from
+                a concise, declarative grammar.
+              </p>
+            )}
+            {!hidden.has('Buttons') && <div className="landing-actions">{order.map((k) => buttons[k])}</div>}
           </div>
-          <Tagline
-            key={who.join('|')}
-            who={who}
-            what={word}
-            onWhat={onWhat}
-            peekEvery={page.peekEvery}
-            underline={page.underline}
-            fontKey={`${weight} ${scale} ${page.tracking ?? -0.02} ${styles.has('Serif headline')}`}
-          />
-          {!hidden.has('Subtitle') && (
-            <p className="landing-sub">
-              Almost anything can be a way for users to give you inputs. Elicit.js builds them from
-              a concise, declarative grammar.
-            </p>
-          )}
-          {!hidden.has('Buttons') && <div className="landing-actions">{order.map((k) => buttons[k])}</div>}
-        </div>
-        <LandingShowcase featured={featured} onPick={onPick} onAnswer={onAnswer} sizes={page.sizes} grid={page.grid} />
-      </section>
-      <Story />
-      <footer className="landing-foot">
-        <span>Elicit.js · MIT licence</span>
-        <LabCredit className="w-auto" />
-      </footer>
+          <LandingShowcase featured={featured} onPick={onPick} onAnswer={onAnswer} sizes={page.sizes} grid={page.grid} />
+        </section>
+        <Story />
+        <footer className="landing-foot">
+          <span>Elicit.js · MIT licence</span>
+          <LabCredit className="w-auto" />
+        </footer>
+      </div>
     </div>
   );
 }

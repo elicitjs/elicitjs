@@ -312,10 +312,12 @@
     transform: translate(-50%, -50%);
     transition: left 0.3s ease, top 0.3s ease;
   }
-  /* The waffle: the page painted from the bottom up. */
+  /* The waffle: the page painted from the bottom up, from edge to edge of the
+     window (.landing-page clips what a scrollbar would push past it). */
+  .landing-page { overflow-x: clip; }
   .landing-paint {
     position: absolute;
-    inset: auto -1rem 0;
+    inset: auto calc(50% - 50vw) 0;
     z-index: -2;
     height: calc(var(--fill, 0) * 100%);
     /* A soft top edge, so the paint reads as a level, not a box. */
