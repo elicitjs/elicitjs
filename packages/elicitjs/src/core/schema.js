@@ -16,6 +16,7 @@
 import { warn } from './dev.js';
 import { inferMeasureType, inferDomainFromValues, isDiscreteMeasure, domainDirection } from './encoding.js';
 import { nestingOf, treeProblems } from './hierarchy.js';
+import { membershipOf, setsProblems } from './sets.js';
 
 // Rows scanned when validating. A violation is a property of the dataset, so a
 // bounded scan finds it.
@@ -36,7 +37,7 @@ const STRUCTURES = {
  * with that meaning: `source`/`target` on any links table, `parent`/`child` on a
  * tree, where the parent is the source and the child the target.
  */
-const END_TYPES = ['source', 'target', 'parent', 'child'];
+const END_TYPES = ['source', 'target', 'parent', 'child', 'set', 'member'];
 const MEASURES = new Set(['quantitative', 'categorical', 'ordinal', 'temporal', 'boolean', 'ref', ...END_TYPES]);
 
 /**
@@ -107,7 +108,7 @@ function looksLikeFieldSchema(v) {
  *
  * Facts about the data, read here so the network edits cannot disagree.
  */
-const LINK_FACTS = ['directed', 'multi', 'selfLoops', 'tree', 'nesting'];
+const LINK_FACTS = ['directed', 'multi', 'selfLoops', 'tree', 'nesting', 'sets'];
 
 /**
  * What a fact brings with it, and why. Stating the opposite of an implied fact
@@ -120,6 +121,11 @@ const FACT_IMPLIES = {
         { fact: 'multi', value: false, why: 'a child has one parent' },
         { fact: 'selfLoops', value: false, why: 'nothing is its own parent' },
     ],
+    sets: [
+        { fact: 'directed', value: true, why: 'it runs from each set to its member' },
+        { fact: 'multi', value: false, why: 'a member belongs to a set at most once' },
+        { fact: 'selfLoops', value: false, why: 'a set cannot contain itself' },
+    ],
 };
 
 /**
@@ -127,7 +133,7 @@ const FACT_IMPLIES = {
  * implies. Throws when a stated fact contradicts an implied one.
  * @param {string} name the table's name
  * @param {Record<string, boolean>} stated
- * @returns {{ directed?: boolean, multi?: boolean, selfLoops?: boolean, tree?: boolean }}
+ * @returns {{ directed?: boolean, multi?: boolean, selfLoops?: boolean, tree?: boolean, sets?: boolean }}
  */
 function resolveFacts(name, stated) {
     if (typeof stated.tree === 'boolean' && typeof stated.nesting === 'boolean' && stated.tree !== stated.nesting) {
@@ -136,19 +142,29 @@ function resolveFacts(name, stated) {
             `They are two names for one fact: state it once.`
         );
     }
-    const word = stated.nesting ? 'nesting' : 'tree';
+    const isTree = !!(stated.tree || stated.nesting);
+    const isSets = !!stated.sets;
+    if (isTree && isSets) {
+        throw new Error(
+            `[elicit] table "${name}" declares both a tree and \`sets: true\`. ` +
+            `Pick one: a tree allows one parent per child; sets allow many.`
+        );
+    }
+    const word = stated.nesting ? 'nesting' : (isSets ? 'sets' : 'tree');
     /** @type {Record<string, boolean>} */
     const out = {};
     for (const fact of ['directed', 'multi', 'selfLoops']) {
         if (typeof stated[fact] === 'boolean') out[fact] = stated[fact];
     }
-    if (stated.tree || stated.nesting) {
-        out.tree = true;
-        for (const rule of FACT_IMPLIES.tree) {
+    const rules = isTree ? FACT_IMPLIES.tree : (isSets ? FACT_IMPLIES.sets : null);
+    if (rules) {
+        if (isTree) out.tree = true;
+        if (isSets) out.sets = true;
+        for (const rule of rules) {
             if (out[rule.fact] !== undefined && out[rule.fact] !== rule.value) {
                 throw new Error(
                     `[elicit] table "${name}" declares ${word}: true and ${rule.fact}: ${out[rule.fact]}. ` +
-                    `A ${word} is ${rule.fact}: ${rule.value} (${rule.why}). Drop \`${rule.fact}\`.`
+                    `A ${word} table is ${rule.fact}: ${rule.value} (${rule.why}). Drop \`${rule.fact}\`.`
                 );
             }
             out[rule.fact] = rule.value;
@@ -474,7 +490,10 @@ function resolveLinks(spec) {
         const fields = table.fields;
         const typed = (/** @type {string} */ type) => Object.keys(fields).filter((f) => fields[f] && fields[f].type === type);
         const tree = !!table.tree;
+        const sets = !!table.sets;
         const family = typed('parent').length || typed('child').length;
+        const setEnds = typed('set').length || typed('member').length;
+        const plainEnds = typed('source').length || typed('target').length;
         if (family && !tree) {
             throw new Error(
                 `[elicit] table "${name}" has a column of type "parent" or "child", which only a tree ` +
@@ -482,19 +501,28 @@ function resolveLinks(spec) {
                 `For a plain link, use the types "source" and "target".`
             );
         }
-        if (family && (typed('source').length || typed('target').length)) {
+        if (setEnds && !sets) {
             throw new Error(
-                `[elicit] table "${name}" mixes "parent"/"child" columns with "source"/"target" ones. ` +
+                `[elicit] table "${name}" has a column of type "set" or "member", which only a sets table ` +
+                `has. Say it is one: ${name}: { sets: true, fields: { … } }. ` +
+                `For a plain link, use the types "source" and "target".`
+            );
+        }
+        const pairsUsed = (family ? 1 : 0) + (setEnds ? 1 : 0) + (plainEnds ? 1 : 0);
+        if (pairsUsed > 1) {
+            throw new Error(
+                `[elicit] table "${name}" mixes end column types ("source"/"target", "parent"/"child", "set"/"member"). ` +
                 `Name its two ends with one pair.`
             );
         }
-        const [from, to] = family ? ['parent', 'child'] : ['source', 'target'];
+        const [from, to] = family ? ['parent', 'child'] : (setEnds ? ['set', 'member'] : ['source', 'target']);
         const sources = typed(from), targets = typed(to);
         if (sources.length !== 1 || targets.length !== 1) {
             const refs = typed('ref');
+            const alt = tree && !family ? ' (or "parent" and "child")' : (sets && !setEnds ? ' (or "set" and "member")' : '');
             throw new Error(
                 `[elicit] table "${name}" is a links table, so it needs one column of type "${from}" and ` +
-                `one of type "${to}"${tree && !family ? ' (or "parent" and "child")' : ''}. It has ` +
+                `one of type "${to}"${alt}. It has ` +
                 `${sources.length} and ${targets.length}.` +
                 (refs.length >= 2
                     ? ` \`type: "ref"\` no longer names an end: give ${refs.slice(0, 2).map((f) => `"${f}"`).join(' and ')} those types.`
@@ -514,7 +542,7 @@ function resolveLinks(spec) {
             table: name, source: sources[0], target: targets[0],
             nodes: at ? at.table : (spec.byRole.nodes || spec.primary),
             key: at ? at.field : null,
-            tree, directed: table.directed, multi: !!table.multi, selfLoops: !!table.selfLoops,
+            tree, sets, directed: table.directed, multi: !!table.multi, selfLoops: !!table.selfLoops,
         });
     }
     // One tree for now: containment, fold and nest all read "the tree".
@@ -523,6 +551,13 @@ function resolveLinks(spec) {
         throw new Error(
             `[elicit] the schema declares ${trees.length} tree tables (${trees.map((l) => `"${l.table}"`).join(', ')}). ` +
             'A dataset holds one tree for now. Keep `tree` (or `nesting`) on one of them; the others can stay plain links tables.'
+        );
+    }
+    const setsTables = out.filter((l) => l.sets);
+    if (setsTables.length > 1) {
+        throw new Error(
+            `[elicit] the schema declares ${setsTables.length} sets tables (${setsTables.map((l) => `"${l.table}"`).join(', ')}). ` +
+            'A dataset holds one sets table for now. Keep `sets: true` on one of them; the others can stay plain links tables.'
         );
     }
     return out;
@@ -552,29 +587,33 @@ export function linksIn(spec, table) {
  * The links table a feature means when it names none: the only one that fits its
  * need. With several (or none) `table` is null, and the caller says so.
  * @param {import('../types').SchemaSpec} spec
- * @param {'links' | 'tree'} [need] any links table, or one that is a tree
+ * @param {'links' | 'tree' | 'sets'} [need] any links table, a tree, or a sets table
  * @returns {{ table: string | null, candidates: string[] }}
  */
 export function soleLinks(spec, need = 'links') {
-    const candidates = linksOf(spec).filter((l) => need !== 'tree' || l.tree).map((l) => l.table);
+    const candidates = linksOf(spec)
+        .filter((l) => (need === 'tree' ? l.tree : (need === 'sets' ? l.sets : true)))
+        .map((l) => l.table);
     return { table: candidates.length === 1 ? candidates[0] : null, candidates };
 }
 
 /**
  * Why `soleLinks` found no table, as the end of a warning.
- * @param {'links' | 'tree'} need
+ * @param {'links' | 'tree' | 'sets'} need
  * @param {string[]} candidates
  * @returns {string}
  */
 export function linksProblem(need, candidates) {
-    const kind = need === 'tree' ? 'tree table (a links table with `tree: true` or `nesting: true`)' : 'links table';
+    const kind = need === 'tree'
+        ? 'tree table (a links table with `tree: true` or `nesting: true`)'
+        : (need === 'sets' ? 'sets table (a links table with `sets: true`)' : 'links table');
     return candidates.length
         ? `the schema declares ${candidates.length} that fit (${candidates.map((n) => `"${n}"`).join(', ')}). Name one with \`table\`.`
         : `the schema declares no ${kind}.`;
 }
 
-/** The words that name the only links table of a kind. @type {Record<string, 'links' | 'tree'>} */
-const LINK_KINDS = { links: 'links', tree: 'tree', nesting: 'tree' };
+/** The words that name the only links table of a kind. @type {Record<string, 'links' | 'tree' | 'sets'>} */
+const LINK_KINDS = { links: 'links', tree: 'tree', nesting: 'tree', sets: 'sets' };
 
 /**
  * The table a `table` option means, as an edit, a constraint or a layout gives
@@ -593,7 +632,7 @@ export function tableNamed(spec, named) {
         const found = soleLinks(spec, need);
         return {
             table: found.table || undefined,
-            why: `"${named}" stands for the only ${need === 'tree' ? 'tree' : 'links'} table, but ${linksProblem(need, found.candidates)}`,
+            why: `"${named}" stands for the only ${need === 'tree' ? 'tree' : (need === 'sets' ? 'sets' : 'links')} table, but ${linksProblem(need, found.candidates)}`,
         };
     }
     return {
@@ -1316,9 +1355,42 @@ export function validateTables(spec, tables, label = 'data') {
         validateDataset(spec.tables[name].fields, tables[name] || [], scoped);
         validateRefs(spec, tables, name, scoped);
         const links = linksIn(spec, name);
-        // A tree has its own check, which covers a second parent and a loop.
-        if (links && !links.tree) validatePairs(spec, tables, name, scoped);
+        // Tree and sets tables have their own checks covering loops, duplicates and cycles.
+        if (links && !links.tree && !links.sets) validatePairs(spec, tables, name, scoped);
         if (links && links.tree) validateTree(spec, tables, name, label);
+        if (links && links.sets) validateSets(spec, tables, name, label);
+    }
+}
+
+/**
+ * What a sets table's rows must be: no self-containment, no duplicate membership,
+ * and no cycles. The engine drops offending rows (`enforceSets`); this warns.
+ * @param {import('../types').SchemaSpec} spec
+ * @param {Record<string, import('../types').Datum[]>} tables
+ * @param {string} name the sets table
+ * @param {string} label
+ * @returns {void}
+ */
+function validateSets(spec, tables, name, label) {
+    if (!membershipOf(spec, name)) {
+        warn(
+            'schema-incomplete', `schema:sets:${name}`,
+            `table "${name}" is a sets table, but the table its ends name has no \`key: true\` column ` +
+            `for them to name. Nothing can join a set until then.`
+        );
+        return;
+    }
+    const WHY = {
+        self: 'cannot belong to itself',
+        duplicate: 'already belongs to that set',
+        cycle: 'would contain one of its own containing sets',
+    };
+    for (const p of setsProblems(spec, tables, name)) {
+        warn(
+            'seed-rows', `schema:sets:${name}:${p.kind}`,
+            `${label}.${name} puts ${JSON.stringify(p.member)} in ${JSON.stringify(p.set)}, ` +
+            `but ${JSON.stringify(p.member)} ${WHY[p.kind]}. The row is ignored.`
+        );
     }
 }
 

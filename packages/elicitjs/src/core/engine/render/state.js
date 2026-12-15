@@ -3,6 +3,7 @@ import { portKey } from '../../../plot/port.js';
 import { stateEffectNodes, outlineNodes, effectStyleFor, elementEffectOf, othersOf, EFFECT_STATES } from '../../effects.js';
 import { neighboursOf } from '../../neighbours.js';
 import { treeOf } from '../../hierarchy.js';
+import { setsOf } from '../../sets.js';
 import { blendStyle } from '../fade.js';
 import { drawsRows } from '../../util.js';
 
@@ -118,12 +119,15 @@ export function statePass(ctx) {
         }
     }
 
+    const { setsNodes } = ctx;
     /** @type {Set<number>} */
     const dropInto = new Set();
     for (const p of Object.values(ui.preview || {})) {
-        if (p && p.dropInto != null) dropInto.add(p.dropInto);
+        if (!p || p.dropInto == null) continue;
+        if (Array.isArray(p.dropInto)) { for (const idx of p.dropInto) if (idx != null) dropInto.add(idx); }
+        else dropInto.add(p.dropInto);
     }
-    // The container a drop would land in keeps its whole row and its contents
+    // The container(s) a drop would land in keep their whole row and contents
     // clear of the mute, in every mark over the node table. Only box hosts
     // draw its outline.
     /** @type {Set<number>} */
@@ -135,10 +139,22 @@ export function statePass(ctx) {
             for (const d of tree.descendantsOf(i)) dropKept.add(d);
         }
     }
+    if (dropInto.size && setsNodes) {
+        const sg = setsOf(schemaSpec, chart.tables);
+        for (const i of dropInto) {
+            dropKept.add(i);
+            for (const d of sg.descendantsOf(i)) dropKept.add(d);
+        }
+    }
     const flyingRoots = inFlight();
-    const flyTree = flyingRoots && flyingRoots.length ? treeOf(schemaSpec, chart.tables) : null;
+    const flyTree = flyingRoots && flyingRoots.length && hierarchyNodes ? treeOf(schemaSpec, chart.tables) : null;
+    const flySets = flyingRoots && flyingRoots.length && setsNodes ? setsOf(schemaSpec, chart.tables) : null;
     const flying = flyingRoots
-        ? new Set(flyingRoots.flatMap((i) => [i, .../** @type {any} */ (flyTree).descendantsOf(i)]))
+        ? new Set(flyingRoots.flatMap((i) => [
+            i,
+            ...(flyTree ? flyTree.descendantsOf(i) : []),
+            ...(flySets ? flySets.descendantsOf(i) : []),
+        ]))
         : null;
 
     for (const feature of features) {

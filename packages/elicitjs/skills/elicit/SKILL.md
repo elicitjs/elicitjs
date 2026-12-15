@@ -52,6 +52,7 @@ Most requests have a mark or an example already. Start from the closest one, kee
 - Annotations on the chart that say what to do or what a piece means: `guides.annotate`, or `guide: { annotate: true }` on an edit, `example:guides/annotate/annotations-that-say-what-to-do`.
 - Sticky notes to write and arrange: `sticker`, `example:marks/sticker/sticky-notes`; a flowchart: `example:marks/sticker/flowchart`.
 - Cards sorted into buckets: a hierarchy, `example:marks/hierarchy/containers/buckets`.
+- Items in overlapping sets (intersections and unions): a `sets: true` table, `example:marks/sets/overlapping-rects`.
 - Bars or points dragged to an estimate: `barY` with a `move` edit, and `maintainSum` when they must add up.
 - A line they draw, such as a forecast: `line.draw`, `example:marks/line/draw-then-reshape`.
 - A diagram, mind map or concept map they add to and prune: a network schema, `example:marks/network/from-empty` (see [diagrams.md](references/diagrams.md)).

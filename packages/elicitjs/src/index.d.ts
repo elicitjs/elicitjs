@@ -28,6 +28,15 @@ import type {
   ConstraintResult,
   ContainConstraintOptions,
   ContainLayoutOptions,
+  SetsConstraintOptions,
+  SetsContainLayoutOptions,
+  SetsArrangeLayoutOptions,
+  SetsDropEditOptions,
+  SetsLeaveEditOptions,
+  SetsToggleEditOptions,
+  SetsUnionEditOptions,
+  SetsIntersectEditOptions,
+  SetsUiOptions,
   ForceLayoutOptions,
   LayeredLayoutOptions,
   TidyLayoutOptions,
@@ -332,6 +341,7 @@ export const edit: {
 
   /** Arbitration predicates for an edit's `when`. */
   when: {
+    plain(ctx: import('./types.js').EditContext): boolean;
     shift(ctx: import('./types.js').EditContext): boolean;
     noShift(ctx: import('./types.js').EditContext): boolean;
     alt(ctx: import('./types.js').EditContext): boolean;
@@ -409,6 +419,16 @@ export const edit: {
     nest(options?: HierarchyNestOptions): Edit;
     fold(options?: EditOptions): Edit;
   };
+  /** The gestures that build overlapping set memberships (`sets: true`).
+   *  Arbitrate drag modes with `when` (`plain` -> assign, `shift` -> join, `alt` -> leave). */
+  sets: {
+    assign(options?: SetsDropEditOptions): Edit;
+    join(options?: SetsDropEditOptions): Edit;
+    leave(options?: SetsLeaveEditOptions): Edit;
+    toggle(options?: SetsToggleEditOptions): Edit;
+    union(options?: SetsUnionEditOptions): Edit;
+    intersect(options?: SetsIntersectEditOptions): Edit;
+  };
   /** Map edits: the universal edits with `lon`/`lat` (or a box's
    *  `west`/`east`/`south`/`north`) named for them, inverted through the chart's
    *  `projection`. A vertex of a geoLine is a row: `move` drags it, `remove` drops it. */
@@ -450,6 +470,8 @@ export const constraints: {
   spacing(options?: SpacingOptions): Constraint;
   /** Hierarchy nesting rules: who may contain whom, maxDepth and maxChildren. */
   contain(options?: ContainConstraintOptions): Constraint;
+  /** Set membership rules: set/member predicates, cardinality bounds, disjoint and subset rules. */
+  sets(options?: SetsConstraintOptions): Constraint;
 };
 
 /**
@@ -473,6 +495,13 @@ export const layout: {
   hierarchy: {
     /** Container enclosure geometry: inner `padding`, optional auto-fit (`fit`), walls and carry. */
     contain(options?: ContainLayoutOptions): LayoutSpec;
+  };
+  /** Layouts that need a sets table (`sets: true`). */
+  sets: {
+    /** Container enclosure geometry for sets: inner `padding`, auto-fit (`fit`, default true), walls and carry. */
+    contain(options?: SetsContainLayoutOptions): LayoutSpec;
+    /** Auto-layout for sets: clusters co-members, clears non-members from boxes/circles, and dodges items. */
+    arrange(options?: SetsArrangeLayoutOptions): LayoutSpec;
   };
   /** Line a hand layout up into rows and columns, moving rows as little as it can. */
   tidy(options?: TidyLayoutOptions): LayoutSpec;
@@ -549,6 +578,8 @@ export const ui: {
   handles(options?: HandlesOptions): UiPart;
   /** The preset for a node-link chart: port icons, link icons, a menu, resize grips. */
   network(options?: NetworkOptions): UiPart;
+  /** The preset for a sets chart: item membership chips, set Union/Intersect/Dissolve controls, and multi-select batch bar. */
+  sets(options?: SetsUiOptions): UiPart;
 };
 
 /**

@@ -1,0 +1,85 @@
+import { DocShell } from '../../../../components/DocShell';
+import { ApiReference } from '../../../../components/ApiReference';
+import { Section } from '../../../../components/Section';
+import { Example } from '../../../../components/Example';
+import { Lead } from '../../../../components/Lead';
+import { api } from './api';
+
+import arbitration from './_examples/arbitration.example.txt';
+import operations from './_examples/operations.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Editing sets
+
+<Lead>Arbitrate item drags with `when` to separate **assign**, **join** and **leave**. Dragging a set carries its members without changing memberships. Commit edits — `toggle`, `union` and `intersect` — run through `chart.control()` or `ui.sets()` as single undoable steps.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="arbitration" title="Arbitrating drags with when">
+
+Pair `edit.move({ channels: ["x", "y"], mode: "relative" })` on the item mark with three `when`-arbitrated edits:
+
+```js
+edits: [
+  edit.move({ channels: ["x", "y"], mode: "relative" }),
+  edit.sets.assign({ when: edit.when.plain }),
+  edit.sets.join({   when: edit.when.shift }),
+  edit.sets.leave({  when: edit.when.alt   }),
+]
+```
+
+- `edit.sets.assign()` replaces the item&rsquo;s memberships with every container enclosing the drop point, or clears all memberships over empty space.
+- `edit.sets.join()` keeps existing memberships and adds every container enclosing the drop point.
+- `edit.sets.leave()` removes every container enclosing the drop point while keeping other memberships, or leaves every set over empty space.
+
+While dragging, affected containers preview live and every receiving container lights up. The dataset commits on release.
+
+Dragging a set container with `edit.move()` carries its members by the same delta and leaves memberships untouched; any other fitted set sharing a carried member refits around it.
+
+<Example
+  code={arbitration}
+  title="Assign, join and leave"
+  blurb="Plain drag replaces sets, Shift-drag adds another set, Alt-drag subtracts a set."
+  try={(
+    <>
+      <b>Drag</b> Export into the overlap between Quick Win and Strategic to join both.{" "}
+      <b>Shift-drag</b> Caching into Strategic to keep Quick Win and add Strategic.{" "}
+      <b>Alt-drag</b> Search onto Quick Win&rsquo;s left side to remove Quick Win only.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="add-remove" title="Adding and dissolving sets">
+
+`edit.create()` on a node mark mints a new node at the clicked point. In a chart with `layout.sets.contain()`, a node created inside one or more containers joins every enclosing container in the same undo step, subject to `constraints.sets()`.
+
+`edit.remove()` on a set node dissolves the set: its membership rows are dropped while every member stays in `nodes` and keeps its other memberships.
+
+</Section>
+
+<Section id="operations" title="Toggle, union and intersect">
+
+`edit.sets.toggle()`, `edit.sets.union()` and `edit.sets.intersect()` default to `gesture: "commit"` so you drive them from buttons, `chart.control()`, or [Sets UI](/marks/sets/ui).
+
+- `chart.control("toggleSet", itemIndex).set({ set: setKey })` flips one membership. Pass `{ set, action: "add" | "remove", members: [i1, i2] }` to update several items in one commit.
+- `chart.control("merge", keepSetIndex).set({ with: otherSetKey })` moves all members of `otherSetKey` into `keepSetIndex` (deduplicated) and removes the merged set in one undo step.
+- `chart.control("extract", setIndex).set({ with: otherSetKey })` mints a new set node containing the shared members (`A ∩ B`) in one undo step. It does nothing when the two sets share no members.
+
+<Example
+  code={operations}
+  title="Programmatic set operations"
+  blurb="Each button drives a named commit edit via chart.control(); Undo reverts both tables in one step."
+  try={(
+    <>
+      <b>Click</b> <b>Extract A ∩ B</b> to mint a concentric subset around Beta, or{" "}
+      <b>Union A ∪ B</b> to merge both sets. Click <b>Undo</b> to step back cleanly.
+    </>
+  )}
+/>
+
+</Section>

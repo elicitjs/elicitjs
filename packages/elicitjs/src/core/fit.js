@@ -17,6 +17,7 @@
 
 import { scaleFor, isDiscrete } from './scales.js';
 import { treeOf, nestingOf } from './hierarchy.js';
+import { setsOf, membershipOf } from './sets.js';
 import { SLOTTED, slotsOf, nearestSlot, insertSlot, readingOrder } from './arrange.js';
 import { warn } from './dev.js';
 import { clamp } from './util.js';
@@ -552,6 +553,12 @@ export function layoutIO(scales, hosts) {
  * @property {((i: number, rows: any[]) => any) | null} [spaceBox]  the box a row
  *   is pushed apart by, when it differs from the space it takes (a folded node).
  *   Null for the row's own extent
+ * @property {boolean} [setsContained]  whether this chart draws the dataset's sets table as containers
+ * @property {((row: any, i: number, rows: any[]) => { padding: Sides, fit: FitAxes } | null) | null} [setsContainOf]
+ *   padding and fit axes per set container row
+ * @property {import('../types').LayoutSpec[] | null} [setsArrange]
+ *   `layout.sets.arrange(...)` rules on this table
+ * @property {string | null} [setsTable]  the sets table name, when setsContained or setsArrange is active
  * @property {{ layouts: import('../types').LayoutSpec[], edgesOf: ((layout: import('../types').LayoutSpec, tables: Record<string, any[]>, rows: any[], takes?: ((i: number) => boolean) | null) => [number, number, number][]) | null, labelOf?: ((layout: import('../types').LayoutSpec, link: number, tables: Record<string, any[]>) => { w: number, h: number } | null) | null } | null} [graph]
  *   the network layouts and tidy passes on this table, the links between its rows
  *   by index (`[source, target, link row]`, ends lifted to the rows `takes` picks),
@@ -572,13 +579,17 @@ export function settleLayout({
     spacing = false, emptied = null, since = null, anchors = null,
     extents = null, keepSize = null, yields = null, passing = false, holds = null, graph = null,
     spaceBox = null,
+    setsContained = false, setsContainOf = null, setsArrange = null, setsTable = null,
 }) {
     // A tree is settled as containers only in a chart that draws it that way.
     const nesting = contained ? nestingOf(spec) : null;
     const isHierarchy = !!(nesting && nesting.nodes === table);
+    const setsSpec = (setsContained || (setsArrange && setsArrange.length)) ? membershipOf(spec, setsTable) : null;
+    const isSets = !!(setsSpec && setsSpec.nodes === table);
     const rows = tables ? tables[table] : null;
     if (!rows || !rows.length || !hosts || !hosts.length) return rows || [];
     const tree = isHierarchy ? treeOf(spec, tables) : treeOf(/** @type {any} */ ({}), {});
+    const setGraph = isSets ? setsOf(spec, tables, setsSpec.table) : setsOf(/** @type {any} */ ({}), {});
 
     let work = rows;
     /** While a `layout.custom` pass with `where` runs: may it change row `i`?
@@ -588,7 +599,7 @@ export function settleLayout({
     // spot inside its container: a network layout with `place: 'new'` places them.
     /** @type {Set<number>} */
     const arrivedUnplaced = new Set();
-    if (graph && graph.layouts.some((l) => l.pass === 'network')) {
+    if ((graph && graph.layouts.some((l) => l.pass === 'network')) || (setsArrange && setsArrange.length)) {
         const xs = channelIO(scales, hosts[0].channels, 'x');
         const ys = channelIO(scales, hosts[0].channels, 'y');
         rows.forEach((row, i) => {
@@ -700,6 +711,32 @@ export function settleLayout({
     };
     placeNested();
 
+    // ── PLACE (sets) ─────────────────────────────────────────────────────────
+    // A member arriving with no position starts at the mean of its sets' centres.
+    if (isSets && setsContained) {
+        const host = hosts[0];
+        const xs = channelIO(scales, host.channels, 'x');
+        const ys = channelIO(scales, host.channels, 'y');
+        if (xs && ys) {
+            for (const i of [...setGraph.bottomUp].reverse()) {
+                const parents = setGraph.setsOf(i);
+                if (!parents.length || !work[i]) continue;
+                if (!missingValue(work[i][xs.field]) && !missingValue(work[i][ys.field])) continue;
+                let cx = 0, cy = 0, n = 0;
+                for (const p of parents) {
+                    const into = drawn(p);
+                    if (into) { cx += into.box.cx; cy += into.box.cy; n++; }
+                }
+                if (!n) continue;
+                const k = setGraph.membersOf(parents[0]).indexOf(i);
+                write(i, {
+                    [xs.field]: xs.invert(cx / n + (k % 4) * PLACE_STEP),
+                    [ys.field]: ys.invert(cy / n + Math.floor(k / 4) * PLACE_STEP),
+                });
+            }
+        }
+    }
+
     // ── CARRY (hierarchy) ────────────────────────────────────────────────────
     // Only a container the commit moved. A mover nested in another mover rides
     // along as a descendant, so it is not carried twice.
@@ -720,6 +757,33 @@ export function settleLayout({
             for (const j of tree.descendantsOf(i)) {
                 // Skip descendants the commit already moved directly (e.g. multi-selection move).
                 if (rows[j] !== before[j]) continue;
+                shift(j, d.dx, d.dy);
+            }
+        }
+    }
+
+    // ── CARRY (sets) ─────────────────────────────────────────────────────────
+    // Moving a set carries its members by the same pixel delta; memberships are
+    // unchanged and any other fitted set sharing a member refits around it below.
+    if (isSets && setsContained && before && before.length === rows.length) {
+        /** @type {Map<number, { dx: number, dy: number }>} */
+        const movers = new Map();
+        rows.forEach((row, i) => {
+            if (row === before[i] || !setGraph.hasMembers(i)) return;
+            const was = drawn(i, before);
+            const now = drawn(i, rows);
+            if (!was || !now) return;
+            const dx = now.box.cx - was.box.cx;
+            const dy = now.box.cy - was.box.cy;
+            if (Math.abs(dx) >= EPSILON || Math.abs(dy) >= EPSILON) movers.set(i, { dx, dy });
+        });
+        /** @type {Set<number>} */
+        const shifted = new Set();
+        for (const [i, d] of movers) {
+            if (setGraph.ancestorsOf(i).some((a) => movers.has(a))) continue;
+            for (const j of setGraph.descendantsOf(i)) {
+                if (rows[j] !== before[j] || shifted.has(j)) continue;
+                shifted.add(j);
                 shift(j, d.dx, d.dy);
             }
         }
@@ -1213,6 +1277,321 @@ export function settleLayout({
     }
 
     containers();
+
+    // ── SETS ARRANGE & FIT ───────────────────────────────────────────────────
+    const fitSets = () => {
+        if (!isSets || !setsContained) return;
+        // Fit deepest first, then fewest members first (inner subsets and earlier
+        // equal-member sets fit before enclosing / concentric outer sets).
+        const fitOrder = [...setGraph.bottomUp].sort((a, b) => {
+            const da = setGraph.depthOf(a), db = setGraph.depthOf(b);
+            if (da !== db) return db - da;
+            const la = setGraph.membersOf(a).length, lb = setGraph.membersOf(b).length;
+            if (la !== lb) return la - lb;
+            return a - b;
+        });
+        /** @type {Set<number>} */
+        const fittedSets = new Set();
+        for (const i of fitOrder) {
+            if (frozen && frozen.has(i)) continue;
+            if (!setGraph.hasMembers(i)) {
+                if (emptied && emptied.has(i)) restore(i);
+                continue;
+            }
+            const at = drawn(i);
+            const host = at ? at.host : hosts[0];
+            const cSpec = setsContainOf ? setsContainOf(work[i], i, work) : null;
+            const pad = paddingOf(cSpec ? cSpec.padding : undefined);
+            const fitAxes = cSpec ? cSpec.fit : { x: false, y: false };
+            const names = fitChannelsOf(host.channels, fitAxes);
+            const fits = {
+                x: FITS_AXIS.x.some((n) => names.includes(n)),
+                y: FITS_AXIS.y.some((n) => names.includes(n)),
+            };
+            const still = !!(keepSize && keepSize.has(i));
+            // Unfitted sets keep their members inside padding walls.
+            if (at && cSpec && (still || !(fits.x && fits.y))) {
+                const wall = {
+                    x: still || !fits.x, y: still || !fits.y,
+                    x0: at.box.cx - at.box.hw + pad.left, x1: at.box.cx + at.box.hw - pad.right,
+                    y0: at.box.cy - at.box.hh + pad.top, y1: at.box.cy + at.box.hh - pad.bottom,
+                };
+                for (const m of setGraph.membersOf(i)) {
+                    if (yields && yields.has(m)) continue;
+                    const mb = extentOf(m);
+                    if (!mb) continue;
+                    let dx = 0, dy = 0;
+                    if (at.box.round && Math.abs(at.box.hw - at.box.hh) < EPSILON) {
+                        const maxR = Math.max(0, at.box.hw - Math.min(pad.top, pad.right, pad.bottom, pad.left) - Math.hypot(mb.hw, mb.hh));
+                        const vx = mb.cx - at.box.cx, vy = mb.cy - at.box.cy;
+                        const d = Math.hypot(vx, vy);
+                        if (d > maxR && d > EPSILON) {
+                            dx = at.box.cx + (vx / d) * maxR - mb.cx;
+                            dy = at.box.cy + (vy / d) * maxR - mb.cy;
+                        }
+                    } else {
+                        if (wall.x) {
+                            const lo = wall.x0 + mb.hw, hi = wall.x1 - mb.hw;
+                            const tx = lo > hi ? (wall.x0 + wall.x1) / 2 : clamp(mb.cx, lo, hi);
+                            dx = tx - mb.cx;
+                        }
+                        if (wall.y) {
+                            const lo = wall.y0 + mb.hh, hi = wall.y1 - mb.hh;
+                            const ty = lo > hi ? (wall.y0 + wall.y1) / 2 : clamp(mb.cy, lo, hi);
+                            dy = ty - mb.cy;
+                        }
+                    }
+                    if (Math.abs(dx) >= EPSILON || Math.abs(dy) >= EPSILON) shift(m, dx, dy);
+                }
+            }
+            if (!names.length || still) continue;
+
+            let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+            const myMembers = new Set(setGraph.membersOf(i));
+            for (const c of myMembers) {
+                const kid = extentOf(c);
+                if (!kid) continue;
+                x0 = Math.min(x0, kid.cx - kid.hw);
+                x1 = Math.max(x1, kid.cx + kid.hw);
+                y0 = Math.min(y0, kid.cy - kid.hh);
+                y1 = Math.max(y1, kid.cy + kid.hh);
+            }
+            // Wrap outside any already-fitted set whose members are a subset of (or equal to)
+            // ours, so coincident or nested sets form distinct concentric rings instead of
+            // burying each other's borders and titles.
+            for (const j of fittedSets) {
+                const jm = setGraph.membersOf(j);
+                if (!jm.length || !jm.every((m) => myMembers.has(m))) continue;
+                const jb = extentOf(j);
+                if (!jb) continue;
+                x0 = Math.min(x0, jb.cx - jb.hw);
+                x1 = Math.max(x1, jb.cx + jb.hw);
+                y0 = Math.min(y0, jb.cy - jb.hh);
+                y1 = Math.max(y1, jb.cy + jb.hh);
+            }
+            if (!Number.isFinite(x0) || !Number.isFinite(y0)) continue;
+            const inner = { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, hw: (x1 - x0) / 2, hh: (y1 - y0) / 2 };
+            /** @type {Record<string, any>} */
+            const patch = {};
+            for (const name of names) {
+                const io = channelIO(scales, host.channels, name);
+                if (!io) continue;
+                const target = FIT_OF[name](inner, pad);
+                const current = io.encode(work[i][io.field]);
+                if (Number.isFinite(current) && Math.abs(current - target) < EPSILON) continue;
+                patch[io.field] = io.invert(target);
+            }
+            if (Object.keys(patch).length) write(i, patch);
+            fittedSets.add(i);
+        }
+    };
+
+    if (isSets && setsArrange && setsArrange.length && spacing && !passing) {
+        // When a commit only dragged a set container (no membership change), leave
+        // the user's carried positions alone; arrange on membership or item commits.
+        const movedSetOnly = !!(before && before.length === rows.length && rows.some((r, i) => r !== before[i] && setGraph.hasMembers(i))
+            && !rows.some((r, i) => r !== before[i] && !setGraph.hasMembers(i)));
+        if (!movedSetOnly) {
+            for (const l of setsArrange) during(l.type, () => {
+                const opt = l.options || {};
+                const gap = typeof opt.gap === 'number' ? opt.gap : DEFAULT_GAP;
+                const margin = typeof opt.margin === 'number' ? opt.margin : 12;
+                const onlyNew = opt.place === 'new';
+                const where = typeof opt.where === 'function' ? opt.where : null;
+
+                // Identify sets (rows with members, or eligible holders) and member items.
+                /** @type {number[]} */
+                const setIds = [];
+                /** @type {number[]} */
+                const itemIds = [];
+                work.forEach((row, i) => {
+                    if (!row) return;
+                    const isHolder = setGraph.hasMembers(i) || !!(holds && holds(row, i, work));
+                    if (isHolder) {
+                        setIds.push(i);
+                    } else if (!where || where(row, i, work)) {
+                        itemIds.push(i);
+                    }
+                });
+                if (!itemIds.length) return;
+
+                // Snapshot current centres and half-extents for items.
+                /** @type {Map<number, { cx: number, cy: number, hw: number, hh: number, round: boolean, fixed: boolean }>} */
+                const state = new Map();
+                for (const i of itemIds) {
+                    const b = extentOf(i);
+                    if (!b) continue;
+                    const isFixed = !!(locked && locked(work[i], i)) || (onlyNew && !arrivedUnplaced.has(i));
+                    state.set(i, { cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh, round: !!b.round && Math.abs(b.hw - b.hh) < EPSILON, fixed: isFixed });
+                }
+                const activeItems = itemIds.filter((i) => state.has(i));
+                if (!activeItems.length) return;
+
+                // Set anchor centres from current member centroids (or current box centre).
+                /** @type {Map<number, { cx: number, cy: number, round: boolean, pad: Sides }>} */
+                const setMeta = new Map();
+                for (const s of setIds) {
+                    const ms = setGraph.membersOf(s).filter((m) => state.has(m));
+                    const at = drawn(s);
+                    const cSpec = setsContainOf ? setsContainOf(work[s], s, work) : null;
+                    const pad = paddingOf(cSpec ? cSpec.padding : undefined);
+                    const round = !!(at && at.box.round && Math.abs(at.box.hw - at.box.hh) < EPSILON);
+                    if (ms.length) {
+                        let cx = 0, cy = 0;
+                        for (const m of ms) { const st = /** @type {any} */ (state.get(m)); cx += st.cx; cy += st.cy; }
+                        setMeta.set(s, { cx: cx / ms.length, cy: cy / ms.length, round, pad });
+                    } else if (at) {
+                        setMeta.set(s, { cx: at.box.cx, cy: at.box.cy, round, pad });
+                    }
+                }
+
+                // Group items by exact membership signature.
+                /** @type {Map<string, number[]>} */
+                const sigGroups = new Map();
+                for (const i of activeItems) {
+                    const key = setGraph.setsOf(i).slice().sort((a, b) => a - b).join(',');
+                    let g = sigGroups.get(key);
+                    if (!g) sigGroups.set(key, (g = []));
+                    g.push(i);
+                }
+
+                for (let iter = 0; iter < 32; iter++) {
+                    // 1. Pull members toward the mean centre of their own sets, gently away from non-member sets.
+                    for (const i of activeItems) {
+                        const st = /** @type {any} */ (state.get(i));
+                        if (st.fixed) continue;
+                        const own = setGraph.setsOf(i).filter((s) => setMeta.has(s));
+                        if (own.length) {
+                            let tx = 0, ty = 0;
+                            for (const s of own) { const sm = /** @type {any} */ (setMeta.get(s)); tx += sm.cx; ty += sm.cy; }
+                            tx /= own.length; ty /= own.length;
+                            st.cx += (tx - st.cx) * 0.12;
+                            st.cy += (ty - st.cy) * 0.12;
+                        }
+                    }
+
+                    // 2. Keep items sharing the exact same membership signature compact.
+                    for (const group of sigGroups.values()) {
+                        if (group.length < 2) continue;
+                        let gx = 0, gy = 0;
+                        for (const i of group) { const st = /** @type {any} */ (state.get(i)); gx += st.cx; gy += st.cy; }
+                        gx /= group.length; gy /= group.length;
+                        for (const i of group) {
+                            const st = /** @type {any} */ (state.get(i));
+                            if (st.fixed) continue;
+                            st.cx += (gx - st.cx) * 0.08;
+                            st.cy += (gy - st.cy) * 0.08;
+                        }
+                    }
+
+                    // 3. Dodge overlapping items.
+                    for (let a = 0; a < activeItems.length; a++) {
+                        for (let b = a + 1; b < activeItems.length; b++) {
+                            const sa = /** @type {any} */ (state.get(activeItems[a]));
+                            const sb = /** @type {any} */ (state.get(activeItems[b]));
+                            if (sa.fixed && sb.fixed) continue;
+                            const dx = sb.cx - sa.cx, dy = sb.cy - sa.cy;
+                            if (sa.round && sb.round) {
+                                const minD = sa.hw + sb.hw + gap;
+                                const d = Math.hypot(dx, dy);
+                                if (d < minD - EPSILON) {
+                                    const push = minD - d;
+                                    const ux = d > EPSILON ? dx / d : 1, uy = d > EPSILON ? dy / d : 0;
+                                    if (sa.fixed) { sb.cx += ux * push; sb.cy += uy * push; }
+                                    else if (sb.fixed) { sa.cx -= ux * push; sa.cy -= uy * push; }
+                                    else { sa.cx -= ux * push * 0.5; sa.cy -= uy * push * 0.5; sb.cx += ux * push * 0.5; sb.cy += uy * push * 0.5; }
+                                }
+                            } else {
+                                const ox = sa.hw + sb.hw + gap - Math.abs(dx);
+                                const oy = sa.hh + sb.hh + gap - Math.abs(dy);
+                                if (ox > EPSILON && oy > EPSILON) {
+                                    if (oy <= ox) {
+                                        const sgn = dy >= 0 ? 1 : -1;
+                                        if (sa.fixed) sb.cy += sgn * oy;
+                                        else if (sb.fixed) sa.cy -= sgn * oy;
+                                        else { sa.cy -= sgn * oy * 0.5; sb.cy += sgn * oy * 0.5; }
+                                    } else {
+                                        const sgn = dx >= 0 ? 1 : -1;
+                                        if (sa.fixed) sb.cx += sgn * ox;
+                                        else if (sb.fixed) sa.cx -= sgn * ox;
+                                        else { sa.cx -= sgn * ox * 0.5; sb.cx += sgn * ox * 0.5; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Push non-members outside fitted set shapes (circle-aware via `round`).
+                    for (const s of setIds) {
+                        const ms = setGraph.membersOf(s).filter((m) => state.has(m));
+                        if (!ms.length) continue;
+                        const sm = /** @type {any} */ (setMeta.get(s));
+                        if (!sm) continue;
+                        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+                        for (const m of ms) {
+                            const st = /** @type {any} */ (state.get(m));
+                            x0 = Math.min(x0, st.cx - st.hw); x1 = Math.max(x1, st.cx + st.hw);
+                            y0 = Math.min(y0, st.cy - st.hh); y1 = Math.max(y1, st.cy + st.hh);
+                        }
+                        const pad = sm.pad;
+                        const bx = (x0 + x1) / 2, by = (y0 + y1) / 2;
+                        const bhw = (x1 - x0) / 2, bhh = (y1 - y0) / 2;
+                        const rad = sm.round ? FIT_OF.size({ cx: bx, cy: by, hw: bhw, hh: bhh }, pad) : 0;
+                        const left = x0 - pad.left, right = x1 + pad.right;
+                        const top = y0 - pad.top, bottom = y1 + pad.bottom;
+
+                        for (const i of activeItems) {
+                            if (setGraph.inSet(i, s)) continue;
+                            const st = /** @type {any} */ (state.get(i));
+                            if (st.fixed) continue;
+                            if (sm.round) {
+                                const minD = rad + Math.max(st.hw, st.hh) + margin;
+                                const dx = st.cx - bx, dy = st.cy - by;
+                                const d = Math.hypot(dx, dy);
+                                if (d < minD - EPSILON) {
+                                    const ux = d > EPSILON ? dx / d : 1, uy = d > EPSILON ? dy / d : 0;
+                                    const push = (minD - d) * 0.55;
+                                    st.cx += ux * push;
+                                    st.cy += uy * push;
+                                }
+                            } else {
+                                const l = left - st.hw - margin, r = right + st.hw + margin;
+                                const t = top - st.hh - margin, b = bottom + st.hh + margin;
+                                if (st.cx > l && st.cx < r && st.cy > t && st.cy < b) {
+                                    const dL = st.cx - l, dR = r - st.cx, dT = st.cy - t, dB = b - st.cy;
+                                    const min = Math.min(dL, dR, dT, dB);
+                                    if (min === dL) st.cx -= dL * 0.55;
+                                    else if (min === dR) st.cx += dR * 0.55;
+                                    else if (min === dT) st.cy -= dT * 0.55;
+                                    else st.cy += dB * 0.55;
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. Keep inside plot bounds.
+                    for (const i of activeItems) {
+                        const st = /** @type {any} */ (state.get(i));
+                        if (st.fixed) continue;
+                        const mx = st.hw + 16, my = st.hh + 16;
+                        st.cx = mx < width - mx ? clamp(st.cx, mx, width - mx) : width / 2;
+                        st.cy = my < height - my ? clamp(st.cy, my, height - my) : height / 2;
+                    }
+                }
+
+                // Write final deltas via `shift`.
+                for (const i of activeItems) {
+                    const st = /** @type {any} */ (state.get(i));
+                    if (st.fixed) continue;
+                    const cur = extentOf(i);
+                    if (!cur) continue;
+                    shift(i, st.cx - cur.cx, st.cy - cur.cy);
+                }
+            });
+        }
+    }
+
+    fitSets();
 
     // ── TOP LEVEL (hierarchy roots, or every row of a flat table / network) ──
     /** @type {number[]} */

@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.7.0-alpha.1";
-export const API_GENERATED_AT = "2026-12-15T15:18:13.686Z";
+export const API_GENERATED_AT = "2026-12-15T18:47:30.905Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -31,17 +31,17 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "edit",
     "blurb": "Edits map a gesture back through a scale to write a column.",
-    "count": 58
+    "count": 65
   },
   {
     "namespace": "constraints",
     "blurb": "Constraints are rules over the dataset. Each one rejects or repairs every edit.",
-    "count": 12
+    "count": 13
   },
   {
     "namespace": "layout",
     "blurb": "Layouts arrange and space marks in pixel space after each edit, writing the settled boxes back to the data.",
-    "count": 11
+    "count": 13
   },
   {
     "namespace": "guides",
@@ -1113,7 +1113,8 @@ export const API_INDEX: ApiIndexEntry[] = [
       "orientation",
       "format",
       "wrap",
-      "lineHeight"
+      "lineHeight",
+      "avoidOverlap"
     ],
     "universal": [
       "channels",
@@ -2982,6 +2983,218 @@ export const API_INDEX: ApiIndexEntry[] = [
   },
   {
     "namespace": "edit",
+    "group": "edit.sets",
+    "name": "assign",
+    "qualified": "edit.sets.assign",
+    "call": "edit.sets.assign(options)",
+    "own": [
+      "defaults"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/marks/sets/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
+    "name": "intersect",
+    "qualified": "edit.sets.intersect",
+    "call": "edit.sets.intersect(options)",
+    "own": [
+      "defaults"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
+    "name": "join",
+    "qualified": "edit.sets.join",
+    "call": "edit.sets.join(options)",
+    "own": [
+      "defaults"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
+    "name": "leave",
+    "qualified": "edit.sets.leave",
+    "call": "edit.sets.leave(options)",
+    "own": [],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
+    "name": "toggle",
+    "qualified": "edit.sets.toggle",
+    "call": "edit.sets.toggle(options)",
+    "own": [
+      "defaults"
+    ],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/marks/sets/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.sets",
+    "name": "union",
+    "qualified": "edit.sets.union",
+    "call": "edit.sets.union(options)",
+    "own": [],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
     "group": "edit",
     "name": "slide",
     "qualified": "edit.slide",
@@ -3690,6 +3903,40 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "edit",
     "group": "edit.when",
+    "name": "plain",
+    "qualified": "edit.when.plain",
+    "call": "edit.when.plain(options)",
+    "own": [],
+    "universal": [
+      "type",
+      "name",
+      "gesture",
+      "channel",
+      "channels",
+      "when",
+      "pick",
+      "threshold",
+      "scope",
+      "constrain",
+      "guide",
+      "stage",
+      "advance",
+      "target",
+      "cardinality",
+      "inverts",
+      "viewport",
+      "magnifies",
+      "table",
+      "apply",
+      "targets",
+      "cursor",
+      "grabs"
+    ],
+    "docs": "/editing"
+  },
+  {
+    "namespace": "edit",
+    "group": "edit.when",
     "name": "shift",
     "qualified": "edit.when.shift",
     "call": "edit.when.shift(options)",
@@ -3843,6 +4090,28 @@ export const API_INDEX: ApiIndexEntry[] = [
       "table"
     ],
     "docs": "/constraints"
+  },
+  {
+    "namespace": "constraints",
+    "group": "constraints",
+    "name": "sets",
+    "qualified": "constraints.sets",
+    "call": "constraints.sets(options)",
+    "own": [
+      "set",
+      "member",
+      "maxSets",
+      "minSets",
+      "maxMembers",
+      "minMembers",
+      "maxDepth",
+      "disjoint",
+      "subset"
+    ],
+    "universal": [
+      "table"
+    ],
+    "docs": "/marks/sets/containers"
   },
   {
     "namespace": "constraints",
@@ -4055,6 +4324,32 @@ export const API_INDEX: ApiIndexEntry[] = [
       "where"
     ],
     "docs": "/layout"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.sets",
+    "name": "arrange",
+    "qualified": "layout.sets.arrange",
+    "call": "layout.sets.arrange(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/sets/arrange"
+  },
+  {
+    "namespace": "layout",
+    "group": "layout.sets",
+    "name": "contain",
+    "qualified": "layout.sets.contain",
+    "call": "layout.sets.contain(options)",
+    "own": [],
+    "universal": [
+      "table",
+      "where"
+    ],
+    "docs": "/marks/sets/containers"
   },
   {
     "namespace": "layout",

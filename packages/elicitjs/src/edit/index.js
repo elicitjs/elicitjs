@@ -110,6 +110,17 @@ import { nest as hierarchyNest, fold as hierarchyFold } from './hierarchy.js';
 export const hierarchy = { nest: hierarchyNest, fold: hierarchyFold };
 
 import {
+    assign as setsAssign, join as setsJoin, leave as setsLeave,
+    toggle as setsToggle, union as setsUnion, intersect as setsIntersect,
+} from './sets.js';
+
+// Sets: build overlapping membership. Drag edits go on node marks beside `move`.
+export const sets = {
+    assign: setsAssign, join: setsJoin, leave: setsLeave,
+    toggle: setsToggle, union: setsUnion, intersect: setsIntersect,
+};
+
+import {
     move as geoMove,
     create as geoCreate,
     draw as geoDraw,

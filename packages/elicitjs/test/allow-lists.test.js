@@ -129,7 +129,7 @@ describe('constraint option vocabularies match the factory bodies', () => {
 });
 
 // ── ui parts: the same contract, over src/ui ────────────────────────────────
-const UI_FILE = { attach: 'attach', contextMenu: 'parts/contextMenu', actions: 'parts/actions', handles: 'parts/handles', network: 'network' };
+const UI_FILE = { attach: 'attach', contextMenu: 'parts/contextMenu', actions: 'parts/actions', handles: 'parts/handles', network: 'network', sets: 'sets' };
 
 describe('ui option vocabularies match the part bodies', () => {
     it('every part has a source file listed', () => {

@@ -1,0 +1,102 @@
+const chart = Elicit({
+  width: 520, height: 320,
+  margins: { top: 24, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true },
+        kind: { type: "categorical", domain: ["set", "item"] },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        w: { type: "quantitative", domain: [0, 600], default: 130 },
+        h: { type: "quantitative", domain: [0, 400], default: 76 },
+      },
+      memberships: {
+        sets: true,
+        fields: {
+          set: { type: "set" },
+          member: { type: "member" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "core", label: "Core Team", kind: "set", x: 42, y: 52, w: 140, h: 80 },
+      { id: "all", label: "Product Launch", kind: "set", x: 50, y: 52, w: 200, h: 120 },
+      { id: "same", label: "On-Call", kind: "set", x: 42, y: 52, w: 140, h: 80 },
+      { id: "p1", label: "Ada", kind: "item", x: 34, y: 52, w: 68, h: 24 },
+      { id: "p2", label: "Lin", kind: "item", x: 52, y: 52, w: 68, h: 24 },
+      { id: "p3", label: "Sam", kind: "item", x: 74, y: 52, w: 68, h: 24 },
+    ],
+    memberships: [
+      // Core Team and On-Call share the exact same members; Product Launch is a superset of both.
+      { set: "core", member: "p1" }, { set: "core", member: "p2" },
+      { set: "same", member: "p1" }, { set: "same", member: "p2" },
+      { set: "all", member: "p1" }, { set: "all", member: "p2" }, { set: "all", member: "p3" },
+    ],
+  },
+  constraints: [
+    constraints.sets({
+      set: (d) => d.kind === "set",
+      member: (d) => d.kind === "item",
+      maxDepth: 1,
+    }),
+  ],
+  layout: [
+    layout.sets.contain({ padding: { top: 26, right: 14, bottom: 14, left: 14 }, fit: true }),
+    layout.sets.arrange({ gap: 10, margin: 14 }),
+  ],
+  marks: [
+    rect({
+      id: "sets",
+      where: (d) => d.kind === "set",
+      cornerRadius: 10,
+      fillOpacity: 0.12,
+      strokeWidth: 1.8,
+      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+        fill: { field: "label" },
+        stroke: { field: "label" },
+      },
+    }),
+    rect({
+      id: "items",
+      where: (d) => d.kind === "item",
+      cornerRadius: 12,
+      fill: "#FFFFFF",
+      stroke: "#46596B",
+      edits: [
+        move({ channels: ["x", "y"], mode: "relative" }),
+        edit.sets.assign({ when: edit.when.plain }),
+        edit.sets.join({ when: edit.when.shift }),
+        edit.sets.leave({ when: edit.when.alt }),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        width: { field: "w", scale: null },
+        height: { field: "h", scale: null },
+      },
+    }),
+    text({
+      fontSize: 11,
+      fill: "#20555A",
+      avoidOverlap: true,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 13 : 0) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -1,0 +1,136 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import overlappingRects from './_examples/overlapping-rects.example.txt';
+import namedTables from './_examples/named-tables.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Sets
+
+<Lead>**Sets** extend containment beyond trees so a node can belong to several containers at once, forming intersections and unions. The data is a network with a `nodes` table and a links table declared `sets: true`. Each chart draws that table as fitted overlapping containers with `layout.sets.contain`, and edits memberships with `edit.sets.*`.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="schema" title="Declaring the structure">
+
+Declare a `nodes` table and a links table with `sets: true` under `structure: "network"`. A plain `links` table beside it is optional.
+
+```js
+schema: {
+  structure: "network",
+  tables: {
+    nodes: {
+      id: { type: "categorical", key: true, open: true },
+      label: { type: "categorical", open: true },
+      kind: { type: "categorical", domain: ["set", "item"] },
+      x: { type: "quantitative", domain: [0, 100] },
+      y: { type: "quantitative", domain: [0, 100] },
+      w: { type: "quantitative", domain: [0, 600], default: 130 },
+      h: { type: "quantitative", domain: [0, 400], default: 76 },
+    },
+    memberships: {
+      sets: true,
+      fields: {
+        set: { type: "set" },
+        member: { type: "member" },
+      },
+    },
+  },
+}
+```
+
+`getData()`, `onChange` and `setData` use one array per table. A table you leave out of `data` starts empty.
+
+The schema states only that the links represent set membership. `layout.sets.contain()` draws sets as overlapping containers, and `layout.sets.arrange()` clusters shared members while clearing non-members. See [Structure](/structure) for how tables and facts compose across networks, hierarchies and sets.
+
+<Example
+  code={overlappingRects}
+  title="Overlapping sets"
+  blurb="constraints.sets gates sets and members; layout.sets.contain({ fit: true }) grows and shrinks containers around shared items."
+  try={(
+    <>
+      <b>Shift-drag</b> Nuclear into Fast to Deploy to put it in both sets.{" "}
+      <b>Alt-drag</b> Wind onto High Impact to remove it from High Impact only.{" "}
+      <b>Drag</b> High Impact to carry its members while Fast to Deploy refits.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="memberships" title="The memberships table">
+
+The memberships table is declared like any other links table, with one column of type `set` and one of type `member`. Both reference the nodes table&rsquo;s `key: true` column, so their values are node identities and column order is yours.
+
+```js
+memberships: {
+  sets: true,
+  fields: {
+    set: { type: "set" },
+    member: { type: "member" },
+  },
+}
+```
+
+One row records one membership. A node with no row belongs to no set. `sets: true` implies `directed: true`, `multi: false` and `selfLoops: false`, and forbids cycles. Unlike `nesting: true`, a node can appear in any number of sets. Seed rows that self-contain, duplicate a pair or close a cycle are dropped with a warning; edits that would create one are refused.
+
+Add further columns to record attributes of each membership, such as confidence or provenance. A row minted by a drop takes each column&rsquo;s schema `default`, or values passed in `edit.sets.assign({ defaults })`, `join({ defaults })`, or `toggle({ defaults })`.
+
+```js
+memberships: {
+  sets: true,
+  fields: {
+    set: { type: "set" },
+    member: { type: "member" },
+    source: { type: "categorical", domain: ["seed", "participant"], default: "participant" },
+  },
+}
+```
+
+Deleting a set node with `edit.remove()` dissolves the set: its membership rows are dropped while its members stay in `nodes` and keep all other memberships.
+
+</Section>
+
+<Section id="naming" title="Naming the tables">
+
+Name the tables after your domain. Give the node table `role: "nodes"` when its name is not `nodes`. The membership table needs only `sets: true`.
+
+```js
+tables: {
+  topics:     { role: "nodes", fields: { … } },
+  belongings: { sets: true, fields: { … } },
+}
+```
+
+Marks, constraints, layouts and edits find the node table by its role and the memberships table by `sets: true`.
+
+<Example
+  code={namedTables}
+  title="Named tables and a membership column"
+  blurb="topics and belongings. Dropping a quote writes source: 'participant' from the schema default."
+  try={(
+    <>
+      <b>Drag</b> No lock-in into the overlap between Trust and Cost, or{" "}
+      <b>Shift-drag</b> Open roadmap into Cost, and inspect the new{" "}
+      <code className="inline">belongings</code> rows.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="next" title="Where to go next">
+
+- [Containers & shapes](/marks/sets/containers) — fitted rects and circles, concentric rings for subsets and equal sets, and `constraints.sets()` rules.
+- [Arranging & labels](/marks/sets/arrange) — clustering co-members with `layout.sets.arrange()` and keeping titles clear with `avoidOverlap: true`.
+- [Editing sets](/marks/sets/editing) — `when`-arbitrated drags (`assign`, `join`, `leave`), container carry, and commit edits (`toggle`, `union`, `intersect`).
+- [Sets UI](/marks/sets/ui) — attaching `ui.sets()` for hover membership chips, union/intersect menus, and multi-select batch controls.
+
+</Section>

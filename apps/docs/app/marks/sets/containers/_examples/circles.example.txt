@@ -1,0 +1,97 @@
+const chart = Elicit({
+  width: 520, height: 340,
+  margins: { top: 20, right: 16, bottom: 16, left: 16 },
+  axes: false,
+  schema: {
+    structure: "network",
+    tables: {
+      nodes: {
+        id: { type: "categorical", key: true, open: true },
+        label: { type: "categorical", open: true },
+        kind: { type: "categorical", domain: ["set", "item"] },
+        x: { type: "quantitative", domain: [0, 100] },
+        y: { type: "quantitative", domain: [0, 100] },
+        r: { type: "quantitative", domain: [0, 300], default: 64 },
+      },
+      memberships: {
+        sets: true,
+        fields: {
+          set: { type: "set" },
+          member: { type: "member" },
+        },
+      },
+    },
+  },
+  data: {
+    nodes: [
+      { id: "a", label: "Urgent", kind: "set", x: 35, y: 55, r: 80 },
+      { id: "b", label: "Important", kind: "set", x: 65, y: 55, r: 80 },
+      { id: "t1", label: "Bug", kind: "item", x: 26, y: 55, r: 16 },
+      { id: "t2", label: "Launch", kind: "item", x: 50, y: 55, r: 16 },
+      { id: "t3", label: "Roadmap", kind: "item", x: 74, y: 55, r: 16 },
+      { id: "t4", label: "Cleanup", kind: "item", x: 50, y: 15, r: 16 },
+    ],
+    memberships: [
+      { set: "a", member: "t1" },
+      { set: "a", member: "t2" },
+      { set: "b", member: "t2" },
+      { set: "b", member: "t3" },
+    ],
+  },
+  constraints: [
+    constraints.sets({
+      set: (d) => d.kind === "set",
+      member: (d) => d.kind === "item",
+      maxDepth: 1,
+    }),
+  ],
+  layout: [
+    layout.sets.contain({ padding: 18, fit: true }),
+    layout.sets.arrange({ gap: 12, margin: 14 }),
+  ],
+  marks: [
+    point({
+      id: "circles",
+      where: (d) => d.kind === "set",
+      fillOpacity: 0.14,
+      strokeWidth: 1.8,
+      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        size: { field: "r", scale: null },
+        fill: { field: "label" },
+        stroke: { field: "label" },
+      },
+    }),
+    point({
+      id: "dots",
+      where: (d) => d.kind === "item",
+      fill: "#FFFFFF",
+      stroke: "#46596B",
+      edits: [
+        move({ channels: ["x", "y"], mode: "relative" }),
+        edit.sets.assign({ when: edit.when.plain }),
+        edit.sets.join({ when: edit.when.shift }),
+        edit.sets.leave({ when: edit.when.alt }),
+      ],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        size: { field: "r", scale: null },
+      },
+    }),
+    text({
+      fontSize: 10.5,
+      fill: "#20555A",
+      avoidOverlap: true,
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+        dy: { fn: (d) => (d.kind === "set" ? -d.r - 8 : 0) },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

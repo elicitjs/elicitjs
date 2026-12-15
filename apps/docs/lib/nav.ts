@@ -78,6 +78,17 @@ export const SITE: NavGroup[] = [
     ],
   },
   {
+    group: "Sets",
+    chips: true,
+    pages: [
+      { href: "/marks/sets", title: "Sets (overlapping containers)", chip: "Overview" },
+      { href: "/marks/sets/containers", title: "Containers & shapes", chip: "Containers" },
+      { href: "/marks/sets/arrange", title: "Arranging & labels", chip: "Arranging" },
+      { href: "/marks/sets/editing", title: "Editing sets", chip: "Editing" },
+      { href: "/marks/sets/ui", title: "Sets UI", chip: "UI" },
+    ],
+  },
+  {
     group: "Geo",
     chips: true,
     pages: [

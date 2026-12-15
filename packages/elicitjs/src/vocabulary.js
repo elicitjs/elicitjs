@@ -72,7 +72,7 @@ export const MARK_OPTIONS = {
     rect: ['orientation', 'width', 'height', 'cornerRadius', 'gradient'],
     rule: ['orientation', 'discreteScale'],
     sticker: ['padding', 'cornerRadius', 'maxWidth', 'minWidth', 'minHeight', 'lineHeight', 'format'],
-    text: ['orientation', 'format', 'wrap', 'lineHeight'],
+    text: ['orientation', 'format', 'wrap', 'lineHeight', 'avoidOverlap'],
     tick: ['orientation', 'inset', 'length'],
     trend: ['anchor', 'probe', 'grip', 'handles', 'handleSize', 'handleColor'],
     trendBand: ['render', 'levels', 'samples', 'seed', 'sigma', 'distribution', 'anchor', 'probe', 'grip', 'handles', 'handleSize', 'handleColor'],
@@ -169,6 +169,7 @@ export const UI_OPTIONS = {
     actions: ['on', 'items', 'reach', 'placement'],
     handles: ['on', 'resize', 'rotate', 'move'],
     network: ['ports', 'links', 'menu', 'resize', 'edits'],
+    sets: ['table', 'items', 'sets', 'selection', 'reach', 'edits'],
 };
 
 /** The options every edit honours: the descriptor fields the engine reads off any
@@ -230,6 +231,12 @@ export const EDIT_OPTIONS = {
     'network.reverse': [],
     'hierarchy.nest': ['defaults'],
     'hierarchy.fold': [],
+    'sets.assign': ['defaults'],
+    'sets.join': ['defaults'],
+    'sets.leave': [],
+    'sets.toggle': ['defaults'],
+    'sets.union': [],
+    'sets.intersect': ['defaults'],
     'geo.move': ['mode'],
     'geo.create': ['defaults'],
     'geo.draw': ['minDist', 'into', 'defaults'],
@@ -259,6 +266,7 @@ export const CONSTRAINT_OPTIONS = {
     follow: ['field', 'lead'],
     symmetric: ['field', 'about'],
     contain: ['parent', 'child', 'maxDepth', 'maxChildren'],
+    sets: ['set', 'member', 'maxSets', 'minSets', 'maxMembers', 'minMembers', 'maxDepth', 'disjoint', 'subset'],
     custom: [],
 };
 
@@ -278,6 +286,8 @@ export const LAYOUT_OPTIONS = {
     tidy: ['snap', 'gap', 'in'],
     custom: [],
     'hierarchy.contain': ['padding', 'fit'],
+    'sets.contain': ['padding', 'fit'],
+    'sets.arrange': ['gap', 'margin', 'place'],
     'network.layered': ['direction', 'gap', 'rankGap', 'place'],
     'network.tree': ['direction', 'gap', 'rankGap', 'place'],
     'network.force': ['length', 'gap', 'place'],
@@ -389,8 +399,11 @@ export const SPEC_FUNCTIONS = {
     'edit.custom': { fn: 'ctx' },
     'edit.stack.cut': { label: ['n'] },
     'constraints.contain': { parent: ROW, child: ROW },
+    'constraints.sets': { set: ROW, member: ROW, disjoint: ['setA', 'setB'], subset: ['sub', 'sup'] },
     'constraints.custom': { fn: 'ctx', guide: 'fn' },
     'layout.hierarchy.contain': { where: ROW },
+    'layout.sets.contain': { where: ROW },
+    'layout.sets.arrange': { where: ROW },
     'layout.dodge': { where: ROW, in: ROW },
     'layout.tidy': { where: ROW, in: ROW },
     'layout.network.layered': { where: ROW },

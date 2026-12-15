@@ -93,7 +93,7 @@ export function pixels(type, key, v, fallback) {
 
 /**
  * Normalize a layout spec into its descriptor.
- * @param {{ type: string, pass: import('../types').LayoutPass, options?: Record<string, any>, table?: string, structure?: 'network' | 'hierarchy', needs?: 'links' | 'tree', accepts?: 'links' | 'tree', arrange?: string, algorithm?: string, apply?: (ctx: import('../types').LayoutContext) => any }} spec
+ * @param {{ type: string, pass: import('../types').LayoutPass, options?: Record<string, any>, table?: string, structure?: 'network' | 'hierarchy' | 'sets', needs?: 'links' | 'tree' | 'sets', accepts?: 'links' | 'tree' | 'sets', arrange?: string, algorithm?: string, apply?: (ctx: import('../types').LayoutContext) => any }} spec
  * @returns {import('../types').LayoutSpec}
  */
 export function makeLayout(spec) {

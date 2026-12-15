@@ -28,7 +28,7 @@ export type ScaleType =
 export type MeasureType =
   | 'quantitative' | 'categorical' | 'ordinal' | 'boolean' | 'temporal' | 'ref'
   // A `ref` that is also one end of a link (see TableSpec).
-  | 'source' | 'target' | 'parent' | 'child';
+  | 'source' | 'target' | 'parent' | 'child' | 'set' | 'member';
 
 // A scale's own configuration — everything about HOW a field is drawn that isn't
 // the data's business. The domain is deliberately absent: it belongs to the data,
@@ -284,6 +284,9 @@ export interface TableSchema {
   // (and, with `directed: false`, its mirror). Rows that already hold a parallel
   // pair still draw, fanned apart; only an explicit `false` reports them.
   multi?: boolean;
+  // Links only. A member may belong to any number of sets, with no self-containment,
+  // duplicates or cycles. Implies directed: true, multi: false, selfLoops: false.
+  sets?: boolean;
   // Links only. May a GESTURE join a node to itself? Unstated means no, since a
   // drop back on the node you dragged from is usually a slip. A loop already in the
   // data still draws; only an explicit `false` reports it. Read both through
@@ -318,6 +321,8 @@ export interface LinksSpec {
   key: string | null;
   // One parent per child and no cycles: a nesting.
   tree: boolean;
+  // Overlapping set memberships (acyclic DAG, many sets per member).
+  sets?: boolean;
   directed: boolean | undefined;
   multi: boolean;
   selfLoops: boolean;
@@ -1490,6 +1495,12 @@ export interface StickerOptions extends MarkOptions {
 // of one. Put it on the mark you drag, beside a `move`. `defaults` seeds any further
 // columns of the nesting row it writes.
 export interface HierarchyNestOptions extends Omit<CreateOptions, 'target'> {}
+
+export interface SetsDropEditOptions extends Omit<CreateOptions, 'target'> {}
+export interface SetsLeaveEditOptions extends EditOptions {}
+export interface SetsToggleEditOptions extends Omit<CreateOptions, 'target'> {}
+export interface SetsUnionEditOptions extends EditOptions {}
+export interface SetsIntersectEditOptions extends Omit<CreateOptions, 'target'> {}
 
 export interface NetworkConnectOptions extends Omit<CreateOptions, 'target'> {
   // How near a node's centre, in px, a drop lands on it, for a node that draws no
@@ -3955,6 +3966,8 @@ export interface TextOptions extends MarkOptions {
   wrap?: number | boolean | ((d: Datum, i: number, data: Datum[]) => number | boolean);
   /** Baseline step between wrapped lines, in px. */
   lineHeight?: number;
+  /** Reposition colliding labels so titles and annotations do not overlap (`true` = 4 px gap, or gap in px). */
+  avoidOverlap?: boolean | number;
 }
 export interface TickOptions extends MarkOptions {
   orientation?: Orientation;
@@ -4134,6 +4147,27 @@ export interface ContainConstraintOptions extends ConstraintUniversalOptions {
   /** Maximum number of direct children per container. */
   maxChildren?: number;
 }
+/** `constraints.sets`: pure-data membership rules over a `sets: true` table. */
+export interface SetsConstraintOptions extends ConstraintUniversalOptions {
+  /** Predicate gating which node rows may act as set containers. */
+  set?: (d: Datum, i: number, data: Datum[]) => boolean;
+  /** Predicate gating which node rows may belong to a set. */
+  member?: (d: Datum, i: number, data: Datum[]) => boolean;
+  /** Maximum number of sets a single member may belong to (`1` = partition). */
+  maxSets?: number;
+  /** Minimum number of sets an eligible member must belong to (`1` = cover). */
+  minSets?: number;
+  /** Maximum number of direct members per set. */
+  maxMembers?: number;
+  /** Minimum number of direct members per set. */
+  minMembers?: number;
+  /** Maximum nesting depth allowed (`1` = flat sets, no sets inside sets). */
+  maxDepth?: number;
+  /** Return true for any pair of set rows that may not share a member. */
+  disjoint?: (setA: Datum, setB: Datum) => boolean;
+  /** Return true when every member of `sub` must also belong to `sup`. */
+  subset?: (sub: Datum, sup: Datum) => boolean;
+}
 
 // ── Spatial layouts (`spec.layout`, `layout.*`) ──────────────────────────────
 export interface LayoutContext {
@@ -4155,19 +4189,19 @@ export interface LayoutContext {
   write: (index: number, patch: Record<string, any>) => void;
 }
 /** The step of the settle (`core/fit.js`) a layout runs in. The engine reads this, never `type`. */
-export type LayoutPass = 'contain' | 'slot' | 'dodge' | 'tidy' | 'network' | 'custom';
+export type LayoutPass = 'contain' | 'setsContain' | 'setsArrange' | 'slot' | 'dodge' | 'tidy' | 'network' | 'custom';
 export interface LayoutSpec {
   /** The keyword that built it; a scoped layout's is its dotted path (`'network.layered'`). */
   type: string;
   pass: LayoutPass;
   options?: Record<string, any>;
   table?: string;
-  /** A scoped layout's namespace: `layout.network.*` or `layout.hierarchy.*`. */
-  structure?: 'network' | 'hierarchy';
-  /** What a scoped layout works from: any links table, or one declared a tree. */
-  needs?: 'links' | 'tree';
+  /** A scoped layout's namespace: `layout.network.*`, `layout.hierarchy.*`, or `layout.sets.*`. */
+  structure?: 'network' | 'hierarchy' | 'sets';
+  /** What a scoped layout works from: any links table, a tree, or a sets table. */
+  needs?: 'links' | 'tree' | 'sets';
   /** What a table named with `table` must be, when that is looser than `needs`. */
-  accepts?: 'links' | 'tree';
+  accepts?: 'links' | 'tree' | 'sets';
   /** The links table the engine resolved for it (its `table`, else the only one that fits). */
   links?: string;
   /** A `slot` layout's arrangement (`core/arrange.js`): `'row' | 'column' | 'grid' | 'pack'`. */
@@ -4197,6 +4231,30 @@ export interface ContainLayoutOptions {
   padding?: number | { top?: number; right?: number; bottom?: number; left?: number };
   /** Auto-fit container size to its contents: `true` (both axes), `'x'`, `'y'`, or `false`. */
   fit?: boolean | 'x' | 'y';
+}
+/** `layout.sets.contain`: container enclosure geometry over a `sets: true` table. */
+export interface SetsContainLayoutOptions {
+  /** The sets table it works from. Needed only when several are declared. */
+  table?: string;
+  /** Which set rows take this `padding` and `fit` (default: all). */
+  where?: (d: Datum, i: number, data: Datum[]) => boolean;
+  /** Room in px kept between a set container's edge and its members (default 10). */
+  padding?: number | { top?: number; right?: number; bottom?: number; left?: number };
+  /** Auto-fit set container size to its members (default `true`). */
+  fit?: boolean | 'x' | 'y';
+}
+/** `layout.sets.arrange`: auto-layout clustering co-members and clearing non-members. */
+export interface SetsArrangeLayoutOptions {
+  /** The sets table it works from. */
+  table?: string;
+  /** Which item rows take part (default: all non-set rows). */
+  where?: (d: Datum, i: number, data: Datum[]) => boolean;
+  /** Space in px kept between neighbouring items (default 8). */
+  gap?: number;
+  /** Clearance in px pushed between non-members and set container edges (default 12). */
+  margin?: number;
+  /** Which rows to place: `'all'` (default) or `'new'` (rows with missing positions only). */
+  place?: 'all' | 'new';
 }
 export interface DodgeLayoutOptions extends LayoutUniversalOptions {
   /** Space in px kept between neighbouring boxes (default 8). */
@@ -4946,6 +5004,21 @@ export interface HandlesOptions {
   rotate?: boolean;
   /** A grip below the box that moves it, writing the mark's `x` and `y` fields. Default false. */
   move?: boolean;
+}
+
+export interface SetsUiOptions {
+  /** The sets table name, when the schema declares several. */
+  table?: string;
+  /** Show membership toggle chips on hovered or selected items (default true). */
+  items?: boolean;
+  /** Show Union, Intersect and Dissolve controls on hovered or selected sets (default true). */
+  sets?: boolean;
+  /** Show batch Add/Remove set controls when 2+ items are selected (default true). */
+  selection?: boolean;
+  /** Pointer reach in px for showing hover controls (default 20). */
+  reach?: number;
+  /** Explicit edit names when the spec names them instead of relying on type discovery. */
+  edits?: { toggle?: string; union?: string; intersect?: string; remove?: string };
 }
 
 export interface NetworkOptions {

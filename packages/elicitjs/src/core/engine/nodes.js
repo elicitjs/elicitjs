@@ -4,6 +4,7 @@ import { portRule } from '../../plot/port.js';
 import { boxBounds } from '../../plot/linkRouter.js';
 import { linksIn, soleLinks, linksProblem } from '../schema.js';
 import { treeOf, nestingOf } from '../hierarchy.js';
+import { setsOf, membershipOf } from '../sets.js';
 import { settleLayout, paddingOf, fitAxesOf, scopeTakes, DEFAULT_GAP } from '../fit.js';
 import { warn } from '../dev.js';
 import { measureBlock } from '../measure.js';
@@ -26,6 +27,7 @@ import { createFold } from './fold.js';
  *   checkRows: (table: string, rows: any[], context?: any) => any[] | null,
  *   nodesTableName: string | null,
  *   hierarchyNodes: string | null,
+ *   setsNodes?: string | null,
  *   isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
  *   settleTurn: (stroking: boolean) => { space: boolean } | null,
  *   foldRule: import('./fold.js').FoldRule | null,
@@ -34,7 +36,7 @@ import { createFold } from './fold.js';
 export function createNodes(chart, deps) {
     const {
         features, schemaSpec, ui, specLayout, markContains, constraintsIn, checkRows,
-        nodesTableName, hierarchyNodes, isLockedIn, foldRule,
+        nodesTableName, hierarchyNodes, setsNodes = null, isLockedIn, foldRule,
     } = deps;
 
     // Room round a link's label, each side, in px.
@@ -134,18 +136,21 @@ export function createNodes(chart, deps) {
      * @returns {import('../../types').LinksSpec | null}
      */
     const linksFor = (l) => {
-        const need = l.needs === 'tree' ? 'tree' : 'links';
-        const what = need === 'tree' ? 'works on a tree' : 'places nodes by their links';
+        const need = /** @type {'links' | 'tree' | 'sets'} */ (l.needs === 'tree' ? 'tree' : (l.needs === 'sets' ? 'sets' : 'links'));
+        const what = need === 'tree'
+            ? 'works on a tree'
+            : (need === 'sets' ? 'works on sets' : 'places nodes by their links');
         if (l.table != null) {
             // A named table may be looser than the one looked up (`accepts`): the tree
             // layout draws any links table as a tree, containment needs a real one.
             const accepts = l.accepts || need;
             const named = linksIn(schemaSpec, l.table);
-            if (named && (accepts !== 'tree' || named.tree)) return named;
+            const ok = named && (accepts === 'links' || (accepts === 'tree' ? named.tree : named.sets));
+            if (ok) return named;
             warn(
                 'unknown-table', `layout:${l.type}:table:${l.table}`,
                 `layout.${l.type}({ table: "${l.table}" }) ${what}, but "${l.table}" is not a ` +
-                `${accepts === 'tree' ? 'links table declared `tree` (or `nesting`)' : 'links table'}. Ignoring it.`
+                `${accepts === 'tree' ? 'links table declared `tree` (or `nesting`)' : (accepts === 'sets' ? 'links table declared `sets: true`' : 'links table')}. Ignoring it.`
             );
             return null;
         }
@@ -191,6 +196,21 @@ export function createNodes(chart, deps) {
         }
         addLayout(target, l);
     }
+
+    // ── Set container eligibility ────────────────────────────────────────────
+    const setsSpec = membershipOf(schemaSpec);
+    const setsConstraints = setsSpec ? constraintsIn(setsSpec.table) : [];
+    const setsConstraintHolders = setsConstraints
+        .filter((c) => c && typeof c === 'object' && typeof c.holds === 'function')
+        .map((c) => /** @type {(row: any, i: number, rows: any[]) => boolean} */ (/** @type {any} */ (c).holds));
+    const setsContained = !!setsNodes && (layoutsByTable.get(setsNodes) || []).some((l) => l.pass === 'setsContain');
+    /**
+     * Which rows may act as set containers (`constraints.sets({ set })`). Null when unrestricted.
+     * @type {((row: any, i: number, rows: any[]) => boolean) | null}
+     */
+    const setsContainsRule = setsNodes && setsConstraintHolders.length
+        ? (row, i, rows) => setsConstraintHolders.every((fn) => !!fn(row, i, rows))
+        : null;
 
     // ── Container eligibility (hierarchy only) ──────────────────────────────
     const nesting = nestingOf(schemaSpec);
@@ -321,6 +341,7 @@ export function createNodes(chart, deps) {
     const tableConfigs = new Map();
     const tableSet = new Set([...layoutsByTable.keys()]);
     if (hierarchyNodes) tableSet.add(hierarchyNodes);
+    if (setsNodes) tableSet.add(setsNodes);
 
     for (const table of tableSet) {
         const hosts = hostsFor(table);
@@ -328,6 +349,8 @@ export function createNodes(chart, deps) {
         // The table a tree joins, and whether this chart draws that tree as containers.
         const isTree = table === hierarchyNodes;
         const isHierarchy = isTree && contained;
+        const isSetsTable = table === setsNodes;
+        const isSets = isSetsTable && setsContained;
         const list = layoutsByTable.get(table) || [];
 
         // A composite takes space as a whole: the union of every part's box over the
@@ -368,6 +391,8 @@ export function createNodes(chart, deps) {
 
         // Each layout joins the pass it declares.
         const containLayouts = list.filter((l) => l.pass === 'contain');
+        const setsContainLayouts = list.filter((l) => l.pass === 'setsContain');
+        const setsArrangeLayouts = list.filter((l) => l.pass === 'setsArrange');
         const arrangeLayouts = list.filter((l) => l.pass === 'slot');
         const dodgeLayouts = list.filter((l) => l.pass === 'dodge');
         const customLayouts = list.filter((l) => l.pass === 'custom' && typeof l.apply === 'function')
@@ -463,8 +488,30 @@ export function createNodes(chart, deps) {
             }
             : null;
 
+        /** @type {((row: any, i: number, rows: any[]) => { padding: import('../fit.js').Sides, fit: import('../fit.js').FitAxes } | null) | null} */
+        const setsContainOf = isSets
+            ? (row, i, rows) => {
+                let matched = false;
+                let padding;
+                /** @type {boolean | 'x' | 'y'} */
+                let fit = true;
+                for (const l of setsContainLayouts) {
+                    const opt = l.options || {};
+                    if (typeof opt.where === 'function' && !opt.where(row, i, rows)) continue;
+                    matched = true;
+                    if (opt.padding !== undefined) padding = opt.padding;
+                    if (opt.fit !== undefined) fit = opt.fit;
+                }
+                if (!matched && setsContainsRule && !setsContainsRule(row, i, rows)) return null;
+                return { padding: paddingOf(padding), fit: fitAxesOf(fit) };
+            }
+            : null;
+
+        const setsFollows = (isSets || setsArrangeLayouts.length) && setsSpec ? [setsSpec.table] : [];
+
         tableConfigs.set(table, {
             hosts, extentRule, containOf, arrangeOf, dodgeRule, customLayouts, isHierarchy, isTree,
+            isSets, setsContainOf, setsArrangeLayouts,
             graph: graphLayouts.length
                 ? {
                     layouts: graphLayouts,
@@ -472,8 +519,11 @@ export function createNodes(chart, deps) {
                     labelOf: linkLabel,
                 }
                 : null,
-            // A network layout places nodes by their links, so a change to the links re-settles it.
-            follows: [...new Set(graphLayouts.filter((l) => l.pass === 'network' && l.links).map((l) => /** @type {string} */ (l.links)))],
+            // A network or sets layout places nodes by their links/memberships, so a write there re-settles it.
+            follows: [...new Set([
+                ...graphLayouts.filter((l) => l.pass === 'network' && l.links).map((l) => /** @type {string} */ (l.links)),
+                ...setsFollows,
+            ])],
         });
     }
 
@@ -491,19 +541,26 @@ export function createNodes(chart, deps) {
     });
 
     // The keys of the nodes that held others at the last settle. A container
-    // missing from the new tables' holders just lost its last child.
+    // missing from the new tables' holders just lost its last child/member.
     /** @param {Record<string, any[]>} tables @returns {Set<any>} */
-    const holdersOf = (tables) => new Set(nesting && tables ? (tables[nesting.table] || []).map((r) => r && r[nesting.parent]) : []);
+    const holdersOf = (tables) => {
+        const out = new Set();
+        if (nesting && tables) for (const r of tables[nesting.table] || []) if (r && r[nesting.parent] != null) out.add(r[nesting.parent]);
+        if (setsSpec && tables) for (const r of tables[setsSpec.table] || []) if (r && r[setsSpec.set] != null) out.add(r[setsSpec.set]);
+        return out;
+    };
     /** @type {Set<any>} */
     let holders = holdersOf(chart.tables);
-    /** @param {Record<string, any[]>} tables @returns {Set<number> | null} */
-    const emptiedIn = (tables) => {
-        if (!nesting || !holders.size) return null;
+    /** @param {Record<string, any[]>} tables @param {string} [forTable] @returns {Set<number> | null} */
+    const emptiedIn = (tables, forTable) => {
+        if (!holders.size) return null;
+        const specX = forTable && setsSpec && setsSpec.nodes === forTable ? setsSpec : nesting;
+        if (!specX) return null;
         const now = holdersOf(tables);
         /** @type {Set<number>} */
         const out = new Set();
-        (tables[nesting.nodes] || []).forEach((row, i) => {
-            if (row && holders.has(row[nesting.key]) && !now.has(row[nesting.key])) out.add(i);
+        (tables[specX.nodes] || []).forEach((row, i) => {
+            if (row && holders.has(row[specX.key]) && !now.has(row[specX.key])) out.add(i);
         });
         return out.size ? out : null;
     };
@@ -596,17 +653,21 @@ export function createNodes(chart, deps) {
             dodges: spacing ? cfg.dodgeRule : null,
             custom: cfg.customLayouts.length ? cfg.customLayouts : null,
             spacing,
-            emptied: cfg.isHierarchy ? emptiedIn(from) : null,
+            emptied: (cfg.isHierarchy || cfg.isSets) ? emptiedIn(from, table) : null,
             since: dodge ? dodge.since : null,
             anchors,
             keepSize: dodge ? dodge.keepSize : null,
             yields,
             // A preview is drawn mid-drag: the row in flight passes over containers.
             passing: !!(dodge && dodge.preview),
-            holds: cfg.isHierarchy ? containsRule : null,
+            holds: cfg.isHierarchy ? containsRule : (cfg.isSets ? setsContainsRule : null),
             extents: cfg.extentRule,
             graph: dodge && dodge.draft ? null : cfg.graph,
             spaceBox: folds ? fold.spaceBox(ownBox, opened) : null,
+            setsContained: cfg.isSets,
+            setsContainOf: cfg.setsContainOf,
+            setsArrange: cfg.setsArrangeLayouts && cfg.setsArrangeLayouts.length ? cfg.setsArrangeLayouts : null,
+            setsTable: setsSpec ? setsSpec.table : null,
         }));
     };
 
@@ -648,11 +709,11 @@ export function createNodes(chart, deps) {
     };
 
     /**
-     * The node rows a nest drag is carrying (`session.nestFrom`), or null.
+     * The node rows a nest or sets drag is carrying, or null.
      * @returns {number[] | null}
      */
     const inFlight = () => {
-        if (!hierarchyNodes) return null;
+        if (!hierarchyNodes && !setsNodes) return null;
         /** @type {number[] | null} */
         let out = null;
         for (const s of Object.values(ui.session || {})) {
@@ -662,20 +723,34 @@ export function createNodes(chart, deps) {
             } else if (s.nestFrom != null) {
                 (out || (out = [])).push(s.nestFrom);
             }
+            if (Array.isArray(s.setsRows) && s.setsRows.length) {
+                (out || (out = [])).push(...s.setsRows);
+            } else if (s.setsFrom != null) {
+                (out || (out = [])).push(s.setsFrom);
+            }
         }
         return out;
     };
 
     /**
-     * Every ancestor of a row in flight. They must not re-fit, or a container
-     * would follow the child being dragged out of it.
+     * Every ancestor of a row in flight. They must not re-fit mid-drag, or a
+     * container would follow the child being dragged out of it.
      * @returns {Set<number> | null}
      */
     const heldStill = () => {
         const flying = inFlight();
         if (!flying) return null;
-        const tree = treeOf(schemaSpec, chart.tables);
-        return new Set(flying.flatMap((i) => tree.ancestorsOf(i)));
+        /** @type {Set<number>} */
+        const out = new Set();
+        if (hierarchyNodes) {
+            const tree = treeOf(schemaSpec, chart.tables);
+            for (const i of flying) for (const a of tree.ancestorsOf(i)) out.add(a);
+        }
+        if (setsNodes) {
+            const sg = setsOf(schemaSpec, chart.tables);
+            for (const i of flying) for (const a of sg.ancestorsOf(i)) out.add(a);
+        }
+        return out.size ? out : null;
     };
 
     /** @param {string} table @returns {any[]} */
@@ -700,13 +775,15 @@ export function createNodes(chart, deps) {
      */
     const fitAxesAt = (table, row, i, rows) => {
         const cfg = tableConfigs.get(table);
-        const cSpec = cfg && cfg.containOf ? cfg.containOf(row, i, rows) : null;
+        const cSpec = cfg && cfg.containOf ? cfg.containOf(row, i, rows)
+            : (cfg && cfg.setsContainOf ? cfg.setsContainOf(row, i, rows) : null);
         return cSpec ? cSpec.fit : { x: false, y: false };
     };
 
     return {
         hasLayout, layoutTables, layoutTableFor, boxHosts, boxHostsOf, fitAxesAt,
         nodeBoxRule, nodePortsRule, containsRule, markContainsGate, contained,
+        setsContainsRule, setsContained,
         settleNodes, settleOwn, settledNodes, inFlight, heldStill, fold,
     };
 }

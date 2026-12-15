@@ -39,6 +39,8 @@ import { statePass } from './render/state.js';
  * @property {boolean} hasAxisTitles
  * @property {Record<string, any[]>} featureNodes
  * @property {string | null} hierarchyNodes
+ * @property {string | null} [setsNodes]
+ * @property {boolean} [setsContained]
  * @property {boolean} hasLayout
  * @property {string[]} layoutTables
  * @property {any[]} boxHosts

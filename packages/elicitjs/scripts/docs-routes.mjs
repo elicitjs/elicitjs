@@ -13,6 +13,8 @@ export const routes = [
     '/marks/network/editing', '/marks/network/layouts', '/marks/network/ui',
     '/marks/hierarchy', '/marks/hierarchy/containers', '/marks/hierarchy/arrange',
     '/marks/hierarchy/editing', '/marks/hierarchy/fold', '/marks/hierarchy/ui',
+    '/marks/sets', '/marks/sets/containers', '/marks/sets/arrange',
+    '/marks/sets/editing', '/marks/sets/ui',
     '/marks/trend', '/marks/axes', '/marks/legend', '/marks/sticker', '/marks/shape', '/marks/track', '/marks/image',
     '/editing', '/editing/gestures', '/editing/sweep', '/editing/selection',
     '/editing/handles', '/editing/legend',

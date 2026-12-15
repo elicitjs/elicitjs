@@ -29,6 +29,7 @@ export const UI_NESTED = {
     networkMenu: ['channel'],
     networkLinks: ['items'],
     networkEdits: ['connect', 'rewire', 'reverse', 'unlink', 'remove', 'create'],
+    setsEdits: ['toggle', 'union', 'intersect', 'remove'],
 };
 
 /**

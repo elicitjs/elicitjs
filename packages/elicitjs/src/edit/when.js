@@ -14,6 +14,8 @@ const thresholdOf = (ctx) => pickThreshold(ctx.edit);
 
 export const when = {
     /** @param {import('../types').EditContext} ctx */
+    plain: (ctx) => !(ctx.event && (ctx.event.shiftKey || ctx.event.altKey || ctx.event.ctrlKey || ctx.event.metaKey)),
+    /** @param {import('../types').EditContext} ctx */
     shift: (ctx) => !!(ctx.event && ctx.event.shiftKey),
     /** @param {import('../types').EditContext} ctx */
     noShift: (ctx) => !(ctx.event && ctx.event.shiftKey),

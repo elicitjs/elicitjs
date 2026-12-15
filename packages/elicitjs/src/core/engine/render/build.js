@@ -7,6 +7,7 @@ import { grabsNode } from '../../../edit/shared.js';
 import { panelNodes } from '../../panel.js';
 import { titleNodes } from '../../titles.js';
 import { treeOf } from '../../hierarchy.js';
+import { setsOf } from '../../sets.js';
 import { fieldsOf } from '../../schema.js';
 import { warnScope } from '../../dev.js';
 import { cursorOf } from '../../../edit/cursor.js';
@@ -162,12 +163,18 @@ export function buildPass(ctx) {
         // Tag nodes with their feature and flag editable ones. Inert nodes (no
         // direct-pick edit, or a locked row) get pointerEvents 'none' so they never
         // swallow a drag meant for a node beneath them.
+        const { setsNodes, setsContained } = ctx;
         const tree = feature.table === hierarchyNodes ? treeOf(schemaSpec, chart.tables) : null;
-        const carried = tree ? inFlight() : null;
+        const setGraph = setsContained && feature.table === setsNodes ? setsOf(schemaSpec, chart.tables) : null;
+        const carried = (tree || setGraph) ? inFlight() : null;
         // A row-wide hover is reported by every mark that draws rows.
         const rowHover = hoverWide() && drawsRows(feature);
-        const lifted = tree && carried
-            ? new Set(carried.flatMap((i) => [i, ...tree.descendantsOf(i)]))
+        const lifted = carried
+            ? new Set(carried.flatMap((i) => [
+                i,
+                ...(tree ? tree.descendantsOf(i) : []),
+                ...(setGraph ? setGraph.descendantsOf(i) : []),
+            ]))
             : null;
         nodes.forEach((/** @type {any} */ node) => {
             node.featureId = feature.id;
@@ -179,6 +186,10 @@ export function buildPass(ctx) {
                 // A node that holds others (what `edit.hierarchy.fold` grabs).
                 if (tree.hasChildren(node.index)) node.holds = true;
                 // What is being carried paints above everything it passes over.
+                if (lifted && lifted.has(node.index)) node.raise = true;
+            } else if (setGraph && typeof node.index === 'number') {
+                node.stack = setGraph.paintRank(node.index);
+                if (setGraph.hasMembers(node.index)) node.holds = true;
                 if (lifted && lifted.has(node.index)) node.raise = true;
             }
             // Chart elements and `clip: false` marks are never clipped.

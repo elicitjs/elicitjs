@@ -259,14 +259,24 @@ export function warnUnreachableLegendRow(features, editsOf, rowsOf) {
  * @returns {void}
  */
 export function warnNestAlone(feature, edits) {
-    if (!edits.some(e => e.type === 'hierarchy.nest')) return;
-    if (edits.some(e => e.type !== 'hierarchy.nest' && e.gesture === 'drag')) return;
-    warn(
-        'edit-never-fires', `nestalone:${markLabel(feature)}`,
-        `mark ${markLabel(feature)} carries edit.hierarchy.nest() and no drag edit beside it. ` +
-        'nest decides where a node lands when it is released; a move is what carries it ' +
-        "there. Add edit.move({ channels: ['x', 'y'], mode: 'relative' }).", { path: feature.specPath }
-    );
+    const setsDrag = ['sets.assign', 'sets.join', 'sets.leave'];
+    if (edits.some(e => e.type === 'hierarchy.nest') && !edits.some(e => e.type !== 'hierarchy.nest' && e.gesture === 'drag')) {
+        warn(
+            'edit-never-fires', `nestalone:${markLabel(feature)}`,
+            `mark ${markLabel(feature)} carries edit.hierarchy.nest() and no drag edit beside it. ` +
+            'nest decides where a node lands when it is released; a move is what carries it ' +
+            "there. Add edit.move({ channels: ['x', 'y'], mode: 'relative' }).", { path: feature.specPath }
+        );
+    }
+    const foundSet = edits.find(e => setsDrag.includes(e.type));
+    if (foundSet && !edits.some(e => !setsDrag.includes(e.type) && e.gesture === 'drag')) {
+        warn(
+            'edit-never-fires', `setsalone:${markLabel(feature)}`,
+            `mark ${markLabel(feature)} carries edit.${foundSet.type}() and no drag edit beside it. ` +
+            `${foundSet.type} decides which sets a node lands in on release; a move is what carries it ` +
+            "there. Add edit.move({ channels: ['x', 'y'], mode: 'relative' }).", { path: feature.specPath }
+        );
+    }
 }
 
 
