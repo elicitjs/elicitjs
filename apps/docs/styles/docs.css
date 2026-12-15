@@ -233,25 +233,68 @@
     content: none;
   }
 
-  /* Wrap at the space this example needs, including the chart's measured
-     width. Oversized charts scroll inside .chart on their own row. */
+  /* Every example the same way: the code on the left, never narrower than
+     --ex-code-min, and the chart on the right. A fixed chart's column is as
+     wide as the chart if the row has room; a responsive chart takes an even
+     share. A chart wider than its column scrolls inside .chart, and Hide code
+     folds the code to a rail so the chart gets the row. A narrow card stacks
+     the code over the chart (see the container query below). The chart comes
+     first in the DOM (see ExampleLive); grid areas put the code on the left. */
+  .card:has(> .ex-body) {
+    container: example / inline-size;
+  }
   .ex-body {
-    display: flex;
-    flex-wrap: wrap;
+    --ex-code-min: 22rem;
+    display: grid;
+    grid-template-columns: minmax(var(--ex-code-min), 1fr) minmax(0, max-content);
+    grid-template-areas: "source result";
     gap: 1.25rem 1.75rem;
     min-width: 0;
   }
+  .ex-body.is-fluid {
+    grid-template-columns: minmax(var(--ex-code-min), 1fr) minmax(0, 1fr);
+  }
+  .ex-body.code-hidden {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ex-body > .result {
+    grid-area: result;
+  }
   .ex-source {
-    /* Keep the chart before the toolbar in the DOM (see ExampleLive). */
-    order: -1;
+    grid-area: source;
+    container: example-code / inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
-    flex: 1 1 25rem;
     min-width: 0;
   }
-  .ex-body.is-fluid > .result {
-    flex: 1 1 25rem;
+  .ex-body.code-hidden > .ex-source {
+    display: none;
+  }
+  /* Hide code leaves this: show the code again, or reset the chart. */
+  .ex-rail {
+    grid-area: source;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.3rem;
+    background: var(--code-chrome);
+    border: 1px solid var(--code-border);
+    border-radius: var(--radius);
+  }
+  .ex-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  /* At the code's narrowest the toolbar keeps one row: its buttons drop their words. */
+  @container example-code (max-width: 29rem) {
+    .ex-toolbar .ex-label,
+    .ex-toolbar .copy-button.has-label span {
+      display: none;
+    }
   }
 
   /* The code panel's header: JavaScript / JSON on the left, history and
@@ -276,10 +319,10 @@
     gap: 0.1rem;
     margin-left: auto;
   }
-  .ex-actions [data-slot="button"] {
+  :is(.ex-actions, .ex-tabs, .ex-rail) > [data-slot="button"] {
     color: var(--muted-foreground);
   }
-  .ex-actions [data-slot="button"]:hover:not(:disabled) {
+  :is(.ex-actions, .ex-tabs, .ex-rail) > [data-slot="button"]:hover:not(:disabled) {
     color: var(--foreground);
     background: color-mix(in oklab, var(--code-foreground) 8%, transparent);
   }
@@ -705,8 +748,10 @@
     overflow: hidden;
     background: var(--code);
   }
-  /* In the chart column it grows to meet the code panel's bottom edge. */
+  /* In the chart column it grows to meet the code panel's bottom edge. Its
+     rows never widen the column: that is the chart's width. */
   .ex-body .data {
+    contain: inline-size;
     flex: 1 0 auto;
     display: flex;
     flex-direction: column;
@@ -815,20 +860,25 @@
     max-height: 360px;
   }
 
-  @media (max-width: 940px) {
-    .ex-source,
-    .ex-body.is-fluid > .result {
-      flex-basis: 100%;
+  /* Too narrow for the code's minimum beside a chart: the code, then the chart. */
+  @container example (max-width: 42rem) {
+    .ex-body,
+    .ex-body.is-fluid,
+    .ex-body.code-hidden {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        "source"
+        "result";
     }
-    .ex-source > .code-wrap {
+    .ex-rail {
+      flex-direction: row;
+      justify-self: start;
+    }
+    .ex-source > .code-wrap,
+    .card-tall .ex-source > .code-wrap {
       contain: none;
       min-height: 12rem;
       max-height: 420px;
-    }
-    /* A responsive chart needs a DEFINITE width to measure/scale into,
-       otherwise a reflow chart shrink-wraps its own svg. */
-    .result.fluid {
-      width: 100%;
     }
   }
   @media (max-width: 720px) {

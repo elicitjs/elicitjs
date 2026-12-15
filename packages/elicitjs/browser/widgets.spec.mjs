@@ -392,23 +392,52 @@ test('Diagram widgets: sequence reordering, class editing and phase tasks', asyn
         Object.values(darkFills).every((n) => n === 0), JSON.stringify(darkFills));
 });
 
-test('Wide diagrams leave room for code and keep scrolling local', async ({ page }) => {
+test('Examples keep the code beside the chart, and Hide code gives the chart the row', async ({ page }) => {
     await open('/widgets/diagrams', '#swimlanes .chart svg');
-    for (const width of [1600, 1228, 960, 390]) {
+    const layout = () => page.locator('#swimlanes .ex-body').evaluate((body) => {
+        const box = (el) => el.getBoundingClientRect();
+        const code = box(body.querySelector('.code-wrap'));
+        const result = box(body.querySelector('.result'));
+        const chart = body.querySelector('.chart');
+        const toolbar = body.querySelector('.ex-toolbar');
+        return {
+            code: code.width,
+            result: result.width,
+            side: code.width > 0 && code.right <= result.left,
+            stacked: code.bottom <= result.top,
+            contained: box(chart).right <= window.innerWidth,
+            scrolls: chart.scrollWidth > chart.clientWidth + 1,
+            oneRow: toolbar.clientHeight < 44 && toolbar.scrollWidth <= toolbar.clientWidth + 1,
+        };
+    });
+    for (const width of [1600, 1228, 960]) {
         await page.setViewportSize({ width, height: 900 });
         await settled();
-        const sizes = await page.locator('#swimlanes .ex-body').evaluate((body) => {
-            const code = body.querySelector('.code-wrap').getBoundingClientRect();
-            const chart = body.querySelector('.chart').getBoundingClientRect();
-            const toolbar = body.querySelector('.ex-toolbar');
-            return {
-                room: code.width >= Math.min(body.clientWidth, 380),
-                separate: code.right <= chart.left || code.bottom <= chart.top,
-                contained: chart.right <= window.innerWidth && toolbar.scrollWidth <= toolbar.clientWidth + 1,
-            };
-        });
-        check(`swimlanes at ${width}px: readable editor and contained chart`, Object.values(sizes).every(Boolean), JSON.stringify(sizes));
+        const l = await layout();
+        check(`swimlanes at ${width}px: the code keeps its width beside the chart`,
+            l.side && l.code >= 351 && l.contained && l.oneRow, JSON.stringify(l));
     }
+    await page.setViewportSize({ width: 390, height: 900 });
+    await settled();
+    const narrow = await layout();
+    check('swimlanes at 390px: the code stacks over the chart', narrow.stacked && narrow.code >= 340 && narrow.contained, JSON.stringify(narrow));
+
+    await page.setViewportSize({ width: 1228, height: 900 });
+    await settled();
+    const card = page.locator('#swimlanes .card');
+    const source = await card.locator('.code-wrap').innerText();
+    const before = await layout();
+    await card.getByRole('button', { name: 'Hide code' }).click();
+    await settled();
+    const hidden = await layout();
+    check('Hide code: the chart takes the row and the code is out of view',
+        before.scrolls && hidden.code === 0 && hidden.result > before.result + 300 && hidden.contained,
+        JSON.stringify({ before, hidden }));
+    await card.getByRole('button', { name: 'Show code' }).click();
+    await settled();
+    const shown = await layout();
+    check('Show code: the code comes back beside the chart, unchanged',
+        shown.side && shown.code >= 351 && (await card.locator('.code-wrap').innerText()) === source, JSON.stringify(shown));
 });
 
 test('Architecture groups move together and sequence names open their card menu', async ({ page }) => {

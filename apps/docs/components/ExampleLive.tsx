@@ -12,7 +12,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Editor } from 'react-live';
-import { Redo2, RotateCcw, Undo2 } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Redo2, RotateCcw, Undo2 } from 'lucide-react';
 import { CopyButton } from './CopyButton';
 import { Button } from '@/components/ui/button';
 import { codeTheme } from '../lib/codeTheme';
@@ -541,6 +541,8 @@ export function ExampleLive({
   const [fluid, setFluid] = useState(false);
   const [resultWidth, setResultWidth] = useState<string | undefined>();
   const [codeOpen, setCodeOpen] = useState(codeMode === 'readonly');
+  // Beside the chart, the reader can fold the code away to give a wide chart the row.
+  const [codeHidden, setCodeHidden] = useState(false);
   const chartRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<ElicitChart[]>([]);
   const debounceRef = useRef<number | null>(null);
@@ -881,7 +883,21 @@ export function ExampleLive({
   // the first button named "Undo" on /editing/history to be the example's own.
   const toolbar = (
     <div className="ex-toolbar">
-      {showCode ? <SpecTabs mode={specMode} /> : <span />}
+      <div className="ex-tabs">
+        {!isVisual ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setCodeHidden(true)}
+            aria-label="Hide code"
+            title="Hide the code and give the chart the whole row"
+          >
+            <PanelLeftClose />
+          </Button>
+        ) : null}
+        {showCode ? <SpecTabs mode={specMode} /> : null}
+      </div>
       <div className="ex-actions">
         {codeMode === 'collapsed' ? (
           <Button
@@ -926,10 +942,11 @@ export function ExampleLive({
           variant="ghost"
           size="sm"
           onClick={reset}
+          aria-label="Reset"
           title="Restore the example's code and redraw the chart"
         >
           <RotateCcw />
-          Reset
+          <span className="ex-label">Reset</span>
         </Button>
         {showCode ? (
           <CopyButton
@@ -988,17 +1005,42 @@ export function ExampleLive({
           {showCode ? <div className="code-wrap code-below">{codeBody}</div> : null}
         </div>
       ) : (
-        <div className={`body ex-body${fluid ? ' is-fluid' : ''}`}>
+        <div className={`body ex-body${fluid ? ' is-fluid' : ''}${codeHidden ? ' code-hidden' : ''}`}>
           <div className={resultClass} style={resultStyle}>
             {hint}
             <div className="chart" ref={chartRef} />
             {errorBox}
             {!error ? <DataPanel chart={elicited} /> : null}
           </div>
+          {/* Hidden, the code stays mounted, so its caret and scroll come back with it. */}
           <div className="ex-source">
             {toolbar}
             <div className={`code-wrap${tall ? ' tall' : ''}`}>{codeBody}</div>
           </div>
+          {codeHidden ? (
+            <div className="ex-rail">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setCodeHidden(false)}
+                aria-label="Show code"
+                title="Show code"
+              >
+                <PanelLeftOpen />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={reset}
+                aria-label="Reset"
+                title="Restore the example's code and redraw the chart"
+              >
+                <RotateCcw />
+              </Button>
+            </div>
+          ) : null}
         </div>
       )}
     </div>
