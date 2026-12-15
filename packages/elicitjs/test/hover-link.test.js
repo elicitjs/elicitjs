@@ -2,7 +2,7 @@
 // Linked hover: the `hovered` state shared by the charts of a dataset, and the
 // `others` (mute) and `neighbours` treatments of any state.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
+import { Elicit, plot, edit, layout } from '../src/index.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { neighboursOf } from '../src/core/neighbours.js';
 import { tick, attach, captureWarnings } from './helpers.js';
@@ -304,6 +304,58 @@ describe('neighbours', () => {
     it('warns on a dataset that links no rows', () => {
         const warnings = captureWarnings(() => Elicit({ ...data(), ...view({ effects: { hovered: { neighbours: true } } }) }).destroy());
         expect(warnings.some((w) => w.includes('effects.hovered.neighbours') && w.includes('a network dataset'))).toBe(true);
+    });
+});
+
+describe('a hierarchy drop', () => {
+    it('keeps the target container, its title and its contents clear of the mute', async () => {
+        const chart = attach(Elicit({
+            width: 400, height: 300, axes: false, motion: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: {
+                        id: { type: 'categorical', key: true }, label: { type: 'categorical', open: true },
+                        kind: { type: 'categorical', domain: ['bucket', 'card'] },
+                        x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 100] },
+                        w: { type: 'quantitative', domain: [0, 600] }, h: { type: 'quantitative', domain: [0, 400] },
+                    },
+                    nesting: { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } },
+                },
+            },
+            data: {
+                nodes: [
+                    { id: 'A', label: 'A', kind: 'bucket', x: 25, y: 50, w: 150, h: 250 },
+                    { id: 'B', label: 'B', kind: 'bucket', x: 75, y: 50, w: 150, h: 250 },
+                    { id: 'a1', label: 'a1', kind: 'card', x: 25, y: 50, w: 100, h: 26 },
+                    { id: 'a2', label: 'a2', kind: 'card', x: 25, y: 50, w: 100, h: 26 },
+                    { id: 'b1', label: 'b1', kind: 'card', x: 75, y: 50, w: 100, h: 26 },
+                ],
+                nesting: [{ child: 'a1', parent: 'A' }, { child: 'a2', parent: 'A' }, { child: 'b1', parent: 'B' }],
+            },
+            layout: [layout.hierarchy.contain({ padding: { top: 26 } }), layout.dodge()],
+            effects: { hovered: { others: { opacity: 0.2 } } },
+            marks: [
+                plot.rect({
+                    id: 'box',
+                    edits: [edit.move({ channels: ['x', 'y'], mode: 'relative' }), edit.hierarchy.nest()],
+                    channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+                }),
+                plot.text({ channels: { x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' } } }),
+            ],
+        }));
+        await tick();
+        const drawn = (tag) => [...chart.dom().querySelectorAll(`g.mark-layer ${tag}`)].filter((n) => n.__data__ && n.__data__.index != null && !n.__data__.hit);
+        const box = (i) => drawn('rect').find((n) => n.__data__.index === i).__data__;
+        const muted = (tag) => [...new Set(drawn(tag).filter((n) => Number(n.style.opacity) === 0.2).map((n) => n.__data__.index))].sort();
+        const from = { x: box(4).x + box(4).width / 2, y: box(4).y + box(4).height / 2 };
+        const into = { x: box(0).x + box(0).width / 2, y: box(0).y + box(0).height - 20 };
+        chart.emit({ type: 'pointerover', node: box(4) });
+        chart.emit({ type: 'dragstart', node: box(4), ...from });
+        chart.emit({ type: 'drag', node: box(4), ...into });
+        // B is the only row muted: A, its title and its cards stay lit.
+        expect(muted('rect')).toEqual([1]);
+        expect(muted('text')).toEqual([1]);
     });
 });
 

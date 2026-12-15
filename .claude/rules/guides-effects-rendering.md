@@ -42,6 +42,8 @@ paths:
 
 - `paintOrder` (`core/scene.js`) orders a glyph's nodes by row then part, and paints `raise`d nodes above everything.
 - A node stamped `atop` (a port dot, a link's end handle, a marker at a port) paints in the top layer: above the effects layer, so a hovered node's outline never covers what sits on its edge. `partitionScene` puts it in `top` / `topChrome`; the SVG renderer draws `top-layer` after `effects-layer`, the canvas renderer paints it last in the `above` band. Within the top layer, `raise` still goes last.
+- A glyph part's outline is stamped `inPlace` (state pass): it is spliced into the scene right after its part and paints in the mark layer, so later parts cover it. The SVG renderer draws it in its own join in that layer (class `effect`), so the marks keep their elements; canvas paints it with the effect layer's defaults.
+- A hierarchy drop target keeps its row and its contents clear of the mute in every mark over the node table; only box hosts draw its `target` outline.
 - Hierarchy nodes are stamped `stack` (`Tree.paintRank`: a node, its contents, then its next sibling). Every mark over the node table sorts by it, so a node's box and label paint together and a label never shows through the node above it.
 - A hit/grab overlay is a fallback: keep it beneath (`hitSel.lower()`), never `raise()` it.
 

@@ -180,7 +180,8 @@ test('The UI layer: menu, icons, grips, a custom part', async ({ page }) => {
             .map((c) => {
                 const r = c.getBoundingClientRect();
                 // The outline takes no pointer, so also ask that the dot comes after every overlay.
-                const overlays = [...c.ownerSVGElement.querySelectorAll('.effects-layer rect, .effects-layer path, .effects-layer circle')];
+                // A glyph part's outline paints in the mark layer, after its part.
+                const overlays = [...c.ownerSVGElement.querySelectorAll('.effect')];
                 return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === c
                     && overlays.length > 0
                     && overlays.every((o) => o.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);

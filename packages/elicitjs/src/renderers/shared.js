@@ -108,7 +108,8 @@ export function imageTiles(at, box) {
  *
  * Guide rects sit behind marks unless `front`; other guide nodes go above.
  * An `atop` mark (a port dot, a link's end handle) paints in `top`, above the
- * effect overlays, so a hovered node's outline never covers it.
+ * effect overlays, so a hovered node's outline never covers it. An `inPlace`
+ * effect (a glyph part's outline) goes with the marks, in scene order.
  * Under `clip`, marks, guides and effects are clipped; their `unclipped` nodes
  * go to the `…Chrome` layer beside them, painted without the clip.
  *
@@ -155,8 +156,9 @@ export function partitionScene(children, opts = {}) {
 
     for (const n of children || []) {
         if (!n) continue;
-        // Effects win over guide: a select outline is also tagged `guide`.
-        if (n.effect) {
+        // Effects win over guide: a select outline is also tagged `guide`. An
+        // `inPlace` one (a glyph part's) paints in the mark layer, after its part.
+        if (n.effect && !n.inPlace) {
             (clip && n.unclipped ? effectsChrome : effects).push(n);
             continue;
         }
@@ -164,7 +166,7 @@ export function partitionScene(children, opts = {}) {
             background.push(n);
             continue;
         }
-        if (n.guide) {
+        if (n.guide && !n.inPlace) {
             // A guide rect is a band behind the marks unless it is `front` (a tip's box).
             const free = clip && n.unclipped;
             if (n.type === 'rect' && !n.front) (free ? guideRegionsChrome : guideRegions).push(n);
