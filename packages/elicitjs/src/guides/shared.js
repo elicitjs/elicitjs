@@ -8,7 +8,8 @@
 //                 label: ({ data }) => `mean of ${data.length}` })
 //
 // The context is `build`'s 5th argument: { scales, data, constraints, features,
-// featureNodes, ui, effects, theme, width, height, stage } (`guideCtx` in
+// featureNodes, ui, effects, theme, width, height, margins, annotationBands, rowIndexOf,
+// motion, stage } (`guideCtx` in
 // core/engine/render/guides.js). Guides never mutate it.
 
 import { warn, warnUnknownKeys } from '../core/dev.js';

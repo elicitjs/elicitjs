@@ -15,6 +15,8 @@ export { image } from './image.js';
 export { remaining } from './remaining.js';
 // The catchment of a proximity pick.
 export { proximity } from './proximity.js';
+// An annotation about the chart beside the plot or inside it, with a line to what it is about.
+export { annotate } from './annotate.js';
 // Arbitrary read-only nodes from the render context.
 export { custom } from './custom.js';
 

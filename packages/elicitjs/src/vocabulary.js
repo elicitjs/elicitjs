@@ -119,6 +119,8 @@ export const GUIDE_OPTIONS = {
     // Pointer-following guides (guides/tip.js, guides/crosshair.js).
     tip: ['mark', 'text', 'anchor', 'dx', 'dy', 'fill', 'stroke', 'fontSize', 'format', 'touch'],
     crosshair: ['x', 'y', 'readout', 'stroke', 'strokeDash', 'fontSize', 'format', 'touch'],
+    // An annotation about the chart (guides/annotate.js); its text is the first argument.
+    annotate: ['at', 'side', 'line', 'show', 'yield', 'width', 'fill', 'stroke', 'fontSize'],
     custom: ['tracksPointer'],
 };
 
@@ -382,6 +384,7 @@ export const SPEC_FUNCTIONS = {
     'guides.tip': { text: TIP, anchor: 'ctx', dx: 'ctx', dy: 'ctx', fill: 'ctx', stroke: 'ctx', fontSize: 'ctx', touch: 'ctx' },
     'guides.crosshair': { readout: 'ctx', stroke: 'ctx', strokeDash: 'ctx', fontSize: 'ctx', touch: 'ctx' },
     'guides.proximity': { stroke: 'ctx', strokeDash: 'ctx', strokeWidth: 'ctx', opacity: 'ctx' },
+    'guides.annotate': { at: 'ctx', fill: 'ctx', stroke: 'ctx' },
     'guides.custom': { fn: 'ctx' },
     'edit.custom': { fn: 'ctx' },
     'edit.stack.cut': { label: ['n'] },
@@ -421,6 +424,7 @@ export const SPEC_POSITIONAL = {
     'constraints.custom': ['fn'],
     'guides.custom': ['fn'],
     'guides.prompt': ['text'],
+    'guides.annotate': ['text'],
     'looks.custom': ['fragment'],
     'layout.custom': ['fn'],
     'when.modifier': ['key'],

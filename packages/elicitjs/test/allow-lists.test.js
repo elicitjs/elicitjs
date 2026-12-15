@@ -63,7 +63,7 @@ describe('mark option vocabularies match the factory bodies', () => {
 // Guides: the same two-way check against each guide factory's body.
 const GUIDE_FILE = {
     rule: 'guides/rule', region: 'guides/region', remaining: 'guides/remaining', proximity: 'guides/proximity',
-    tip: 'guides/tip', crosshair: 'guides/crosshair', custom: 'guides/custom', image: 'guides/image',
+    tip: 'guides/tip', crosshair: 'guides/crosshair', custom: 'guides/custom', image: 'guides/image', annotate: 'guides/annotate',
     prompt: 'widgets/theme', options: 'widgets/theme', cellGrid: 'widgets/theme',
     sliderTrack: 'widgets/theme', quadrants: 'widgets/theme',
 };

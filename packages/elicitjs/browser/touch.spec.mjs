@@ -55,7 +55,7 @@ async function bring(page, sel) {
 
 test('touch: a finger drags a bar and shows its tip', async ({ page }) => {
     const f = finger(page);
-    await open('/guides', '#tips svg rect.mark');
+    await open('/guides/tooltips', '#tips svg rect.mark');
     await bring(page, '#tips svg');
 
     const bar = await boxCentre(page.locator('#tips svg rect.mark').nth(1));
@@ -137,7 +137,7 @@ test('touch: a finger takes a small mark it lands beside', async ({ page }) => {
 // A chart must not trap the page: a swipe over a chart with no plane edit scrolls.
 test('touch: a swipe over empty chart space scrolls the page', async ({ page }) => {
     const f = finger(page);
-    await open('/guides', '#tips svg rect.mark');
+    await open('/guides/tooltips', '#tips svg rect.mark');
     await bring(page, '#tips svg');
 
     const svg = await page.locator('#tips svg').first().boundingBox();

@@ -1,0 +1,72 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import anEditSaysItsGesture from './_examples/an-edit-says-its-gesture.example.txt';
+import annotationsThatSayWhatToDo from './_examples/annotations-that-say-what-to-do.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Annotations
+
+<Lead>`guides.annotate(text, { at })` writes a short note on the chart: what to do, or what a piece means. It sits beside the plot with a line to what it is about, and steps aside while the pointer is on something to act on. An edit writes its own with `guide: { annotate: true }`.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="place" title="Where it sits">
+
+An annotation sits outside the plot on its `side` (`'right'` by default, or `'top'`, `'bottom'`, `'left'`), with a line to what it is about. The chart keeps a band of its margin on that side for it, past the axes and legends, and the plot shrinks to fit. `side: 'inside'` puts the annotation inside the plot beside its point, on a backing, and keeps no band.
+
+`at` says what the annotation points at:
+
+```js
+guides.annotate("Drag 2025", { at: { mark: "bars", index: 3 } })   // that row's piece
+guides.annotate("Drag a bar", { at: { mark: "bars" } })            // the piece nearest the annotation's side
+guides.annotate("Break-even", { at: { x: 100, y: 50 } })           // a point in data values
+guides.annotate("Your forecast")                                   // the plot
+```
+
+`line` is `'elbow'` (default), `'straight'` or `false`. The text wraps at `width` px: 140 beside the plot, 240 above or below it. `fill`, `stroke` and `fontSize` style the text and the line; the theme's tokens are at `theme.guide.annotate`.
+
+</Section>
+
+<Section id="show" title="When it shows">
+
+`show` decides when it is drawn. `'always'` is the default. `'until-used'` removes it once an edit has changed the data: an edit of the mark it points at, or any edit when it points at no mark. Its band stays, so the plot does not move. `'hover'` draws it only while the pointer is on the chart.
+
+While the pointer is on something it can act on, or pressing, the annotation fades out of the way and comes back when the pointer moves off. Set `yield: false` to keep it.
+
+<Example
+  code={annotationsThatSayWhatToDo}
+  title="Annotations that say what to do"
+  blurb={"The right annotation goes once a bar has been dragged (show: \"until-used\"). The top annotation stays."}
+  try={(
+    <>
+      <b>Point</b> at a bar and the annotations step aside · <b>drag</b> 2025 and the right annotation goes.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="edit" title="An edit's annotation">
+
+An edit takes an annotation of its own: `guide: { annotate }`. It points at the edit's mark, so `at` is needed only to pick a row (`{ index }`) or a point. `annotate: true` writes the edit's gesture (`Drag`, `Click`, `Double-click`, `Scroll`). A string is the text, and an object takes `text` and the options above. `until-used` then waits for that edit.
+
+<Example
+  code={anEditSaysItsGesture}
+  title="An edit says its gesture"
+  blurb={"guide: { annotate: true } on the move edit writes Drag beside the nearest dot. The break-even label is an annotation inside the plot with no line."}
+  try={(
+    <>
+      <b>Drag</b> a dot.
+    </>
+  )}
+/>
+
+</Section>

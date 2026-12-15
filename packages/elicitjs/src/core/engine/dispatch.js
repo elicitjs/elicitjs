@@ -22,6 +22,7 @@ import { drawsRows } from '../util.js';
  *   ui: any,
  *   effects: any,
  *   tracksPointer: boolean,
+ *   yields: boolean,
  *   featureNodes: Record<string, any[]>,
  *   hierarchyNodes: string | null,
  *   layoutTables: string[],
@@ -53,7 +54,7 @@ import { drawsRows } from '../util.js';
  */
 export function createDispatch(chart, deps) {
     const {
-        features, featureById, ui, effects, tracksPointer, featureNodes, hierarchyNodes, layoutTables, boxHosts,
+        features, featureById, ui, effects, tracksPointer, yields, featureNodes, hierarchyNodes, layoutTables, boxHosts,
         tableOf, activeEdits, getStage, applyStage, arbitrates, frameScalesFor,
         selectionList,
         runEdit, previewEdit, reachableKeys, settledNodes, heldStill, ownsLayout, notifyChange,
@@ -540,11 +541,26 @@ export function createDispatch(chart, deps) {
     // The last gesture event was a wheel tick (hovers between ticks don't count).
     let wheeling = false;
 
-    // Route one renderer event.
+    // Is the pointer on something it can act on (an editable piece, a plane edit
+    // that takes its hover), or pressing? An annotation fades meanwhile (guides.annotate).
+    const actingNow = () => !!(inStroke || ui.grab
+        || (ui.hover && ui.hover.node && ui.hover.node.editable)
+        || Object.values(ui.planeHover).some((edits) => edits && edits.length));
+
+    // Route one renderer event, then draw again if `ui.acting` changed and a guide reads it.
+    /** @param {any} event */
+    const handleEvent = (event) => {
+        route(event);
+        const now = actingNow();
+        if (now === ui.acting) return;
+        ui.acting = now;
+        if (yields) update();
+    };
+
     /**
      * @param {any} event
      */
-    const handleEvent = (event) => {
+    const route = (event) => {
         let shouldRender = false;
 
         // A cancelled pointer (pointercancel, touchcancel: the browser took the

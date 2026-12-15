@@ -46,6 +46,7 @@ import type {
   PackLayoutOptions,
   QuadrantsGuideOptions,
   TipGuideOptions,
+  AnnotateGuideOptions,
   CurveOptions,
   DeepPartial,
   DotStackOptions,
@@ -524,6 +525,8 @@ export const guides: {
   tip(options?: TipGuideOptions): Guide;
   /** Rules that follow the pointer, with the axis value read out at the plot edge. */
   crosshair(options?: CrosshairGuideOptions): Guide;
+  /** A short annotation about the chart (what to do, or what a piece means), beside the plot or inside it, with a line to what it is about. */
+  annotate(text: string, options?: AnnotateGuideOptions): Guide;
 };
 
 /**

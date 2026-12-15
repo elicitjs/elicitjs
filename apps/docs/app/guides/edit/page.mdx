@@ -1,0 +1,65 @@
+import { DocShell } from '../../../components/DocShell';
+import { ApiReference } from '../../../components/ApiReference';
+import { Section } from '../../../components/Section';
+import { Example } from '../../../components/Example';
+import { Lead } from '../../../components/Lead';
+import { api } from './api';
+
+import anEditDrawsItsBounds from './_examples/an-edit-draws-its-bounds.example.txt';
+import restylingTheParts from './_examples/restyling-the-parts.example.txt';
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Edit guides
+
+<Lead>`guide:` on an edit draws the edit's own rules: **`bounds`** for its constraints, **`catchment`** for how far a proximity pick reaches, and **`track`** for where a handle can travel. The edit already knows its channel, scale and constraints, so you repeat none of them. `guide: true` turns on the defaults, and an object switches and restyles each part. `annotate` writes the edit's gesture beside its mark; see [Annotations](/guides/annotate).</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="edit-bounds" title="An edit draws its own rules">
+
+`guide: true` on an edit turns on `bounds` and `catchment`. It draws every dataset constraint whose `field` matches its own channel.
+
+Bounds follow the edit's axis. The same `clamp` draws horizontal lines on a y-edit and vertical ones on an x-edit.
+
+<Example
+  code={anEditDrawsItsBounds}
+  title="clamp and snap, drawn by the edit"
+  blurb="guide: true draws the allowed band and a labelled line at each clamp limit."
+  try={(
+    <>
+      <b>Drag</b> a bar past a limit, or between the snap stops.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="parts" title="Restyling the parts">
+
+`guide: true` is shorthand for the parts at their defaults. Pass an object to switch and restyle each one.
+
+A `snap`'s stops draw as short ticks at the plot edge, where the axis also sits. Raise `bounds.tickLength` and `bounds.tickOpacity` to pull them clear of it.
+
+**`bounds`** draws the constraint boundaries: a `clamp`'s band and limits, a `snap`'s stops, a `maintainSum` cap. On with `guide: true`.
+
+**`catchment`** draws the radius in which a proximity pick resolves a free pointer to a mark. On with `guide: true`. Edits that select a target (`pick: "nearest"`, `pick: "sweep"`, `brushSpan`, `brushRect`, `edit.geo.brush`) also turn catchment on when you **omit** `guide`. Set `guide: false` to turn it off.
+
+**`track`** draws where a handle can travel, for handles whose range isn't a scale. Off by default — turn it on where that range isn't obvious from the mark, as on [a face's parameters](/marks/face#track). On a [track](/marks/track#route) it draws the whole route faintly beneath the bar, in the bar's own ink.
+
+Each part takes `color`, `dash`, `width` and `opacity`; `bounds` adds `bandOpacity`, `fontSize`, `tickLength` and `tickOpacity`. A `color` on the guide itself sets all three parts at once. Theme tokens live at `theme.guide.bounds|catchment|track` (and `theme.constraint.color`).
+
+<Example
+  code={restylingTheParts}
+  title="One colour, or one per part"
+  blurb="Left sets one colour for every part. Right styles each separately and lengthens the snap ticks."
+  try={(
+    <>
+      <b>Move</b> near a dot to see the catchment ring, then <b>drag</b> it into the band.
+    </>
+  )}
+/>
+
+</Section>

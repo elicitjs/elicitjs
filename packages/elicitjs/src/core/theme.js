@@ -124,6 +124,9 @@ export const DEFAULT_THEME = {
         bounds: { dash: '4 4', width: 1, opacity: 0.9 },
         catchment: { dash: '2 4', width: 1, opacity: 0.45 },
         track: { dash: '3 3', width: 2, opacity: 0.35 },
+        // guides.annotate. A null fill takes the axis label ink, a null stroke the axis ink.
+        // `dot` is the radius of the dot where its line ends.
+        annotate: { fill: null, stroke: null, fontSize: 12, fontWeight: 500, dot: 2.5 },
     },
 
     // The constraint-guide colour (edit/guide.js). A per-edit

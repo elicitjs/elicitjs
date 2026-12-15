@@ -15,6 +15,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `hollowTriangle` and `hollowDiamond` link markers: UML's generalization and aggregation ends.
 - `text` takes an `x1`/`x2` (or `y1`/`y2`) pair and sits at the middle of the span.
 - A context menu row takes `swatch` (a colour beside its label) and `checked` (a tick).
+- `guides.annotate(text, { at, side, line, show, yield, width, fill, stroke, fontSize })`: an annotation about the chart beside the plot (it keeps a band of the margin) or inside it, with a line to a mark's piece or a point in data values. `show: 'until-used'` removes it once the data has changed; it fades while the pointer is on something to act on. An edit takes one as `guide: { annotate }`, where `annotate: true` writes the gesture. Theme tokens at `theme.guide.annotate`.
 
 **Changed**
 - An axis draws each category control only when one of its edits takes it: no ＋ without an add edit, no × without a remove edit, and plain labels without a rename edit.

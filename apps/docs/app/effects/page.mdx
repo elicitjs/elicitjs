@@ -21,7 +21,7 @@ export default function Layout({ children }) {
 
 # Interaction effects
 
-<Lead>An **effect** is how a mark looks while something happens to its row: the pointer is over it, it is selected, a drag holds it. Set effects in `effects: { ... }` on the `Elicit` spec. They paint over the mark and never change the data, so a data-driven `fill` comes back when the state ends. To draw the rules a gesture obeys, such as a clamp's bounds, see [Guides](/guides).</Lead>
+<Lead>An **effect** is how a mark looks while something happens to its row: the pointer is over it, it is selected, a drag holds it. Set effects in `effects: { ... }` on the `Elicit` spec. They paint over the mark and never change the data, so a data-driven `fill` comes back when the state ends. To draw the rules a gesture obeys, such as a clamp's bounds, see [Edit guides](/guides/edit).</Lead>
 
 <ApiReference entries={api} />
 
@@ -247,7 +247,7 @@ as a dense grid where an outline per cell adds noise.
 <Section id="default" title="Hover and proximity, one signal">
 
 A `pick: "nearest"` drag draws two things. The ring is the pick's `catchment`, a
-[guide](/guides#parts) on the edit. The outline on the resolved dot is the `hovered`
+[guide](/guides/edit#parts) on the edit. The outline on the resolved dot is the `hovered`
 effect — the same one you get by pointing straight at a mark.
 
 <Example

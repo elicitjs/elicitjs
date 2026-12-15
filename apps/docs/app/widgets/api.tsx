@@ -180,7 +180,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        An <b>ElicitSpec</b> — an ordinary spec, so you can read it, change one key, and pass it on. The chrome each widget draws itself with is a <a href="/guides">guide</a>: <code className="inline">guides.prompt</code>, <code className="inline">guides.options</code>, <code className="inline">guides.cellGrid</code>, <code className="inline">guides.sliderTrack</code>, <code className="inline">guides.quadrants</code>. The plain-API twins below use those same guides, so each block stands alone.
+        An <b>ElicitSpec</b> — an ordinary spec, so you can read it, change one key, and pass it on. The chrome each widget draws itself with is a <a href="/guides#widget-guides">guide</a>: <code className="inline">guides.prompt</code>, <code className="inline">guides.options</code>, <code className="inline">guides.cellGrid</code>, <code className="inline">guides.sliderTrack</code>, <code className="inline">guides.quadrants</code>. The plain-API twins below use those same guides, so each block stands alone.
       </>
     ),
   },

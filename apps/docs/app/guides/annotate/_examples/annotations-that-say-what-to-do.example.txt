@@ -1,0 +1,36 @@
+const chart = Elicit({
+  width: 520, height: 280,
+  margins: { top: 16, right: 16, bottom: 28, left: 36 },
+  schema: {
+    year: { type: "categorical", domain: ["2022", "2023", "2024", "2025"] },
+    share: { type: "quantitative", domain: [0, 100] },
+  },
+  data: [
+    { year: "2022", share: 34 }, { year: "2023", share: 41 },
+    { year: "2024", share: 47 }, { year: "2025", share: 50 },
+  ],
+  guides: [
+    // What to do, beside the plot. It goes once the reader has dragged a bar.
+    guides.annotate("Drag 2025 to your guess", {
+      at: { mark: "bars", index: 3 },
+      side: "right",
+      show: "until-used",
+    }),
+    // What a piece means, above the plot.
+    guides.annotate("Last year: the most recent count", {
+      at: { mark: "bars", index: 2 },
+      side: "top",
+    }),
+  ],
+  marks: [
+    barY({
+      id: "bars",
+      fill: "#50AEB7",
+      channels: {
+        x: { field: "year" },
+        y: { field: "share", edit: move() },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

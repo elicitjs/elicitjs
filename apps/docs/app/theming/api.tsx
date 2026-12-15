@@ -101,7 +101,7 @@ export const api: ApiEntry[] = [
         name: "constraint",
         type: "{ color }",
         default: "#e4572e",
-        desc: <>The colour an edit&rsquo;s <a className="underline" href="/guides">guide</a> draws its bounds, catchment and track in.</>,
+        desc: <>The colour an edit&rsquo;s <a className="underline" href="/guides/edit">guide</a> draws its bounds, catchment and track in.</>,
       },
       {
         name: "effects",

@@ -97,6 +97,17 @@ export const SITE: NavGroup[] = [
     ],
   },
   {
+    group: "Guides",
+    chips: true,
+    pages: [
+      { href: "/guides", title: "Overview", chip: "Overview" },
+      { href: "/guides/edit", title: "Edit guides", chip: "Edit guides" },
+      { href: "/guides/rules", title: "Rules, regions & counts", chip: "Rules" },
+      { href: "/guides/tooltips", title: "Tooltips & crosshair", chip: "Tooltips" },
+      { href: "/guides/annotate", title: "Annotations", chip: "Annotate" },
+    ],
+  },
+  {
     group: "Editing",
     chips: true,
     pages: [
@@ -128,7 +139,6 @@ export const SITE: NavGroup[] = [
       { href: "/theming/themes", title: "Named themes", chip: "Themes" },
       { href: "/looks", title: "Looks (experimental)", chip: "Looks" },
       { href: "/effects", title: "Hover & selection effects", chip: "Effects" },
-      { href: "/guides", title: "Guides & tooltips", chip: "Guides" },
       { href: "/sizing", title: "Responsive sizing", chip: "Sizing" },
       { href: "/mobile", title: "Mobile & touch", chip: "Mobile" },
     ],

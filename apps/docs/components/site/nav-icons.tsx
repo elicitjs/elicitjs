@@ -264,6 +264,39 @@ const ICONS: Record<string, ReactNode> = {
     <path d="M8 8A1 1 0 0 1 8 6A2 2 0 0 1 8 10A3 3 0 0 1 8 4A4 4 0 0 1 8 12A5 5 0 0 1 8 2" transform="translate(1.5 1.5)" />
   ),
 
+  // ── Guides ───────────────────────────────────────────────────────────────
+  '/guides': (
+    <>
+      <path d="M8 2v12" />
+      <path d="M3 3.5h8l2 1.5-2 1.5H3Z" />
+      <path d="M13 8.5H5L3 10l2 1.5h8Z" opacity=".55" />
+    </>
+  ),
+  '/guides/edit': (
+    <>
+      <path d="M2 4.5h12M2 11.5h12" strokeDasharray="2 1.6" />
+      <circle cx="8" cy="8" r="1.8" {...F} />
+    </>
+  ),
+  '/guides/rules': (
+    <>
+      <rect x="2" y="5.5" width="12" height="5" {...F} fillOpacity=".22" />
+      <path d="M2 8h12" />
+    </>
+  ),
+  '/guides/tooltips': (
+    <>
+      <path d="M5 2v12M2 11h12" strokeDasharray="1.6 1.6" opacity=".6" />
+      <rect x="7" y="2.5" width="7" height="5" rx="1" />
+    </>
+  ),
+  '/guides/annotate': (
+    <>
+      <path d="M2.5 3h11v7H9.2L7 12.5 6 10H2.5Z" />
+      <path d="M5 6.5h6" />
+    </>
+  ),
+
   // ── Editing ──────────────────────────────────────────────────────────────
   '/editing': (
     <>
@@ -365,12 +398,6 @@ const ICONS: Record<string, ReactNode> = {
       fill="currentColor"
       fillOpacity=".25"
     />
-  ),
-  '/guides': (
-    <>
-      <path d="M2.5 3h11v7H9.2L7 12.5 6 10H2.5Z" />
-      <path d="M5 6.5h6" />
-    </>
   ),
   '/sizing': (
     <>

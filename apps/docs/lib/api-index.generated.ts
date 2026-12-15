@@ -16,7 +16,7 @@ export type ApiIndexEntry = {
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
 export const API_LIBRARY_VERSION = "0.7.0-alpha.1";
-export const API_GENERATED_AT = "2026-12-13T20:38:40.531Z";
+export const API_GENERATED_AT = "2026-12-15T15:18:13.686Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -46,7 +46,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "guides",
     "blurb": "Guides draw reference lines and interaction state. They never write data.",
-    "count": 13
+    "count": 14
   },
   {
     "namespace": "looks",
@@ -56,7 +56,7 @@ export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "widgets",
     "blurb": "Widgets are complete survey instruments. Each returns a spec.",
-    "count": 21
+    "count": 27
   },
   {
     "namespace": "format",
@@ -4076,6 +4076,28 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "guides",
     "group": "guides",
+    "name": "annotate",
+    "qualified": "guides.annotate",
+    "call": "guides.annotate(options)",
+    "own": [
+      "at",
+      "side",
+      "line",
+      "show",
+      "yield",
+      "width",
+      "fill",
+      "stroke",
+      "fontSize"
+    ],
+    "universal": [
+      "id"
+    ],
+    "docs": "/guides/annotate"
+  },
+  {
+    "namespace": "guides",
+    "group": "guides",
     "name": "cellGrid",
     "qualified": "guides.cellGrid",
     "call": "guides.cellGrid(options)",
@@ -4106,7 +4128,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "id"
     ],
-    "docs": "/guides"
+    "docs": "/guides/tooltips"
   },
   {
     "namespace": "guides",
@@ -4140,7 +4162,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "id"
     ],
-    "docs": "/guides"
+    "docs": "/guides/rules"
   },
   {
     "namespace": "guides",
@@ -4188,7 +4210,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "id"
     ],
-    "docs": "/guides"
+    "docs": "/guides/rules"
   },
   {
     "namespace": "guides",
@@ -4222,7 +4244,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "id"
     ],
-    "docs": "/guides"
+    "docs": "/guides/rules"
   },
   {
     "namespace": "guides",
@@ -4243,7 +4265,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "id"
     ],
-    "docs": "/guides"
+    "docs": "/guides/rules"
   },
   {
     "namespace": "guides",
@@ -4263,7 +4285,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "id"
     ],
-    "docs": "/guides"
+    "docs": "/guides/rules"
   },
   {
     "namespace": "guides",
@@ -4300,7 +4322,7 @@ export const API_INDEX: ApiIndexEntry[] = [
     "universal": [
       "id"
     ],
-    "docs": "/guides"
+    "docs": "/guides/tooltips"
   },
   {
     "namespace": "looks",
@@ -4393,6 +4415,16 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "widgets",
     "group": "widgets",
+    "name": "architecture",
+    "qualified": "widgets.architecture",
+    "call": "widgets.architecture(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
     "name": "cardSort",
     "qualified": "widgets.cardSort",
     "call": "widgets.cardSort(options)",
@@ -4406,6 +4438,16 @@ export const API_INDEX: ApiIndexEntry[] = [
     "name": "causalMap",
     "qualified": "widgets.causalMap",
     "call": "widgets.causalMap(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "classDiagram",
+    "qualified": "widgets.classDiagram",
+    "call": "widgets.classDiagram(options)",
     "own": [],
     "universal": [],
     "docs": "/widgets"
@@ -4533,6 +4575,16 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "widgets",
     "group": "widgets",
+    "name": "phases",
+    "qualified": "widgets.phases",
+    "call": "widgets.phases(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
     "name": "probabilityTokens",
     "qualified": "widgets.probabilityTokens",
     "call": "widgets.probabilityTokens(options)",
@@ -4563,9 +4615,39 @@ export const API_INDEX: ApiIndexEntry[] = [
   {
     "namespace": "widgets",
     "group": "widgets",
+    "name": "sequence",
+    "qualified": "widgets.sequence",
+    "call": "widgets.sequence(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
     "name": "slider",
     "qualified": "widgets.slider",
     "call": "widgets.slider(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "stateMachine",
+    "qualified": "widgets.stateMachine",
+    "call": "widgets.stateMachine(options)",
+    "own": [],
+    "universal": [],
+    "docs": "/widgets"
+  },
+  {
+    "namespace": "widgets",
+    "group": "widgets",
+    "name": "swimlanes",
+    "qualified": "widgets.swimlanes",
+    "call": "widgets.swimlanes(options)",
     "own": [],
     "universal": [],
     "docs": "/widgets"
