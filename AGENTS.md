@@ -12,6 +12,10 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   the library's skill, and reads `apps/docs` to build its docs index.
   `packages/mcp/README.md` covers its tools, setup and tests; `PROPOSAL.md` there is the agent
   interface proposal.
+- `brand/` — the lab's type system: the open-letter wordmarks and icons for the lab, Elicit.js
+  and DiaCode, outlined from Raleway by `python3 brand/build.py` (needs fontTools). The script
+  also writes the docs' `app/icon.svg` and `components/site/brand-marks.ts`; edit the letters in
+  `build.py`, never those files. `brand/README.md` has the rules.
 
 ## Commands
 

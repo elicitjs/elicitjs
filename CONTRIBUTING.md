@@ -15,6 +15,7 @@ elicitjs/
 │   └── mcp/         the MCP server, `elicitjs-mcp` (published on its own)
 ├── apps/
 │   └── docs/        the documentation site (Next.js), and the regression surface
+├── brand/           the open-letter wordmarks, icons and type rules (see its README)
 └── package.json     workspaces + root scripts
 ```
 

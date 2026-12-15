@@ -6,7 +6,7 @@ import { startCompletion } from '@codemirror/autocomplete';
 import { EditorSelection } from '@codemirror/state';
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, CircleX, Command, Copy, Lightbulb, Link2, Redo2, Sparkles, Undo2, Wand2, X } from 'lucide-react';
 import { redo, undo } from '@codemirror/commands';
-import { ElicitMark } from '@/components/site/brand';
+import { ElicitWordmark } from '@/components/site/brand';
 import { ThemeToggle } from '@/components/site/theme';
 import { DocShell } from '../DocShell';
 import { formatJson } from '../../lib/jsonSpec';
@@ -330,8 +330,8 @@ export function SpecPlayground() {
         <header className="sp-bar">
           <Link href="/" className="sp-brand">
             <ArrowLeft className="size-4" />
-            <ElicitMark className="size-5" />
-            <span>Elicit.js</span>
+            <ElicitWordmark className="h-4" />
+            <span className="sr-only">Elicit.js</span>
           </Link>
           <span className="sp-bar-title">Playground</span>
           <div className="sp-examples">

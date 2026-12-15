@@ -1,18 +1,30 @@
 import Link from 'next/link';
+import { elicitIconLetter, elicitWordmark } from '@/components/site/brand-marks';
 import { cn } from '@/lib/utils';
 
 /**
- * The Elicit.js mark: a bar being dragged to an answer. Drawn from tokens, so
- * it follows the palette in styles/brand.css and both colour modes.
+ * The Elicit.js icon: the open E of the wordmark on the brand blue. Drawn from
+ * tokens, so it follows the palette in styles/brand.css. The shape comes from
+ * brand/build.py; see brand/README.md.
  */
 export function ElicitMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className={cn('size-6 shrink-0', className)}>
-      <rect width="24" height="24" rx="6" fill="var(--blue-600)" />
-      <rect x="5" y="12" width="3.4" height="7" rx="1" fill="var(--blue-300)" />
-      <rect x="10.3" y="8" width="3.4" height="11" rx="1" fill="var(--teal-400)" />
-      <rect x="15.6" y="14" width="3.4" height="5" rx="1" fill="var(--blue-300)" />
-      <circle cx="12" cy="6.2" r="2.4" fill="white" stroke="var(--teal-400)" strokeWidth="1.4" />
+    <svg viewBox="0 0 1000 1000" aria-hidden="true" className={cn('size-6 shrink-0', className)}>
+      <rect width="1000" height="1000" rx="220" fill="var(--blue-600)" />
+      <path d={elicitIconLetter} fill="var(--teal-500)" />
+    </svg>
+  );
+}
+
+/**
+ * The Elicit.js wordmark: Raleway outlines in the brand blue, with the open E
+ * in teal. Size it by height; the width follows.
+ */
+export function ElicitWordmark({ className }: { className?: string }) {
+  return (
+    <svg viewBox={elicitWordmark.viewBox} aria-hidden="true" className={cn('h-[1.375rem] w-auto shrink-0', className)}>
+      <path d={elicitWordmark.ink} className="fill-[var(--blue-600)] dark:fill-[var(--blue-300)]" />
+      <path d={elicitWordmark.accent} className="fill-[var(--teal-500)] dark:fill-[var(--teal-400)]" />
     </svg>
   );
 }
@@ -23,12 +35,12 @@ export function SiteBrand({ className, onNavigate }: { className?: string; onNav
       href="/"
       onClick={onNavigate}
       className={cn(
-        'flex items-center gap-2 rounded-md text-foreground no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'flex items-center rounded-md no-underline outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
         className,
       )}
     >
-      <ElicitMark />
-      <span className="font-heading text-[1.08rem] font-semibold tracking-tight">Elicit.js</span>
+      <ElicitWordmark />
+      <span className="sr-only">Elicit.js</span>
     </Link>
   );
 }

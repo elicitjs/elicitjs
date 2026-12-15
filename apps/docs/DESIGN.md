@@ -5,7 +5,8 @@ docs, see `STYLE.md`.)
 
 Stack: Tailwind CSS v4, shadcn/ui (Radix, `components/ui`), `next-themes` for
 light/dark, Lucide icons. Fonts: Geist (UI), Geist Mono (code), Raleway
-(headings, the lab logo's typeface).
+(headings, the lab logo's typeface). The header's wordmark and the favicon come from
+`brand/build.py`; `brand/README.md` has the rules.
 
 ## Three tiers
 
