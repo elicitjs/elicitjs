@@ -82,6 +82,9 @@ test('Intro walkthrough and mark gallery (/intro)', async ({ page }) => {
     }
 });
 
+// The story's steps, in order (apps/docs/components/landing/story-steps.tsx).
+const STORY_STEPS = ['schema', 'bars', 'stack', 'move', 'change', 'create', 'remove', 'sum', 'count', 'jars', 'faces', 'chat', 'app', 'diagram', 'gallery'];
+
 test('Landing page and site shell (/)', async ({ page }) => {
     // The landing page: a tagline whose two words are reels, beside one large
     // live interface and a grid of small ones. The second reel and the large
@@ -192,12 +195,53 @@ test('Landing page and site shell (/)', async ({ page }) => {
     check('landing: the dial sets the tagline\'s weight', weight === '900', weight);
     check('landing: a kanban card moved off the page takes its part off',
         (await page.locator('.landing-sub').count()) === 0);
+    // The spiral's length sets the tagline's letter spacing; the card sort orders the grid.
+    await page.evaluate(() => {
+        const c = (id) => document.querySelector(`.landing-thumb[data-tile="${id}"] .landing-fit > div`).__chart;
+        c('spiral').set('v', 100, { index: 0 });
+        const s = c('cards'), d = s.getData();
+        const card = d.nodes.find((n) => n.label === 'Surveys');
+        const first = d.nodes.find((n) => n.label === 'Show first');
+        s.set('parent', first.id, { index: d.nesting.findIndex((l) => l.child === card.id), table: 'nesting' });
+    });
+    await page.waitForTimeout(300);
+    const spacing = await page.locator('.landing-tagline').evaluate((e) => parseFloat(getComputedStyle(e).letterSpacing) / parseFloat(getComputedStyle(e).fontSize));
+    check('landing: the spiral sets the tagline\'s letter spacing', Math.abs(spacing - 0.1) < 0.005, spacing.toFixed(3));
+    const firstKind = await page.locator('.landing-thumbs').evaluate((g) => {
+        const shown = [...g.children].filter((b) => !b.hidden);
+        return shown.sort((a, b) => getComputedStyle(a).order - getComputedStyle(b).order)[0].dataset.kind;
+    });
+    check('landing: a kind sorted into "Show first" leads the grid', firstKind === 'Surveys', firstKind);
+
+    // -- The story under the hero (components/landing/Story.tsx): a pinned stage
+    // with the code each step needs and the interface it builds.
+    check('story: eight chapters on the rail', (await page.locator('.story-rail-item').count()) === 8);
+    const step = (id) => page.locator('.story-step').nth(STORY_STEPS.indexOf(id));
+    await step('move').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page.waitForSelector('.story-view[data-ready] .story-chart svg');
+    await page.waitForTimeout(400);
+    check('story: the "move" step shows its code', (await page.locator('.story-code-pane .story-code').innerText()).includes('edit: move()'));
+    const hours = () => page.locator('.story-rows tbody tr').nth(1).locator('td').nth(1).innerText();
+    const was = await hours();
+    const bar = await page.locator('.story-chart svg rect').evaluateAll((els) => {
+        const r = els.filter((e) => e.__data__?.editable && e.__data__.index === 1).map((e) => e.getBoundingClientRect())[0];
+        return r && { x: r.x + r.width / 2, y: r.y + 3 };
+    });
+    await page.mouse.move(bar.x, bar.y);
+    await page.mouse.down();
+    await page.mouse.move(bar.x, bar.y - 60, { steps: 8 });
+    await page.mouse.up();
+    await settled();
+    check('story: dragging a bar changes its row in the table', Number(await hours()) > Number(was), `${was} -> ${await hours()}`);
+    await page.locator('.story-rail-item', { hasText: 'Widgets' }).click();
+    await page.waitForTimeout(1200);
+    check('story: the rail jumps to a chapter', (await page.locator('.story-rail-item.is-active').innerText()).includes('Widgets'));
 
     // -- The sidebar is a column 0 wide off the docs, which opens on them
     const sidebarWidth = () => page.locator('.site-sidebar').evaluate((e) => e.getBoundingClientRect().width);
     check('shell: no sidebar on the landing page', (await sidebarWidth()) === 0, String(await sidebarWidth()));
     await page.locator('.site-header nav a', { hasText: 'Docs' }).click();
-    await page.waitForURL(/\/intro\/?$/);
+    await page.waitForURL(/\/start\/?$/);
     await page.waitForTimeout(700);
     check('shell: the sidebar opens on the docs', (await sidebarWidth()) > 250, String(await sidebarWidth()));
 });

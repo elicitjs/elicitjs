@@ -72,7 +72,12 @@ and so do colours an example hardcodes.
 - **The landing page** (`/`, `components/landing/`): the tagline on the left
   and a live showcase on the right (`styles/landing.css`). The tagline's two
   words are reels; the second one picks the large interface, and picking an
-  interface turns it.
+  interface turns it. Each interface's answer changes something in the hero
+  only, so nothing below the fold moves while you use one. Under the hero, the
+  story (`Story.tsx`, steps in `story-steps.tsx`) scrolls chapters on the left
+  beside a pinned stage: a rail of the chapters, the code each step needs and
+  the live interface it builds. Below `lg` the interface pins to the top and
+  each step shows its own code.
 - **> 940px:** an example is a two-column workspace: the code panel (toolbar
   + code) on the left, the chart column (Try hint, chart, getData()) on the
   right. Both share a top and a bottom edge; the code scrolls inside.

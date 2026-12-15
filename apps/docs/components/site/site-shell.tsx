@@ -18,7 +18,7 @@ const GITHUB = 'https://github.com/elicitjs/elicitjs';
 /** The navbar's sections. `match` says which routes light each one. */
 const SECTIONS = [
   { href: '/', label: 'Home', match: (p: string) => p === '/' },
-  { href: '/intro', label: 'Docs', match: (p: string) => isDocs(p) && p !== '/start/agents' },
+  { href: '/start', label: 'Docs', match: (p: string) => isDocs(p) && p !== '/start/agents' },
   // The MCP server has no page of its own yet; the coding-agents guide covers it.
   { href: '/start/agents', label: 'MCP', match: (p: string) => p === '/start/agents' },
   { href: '/playground', label: 'Playground', match: (p: string) => p.startsWith('/playground') },

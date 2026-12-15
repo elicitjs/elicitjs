@@ -1,14 +1,13 @@
 /**
  * The landing page's interfaces, in the grid's order. Each has a `word`, the
- * tagline's name for it, and changes one thing on the page: `page` reads the
- * interface's answer (its dataset's rows) into a part of `Page`, which
+ * tagline's name for it, and changes one thing in the hero, never below it:
+ * `page` reads the interface's answer (its dataset's rows) into a part of `Page`, which
  * Landing.tsx applies. Charts and glyphs come from the intro gallery
  * (components/intro/tiles.ts); the boards and survey instruments are widgets.
  */
 import * as elicit from '@elicit';
 import type { Ink } from '../intro/steps';
 import { TILES } from '../intro/tiles';
-import { FEATURES } from './feature-list';
 
 const P = elicit.plot as any;
 const Ed = elicit.edit as any;
@@ -26,8 +25,8 @@ export type Page = {
   hidden: string[];
   /** Each navigation link's size, 1 as it is. */
   nav: Record<string, number>;
-  /** The words' share of the hero, the interfaces' the rest. */
-  split: number;
+  /** The tagline's letter spacing, in em. */
+  tracking: number;
   /** The first reel's words. */
   who: string[];
   /** The buttons under the tagline, in order. */
@@ -38,8 +37,8 @@ export type Page = {
   weight: number;
   /** The tagline's size, 1 as it is. */
   scale: number;
-  /** The feature cards' groups, in order; the cards in none come last. */
-  groups: { name: string; cards: string[] }[];
+  /** The kinds of interface in the grid's order; the kinds not named come after. */
+  grid: Kind[];
   /** How far up the page the background is painted, from 0 to 1. */
   fill: number;
   /** The kinds of interface drawn big or hidden in the grid. */
@@ -121,12 +120,11 @@ function parents(data: any): Map<string, string | undefined> {
 /* ── The page's parts that the interfaces name ──────────────────────── */
 
 export const BUTTONS = ['Get started', 'Try the playground', 'Install'];
-export const PARTS = ['Subtitle', 'Buttons', 'Install command', 'Feature cards', 'Footer'];
+export const PARTS = ['Subtitle', 'Buttons', 'Install command'];
 export const NAV = ['Home', 'Docs', 'MCP', 'Playground'];
 export const STYLES = ['Round corners', 'Shadows', 'Serif headline', 'Dot grid'];
 const WHO_ALL = ['your agent', 'you', 'your app', 'your team', 'your survey', 'your game'];
 export const WHO_SEED = ['your agent', 'you', 'your app'];
-const SPLIT = 41;
 const LIKERT = ['Strongly disagree', 'Disagree', 'Neutral', 'Agree', 'Strongly agree'];
 const LIKERT_SIZE = [1.4, 1.22, 1.1, 1, 0.9];
 const KINDS: Kind[] = ['Charts', 'Glyphs', 'Boards', 'Groups', 'Surveys'];
@@ -204,24 +202,58 @@ const house: Showcase = {
   page: (rows: any[]) => ({ nav: Object.fromEntries(rows.map((d) => [d.cause, clamp(d.share / 25, 0.55, 2.2)])) }),
 };
 
-const donut: Showcase = {
-  id: 'donut', word: 'doughnuts', kind: 'Charts', what: 'Split a whole', href: '/marks/arc',
-  notes: [{ text: 'Drag this handle round to share the hero out', at: piece('feature-0', undefined, 0, 'circle'), side: 'right' }],
-  changes: "The teal slice is the words' share of the space above, the lilac the interfaces'.",
+/** A Du Bois spiral, in plot pixels: from the top, clockwise and inward. */
+const SPIRAL = (() => {
+  const C = 150, R0 = 128, R1 = 40, TURNS = 2.5, pts: [number, number][] = [];
+  for (let deg = 0; deg <= TURNS * 360; deg += 4) {
+    const t = (deg * Math.PI) / 180, r = R0 - ((R0 - R1) * deg) / (TURNS * 360);
+    pts.push([C + r * Math.sin(t), C - r * Math.cos(t)]);
+  }
+  return pts;
+})();
+/** The point `f` (0 to 1) of the way along the spiral, by length. */
+const alongSpiral = (f: number): Anchor => () => {
+  const legs = SPIRAL.slice(1).map((p, i) => Math.hypot(p[0] - SPIRAL[i][0], p[1] - SPIRAL[i][1]));
+  let d = clamp(f, 0, 1) * legs.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < legs.length; i++) {
+    if (d <= legs[i]) {
+      const t = legs[i] ? d / legs[i] : 0;
+      return { x: lerp(SPIRAL[i][0], SPIRAL[i + 1][0], t), y: lerp(SPIRAL[i][1], SPIRAL[i + 1][1], t) };
+    }
+    d -= legs[i];
+  }
+  const [x, y] = SPIRAL[SPIRAL.length - 1];
+  return { x, y };
+};
+/** How far round the spiral is, 0 to 100, to letter spacing in em. */
+const spacing = (v: number) => lerp(-0.06, 0.1, v / 100);
+
+const spiral: Showcase = {
+  id: 'spiral', word: 'spirals', kind: 'Charts', what: 'Wind a spiral', href: '/case-studies/du-bois-spiral',
+  notes: [{ text: 'Drag the end of the spiral round, in or out', at: (c) => alongSpiral((c.getData()[0]?.v ?? 25) / 100)(c), side: 'right' }],
+  changes: "The further the spiral runs, the wider the tagline's letter spacing.",
   spec: () => ({
-    width: 300, height: 280, axes: false, margins: { top: 10, right: 10, bottom: 10, left: 10 },
-    data: [{ part: 'Words', v: SPLIT }, { part: 'Interfaces', v: 100 - SPLIT }],
-    schema: { part: { type: 'categorical', domain: ['Words', 'Interfaces'] }, v: { type: 'quantitative', domain: [0, 100] } },
-    marks: [P.donut({
-      outerRadius: 120, innerRadius: 62, handleSize: 6, edits: [Ed.stack.edge()],
-      channels: { theta: { field: 'v' }, fill: { field: 'part', scale: { range: ['#50AEB7', '#C3B9DF'] } } },
-    })],
+    width: 300, height: 300, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+    schema: { v: { type: 'quantitative', domain: [0, 100] } },
+    data: [{ v: 25 }],
+    constraints: [C.snap({ field: 'v', step: 1 })],
+    marks: [
+      P.track({
+        path: 'M' + SPIRAL.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L'),
+        channels: {
+          length: { field: 'v', edit: Ed.move({ guide: { track: true } }) },
+          stroke: { value: '#DC1F45' }, strokeWidth: { value: 15 },
+        },
+      }),
+      P.text({
+        channels: {
+          x: { value: 150 }, y: { value: 150 }, fontSize: { value: 15 },
+          text: { fn: (d: any) => `${spacing(d.v).toFixed(2).replace('-', '\u2212')} em` },
+        },
+      }),
+    ],
   }),
-  page: (rows: any[]) => {
-    const total = rows.reduce((s, d) => s + (d.v || 0), 0) || 100;
-    const words = rows.find((d) => d.part === 'Words')?.v ?? SPLIT;
-    return { split: clamp(words / total, 0.22, 0.7) };
-  },
+  page: ([d]: any[]) => ({ tracking: spacing(d?.v ?? 25) }),
 };
 
 const sets: Showcase = {
@@ -350,25 +382,21 @@ const flower: Showcase = {
 };
 
 const cardSort: Showcase = {
-  id: 'cards', word: 'card sorts', kind: 'Boards', what: 'Sort the features', href: '/widgets/diagrams#card-sort', widget: 'cardSort',
+  id: 'cards', word: 'card sorts', kind: 'Boards', what: 'Order the grid', href: '/widgets/diagrams#card-sort', widget: 'cardSort',
   notes: [
-    { text: 'Drop cards in a category to group the features below', at: labelled('category/box', 'Read later'), side: 'top' },
+    { text: 'Drop a kind in a category to move it up the grid', at: labelled('category/box', 'Show first'), side: 'top' },
     { text: 'Right-click the board to add a category', at: piece('pile/box'), side: 'bottom' },
   ],
-  changes: 'Your categories group the feature cards further down this page.',
+  changes: "The small interfaces follow your categories' order. Kinds you leave out come last.",
   spec: () => W.cardSort({
-    question: 'How would you group what Elicit.js does?',
-    cards: FEATURES.map((f) => f.title),
-    categories: ['Read first', 'Read later'],
+    question: 'Which kinds of interface should come first?',
+    cards: KINDS,
+    categories: ['Show first', 'Show next'],
   }),
   page: (data) => {
     const at = parents(data);
     const names: string[] = (data?.nodes ?? []).filter((n: any) => n.kind === 'category').map((n: any) => n.label);
-    return {
-      groups: names
-        .map((name) => ({ name, cards: FEATURES.map((f) => f.title).filter((t) => at.get(t) === name) }))
-        .filter((g) => g.cards.length),
-    };
+    return { grid: names.flatMap((name) => KINDS.filter((k) => at.get(k) === name)) };
   },
 };
 
@@ -452,7 +480,7 @@ const choice: Showcase = {
 
 /** In the grid's order: two rows of eight, the kinds mixed. */
 export const SHOWCASE: Showcase[] = [
-  trend, face, kanban, house, donut, sets, ranking, map,
+  trend, face, kanban, house, spiral, sets, ranking, map,
   dial, flower, cardSort, waffle, buckets, likert, hourglass, choice,
 ];
 

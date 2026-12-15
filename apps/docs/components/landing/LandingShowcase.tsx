@@ -177,13 +177,15 @@ function keepShape(chart: any) {
   chart.on('render', put);
 }
 
-export function LandingShowcase({ featured, onPick, onAnswer, sizes = {} }: {
+export function LandingShowcase({ featured, onPick, onAnswer, sizes = {}, grid = [] }: {
   featured: string;
   onPick: (id: string) => void;
   /** An interface's answer, each time it changes: its dataset's rows. */
   onAnswer: (id: string, data: any) => void;
   /** Kinds drawn big or hidden in the grid (the buckets' answer). */
   sizes?: Page['sizes'];
+  /** Kinds in the grid's order (the card sort's answer); the rest keep their place after them. */
+  grid?: Page['grid'];
 }) {
   const mode = useChartMode();
   const datasets = useRef(new Map<string, Entry>());
@@ -288,6 +290,7 @@ export function LandingShowcase({ featured, onPick, onAnswer, sizes = {} }: {
             type="button"
             className={cn('landing-thumb', t.id === tile.id && 'is-active', sizes[t.kind] === 'big' && 'is-big')}
             hidden={sizes[t.kind] === 'hidden'}
+            style={grid.includes(t.kind) ? { order: grid.indexOf(t.kind) - grid.length } : undefined}
             data-tile={t.id}
             data-kind={t.kind}
             aria-pressed={t.id === tile.id}

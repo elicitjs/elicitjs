@@ -29,8 +29,7 @@
   }
   @media (min-width: 1024px) {
     .landing-hero {
-      grid-template-columns: minmax(0, var(--split-l, 0.82fr)) minmax(0, var(--split-r, 1.18fr));
-      transition: grid-template-columns 0.3s ease;
+      grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
       gap: 3.5rem;
       align-items: center;
       min-height: calc(100svh - var(--site-header));
@@ -45,7 +44,7 @@
     font-weight: var(--tag-weight, 600);
     font-size: calc(clamp(2.5rem, 4.6vw, 4rem) * var(--tag-scale, 1));
     line-height: 1.22;
-    letter-spacing: -0.02em;
+    letter-spacing: var(--tag-tracking, -0.02em);
     color: var(--foreground);
   }
   /* One line each: a reel widening for a peek then moves nothing else. */
@@ -329,9 +328,9 @@
     background-image: radial-gradient(color-mix(in oklab, var(--foreground) 16%, transparent) 1px, transparent 1.2px);
     background-size: 22px 22px;
   }
-  .landing[data-serif] .landing-tagline { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: -0.01em; }
-  .landing:not([data-round]) :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install, .landing-card, .landing-steps > li) { border-radius: 2px; }
-  .landing[data-shadows] :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install, .landing-card, .landing-steps > li) {
+  .landing[data-serif] .landing-tagline { font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; letter-spacing: calc(var(--tag-tracking, -0.02em) + 0.01em); }
+  .landing:not([data-round]) :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install) { border-radius: 2px; }
+  .landing[data-shadows] :is(.landing-feature, .landing-thumb, .landing-btn, .landing-install) {
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 10px 24px -12px rgb(0 0 0 / 0.28);
   }
   /* The buckets: a kind drawn big takes two columns and two rows. */
@@ -369,73 +368,433 @@
   .landing-note, .landing-note-lines { transition: opacity 0.25s ease-out !important; }
   [data-acting] > .elicit-ui > :is(.landing-note, .landing-note-lines) { opacity: 0; }
 
-  /* ── How it works, and the feature cards (Features.tsx) ─────────────── */
-  .landing-features { padding: 3rem 0 2rem; }
-  .landing-features h2 {
-    margin: 0 0 1.25rem;
-    font-family: var(--font-raleway), var(--font-geist-sans), sans-serif;
-    font-size: clamp(1.5rem, 2.4vw, 2rem);
-    font-weight: 600;
-    letter-spacing: -0.01em;
-  }
-  .landing-features h2 + .landing-group,
-  .landing-steps + h2 { margin-top: 3rem; }
-  .landing-steps {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: step;
-  }
-  @media (max-width: 899.98px) { .landing-steps { grid-template-columns: minmax(0, 1fr); } }
-  .landing-steps > li {
-    counter-increment: step;
-    min-width: 0;
-    padding: 1.25rem;
-    border-radius: calc(var(--radius) + 8px);
-    background: var(--surface-subtle);
-  }
-  .landing-steps h3::before { content: counter(step) '. '; color: var(--landing-accent); }
-  .landing-steps h3,
-  .landing-card h3,
-  .landing-group > h3 { margin: 0 0 0.35rem; font-size: 1rem; font-weight: 600; }
-  .landing-steps p,
-  .landing-card p { margin: 0; font-size: 0.9rem; line-height: 1.55; color: var(--muted-foreground); }
-  .landing-steps pre {
-    margin: 0.9rem 0 0;
-    padding: 0.75rem 0.85rem;
-    overflow: auto;
-    max-height: 13rem;
-    border-radius: var(--radius);
-    background: var(--background);
-    font: 0.75rem/1.55 var(--font-geist-mono), ui-monospace, monospace;
-  }
-  .landing-group { margin-top: 1.25rem; }
-  .landing-group > h3 { color: var(--muted-foreground); font-weight: 500; }
-  .landing-cards {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-  @media (max-width: 1023.98px) { .landing-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 539.98px) { .landing-cards { grid-template-columns: minmax(0, 1fr); } }
-  .landing-card {
-    display: block;
-    padding: 1.1rem 1.2rem 1.2rem;
-    border-radius: calc(var(--radius) + 8px);
-    background: var(--surface-subtle);
-    color: inherit;
-    text-decoration: none;
-    transition: background-color 0.15s, transform 0.15s;
-  }
-  .landing-card:hover { background: color-mix(in oklab, var(--landing-accent) 8%, var(--surface-subtle)); transform: translateY(-2px); }
-
   @media (prefers-reduced-motion: reduce) {
     .reel,
     .reel-track,
     .landing-thumb { transition: none !important; }
     .landing-feature-chart { animation: none; }
+  }
+}
+
+/* ==========================================================================
+   The story under the hero (components/landing/Story.tsx, story-steps.tsx)
+   --------------------------------------------------------------------------
+   Chapters of steps scroll on the left. The stage stays pinned beside them:
+   a rail naming the chapters, the code the step needs, and the live
+   interface it builds. Below lg the interface pins to the top and each step
+   carries its own code.
+   ========================================================================== */
+
+@layer components {
+  .story { padding: 5rem 0 2rem; }
+  .story-intro { max-width: 46rem; }
+  .story-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--landing-accent);
+  }
+  .story-kicker { margin: 0 0 0.75rem; }
+  .story-intro h2,
+  .story-end h2 {
+    margin: 0;
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 4.2vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .story-intro p:last-child,
+  .story-end p {
+    margin: 1rem 0 0;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: var(--muted-foreground);
+  }
+
+  .story-body {
+    margin-top: 4.5rem;
+    display: grid;
+    grid-template-columns: minmax(17rem, 0.6fr) minmax(0, 1.4fr);
+    gap: 3rem;
+  }
+  .story-steps { min-width: 0; padding: 14vh 0 34vh; }
+
+  .story-chapter + .story-chapter { margin-top: 8vh; }
+
+  .story-step {
+    min-height: 62vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    opacity: 0.32;
+    transform: translateY(0.75rem);
+    transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .story-step.is-active { opacity: 1; transform: none; }
+  /* One paragraph a step; the part to look at is bold, in the text's own colour. */
+  .story-step p { margin: 0; font-size: clamp(1.15rem, 1.35vw, 1.3rem); line-height: 1.6; color: var(--muted-foreground); }
+  .story-step p b { font-weight: 600; color: var(--foreground); }
+  /* A chapter's first step names it, smaller than the text under it. */
+  .story-step p.story-label {
+    margin-bottom: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--landing-accent);
+  }
+  .story-label-num { margin-right: 0.4rem; color: var(--faint-foreground); }
+  .story-step a.story-more {
+    margin-top: 0.9rem;
+    align-self: flex-start;
+    font-size: 0.85rem;
+    color: var(--link);
+    text-decoration: none;
+  }
+  .story-step a.story-more:hover { text-decoration: underline; }
+  .story-step.is-active code.story-ref { cursor: help; border-bottom: 1px dotted var(--landing-accent); }
+  .story-inline { display: none; }
+
+  /* ── The stage ───────────────────────────────────────────────────── */
+  .story-stage {
+    position: sticky;
+    top: calc(var(--site-header) + 1.25rem);
+    height: calc(100svh - var(--site-header) - 2.5rem);
+    min-height: 34rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    align-self: start;
+    min-width: 0;
+  }
+
+  /* The chapters, each with a line that fills as you pass it. */
+  .story-rail { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.4rem; }
+  .story-rail-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.6rem 0 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    font: inherit;
+    color: var(--faint-foreground);
+    cursor: pointer;
+    transition: color 0.3s;
+  }
+  .story-rail-item::before,
+  .story-rail-item::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--border);
+  }
+  .story-rail-item::after {
+    background: var(--landing-accent);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .story-rail-item.is-past::after,
+  .story-rail-item.is-active::after { transform: scaleX(1); }
+  .story-rail-item:hover,
+  .story-rail-item.is-active { color: var(--foreground); }
+  .story-rail-item:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
+  .story-rail-num { font-family: var(--font-mono); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+  .story-rail-item.is-active .story-rail-num { color: var(--landing-accent); }
+  .story-rail-name { overflow: hidden; font-size: 0.8rem; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+
+  .story-panes {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 0.75rem;
+  }
+  /* A diagram lays itself out across its width: give it the room. */
+  .story-panes[data-wide] { grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); }
+  .story-pane {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: calc(var(--radius) + 8px);
+    overflow: hidden;
+  }
+  .story-code-pane { border: 1px solid var(--code-border); background: var(--code); }
+  .story-view-pane { background: var(--surface-subtle); }
+  .story-pane-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid var(--code-border);
+    background: var(--code-chrome);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
+  .story-file { color: var(--code-foreground); font-weight: 600; }
+
+  /* The code: the step's lines bright, the rest dimmed; lines come in one by one. */
+  .story-code {
+    flex: 1;
+    margin: 0;
+    padding: 0.75rem 0 3rem;
+    overflow: auto;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.7;
+    color: var(--code-foreground);
+  }
+  .story-code .ln {
+    display: block;
+    padding-right: 1rem;
+    border-left: 3px solid transparent;
+    white-space: pre-wrap;
+    animation: story-line 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 18ms);
+    transition: opacity 0.3s, background-color 0.3s;
+  }
+  .story-code:has(.is-focus) .ln:not(.is-focus, .is-ref) { opacity: 0.5; }
+  .story-code .ln.is-focus {
+    border-left-color: var(--brand);
+    background: color-mix(in oklab, var(--brand) 11%, transparent);
+  }
+  .story-code .ln.is-add { animation-name: story-line, story-add; animation-duration: 0.5s, 1.4s; }
+  .story-code .ln.is-ref { opacity: 1; background: color-mix(in oklab, var(--syntax-number) 18%, transparent); }
+  .story-code .c { color: var(--code-muted); font-style: italic; }
+  .story-code .s { color: var(--syntax-string); }
+  .story-code .n { color: var(--syntax-number); }
+  .story-code .k { color: var(--syntax-keyword); }
+  .story-code .f { color: var(--syntax-function); }
+  @keyframes story-line { from { opacity: 0; transform: translateX(-0.4rem); } }
+  @keyframes story-add { from { background: color-mix(in oklab, var(--brand) 38%, transparent); } }
+
+  /* The interface, its question and its rows. */
+  .story-view {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.1rem 1.2rem 1.2rem;
+    overflow: hidden;
+  }
+  .story-question { margin: 0; font-family: var(--font-heading); font-size: 1.15rem; font-weight: 600; line-height: 1.3; }
+  .story-view { justify-content: center; }
+  /* The widget picks stay at the top; the widget centres in the space below. */
+  .story-view[data-view="widgets"] { justify-content: flex-start; }
+  .story-view[data-view="widgets"] .story-chart { margin-block: auto; }
+  /* The chart's box takes its drawing's shape (--ar), shrinking on a short window. */
+  .story-chart { flex: 0 1 auto; min-height: 6rem; aspect-ratio: var(--ar, 1.4); animation: story-in 0.45s ease both; }
+  @keyframes story-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+
+  /* A chart box, as on the hero: the svg keeps its drawing's shape (--ar) as large as the box allows. */
+  .story-fit {
+    position: relative;
+    overflow: hidden;
+    color: var(--foreground);
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+  }
+  .story-fit > div {
+    width: 100% !important;
+    height: 100% !important;
+    box-sizing: border-box;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  .story-fit > div > svg {
+    display: block;
+    width: min(100cqw, 100cqh * var(--ar, 1)) !important;
+    height: auto !important;
+  }
+
+  .story-rows {
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--background);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+  .story-rows-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.4rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted-foreground);
+    font-size: 0.7rem;
+  }
+  .story-rows-head > :first-child { color: var(--foreground); font-weight: 600; }
+  .story-rows table { width: 100%; border-collapse: collapse; }
+  .story-rows th,
+  .story-rows td { padding: 0.22rem 0.8rem; text-align: left; }
+  .story-rows th { font-weight: 600; color: var(--syntax-property, var(--foreground)); }
+  .story-rows td.is-num { font-variant-numeric: tabular-nums; color: var(--syntax-number); }
+  .story-rows td:not(.is-num) { color: var(--syntax-string); }
+  .story-rows tr + tr td { border-top: 1px solid color-mix(in oklab, var(--border) 60%, transparent); }
+  .story-rows tbody tr.is-new { animation: story-add 1.2s ease-out; }
+  .story-type {
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--landing-accent) 14%, transparent);
+    font-size: 0.65rem;
+    font-weight: 500;
+    color: var(--landing-accent);
+  }
+  .story-rows.is-big { font-size: 0.92rem; }
+  .story-rows.is-big th,
+  .story-rows.is-big td { padding: 0.5rem 1rem; }
+  .story-rows.is-big { animation: story-in 0.45s ease both; }
+  .story-flash { border-radius: 2px; animation: story-flash 0.6s ease-out; }
+  @keyframes story-flash { from { background: color-mix(in oklab, var(--syntax-number) 30%, transparent); } }
+
+  /* The chat and the app, for the agents' chapter. */
+  .story-chat { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; font-size: 0.88rem; animation: story-in 0.45s ease both; }
+  .story-msg {
+    align-self: flex-start;
+    max-width: 88%;
+    margin: 0;
+    padding: 0.5rem 0.8rem;
+    border-radius: 1rem;
+    background: var(--background);
+    line-height: 1.5;
+  }
+  .story-msg.is-person { align-self: flex-end; background: var(--primary); color: var(--primary-foreground); }
+  .story-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 0 1 auto;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--card);
+    overflow: hidden;
+  }
+  .story-card > .story-fit { flex: 0 1 auto; min-height: 6rem; aspect-ratio: var(--ar, 1.4); margin: 0.5rem; }
+  .story-reads { margin: 0; padding: 0.5rem 0.8rem; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted-foreground); }
+  .story-reads b { color: var(--foreground); font-weight: 600; }
+  .story-view[data-view="chat"] > .story-chat { flex: 0 1 auto; }
+
+  .story-app { display: flex; flex-direction: column; gap: 0.75rem; flex: 0 1 auto; min-height: 0; animation: story-in 0.45s ease both; }
+  .story-log {
+    margin: 0;
+    padding: 0.7rem 0.9rem;
+    list-style: none;
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--code);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    line-height: 1.7;
+    color: var(--code-foreground);
+  }
+  .story-log li { animation: story-line 0.5s ease both; }
+  .story-log li:nth-child(2) { animation-delay: 0.25s; }
+  .story-log li:nth-child(3) { animation-delay: 0.5s; }
+  .story-log li:nth-child(4) { animation-delay: 0.75s; }
+  .story-log li:nth-child(5) { animation-delay: 1s; }
+  .story-log li::before { content: "agent  "; color: var(--code-muted); }
+  .story-log li.is-person::before { content: "you    "; color: var(--syntax-keyword); }
+  .story-log code { color: var(--syntax-function); }
+  .story-preview { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); background: var(--card); overflow: hidden; }
+  .story-preview-bar { display: flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.7rem; border-bottom: 1px solid var(--border); font-size: 0.7rem; color: var(--muted-foreground); }
+  .story-preview-bar i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--border-strong, var(--border)); }
+  .story-preview-bar span { margin-left: 0.5rem; font-family: var(--font-mono); }
+  .story-preview > .story-fit { flex: 0 1 auto; min-height: 6rem; aspect-ratio: var(--ar, 1.4); margin: 0.5rem; }
+
+  /* The widgets to pick from. */
+  .story-picks { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .story-pick {
+    padding: 0.3rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--background);
+    font: inherit;
+    font-size: 0.82rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .story-pick:hover { color: var(--foreground); }
+  .story-pick.is-active { border-color: transparent; background: var(--primary); color: var(--primary-foreground); }
+
+  /* The drawn pointer that shows each step's gesture. */
+  .story-pointer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  .story-pointer.is-on { opacity: 1; }
+  .story-pointer svg { display: block; transform-origin: 3px 2px; transition: transform 0.15s; }
+  .story-pointer path { fill: var(--foreground); stroke: var(--background); stroke-width: 1.6; stroke-linejoin: round; }
+  .story-pointer.is-down svg { transform: scale(0.82); }
+
+  .story-end { padding: 10vh 0 6vh; text-align: center; }
+  .story-end .landing-actions { justify-content: center; }
+
+  /* ── Narrow: the interface pins to the top; each step carries its own code. ── */
+  @media (max-width: 1023.98px) {
+    .story { padding-top: 3rem; }
+    .story-body { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .story-stage {
+      grid-row: 1;
+      z-index: 5;
+      top: var(--site-header);
+      height: auto;
+      min-height: 0;
+      padding: 0.5rem 0;
+      background: var(--background);
+    }
+    .story-rail { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.25rem; }
+    .story-rail-name { display: none; }
+    .story-rail-item { padding-top: 0.4rem; }
+    .story-panes, .story-panes[data-wide] { grid-template-columns: minmax(0, 1fr); }
+    .story-code-pane { display: none; }
+    .story-view { height: 42svh; padding: 0.75rem; gap: 0.5rem; }
+    .story-question { font-size: 0.95rem; }
+    .story-rows { display: none; }
+    .story-view[data-view="rows"] .story-rows { display: block; overflow: auto; }
+    .story-log { display: none; }
+    .story-steps { padding: 4vh 0 20vh; }
+    .story-chapter + .story-chapter { margin-top: 4vh; }
+    .story-step p { font-size: 1.08rem; }
+    .story-body { margin-top: 2rem; }
+    .story-step { min-height: 60svh; }
+    .story-inline { display: block; margin-top: 1rem; border: 1px solid var(--code-border); border-radius: var(--radius); background: var(--code); overflow: hidden; }
+    .story-inline .story-code { max-height: 16rem; padding: 0.5rem 0; font-size: 0.72rem; }
+    .story-inline .story-code .ln { animation: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .story-step,
+    .story-rail-item::after { transition: none; }
+    .story-code .ln,
+    .story-chart,
+    .story-rows,
+    .story-chat,
+    .story-app,
+    .story-log li,
+    .story-flash { animation: none !important; }
   }
 }

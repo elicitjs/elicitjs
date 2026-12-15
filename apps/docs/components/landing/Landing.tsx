@@ -5,21 +5,20 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { LabCredit } from '@/components/site/brand';
 import { Tagline } from './Tagline';
 import { LandingShowcase } from './LandingShowcase';
-import { Features } from './Features';
+import { Story } from './Story';
 import { NAV, SHOWCASE, WHO_SEED, byWord, type Page } from './showcase';
 
 /**
  * The landing page (/): the tagline on the left, live interfaces on the right,
- * then what Elicit.js does. Every interface has a word on the tagline's second
- * reel (showcase.ts): turn the reel and its interface shows large; pick an
- * interface and the reel turns. Every interface's answer also changes one
- * thing on this page (`Page`).
+ * then the story of how Elicit.js works (Story.tsx). Every interface has a word
+ * on the tagline's second reel (showcase.ts): turn the reel and its interface
+ * shows large; pick an interface and the reel turns. Every interface's answer
+ * also changes one thing in the hero (`Page`), never below it.
  */
 export function Landing() {
   const [word, setWord] = useState('anything');
   const [featured, setFeatured] = useState('face');
   const [page, setPage] = useState<Partial<Page>>({});
-  const [answers, setAnswers] = useState<Record<string, unknown>>({});
 
   const onWhat = (w: string) => {
     setWord(w);
@@ -33,7 +32,6 @@ export function Landing() {
   const onAnswer = (id: string, data: unknown) => {
     const s = SHOWCASE.find((x) => x.id === id);
     if (!s) return;
-    setAnswers((a) => ({ ...a, [id]: data }));
     setPage((p) => ({ ...p, ...s.page(data) }));
   };
 
@@ -52,8 +50,7 @@ export function Landing() {
     '--tag-weight': weight,
     '--tag-scale': scale,
     '--sub-scale': page.sub ?? 1,
-    '--split-l': `${((page.split ?? 0.41) * 100).toFixed(1)}fr`,
-    '--split-r': `${((1 - (page.split ?? 0.41)) * 100).toFixed(1)}fr`,
+    '--tag-tracking': `${(page.tracking ?? -0.02).toFixed(3)}em`,
     '--fill': page.fill ?? 0,
     ...(page.accent ? { '--landing-accent': `oklch(var(--accent-l) ${page.accent.c.toFixed(3)} ${page.accent.h.toFixed(1)})` } : {}),
   } as CSSProperties;
@@ -91,7 +88,7 @@ export function Landing() {
             onWhat={onWhat}
             peekEvery={page.peekEvery}
             underline={page.underline}
-            fontKey={`${weight} ${scale} ${styles.has('Serif headline')}`}
+            fontKey={`${weight} ${scale} ${page.tracking ?? -0.02} ${styles.has('Serif headline')}`}
           />
           {!hidden.has('Subtitle') && (
             <p className="landing-sub">
@@ -101,21 +98,13 @@ export function Landing() {
           )}
           {!hidden.has('Buttons') && <div className="landing-actions">{order.map((k) => buttons[k])}</div>}
         </div>
-        <LandingShowcase featured={featured} onPick={onPick} onAnswer={onAnswer} sizes={page.sizes} />
+        <LandingShowcase featured={featured} onPick={onPick} onAnswer={onAnswer} sizes={page.sizes} grid={page.grid} />
       </section>
-      {!hidden.has('Feature cards') && (
-        <Features
-          groups={page.groups ?? []}
-          answer={answers[featured]}
-          what={SHOWCASE.find((s) => s.id === featured)?.what ?? ''}
-        />
-      )}
-      {!hidden.has('Footer') && (
-        <footer className="landing-foot">
-          <span>Elicit.js · MIT licence</span>
-          <LabCredit className="w-auto" />
-        </footer>
-      )}
+      <Story />
+      <footer className="landing-foot">
+        <span>Elicit.js · MIT licence</span>
+        <LabCredit className="w-auto" />
+      </footer>
     </div>
   );
 }
