@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.waffle', 'plot.waffleY', 'plot.waffleX'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">waffleY</code> grows blocks upward (category on x), <code className="inline">waffleX</code> rightward (category on y). Bare <code className="inline">waffle</code> reads the direction from the channel map: the category's axis is the band, and <code className="inline">count</code> runs along the other one.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">waffleY</code> grows the blocks upward, with the category on x. <code className="inline">waffleX</code> grows the blocks rightward, with the category on y. A bare <code className="inline">waffle</code> reads the direction from its channels: the bound category channel sets the band axis, and <code className="inline">count</code> runs along the other axis.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-One band (category) axis — <code className="inline">x</code> or <code className="inline">y</code> — plus <code className="inline">count</code>, the magnitude. Put <code className="inline">edit: edit.waffle.fill()</code> on <code className="inline">count</code>; it fills up to the exact cell under the pointer, for both drag and click.
+One category channel, <code className="inline">x</code> or <code className="inline">y</code>, on a band axis, and <code className="inline">count</code>, which encodes the magnitude. Put <code className="inline">edit: edit.waffle.fill()</code> on <code className="inline">count</code>. The edit fills the block up to the cell under the pointer, on a drag by default or on a click with <code className="inline">gesture: "click"</code>.
           </>
         ),
       },
@@ -39,7 +39,7 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
         default: "from the channel map",
         desc: (
           <>
-            Which way the blocks grow. <code className="inline">waffleY</code> / <code className="inline">waffleX</code> set it; otherwise it follows the positional channel you bound. Same option <code className="inline">bar</code> takes.
+            Sets the direction the blocks grow. <code className="inline">waffleY</code> and <code className="inline">waffleX</code> fix the direction. Otherwise the direction follows the category channel you bind, as on <code className="inline">bar</code>.
           </>
         ),
       },
@@ -49,7 +49,7 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
         default: "1",
         desc: (
           <>
-            The quantity <b>one cell</b> represents. <code className="inline">value / unit</code> cells fill; raise it for large counts, lower it ({'>'}0) for fine fractions.
+            Sets the quantity that <b>one cell</b> stands for. A value fills <code className="inline">value / unit</code> cells. Raise <code className="inline">unit</code> for large counts, and lower <code className="inline">unit</code>, above 0, for fine fractions.
           </>
         ),
       },
@@ -59,7 +59,7 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
         default: "auto",
         desc: (
           <>
-            Cells across the band. Defaults to whatever makes cells square given the band width and scale; each row then spans <code className="inline">multiple · unit</code>.
+            Sets the number of cells across the band. When <code className="inline">multiple</code> is unset, Elicit.js picks the largest number of columns whose square cells still fill the block, from the band&rsquo;s width and the count axis&rsquo;s length. Each row of cells then spans <code className="inline">multiple · unit</code>.
           </>
         ),
       },
@@ -69,7 +69,7 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
         default: "'square'",
         desc: (
           <>
-            Cell shape: square cells or dots, as on <code className="inline">point</code>. A <code className="inline">symbol</code> channel draws a glyph in each cell instead.
+            Sets the cell shape: <code className="inline">'square'</code> cells or <code className="inline">'circle'</code> dots, as on <code className="inline">point</code>. A <code className="inline">symbol</code> channel draws a glyph in each cell instead.
           </>
         ),
       },
@@ -79,7 +79,7 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
         default: "true",
         desc: (
           <>
-            Draw the unfilled cells (the value track). Set <code className="inline">false</code> to hide them; they stay as invisible drag targets, so dragging up to raise the count still works.
+            Draws the unfilled cells, which form the track that the fill runs along. <code className="inline">false</code> draws the unfilled cells transparent, and the pointer can still grab the unfilled cells to raise the count.
           </>
         ),
       },
@@ -87,35 +87,43 @@ One band (category) axis — <code className="inline">x</code> or <code classNam
         name: "emptyFill",
         type: "string",
         default: "theme.widget.track",
-        desc: "Colour of the unfilled cells when shown (filled cells use the standard style surface).",
+        desc: (
+          <>
+            Sets the colour of the unfilled cells when <code className="inline">showEmpty</code> is <code className="inline">true</code>. Filled cells take the mark&rsquo;s style options.
+          </>
+        ),
       },
       {
         name: "gap",
         type: "number",
         default: "1",
-        desc: "Pixel gap between cells.",
+        desc: "Sets the gap between cells, in px.",
       },
     ],
     channels: [
       {
         name: "x / y",
         type: "band",
-        desc: "The category axis. Bind one of them; the count runs along the other.",
+        desc: "Encode the category on a band axis. Bind one of the two, and the count runs along the other axis.",
       },
       {
         name: "count",
         type: "linear",
-        desc: "The magnitude, in data units, on its own count axis — not on x or y. One cell is worth one unit of the field.",
+        desc: (
+          <>
+            Encodes the magnitude, in data units, on its own count axis, separate from x and y. One cell stands for <code className="inline">unit</code> of the field.
+          </>
+        ),
       },
       {
         name: "xOffset / yOffset",
         type: "band",
-        desc: "A second category nested inside the category axis: one block per value, side by side.",
+        desc: "Nests a second category inside each band and draws one block per value, side by side.",
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one cell node (<code className="inline">rect</code> or <code className="inline">circle</code>) per cell; every cell carries the datum, so the whole block is one drag/click target.
+        A <b>mark</b> that draws one node per cell, a <code className="inline">rect</code> or a <code className="inline">circle</code>. Every cell carries the row, so the whole block acts as one target for a drag or a click.
       </>
     ),
   },

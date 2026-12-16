@@ -1,46 +1,84 @@
-const W = 520, H = 360, PAD = 12;
+const W = 520,
+  H = 360,
+  PAD = 12;
 
-// The home view: a projection fitted to the GeoJSON. Zoom and pan never change it.
-const proj = d3.geoMercator().fitExtent([[PAD, PAD], [W - PAD, H - PAD]], vancouver);
+// The home view comes from a projection fitted to the
+// GeoJSON. Zoom and pan leave the projection unchanged.
+const proj = d3.geoMercator().fitExtent(
+  [
+    [PAD, PAD],
+    [W - PAD, H - PAD],
+  ],
+  vancouver,
+);
 const [MIN, MAX] = [0.6, 12];
 
 const chart = Elicit({
-  width: W, height: H,
-  margins: { top: 0, right: 0, bottom: 0, left: 0 },
+  width: W,
+  height: H,
+  margins: {
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   projection: proj,
   data: [
     { lon: -123.1207, lat: 49.2827, place: "Downtown" },
-    { lon: -123.1560, lat: 49.2680, place: "Kitsilano" },
-    { lon: -123.1000, lat: 49.2630, place: "Mount Pleasant" },
+    { lon: -123.156, lat: 49.268, place: "Kitsilano" },
+    {
+      lon: -123.1,
+      lat: 49.263,
+      place: "Mount Pleasant",
+    },
   ],
   schema: {
-    lon:   { type: "quantitative" },
-    lat:   { type: "quantitative" },
+    lon: { type: "quantitative" },
+    lat: { type: "quantitative" },
     place: { type: "categorical" },
   },
-  // The same view edits as any chart. On a map they write the lon and lat
-  // domains, and the projection moves to show that window.
+  // A map takes the same view edits as any chart. On a
+  // map, the view edits write the lon and lat domains,
+  // and the projection moves to show that window.
   view: {
-    edits: [edit.view.zoom({ min: MIN, max: MAX }), edit.view.pan()],
+    edits: [
+      edit.view.zoom({
+        min: MIN,
+        max: MAX,
+      }),
+      edit.view.pan(),
+    ],
   },
   marks: [
-    geoBasemap({ geojson: vancouver, fill: "#EDF7F8", stroke: "#46596B", strokeWidth: 0.8 }),
+    geoBasemap({
+      geojson: vancouver,
+      fill: "#EDF7F8",
+      stroke: "#46596B",
+      strokeWidth: 0.8,
+    }),
     geoPoint({
-      size: 7, fill: "#50AEB7", stroke: "#fff", strokeWidth: 1.5,
+      size: 7,
+      fill: "#50AEB7",
+      stroke: "#fff",
+      strokeWidth: 1.5,
       channels: {
         lon: { field: "lon" },
         lat: { field: "lat" },
       },
       edits: [
         edit.geo.move(),
-        edit.geo.create({ defaults: { place: "new pin" } }),
+        edit.geo.create({
+          defaults: { place: "new pin" },
+        }),
       ],
     }),
   ],
 });
 mount(chart.dom());
 
-// The window on show: the lon and lat domains, or the home view before any zoom.
+// `windowNow` returns the window that the map shows:
+// the lon and lat domains, or the home view before any
+// zoom.
 const edge = (x, y) => proj.invert([x, y]);
 const HOME = {
   lon: [edge(0, H / 2)[0], edge(W, H / 2)[0]],
@@ -48,7 +86,10 @@ const HOME = {
 };
 const windowNow = () => {
   const s = chart.getSchema();
-  return { lon: s.lon.domain || HOME.lon, lat: s.lat.domain || HOME.lat };
+  return {
+    lon: s.lon.domain || HOME.lon,
+    lat: s.lat.domain || HOME.lat,
+  };
 };
 const levelNow = () => {
   const [lo, hi] = windowNow().lon;
@@ -69,7 +110,8 @@ const zoomBy = (k) => {
 };
 
 const controls = document.createElement("div");
-controls.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font:12px system-ui";
+controls.style.cssText =
+  "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font:12px system-ui";
 const readout = document.createElement("span");
 readout.style.color = "#6F8294";
 
@@ -77,16 +119,24 @@ const addButton = (label, onclick) => {
   const b = document.createElement("button");
   b.textContent = label;
   b.onclick = onclick;
-  b.style.cssText = "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
+  b.style.cssText =
+    "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
   controls.append(b);
 };
-addButton("Zoom in",  () => zoomBy(1.5));
+addButton("Zoom in", () => zoomBy(1.5));
 addButton("Zoom out", () => zoomBy(1 / 1.5));
-// null takes the written domain away: the map draws as the projection framed it.
-addButton("Reset",    () => { chart.setDomain("lon", null); chart.setDomain("lat", null); });
+// setDomain(field, null) clears the written domain, and
+// the map returns to the view that the projection
+// framed.
+addButton("Reset", () => {
+  chart.setDomain("lon", null);
+  chart.setDomain("lat", null);
+});
 controls.append(readout);
 mount(controls);
 
-const show = () => { readout.textContent = `${levelNow().toFixed(1)}×`; };
+const show = () => {
+  readout.textContent = `${levelNow().toFixed(1)}×`;
+};
 chart.on("change", show);
 show();

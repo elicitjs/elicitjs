@@ -1,13 +1,34 @@
 const chart = Elicit({
-  width: 520, height: 300,
-  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  width: 520,
+  height: 300,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
-    id: { type: "categorical", key: true },
-    label: { type: "categorical", open: true },
-    x: { type: "quantitative", domain: [0, 100] },
-    y: { type: "quantitative", domain: [0, 100] },
-    r: { type: "quantitative", domain: [0, 100] },
+    id: {
+      type: "categorical",
+      key: true,
+    },
+    label: {
+      type: "categorical",
+      open: true,
+    },
+    x: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    y: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    r: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
   data: [
     { id: "a", label: "Solar", x: 50, y: 50, r: 28 },
@@ -16,18 +37,24 @@ const chart = Elicit({
     { id: "d", label: "Grid", x: 50, y: 50, r: 20 },
     { id: "e", label: "Heat", x: 50, y: 50, r: 18 },
   ],
-  layout: [
-    layout.pack({ gap: 4 }),
-  ],
+  layout: [layout.pack({ gap: 4 })],
   marks: [
     point({
       fill: "#C3B9DF",
       stroke: "#46596B",
-      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      edits: [
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
+      ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        size: { field: "r", scale: null },
+        size: {
+          field: "r",
+          scale: null,
+        },
       },
     }),
     text({

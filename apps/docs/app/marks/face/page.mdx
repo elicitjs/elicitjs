@@ -20,91 +20,95 @@ export default function Layout({ children }) {
 
 # Face (emotion)
 
-<Lead>`face()` encodes a row's fields as a face. Drag a feature to write its field back: pull the mouth into a smile, widen an eye, tilt a brow. It is a **preset** that returns a [composite in box mode](/marks/composite#box): a `point` head, two `ellipse` eyes, two `tickY` brows and a `curveY` mouth, placed in the glyph's local units. Each parameter is a channel on one part, editable once you bind it to a field.</Lead>
+<Lead>`face()` draws each row as a face whose features encode the row's fields. `face()` returns a [composite in box mode](/marks/composite#box): a `point` head, two `ellipse` eyes, two `tickY` brows and a `curveY` mouth, placed in the face's box. Each of the six face parameters is a channel on one part. Give a parameter a `field` and an `edit`, and a drag on the feature writes the field: pull the mouth into a smile, widen an eye, or tilt a brow.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="emotion" title="One face — drag to feel">
+<Section id="emotion" title="Valence and arousal on one face">
 
-The emotion preset binds `mouthCurve` to `valence` and `eyeScale` to `arousal`. Binding any parameter yourself drops the preset. Pull the mouth up to smile, or drag an eye to widen it. Each gesture inverts through the field's scale, and the whole face re-derives.
+When `channels` sets none of the six parameters, `face()` applies the emotion preset: `mouthCurve` encodes `valence` and `eyeScale` encodes `arousal`. The preset carries no edits, so a preset face draws the two fields and writes neither. To make the mouth and eyes draggable, declare both channels with an `edit`, as in this example. Setting any parameter in `channels` replaces the whole preset.
 
-Face edits are ordinary edits on its parts' channels: a `slide` on the mouth's curvature, a `slide` on an eye's radius.
+A face's edits are ordinary edits on the parts' channels. In this example, a `slide` sets the mouth's curvature, and a `slide` sets each eye's horizontal radius. Each drag converts the pointer back into a value through the field's scale, and the whole face re-derives.
 
 <Example
   code={valenceArousal}
-  title="Valence × arousal"
-  blurb="The two-field emotion preset. The mouth and eyes are the drag targets themselves."
+  title="A face that sets valence and arousal"
+  blurb="mouthCurve writes valence and eyeScale writes arousal, the two fields of the emotion preset. You drag the mouth and the eyes themselves."
   try={(
     <>
-      <b>Drag the mouth</b> up/down (valence) or <b>drag an eye</b> sideways (arousal).
+      <b>Drag</b> the mouth up or down to set valence, or <b>drag</b> an eye sideways to set arousal.
     </>
   )}
 />
 
 </Section>
 
-<Section id="expressive" title="Turn on more expressions">
+<Section id="expressive" title="Binding all six parameters">
 
-Bind any subset of the six params in `channels`, each a `{ field }` with the edit you want. Unbound params stay neutral. Here every param is live: the mouth (↕ curve, ↔ smirk), the eyes (↔ aperture, ↕ squint), and the brows (↕ height, ↔ tilt).
+Set any of the six parameters in `channels`, each as a `{ field }` with an `edit`. A parameter left out stays at its neutral value. In this example, all six parameters encode a field:
 
-Two params on one part share one gesture. Drag an eye sideways to open it, or down to squint it: `rx` and `ry` are two channels on one `ellipse`. Two edits on one part must read different components of the drag, one on `axis: "x"` and one on `axis: "y"`.
+- `mouthCurve` and `mouthAsym`: a vertical drag on the mouth bends the mouth, and a horizontal drag tilts the mouth into a smirk.
+- `eyeScale` and `eyeSquint`: a horizontal drag on an eye opens the eye, and a vertical drag squints the eye.
+- `browHeight` and `browTilt`: a vertical drag on a brow raises or lowers the brow, and a horizontal drag tilts the brow.
 
-A brow's tilt drives an `angle` but uses `slide`, not `rotate`. You grab a brow at its own pivot, so `rotate` would swing through most of a half-turn in a few pixels.
+Two parameters on one part share one drag. `eyeScale` sets the eye's `rx` and `eyeSquint` sets the eye's `ry`, two channels on one `ellipse`. Elicit.js runs every edit on a part on each drag of that part, so give the two edits different axes: `axis: "x"` on one and `axis: "y"` on the other. Two slides with the same `axis` write both fields from the same pointer travel.
+
+`browTilt` sets a brow's `angle`, and this example edits the tilt with `slide`. A `rotate` with `pivot: "mark"` turns the brow about the brow's midpoint, and every point you can grab on a brow lies close to that midpoint. A drag of a few pixels near the midpoint then sweeps the tilt from one end of its range to the other.
 
 <Example
   code={fullChernoffFace}
-  title="Full Chernoff face"
-  blurb="All six parameters bound to fields; grab any feature to sculpt the expression."
+  title="A Chernoff face with six editable parameters"
+  blurb="Each of the six parameters encodes its own field and carries an edit. A drag on the mouth, an eye or a brow changes the expression."
   try={(
     <>
-      <b>Drag</b> the mouth, an eye, or a brow — each is a separate mark.
+      <b>Drag</b> the mouth, an eye or a brow. Each feature is a separate mark, so a drag changes only the fields of that feature.
     </>
   )}
 />
 
 </Section>
 
-<Section id="multiples" title="Many faces in a plot">
+<Section id="multiples" title="Many faces in one chart">
 
-Give the face an `x` (or `y`) channel and it is placed like a `point`: one editable face per row, each with its own frame. Set `x: { field: 'valence' }, y: { field: 'arousal' }` and the faces form an emotion-space scatter that moves as you edit them.
+With an `x` or `y` channel, `face()` places each row's face like a `point`, and each face gets its own box. Set `x: { field: 'valence' }` and `y: { field: 'arousal' }`, and the faces form a scatter in emotion space. An edit to a face's valence or arousal then moves the face.
 
 <Example
   code={aMoodPerPerson}
-  title="A mood per person"
-  blurb="Faces positioned along a categorical x; drag each one's mouth or eyes to set that person's emotion."
+  title="A face for each person's mood"
+  blurb="x places one face per person along a categorical axis. A drag on a face's mouth or eyes sets that person's valence or arousal."
   try={(
     <>
-      <b>Drag</b> any face's mouth or an eye.
+      <b>Drag</b> a face's mouth or an eye. Only that person's row changes.
     </>
   )}
 />
 
 </Section>
 
-<Section id="head" title="Move and resize the head">
+<Section id="head" title="Moving and resizing a face">
 
-`x`, `y` and `size` place the face's box, which sits under the head. Bind `x` and `y` to fields with `move()`, and dragging the head moves the whole face. The eyes, brows and mouth are drawn on top, so dragging one of them still edits the expression.
+`x`, `y` and `size` place the face's box, which lies under the head. Give `x` and `y` fields and put `move()` on `x`, and a drag on the head moves the whole face. The eyes, brows and mouth draw above the box, so a drag on one of them still edits the expression.
 
 <Example
   code={moveTheHead}
-  title="Drag the head to move it"
-  blurb={"x + y bound with move(); drag the head to move the face. The mouth and eyes still edit the emotion preset."}
+  title="Moving a face by its head"
+  blurb={'x carries move() with channels: ["x", "y"], so a drag on the head writes px and py. The mouth and eyes still write valence and arousal.'}
   try={(
     <>
-      <b>Drag</b> the head to move it · the mouth/eyes still work.
+      <b>Drag</b> the head to move the face, or <b>drag</b> the mouth or an eye to change the expression.
     </>
   )}
 />
 
-`size` is both the head's radius and the frame's half-size, so a `resize()` on it scales every feature. Use `resize()` or `move()` on a face, not both: they share the same grab target, and one drag would fire both.
+`size` sets both the head's radius and the box's half-size, so a `resize()` on `size` scales every feature. Put either `resize()` or `move()` on a face. The two edits share one grab target, the box, and Elicit.js runs both edits on every drag of the box, so one drag would move and resize the face at once.
 
 <Example
   code={resizeTheHead}
-  title="Resize the whole glyph"
-  blurb={"size bound with resize(): the head grows and the eyes, brows and mouth grow with it, because they are placed in fractions of the frame."}
+  title="Resizing a face by its head"
+  blurb="size encodes mag and carries resize(). The eyes, brows and mouth sit at fractions of the box, so they grow with the head."
   try={(
     <>
-      <b>Drag</b> the head outward to grow it, inward to shrink it.
+      <b>Drag</b> the head outward to grow the face, or inward to shrink the face.
     </>
   )}
 />
@@ -113,12 +117,12 @@ Give the face an `x` (or `y`) channel and it is placed like a `point`: one edita
 
 <Section id="track" title="Showing a handle's track">
 
-A positional channel in the frame has a real scale, so `move()` on it travels exactly the range the scale spans. `guide: { track: true }` draws that range as a dashed segment. It is off by default.
+A positional channel inside the box draws through a scale of its own, so a `move()` on the channel travels the scale's range and stops at either end. `guide: { track: true }` on the edit draws that range as a dashed segment. `track` is off by default, even under `guide: true`.
 
 <Example
   code={showingATrack}
-  title="A handle's travel range"
-  blurb="The dashed segment is exactly the range the edit maps the pointer onto — drag past either end and the value stops."
+  title="A brow drawn with its dashed track"
+  blurb="browHeight encodes brow and carries move() on y. The dashed segment shows the range of the brow's frame scale, and a drag past either end stops at the end of the domain."
   try={(
     <>
       <b>Drag</b> a brow up and down along its dashed track.
@@ -128,40 +132,40 @@ A positional channel in the frame has a real scale, so `move()` on it travels ex
 
 </Section>
 
-<Section id="creating" title="One face per day — click to add">
+<Section id="creating" title="Adding a face for each day">
 
-A face is [creatable](/editing/existence#what-can-create) like a `point`. A plane click inverts the pointer through the x and y scales to mint a datum, and every part draws from it. Mark-level `edits` go on the face's box, so `create` fires once per click.
+`create` adds a face as it adds a `point` (see [what can be created](/editing/existence#what-can-create)). A click on empty space converts the pointer through the x and y scales into a new row, and every part of the face draws the new row. `face()` puts mark-level `edits` on the face's box, so `create` fires once per click.
 
-Here the week starts with three days filled. Click an empty day to add its face. The click's height sets the `mood`, which also drives the smile. `unique({ field: "day" })` makes the day the identity, so each day holds at most one face.
+In this example, three days of the week start with a face. Click an empty day to add a face for that day. The click's height sets `mood`, and `mouthCurve` also encodes `mood`, so the new face smiles more the higher you click. `unique({ field: "day" })` rejects a second row for a day, so each day holds at most one face.
 
 <Example
   code={oneFacePerDay}
-  title="Click an empty day to add a face"
-  blurb={"create() on an ordinal x (days) × numeric y (mood); unique({ field: \"day\" }) caps each day at one face. mouthCurve reads the same mood field, so a created face's smile matches where you clicked."}
+  title="Adding a face by clicking an empty day"
+  blurb={'create() writes day from the ordinal x scale and mood from the y scale. unique({ field: "day" }) rejects a second face for a day. mouthCurve encodes the same mood field, so a new face\'s smile matches the height of the click.'}
   try={(
     <>
-      <b>Click</b> an empty day to add its face · <b>drag</b> a mouth to adjust the mood.
+      <b>Click</b> an empty day to add a face, or <b>drag</b> a mouth to change that day's mood.
     </>
   )}
 />
 
 </Section>
 
-<Section id="build" title="It's just a composite">
+<Section id="build" title="Building a face from a composite">
 
-`face()` is built from public marks, so you can assemble one yourself. As a composite, it can also draw a network's nodes; see [Faces as nodes](/marks/network/drawing#faces). Below is a smaller face written out in full: a `point` head, two `ellipse` eyes, two `tickY` brows and a `curveY` mouth, each placed in the [composite's box](/marks/composite#box).
+`face()` builds the face from public marks, so you can assemble a face yourself. A composite can also [draw a network's nodes as faces](/marks/network/drawing#faces). The example below writes out a smaller face in full: a `point` head, two `ellipse` eyes, two `tickY` brows and a `curveY` mouth, each placed in the [composite's box](/marks/composite#box).
 
-`frame:` marks a number as being in the glyph's own coordinates: `x` and `y` in `[-1, 1]` from the centre with y up, and radii as a fraction of the half-size. A part with no position sits at the centre, where the head goes. A field-bound channel maps the field's declared domain onto a slice of the box (`frame: [0.05, 0.19]`), and the edit inverts back through it.
+`frame:` places a number in the box's units: `x` and `y` run from `-1` to `1` with y up, and radii are fractions of the half-size. A part with no position sits at the box's centre, where the head goes. A channel with a field and `frame: [0.05, 0.19]` converts the field's declared domain into that slice of the box. The channel's edit converts a drag back through the same scale.
 
-Each brow is a `tickY` spanning a chord, with `worry` driving its height and tilt. The tilt ranges are mirrored, `[45, -45]` on the left and `[-45, 45]` on the right, so a rising `worry` tilts both brows into the same expression. Each part has its own `frame:` scale, so the two ranges stay independent.
+Each brow is a `tickY` that spans a chord, and `worry` sets both the brow's height and its tilt. The tilt ranges mirror each other, `[45, -45]` on the left brow and `[-45, 45]` on the right, so a rising `worry` tilts both brows into the same expression. Elicit.js builds a separate `frame:` scale for each part, so the two ranges stay independent.
 
 <Example
   code={buildYourOwn}
-  title="A face, written out"
-  blurb="The same construction face() performs, spelled out with composite + point + ellipse + tick + curve."
+  title="A face written out as a composite"
+  blurb="composite() groups a point head, two ellipse eyes, two tickY brows and a curveY mouth, as face() does."
   try={(
     <>
-      <b>Drag</b> an eye sideways · <b>drag a brow</b> down to worry it · <b>drag</b> the mouth up and down.
+      <b>Drag</b> an eye sideways to open the eye, <b>drag</b> a brow down to raise worry, or <b>drag</b> the mouth up and down to set mood.
     </>
   )}
 />

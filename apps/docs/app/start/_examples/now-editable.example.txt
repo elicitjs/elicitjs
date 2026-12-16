@@ -1,21 +1,32 @@
 const chart = Elicit({
-  width: 380, height: 240,
-  margins: { top: 16, right: 16, bottom: 28, left: 40 },
+  width: 380,
+  height: 240,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 40,
+  },
   data: [
-    { cat: "A", n: 30 }, { cat: "B", n: 55 },
-    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+    { cat: "A", n: 30 },
+    { cat: "B", n: 55 },
+    { cat: "C", n: 22 },
+    { cat: "D", n: 44 },
   ],
   schema: {
     cat: ["A", "B", "C", "D"],
-    n:   [0, 60],
+    n: [0, 60],
   },
   marks: [
     barY({
       fill: "#50AEB7",
       channels: {
         x: "cat",
-        // `move()` inverts the y scale, so a drag writes `n`.
-        y: { field: "n", edit: move() },
+        // `move()` turns a drag on y into a new `n`.
+        y: {
+          field: "n",
+          edit: move(),
+        },
       },
     }),
   ],

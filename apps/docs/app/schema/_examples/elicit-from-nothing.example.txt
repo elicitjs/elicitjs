@@ -1,25 +1,48 @@
 const chart = Elicit({
-  width: 380, height: 260,
-  margins: { top: 16, right: 16, bottom: 30, left: 36 },
-  schema: {
-    age:    { type: "quantitative", domain: [0, 100] },
-    belief: { type: "quantitative", domain: [0, 1], default: 0.5 },
-    class:  { type: "categorical",  domain: ["A", "B", "C"] },
+  width: 380,
+  height: 260,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 30,
+    left: 36,
   },
-  axes: { x: { title: "age" }, y: { title: "belief" } },
-  data: [],   // start from nothing
+  schema: {
+    age: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    belief: {
+      type: "quantitative",
+      domain: [0, 1],
+      default: 0.5,
+    },
+    class: {
+      type: "categorical",
+      domain: ["A", "B", "C"],
+    },
+  },
+  axes: {
+    x: { title: "age" },
+    y: { title: "belief" },
+  },
+  data: [], // The chart starts with no rows.
   onChange: (d) => console.log("elicited", d),
   marks: [
     point({
       size: 7,
       channels: {
-        x: { field: "age" }, y: { field: "belief" },
+        x: { field: "age" },
+        y: { field: "belief" },
         fill: { field: "class" },
       },
       edits: [
         create({ gesture: "dblclick" }),
         move({ channels: ["x", "y"] }),
-        cycle({ channel: "fill", gesture: "click" }),
+        cycle({
+          channel: "fill",
+          gesture: "click",
+        }),
       ],
     }),
   ],

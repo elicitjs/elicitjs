@@ -1,15 +1,34 @@
 const chart = Elicit({
-  width: 460, height: 280,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 460,
+  height: 280,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        label: { type: "categorical", open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
       },
       links: {
         source: { type: "source" },
@@ -26,7 +45,11 @@ const chart = Elicit({
     links: [],
   },
   marks: [
-    link({ inset: 3, stroke: "#94A5B3", strokeWidth: 1.5 }),
+    link({
+      inset: 3,
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+    }),
     node({
       size: 10,
       fill: "#50AEB7",
@@ -36,9 +59,18 @@ const chart = Elicit({
         remove({ when: when.alt }),
       ],
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], when: when.noShift }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            when: when.noShift,
+          }),
+        },
         y: { field: "y" },
-        text: { field: "label", edit: editText() },
+        text: {
+          field: "label",
+          edit: editText(),
+        },
       },
     }),
   ],

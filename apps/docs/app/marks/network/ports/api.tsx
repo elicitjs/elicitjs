@@ -5,13 +5,15 @@ export const api: ApiEntry[] = [
     name: "channels.ports",
     summary: (
       <>
-        A channel on the mark that draws the nodes — <code className="inline">point</code>,{" "}
+        A channel on the mark that draws the nodes: <code className="inline">point</code>,{" "}
         <code className="inline">ellipse</code>, <code className="inline">rect</code>,{" "}
+        <code className="inline">shape</code>, <code className="inline">image</code>,{" "}
         <code className="inline">text</code>, <code className="inline">sticker</code>,{" "}
         <code className="inline">node</code>, <code className="inline">face</code> or a{" "}
-        <code className="inline">composite</code>. It puts a dot on the edges a link may
-        use, on the shape the mark draws. Put <code className="inline">edit.network.connect()</code>{" "}
-        on it to drag new links from the dots.
+        <code className="inline">composite</code>. The channel puts a dot on each side that a
+        link may use, on the outline that the mark draws. Put{" "}
+        <code className="inline">edit.network.connect()</code> on the channel to drag new links
+        from the dots.
       </>
     ),
     signatures: [
@@ -24,13 +26,14 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Which edges get a dot. <code className="inline">true</code> is all four, either
-            way. A side or a list of sides is those edges, either way.{" "}
-            <code className="inline">{"{ out, in }"}</code> splits them on a directed network:
+            Sets the sides that get a dot. <code className="inline">true</code> puts a dot on all
+            four sides, for links in either direction. A side or a list of sides puts dots on
+            those sides, for links in either direction.{" "}
+            <code className="inline">{"{ out, in }"}</code> splits the sides on a directed network:
             links leave by <code className="inline">out</code> and arrive by{" "}
-            <code className="inline">in</code>. <code className="inline">false</code> is none.
-            Use <code className="inline">fn</code> or <code className="inline">field</code> to
-            vary it per node.
+            <code className="inline">in</code>. <code className="inline">false</code> draws no dots.
+            Use <code className="inline">fn</code> or <code className="inline">field</code> to set
+            the sides per node.
           </>
         ),
       },
@@ -41,15 +44,16 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             <code className="inline">edit.network.connect()</code> starts a link from a dot.
-            With no edit, the dots appear while you drag a link&rsquo;s end, as places to drop it.
+            With no edit, the dots appear only while you drag a link&rsquo;s end with{" "}
+            <code className="inline">edit.network.rewire()</code>, as places to drop the end.
           </>
         ),
       },
     ],
     returns: (
       <>
-        Dots show where a link can go. Hover a node to see the edges a link can leave
-        by. During a drag, the dots that accept the link light up.
+        The dots show where a link can start and end. Hover a node to show the dots that a link
+        can leave by. During a drag, only the dots that accept the link show.
       </>
     ),
   },

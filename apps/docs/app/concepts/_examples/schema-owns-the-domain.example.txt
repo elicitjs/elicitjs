@@ -1,21 +1,43 @@
 const chart = Elicit({
-  width: 380, height: 240,
-  margins: { top: 16, right: 16, bottom: 28, left: 34 },
-  // Type + domain live here — once. Marks never declare a domain.
+  width: 380,
+  height: 240,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 34,
+  },
+  // The schema declares each field's data type and
+  // domain.
   schema: {
-    cat: { type: "categorical", domain: ["A", "B", "C", "D"] },
-    n:   { type: "quantitative", domain: [0, 60] },
+    cat: {
+      type: "categorical",
+      domain: ["A", "B", "C", "D"],
+    },
+    n: {
+      type: "quantitative",
+      domain: [0, 60],
+    },
   },
   data: [
-    { cat: "A", n: 34 }, { cat: "B", n: 58 },
-    { cat: "C", n: 22 }, { cat: "D", n: 47 },
+    { cat: "A", n: 34 },
+    { cat: "B", n: 58 },
+    { cat: "C", n: 22 },
+    { cat: "D", n: 47 },
   ],
   marks: [
     bar({
       fill: "#50AEB7",
       channels: {
-        x: { field: "cat" },              // categorical + bar → band
-        y: { field: "n", edit: move() },  // quantitative      → linear
+        // `cat` is categorical and the mark is a bar,
+        // so x takes a band scale.
+        x: { field: "cat" },
+        // `n` is quantitative, so y takes a linear
+        // scale.
+        y: {
+          field: "n",
+          edit: move(),
+        },
       },
     }),
   ],

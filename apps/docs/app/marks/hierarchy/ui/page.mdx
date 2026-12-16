@@ -12,46 +12,53 @@ export default function Layout({ children }) {
 
 # Hierarchy UI
 
-<Lead>The [UI layer](/ui) drives a hierarchy&rsquo;s edits from icons and a menu. `ui.actions` folds, opens and removes a node from icons beside it, and `ui.contextMenu` adds a node, changes its kind and removes it. Each action fires an edit the spec names, so containment rules and undo apply.</Lead>
+<Lead>The [UI layer](/ui) fires a hierarchy&rsquo;s edits from icons and a menu. `ui.actions` draws icons beside a node that fold, open and remove the node. `ui.contextMenu` adds a node, changes a node&rsquo;s kind and removes a node. Each action fires a named edit from the spec, so the containment rules and undo apply to the action.</Lead>
 
-<Section id="icons" title="Fold from icons">
+<Section id="icons" title="Folding from icons">
 
-To fold from your own controls, put `fold: { field }` on the node mark with no edit, so no button is drawn. Name `edit.hierarchy.fold()` and give it `gesture: "commit"`, which no pointer makes. `ui.actions` then shows it as icons beside a container, and `chart.control("fold", index).fire()` runs it from your code. It runs only on a node that holds others.
+To fold from your own controls, put `fold: { field }` on the node mark with no edit, so Elicit.js draws no button. Put `edit.hierarchy.fold()` in the mark&rsquo;s `edits`, with a `name` and with `gesture: "commit"`, a gesture that no pointer makes. `ui.actions` then shows the named edit as icons beside a container, and `chart.control("fold", index).fire()` runs the edit from your code. The fold edit changes only a node that holds others.
 
 ```js
-edits: [edit.hierarchy.fold({ name: "fold", gesture: "commit" })],
+edits: [
+  edit.hierarchy.fold({
+    name: "fold",
+    gesture: "commit",
+  }),
+],
 ```
 
-On a `composite`, `fold` goes on the glyph&rsquo;s main shape, as `ports` does.
+On a `composite`, the glyph puts `fold` on its main shape, as the glyph does with `ports`.
 
 <Example
   code={foldUi}
-  title="Fold from the UI layer"
-  blurb='A composite glyph with fold: { field: "folded" } and a named fold edit, driven by ui.actions.'
+  title="Themes folded from icons of the UI layer"
+  blurb='The composite glyph sets fold: { field: "folded" } with no edit, and ui.actions fires the named fold edit from icons.'
   try={(
     <>
-      <b>Hover</b> a theme and <b>click</b> its <b>−</b> icon to fold it, then <b>+</b> to
-      open it. <b>Drag</b> a quote onto a folded theme.
+      <b>Hover</b> a theme and <b>click</b> the theme&rsquo;s <b>−</b> icon to fold the
+      theme, then <b>click</b> <b>+</b> to open the theme. <b>Drag</b> a quote onto a
+      folded theme.
     </>
   )}
 />
 
 </Section>
 
-<Section id="board" title="A board with its UI">
+<Section id="board" title="A board edited from a menu and icons">
 
-`ui.contextMenu` lists the values of the node mark&rsquo;s `fill` channel. Right-click empty space to add a node of the chosen kind there, and right-click a node to change its kind or remove it. `ui.actions` puts the fold and remove icons beside a node.
+In this example, `ui.contextMenu` lists the values of the node mark&rsquo;s `fill` channel. Right-click empty space to add a node of the chosen kind at that point. Right-click a node to change the node&rsquo;s kind or remove the node. `ui.actions` puts the fold and remove icons beside a node.
 
-The box and the label are parts of one `composite`, so a right-click on either is on the node. Here `constraints.contain` lets only a theme take a drop: make a quote a theme and you can drop other quotes into it. Removing a theme removes the quotes in it, and one undo brings them back.
+The box and the label are parts of one `composite`, so a right-click on either part targets the node. `constraints.contain` lets only a theme take a drop, so a quote changed into a theme can then hold other quotes. Removing a theme removes the quotes inside the theme, and one undo restores the theme and its quotes.
 
 <Example
   code={board}
-  title="Themes and quotes from a menu"
-  blurb="create, remove and fold are named and kept for the UI with gesture: commit. The menu sets kind through fill."
+  title="Themes and quotes added and changed from a menu"
+  blurb='The create, remove and fold edits each take a name and gesture: "commit", so only the UI fires them. The menu sets kind through the fill channel.'
   try={(
     <>
-      <b>Right-click</b> empty space to add a theme, then <b>drag</b> a quote into it.{" "}
-      <b>Right-click</b> a quote to make it a theme. <b>Hover</b> a theme and fold it from its icon.
+      <b>Right-click</b> empty space to add a theme, then <b>drag</b> a quote into the new
+      theme. <b>Right-click</b> a quote to change the quote into a theme. <b>Hover</b> a
+      theme and <b>click</b> the theme&rsquo;s fold icon.
     </>
   )}
 />
@@ -60,16 +67,16 @@ The box and the label are parts of one `composite`, so a right-click on either i
 
 <Section id="needs" title="What the spec declares">
 
-Each action needs one named edit. An action whose edit is missing is left out; an edit that is there with no `name` logs a warning.
+Each action requires one named edit. When an item&rsquo;s `edit` names no edit in the spec, Elicit.js logs a warning and leaves the item out.
 
-| Action | Edit | Where it goes |
+| Action | Edit | Where the edit goes |
 | --- | --- | --- |
 | Fold and open icons | `edit.hierarchy.fold({ name, gesture: "commit" })` | the node mark, with `fold: { field }` |
 | Add a node | `create({ name })` | the node mark |
 | Remove a node | `remove({ name })` | the node mark |
-| A node&rsquo;s kind | none | a categorical `fill` on the node mark; name it with `mark` in the menu entry |
+| Change a node&rsquo;s kind | none | a categorical `fill` on the node mark. The menu entry names the mark with `mark`. |
 | Drag into a container | `edit.hierarchy.nest()` | the node mark, beside `move` |
 
-`gesture: "commit"` on `create` and `remove` keeps them for the UI, so a plain click on the board adds and removes nothing.
+`gesture: "commit"` on `create` and `remove` leaves both edits to the UI, so a plain click on the board adds no node and removes no node.
 
 </Section>

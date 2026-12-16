@@ -12,20 +12,20 @@ export function KindsTable() {
         <tbody>
           <tr>
             <td><b>data</b></td>
-            <td>Views dataset rows; channels name columns</td>
+            <td>Draws the dataset&rsquo;s rows. The channels name the fields.</td>
           </tr>
           <tr>
             <td><b>parametric</b></td>
-            <td>Channels are curve parameters (trend); rows are not created freely</td>
+            <td>The channels encode a curve&rsquo;s parameters, as on <code className="inline">trend</code>. A gesture does not create rows freely.</td>
           </tr>
           <tr>
             <td><b>map chrome</b></td>
-            <td>Basemap / tiles; pointer-transparent</td>
+            <td>Draws a basemap or map tiles, and lets the pointer through to the marks.</td>
           </tr>
           <tr>
             <td><b>element</b></td>
             <td>
-              Views a scale; its edits write the domain, not rows
+              Draws a scale. An element&rsquo;s edits write the scale&rsquo;s domain, not rows.
             </td>
           </tr>
         </tbody>
@@ -41,7 +41,7 @@ export function DataMarksTable() {
         <thead>
           <tr>
             <th>Factory</th>
-            <th>create/remove</th>
+            <th>Create and remove</th>
             <th>What you grab</th>
           </tr>
         </thead>
@@ -61,7 +61,7 @@ export function DataMarksTable() {
               <code className="inline">bar</code> / <code className="inline">barX</code> /{' '}
               <code className="inline">barY</code>
             </td>
-            <td>remove ok; create awkward</td>
+            <td>remove fits well, create fits poorly</td>
             <td>the bar</td>
           </tr>
           <tr>
@@ -71,7 +71,7 @@ export function DataMarksTable() {
             </td>
             <td>natural</td>
             <td>
-              the rect (<code className="inline">brushRect</code> zones)
+              the rect, or a zone that <code className="inline">brushRect</code> draws
             </td>
           </tr>
           <tr>
@@ -86,23 +86,23 @@ export function DataMarksTable() {
             <td><code className="inline">ellipse</code></td>
             <td>natural</td>
             <td>
-              the mark; <code className="inline">rx</code> and <code className="inline">ry</code> are
-              separate magnitudes
+              the mark. <code className="inline">rx</code> and <code className="inline">ry</code> encode
+              separate magnitudes.
             </td>
           </tr>
           <tr>
             <td><code className="inline">image</code></td>
             <td>natural</td>
             <td>
-              the picture; a row with no <code className="inline">src</code> draws nothing
+              the picture. A row with no <code className="inline">src</code> draws no picture.
             </td>
           </tr>
           <tr>
             <td><code className="inline">track</code></td>
             <td>natural</td>
             <td>
-              anywhere on the route; <code className="inline">move</code> on{' '}
-              <code className="inline">length</code> reads the place along it
+              any point on the route. <code className="inline">move</code> on{' '}
+              <code className="inline">length</code> reads the pointer&rsquo;s place along the route.
             </td>
           </tr>
           <tr>
@@ -111,7 +111,7 @@ export function DataMarksTable() {
               <code className="inline">curveY</code>
             </td>
             <td>less natural</td>
-            <td>a fat transparent hit path over the stroke</td>
+            <td>a wide transparent hit path over the stroke</td>
           </tr>
           <tr>
             <td>
@@ -119,7 +119,7 @@ export function DataMarksTable() {
               <code className="inline">textY</code>
             </td>
             <td>
-              create awkward; use <code className="inline">editText</code>
+              create fits poorly. Use <code className="inline">editText</code> to change a label.
             </td>
             <td>the label</td>
           </tr>
@@ -132,8 +132,8 @@ export function DataMarksTable() {
               natural (<code className="inline">edit.line.*</code>)
             </td>
             <td>
-              per-datum / edge circles; the inside of a closed path for{' '}
-              <code className="inline">edit.line.moveSeries</code>
+              a circle per row or per edge. <code className="inline">edit.line.moveSeries</code> grabs
+              the inside of a closed path.
             </td>
           </tr>
           <tr>
@@ -142,25 +142,26 @@ export function DataMarksTable() {
               <code className="inline">ruleY</code>
             </td>
             <td>less natural</td>
-            <td>the segment when edited</td>
+            <td>the segment, when a channel of the rule carries an edit</td>
           </tr>
           <tr>
             <td><code className="inline">dotStack</code></td>
-            <td>natural (canonical)</td>
-            <td>tokens</td>
+            <td>natural, the mark&rsquo;s main use</td>
+            <td>a token</td>
           </tr>
           <tr>
             <td><code className="inline">waffle</code></td>
             <td>
-              N/A → <code className="inline">edit.waffle.fill</code>
+              N/A. Use <code className="inline">edit.waffle.fill</code>.
             </td>
-            <td>cells</td>
+            <td>a cell</td>
           </tr>
           <tr>
             <td><code className="inline">needle</code></td>
             <td>N/A</td>
             <td>
-              the path and its hub; <code className="inline">handles</code> sets the hub&rsquo;s paint
+              the needle&rsquo;s path and hub. <code className="inline">handleSize</code> sets the hub&rsquo;s
+              radius, and the hub takes the needle&rsquo;s paint.
             </td>
           </tr>
           <tr>
@@ -171,22 +172,23 @@ export function DataMarksTable() {
               <code className="inline">edit.stack.cut</code> /{' '}
               <code className="inline">edit.stack.merge</code>
             </td>
-            <td>rim boundary dots</td>
+            <td>the dots on the rim between slices</td>
           </tr>
           <tr>
             <td><code className="inline">composite</code></td>
-            <td>depends on parts</td>
+            <td>depends on the parts</td>
             <td>
-              each part is its own feature; in box mode, placed in a per-datum <b>local frame</b>
+              each part, which Elicit.js builds as its own feature. In box mode, each row&rsquo;s parts
+              sit in a <b>local frame</b>.
             </td>
           </tr>
           <tr>
             <td>
               <code className="inline">node</code> / <code className="inline">sticker</code>
             </td>
-            <td>depends on parts</td>
+            <td>depends on the parts</td>
             <td>
-              presets over <code className="inline">composite</code>; the dot or the note
+              the dot or the note. Both factories return a <code className="inline">composite</code>.
             </td>
           </tr>
           <tr>
@@ -194,7 +196,7 @@ export function DataMarksTable() {
             <td>
               <code className="inline">edit.network.connect</code> / <code className="inline">remove</code>
             </td>
-            <td>a transparent hit path; endpoint handles where an edit writes that end</td>
+            <td>a transparent hit path, and a handle at each end that an edit writes</td>
           </tr>
         </tbody>
       </table>
@@ -217,30 +219,32 @@ export function ParametricTable() {
           <tr>
             <td><code className="inline">trend</code></td>
             <td>
-              x/y are <b>axes</b>; intercept/slope are params
+              <code className="inline">x</code> and <code className="inline">y</code> name the <b>axes</b>.
+              The intercept and the slope encode the line&rsquo;s parameters.
             </td>
             <td>
-              a circle at <code className="inline">anchor</code>, and slope circles at the line&rsquo;s
-              ends (or one at <code className="inline">probe</code> under{' '}
-              <code className="inline">grip: &quot;probe&quot;</code>)
+              a circle at <code className="inline">anchor</code>, and a slope circle at each end of the
+              line. With <code className="inline">grip: &quot;probe&quot;</code>, one slope circle sits at{' '}
+              <code className="inline">probe</code>.
             </td>
           </tr>
           <tr>
             <td><code className="inline">trendBand</code></td>
             <td>
-              the spread around a <code className="inline">trend</code>; a view of the same rows
+              draws the spread around a <code className="inline">trend</code>, from the same rows
             </td>
-            <td>spread grips where an edit reaches the row</td>
+            <td>spread grips, wherever an edit can write the row</td>
           </tr>
           <tr>
             <td><code className="inline">face</code></td>
             <td>
               a <b>preset</b> that returns a box-mode <code className="inline">composite</code> of
-              ordinary marks. The emotion preset binds valence/arousal if unbound
+              ordinary marks. When no face parameter encodes a field, the emotion preset encodes{' '}
+              <code className="inline">valence</code> and <code className="inline">arousal</code>.
             </td>
             <td>
-              <b>shape is the control</b> — each feature is its own mark, so the universal edits
-              apply and there is no <code className="inline">edit.face.*</code>
+              the shape of each part. Each part is its own mark, so the general edits apply, and
+              Elicit.js has no <code className="inline">edit.face.*</code>.
             </td>
           </tr>
         </tbody>
@@ -257,7 +261,7 @@ export function GeoTable() {
           <tr>
             <th>Factory</th>
             <th>Kind</th>
-            <th>create/remove</th>
+            <th>Create and remove</th>
           </tr>
         </thead>
         <tbody>
@@ -305,7 +309,7 @@ export function ElementsTable() {
             <td>
               <code className="inline">edit.axis.scale</code>, <code className="inline">edit.scale.categories</code>
             </td>
-            <td>domain end grips / category labels</td>
+            <td>grips at the domain ends, or the category labels</td>
           </tr>
           <tr>
             <td>
@@ -323,12 +327,12 @@ export function ElementsTable() {
               <code className="inline">edit.legend.category</code> /{' '}
               <code className="inline">edit.legend.value</code>
             </td>
-            <td>ramp grip / swatches</td>
+            <td>the ramp handle, or the swatches</td>
           </tr>
           <tr>
             <td><code className="inline">axisRadial</code></td>
-            <td>none; <code className="inline">edit</code>, <code className="inline">edits</code>, <code className="inline">field</code> and <code className="inline">table</code> warn</td>
-            <td>inert; optional x/y placement for per-row rings</td>
+            <td>none. <code className="inline">edit</code>, <code className="inline">edits</code>, <code className="inline">field</code> and <code className="inline">table</code> each warn.</td>
+            <td>none. <code className="inline">x</code> and <code className="inline">y</code> can place one axis per row.</td>
           </tr>
         </tbody>
       </table>

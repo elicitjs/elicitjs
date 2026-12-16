@@ -56,6 +56,8 @@ const LOOP_RADIUS = 22;
 
 // Half-extent, in px, assumed for a node with no declared box.
 const DEFAULT_EXTENT = 12;
+// Counts link marks made, for a warning key of each one's own.
+let linkMarks = 0;
 
 // Default corner rounding of a routed connector, in px.
 const CORNER_RADIUS = 8;
@@ -417,6 +419,9 @@ export function link(options = {}) {
     /** @type {Record<string, boolean>} */
     const handleEdits = { source: endEdited('source'), target: endEdited('target') };
 
+    // The key of this mark's "no mark draws the nodes" warning, so each link mark says it once.
+    const nodesKey = `link:nodes:${++linkMarks}`;
+
     return {
         ...markCommon(opts),
         type: 'link',
@@ -480,8 +485,6 @@ export function link(options = {}) {
             const portsRule = (context && context.nodePorts) || null;
             // Fallback box size with no rule; `inset` doubles as the half-extent.
             const extent = (inset || DEFAULT_EXTENT) * 2;
-            // Only a declared box makes a chord kind dock at the box; the fallback is a guess.
-            const sized = !!rule;
 
             const directed = isDirected(spec, /** @type {any} */ (context).table);
             // `curvature: 'auto'` bows per row; a number applies to every link.
@@ -518,7 +521,7 @@ export function link(options = {}) {
             const recording = rule
                 ? (/** @type {any} */ row, /** @type {number} */ i, /** @type {any[]} */ rows) => {
                     const box = rule(row, i, rows);
-                    declared[i] = !!box;
+                    declared[i] = !!box && [box.cx, box.cy, box.hw, box.hh].every(Number.isFinite);
                     return box;
                 }
                 : null;
@@ -528,6 +531,23 @@ export function link(options = {}) {
                 }
                 return boxes;
             };
+            // Only a declared box makes a chord end or a loop dock at the box. A row
+            // no node mark takes (`where`) has a guessed box, as with no node mark.
+            const sized = (/** @type {number} */ i) => !!rule && (nodeBoxes(), declared[i]);
+
+            // No node mark and no position for any node: every end would fall at the
+            // plot's middle. Say what is missing instead of drawing on one point.
+            const unplaced = !rule && join.rows.length > 0 && !join.rows.some((/** @type {any} */ row, /** @type {number} */ i) => row && (
+                Number.isFinite(encodeChannel(scales, nodeChannels, 'x', row, NaN, i, join.rows))
+                || Number.isFinite(encodeChannel(scales, nodeChannels, 'y', row, NaN, i, join.rows))));
+            if (unplaced) {
+                warn(
+                    'missing-option', nodesKey,
+                    `link() joins its links to the "${join.nodesName}" table, but no mark draws that table, ` +
+                    'so no node has a place and every link falls on one point.',
+                    { hint: `Add a mark that draws the "${join.nodesName}" table, such as plot.point() with x and y channels.` }
+                );
+            }
             // A node's box as routes and labels see it: upright, the space it takes.
             /** @param {number} i @returns {import('./linkRoutes.js').RouteBox | null} */
             const spaceOf = (i) => {
@@ -799,7 +819,7 @@ export function link(options = {}) {
                 const boxOf = (node, cx, cy, placed) => {
                     if (!node) return { cx, cy, hw: 0, hh: 0 };
                     const box = nodeBoxes()[node.index] || { cx, cy, hw: extent / 2, hh: extent / 2 };
-                    if (!sized && !boxKind && !placed) return { cx, cy, hw: 0, hh: 0 };
+                    if (!sized(node.index) && !boxKind && !placed) return { cx, cy, hw: 0, hh: 0 };
                     return boxKind ? screenBox(box) : box;
                 };
                 const sourceBox = boxOf(from, x1, y1, !!(sourceSideOf || sourcePorts));
@@ -896,7 +916,7 @@ export function link(options = {}) {
                 if (selfLoop) {
                     seg = { x1, y1, x2: x1, y2: y1 };
                     // Docked on the node when its box is declared.
-                    if (sized) {
+                    if (r.from && sized(r.from.index)) {
                         // `loopSides` picks a loop's edges from the ports and its rank.
                         const sides = loopSides(
                             r.sourcePorts, r.targetPorts, r.sourceSide, r.targetSide, Math.max(0, loopRank[index]),
@@ -922,7 +942,7 @@ export function link(options = {}) {
                     const e = /** @type {import('./linkEnds.js').LinkEnds} */ (ends[index]);
                     // Two nodes on one centre have no side facing each other.
                     if (r.from && r.to && r.sourceBox.cx === r.targetBox.cx && r.sourceBox.cy === r.targetBox.cy) {
-                        warn(
+                        if (!unplaced) warn(
                             'degraded-drawing', 'link:concentric',
                             'link() between two nodes with the same centre draws nothing: neither has a side facing the other. ' +
                             'Move one of them.'

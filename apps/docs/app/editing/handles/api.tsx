@@ -5,7 +5,7 @@ export const api: ApiEntry[] = [
     name: 'handles',
     summary: (
       <>
-        The universal handle contract for continuous geometry — <a href="/marks/line">line</a>, <a href="/marks/area">area</a>, <a href="/marks/curve">curve</a>, <a href="/marks/arc">arc</a>, <a href="/marks/trend">trend</a>, <a href="/marks/needle">needle</a>, and a span. Every mark that draws a grip spells these the same way.
+        The handle options of the marks that draw grips on continuous geometry: <a href="/marks/line">line</a>, <a href="/marks/area">area</a>, <a href="/marks/arc">arc</a>, <a href="/marks/bar">bar</a>, <code className="inline">link</code>, <a href="/marks/trend">trend</a>, <code className="inline">trendBand</code>, <code className="inline">geoLine</code> and <code className="inline">geoPolygon</code>. Every one of these marks reads the options the same way.
       </>
     ),
     options: [
@@ -13,38 +13,38 @@ export const api: ApiEntry[] = [
         name: 'handles',
         type: 'boolean | "hit"',
         default: 'true with an edit',
-        desc: 'Unset, a handle draws where an edit reaches the row. true always draws it, as ink on a mark with no edit. "hit" keeps the enlarged grab target without drawing a circle. false is neither drawn nor grabbable, so a sweep or nearest pick on the mark has nothing to target (the chart warns).',
+        desc: 'When handles is unset, the mark draws a handle where an edit reaches the row. true always draws the handles, as ink on a mark with no edit. "hit" keeps a transparent grab target and draws no circle. false draws no handle and leaves nothing to grab, so a sweep, nearest or draw edit on the mark has no target, and Elicit.js warns.',
       },
       {
         name: 'handleSize',
         type: 'number',
         default: '5',
-        desc: 'Radius in px of the grip and its pointer hitbox.',
+        desc: 'The radius of the grip and of its grab target, in px.',
       },
       {
         name: 'handleColor',
         type: 'string',
         default: "series colour · theme.handle",
-        desc: "Grip fill. On line and area a grip is filled with its row's resolved stroke, so each series' grips match its line; trend uses its own ink, and other marks use theme.handle. The ring is theme.handleStroke. Setting handleColor overrides both fills.",
+        desc: "The grip's fill. On line, a grip takes the row's fill when the mark encodes fill, and otherwise the row's stroke, so each series' grips match the series' line. On area, a grip takes the row's stroke, and otherwise the row's fill. trend fills its grips with the trend's own fill, and other marks use theme.handle. theme.handleStroke colours the ring. handleColor replaces every one of these fills.",
       },
     ],
     returns: (
       <>
-        A grip is drawn only where an edit can use it. A mark with no edit on the channel draws none, whatever <code className="inline">handles</code> says.
+        On a mark with an edit, Elicit.js draws a grip only on the rows that an edit active in the current stage reaches, and draws no grip on a locked row. A mark with no edit draws grips only with <code className="inline">handles: true</code>, as ink.
       </>
     ),
   },
   {
     name: 'moveSpan(options)',
     json: ['edit.moveSpan'],
-    summary: 'Translate a two-endpoint span — both endpoints move together, so its width is preserved.',
+    summary: 'Moves both ends of a span together, so the span keeps its width.',
     signature: 'moveSpan({ channels, when, stage }) → Edit',
     options: [
       {
         name: 'channels',
         type: '[string, string]',
-        default: 'injected',
-        desc: 'The span pair to govern, e.g. ["x1", "x2"] or ["y1", "y2"].',
+        default: '—',
+        desc: 'The span pair that the edit moves, such as ["x1", "x2"] or ["y1", "y2"]. Name both channels: without channels, moveSpan() writes nothing and logs a warning.',
       },
     ],
   },
@@ -53,7 +53,7 @@ export const api: ApiEntry[] = [
     json: ['edit.brushSpan'],
     summary: (
       <>
-        The Gantt-bar interaction. Grabbing near one endpoint resizes that edge alone; grabbing the body translates both. The zone is resolved once, at the start of the drag.
+        Resizes or moves a span, as on a Gantt bar. A grab near one end moves that end alone, and a grab on the body moves both ends. <code className="inline">brushSpan</code> picks the zone once, when the drag starts.
       </>
     ),
     signature: 'brushSpan({ channels, edgeInset, guide, when }) → Edit',
@@ -62,75 +62,75 @@ export const api: ApiEntry[] = [
         name: 'channels',
         type: '[string, string]',
         default: 'injected',
-        desc: 'The span pair to govern, e.g. ["x1", "x2"] or ["y1", "y2"].',
+        desc: 'The span pair that the edit writes, such as ["x1", "x2"] or ["y1", "y2"]. With no channels, brushSpan takes the mark’s own span pair.',
       },
       {
         name: 'edgeInset',
         type: 'number',
         default: '8',
-        desc: 'Catchment width in px at each end: inside it the gesture resizes that edge, outside it moves the whole span.',
+        desc: 'The width in px of the zone at each end. A grab inside the zone moves that end, and a grab outside it moves the whole span.',
       },
       {
         name: 'pick',
         type: '—',
         default: "'brush'",
-        desc: 'Fixed. brushSpan reads a zone only the brush driver sets, so it cannot be repointed at another pick.',
+        desc: "Fixed to 'brush'. brushSpan reads a zone that only the brush driver sets, so brushSpan warns and keeps 'brush' when you pass another pick.",
       },
     ],
     returns: (
       <>
-        An <b>Edit</b>. Dragging one edge past the other is allowed mid-gesture; the pair is put back in order once, when you let go.
+        An <b>Edit</b>. During the drag, one end may pass the other. <code className="inline">brushSpan</code> puts the pair back in order once, when you release.
       </>
     ),
   },
   {
     name: 'brushRect(options)',
     json: ['edit.brushRect'],
-    summary: "The 2-D counterpart: edges, corners and body of a rect, each live or not as you choose.",
+    summary: "Resizes or moves a rect in two dimensions. A grab on an edge resizes one side, a grab on a corner resizes two sides, and a grab on the body moves the whole rect. resize and move choose which zones respond.",
     signature: 'brushRect({ resize, move, edgeInset, when }) → Edit',
     options: [
       {
         name: 'resize',
         type: "'both' | 'x' | 'y' | 'none'",
         default: "'both'",
-        desc: "Which axes' edges and corners are live. 'none' leaves a pure 2-D move.",
+        desc: "The axes whose edges and corners resize the rect. 'none' turns resizing off, so a drag only moves the rect.",
       },
       {
         name: 'move',
         type: 'boolean',
         default: 'true',
-        desc: 'Whether a body drag translates the whole rect. false leaves a resize-only brush.',
+        desc: 'Whether a drag on the body moves the whole rect. false makes brushRect resize only.',
       },
       {
         name: 'edgeInset',
         type: 'number',
         default: '8',
-        desc: 'Catchment width in px along each edge.',
+        desc: 'The width in px of the zone along each edge.',
       },
       {
         name: 'channels',
         type: 'string[]',
         default: "['x1','x2','y1','y2']",
-        desc: 'The two endpoint pairs it governs.',
+        desc: 'The two endpoint pairs that the edit writes.',
       },
     ],
     returns: (
       <>
-        An <b>Edit</b>. A disabled zone degrades to the body, so <code className="inline">resize: 'x'</code> behaves like a per-axis <code className="inline">brushSpan</code>.
+        An <b>Edit</b>. When <code className="inline">move</code> is on, a grab in a zone that <code className="inline">resize</code> turns off moves the body instead. <code className="inline">resize: 'x'</code> therefore resizes like <code className="inline">brushSpan</code> on <code className="inline">x1</code> and <code className="inline">x2</code>, and a body drag moves the rect on both axes.
       </>
     ),
   },
   {
     name: 'edit.stack.edge(options)',
     json: ['edit.stack.edge'],
-    summary: 'Drag an interior boundary to move value between the two segments it separates. The group total is preserved by construction.',
+    summary: 'Drag an interior boundary to move value between the two segments on either side of the boundary. One segment grows by the amount the other loses, so the group total stays the same.',
     signature: 'edit.stack.edge(options?) → Edit',
     options: [
       {
         name: '—',
         type: 'EditOptions',
         default: '—',
-        desc: 'The universal edit options. You grab the boundary handle itself, so it reads no threshold and draws no guide.',
+        desc: 'The universal edit options. You grab the boundary handle itself, so stack.edge reads no threshold and draws no guide.',
       },
     ],
   },

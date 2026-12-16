@@ -14,32 +14,32 @@ export default function Layout({ children }) {
 
 # Editing a hierarchy
 
-<Lead>`edit.hierarchy.nest()` drops a node into a container or out of one, and `move` carries a container with its contents. `create` adds a node to the container it is made in, and `remove` takes a container with its contents. Containment is stored as rows, so `getData()` and `setData` read and write it like any other data.</Lead>
+<Lead>`edit.hierarchy.nest()` moves a dragged node into a container or out of one on release, and `move` drags a container together with its contents. `create` adds a node inside the container at the point where the node is made, and `remove` removes a container together with its contents. The nesting table stores containment as rows, so `getData()` and `setData` read and write containment like any other table.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="gestures" title="Dragging in and out">
+<Section id="gestures" title="Dragging nodes into and out of containers">
 
-Put `edit.hierarchy.nest()` on the mark you drag, beside `move({ mode: "relative" })`. The move carries the node. On release, the node joins the innermost container under the pointer. Released over no container, it leaves the one it was in.
+Put `edit.hierarchy.nest()` on the mark you drag, beside `move({ mode: "relative" })`. The `move` edit carries the node. On release, the node joins the innermost container under the pointer that may hold the node. A node released over no container leaves its container and moves to the top level.
 
-While you drag, the chart shows what a release would do. The container the node would join is outlined and grows to hold it. The container it came from keeps its size while the pointer is inside it, and shrinks once the pointer leaves. Other nodes move out of the way when `layout.dodge()` or a slot layout is active. The data changes on release. Style the outline with the `target` state of `effects`.
+During a drag, the chart previews the release. Elicit.js outlines the container that the node would join, and grows that container to hold the node. The node&rsquo;s old container keeps its size while the pointer is inside the old container, and shrinks once the pointer leaves. With `layout.dodge()` or a slot layout, other nodes move out of the way. The data changes on release. Style the outline with the `target` state of `effects`. With an absolute `move`, the release still nests the node, and the chart draws no preview.
 
-A container stays where it is when you drag a node past it or out of it. Released against a container's edge, the node you dropped moves clear of it when `layout.dodge()` is active.
+A container keeps its place when you drag a node past the container or out of the container. With `layout.dodge()`, a node released against a container&rsquo;s edge moves clear of the container.
 
-The layout eases to its new place. Nodes make room first and a container resizes after them. The node you drag stays on the pointer. Set the time with `motion: { duration }` on the spec, in milliseconds, or `motion: false` to draw each change at once. Motion is off when the reader's system asks for reduced motion.
+Elicit.js eases each layout change. Nodes make room first, and a container resizes after the nodes. The node you drag stays on the pointer. Set the duration in milliseconds with `motion: { duration }` on the spec, or set `motion: false` to draw each change at once. `duration` defaults to 220. Elicit.js turns motion off when the reader&rsquo;s system asks for reduced motion.
 
-The same `move` moves a container, and its contents travel with it.
+The same `move` edit drags a container, and the container&rsquo;s contents move with the container.
 
-Rules about which nodes may go where, maximum depth, or how many children a container may hold belong in `constraints.contain(...)` (or `constraints.custom` on `table: "nesting"`). A drop a rule refuses shows no outline and leaves the data unchanged.
+Set which nodes may go where, the maximum depth and the most children a container may hold with `constraints.contain(...)`, or with `constraints.custom` on `table: "nesting"`. When a rule refuses a drop, Elicit.js draws no outline and leaves the data unchanged.
 
 <Example
   code={rules}
-  title="A limit on each container"
-  blurb="constraints.contain({ parent, child, maxChildren: 3 }) — three tasks per phase."
+  title="Phases that each hold at most three tasks"
+  blurb="constraints.contain({ parent, child, maxChildren: 3 }) lets only phases hold tasks, and lets each phase hold at most three tasks."
   try={(
     <>
-      <b>Drag</b> Review into Phase 1: it is full, so nothing lights up. <b>Drag</b> it
-      into Phase 2 instead.
+      <b>Drag</b> Review into Phase 1. Phase 1 already holds three tasks, so no outline
+      appears. <b>Drag</b> Review into Phase 2 instead.
     </>
   )}
 />
@@ -48,34 +48,41 @@ Rules about which nodes may go where, maximum depth, or how many children a cont
 
 <Section id="add-remove" title="Adding and removing nodes">
 
-`create` on a node mark mints a node at a point. In a chart that draws containers, a point inside a container puts the new node in it, in the same undo step. The node lands as a drop there would: in the innermost container under the point that `constraints.contain` lets hold it. In an arranged container it takes the slot at that point, so a point at the foot of a column adds it last. A node no container there may hold is made at the top level.
+`create` on a node mark mints a node at a point. In a chart that draws containers, a point inside a container puts the new node in that container, in the same undo step. The new node joins the container that a drop at the point would join: the innermost container under the point that `constraints.contain` lets hold the node. In an arranged container, the new node takes the slot at the point, so a point at the foot of a column adds the node last. When no container at the point may hold the new node, Elicit.js makes the node at the top level.
 
-This holds however the `create` fires: a click, [`chart.control(name).emit({ type: "commit", x, y })`](/editing/external-controls#how), or an icon or menu row of the [UI layer](/marks/hierarchy/ui).
+The same placement applies however the `create` fires: a click, [`chart.control(name).emit({ type: "commit", x, y })`](/editing/external-controls#how), or an icon or menu row of the [UI layer](/marks/hierarchy/ui).
 
-`remove` on a node removes everything inside it, at every depth, with the nesting rows and the links that name them. It is one undo step, and constraints judge the whole removal. A [locked](/editing/existence#seed) node inside refuses it: nothing is removed, and the console logs a warning.
+`remove` on a node removes every node inside the removed node, at every depth, with the nesting rows and the links that name those nodes. Elicit.js records the removal as one undo step, and the constraints check the whole removal. When a node inside is [locked](/editing/existence#seed), Elicit.js removes nothing and logs a warning.
 
-`remove({ children: "keep" })` keeps what the node holds instead. Its children move up to its parent and take its place there, or become top-level nodes when it has none. The links of the removed node go with it. It is one undo step, and the nesting table's constraints and lock judge the move: if they refuse it, nothing is removed.
+`remove({ children: "keep" })` keeps the removed node&rsquo;s contents. The removed node&rsquo;s children move up to the removed node&rsquo;s parent and take the removed node&rsquo;s place there. When the removed node has no parent, the children become top-level nodes. Elicit.js removes the links of the removed node with the node. Elicit.js records the removal as one undo step, and the nesting table&rsquo;s constraints and lock check the move. If the constraints or the lock refuse the move, nothing is removed.
 
 </Section>
 
-<Section id="external" title="Reading and setting from outside">
+<Section id="external" title="Reading and setting containment from code">
 
-Containment is stored as rows, so your code reads and writes it like any other data. `getData()` returns the nesting rows and each container's fitted size.
+The nesting table stores containment as rows, so your code reads and writes containment like any other table. `getData()` returns the nesting rows and each container&rsquo;s fitted size.
 
-`setData` takes the same shape. Change the nesting rows and every container re-fits. A node sent with no `x` and `y` is placed inside the container it joins, clear of the nodes already there. In an arranged container it takes the last slot.
+`setData` takes the same shape that `getData()` returns. When you change the nesting rows, every container re-fits. Elicit.js places a node sent with no `x` and `y` inside the container that the node joins, clear of the nodes already there. In an arranged container, the node takes the last slot.
 
 ```js
 const data = chart.getData();
-chart.setData({ ...data, nesting: [...data.nesting, { child: "n4", parent: "g2" }] });
+chart.setData({
+  ...data,
+  nesting: [
+    ...data.nesting,
+    { child: "n4", parent: "g2" },
+  ],
+});
 ```
 
 <Example
   code={setData}
-  title="Set from outside"
-  blurb="Each button calls setData with new nesting rows; no sizes are sent."
+  title="Buttons that rewrite the nesting rows with setData"
+  blurb="Each button calls setData with new rows and sends no container sizes. The groups re-fit round their new contents."
   try={(
     <>
-      <b>Click</b> the buttons, then <b>drag</b> a note. Both write the same tables.
+      <b>Click</b> a button, then <b>drag</b> a note. The buttons and the drag write the
+      same tables.
     </>
   )}
 />

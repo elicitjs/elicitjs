@@ -19,7 +19,7 @@
 //   eyeScale     eyes   rx          pinpricks ↔ wide              slide({ axis:'x', increase:'right' })
 //   eyeSquint    eyes   ry          round ↔ flat/squished         slide({ axis:'y', increase:'down' })
 //   browHeight   brows  y           slammed down ↔ high arch      slide({ axis:'y', increase:'up' })
-//   browTilt     brows  angle       outer-down (sad) ↔ inner-down rotate({ pivot:'mark', pick:'direct' })
+//   browTilt     brows  angle       outer-down (sad) ↔ inner-down slide({ axis:'x', increase:'right' })
 //   x / y        box    x / y       where the face sits           move()
 //   size         box    size        how big it is                 resize()
 //

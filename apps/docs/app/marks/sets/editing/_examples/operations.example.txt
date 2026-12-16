@@ -1,18 +1,50 @@
 const el = Elicit({
-  width: 540, height: 320,
-  margins: { top: 20, right: 16, bottom: 16, left: 16 },
+  width: 540,
+  height: 320,
+  margins: {
+    top: 20,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        label: { type: "categorical", open: true, default: "Shared" },
-        kind: { type: "categorical", domain: ["set", "item"], default: "item" },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
-        w: { type: "quantitative", domain: [0, 600], default: 120 },
-        h: { type: "quantitative", domain: [0, 400], default: 72 },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+          default: "Shared",
+        },
+        kind: {
+          type: "categorical",
+          domain: ["set", "item"],
+          default: "item",
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        w: {
+          type: "quantitative",
+          domain: [0, 600],
+          default: 120,
+        },
+        h: {
+          type: "quantitative",
+          domain: [0, 400],
+          default: 72,
+        },
       },
       memberships: {
         sets: true,
@@ -25,11 +57,51 @@ const el = Elicit({
   },
   data: {
     nodes: [
-      { id: "a", label: "Set A", kind: "set", x: 30, y: 55, w: 150, h: 100 },
-      { id: "b", label: "Set B", kind: "set", x: 70, y: 55, w: 150, h: 100 },
-      { id: "i1", label: "Alpha", kind: "item", x: 22, y: 55, w: 72, h: 26 },
-      { id: "i2", label: "Beta", kind: "item", x: 50, y: 55, w: 72, h: 26 },
-      { id: "i3", label: "Gamma", kind: "item", x: 78, y: 55, w: 72, h: 26 },
+      {
+        id: "a",
+        label: "Set A",
+        kind: "set",
+        x: 30,
+        y: 55,
+        w: 150,
+        h: 100,
+      },
+      {
+        id: "b",
+        label: "Set B",
+        kind: "set",
+        x: 70,
+        y: 55,
+        w: 150,
+        h: 100,
+      },
+      {
+        id: "i1",
+        label: "Alpha",
+        kind: "item",
+        x: 22,
+        y: 55,
+        w: 72,
+        h: 26,
+      },
+      {
+        id: "i2",
+        label: "Beta",
+        kind: "item",
+        x: 50,
+        y: 55,
+        w: 72,
+        h: 26,
+      },
+      {
+        id: "i3",
+        label: "Gamma",
+        kind: "item",
+        x: 78,
+        y: 55,
+        w: 72,
+        h: 26,
+      },
     ],
     memberships: [
       { set: "a", member: "i1" },
@@ -46,8 +118,19 @@ const el = Elicit({
     }),
   ],
   layout: [
-    layout.sets.contain({ padding: { top: 28, right: 14, bottom: 14, left: 14 }, fit: true }),
-    layout.sets.arrange({ gap: 10, margin: 14 }),
+    layout.sets.contain({
+      padding: {
+        top: 28,
+        right: 14,
+        bottom: 14,
+        left: 14,
+      },
+      fit: true,
+    }),
+    layout.sets.arrange({
+      gap: 10,
+      margin: 14,
+    }),
   ],
   marks: [
     rect({
@@ -57,16 +140,40 @@ const el = Elicit({
       fillOpacity: 0.14,
       strokeWidth: 1.8,
       edits: [
-        move({ channels: ["x", "y"], mode: "relative" }),
-        edit.remove({ name: "dissolve", gesture: "commit" }),
-        edit.sets.union({ name: "merge", gesture: "commit" }),
-        edit.sets.intersect({ name: "extract", gesture: "commit", defaults: { kind: "set", label: "A ∩ B", w: 110, h: 68 } }),
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
+        edit.remove({
+          name: "dissolve",
+          gesture: "commit",
+        }),
+        edit.sets.union({
+          name: "merge",
+          gesture: "commit",
+        }),
+        edit.sets.intersect({
+          name: "extract",
+          gesture: "commit",
+          defaults: {
+            kind: "set",
+            label: "A ∩ B",
+            w: 110,
+            h: 68,
+          },
+        }),
       ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
         fill: { field: "label" },
         stroke: { field: "label" },
       },
@@ -78,17 +185,29 @@ const el = Elicit({
       fill: "#FFFFFF",
       stroke: "#46596B",
       edits: [
-        move({ channels: ["x", "y"], mode: "relative" }),
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
         edit.sets.assign({ when: edit.when.plain }),
         edit.sets.join({ when: edit.when.shift }),
         edit.sets.leave({ when: edit.when.alt }),
-        edit.sets.toggle({ name: "toggleSet", gesture: "commit" }),
+        edit.sets.toggle({
+          name: "toggleSet",
+          gesture: "commit",
+        }),
       ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
       },
     }),
     text({
@@ -99,28 +218,49 @@ const el = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0) },
+        dy: {
+          fn: (d) =>
+            d.kind === "set" ? -d.h / 2 + 14 : 0,
+        },
       },
     }),
   ],
 });
 mount(el.dom());
 
-const idx = (id) => el.getData().nodes.findIndex((n) => n.id === id);
+const idx = (id) =>
+  el.getData().nodes.findIndex((n) => n.id === id);
 const button = (label, run) => {
   const b = document.createElement("button");
   b.textContent = label;
-  b.style.cssText = "padding:4px 10px;font:12px system-ui;cursor:pointer";
+  b.style.cssText =
+    "padding:4px 10px;font:12px system-ui;cursor:pointer";
   b.onclick = run;
   return b;
 };
 const row = document.createElement("div");
-row.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px";
+row.style.cssText =
+  "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px";
 row.append(
-  button("Toggle Alpha in Set B", () => { const i = idx("i1"); if (i >= 0) el.control("toggleSet", i).set({ set: "b" }); }),
-  button("Extract A ∩ B", () => { const i = idx("a"); if (i >= 0) el.control("extract", i).set({ with: "b" }); }),
-  button("Union A ∪ B", () => { const i = idx("a"); if (i >= 0) el.control("merge", i).set({ with: "b" }); }),
-  button("Dissolve Set A", () => { const i = idx("a"); if (i >= 0) el.control("dissolve", i).fire(); }),
+  button("Toggle Alpha in Set B", () => {
+    const i = idx("i1");
+    if (i >= 0)
+      el.control("toggleSet", i).set({ set: "b" });
+  }),
+  button("Extract A ∩ B", () => {
+    const i = idx("a");
+    if (i >= 0)
+      el.control("extract", i).set({ with: "b" });
+  }),
+  button("Union A ∪ B", () => {
+    const i = idx("a");
+    if (i >= 0)
+      el.control("merge", i).set({ with: "b" });
+  }),
+  button("Dissolve Set A", () => {
+    const i = idx("a");
+    if (i >= 0) el.control("dissolve", i).fire();
+  }),
   button("Undo", () => el.undo()),
 );
 mount(row);

@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        The entry point: <code className="inline">{'import { Elicit } from "elicitjs"'}</code>. Builds a dataset and one chart over it from one spec, and returns the <b>chart</b>. Append <code className="inline">chart.dom()</code> to the page. The spec takes the dataset keys and the chart keys below. For several charts over one dataset, call <code className="inline">Elicit.dataset</code> and <code className="inline">ds.chart</code> instead — see <a href="/dataset">Datasets &amp; linked charts</a>.
+        Import with <code className="inline">{'import { Elicit } from "elicitjs"'}</code>. <code className="inline">Elicit</code> builds a dataset and one chart over the dataset from one spec, and returns the <b>chart</b>. Append <code className="inline">chart.dom()</code> to the page. The spec takes the dataset keys and the chart keys below. For several charts over one dataset, call <code className="inline">Elicit.dataset</code> and <code className="inline">ds.chart</code> instead. See <a href="/dataset">Datasets &amp; linked charts</a>.
       </>
     ),
     signatures: [
@@ -16,7 +16,7 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>Chart</b>, which also carries the dataset&rsquo;s methods. The dataset deep-copies <code className="inline">data</code> and owns it; marks re-derive from the committed rows on every render.
+        A <b>Chart</b>, which also carries the dataset&rsquo;s methods. The dataset keeps a deep copy of <code className="inline">data</code>. Marks re-derive from the committed rows on every render.
       </>
     ),
   },
@@ -25,7 +25,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        What <code className="inline">Elicit.dataset(spec)</code> reads, and the part of an <code className="inline">Elicit(spec)</code> spec that describes the data. Every chart over the dataset shares these.
+        The keys <code className="inline">Elicit.dataset(spec)</code> reads: the part of an <code className="inline">Elicit(spec)</code> spec that describes the data. Every chart over the dataset shares these keys.
       </>
     ),
     signatures: [
@@ -38,7 +38,7 @@ export const api: ApiEntry[] = [
         default: "required",
         desc: (
           <>
-            Field → measurement type / domain / default. Owns every field’s data type and <b>domain</b> — marks never declare one. See <a href="/schema">Data schema</a>.
+            Declares each field&rsquo;s data type, <b>domain</b> and default value. Every scale takes its domain from the schema, so marks declare no domain. See <a href="/schema">Data schema</a>.
           </>
         ),
       },
@@ -48,7 +48,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            Pass an array for the primary table or key the seed rows by table name. Every mark in every chart is a <i>view</i> over them. May be empty when <code className="inline">create</code> will mint rows from the schema.
+            The seed rows: an array for the primary table, or arrays keyed by table name. Every mark in every chart draws from these rows. Leave <code className="inline">data</code> empty when <code className="inline">create</code> mints rows from the schema.
           </>
         ),
       },
@@ -58,7 +58,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            Dataset invariants that gate or repair every edit, from every chart. The only place they go. See <a href="/constraints">Constraints</a>.
+            Rules that check every edit, from every chart, and reject the edit or repair the rows. Declare constraints here and nowhere else. See <a href="/constraints">Constraints</a>.
           </>
         ),
       },
@@ -68,7 +68,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Read-only rows. See <a href="/editing/existence#seed">Locked rows</a>.
+            Rows that no gesture and no <code className="inline">set()</code> can change or delete. See <a href="/editing/existence#seed">Locked rows</a>.
           </>
         ),
       },
@@ -78,7 +78,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Reference rows: drawn, read-only, and left out of <code className="inline">getData()</code>. See <a href="/editing/existence#context">Context rows</a>.
+            Reference rows. Every mark over the table draws context rows, the lock holds them fixed, and <code className="inline">getData()</code> leaves them out. See <a href="/editing/existence#context">Context rows</a>.
           </>
         ),
       },
@@ -86,7 +86,11 @@ export const api: ApiEntry[] = [
         name: "onChange",
         type: "(data) => void",
         default: "—",
-        desc: "Called with the committed data once per commit, whichever chart made it. Hover previews never fire it.",
+        desc: (
+          <>
+            Called with the committed data once per commit, from whichever chart made the commit. A hover preview commits nothing, so a hover never calls <code className="inline">onChange</code>.
+          </>
+        ),
       },
     ],
   },
@@ -95,7 +99,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        What <code className="inline">ds.chart(spec)</code> reads: how one chart draws and edits the dataset. Each chart over a dataset has its own.
+        The keys <code className="inline">ds.chart(spec)</code> reads: how one chart draws and edits the dataset. Each chart over a dataset takes its own chart keys.
       </>
     ),
     signatures: [
@@ -108,7 +112,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            The marks — <code className="inline">bar(...)</code>, <code className="inline">point(...)</code>, <code className="inline">composite(...)</code>, … drawn in array order (later marks on top). Auto-axes and edit guides keep their own layers behind / in front of marks.
+            The marks, such as <code className="inline">bar(...)</code>, <code className="inline">point(...)</code> and <code className="inline">composite(...)</code>, drawn in array order, so later marks draw on top. Automatic axes draw in a layer behind the marks, and edit guides in a layer in front of them.
           </>
         ),
       },
@@ -118,7 +122,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            Scale chrome — <a href="/marks/axes">axis</a>, grid, <a href="/marks/legend">legend</a>, <a href="/marks/axis-radial">axisRadial</a>. Drawn alongside <code className="inline">marks</code>; the split only separates chrome from data in your own source.
+            Scale elements: <a href="/marks/axes">axis</a>, grid, <a href="/marks/legend">legend</a> and <a href="/marks/axis-radial">axisRadial</a>. Elicit.js draws <code className="inline">elements</code> and <code className="inline">marks</code> as one list. The separate key keeps scale elements apart from data marks in your source.
           </>
         ),
       },
@@ -128,7 +132,7 @@ export const api: ApiEntry[] = [
         default: "derived",
         desc: (
           <>
-            Chart-level scale overrides keyed by channel (<code className="inline">x</code>, <code className="inline">y</code>, <code className="inline">fill</code>, …). Domains stay on the schema. See <a href="/scales">Scales & channels</a>.
+            Scale specs for the whole chart, keyed by channel (<code className="inline">x</code>, <code className="inline">y</code>, <code className="inline">fill</code>, …). An entry overrides the channel&rsquo;s own <code className="inline">scale</code>. Domains stay on the schema. See <a href="/scales">Scales & channels</a>.
           </>
         ),
       },
@@ -136,13 +140,13 @@ export const api: ApiEntry[] = [
         name: "width / height",
         type: "number",
         default: "600 / 400",
-        desc: "Outer pixel size of the chart.",
+        desc: "The chart’s outer size in pixels.",
       },
       {
         name: "margins",
         type: "{top,right,bottom,left}",
         default: "{20,20,30,40}",
-        desc: "Inset around the inner plot (leaves room for axes).",
+        desc: "The space in pixels between the chart’s edge and the plot. The axes draw in the margins.",
       },
       {
         name: "responsive",
@@ -150,7 +154,7 @@ export const api: ApiEntry[] = [
         default: "'fixed'",
         desc: (
           <>
-            Sizing mode — see <a href="/sizing">Responsive sizing</a>.
+            The sizing mode. <code className="inline">true</code> selects <code className="inline">&apos;reflow&apos;</code>. See <a href="/sizing">Responsive sizing</a>.
           </>
         ),
       },
@@ -160,7 +164,7 @@ export const api: ApiEntry[] = [
         default: "{ duration: 220 }",
         desc: (
           <>
-            Eased drawing. A hierarchy&apos;s layout, and every mark with <code>motion: true</code>, glides to its new place over <code>duration</code> ms. Effects fade over the same time (see <a href="/effects#motion">Effects</a>). <code>false</code> draws every change at once. Off when the reader&apos;s system asks for reduced motion. See <a href="/marks/hierarchy/editing#gestures">Hierarchy</a> and <a href="/widgets#ranking">Ranking</a>.
+            Eases drawing. A hierarchy&apos;s layout, and every mark with <code className="inline">motion: true</code>, moves to its new place over <code className="inline">duration</code> ms. Effects fade over the same duration (see <a href="/effects#motion">Effects</a>). <code className="inline">false</code> draws every change at once. Motion turns off when the reader&apos;s system asks for reduced motion. See <a href="/marks/hierarchy/editing#gestures">Hierarchy</a> and <a href="/widgets#ranking">Ranking</a>.
           </>
         ),
       },
@@ -170,7 +174,7 @@ export const api: ApiEntry[] = [
         default: "none",
         desc: (
           <>
-            Experimental. How the finished chart is drawn: by hand, or through a shader. See <a href="/looks">Looks</a>.
+            Experimental. Redraws the finished chart in a hand-drawn style or through a shader. See <a href="/looks">Looks</a>.
           </>
         ),
       },
@@ -180,7 +184,7 @@ export const api: ApiEntry[] = [
         default: "none",
         desc: (
           <>
-            Spatial layouts. Each settles the marks in pixels after an edit and writes the result back to the rows. See <a href="/layout">Layout</a>.
+            Spatial layouts. After an edit, each layout places the marks in pixels and writes the new positions back to the rows. See <a href="/layout">Layout</a>.
           </>
         ),
       },
@@ -190,7 +194,7 @@ export const api: ApiEntry[] = [
         default: "on with edit.view.zoom or edit.view.pan",
         desc: (
           <>
-            Confine the marks to the plot rect, so a zoomed mark stops at the axes. <code className="inline">padding</code> grows the rect by that many pixels. See <a href="/editing/axis#clip">Clip to the plot</a>.
+            Clips the marks to the plot rect, so a zoomed mark stops at the axes. <code className="inline">padding</code> grows the rect by that many pixels. See <a href="/editing/axis#clip">Clipping to the plot</a>.
           </>
         ),
       },
@@ -200,7 +204,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Browser focus ring on editable marks. Off by default — Tab / arrow keys still work. See <a href="/editing/gestures#keyboard">Keyboard nudging</a>.
+            Shows the browser&rsquo;s focus ring on editable marks. With <code className="inline">false</code>, Tab and the arrow keys still select and nudge marks. See <a href="/editing/gestures#keyboard">Keyboard nudging</a>.
           </>
         ),
       },
@@ -210,7 +214,7 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            Global axis convenience — desugars into axis/grid marks; <code className="inline">false</code> drops them.
+            Configures the automatic axis and grid marks. <code className="inline">false</code> removes them.
           </>
         ),
       },
@@ -220,7 +224,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Edits on the view itself: <code className="inline">edit.view.zoom()</code> and <code className="inline">edit.view.pan()</code>. See <a href="/editing/axis#wheel">Zoom &amp; pan</a>.
+            Edits on the view: <code className="inline">edit.view.zoom()</code> and <code className="inline">edit.view.pan()</code>. See <a href="/editing/axis#wheel">Zoom &amp; pan</a>.
           </>
         ),
       },
@@ -228,7 +232,7 @@ export const api: ApiEntry[] = [
         name: "guides",
         type: "Guide[]",
         default: "[]",
-        desc: "Non-interactive annotations rebuilt every render.",
+        desc: "Annotations, redrawn on every render. A guide takes no edit.",
       },
       {
         name: "effects",
@@ -236,7 +240,7 @@ export const api: ApiEntry[] = [
         default: "defaults",
         desc: (
           <>
-            Feedback for interaction state: <code className="inline">hovered</code>, <code className="inline">selected</code>, <code className="inline">target</code> and <code className="inline">grabbed</code>. See <a href="/effects">Hover &amp; selection effects</a>.
+            Styles for interaction states: <code className="inline">hovered</code>, <code className="inline">selected</code>, <code className="inline">target</code> and <code className="inline">grabbed</code>. See <a href="/effects">Hover &amp; selection effects</a>.
           </>
         ),
       },
@@ -246,7 +250,7 @@ export const api: ApiEntry[] = [
         default: "none",
         desc: (
           <>
-            <code className="inline">true</code> draws one legend per bound non-positional scale; an object configures or suppresses each. Off by default, unlike <code className="inline">axes</code>, because a legend reserves layout space. See <a href="/marks/legend">Legend</a>.
+            <code className="inline">true</code> draws one legend per non-positional channel bound to a field. An object configures each legend, and <code className="inline">false</code> on a channel removes its legend. Legends default to none, unlike <code className="inline">axes</code>, because a legend reserves layout space. See <a href="/marks/legend">Legend</a>.
           </>
         ),
       },
@@ -256,7 +260,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Text above the plot (title, then subtitle) and below it (caption). Like a legend, they reserve layout space, so the chart keeps its declared size and the plot shrinks. Styled by the theme&rsquo;s <code className="inline">title</code> / <code className="inline">subtitle</code> / <code className="inline">caption</code> tokens. See <a href="/theming#titles">Theming</a>.
+            Text above the plot (<code className="inline">title</code>, then <code className="inline">subtitle</code>) and below the plot (<code className="inline">caption</code>). Each text reserves layout space, like a legend: the chart keeps its declared size and the plot shrinks. The theme&rsquo;s <code className="inline">title</code>, <code className="inline">subtitle</code> and <code className="inline">caption</code> tokens set the styles. See <a href="/theming#titles">Theming</a>.
           </>
         ),
       },
@@ -266,7 +270,7 @@ export const api: ApiEntry[] = [
         default: "the app default",
         desc: (
           <>
-            Per-chart theme, over whatever <code className="inline">setTheme()</code> set. See <a href="/theming">Theming</a>.
+            This chart&rsquo;s theme, applied over the theme <code className="inline">setTheme()</code> set. A string names a built-in theme. See <a href="/theming">Theming</a>.
           </>
         ),
       },
@@ -276,7 +280,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Turns the plane into a map; auto-axes go off when it is set. See <a href="/marks/geo">Geo</a>.
+            Turns the plane into a map. When <code className="inline">projection</code> is set, the automatic axes default to off. See <a href="/marks/geo">Geo</a>.
           </>
         ),
       },
@@ -286,7 +290,7 @@ export const api: ApiEntry[] = [
         default: "0 / []",
         desc: (
           <>
-            The stage a multi-step elicitation starts on, and the caption for each. See <a href="/editing/probe#basics">Stages</a>.
+            The stage a multi-step elicitation starts on, and a caption for each stage. See <a href="/editing/probe#basics">Stages</a>.
           </>
         ),
       },
@@ -294,7 +298,11 @@ export const api: ApiEntry[] = [
         name: "overflow",
         type: "'hidden' | 'visible'",
         default: "'hidden'",
-        desc: "Whether marks are clipped to the plot viewport. 'visible' lets a radial or gauge label sit in the margin band.",
+        desc: (
+          <>
+            <code className="inline">&apos;hidden&apos;</code> clips marks to the plot viewport. <code className="inline">&apos;visible&apos;</code> lets a radial or gauge label draw in the margin.
+          </>
+        ),
       },
       {
         name: "renderer",
@@ -302,7 +310,7 @@ export const api: ApiEntry[] = [
         default: "'svg'",
         desc: (
           <>
-            Draws the scene and reports gestures. <code className="inline">&apos;svg&apos;</code> draws SVG; <code className="inline">&apos;canvas&apos;</code> draws to a canvas. A JSON spec takes the same names. A renderer instance of your own works too. See <a href="/renderers">Renderers</a>.
+            Draws the scene and reports gestures. <code className="inline">&apos;svg&apos;</code> draws SVG, and <code className="inline">&apos;canvas&apos;</code> draws to a canvas. A JSON spec takes the same names. In JavaScript, you can also pass a renderer instance of your own. See <a href="/renderers">Renderers</a>.
           </>
         ),
       },
@@ -313,7 +321,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        What <code className="inline">Elicit.dataset</code> returns. It reads and writes the data from outside any chart, and every chart over it redraws on a change. A chart carries the same methods, so <code className="inline">chart.getData()</code> is <code className="inline">chart.dataset.getData()</code>.
+        What <code className="inline">Elicit.dataset</code> returns. The dataset&rsquo;s methods read and write the data from outside any chart, and every chart over the dataset redraws after a change. A chart carries the same methods: <code className="inline">chart.getData()</code> calls <code className="inline">chart.dataset.getData()</code>.
       </>
     ),
     signatures: [
@@ -338,7 +346,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A chart over this dataset. Make as many as you need. See <a href="/dataset">Datasets &amp; linked charts</a>.
+            Creates a chart over this dataset. Create as many charts as you need. See <a href="/dataset">Datasets &amp; linked charts</a>.
           </>
         ),
       },
@@ -348,7 +356,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A deep copy of the answer, excluding context rows. A bare schema or a single table named <code className="inline">data</code> returns an array. Networks and renamed tables return arrays keyed by table name.
+            Returns a deep copy of the answer, without context rows. A bare schema, or a single table named <code className="inline">data</code>, returns an array. A network or renamed tables return arrays keyed by table name.
           </>
         ),
       },
@@ -358,7 +366,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A deep copy of the schema with short field definitions expanded into objects, including any domain an <a href="/editing/axis">editable axis</a> reshaped. Your original <code className="inline">spec.schema</code> is never mutated.
+            Returns a deep copy of the schema, with each shorthand field definition expanded into an object. The copy includes any domain an <a href="/editing/axis">editable axis</a> changed. Elicit.js never mutates your <code className="inline">spec.schema</code>.
           </>
         ),
       },
@@ -368,7 +376,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Replace the rows and redraw every chart. An existing selection clears and fires <code className="inline">select</code>. Bypasses constraints — it is a trusted seed or reset, not an edit — and clears the <a href="/editing/history">undo history</a> for the same reason.
+            Replaces the rows and redraws every chart. A non-empty selection clears and fires <code className="inline">select</code>. <code className="inline">setData</code> sets trusted seed rows, so the new rows skip the constraints and the <a href="/editing/history">undo history</a> clears.
           </>
         ),
       },
@@ -378,7 +386,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Set a field&rsquo;s domain, for a zoom button or a reset. An unchanged domain returns <code className="inline">false</code> without an undo step. One undo step; <code className="inline">null</code> restores the declared domain. A temporal end may be an ISO string, and <code className="inline">null</code> at an end means no limit on that side. Every chart shares the domain. See <a href="/editing/axis#set-domain">Zoom &amp; pan</a>.
+            Sets a field&rsquo;s domain as one undo step, for a zoom button or a reset. <code className="inline">null</code> restores the declared domain. A temporal end may be an ISO string, and <code className="inline">null</code> at one end leaves that side unbounded. An unchanged domain returns <code className="inline">false</code> and adds no undo step. Every chart over the dataset draws the new domain. See <a href="/editing/axis#set-domain">Zoom &amp; pan</a>.
           </>
         ),
       },
@@ -388,7 +396,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Write one cell from outside any chart. Runs the dataset&rsquo;s constraints and the lock; one undo step. See <a href="/dataset#set">Write from outside a chart</a>.
+            Writes one cell from outside any chart, as one undo step. The write runs the dataset&rsquo;s constraints and then the lock. See <a href="/dataset#set">Writing from outside a chart</a>.
           </>
         ),
       },
@@ -398,7 +406,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            <code className="inline">change</code> fires once per commit with the new data; <code className="inline">select</code> fires when the <a href="/editing/selection">selection</a> moves; <code className="inline">hover</code> fires when the <a href="/dataset#hover">linked hover</a> moves. Returns a function that removes the listener.
+            <code className="inline">change</code> fires once per commit with the new data. <code className="inline">select</code> fires when the <a href="/editing/selection">selection</a> changes, and <code className="inline">hover</code> fires when the <a href="/dataset#hover">linked hover</a> changes. Returns a function that removes the listener.
           </>
         ),
       },
@@ -408,7 +416,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Step one <b>gesture</b>, whichever chart it happened in, and report whether they moved. See <a href="/editing/history">History &amp; undo</a>.
+            Reverts or reapplies one <b>gesture</b>, from whichever chart made the gesture. Each returns whether the history moved. See <a href="/editing/history">History &amp; undo</a>.
           </>
         ),
       },
@@ -418,7 +426,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Group writes in one undo step. Pass a synchronous callback or call the returned closer yourself. See <a href="/editing/external-controls#transaction">Several writes, one undo step</a>.
+            Groups writes into one undo step. Pass a synchronous callback, or call <code className="inline">transaction()</code> and later call the closer it returns. See <a href="/editing/external-controls#transaction">Grouping several writes into one undo step</a>.
           </>
         ),
       },
@@ -428,7 +436,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Set and read the hovered row, which every chart with a linked hover shows. A row of the primary table is its index, another table&apos;s row is <code className="inline">{"{ table, index }"}</code>. <code className="inline">hover(null)</code> clears it. See <a href="/dataset#hover">Linked hover</a>.
+            Sets and reads the hovered row, which every chart with a linked hover draws. A row of the primary table is its index. A row of another table is <code className="inline">{"{ table, index }"}</code>. <code className="inline">hover(null)</code> clears the hover. See <a href="/dataset#hover">Linked hover</a>.
           </>
         ),
       },
@@ -438,7 +446,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Select by row reference, field value or predicate. Pass <code className="inline">{"{ all: true }"}</code> to <code className="inline">selectWhere</code> for every match. Every chart shows the selection. See <a href="/editing/selection">Selection</a>.
+            Selects rows by row reference, field value or predicate. <code className="inline">selectWhere</code> selects the first match, and <code className="inline">{"{ all: true }"}</code> selects every match. Every chart draws the selection. See <a href="/editing/selection">Selection</a>.
           </>
         ),
       },
@@ -446,12 +454,16 @@ export const api: ApiEntry[] = [
         name: "getSelection() / getSelectionAll()",
         type: "→ RowRef | null / RowRef[]",
         default: "—",
-        desc: "The first selected row or null, and the full list of selected rows. A row of the primary table is its index; a row of another table is { table, index }.",
+        desc: (
+          <>
+            <code className="inline">getSelection()</code> returns the first selected row or <code className="inline">null</code>. <code className="inline">getSelectionAll()</code> returns every selected row. A row of the primary table is its index. A row of another table is <code className="inline">{"{ table, index }"}</code>.
+          </>
+        ),
       },
     ],
     returns: (
       <>
-        <code className="inline">change</code> is the seam to the rest of your app: a survey posts <code className="inline">getData()</code> on submit, a live app writes it through on every commit.
+        A survey posts <code className="inline">getData()</code> on submit. A live app listens for <code className="inline">change</code> and saves the data after every commit.
       </>
     ),
   },
@@ -460,7 +472,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        What <code className="inline">Elicit</code> and <code className="inline">ds.chart</code> return: a plain object, not a DOM node. <code className="inline">dom()</code> is the node to append. It carries every dataset method above, plus its own.
+        What <code className="inline">Elicit</code> and <code className="inline">ds.chart</code> return: a plain object. <code className="inline">dom()</code> returns the node to append. The chart carries every dataset method above, plus the methods below.
       </>
     ),
     signatures: [
@@ -481,7 +493,7 @@ export const api: ApiEntry[] = [
         name: "dom()",
         type: "→ HTMLDivElement",
         default: "—",
-        desc: "The chart's container. Append it where you like; it is the same node on every call.",
+        desc: "Returns the chart’s container element, the same node on every call. Append the node anywhere on the page.",
       },
       {
         name: "dataset",
@@ -489,7 +501,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The dataset this chart reads and writes. For <code className="inline">Elicit(spec)</code>, the one built from the same spec.
+            The dataset the chart reads and writes. For <code className="inline">Elicit(spec)</code>, the dataset built from the same spec.
           </>
         ),
       },
@@ -499,7 +511,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            <code className="inline">stage</code> fires when this chart&rsquo;s <a href="/editing/probe#basics">stage</a> changes. <code className="inline">render</code> fires after every frame the chart draws, and <code className="inline">destroy</code> once when <code className="inline">destroy()</code> is called. <code className="inline">change</code>, <code className="inline">select</code> and <code className="inline">hover</code> are the dataset&rsquo;s.
+            <code className="inline">stage</code> fires when this chart&rsquo;s <a href="/editing/probe#basics">stage</a> changes. <code className="inline">render</code> fires after every frame the chart draws. <code className="inline">destroy</code> fires once, when <code className="inline">destroy()</code> is called. <code className="inline">change</code>, <code className="inline">select</code> and <code className="inline">hover</code> subscribe to the dataset&rsquo;s events.
           </>
         ),
       },
@@ -509,7 +521,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Read and drive a multi-step elicitation from outside. Stages are per chart. See <a href="/editing/probe#basics">Stages</a>.
+            Read and set the stage of a multi-step elicitation from outside the chart. Each chart keeps its own stage. See <a href="/editing/probe#basics">Stages</a>.
           </>
         ),
       },
@@ -519,7 +531,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Replay a gesture on this chart through a named edit (a slider, a picker). Same dispatch as the pointer — constraints, undo, and <code className="inline">change</code> all run. <code className="inline">target</code> is a row index (default <code className="inline">0</code>), or <code className="inline">{'{ index, channel, side }'}</code> to name <a href="/editing/external-controls#targets">one handle of a row</a>. See <a href="/editing/external-controls">External controls</a>.
+            Runs the edit named <code className="inline">name</code> on this chart from outside, such as from a slider or a picker. The control takes the same path as a pointer gesture, so constraints, undo and <code className="inline">change</code> all run. <code className="inline">target</code> is a row index (default <code className="inline">0</code>), or <code className="inline">{'{ index, channel, side }'}</code> to name <a href="/editing/external-controls#targets">one handle of a row</a>. See <a href="/editing/external-controls">External controls</a>.
           </>
         ),
       },
@@ -529,7 +541,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Read what the chart draws: the drawn pieces, the piece at a point, a channel&rsquo;s scale, and the edits that can run now. Every value is a copy. See <a href="/editing/external-controls#reading">Reading the chart</a>.
+            Read what the chart draws. <code className="inline">scene()</code> returns the drawn pieces, <code className="inline">hit()</code> the piece at a point, <code className="inline">scale()</code> a channel&rsquo;s scale, and <code className="inline">edits()</code> the edits the marks declare, with whether each can run now. Every returned value is a copy. See <a href="/editing/external-controls#reading">Reading the chart</a>.
           </>
         ),
       },
@@ -539,7 +551,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The chart&rsquo;s size and margins, and the conversion between viewport pixels (<code className="inline">clientX</code>, <code className="inline">clientY</code>) and plot pixels.
+            <code className="inline">metrics()</code> returns the chart&rsquo;s size and margins. <code className="inline">toInner</code> converts viewport pixels (<code className="inline">clientX</code>, <code className="inline">clientY</code>) into plot pixels, and <code className="inline">toClient</code> converts plot pixels back.
           </>
         ),
       },
@@ -549,7 +561,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A copy of the chart&rsquo;s resolved theme: the defaults, then <code className="inline">setTheme()</code>, then <code className="inline">spec.theme</code>.
+            A copy of the chart&rsquo;s resolved theme: the defaults, then <code className="inline">setTheme()</code>, then <code className="inline">spec.theme</code>, each layer over the one before.
           </>
         ),
       },
@@ -559,7 +571,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Low-level: inject a renderer-shaped gesture event (inner pixels). Prefer <code className="inline">control</code> unless you already hold pixels.
+            Low-level: sends a renderer-shaped gesture event, in inner pixels, to the chart. Use <code className="inline">control</code> unless you already hold pixels.
           </>
         ),
       },
@@ -567,13 +579,21 @@ export const api: ApiEntry[] = [
         name: "destroy()",
         type: "void",
         default: "—",
-        desc: "Detach the chart from its dataset and stop its observers. Call it when you unmount the chart — a resize-observing chart outlives its node otherwise. Subscriptions through chart.on end. Dataset methods on the chart still work and can change other views.",
+        desc: (
+          <>
+            Detaches the chart from its dataset, stops its observers and releases its renderer. Call <code className="inline">destroy()</code> when you unmount the chart: a chart with <code className="inline">responsive: &apos;reflow&apos;</code> otherwise keeps observing the removed node. Listeners added through <code className="inline">chart.on</code> stop firing. Dataset methods on the destroyed chart still run and still change the other charts.
+          </>
+        ),
       },
       {
         name: "destroyed",
         type: "boolean",
         default: "false",
-        desc: "True once destroy() has run. Read-only.",
+        desc: (
+          <>
+            <code className="inline">true</code> after <code className="inline">destroy()</code> runs. The property has no setter.
+          </>
+        ),
       },
     ],
   },

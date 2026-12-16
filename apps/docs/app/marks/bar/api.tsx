@@ -7,10 +7,10 @@ export const api: ApiEntry[] = [
     summary: (
       <>
         Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>.{' '}
-        <code className="inline">bar</code> infers orientation from which axis is a
-        band; <code className="inline">barY</code> forces vertical,{' '}
-        <code className="inline">barX</code> horizontal. All three share these
-        options.
+        <code className="inline">barY</code> draws vertical bars and{' '}
+        <code className="inline">barX</code> horizontal bars.{' '}
+        <code className="inline">bar</code> infers the orientation from the span channels,
+        then from the axis that has a band scale. All three take these options.
       </>
     ),
     signatures: [
@@ -25,8 +25,8 @@ export const api: ApiEntry[] = [
         default: '{}',
         desc: (
           <>
-            Channel map — one band axis (category) and one linear axis (value or a
-            span). See <b>Channels</b>.
+            The channels: a band axis for the category, and a linear axis for the
+            value or the span. See <b>Channels</b>.
           </>
         ),
       },
@@ -36,7 +36,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The shape's background image: a URL painted inside each shape in place of the fill. Takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> as channel params, as in CSS. See <a href="/marks/image#settings">Image</a>.
+            A background image: Elicit.js paints the image at a URL inside each bar in place of the fill. The channel takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> params, as in CSS. See <a href="/marks/image#settings">Image</a>.
           </>
         ),
       },
@@ -44,7 +44,14 @@ export const api: ApiEntry[] = [
         name: 'orientation',
         type: "'vertical' | 'horizontal'",
         default: 'auto',
-        desc: <>Override the inferred direction (bar only; barY/barX pin it).</>,
+        desc: (
+          <>
+            Sets the direction of the bars on <code className="inline">bar</code>.{' '}
+            <code className="inline">barY</code> sets <code className="inline">'vertical'</code>,
+            and <code className="inline">barX</code> sets{' '}
+            <code className="inline">'horizontal'</code>.
+          </>
+        ),
       },
       {
         name: 'handles / handleSize / handleColor',
@@ -52,11 +59,14 @@ export const api: ApiEntry[] = [
         default: 'true with a stack edit / 5 / theme',
         desc: (
           <>
-            Boundary dots on a stacked bar. Unset, they draw once a{' '}
-            <code className="inline">edit.stack.*</code> edit is wired.{' '}
-            <code className="inline">true</code> always draws them, as ink on a bar with no edit.{' '}
-            <code className="inline">'hit'</code> keeps them grabbable but invisible.{' '}
-            <code className="inline">false</code> is neither drawn nor grabbable.
+            The dots on the boundaries of a stacked bar. When{' '}
+            <code className="inline">handles</code> is unset, Elicit.js draws the boundary
+            handles if the mark carries an <code className="inline">edit.stack.*</code> edit.{' '}
+            <code className="inline">true</code> draws the handles on every stacked bar, as
+            plain ink when no edit grabs them. <code className="inline">'hit'</code> keeps the
+            handles grabbable and draws nothing. <code className="inline">false</code> removes
+            the handles. <code className="inline">handleSize</code> sets the handle radius in
+            px, and <code className="inline">handleColor</code> the handle fill.
           </>
         ),
       },
@@ -66,12 +76,12 @@ export const api: ApiEntry[] = [
         default: '—',
         desc: (
           <>
-            A linear-gradient fill over each bar&rsquo;s own box, in place of a flat{' '}
-            <code className="inline">fill</code>. <code className="inline">stops</code> is a
-            list of <code className="inline">[offset, colour]</code> with offsets 0–1;{' '}
-            <code className="inline">direction</code> is <code className="inline">'vertical'</code>{' '}
-            (default, bottom to top) or <code className="inline">'horizontal'</code> (left to
-            right).
+            Fills each bar with a linear gradient over the bar&rsquo;s own box, in place of
+            a flat <code className="inline">fill</code>. <code className="inline">stops</code>{' '}
+            lists <code className="inline">[offset, colour]</code> pairs, with offsets from 0
+            to 1. <code className="inline">direction</code> defaults to{' '}
+            <code className="inline">'vertical'</code>, from bottom to top.{' '}
+            <code className="inline">'horizontal'</code> runs from left to right.
           </>
         ),
       },
@@ -81,9 +91,9 @@ export const api: ApiEntry[] = [
         default: 'theme (0)',
         desc: (
           <>
-            Corner radius in px. Also available per datum as a{' '}
-            <code className="inline">cornerRadius</code> channel. Defaults to the theme&rsquo;s{' '}
-            <code className="inline">marks.bar.cornerRadius</code>.
+            Sets the corner radius in px for every bar. A function of the row, or a{' '}
+            <code className="inline">cornerRadius</code> channel, sets the radius per row.
+            Defaults to the theme&rsquo;s <code className="inline">marks.bar.cornerRadius</code>.
           </>
         ),
       },
@@ -93,7 +103,7 @@ export const api: ApiEntry[] = [
         default: '—',
         desc: (
           <>
-            Mark-level edits; per-channel edits live in{' '}
+            The edits that act on the whole mark. An edit on one channel goes in{' '}
             <code className="inline">channels[ch].edit</code>. A stacked bar also takes{' '}
             <code className="inline">edit.stack.cut()</code>,{' '}
             <code className="inline">edit.stack.edge()</code> and{' '}
@@ -105,22 +115,33 @@ export const api: ApiEntry[] = [
         name: 'fill, stroke, …',
         type: 'style',
         default: "fill: 'steelblue'",
-        desc: <>Style shorthands / channels (see the style surface on any mark).</>,
+        desc: (
+          <>
+            Constant styles for every bar, set on the mark. A style that encodes a field
+            goes in <code className="inline">channels</code>.
+          </>
+        ),
       },
     ],
     channels: [
       {
         name: 'x',
         type: 'band | linear',
-        desc: <>Category (band) or value (linear), depending on orientation.</>,
+        desc: (
+          <>
+            The category on a band scale for vertical bars, or the value on a linear scale
+            for horizontal bars.
+          </>
+        ),
       },
       {
         name: 'y',
         type: 'band | linear',
         desc: (
           <>
-            The other axis. The value axis carries{' '}
-            <code className="inline">edit: move()</code> to make bars draggable.
+            The value on a linear scale for vertical bars, or the category on a band scale
+            for horizontal bars. Put <code className="inline">edit: move()</code> on the value
+            channel to drag the bars.
           </>
         ),
       },
@@ -129,24 +150,31 @@ export const api: ApiEntry[] = [
         type: 'linear',
         desc: (
           <>
-            Explicit vertical span (barY) — draw between two values instead of from
-            the baseline. With one end given, the other is the baseline.
+            The ends of a vertical span on <code className="inline">barY</code>: each bar
+            runs from <code className="inline">y1</code> to <code className="inline">y2</code>.
+            With one end given, the other end sits at the baseline.
           </>
         ),
       },
       {
         name: 'x1 / x2',
         type: 'linear',
-        desc: <>Explicit horizontal span (barX) — a Gantt-style range per category.</>,
+        desc: (
+          <>
+            The ends of a horizontal span on <code className="inline">barX</code>: each bar
+            runs from <code className="inline">x1</code> to <code className="inline">x2</code>,
+            as in a Gantt chart. With one end given, the other end sits at the baseline.
+          </>
+        ),
       },
       {
         name: 'xOffset / yOffset',
         type: 'band',
         desc: (
           <>
-            A second category nested inside each <code className="inline">x</code> (or{' '}
-            <code className="inline">y</code>) category: one sub-band per value, for
-            grouped bars.
+            Splits each <code className="inline">x</code> (or{' '}
+            <code className="inline">y</code>) category into one sub-band per value of a
+            second categorical field, for grouped bars.
           </>
         ),
       },
@@ -155,10 +183,11 @@ export const api: ApiEntry[] = [
         type: 'categorical | ordinal field',
         desc: (
           <>
-            Stack the bars that share a band. The field names each segment and sets
-            their order (its schema domain, else first appearance).{' '}
-            <code className="inline">edit.stack.cut()</code> writes a new segment&rsquo;s
-            category into it. Declare a schema domain covering the stacked total.
+            Stacks the rows that share a band. The field names each segment and orders the
+            segments by the field&rsquo;s schema domain, then by first appearance.{' '}
+            <code className="inline">edit.stack.cut()</code> writes the new segment&rsquo;s
+            category to the field. Declare a schema domain on the value field that covers
+            the stacked total.
           </>
         ),
       },
@@ -167,22 +196,30 @@ export const api: ApiEntry[] = [
         type: 'px',
         desc: (
           <>
-            Corner radius per bar. Bound to a field, it reads the field as pixels. To scale
-            the field instead, give it a <code className="inline">scale: {'{'} range {'}'}</code>{' '}
-            in pixels.
+            Sets each bar&rsquo;s corner radius in px. A field on{' '}
+            <code className="inline">cornerRadius</code> gives the radius in px directly. To
+            convert the field through a scale, give the channel{' '}
+            <code className="inline">scale: {'{'} range {'}'}</code> in px.
           </>
         ),
       },
       {
         name: 'fill, stroke, strokeWidth, opacity',
         type: 'const | field',
-        desc: <>Standard style surface; a field tints through the ordinal palette.</>,
+        desc: (
+          <>
+            A constant, or a field converted through the channel&rsquo;s scale. On{' '}
+            <code className="inline">fill</code> and <code className="inline">stroke</code>, a
+            categorical field takes an <code className="inline">ordinal</code> scale and a
+            quantitative field a <code className="inline">sequential</code> scale.
+          </>
+        ),
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one <code className="inline">rect</code> per datum,
-        styled through the standard surface.
+        A <b>mark</b> that draws one <code className="inline">rect</code> per row, and one
+        handle circle per stack boundary when boundary handles are drawn.
       </>
     ),
   },

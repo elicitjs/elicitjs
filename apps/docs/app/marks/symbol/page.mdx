@@ -17,35 +17,35 @@ export default function Layout({ children }) {
 
 # Symbol & Emoji
 
-<Lead>The `symbol` channel maps a category to a **glyph**, an emoji or a unicode shape, as `fill` maps a category to a colour. It is a channel, not a mark: `point`, `dotStack` and `waffle` draw the glyph in place of their circle or rect, and [`shape`](/marks/shape) reads it as a named shape or SVG path. The elicited value is the category. Edit it with `cycle()` or `edit.legend.category()`.</Lead>
+<Lead>The `symbol` channel assigns each category a **glyph**, an emoji or a unicode shape, as `fill` assigns each category a colour. `point`, `dotStack` and `waffle` draw the glyph in place of their circle or cell, and [`shape`](/marks/shape) draws the `symbol` value as a named shape or an SVG path. The category is the elicited value, and `cycle()` or `edit.legend.category()` changes the category.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="point" title="Emoji points — click to cycle">
+<Section id="point" title="Emoji points that cycle on click">
 
-Here the `y` position and the glyph both encode `mood`. A `cycle()` on the `symbol` channel advances the category on click. The face changes and the point moves to its new row, since both channels read the same field.
+In this example, `y` and `symbol` both encode `mood`. `cycle()` on the `symbol` channel sets `mood` to the next category on each click. The face changes and the point moves to the row of the new mood, because both channels encode `mood`.
 
 <Example
   code={moodOverTheWeek}
   title="Mood over the week"
-  blurb="symbol maps the ordinal mood to a face; cycle() advances it on click."
+  blurb="symbol assigns each value of the ordinal field mood a face. cycle() sets mood to the next value on each click."
   try={(
     <>
-      <b>Click</b> a face to cycle its mood.
+      <b>Click</b> a face to cycle its mood. The face and its row change together.
     </>
   )}
 />
 
 </Section>
 
-<Section id="constant" title="One fixed glyph — no mapping">
+<Section id="constant" title="One glyph for every point">
 
-The `symbol: '⚽'` shorthand draws one glyph on every point. It desugars to a constant channel and skips the scale, as `fill: 'red'` does. Here the elicited value is `goals`: drag a ball up or down to set that stage's total.
+The `symbol: '⚽'` shorthand draws one glyph on every point. The shorthand sets a constant channel, which draws without the scale, as `fill: 'red'` does. In this example, the elicited value is `goals`, and you drag a ball up or down to set the stage's total.
 
 <Example
   code={worldCupGoals}
   title="World Cup goals"
-  blurb="A constant symbol: '⚽' — one glyph for every point, no scale. The elicited value is goals; drag a ball up or down to set it."
+  blurb="symbol: '⚽' draws the same glyph on every point, without a scale. move() on y writes goals for the stage."
   try={(
     <>
       <b>Drag</b> a ⚽ up or down to change that stage's goals.
@@ -55,48 +55,48 @@ The `symbol: '⚽'` shorthand draws one glyph on every point. It desugars to a c
 
 </Section>
 
-<Section id="tokens" title="Emoji tokens — drop and remove">
+<Section id="tokens" title="Emoji tokens that you add and remove">
 
-A constant `symbol` shorthand makes every token the same glyph. `create` and `remove` work as on plain dots, here as a ⭐ star-rating counter.
+A constant `symbol` draws every token as the same glyph. `create` and `remove` add and delete tokens as they do on plain dots. In this example, the tokens count ⭐ ratings.
 
 <Example
   code={starTokens}
   title="Star tokens"
-  blurb="dotStack of ⭐ tokens; click a slot to add, click a star to remove."
+  blurb="dotStack draws one ⭐ per rating. create() adds a star to the column you click, and remove() deletes the star you click."
   try={(
     <>
-      <b>Click</b> a column to add a ⭐, <b>click</b> a ⭐ to remove it.
+      <b>Click</b> a column to add a ⭐, or <b>click</b> a ⭐ to remove it.
     </>
   )}
 />
 
 </Section>
 
-<Section id="waffle" title="Emoji waffle — count in glyphs">
+<Section id="waffle" title="Emoji waffle cells that count in glyphs">
 
-A `symbol` channel draws every waffle cell as its category's glyph, so you count a quantity in 🍎. Drag to fill. Empty cells draw faint and stay grabbable.
+A `symbol` channel draws every waffle cell as its category's glyph, so the chart counts a quantity in 🍎. `edit.waffle.fill()` sets the count as you drag. Empty cells draw at 20% opacity and still take a grab.
 
 <Example
   code={fruitBasket}
   title="Fruit basket"
-  blurb="Each category's cells render its emoji; edit.waffle.fill drags the count."
+  blurb="Each fruit's cells draw the fruit's emoji. edit.waffle.fill() on count sets n as you drag."
   try={(
     <>
-      <b>Drag</b> up a column to change its count.
+      <b>Drag</b> up or down a column. The column fills or empties to the pointer.
     </>
   )}
 />
 
 </Section>
 
-<Section id="legend" title="A glyph legend / picker">
+<Section id="legend" title="A glyph legend that sets the category">
 
-`legendSymbol({ edit: edit.legend.category() })` draws a row of glyphs you click to set the category. It is the same [legend](/marks/legend) as a colour legend, drawn with glyphs instead of swatches.
+`legendSymbol({ edit: edit.legend.category() })` draws a row of glyphs, and a click on a glyph sets the category. `legendSymbol` draws the same [legend](/marks/legend) as a colour legend, with glyphs in place of swatches.
 
 <Example
   code={pickAWeather}
-  title="Pick a weather"
-  blurb="A single-row answer whose glyph is set from the legend row."
+  title="A weather picker drawn as a glyph legend"
+  blurb="The data holds one row, and a click on a legend glyph sets the row's sky."
   try={(
     <>
       <b>Click</b> a glyph in the legend to set today's weather.

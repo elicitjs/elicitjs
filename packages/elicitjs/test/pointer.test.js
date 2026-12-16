@@ -229,6 +229,21 @@ describe('the canvas pointer binding', () => {
         expect(events.map((e) => e.type)).toEqual(['pointerover', 'pointerout']);
     });
 
+    it('over a hover-only node, shows the cursor of the editable node beneath it', () => {
+        const canvas = document.createElement('canvas');
+        // A label lit by a row-wide hover, drawn over the circle it names.
+        const circle = { type: 'circle', cx: 50, cy: 50, r: 20, featureId: 'dots', index: 0, editable: true, cursor: 'grab' };
+        const label = { type: 'text', x: 50, y: 50, text: 'you', fontSize: 11, featureId: 'labels', index: 0, hoverable: true };
+        const ctx = { scene: { children: [circle, label] }, width: 200, height: 200, margins: { left: 0, top: 0 }, planeOnTop: false, planeCursor: 'crosshair', onEvent: () => {} };
+        bindPointerEvents(canvas, () => ctx);
+        canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 50, clientY: 50 }));
+        expect(canvas.style.cursor).toBe('grab');
+        // With nothing editable beneath, a press reaches the plane, and the cursor shows the plane's.
+        ctx.scene.children = [label];
+        canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 51, clientY: 50 }));
+        expect(canvas.style.cursor).toBe('crosshair');
+    });
+
     it('shows the plane cursor over empty space, and asks a gated plane on hover', () => {
         const canvas = document.createElement('canvas');
         const events = [];

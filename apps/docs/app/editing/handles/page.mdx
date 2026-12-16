@@ -15,25 +15,25 @@ export default function Layout({ children }) {
 
 # Handles & affordances
 
-<Lead>Handles are grab targets on continuous shapes: curves, envelopes, partition seams and interval spans. They can be visible grips, invisible hit targets (`handles: 'hit'`) or boundary seams. Every mark sizes, colours and hit-tests them the same way.</Lead>
+<Lead>A **handle** gives you a point to grab on a continuous shape: a vertex of a line or area, a boundary between two slices, or an end of a span. `handles` sets whether a mark draws each handle as a visible grip, as an invisible grab target (`handles: 'hit'`) or not at all. Every mark that takes `handles` sizes, colours and hit-tests its handles the same way.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="contract" title="Visible grips vs. invisible hit targets">
 
-A line or area has no separate node per point to grab. Handles supply one.
+A line or area draws one path for each series, so the path offers no separate shape to grab at each row. Handles add a grab target at each vertex.
 
-Unset, a mark draws its handles where an edit reaches the row. `handles: true` draws a circular grip on each vertex, as ink when nothing edits the mark. `handles: 'hit'` draws no circles but keeps the enlarged hit targets along the path, so the chart stays uncluttered and still easy to drag. `handles: false` draws no handles, so an edit that targets them, such as a sweep or a nearest pick, has nothing to grab, and the chart warns.
+When `handles` is unset, a mark draws a handle on each row that an edit reaches. `handles: true` draws a circular grip on each vertex, and draws the grips as ink when the mark has no edit. `handles: 'hit'` draws no circles but keeps a transparent grab target at each vertex, so the chart stays uncluttered and the path stays easy to drag. `handles: false` draws no handles. An edit that aims at the handles, such as a sweep or a nearest pick, then has nothing to grab, and Elicit.js warns.
 
-On a `line` or `area`, a grip is filled with the row's resolved `fill` when the mark encodes one, otherwise its `stroke`. It is ringed with the theme's `handleStroke`. On a multi-series chart, each line's grips match it. `handleColor` sets one fill for every grip.
+On a `line`, a grip takes the row's resolved `fill` when the mark encodes `fill`, and otherwise the row's `stroke`. On an `area`, a grip takes the row's `stroke`, and otherwise the row's `fill`. The theme's `handleStroke` colours the ring around each grip. On a chart with several series, each line's grips therefore match the line's colour. `handleColor` sets one fill for every grip.
 
 <Example
   code={visibleVsInvisibleHandles}
-  title="Invisible hit targets (handles: 'hit')"
-  blurb="handles: 'hit' leaves no visible dots, but lets you drag along the top edge."
+  title="An area with invisible grab targets"
+  blurb="handles: 'hit' draws no dots on the area. move() on y still lets you drag each vertex of the top edge."
   try={(
     <>
-      <b>Drag</b> along the top edge of the area to reshape the distribution.
+      <b>Drag</b> a point on the top edge of the area. The top edge redraws at the new value of n.
     </>
   )}
 />
@@ -42,36 +42,36 @@ On a `line` or `area`, a grip is filled with the row's resolved `fill` when the 
 
 <Section id="seams" title="Boundary seams (arcs & stacked bars)">
 
-On a partition, handles sit at the **interior boundaries** between adjacent slices. An _n_-slice pie or stacked bar has _n_ − 1 boundary handles.
+On a pie, a donut or a stacked bar, the handles sit on the **interior boundaries** between neighbouring slices. A pie or stacked bar of _n_ slices draws _n_ − 1 boundary handles.
 
-`edit.stack.edge()` lets you drag a boundary to move value between the two slices beside it. The total stays constant.
+Drag a boundary with `edit.stack.edge()`, and one slice grows by the amount that the slice beside it loses. The total stays the same.
 
 <Example
   code={boundaryHandlesPie}
-  title="Drag slice boundaries"
-  blurb="Each handle pair-shifts adjacent shares while preserving the 100% total."
+  title="A pie with a handle on each boundary between slices"
+  blurb="edit.stack.edge() on the arc mark moves share between the two slices beside the dragged boundary. The three shares keep their total of 100."
   try={(
     <>
-      <b>Drag</b> any slice boundary to reallocate share between categories.
+      <b>Drag</b> a slice boundary. One slice grows, and the slice beside it shrinks by the same share.
     </>
   )}
 />
 
 </Section>
 
-<Section id="spans" title="Span endpoints & body brushes">
+<Section id="spans" title="Resizing and moving a span">
 
-On a mark with a range (`x1`/`x2` or `y1`/`y2`), handles sit at the span's endpoints.
+On a mark that draws a span from `x1` to `x2` or from `y1` to `y2`, the handles sit at the span's two ends.
 
-`brushSpan()` gives one mark two drags. Grab near an end to resize that bound, or grab the body to move the whole span. Drag the lower end past the upper one and the fields swap on release, so the order holds without a jump.
+`brushSpan()` gives one mark two drags. Grab within `edgeInset` pixels of an end to move that end, or grab the body to move the whole span. If you drag the lower end past the upper end, `brushSpan()` swaps the two fields when you release, so the order holds without a jump during the drag.
 
 <Example
   code={brushSpanHandles}
-  title="Resize edges or drag span body"
-  blurb="Grab within edgeInset pixels to resize an endpoint; grab the centre to slide the task."
+  title="Gantt bars that resize at the ends and move by the body"
+  blurb="brushSpan() on x1 and x2 moves one end of a task when you grab within edgeInset: 12 pixels of that end. A grab on the rest of the bar moves the whole task."
   try={(
     <>
-      <b>Drag</b> an end handle to resize · <b>drag</b> the bar body to move the whole range.
+      <b>Drag</b> an end of a bar to change the task's start or end. <b>Drag</b> the middle of the bar to move the whole task.
     </>
   )}
 />

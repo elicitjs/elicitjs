@@ -13,78 +13,88 @@ export default function Layout({ children }) {
 
 # Network UI
 
-<Lead>`ui.network()` is the [UI layer](/ui) for a node-link chart. Beside a port, **+** adds a linked node and two more icons connect and detach. A link carries icons to reverse it, put a node on it, and remove it. A right-click menu covers the plane, the nodes and the links, and a node that sizes from data gets resize grips. Each piece appears where the spec names the edit behind it.</Lead>
+<Lead>`ui.network()` adds the [UI layer](/ui) controls for a node-link chart. Beside a port, a **+** icon adds a linked node, and two more icons connect and detach links. Beside a link, icons reverse the link, put a node on the link and remove the link. A right-click menu acts on empty space, nodes and links, and a node mark that sizes nodes from data gets resize grips. Each control appears only where the spec declares the edit behind the control.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="board" title="A flowchart with its UI">
 
-The spec below is an ordinary [network](/marks/network) of [stickers](/marks/sticker) with [ports](/marks/network/ports#ports). Every edit the UI drives has a `name`. `ui.attach(chart, [ui.network()], { motion: true })` finds them by what they do, and fades its icons in and out.
+The spec below draws an ordinary [network](/marks/network) of [stickers](/marks/sticker) with [ports](/marks/network/ports#ports). Every edit that the UI drives has a `name`. `ui.attach(chart, [ui.network()], { motion: true })` finds each edit by what the edit does, and `motion: true` fades the icons in and out.
 
 <Example
   code={flowchart}
-  title="Notes, links and their icons"
-  blurb="Grow the board from a port's +, link and detach with the icons beside it, reverse a link, put a node on it or remove it from its icons, add and recolour notes from the menu, resize a note by its grips."
+  title="Notes and links edited from icons and a menu"
+  blurb="A port's + adds a linked note, and the icons beside the port link and detach. A link's icons reverse the link, put a note on the link or remove the link. The right-click menu adds and recolours notes, and the grips resize a note's width."
   try={(
     <>
-      Bring the pointer to the <b>edge of a note</b>. <b>Right-click</b> the board, a note or a link.
+      <b>Hover</b> the edge of a note to show a port&rsquo;s icons. <b>Right-click</b> the board, a note or a link to open the menu.
     </>
   )}
 />
 
 </Section>
 
-<Section id="ports" title="Add, link and detach at a port">
+<Section id="ports" title="Adding, linking and detaching at a port">
 
-Bring the pointer to a port and up to three icons appear outside the node, in line from its centre through the port, so on a round or slanted node they follow the outline. The port they belong to is lit, with the rest of the node's ports.
+Bring the pointer to a port, and up to three icons appear outside the node, on the line from the node's centre through the port. On a round or turned node, the icons follow the outline. The port that the icons belong to is lit, along with the node's other ports.
 
-**+** adds a node on that side and links this port to it. The new node takes this node's category and size, and sits one gap out from the side. Where another node is in the way, or the plot ends, it steps along the side to the nearest free spot. The node and its link are one undo step. Drag the **+** to draw the link yourself: drop it on a node to link to that node, or on empty space to make the new node there.
+**+** adds a node on the port's side and links the port to the new node. The new node takes the category and size of the node that the port belongs to, and sits 56px out from the side. When another node or the edge of the plot is in the way, the new node steps along the side to the nearest free spot. Adding the node and its link takes one undo step. Drag the **+** to draw the link yourself: drop the **+** on a node to link to that node, or on empty space to create the new node there.
 
-The **link** icon connects to a node that is already on the board. Drag it to the node, or click it and then click the node. The link follows the pointer until that second click, and Escape cancels. The icon shows only where a new link could land.
+The **link** icon connects the port to a node already on the board. Drag the icon to the node, or click the icon and then click the node. The link follows the pointer until the second click, and Escape cancels the link. The icon shows only where a new link from the port could land.
 
-At a port that holds a link, the **detach** icon takes it off. Drag the icon to re-point that end of the link to another node. Click it to remove the link. With several links at the port, the click lists them and you choose one.
+At a port that holds a link, the **detach** icon disconnects the link. Drag the icon to point that end of the link at another node. Click the icon to remove the link. When several links meet at the port, the click lists the links, and you choose one.
 
 </Section>
 
-<Section id="links" title="Reverse, split and remove a link">
+<Section id="links" title="Reversing, splitting and removing a link">
 
-Bring the pointer to a link and its icons appear beside it, where the pointer met it. The link's ends are lit. Reverse swaps the link's direction, and each node keeps the port the link meets it at. Where the links table holds one link between two nodes and the opposite link is already there, reverse is not offered, and the menu shows it greyed out. **+** puts a new node on the link where the pointer met it: the link now ends at the new node, and a new link runs on to where the old one went, at the same port. The new node takes the category and size of the node the link comes from, and the change is one undo step. The bin removes the link. The right-click menu on a link offers reverse and remove.
+Bring the pointer to a link, and the link's icons appear beside the link, at the point the pointer reached. The link's ends are lit. The reverse icon swaps the link's direction, and each node keeps the port where the link meets the node. When the links table allows one link between two nodes and the opposite link already exists, the reverse icon does not show, and the menu greys out Reverse. The **+** icon puts a new node on the link at that point: the link now ends at the new node, and a new link runs from the new node to the old link's far end. The new link lands where the old link met the far node, so the new link takes the same port when the old link ended at a port. The new node takes the category and size of the node that the link comes from, and the change takes one undo step. The bin icon removes the link. The right-click menu on a link offers Reverse and Remove link.
 
-`links: { items }` adds icons of your own after these, in the shape of [`ui.actions`](/ui#actions) items. An item with `edit` fires that edit on the link. One with `onClick` gets the link's view, so it can write the link's row:
+`links: { items }` adds your own icons after the built-in icons, each shaped like a [`ui.actions`](/ui#actions) item. An item with `edit` fires that edit on the link. An item with `onClick` receives the link's view, so the handler can write the link's row:
 
 ```js
-ui.network({ links: { items: [
-  { icon: "minus", label: "Make it −", show: (v) => v.datum?.sign !== "-", onClick: (v) => chart.control("sign", v.index).set("-") },
-] } })
+ui.network({
+  links: {
+    items: [
+      {
+        icon: "minus",
+        label: "Make it −",
+        show: (v) => v.datum?.sign !== "-",
+        onClick: (v) =>
+          chart.control("sign", v.index).set("-"),
+      },
+    ],
+  },
+});
 ```
 
 </Section>
 
 <Section id="reach" title="Reaching the icons">
 
-Icons stay while the pointer travels to them, and for a moment after it leaves what they belong to. One set shows at a time: near a port, the port's icons replace a link's.
+The icons stay while the pointer travels to them, and for a moment after the pointer leaves the port or link. One set of icons shows at a time: near a port, the port's icons replace a link's icons.
 
 </Section>
 
-<Section id="menu" title="Add, recategorise and remove from the menu">
+<Section id="menu" title="Adding, recategorising and removing from the menu">
 
-Right-click empty space to add a node there. When the node mark binds `fill` to a categorical field, the menu lists the categories, and the new node takes the one you choose as a single undo step. Right-click a node to change its category or remove it. Removing a node removes its links.
+Right-click empty space to add a node there. When the node mark's `fill` encodes a categorical field, the menu lists the categories, and the new node takes the category you choose, in a single undo step. Right-click a node to change the node's category or remove the node. Removing a node also removes the node's links.
 
-`menu: { channel }` names another channel for the categories, and `menu: false` leaves the menu out.
+`menu: { channel }` takes the categories from another channel. `menu: false` turns the menu off.
 
 </Section>
 
-<Section id="resize" title="Resize a node">
+<Section id="resize" title="Resizing a node">
 
-A node mark that binds `width` or `height` to a field gets [resize grips](/ui#handles). A port sits in the middle of each side, so the grips take the corners, clear of the ports. With both `width` and `height` as data, there is one on each corner and it moves both sides; with only `width`, the two bottom corners move the left and right sides.
+A node mark that encodes a field on `width` or `height` gets [resize grips](/ui#handles). A port sits in the middle of each side, so the grips sit on the corners, clear of the ports. When both `width` and `height` encode fields, a grip sits on each corner and moves the two sides that meet there. When only `width` encodes a field, the two bottom corners move the left and right sides. When only `height` encodes a field, the two right corners move the top and bottom sides.
 
 </Section>
 
 <Section id="needs" title="What the spec declares">
 
-Each action needs one named edit. An action whose edit is missing is left out; an edit that is there with no `name` logs a warning.
+Each action requires one named edit. When the edit is missing, the UI leaves the action out. When the edit has no `name`, the UI leaves the action out and logs a warning.
 
-| Action | Edit | Where it goes |
+| Action | Edit | Mark or channel that carries the edit |
 | --- | --- | --- |
 | **+** beside a port | `edit.network.connect({ name })` and `create({ name })` | the `ports` channel; the node mark |
 | Link icon beside a port | `edit.network.connect({ name })` | the node mark's `ports` channel |
@@ -97,6 +107,6 @@ Each action needs one named edit. An action whose edit is missing is left out; a
 | A node's category | none | a categorical `fill` on the node mark |
 | Resize a node | none | a field on `width` or `height` |
 
-`gesture: "commit"` on `create`, `remove` and `reverse` keeps them for the UI, so a plain click on the board adds and removes nothing. `ui.network({ edits: { connect, rewire, reverse, unlink, remove, create } })` names an edit yourself where the chart has several of a kind.
+`gesture: "commit"` on `create`, `remove` and `reverse` leaves those edits to the UI, so a plain click on the board adds and removes nothing. Where the chart has several edits of one kind, name the edit behind each action with `ui.network({ edits: { connect, rewire, reverse, unlink, remove, create } })`.
 
 </Section>

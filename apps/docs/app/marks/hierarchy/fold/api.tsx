@@ -5,10 +5,11 @@ export const api: ApiEntry[] = [
     name: "fold",
     summary: (
       <>
-        A channel on the mark drawing a hierarchy&rsquo;s nodes. A node that holds others
-        and reads <code className="inline">true</code> is folded: its contents are hidden,
-        it is drawn at its empty size, and links to its contents are drawn to it. Folding
-        writes only this column.
+        A channel on the mark that draws a hierarchy&rsquo;s nodes. When the channel reads{" "}
+        <code className="inline">true</code> for a node that holds others, Elicit.js hides the
+        node&rsquo;s contents, draws the node at its empty size, and draws each link to the
+        contents to the node instead. Folding writes only the{" "}
+        <code className="inline">fold</code> column.
       </>
     ),
     signatures: ['fold: { field, edit?, room?, drop? }', "fold: { fn }"],
@@ -19,7 +20,7 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             <code className="inline">edit.hierarchy.fold()</code> draws a button on every node
-            that holds others, which folds and opens it.
+            that holds others. The button folds and opens the node.
           </>
         ),
       },
@@ -29,8 +30,9 @@ export const api: ApiEntry[] = [
         default: '"push"',
         desc: (
           <>
-            Opening a node moves its neighbours aside (<code className="inline">"push"</code>) or
-            draws it over them (<code className="inline">"overlap"</code>).
+            <code className="inline">"push"</code> moves a node&rsquo;s neighbours aside when the
+            node opens. <code className="inline">"overlap"</code> draws the open node over its
+            neighbours.
           </>
         ),
       },
@@ -40,8 +42,9 @@ export const api: ApiEntry[] = [
         default: '"open"',
         desc: (
           <>
-            A node dragged onto a folded one opens it (<code className="inline">"open"</code>), or
-            goes inside and leaves it folded (<code className="inline">"stay"</code>).
+            <code className="inline">"open"</code> opens a folded node when you drag another
+            node onto the folded node. <code className="inline">"stay"</code> puts the dragged
+            node inside and leaves the folded node folded.
           </>
         ),
       },
@@ -52,9 +55,10 @@ export const api: ApiEntry[] = [
     json: ['edit.hierarchy.fold'],
     summary: (
       <>
-        Fold a node that holds others, or open it: it writes the column behind the
-        node mark&rsquo;s <code className="inline">fold</code> channel. On that channel it
-        draws a button; on the mark&rsquo;s <code className="inline">edits</code> it takes a{" "}
+        Folds or opens a node that holds others, by writing the column behind the node
+        mark&rsquo;s <code className="inline">fold</code> channel. On the{" "}
+        <code className="inline">fold</code> channel, the edit draws a button. In the
+        mark&rsquo;s <code className="inline">edits</code>, the edit takes a{" "}
         <code className="inline">click</code>, <code className="inline">dblclick</code> or{" "}
         <code className="inline">commit</code> gesture.
       </>

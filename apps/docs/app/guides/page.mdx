@@ -13,39 +13,43 @@ export default function Layout({ children }) {
 
 # Guides
 
-<Lead>A guide draws the **rule** and the **state**: what a gesture is allowed to do, and what is left to do. It views the interface's state rather than rows, so it has no channels, no table and no `edit`, and writes no data. Declare one in `guides: [...]`, or let an edit draw its own with `guide:`. Guides rebuild every render and let every gesture pass through. For hovered, selected and grabbed feedback, see [Effects](/effects).</Lead>
+<Lead>A **guide** draws a statement about the chart: what a gesture is allowed to do, or what is left to do. A guide reads the chart's state, such as the rows, the scales and the pointer, and writes no data, so a guide takes no channels, no table and no `edit`. Declare guides in `guides: [...]`, or set `guide:` on an edit to have the edit draw its own rules. Elicit.js rebuilds every guide on each render, and every gesture passes through a guide to the marks beneath it. For hovered, selected and grabbed feedback, see [Effects](/effects).</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="two-kinds" title="Which kind you want">
+<Section id="two-kinds" title="Choosing where to declare a guide">
 
-The two differ in who declares them.
+A guide is declared in one of two places: on an edit, or in the spec's `guides` list.
 
-**`guide:` on an edit** draws the edit's own rules. It already knows the channel, the scale and the constraints that gate it, so you repeat none of them. Use it to show what a gesture is allowed to do. See [Edit guides](/guides/edit).
+**`guide:` on an edit** draws the edit's own rules. The edit already knows its channel, its scale and the constraints that apply to it, so you repeat none of them. Use `guide:` to show what a gesture is allowed to do. See [Edit guides](/guides/edit).
 
-**`guides: [...]` on the spec** draws a statement you choose, from whatever you compute out of the guide context:
+**`guides: [...]` on the spec** draws a statement that you choose, computed from the guide context:
 
-- [Rules, regions & counts](/guides/rules): `guides.rule`, `guides.region`, `guides.image`, `guides.remaining` and `guides.proximity`.
-- [Tooltips & crosshair](/guides/tooltips): `guides.tip` and `guides.crosshair`, which follow the pointer.
-- [Annotations](/guides/annotate): `guides.annotate`, a note on what to do or what a piece means.
-- [Widget guides](#widget-guides): the chrome of the survey widgets.
-- `guides.custom` draws your own nodes.
+- `guides.rule`, `guides.region`, `guides.image`, `guides.remaining` and `guides.proximity` draw reference lines, shaded bands, a picture behind the marks, the remainder of a budget and the reach of a proximity pick. See [Rules, regions & counts](/guides/rules).
+- `guides.tip` and `guides.crosshair` follow the pointer and show the values under it. See [Tooltips & crosshair](/guides/tooltips).
+- `guides.annotate` writes a note that says what to do or what a piece means. See [Annotations](/guides/annotate).
+- `guides.prompt`, `guides.options`, `guides.cellGrid`, `guides.sliderTrack` and `guides.quadrants` draw the chrome of the survey widgets. See [Widget guides](#widget-guides).
+- `guides.custom` draws nodes that you build. With `{ tracksPointer: true }`, Elicit.js draws a custom guide again each time the pointer moves, so the guide can read `ui.pointer` and `ui.hit`.
 
-Use the edit-owned form when the edit already knows what you want to draw. A `guides.rule` at a `clamp` limit restates that limit in a second place, and the two can drift apart.
+Use an edit's `guide:` when the edit already knows what you want to draw. A `guides.rule` at a `clamp` limit repeats the limit in a second place, and a later change to the `clamp` leaves the rule at the old value.
 
 </Section>
 
 <Section id="live" title="Guides derived from the data">
 
-Every option takes a literal or a function of the guide context (`{ data, scales, features, ui, width, height, stage }`), so an annotation can read the rows it annotates. A function option is called again every frame. Two kinds of option are fixed: `mark` on a tip or a proximity ring and a crosshair's `x` and `y` are set when the guide is made, and a `format`, a tip's `text` and a remaining's `label` take the value or the row, not the context. Here one rule is a fixed target and the other is the running **mean**. Guides rebuild each render, so it recomputes on every commit. The band tracks the spread the same way.
+A guide option takes a literal or a function of the guide context, `{ data, scales, features, ui, width, height, stage }`, so a guide can read the rows that it describes. Elicit.js calls a function option again on every frame.
+
+A few options are read once, when the guide is made: `mark` on a tip or a proximity ring, a crosshair's `x` and `y`, and an annotation's `side`, `line`, `show`, `yield`, `width` and `fontSize`. A `format`, a tip's `text` and a remaining's `label` take a function of the value or the row, not of the context.
+
+In this example, one rule draws a fixed target at 50, and a second rule draws the mean of `y`. Elicit.js rebuilds the guides on each render, so the mean line moves after every commit. The band spans the lowest to the highest `y` in the same way.
 
 <Example
   code={aMeanLineThatChasesTheBars}
-  title="A mean line that chases the bars"
-  blurb={"guides.rule({ y: ({ data }) => d3.mean(data, (d) => d.y) }) reads the dataset."}
+  title="A rule drawn at the mean of the bars"
+  blurb="The mean rule's y is a function of the guide context, ({ data }) => d3.mean(data, (d) => d.y). The target rule's y is the literal 50."
   try={(
     <>
-      <b>Drag</b> a bar. The fixed target holds; the mean line and the band follow.
+      <b>Drag</b> a bar. The target line stays at 50, and the mean line and the band move to the new values.
     </>
   )}
 />
@@ -54,14 +58,14 @@ Every option takes a literal or a function of the guide context (`{ data, scales
 
 <Section id="widget-guides" title="Widget guides">
 
-The [widgets](/widgets) draw their chrome with guides you can also use in your own spec:
+The [widgets](/widgets) draw their chrome with the guides below, and you can put the same guides in your own spec:
 
-- `guides.prompt(text, { y })` draws the question in the top margin.
-- `guides.options({ labelOffset, size, control })` draws a choice's options, one per category, in the theme's [design](/widgets#designs): rings and labels by default. `size` is a ring's radius in px.
-- `guides.cellGrid({ padding })` draws a matrix's cells and headers, each cell inset by `padding` px.
-- `guides.sliderTrack({ format })` draws a slider's track with end labels.
-- `guides.quadrants({ xTitle, yTitle })` draws centred axes with a label at each end.
+- `guides.prompt(text, { y })` draws the question in the top margin. `y` sets the prompt's position in px, relative to the top of the plot, and defaults to `-18`.
+- `guides.options({ labelOffset, size, control })` draws one option for each category of a choice, in the theme's [design](/widgets#designs). The default design, `ring`, draws a ring and a label for each option, and joins the rings with a track when the options run in a row. `size` sets a ring's radius in px.
+- `guides.cellGrid({ padding })` draws a matrix's cells and headers. `padding` insets each cell, in px, and defaults to `3`.
+- `guides.sliderTrack({ format })` draws a slider's track and labels the two ends of the domain. `format` formats the two labels.
+- `guides.quadrants({ xTitle, yTitle })` draws axes through the centre of the plot and a label at each of the four ends.
 
-Each reads its colours from `theme.widget`.
+The five widget guides read their colours from `theme.widget`.
 
 </Section>

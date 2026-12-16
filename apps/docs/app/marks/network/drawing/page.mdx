@@ -14,44 +14,46 @@ export default function Layout({ children }) {
 
 # Drawing nodes
 
-<Lead>`node()` draws a network&rsquo;s nodes as dots with labels, and any other mark that draws a shape can draw them too, a `face` among them. Links meet the outline the mark draws. For the links themselves, their curves, arrowheads and labels, see [Drawing links](/marks/network/links).</Lead>
+<Lead>`node()` draws the nodes of a network as dots with labels. Any other mark that draws a shape, `face` among them, can also draw the nodes, and each link meets the outline that the node mark draws. [Drawing links](/marks/network/links) covers the curves, arrowheads and labels of the links.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="node-marks" title="What can be a node">
 
-Any mark that draws a shape at an `x` and a `y` can draw the nodes: `point`, `rect`, `text`, a `composite`, and the rest. Point it at the nodes table; channels, scales and edits work as usual. See [Which table a mark draws](/schema#table).
+Any mark that draws a shape at an `x` and a `y` can draw the nodes, such as `point`, `rect`, `text` or a `composite`. A mark with no `table` option draws the nodes table, as [Choosing which table a mark draws](/schema#table) describes. The mark's channels, scales and edits behave as on any other table.
 
-Links meet the outline the mark draws, and a [`ports`](/marks/network/ports#ports) channel puts ports on that outline, at the middle of each side:
+Each link meets the outline that the node mark draws. A [`ports`](/marks/network/ports#ports) channel puts ports on the same outline, at the middle of each side:
 
 <div className="api-table-wrap">
   <table className="api-table">
     <thead>
-      <tr><th>mark</th><th>a link meets</th></tr>
+      <tr><th>mark</th><th>where a link meets the node</th></tr>
     </thead>
     <tbody>
       <tr><td><code>point</code>, <code>node</code></td><td>the dot's circle, or a square symbol's edges</td></tr>
       <tr><td><code>ellipse</code></td><td>the ellipse, at <code>rx</code> and <code>ry</code></td></tr>
-      <tr><td><code>shape</code></td><td>the shape it draws: a triangle's sides, a star's points</td></tr>
+      <tr><td><code>shape</code></td><td>the drawn shape: a triangle's sides, a star's points</td></tr>
       <tr><td><code>rect</code>, <code>sticker</code></td><td>the box's edges and its rounded corners</td></tr>
-      <tr><td><code>text</code></td><td>the box around the measured text, so an emoji or a word works</td></tr>
-      <tr><td><code>face</code>, any <code>composite</code> placing parts in its <a href="/marks/composite#box">box</a></td><td>its first part that draws a shape, such as a face's head; else the box's circle</td></tr>
-      <tr><td>any other <code>composite</code></td><td>its first part that draws a shape</td></tr>
+      <tr><td><code>text</code></td><td>the box around the measured text, so an emoji or a word can be a node</td></tr>
+      <tr><td><code>face</code>, any <code>composite</code> placing parts in its <a href="/marks/composite#box">box</a></td><td>the first part that draws a shape, such as a face's head, else the circle of the box</td></tr>
+      <tr><td>any other <code>composite</code></td><td>the first part that draws a shape, else the box around the first <code>text</code> part</td></tr>
     </tbody>
   </table>
 </div>
 
-A glyph puts `ports` on its main shape: its first shape part, else the box's circle. When a glyph draws a shape and a label, links meet the shape, so a `node()`'s links meet its dot. A mark you write yourself hands its outline over with its box (`nodeBox`): a polygon, `round` for an ellipse, or a `cornerRadius`.
+Several marks can draw the nodes, each picking its rows with `where`. A link end meets the outline of a mark whose `where` returns `true` for the node's row. When a shape mark and a `text` mark both draw the row, the link meets the shape. A link meets a node that no mark draws at the node's centre, unless the link sets `curve: "orthogonal"` or pins a side at that end.
+
+A glyph puts `ports` on its main shape: the glyph's first shape part, else the circle of the glyph's box. When a glyph draws a shape and a label, links meet the shape, so the links of a `node()` meet the dot. A mark that you write yourself returns its outline with its box from `nodeBox`: an `outline` polygon, `round` for an ellipse, or a `cornerRadius`.
 
 <Example
   code={emojiNodes}
   title="Emoji as nodes"
-  blurb="A plain text() mark draws the nodes, with ports on every side of each emoji."
+  blurb="A text() mark draws each node as an emoji, and the ports channel puts ports on every side of each emoji."
   try={(
     <>
-      <b>Hover</b> an emoji and drag from a port to another to link them.{" "}
-      <b>Drag</b> an emoji to move it. <b>Hover</b> a link and drag its end to
-      re-point it, or into empty space to remove it.
+      <b>Hover</b> an emoji and drag from a port to another emoji to link the two.{" "}
+      <b>Drag</b> an emoji to move it. <b>Hover</b> a link and drag an end of the link to
+      another emoji to re-point the end, or into empty space to remove the link.
     </>
   )}
 />
@@ -60,16 +62,16 @@ A glyph puts `ports` on its main shape: its first shape part, else the box's cir
 
 <Section id="faces" title="Faces as nodes">
 
-To draw the nodes with [`face`](/marks/face), give it `x` and `y` columns on the nodes table and put the `ports` channel on it. Here a link leaves by the right or the bottom and arrives by the left or the top. The face keeps its own edits: `move` on the head, and `slide` on the mouth.
+To draw the nodes with [`face`](/marks/face), encode the `x` and `y` columns of the nodes table on the face, and put the `ports` channel on the face. In this example, a link leaves a face by the right or the bottom side and arrives by the left or the top side. The face keeps its own edits: `move` on `x` drags the face, and `slide` on `mouthCurve` bends the mouth.
 
 <Example
   code={facesAsNodes}
-  title="Whose mood rubs off on whom"
-  blurb="face() over a network's nodes table, with ports out on the right and bottom and in on the left and top."
+  title="Faces linked by whose mood affects whom"
+  blurb="face() draws the people table of a network. Links leave each face by ports on the right and bottom and arrive by ports on the left and top."
   try={(
     <>
-      <b>Hover</b> a face and drag from a port to another face to link them.{" "}
-      <b>Drag</b> a mouth to change the mood, or a face to move it.
+      <b>Hover</b> a face and drag from a port to another face to link the two.{" "}
+      <b>Drag</b> a mouth to change the mood, or drag a face to move the face.
     </>
   )}
 />

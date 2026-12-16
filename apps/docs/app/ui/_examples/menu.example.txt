@@ -1,10 +1,25 @@
 const chart = Elicit({
-  width: 460, height: 300,
-  margins: { top: 20, right: 20, bottom: 40, left: 44 },
+  width: 460,
+  height: 300,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 40,
+    left: 44,
+  },
   schema: {
-    cost:   { type: "quantitative", domain: [0, 100] },
-    impact: { type: "quantitative", domain: [0, 100] },
-    team:   { type: "categorical", domain: ["Design", "Research", "Build"] },
+    cost: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    impact: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    team: {
+      type: "categorical",
+      domain: ["Design", "Research", "Build"],
+    },
   },
   data: [
     { cost: 22, impact: 70, team: "Design" },
@@ -16,12 +31,22 @@ const chart = Elicit({
       id: "idea",
       size: 9,
       edits: [
-        // gesture: "commit" is a gesture no pointer makes, so only the menu fires these.
-        create({ name: "add", gesture: "commit" }),
-        remove({ name: "delete", gesture: "commit" }),
+        // gesture: "commit" is a gesture no pointer
+        // makes, so only the menu fires these.
+        create({
+          name: "add",
+          gesture: "commit",
+        }),
+        remove({
+          name: "delete",
+          gesture: "commit",
+        }),
       ],
       channels: {
-        x: { field: "cost", edit: move({ channels: ["x", "y"] }) },
+        x: {
+          field: "cost",
+          edit: move({ channels: ["x", "y"] }),
+        },
         y: { field: "impact" },
         fill: { field: "team" },
       },
@@ -34,9 +59,16 @@ mount(chart.dom());
 ui.attach(chart, [
   ui.contextMenu({
     items: [
-      // On empty space: add a point of the chosen team, there.
-      { edit: "add", channel: "fill", mark: "idea", label: "Add an idea for" },
-      // On a point: its team, then Remove.
+      // On empty space, this entry adds a point of the
+      // chosen team at the pointer.
+      {
+        edit: "add",
+        channel: "fill",
+        mark: "idea",
+        label: "Add an idea for",
+      },
+      // On a point, the menu lists the point's team and
+      // then Remove.
       { channel: "fill", label: "Team" },
       { separator: true },
       { edit: "delete" },

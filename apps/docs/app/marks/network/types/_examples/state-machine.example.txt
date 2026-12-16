@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 560, height: 240,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 560,
+  height: 240,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,23 +14,41 @@ const chart = Elicit({
       states: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          label: { type: "categorical", open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       transitions: {
         role: "links",
-        // A multidigraph with loops: two events may join the same pair of
-        // states, and an event may leave a state where it was.
+        // The three facts make a multidigraph with
+        // loops. Two events may join the same pair of
+        // states, and an event may lead from a state
+        // back to the same state.
         directed: true,
         multi: true,
         selfLoops: true,
         fields: {
           source: { type: "source" },
           target: { type: "target" },
-          event: { type: "categorical", open: true },
+          event: {
+            type: "categorical",
+            open: true,
+          },
         },
       },
     },
@@ -36,13 +60,41 @@ const chart = Elicit({
       { id: "open", label: "Open", x: 88, y: 62 },
     ],
     transitions: [
-      { source: "closed", target: "open", event: "open" },
-      { source: "open", target: "closed", event: "close" },
-      { source: "open", target: "closed", event: "slam" },
-      { source: "closed", target: "locked", event: "lock" },
-      { source: "locked", target: "closed", event: "unlock" },
-      { source: "locked", target: "locked", event: "wrong key" },
-      { source: "closed", target: "closed", event: "knock" },
+      {
+        source: "closed",
+        target: "open",
+        event: "open",
+      },
+      {
+        source: "open",
+        target: "closed",
+        event: "close",
+      },
+      {
+        source: "open",
+        target: "closed",
+        event: "slam",
+      },
+      {
+        source: "closed",
+        target: "locked",
+        event: "lock",
+      },
+      {
+        source: "locked",
+        target: "closed",
+        event: "unlock",
+      },
+      {
+        source: "locked",
+        target: "locked",
+        event: "wrong key",
+      },
+      {
+        source: "closed",
+        target: "closed",
+        event: "knock",
+      },
     ],
   },
   marks: [
@@ -58,10 +110,21 @@ const chart = Elicit({
       cornerRadius: 14,
       maxWidth: 90,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
         text: { field: "label" },
-        ports: { value: true, edit: edit.network.connect({ defaults: { event: "event" } }) },
+        ports: {
+          value: true,
+          edit: edit.network.connect({
+            defaults: { event: "event" },
+          }),
+        },
       },
     }),
   ],

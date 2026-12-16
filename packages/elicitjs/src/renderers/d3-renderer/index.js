@@ -146,6 +146,8 @@ export class D3Renderer extends SvgGestures {
 
     // Stashed for _editText, which runs outside this closure.
     this._sceneG = g;
+    // Read by a hover-only node's pointermove, for the cursor a press there reaches.
+    this._cursorScene = { children: scene.children, clip: context.clip || null, planeCursor };
     // The svg's own width in scene pixels: the editor stays inside it.
     this._sceneSpan = { x0: -margins.left, x1: width - margins.left };
     this._onEvent = context.onEvent;
@@ -515,9 +517,11 @@ export class D3Renderer extends SvgGestures {
       }
       el.__fx = !!fx;
     });
-    sel.call(putStyle, "cursor", (/** @type {any} */ d) => {
+    sel.call(putStyle, "cursor", /** @this {any} */ function (/** @type {any} */ d) {
       if (d.effectStyle && d.effectStyle.cursor != null) return d.effectStyle.cursor;
-      return d.editable ? d.cursor || cursorDefault : "default";
+      if (d.editable) return d.cursor || cursorDefault;
+      // A hover-only node keeps the cursor its last pointermove found beneath it.
+      return (d.hoverable && /** @type {any} */ (this).__beneath) || "default";
     });
     return sel;
   }

@@ -16,45 +16,45 @@ export default function Layout({ children }) {
 
 # Stacked dots
 
-<Lead>`dotStack` draws a **dot histogram**: each row is one token, and tokens in the same slot stack into a countable column. Click an empty slot to add a token (`create`), and click a token to remove it (`remove`). The answer is the number of tokens in each slot: `data.filter(d => d.bin === b).length`.</Lead>
+<Lead>`dotStack` draws a **dot histogram**: each row draws one token, and the tokens in one slot stack into a countable column. A `create` edit adds a token to the slot where the reader clicks, and a `remove` edit deletes the clicked token. The answer is the number of tokens in each slot: `data.filter(d => d.bin === b).length`.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="basics" title="Dropping tokens">
 
-Click to drop a token into the nearest slot. Click a token to take it back. `count()` caps the budget.
+With `create({ gesture: "click", channels: ["x"] })`, a click on the plot drops a token into the slot whose centre lies nearest the click. With `remove()`, a click on a token deletes the token. The `count()` constraint caps the total number of tokens.
 
 <Example
   code={probabilityTokensOverBins}
-  title="Probability tokens over bins"
-  blurb="A discrete point scale of bins 0–1; 25-token budget."
-  try={<><b>Click</b> the plane to add a token · <b>click</b> a dot to remove it.</>}
+  title="Probability tokens dropped into eleven bins"
+  blurb="x takes a point scale over eleven bins from 0 to 1, and count({ max: 25 }) caps the budget at 25 tokens."
+  try={<><b>Click</b> the plot to add a token, or <b>click</b> a dot to remove the dot.</>}
 />
 
 <Example
   code={tentativeDotOnHoverProbe}
-  title="Tentative dot on hover (probe)"
-  blurb={"create({ pick: \"probe\" }) shows the token before it is real; the click commits it."}
-  try={<><b>Hover</b> a bin to preview a dot · <b>click</b> to commit it · <b>Alt-click</b> a dot to remove it.</>}
+  title="A preview token that follows the pointer until a click commits it"
+  blurb='create({ pick: "probe" }) previews the token at the pointer, and a click commits the token.'
+  try={<><b>Hover</b> a bin to preview a dot, <b>click</b> to commit the dot, or <b>Alt-click</b> a dot to remove the dot.</>}
 />
 
 <Example
   code={perSlotCapWithUnique}
-  title="Per-slot cap with unique"
-  blurb={"unique({ field, max }) limits the height of any one column."}
+  title="Columns capped at five tokens by unique"
+  blurb='unique({ field: "bin", max: 5 }) rejects a sixth token in any column.'
 />
 
 </Section>
 
 <Section id="orientation" title="Orientation">
 
-Put the slots on `y` and tokens stack rightward instead of up. `dotStackY` and `dotStackX` force a direction. Bare `dotStack` takes it from the channels: the slot channel's axis holds the categories, and tokens stack along the other. `orientation: "horizontal" | "vertical"` sets it explicitly, as on `bar` and `waffle`.
+Put the slots on `y`, and the tokens stack rightward. `dotStackY` and `dotStackX` fix the direction. A bare `dotStack` reads the direction from its channels: the slot channel's axis holds the categories, and the tokens stack along the other axis. `orientation: "horizontal" | "vertical"` sets the direction explicitly, as on `bar` and `waffle`.
 
 <Example
   code={tokensThatStackRightward}
   title="Tokens that stack rightward"
-  blurb={"dotStackX with the slots on y; columns grow from the left edge."}
-  try={<><b>Click</b> a row to add a token · <b>click</b> a token to remove it.</>}
+  blurb="dotStackX places the slots on y, and each column grows from the left edge."
+  try={<><b>Click</b> a row to add a token, or <b>click</b> a token to remove the token.</>}
 />
 
 </Section>

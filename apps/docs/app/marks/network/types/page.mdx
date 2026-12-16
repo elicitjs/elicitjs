@@ -15,11 +15,11 @@ export default function Layout({ children }) {
 
 # Network types
 
-<Lead>A links table states facts about its links: `directed`, `multi`, `selfLoops` and `tree`. Together they give the usual kinds of network, from a graph to a multidigraph to a tree. The edits that build the topology add only the links the facts allow.</Lead>
+<Lead>A links table states four facts about its links: `directed`, `multi`, `selfLoops` and `tree`. The four facts combine into the usual kinds of network, from a graph to a multidigraph to a tree. `edit.network.connect` and `rewire` add only the links that the facts allow.</Lead>
 
 <Section id="kinds" title="Kinds of network">
 
-A links table states facts about its links as keys beside `fields`. Three of them say what its pairs mean, and a fourth, `tree`, says what the links form together:
+A links table states each fact as a key beside `fields`. `directed`, `multi` and `selfLoops` set which links one pair of nodes may hold. `tree` sets the shape that all the links form together:
 
 ```js
 tables: {
@@ -33,7 +33,7 @@ tables: {
 }
 ```
 
-`directed` and `multi` together give the four usual kinds of network:
+`directed` and `multi` combine into the four usual kinds of network:
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -49,24 +49,24 @@ tables: {
   </table>
 </div>
 
-`selfLoops: true` adds links from a node to itself to any of the four. See [Parallel links and loops](#multi). `tree: true` makes the links a tree; see [A tree](#tree).
+`selfLoops: true` allows a link from a node to itself in any of the four kinds, as [Parallel links and loops](#multi) shows. `tree: true` makes the links a tree, as [A tree](#tree) shows.
 
-The facts hold for every edit. `connect` and `rewire` add only the links a table&rsquo;s facts allow, and a row from `data` or `setData` that breaks one logs a warning.
+Every edit keeps to the facts. `connect` and `rewire` add only the links that the table&rsquo;s facts allow. A row in `data` or `setData` that breaks a fact the table states logs a warning.
 
 </Section>
 
 <Section id="graph" title="A graph">
 
-`directed: false` treats a pair as unordered: `b → a` is the same link as `a → b`, so `connect` refuses it once `a → b` exists. Links draw without arrowheads, and `edit.network.reverse` leaves a row unchanged and logs a warning.
+`directed: false` treats a pair as unordered: `b → a` names the same link as `a → b`, so `connect` refuses `b → a` once `a → b` exists. The links draw without arrowheads. On a table declared `directed: false`, `edit.network.reverse` leaves the row unchanged and logs a warning.
 
 <Example
   code={graph}
   title="Who knows whom"
-  blurb="directed: false — a tie has no direction, and a pair holds one tie."
+  blurb="The ties table declares directed: false, so a tie has no direction, and a pair of people holds one tie."
   try={(
     <>
       <b>Shift-drag</b> from Ana to Eli to add a tie. <b>Shift-drag</b> from Ben back to
-      Ana: they already share a tie, so nothing is added. <b>Alt-click</b> a tie to remove it.
+      Ana: Ana and Ben already share a tie, so no tie is added. <b>Alt-click</b> a tie to remove it.
     </>
   )}
 />
@@ -75,18 +75,18 @@ The facts hold for every edit. `connect` and `rewire` add only the links a table
 
 <Section id="directed" title="A digraph">
 
-`directed: true` draws an arrowhead at the target and bows reciprocal links apart, so `a → b` and `b → a` stay readable. It also enables `edit.network.reverse`.
+`directed: true` draws an arrowhead at the target of each link and bows reciprocal links apart, so `a → b` and `b → a` stay readable. `edit.network.reverse` swaps the two ends of a link on any table not declared `directed: false`.
 
-With `directed` left out, links draw without arrowheads, and `a → b` and `b → a` are two different links, drawn side by side.
+With `directed` left out, links draw without arrowheads, and `a → b` and `b → a` count as two different links, drawn side by side.
 
 <Example
   code={directed}
   title="Directed links"
-  blurb="directed: true — arrowheads, and a reciprocal pair that bows apart."
+  blurb="The links table declares directed: true, so each link draws an arrowhead at its target, and the two links between Ana and Ben bow apart."
   try={(
     <>
-      <b>Alt-click</b> a connector to reverse it. <b>Shift-drag</b> between two nodes to
-      add another — connect them the other way round too, and the pair bows apart. <b>Drag</b> a node to move it.
+      <b>Alt-click</b> the link from Ben to Cleo to reverse the link. <b>Shift-drag</b> from one node
+      to another to add a link. Add a second link the other way round, and the two links bow apart. <b>Drag</b> a node to move it.
     </>
   )}
 />
@@ -95,16 +95,16 @@ With `directed` left out, links draw without arrowheads, and `a → b` and `b �
 
 <Section id="multigraph" title="A multigraph">
 
-`multi: true` lets a pair hold more than one link. With `directed: false`, `a → b` and `b → a` are two links between the same pair, and every link between two nodes fans apart. Give the links table its own columns to tell the links apart.
+`multi: true` lets a pair of nodes hold more than one link. With `directed: false`, `a → b` and `b → a` count as two links between the same pair, and all the links between two nodes fan apart. Give the links table columns of its own to tell the links apart.
 
 <Example
   code={multigraph}
   title="Papers written together"
-  blurb="directed: false, multi: true — one link per paper, labelled by a column of the links table."
+  blurb="The papers table declares directed: false and multi: true. Each link stands for one paper, and the title column of the papers table labels the link."
   try={(
     <>
-      <b>Shift-drag</b> from Ana to Ben to add a third paper: the links fan out to make
-      room. <b>Double-click</b> a label to retitle a paper, and <b>Alt-click</b> a link to remove it.
+      <b>Shift-drag</b> from Ana to Ben to add a fourth paper: the links fan out to make
+      room. <b>Double-click</b> a label to retitle a paper, and <b>Alt-click</b> a link to remove the paper.
     </>
   )}
 />
@@ -113,24 +113,24 @@ With `directed` left out, links draw without arrowheads, and `a → b` and `b �
 
 <Section id="multi" title="Parallel links and loops">
 
-`multi: true` lets `connect` and `rewire` add a link between two nodes that already share one. Links between the same two nodes fan apart (`curvature: "auto"`).
+`multi: true` lets `connect` and `rewire` add a link between two nodes that already share a link. Under `curvature: "auto"`, the links between the same two nodes fan apart.
 
-`selfLoops: true` lets them link a node to itself. Drag from a port to another port of the same node, or move off the port and release on the node's body.
+`selfLoops: true` lets `connect` and `rewire` link a node to itself. Drag from a port to another port of the same node, or drag off the port and release on the node's body.
 
-A link from a node to itself draws as a loop. It leaves and returns by one edge, or goes round the node from an `out` port to an `in` port. More loops on the same node take the free edges first, then nest outward. `loopRadius` sets how far a loop reaches (default `22`).
+A link from a node to itself draws as a loop. The loop leaves and returns by one edge, or goes round the node from an `out` port to an `in` port. Further loops on the same node take the free edges first, then nest outward. `loopRadius` sets how far a loop reaches from its node, in px, and defaults to `22`.
 
-Rows holding a parallel pair or a loop always draw. With `multi: false` or `selfLoops: false`, they also log a warning.
+Rows that hold a parallel pair or a loop always draw. With `multi: false` or `selfLoops: false` declared, such a row also logs a warning.
 
 <Example
   code={stateMachine}
   title="A state machine"
-  blurb="directed, multi and selfLoops: two events from Open to Closed, and events that leave a state where it was."
+  blurb="The transitions table declares directed, multi and selfLoops. Two events, close and slam, lead from Open to Closed, and the events knock and wrong key lead from a state back to the same state."
   try={(
     <>
       <b>Hover</b> a state and drag from a port to another state to add a transition,
-      even where one already runs. Drag to another port of the same state to add a loop.{" "}
+      even where a transition already runs. Drag to another port of the same state to add a loop.{" "}
       <b>Double-click</b> a label to rename the event. <b>Hover</b> a transition and drag
-      an end to move it, or into empty space to delete it.
+      an end to another state to move the end, or into empty space to delete the transition.
     </>
   )}
 />
@@ -139,7 +139,7 @@ Rows holding a parallel pair or a loop always draw. With `multi: false` or `self
 
 <Section id="tree" title="A tree">
 
-`tree: true` says the links form a tree: every node has at most one parent, and no node sits under itself. Name the two ends with the column types `parent` and `child`. A tree is directed, with one link between two nodes and no loops, so stating the opposite beside it (`directed: false`, `multi: true`, `selfLoops: true`) throws.
+`tree: true` declares that the links form a tree: every node has at most one parent, and no node sits under itself. Name the two ends with the column types `parent` and `child`. `tree: true` implies `directed: true`, `multi: false` and `selfLoops: false`, so declaring `directed: false`, `multi: true` or `selfLoops: true` beside `tree: true` throws an error.
 
 ```js
 reports: {
@@ -148,20 +148,20 @@ reports: {
     manager: { type: "parent" },
     person: { type: "child" },
   },
-}
+},
 ```
 
-`connect` and `rewire` refuse a link that gives a node a second parent or closes a loop. A dataset holds one tree table. A chart draws it with `link()`, as here, or as boxes inside boxes; see [Hierarchy](/marks/hierarchy). `layout.network.tree` places a tree&rsquo;s nodes; see [Network layouts](/marks/network/layouts).
+`connect` and `rewire` refuse a link that gives a node a second parent or closes a loop. A dataset holds one tree table. A chart draws the tree with `link()`, as in this example, or as boxes inside boxes, as [Hierarchy](/marks/hierarchy) shows. `layout.network.tree` places the nodes of a tree, as [Network layouts](/marks/network/layouts) shows.
 
 <Example
   code={tree}
   title="Who reports to whom"
-  blurb="tree: true, with parent and child columns. A second manager or a loop is refused."
+  blurb="The reports table declares tree: true and names its ends with a parent column and a child column. connect refuses a link that gives a person a second manager or closes a loop."
   try={(
     <>
-      <b>Shift-drag</b> from Cy to Gus: Gus reports to Cy. <b>Shift-drag</b> from Ada to
-      Fay: Fay already has a manager, so nothing is added. <b>Hover</b> a link and drag its
-      manager end to another person to move the report.
+      <b>Shift-drag</b> from Cy to Gus: Gus now reports to Cy. <b>Shift-drag</b> from Ada to
+      Fay: Fay already has a manager, so no link is added. <b>Hover</b> a link and drag the
+      link's manager end to another person to move the report.
     </>
   )}
 />

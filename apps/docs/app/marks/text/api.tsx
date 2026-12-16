@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.text', 'plot.textX', 'plot.textY'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">text</code> positions from x AND y; <code className="inline">textX</code> / <code className="inline">textY</code> are 1-D labels along one axis (the other parks at centre).
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">text</code> places each label by both <code className="inline">x</code> and <code className="inline">y</code>. <code className="inline">textX</code> and <code className="inline">textY</code> place each label along one axis and at the plot&rsquo;s centre on the other axis.
       </>
     ),
     signatures: [
@@ -21,7 +21,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Channel map. See <b>Channels</b>.
+            The channel map. See <b>Channels</b>.
           </>
         ),
       },
@@ -31,7 +31,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Places the label along one axis and parks it at the plot centre on the other (<code className="inline">'vertical'</code> = y). <code className="inline">textY / textX</code> set it. Bare <code className="inline">text</code> places each axis through its own channel, and at the centre where a channel is unbound.
+            Places the label along one axis and at the plot&rsquo;s centre on the other axis. <code className="inline">'vertical'</code> places the label along y. <code className="inline">textY</code> and <code className="inline">textX</code> set <code className="inline">orientation</code>. Without <code className="inline">orientation</code>, <code className="inline">text</code> places the label on each axis through that axis&rsquo;s channel, and at the centre of an axis with no channel.
           </>
         ),
       },
@@ -41,7 +41,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Constant shorthands, e.g. <code className="inline">text({'{'} dy: -8, lineAnchor: "bottom" {'}'})</code>.
+            Shorthands for constant channels, such as <code className="inline">text({'{'} dy: -8, lineAnchor: "bottom" {'}'})</code>.
           </>
         ),
       },
@@ -51,7 +51,7 @@ export const api: ApiEntry[] = [
         default: "String",
         desc: (
           <>
-            Display formatter: a d3-format string (e.g. <code className="inline">".1f"</code>) or <code className="inline">(v) ={'>'} string</code>. Display-only — the field stays raw. Helpers live on <code className="inline">format</code> (<code className="inline">format.number</code>, <code className="inline">format.percent</code>, …).
+            Formats the displayed value with a d3-format string, such as <code className="inline">".1f"</code>, or with <code className="inline">(v) ={'>'} string</code>. The field keeps its raw value. The <code className="inline">format</code> export holds helpers such as <code className="inline">format.number</code> and <code className="inline">format.percent</code>.
           </>
         ),
       },
@@ -61,7 +61,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Wrap the label at this pixel width. <code className="inline">true</code> wraps at the plot width. A function <code className="inline">(d, i, data) ={'>'} number</code> gives a per-datum width, for a label that has to fit the box it sits in.
+            Wraps the label at this width, in px. <code className="inline">true</code> wraps at the plot width. A function <code className="inline">(d, i, data) ={'>'} number</code> returns a width for each row, so a label can fit the box it sits in.
           </>
         ),
       },
@@ -69,7 +69,7 @@ export const api: ApiEntry[] = [
         name: "lineHeight",
         type: "number",
         default: "1.35 × fontSize",
-        desc: "Pixel step between wrapped lines.",
+        desc: "The distance between wrapped lines, in px.",
       },
       {
         name: "avoidOverlap",
@@ -77,8 +77,8 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Reposition colliding labels so titles and annotations do not overlap.{" "}
-            <code className="inline">true</code> keeps a 4 px gap; a number sets the gap in px.
+            Moves colliding labels apart, so titles and annotations stay readable.{" "}
+            <code className="inline">true</code> keeps a 4 px gap, and a number sets the gap in px.
           </>
         ),
       },
@@ -88,7 +88,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Mark-level edits; per-channel edits live in <code className="inline">channels[ch].edit</code>.
+            Edits on the whole mark. An edit on one channel goes in <code className="inline">channels[ch].edit</code>.
           </>
         ),
       },
@@ -97,33 +97,33 @@ export const api: ApiEntry[] = [
       {
         name: "x / y",
         type: "linear | band",
-        desc: "Position. A missing axis parks the label at that dimension’s centre.",
+        desc: "The label's position. On an axis with no channel, the label sits at the centre of the plot.",
       },
       {
         name: "x1 / x2 · y1 / y2",
         type: "linear | band",
-        desc: "A span: the label sits at its middle. A missing end is the baseline, as on a rule.",
+        desc: "A span. The label sits at the span's middle. An unset end sits at the baseline, as on a rule.",
       },
       {
         name: "text",
         type: "field | const",
         desc: (
           <>
-            The value to draw (raw — no scale; passed through <code className="inline">format</code>).
+            The value to draw, read without a scale and passed through <code className="inline">format</code>.
           </>
         ),
       },
       {
         name: "fontSize",
         type: "field | const",
-        desc: "Size in px, raw.",
+        desc: "The font size in px, read without a scale. Defaults to 12.",
       },
       {
         name: "textAnchor",
         type: "field | const",
         desc: (
           <>
-            Horizontal anchor: <code className="inline">start</code>·<code className="inline">middle</code>·<code className="inline">end</code>.
+            The horizontal anchor: <code className="inline">start</code>, <code className="inline">middle</code> or <code className="inline">end</code>. Defaults to <code className="inline">middle</code>.
           </>
         ),
       },
@@ -132,33 +132,33 @@ export const api: ApiEntry[] = [
         type: "field | const",
         desc: (
           <>
-            Vertical anchor: <code className="inline">top</code>·<code className="inline">middle</code>·<code className="inline">bottom</code> (maps to SVG <code className="inline">dominant-baseline</code>).
+            The vertical anchor: <code className="inline">top</code>, <code className="inline">middle</code> or <code className="inline">bottom</code>. Defaults to <code className="inline">middle</code>. Elicit.js converts the anchor into the SVG <code className="inline">dominant-baseline</code>.
           </>
         ),
       },
       {
         name: "dx / dy",
         type: "field | const",
-        desc: "Pixel offsets from the encoded (x, y). Visual-only — drag still inverts the pointer through the scale.",
+        desc: "Offsets in px from the encoded (x, y). The offsets move only the drawing. move() converts the pointer's position through the scale, so after a drag the row's (x, y) sits at the pointer and the label sits dx and dy away from the pointer.",
       },
       {
         name: "angle",
         type: "field | const",
         desc: (
           <>
-            Rotation in degrees (scaled when a scale is declared, so <code className="inline">rotate()</code> is an exact inverse).
+            The rotation in degrees. When the channel has a scale, the angle goes through the scale, so <code className="inline">rotate()</code> converts the pointer back into the field&rsquo;s exact value.
           </>
         ),
       },
       {
         name: "fill, opacity",
         type: "const | field",
-        desc: "Standard style surface.",
+        desc: "The label's colour and opacity.",
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one <code className="inline">text</code> per datum.
+        A <b>mark</b> that draws one <code className="inline">text</code> node per row.
       </>
     ),
   },

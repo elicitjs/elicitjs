@@ -57,6 +57,8 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run test:mcp` | The MCP server's tests |
 | `npm run bench -w elicitjs` | Time a drag across five charts in Chromium (see below) |
 | `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index (see [The MCP server](#the-mcp-server)) |
+| `node apps/docs/scripts/check-mdx.mjs <route> …` | Compile a route's `page.mdx` and `api.tsx` without a dev server, to catch syntax errors before a docs gate runs. |
+| `npm run format:examples -w elicitjs-docs` | Format the docs' example code (`_examples/*.example.txt` and the js/json fences in each `page.mdx`) to the 56-character code pane: Prettier, one key per line in an object of options, one data row per line. `check:changed` runs it with `--check` when an example or page changed. |
 
 Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, …) run in the package:
 `npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.

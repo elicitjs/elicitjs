@@ -67,8 +67,10 @@ and so do colours an example hardcodes.
   `components/site/nav-icons.tsx`, keyed by slug for a mark (`bar`) and by full
   route for any other page (`/editing/handles`).
 - **"On this page"** (`PageToc`, in `components/DocShell.tsx`): a rail beside
-  the page from 1440px, sticky under the navbar, marking the section in view.
-  Narrower, the examples need the width, so it is hidden.
+  the page from 1280px, sticky under the navbar, marking the section in view.
+  Narrower, it is hidden. The page column is at most 64rem, and the examples
+  fit it because their code is printed 56 characters wide
+  (`scripts/format-examples.mjs`).
 - **The landing page** (`/`, `components/landing/`): the tagline on the left
   and a live showcase on the right (`styles/landing.css`). The tagline's two
   words are reels; the second one picks the large interface, and picking an

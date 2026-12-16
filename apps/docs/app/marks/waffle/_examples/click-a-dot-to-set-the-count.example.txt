@@ -1,11 +1,23 @@
 const chart = Elicit({
-  width: 240, height: 300,
-  margins: { top: 16, right: 12, bottom: 24, left: 34 },
+  width: 240,
+  height: 300,
+  margins: {
+    top: 16,
+    right: 12,
+    bottom: 24,
+    left: 34,
+  },
   data: [{ cat: "count", value: 45 }],
   onChange: (d) => console.log("count:", d[0].value),
   schema: {
-    cat:   { type: "categorical", domain: ["count"] },
-    value: { type: "quantitative", domain: [0, 100] },
+    cat: {
+      type: "categorical",
+      domain: ["count"],
+    },
+    value: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
   scales: { x: { type: "band" } },
   marks: [
@@ -16,9 +28,20 @@ const chart = Elicit({
       gap: 0,
       channels: {
         x: { field: "cat" },
-        count: { field: "value", edit: edit.waffle.fill() },   // drag to fill
+        // A drag fills the block up to the dot under
+        // the pointer.
+        count: {
+          field: "value",
+          edit: edit.waffle.fill(),
+        },
       },
-      edits: [ edit.waffle.fill({ channels: ["count"], gesture: "click" }) ], // click to set
+      // A click sets the count to the clicked dot.
+      edits: [
+        edit.waffle.fill({
+          channels: ["count"],
+          gesture: "click",
+        }),
+      ],
     }),
   ],
 });

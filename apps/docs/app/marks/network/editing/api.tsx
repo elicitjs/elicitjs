@@ -6,13 +6,14 @@ export const api: ApiEntry[] = [
     json: ['edit.network.connect'],
     summary: (
       <>
-        Drag from a dot to another node to create a link. Put it on the node mark&rsquo;s{" "}
-        <code className="inline">ports</code> channel, or on the node mark itself. A dashed
-        band follows the pointer. The row gets the columns the{" "}
-        <code className="inline">link</code> mark&rsquo;s channels name. A second link
-        between one pair needs <code className="inline">multi: true</code> on the links
-        table, and a link from a node to itself needs{" "}
-        <code className="inline">selfLoops: true</code>.
+        Drag from a port&rsquo;s dot to another node to create a link. Put{" "}
+        <code className="inline">connect</code> on the node mark&rsquo;s{" "}
+        <code className="inline">ports</code> channel, or in the node mark&rsquo;s{" "}
+        <code className="inline">edits</code>. A dashed link follows the pointer. The new row
+        gets the columns that the <code className="inline">link</code> mark&rsquo;s channels
+        name. A second link between the same two nodes requires{" "}
+        <code className="inline">multi: true</code> on the links table, and a link from a node
+        to itself requires <code className="inline">selfLoops: true</code>.
       </>
     ),
     signatures: [
@@ -23,7 +24,7 @@ export const api: ApiEntry[] = [
         name: "defaults",
         type: "object",
         default: "{}",
-        desc: <>Extra fields to seed the new link row with, over the schema’s defaults.</>,
+        desc: <>Sets extra fields on the new link row. The <code className="inline">defaults</code> values override the schema’s defaults.</>,
       },
       {
         name: "threshold",
@@ -31,9 +32,11 @@ export const api: ApiEntry[] = [
         default: "28",
         desc: (
           <>
-            How near a node&rsquo;s centre a drop connects, in px, when the nodes draw no
-            shape. With a shape, a drop on the node or within 8px of its outline connects; a
-            dot or the edge records where the end sits (see{" "}
+            Sets how near a node&rsquo;s centre a drop must land to connect, in px, when no mark
+            draws a shape for the nodes. When a mark draws a shape, a drop inside the outline
+            connects. A drop on a port&rsquo;s dot also connects, and so does a drop within 8px of
+            the outline when the link has side and offset columns. Those two drops record where
+            the end sits (see{" "}
             <a href="/marks/network/ports#placing">Placing ends on an edge</a>).
           </>
         ),
@@ -44,11 +47,12 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            Splits drags on a node mark that also carries{" "}
-            <code className="inline">move</code>: pair{" "}
-            <code className="inline">when.shift</code> with{" "}
-            <code className="inline">when.noShift</code>. Leave it out on a{" "}
-            <code className="inline">ports</code> channel.
+            Separates <code className="inline">connect</code> from{" "}
+            <code className="inline">move</code> on a node mark that carries both: pair{" "}
+            <code className="inline">when.shift</code> on one edit with{" "}
+            <code className="inline">when.noShift</code> on the other. Leave{" "}
+            <code className="inline">when</code> unset on a <code className="inline">ports</code>{" "}
+            channel.
           </>
         ),
       },
@@ -59,14 +63,16 @@ export const api: ApiEntry[] = [
     json: ['edit.network.rewire'],
     summary: (
       <>
-        Drag a link&rsquo;s end to reconnect it. Put it in a{" "}
-        <code className="inline">link</code> mark&rsquo;s <code className="inline">edits</code>.
-        Hover a connector to see a handle at each end. Drop the end on a dot or a
-        node&rsquo;s edge to re-point it and record where it sits, on a node&rsquo;s body to
-        re-point it and let it dock itself, or on empty space to remove the link. Dropped
-        on its own node, the end moves to the new place. It follows the links table&rsquo;s{" "}
-        <code className="inline">multi</code> and <code className="inline">selfLoops</code>{" "}
-        like <code className="inline">connect</code>.
+        Drag a link&rsquo;s end to reconnect the end. Put <code className="inline">rewire</code>{" "}
+        in a <code className="inline">link</code> mark&rsquo;s <code className="inline">edits</code>.
+        Hover a link to show a handle at each end. Drop the end on a port&rsquo;s dot or a
+        node&rsquo;s edge to point the end at that node and record where the end sits. Drop the
+        end on a node&rsquo;s body to point the end at that node and let{" "}
+        <code className="inline">dock</code> place the end. Drop the end on empty space to remove
+        the link. Dropped on its own node, the end moves to the new place.{" "}
+        <code className="inline">rewire</code> follows the links table&rsquo;s{" "}
+        <code className="inline">multi</code> and <code className="inline">selfLoops</code> the
+        same way as <code className="inline">connect</code>.
       </>
     ),
     signatures: ["rewire({ channels, threshold, when, stage }) → Edit"],
@@ -75,13 +81,13 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "string[]",
         default: '["source", "target"]',
-        desc: <>Which ends get a handle.</>,
+        desc: <>Lists the ends that get a handle.</>,
       },
       {
         name: "threshold",
         type: "number",
         default: "28",
-        desc: <>How near a node&rsquo;s centre the release must land, in px, when the nodes draw no shape.</>,
+        desc: <>Sets how near a node&rsquo;s centre a release must land, in px, when no mark draws a shape for the nodes.</>,
       },
     ],
   },
@@ -90,8 +96,12 @@ export const api: ApiEntry[] = [
     json: ['edit.network.reverse'],
     summary: (
       <>
-        Swap a link’s two ends. Put it on the <code className="inline">link</code> mark;
-        it fires on a click anywhere along the line. Where the link records its sides and places in columns, they swap with the ends, so each node keeps its port.
+        Swap a link’s two ends. Put <code className="inline">reverse</code> in the{" "}
+        <code className="inline">link</code> mark&rsquo;s <code className="inline">edits</code>. A
+        click anywhere along the link fires the edit. When the link&rsquo;s channels name side and
+        offset columns, those columns swap with the ends, so each node keeps its port. On a links
+        table declared <code className="inline">directed: false</code>,{" "}
+        <code className="inline">reverse</code> logs a warning and leaves the row unchanged.
       </>
     ),
     signatures: ["reverse({ when, stage }) → Edit"],
@@ -102,9 +112,8 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            Needed when the link mark carries another click edit, such as{" "}
-            <code className="inline">remove</code>. On a links table declared{" "}
-            <code className="inline">directed: false</code> it logs a warning and leaves the row as it is.
+            Required when the <code className="inline">link</code> mark carries another click
+            edit, such as <code className="inline">remove</code>.
           </>
         ),
       },

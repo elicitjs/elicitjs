@@ -1,32 +1,65 @@
 const chart = Elicit({
-  width: 520, height: 360,
-  margins: { top: 8, right: 8, bottom: 8, left: 8 },
-  projection: { type: "mercator", domain: vancouver, inset: 6 },
-  // One row per vertex. `area` groups the rows into regions.
+  width: 520,
+  height: 360,
+  margins: {
+    top: 8,
+    right: 8,
+    bottom: 8,
+    left: 8,
+  },
+  projection: {
+    type: "mercator",
+    domain: vancouver,
+    inset: 6,
+  },
+  // Each row holds one vertex. `area` groups the rows
+  // into regions.
   data: [
-    { area: "a", lon: -123.160, lat: 49.280 },
+    { area: "a", lon: -123.16, lat: 49.28 },
     { area: "a", lon: -123.105, lat: 49.286 },
-    { area: "a", lon: -123.090, lat: 49.258 },
-    { area: "a", lon: -123.140, lat: 49.248 },
+    { area: "a", lon: -123.09, lat: 49.258 },
+    { area: "a", lon: -123.14, lat: 49.248 },
   ],
   schema: {
-    area: { type: "categorical", domain: ["a"], open: true },
-    lon: { type: "quantitative", domain: [-123.27, -123.02] },
-    lat: { type: "quantitative", domain: [49.20, 49.32] },
+    area: {
+      type: "categorical",
+      domain: ["a"],
+      open: true,
+    },
+    lon: {
+      type: "quantitative",
+      domain: [-123.27, -123.02],
+    },
+    lat: {
+      type: "quantitative",
+      domain: [49.2, 49.32],
+    },
   },
   marks: [
-    geoBasemap({ geojson: vancouver, fill: "#EDF7F8", stroke: "#46596B", strokeWidth: 0.8 }),
+    geoBasemap({
+      geojson: vancouver,
+      fill: "#EDF7F8",
+      stroke: "#46596B",
+      strokeWidth: 0.8,
+    }),
     geoPolygon({
-      stroke: "#EE7B5E", strokeWidth: 2, handleSize: 5,
+      stroke: "#EE7B5E",
+      strokeWidth: 2,
+      handleSize: 5,
       channels: {
         series: { field: "area" },
         lon: { field: "lon" },
         lat: { field: "lat" },
       },
       edits: [
-        edit.geo.move(),                     // a vertex, by its handle
-        edit.geo.moveSeries(),               // the whole region, by its inside
-        edit.geo.draw({ when: when.far }),   // a new region, away from the others
+        // `move` drags a vertex by the vertex's handle.
+        edit.geo.move(),
+        // `moveSeries` drags the whole region by its
+        // inside.
+        edit.geo.moveSeries(),
+        // `draw` adds a region on a press away from the
+        // other regions.
+        edit.geo.draw({ when: when.far }),
       ],
     }),
   ],

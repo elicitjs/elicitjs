@@ -70,6 +70,17 @@ describe('the plane cursor', () => {
         }
     });
 
+    it('a placing edit that only picks band slots shows pointer', async () => {
+        const bands = (e) => plot.point({ channels: { x: { field: 'cat' }, y: { field: 'cat' } }, edits: [e] });
+        for (const e of [edit.create({ pick: 'probe', channels: ['x'] }), edit.toggle({ slot: true })]) {
+            const el = await mount([bands(e)]);
+            expect(planeCursor(el)).toBe('pointer');
+        }
+        // One continuous position is enough for the crosshair.
+        const el = await mount([plot.point({ channels: { x: { field: 'cat' }, y: { field: 'y' } }, edits: [edit.create()] })]);
+        expect(planeCursor(el)).toBe('crosshair');
+    });
+
     it('a drag on the plane itself shows grab', async () => {
         const el = await mount([point([edit.rotate()])]);
         expect(planeCursor(el)).toBe('grab');

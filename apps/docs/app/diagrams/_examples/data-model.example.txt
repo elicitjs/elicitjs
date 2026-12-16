@@ -1,91 +1,331 @@
 const entity = (d) => d.kind === "table";
 const field = (d) => d.kind === "field";
-const keyColor = (d) => (d.key === "PK" ? "#B45309" : d.key === "FK" ? "#2563EB" : "#94A3B8");
-const drag = move({ channels: ["x", "y"], mode: "relative" });
+const keyColor = (d) =>
+  d.key === "PK"
+    ? "#B45309"
+    : d.key === "FK"
+      ? "#2563EB"
+      : "#94A3B8";
+const drag = move({
+  channels: ["x", "y"],
+  mode: "relative",
+});
 
 const chart = Elicit({
-  width: 600, height: 560,
-  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  width: 600,
+  height: 560,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        kind: { type: "categorical", domain: ["table", "field"] },
-        name: { type: "categorical", open: true },
-        type: { type: "categorical", open: true },
-        key: { type: "categorical", domain: ["PK", "FK", ""] },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
-        // A table with no fields is 28px tall: its name.
-        w: { type: "quantitative", domain: [0, 600], default: 150 },
-        h: { type: "quantitative", domain: [0, 600], default: 28 },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        kind: {
+          type: "categorical",
+          domain: ["table", "field"],
+        },
+        name: {
+          type: "categorical",
+          open: true,
+        },
+        type: {
+          type: "categorical",
+          open: true,
+        },
+        key: {
+          type: "categorical",
+          domain: ["PK", "FK", ""],
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        // A table with no fields defaults to 28 px
+        // tall, which leaves room for the table's name.
+        w: {
+          type: "quantitative",
+          domain: [0, 600],
+          default: 150,
+        },
+        h: {
+          type: "quantitative",
+          domain: [0, 600],
+          default: 28,
+        },
       },
-      // Each field row sits inside its table.
+      // The nesting table puts each field row inside
+      // its table.
       nesting: {
         nesting: true,
-        fields: { child: { type: "child" }, parent: { type: "parent" } },
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
-      // A relationship joins two field rows. Each end says how many rows
-      // it stands for, as a marker name.
+      // A relationship joins two field rows. The
+      // `sourceEnd` and `targetEnd` columns each hold a
+      // marker name that says how many rows the end
+      // stands for.
       links: {
         directed: true,
         fields: {
           source: { type: "source" },
           target: { type: "target" },
-          label: { type: "categorical", open: true },
-          sourceEnd: { type: "categorical", domain: ["one", "onlyOne", "zeroOrOne"] },
-          targetEnd: { type: "categorical", domain: ["many", "oneOrMany", "zeroOrMany"] },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          sourceEnd: {
+            type: "categorical",
+            domain: ["one", "onlyOne", "zeroOrOne"],
+          },
+          targetEnd: {
+            type: "categorical",
+            domain: ["many", "oneOrMany", "zeroOrMany"],
+          },
         },
       },
     },
   },
-  // No table has a position: the layered layout places them. Each field row
-  // finds its place in its table.
+  // The rows have no `x` or `y`, so
+  // `layout.network.layered` places the tables, and
+  // `layout.column` places each field row in its table.
   data: {
     nodes: [
-      { id: "users", kind: "table", name: "users", w: 150, h: 40 },
-      { id: "users.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
-      { id: "users.email", kind: "field", name: "email", type: "text", key: "", w: 150, h: 22 },
-      { id: "users.name", kind: "field", name: "name", type: "text", key: "", w: 150, h: 22 },
-      { id: "orders", kind: "table", name: "orders", w: 150, h: 40 },
-      { id: "orders.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
-      { id: "orders.user_id", kind: "field", name: "user_id", type: "int", key: "FK", w: 150, h: 22 },
-      { id: "orders.product_id", kind: "field", name: "product_id", type: "int", key: "FK", w: 164, h: 22 },
-      { id: "orders.placed", kind: "field", name: "placed", type: "timestamp", key: "", w: 164, h: 22 },
-      { id: "orders.total", kind: "field", name: "total", type: "numeric", key: "", w: 150, h: 22 },
-      { id: "products", kind: "table", name: "products", w: 150, h: 40 },
-      { id: "products.id", kind: "field", name: "id", type: "int", key: "PK", w: 150, h: 22 },
-      { id: "products.seller_id", kind: "field", name: "seller_id", type: "int", key: "FK", w: 150, h: 22 },
-      { id: "products.sku", kind: "field", name: "sku", type: "text", key: "", w: 150, h: 22 },
-      { id: "products.price", kind: "field", name: "price", type: "numeric", key: "", w: 150, h: 22 },
+      {
+        id: "users",
+        kind: "table",
+        name: "users",
+        w: 150,
+        h: 40,
+      },
+      {
+        id: "users.id",
+        kind: "field",
+        name: "id",
+        type: "int",
+        key: "PK",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "users.email",
+        kind: "field",
+        name: "email",
+        type: "text",
+        key: "",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "users.name",
+        kind: "field",
+        name: "name",
+        type: "text",
+        key: "",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "orders",
+        kind: "table",
+        name: "orders",
+        w: 150,
+        h: 40,
+      },
+      {
+        id: "orders.id",
+        kind: "field",
+        name: "id",
+        type: "int",
+        key: "PK",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "orders.user_id",
+        kind: "field",
+        name: "user_id",
+        type: "int",
+        key: "FK",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "orders.product_id",
+        kind: "field",
+        name: "product_id",
+        type: "int",
+        key: "FK",
+        w: 164,
+        h: 22,
+      },
+      {
+        id: "orders.placed",
+        kind: "field",
+        name: "placed",
+        type: "timestamp",
+        key: "",
+        w: 164,
+        h: 22,
+      },
+      {
+        id: "orders.total",
+        kind: "field",
+        name: "total",
+        type: "numeric",
+        key: "",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "products",
+        kind: "table",
+        name: "products",
+        w: 150,
+        h: 40,
+      },
+      {
+        id: "products.id",
+        kind: "field",
+        name: "id",
+        type: "int",
+        key: "PK",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "products.seller_id",
+        kind: "field",
+        name: "seller_id",
+        type: "int",
+        key: "FK",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "products.sku",
+        kind: "field",
+        name: "sku",
+        type: "text",
+        key: "",
+        w: 150,
+        h: 22,
+      },
+      {
+        id: "products.price",
+        kind: "field",
+        name: "price",
+        type: "numeric",
+        key: "",
+        w: 150,
+        h: 22,
+      },
     ],
     nesting: [
-      "users.id", "users.email", "users.name",
-      "orders.id", "orders.user_id", "orders.product_id", "orders.placed", "orders.total",
-      "products.id", "products.seller_id", "products.sku", "products.price",
-    ].map((child) => ({ child, parent: child.split(".")[0] })),
+      "users.id",
+      "users.email",
+      "users.name",
+      "orders.id",
+      "orders.user_id",
+      "orders.product_id",
+      "orders.placed",
+      "orders.total",
+      "products.id",
+      "products.seller_id",
+      "products.sku",
+      "products.price",
+    ].map((child) => ({
+      child,
+      parent: child.split(".")[0],
+    })),
     links: [
-      { source: "users.id", target: "orders.user_id", label: "places", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
-      { source: "products.id", target: "orders.product_id", label: "appears in", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
-      { source: "users.id", target: "products.seller_id", label: "sells", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+      {
+        source: "users.id",
+        target: "orders.user_id",
+        label: "places",
+        sourceEnd: "onlyOne",
+        targetEnd: "zeroOrMany",
+      },
+      {
+        source: "products.id",
+        target: "orders.product_id",
+        label: "appears in",
+        sourceEnd: "onlyOne",
+        targetEnd: "zeroOrMany",
+      },
+      {
+        source: "users.id",
+        target: "products.seller_id",
+        label: "sells",
+        sourceEnd: "onlyOne",
+        targetEnd: "zeroOrMany",
+      },
     ],
   },
-  // Only a table holds rows, and only a field goes in one.
-  constraints: [constraints.contain({ parent: entity, child: field })],
+  // `constraints.contain` lets only a table hold rows,
+  // and only a field go in a table.
+  constraints: [
+    constraints.contain({
+      parent: entity,
+      child: field,
+    }),
+  ],
   layout: [
-    // A table fits its rows, with room at the top for its name.
-    layout.hierarchy.contain({ where: entity, padding: { top: 28, right: 0, bottom: 0, left: 0 }, fit: true }),
-    // Its rows stack with no gap, each as wide as the table.
-    layout.column({ gap: 0, stretch: true }),
-    // The tables are placed by the links between their fields.
-    layout.network.layered({ table: "links", where: entity, direction: "down", gap: 32, rankGap: 40 }),
-    // A table that grows pushes the one below it away.
-    layout.dodge({ gap: 24, where: entity, in: "roots" }),
+    // `fit: true` sizes each table to its rows, and
+    // `padding.top` leaves 28 px for the table's name.
+    layout.hierarchy.contain({
+      where: entity,
+      padding: {
+        top: 28,
+        right: 0,
+        bottom: 0,
+        left: 0,
+      },
+      fit: true,
+    }),
+    // `stretch: true` makes each row as wide as the
+    // table, and `gap: 0` stacks the rows with no space
+    // between them.
+    layout.column({
+      gap: 0,
+      stretch: true,
+    }),
+    // `layout.network.layered` places the tables by the
+    // links between their fields.
+    layout.network.layered({
+      table: "links",
+      where: entity,
+      direction: "down",
+      gap: 32,
+      rankGap: 40,
+    }),
+    // When a table grows, `layout.dodge` pushes the
+    // table below it away.
+    layout.dodge({
+      gap: 24,
+      where: entity,
+      in: "roots",
+    }),
   ],
   marks: [
-    // The table: a box you drag by its name. Its rows come with it.
+    // The rect mark draws each table as a box that you
+    // drag by its name. The table's rows move with the
+    // table.
     rect({
       id: "table",
       where: entity,
@@ -94,19 +334,39 @@ const chart = Elicit({
       stroke: "#46596B",
       edits: [
         drag,
-        // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
-        create({ name: "addTable", gesture: "commit", defaults: { kind: "table", name: "table" } }),
-        // Removing a table removes its fields, and their relationships.
-        remove({ name: "removeTable", gesture: "commit" }),
+        // `gesture: "commit"` responds to no pointer
+        // gesture, so only the UI fires these edits.
+        create({
+          name: "addTable",
+          gesture: "commit",
+          defaults: {
+            kind: "table",
+            name: "table",
+          },
+        }),
+        // Removing a table also removes the table's
+        // fields and their relationships.
+        remove({
+          name: "removeTable",
+          gesture: "commit",
+        }),
       ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
       },
     }),
-    // Its name: drag the table by it, or double-click it to rename the table.
+    // This text mark draws the table's name. Drag the
+    // name to move the table, or double-click the name
+    // to rename the table.
     text({
       where: entity,
       fontSize: 12,
@@ -114,11 +374,17 @@ const chart = Elicit({
       fill: "#20414F",
       dy: (d) => -d.h / 2 + 15,
       edits: [drag, editText()],
-      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "name" } },
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "name" },
+      },
     }),
-    // A field row: a key badge, its name and its type. Links meet it on its
-    // left or right side, which is its table's wall. Drag from a side to
-    // another field to add a relationship.
+    // Each field row draws a key badge, the field's
+    // name and the field's type. Links meet a field row
+    // on its left or right side, which lies on the
+    // table's wall. Drag from a side to another field
+    // to add a relationship.
     composite({
       id: "field",
       where: field,
@@ -129,7 +395,11 @@ const chart = Elicit({
           value: ["left", "right"],
           edit: edit.network.connect({
             table: "links",
-            defaults: { label: "", sourceEnd: "onlyOne", targetEnd: "zeroOrMany" },
+            defaults: {
+              label: "",
+              sourceEnd: "onlyOne",
+              targetEnd: "zeroOrMany",
+            },
           }),
         },
       },
@@ -138,37 +408,69 @@ const chart = Elicit({
           id: "field/row",
           fill: "#F7F9FB",
           stroke: "#E2E8F0",
-          // Drag a field to reorder it, or into another table.
+          // Drag a field to reorder the field, or drag
+          // the field into another table.
           edits: [
             drag,
             edit.hierarchy.nest(),
-            // A field made inside a table joins it.
-            create({ name: "addField", gesture: "commit", defaults: { kind: "field", name: "field", type: "text", key: "", h: 22 } }),
-            remove({ name: "removeField", gesture: "commit" }),
+            // A field made at a point inside a table
+            // joins that table.
+            create({
+              name: "addField",
+              gesture: "commit",
+              defaults: {
+                kind: "field",
+                name: "field",
+                type: "text",
+                key: "",
+                h: 22,
+              },
+            }),
+            remove({
+              name: "removeField",
+              gesture: "commit",
+            }),
           ],
-          channels: { width: { field: "w", scale: null }, height: { field: "h", scale: null } },
+          channels: {
+            width: {
+              field: "w",
+              scale: null,
+            },
+            height: {
+              field: "h",
+              scale: null,
+            },
+          },
         }),
         text({
-          fontSize: 9, fontWeight: 700, fill: keyColor, textAnchor: "middle",
+          fontSize: 9,
+          fontWeight: 700,
+          fill: keyColor,
+          textAnchor: "middle",
           dx: (d) => -d.w / 2 + 15,
           channels: { text: { field: "key" } },
         }),
         text({
-          fontSize: 11, fill: "#1E293B", textAnchor: "start",
+          fontSize: 11,
+          fill: "#1E293B",
+          textAnchor: "start",
           dx: (d) => -d.w / 2 + 30,
           edits: [editText()],
           channels: { text: { field: "name" } },
         }),
         text({
-          fontSize: 10, fill: "#64748B", textAnchor: "end",
+          fontSize: 10,
+          fill: "#64748B",
+          textAnchor: "end",
           dx: (d) => d.w / 2 - 8,
           edits: [editText()],
           channels: { text: { field: "type" } },
         }),
       ],
     }),
-    // A relationship: right angles between the two fields. Each end draws the
-    // crow's foot its column names.
+    // The link mark draws each relationship at right
+    // angles between two fields. Each end draws the
+    // crow's foot that its column names.
     link({
       id: "relationship",
       table: "links",
@@ -189,31 +491,89 @@ const chart = Elicit({
       edits: [
         edit.network.rewire(),
         editText(),
-        remove({ name: "unlink", gesture: "commit" }),
+        remove({
+          name: "unlink",
+          gesture: "commit",
+        }),
       ],
     }),
   ],
 });
 mount(chart.dom());
 
-// A new field, made just inside the foot of the table: it joins the table as
-// its last row.
-const addField = (table) => chart.control("addField").emit({ type: "commit", x: table.center.x, y: table.box.y + table.box.height - 4 });
+// `addField` fires the `create` at a point 4 px inside
+// the foot of the table, so the new field joins the
+// table as its last row.
+const addField = (table) =>
+  chart.control("addField").emit({
+    type: "commit",
+    x: table.center.x,
+    y: table.box.y + table.box.height - 4,
+  });
 
-ui.attach(chart, [
-  // Beside a table: + at its foot adds a field; the bin removes the table.
-  ui.actions({ on: { mark: "table" }, placement: "bottom", items: [{ icon: "plus", label: "Add a field", onClick: addField }] }),
-  ui.actions({ on: { mark: "table" }, items: [{ edit: "removeTable", icon: "trash", label: "Remove table", tone: "danger" }] }),
-  // Beside a relationship: remove it.
-  ui.actions({ on: { mark: "relationship" }, items: [{ edit: "unlink", icon: "trash", label: "Remove relationship" }] }),
-  ui.contextMenu({
-    items: [
-      { edit: "addTable", label: "Add a table" },
-      // A marker channel has no scale, so the entry lists its values.
-      { channel: "sourceArrow", mark: "relationship", label: "One end", values: ["one", "onlyOne", "zeroOrOne"] },
-      { channel: "targetArrow", mark: "relationship", label: "Many end", values: ["many", "oneOrMany", "zeroOrMany"] },
-      { edit: "removeField", label: "Remove field" },
-      { edit: "unlink", label: "Remove relationship" },
-    ],
-  }),
-], { motion: true });
+ui.attach(
+  chart,
+  [
+    // Beside each table, the + at the table's foot adds
+    // a field, and the bin removes the table.
+    ui.actions({
+      on: { mark: "table" },
+      placement: "bottom",
+      items: [
+        {
+          icon: "plus",
+          label: "Add a field",
+          onClick: addField,
+        },
+      ],
+    }),
+    ui.actions({
+      on: { mark: "table" },
+      items: [
+        {
+          edit: "removeTable",
+          icon: "trash",
+          label: "Remove table",
+          tone: "danger",
+        },
+      ],
+    }),
+    // A bin beside each relationship removes the
+    // relationship.
+    ui.actions({
+      on: { mark: "relationship" },
+      items: [
+        {
+          edit: "unlink",
+          icon: "trash",
+          label: "Remove relationship",
+        },
+      ],
+    }),
+    ui.contextMenu({
+      items: [
+        { edit: "addTable", label: "Add a table" },
+        // A marker channel has no scale, so this menu
+        // row lists the marker names in `values`.
+        {
+          channel: "sourceArrow",
+          mark: "relationship",
+          label: "One end",
+          values: ["one", "onlyOne", "zeroOrOne"],
+        },
+        {
+          channel: "targetArrow",
+          mark: "relationship",
+          label: "Many end",
+          values: ["many", "oneOrMany", "zeroOrMany"],
+        },
+        { edit: "removeField", label: "Remove field" },
+        {
+          edit: "unlink",
+          label: "Remove relationship",
+        },
+      ],
+    }),
+  ],
+  { motion: true },
+);

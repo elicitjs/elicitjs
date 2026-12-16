@@ -12,55 +12,71 @@ export default function Layout({ children }) {
 
 # Network
 
-<Lead>A **network** is two tables, nodes and the links between them, declared with `structure: "network"`. `node()` draws a labelled dot, and `link()` draws one connector per link row, with arrowheads when directed. `edit.network.connect`, `rewire` and `reverse` build the topology, and `create`, `move`, `editText` and `remove` work as on any other mark.</Lead>
+<Lead>`structure: "network"` declares a **network**: a table of nodes and a table of links, in which each link row joins two nodes. `node()` draws each node as a labelled dot. `link()` draws one connector per link row, with an arrowhead at the target when the links table declares `directed: true`. `edit.network.connect`, `rewire` and `reverse` add, re-point and reverse links, and `create`, `move`, `editText` and `remove` edit nodes and links as on any other mark.</Lead>
 
 For flowcharts, data models and other diagrams to start from, see [Diagrams](/diagrams).
 
 <Section id="schema" title="Declaring the structure">
 
-`structure: "network"` gives the dataset a `nodes` table and a `links` table. The default, `"table"`, is a single table declared as a bare field map.
+`structure: "network"` gives the dataset a `nodes` table and a `links` table. `structure` defaults to `"table"`, which declares a single table as a bare field map.
 
 ```js
 schema: {
   structure: "network",
   tables: {
     nodes: {
-      id: { type: "categorical", key: true, open: true },
-      label: { type: "categorical", open: true },
-      x: { type: "quantitative", domain: [0, 100] },
-      y: { type: "quantitative", domain: [0, 100] },
+      id: {
+        type: "categorical",
+        key: true,
+        open: true,
+      },
+      label: {
+        type: "categorical",
+        open: true,
+      },
+      x: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
+      y: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
     },
     links: {
       source: { type: "source" },
       target: { type: "target" },
-      weight: { type: "quantitative", domain: [0, 1] },
+      weight: {
+        type: "quantitative",
+        domain: [0, 1],
+      },
     },
   },
-}
+},
 ```
 
-`key: true` marks the column that identifies a node. The column types `source` and `target` name the two ends of a link. Each is a reference to a node, so its domain is the key column's values. The types name the ends, so the column names and their order are yours. Pair `key` with `open: true` so a gesture that mints a node can give it a new identity.
+`key: true` marks the column that identifies a node. The column types `source` and `target` name the two ends of a link. A `source` or `target` column references a node, so the column's domain holds the values of the key column. The column types, not the column names, mark the ends, so you choose the names and their order. Pair `key` with `open: true`, so that a gesture that mints a node can give the new node a new identity.
 
-`data` is keyed by table name. A table you leave out starts empty.
+`data` takes one array of rows per table, keyed by table name. A table that you leave out of `data` starts empty.
 
 ```js
 data: {
   nodes: [{ id: "a", label: "Ana", x: 20, y: 70 }],
   links: [],
-}
+},
 ```
 
 `getData()`, `onChange` and `setData` use the same shape.
 
 <Example
   code={fromEmpty}
-  title="Nodes, no links"
-  blurb="links: [] — the topology is drawn by gesture."
+  title="Nodes that start without links"
+  blurb="The links table starts empty, so every link comes from a gesture."
   try={(
     <>
       <b>Shift-drag</b> from one node to another to connect them. <b>Drag</b> a node to
-      move it, <b>double-click</b> its label to rename it, <b>click</b> empty space to
-      add one, and <b>Alt-click</b> to delete.
+      move it, <b>double-click</b> a label to rename the node, <b>click</b> empty space to
+      add a node, and <b>Alt-click</b> a node to delete it.
     </>
   )}
 />
@@ -69,7 +85,7 @@ data: {
 
 <Section id="naming" title="Naming the tables">
 
-Name the tables for your data, and give each a `role`:
+Name the tables for your data, and give each table a `role`:
 
 ```js
 tables: {
@@ -78,22 +94,22 @@ tables: {
 }
 ```
 
-`data` and `getData()` are then keyed `claims` and `supports`. Marks and edits find their table by role, so `link()` draws `supports` by default. The [argument map](#draw) below uses these names. A table with a `source` and a `target` column, or a fact such as `directed`, is a links table without the `role`.
+`data` and `getData()` then key the rows by `claims` and `supports`. Marks and edits find their table by role, so `link()` draws `supports` by default. The [argument map](#draw) below uses these names. Elicit.js treats a table without a `role` as a links table when the table has a `source` or `target` column, or declares a fact such as `directed`.
 
-A dataset can declare several links tables. `link()`, the `edit.network.*` edits and the network layouts take the only one. With several, name it with `table`: `link({ table: "supports" })`. A links table declared `nesting: true` makes the network a [hierarchy](/marks/hierarchy).
+A dataset can declare several links tables. When the dataset declares one links table, `link()`, the `edit.network.*` edits and the network layouts use that table. When the dataset declares several, name the table with `table`: `link({ table: "supports" })`. A links table declared `nesting: true` makes the network a [hierarchy](/marks/hierarchy).
 
 </Section>
 
 <Section id="draw" title="Drawing a network">
 
-`node()` draws a dot with a label above it. It takes `x` and `y` once for both, and draws the label from a `text` channel. It is a preset over `composite` and works on any table. Any other mark can draw the nodes too; see [What can be a node](/marks/network/drawing#node-marks).
+`node()` draws a dot with a label above the dot. `node()` takes `x` and `y` once for both parts, and draws the label from a `text` channel. `node()` is a preset over `composite` and draws the rows of any table. Other marks can draw the nodes as well, as [What can be a node](/marks/network/drawing#node-marks) lists.
 
-`link()` draws the links table. Each end sits at the node its `source` or `target` column names. Its curves, arrowheads and labels are on [Drawing links](/marks/network/links).
+`link()` draws the links table. Each end of a link sits at the node that the row's `source` or `target` column names. [Drawing links](/marks/network/links) covers the curves, arrowheads and labels of `link()`.
 
 <Example
   code={argumentMap}
   title="Argument map"
-  blurb="Nodes carry a claim; links point from a reason to what it supports."
+  blurb="Each node in the claims table holds a claim. Each link in the supports table points from a reason to the claim that the reason supports."
   try={(
     <>
       <b>Drag</b> a node to move it. <b>Shift-drag</b> from one node to another to

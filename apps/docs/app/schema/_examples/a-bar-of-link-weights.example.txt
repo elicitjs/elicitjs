@@ -1,13 +1,29 @@
 const chart = Elicit({
-  width: 380, height: 220,
-  margins: { top: 20, right: 16, bottom: 34, left: 44 },
+  width: 380,
+  height: 220,
+  margins: {
+    top: 20,
+    right: 16,
+    bottom: 34,
+    left: 44,
+  },
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
       },
       links: {
         source: "source",
@@ -34,7 +50,10 @@ const chart = Elicit({
       fill: "#50AEB7",
       channels: {
         x: "source",
-        y: { field: "strength", edit: move() },
+        y: {
+          field: "strength",
+          edit: move(),
+        },
       },
     }),
   ],

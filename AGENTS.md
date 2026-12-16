@@ -50,6 +50,11 @@ npm run check:warnings && npm run verify:browser
 - `npm run dev` — docs dev server on port 3000.
 - `npm run build:site` — the static export, `apps/docs/out/`. It ends with `apps/docs/scripts/gen-llms.mjs`,
   which writes `llms.txt`, `llms-full.txt` and a `<route>.md` per page from `lib/nav.ts` and each `page.mdx`.
+- `node apps/docs/scripts/check-mdx.mjs <route> …` compiles a route's `page.mdx` and `api.tsx`
+  without a dev server, and reports syntax errors (a broken MDX attribute fails every route).
+- `npm run format:examples -w elicitjs-docs` formats every docs example and js/json fence in a
+  `page.mdx` to the 56-character code pane (Prettier, one key per line in an object of options).
+  Run it after writing an example; `check:changed` fails on an unformatted one.
 - `npm run test:mcp` — the MCP's tests. `npm run build:mcp` rebuilds its docs index and `show`
   card; run it after a docs or library change the MCP should see. `test:mcp` fails, in CI too,
   when a docs page or example changed and the index was not rebuilt.
@@ -71,6 +76,11 @@ built output. Never edit it by hand.
 
 ## Rules
 
+- **Docs prose follows `apps/docs/STYLE.md`.** Read it before writing any docs text: `page.mdx`,
+  the prose fields of `api.tsx`, example titles, blurbs, `try` text and code comments, and copy
+  in docs components. An agent rewriting a page follows its "Procedure for agents" and "Hard
+  limits" sections step by step. When you hand docs writing to a subagent, tell it to read
+  `STYLE.md` first and give it the routes it owns.
 - The docs import the library through the `@elicit` alias to `packages/elicitjs/src`. A change to
   the public surface needs its docs page in the same commit.
 - A package never imports another package's files by path; the docs' aliases are the exception:

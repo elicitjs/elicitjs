@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { normalizeSchema } from '../src/core/schema.js';
 import { membershipOf, setsOf, setsProblems, enforceSets } from '../src/core/sets.js';
 import { Elicit, plot, edit, layout, constraints, compile, recorder, setWarnings } from '../src/index.js';
-import { tick, mount } from './helpers.js';
+import { tick, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -386,6 +386,94 @@ describe('sets layout: contain (rects & circles) and arrange', () => {
         const labelB = chart.scene({ mark: 'labels', index: 1 })[0];
         const sep = Math.hypot(labelA.center.x - labelB.center.x, labelA.center.y - labelB.center.y);
         expect(sep).toBeGreaterThan(10);
+    });
+});
+
+describe('sets layout: an emptied set', () => {
+    it('returns its fitted size columns to their schema default when it loses its last member', async () => {
+        const chart = mount(rectChartSpec());
+        await tick();
+        expect(chart.getData().nodes[0].w).toBeGreaterThan(150);
+
+        // Take i1 and i2 out of A, its only members.
+        chart.control('toggleSet', 2).set({ set: 'A', action: 'remove', members: [2, 3] });
+        const a = chart.getData().nodes[0];
+        expect(chart.getData().memberships.filter((m) => m.set === 'A')).toEqual([]);
+        expect(a.w).toBe(120);
+        expect(a.h).toBe(70);
+    });
+
+    it('shrinks to its padding and warns when a fitted size column declares no default', async () => {
+        const schema = baseSchema();
+        delete schema.tables.nodes.w.default;
+        delete schema.tables.nodes.h.default;
+        const chart = mount(rectChartSpec({ schema }));
+        await tick();
+        const lines = captureWarnings(() => {
+            chart.control('toggleSet', 2).set({ set: 'A', action: 'remove', members: [2, 3] });
+        });
+        const a = chart.getData().nodes[0];
+        // Padding 14 on each side, nothing inside.
+        expect(a.w).toBeCloseTo(28, 5);
+        expect(a.h).toBeCloseTo(28, 5);
+        expect(lines.some((l) => l.includes('schema-incomplete') && l.includes('"w"'))).toBe(true);
+    });
+});
+
+describe('sets edits: union and intersect name the sets table', () => {
+    const withTable = (table) => rectChartSpec({
+        marks: [
+            plot.rect({
+                id: 'sets',
+                where: (d) => d.kind === 'set',
+                edits: [
+                    edit.sets.union({ name: 'unionSets', gesture: 'commit', table }),
+                    edit.sets.intersect({ name: 'intersectSets', gesture: 'commit', table, defaults: { kind: 'set', label: 'Shared', w: 100, h: 60 } }),
+                ],
+                channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+            }),
+            plot.rect({
+                id: 'items',
+                where: (d) => d.kind === 'item',
+                edits: [edit.sets.toggle({ name: 'toggleSet', table })],
+                channels: { x: { field: 'x' }, y: { field: 'y' }, width: { field: 'w', scale: null }, height: { field: 'h', scale: null } },
+            }),
+        ],
+    });
+
+    it('reads table: "sets" as the only sets table', async () => {
+        const chart = mount(withTable('sets'));
+        await tick();
+        chart.control('intersectSets', 0).set({ with: 'B' });
+        const data = chart.getData();
+        expect(data.nodes).toHaveLength(6);
+        expect(data.memberships.filter((m) => m.set === data.nodes[5].id).map((m) => m.member)).toEqual(['i2']);
+
+        chart.undo();
+        chart.control('unionSets', 0).set({ with: 'B' });
+        expect(chart.getData().nodes.map((n) => n.id)).toEqual(['A', 'i1', 'i2', 'i3']);
+        expect(chart.getData().memberships.map((m) => m.member).sort()).toEqual(['i1', 'i2', 'i3']);
+    });
+
+    it('reads the sets table by its name', async () => {
+        const chart = mount(withTable('memberships'));
+        await tick();
+        chart.control('unionSets', 0).set({ with: 'B' });
+        expect(chart.getData().nodes.map((n) => n.id)).toEqual(['A', 'i1', 'i2', 'i3']);
+    });
+
+    it('warns unknown-table and changes nothing on a table the schema does not declare, as toggle does', async () => {
+        const chart = mount(withTable('nope'));
+        await tick();
+        const before = chart.getData();
+        const lines = captureWarnings(() => {
+            chart.control('unionSets', 0).set({ with: 'B' });
+            chart.control('intersectSets', 0).set({ with: 'B' });
+            // toggle resolves its table the same way.
+            chart.control('toggleSet', 2).set({ set: 'B', action: 'add' });
+        });
+        expect(chart.getData()).toEqual(before);
+        expect(lines.filter((l) => l.includes('unknown-table') && l.includes('"nope"'))).toHaveLength(3);
     });
 });
 

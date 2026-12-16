@@ -181,6 +181,10 @@ if (BROWSER) {
         lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'check:bundle');
     }
 }
+// The docs' example code is printed to the width of the code pane.
+if (!BROWSER && docsFiles.some((f) => /(\.example\.txt|\.mdx)$/.test(f) || f.endsWith('scripts/format-examples.mjs'))) {
+    steps.push({ why: 'docs examples changed: their formatting', cmd: ['node', 'scripts/format-examples.mjs', '--check'], cwd: docsDir });
+}
 // The MCP's tests also check every docs example's JSON form against the library's schema.
 const schemaChanged = libConfig.includes(LIB + 'spec.schema.json');
 if (!BROWSER && (mcpFiles.length || deps || schemaChanged)) {

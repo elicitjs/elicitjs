@@ -12,6 +12,7 @@ import { resolveTheme } from './theme.js';
 import { nestingOf } from './hierarchy.js';
 import { membershipOf } from './sets.js';
 import { warn } from './dev.js';
+import { fieldsOf } from './schema.js';
 import { createDataset } from './dataset.js';
 import { createChartState } from './engine/state.js';
 import { createStages } from './engine/stages.js';
@@ -319,6 +320,8 @@ function createChart(dataset, spec) {
     // the dispatch/editable/plane-on-top paths run their edits through.
     const stages = createStages({
         spec, features, ui, listeners, update: () => update(),
+        // The schema of a mark's own table, for the creators it leaves out.
+        fieldsFor: (feature) => fieldsOf(schemaSpec, feature.table),
         // A stage change drops the hover with the other transients.
         clearSelection: () => { commitSelectionEdit({ clear: true }); commitHover(null); },
         resetInteraction: (how) => resetInteraction(how),

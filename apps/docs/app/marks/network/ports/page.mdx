@@ -20,95 +20,95 @@ export default function Layout({ children }) {
 
 # Ports and routing
 
-<Lead>A link meets the outline its node mark draws. `dock` says how an end finds its place on it, `gap` spreads ends that share a side, a `ports` channel puts dots on a node&rsquo;s sides where links start and end, and `sourceSide` and `targetSide` pin or record which side each end uses.</Lead>
+<Lead>A link ends on the outline that the node mark draws. `dock` sets where an unpinned end meets the outline, and `gap` spreads the ends that share a side. A `ports` channel draws dots on a node&rsquo;s sides where links start and end, and `sourceSide` and `targetSide` pin or record the side that each end uses.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="routing" title="Where a link meets a node">
 
-A link meets the **outline** the node mark draws: a dot's circle, an ellipse, a rect's edges and rounded corners, a sticker's paper, a shape's triangle or star, a face's head. Port dots sit on the same outline, and a link dropped on a node lands only inside it. With no node mark, a link ends at each node's position.
+A link ends on the **outline** that the node mark draws: a dot's circle, an ellipse, a rect's edges and rounded corners, a sticker's box, a shape's triangle or star, a face's head. Port dots sit on the same outline, and a link dropped on a node's body connects only inside the outline. A link needs a mark that draws the nodes, because the `x` and `y` scales of that mark place each end. With no node mark, every end sits at one point, so Elicit.js draws no links and logs a `missing-option` warning that asks for a mark that draws the nodes table.
 
-Each end of a link is in one of four states, the first that applies:
+Elicit.js places each end of a link by the first of these rules that applies:
 
-- **Pinned.** `sourceSide` or `targetSide` names its side.
-- **At a port.** The node has [ports](#ports). The end takes the usable port that faces the other node.
-- **On a side.** `dock` is `"side"`. The end sits on the side that faces the other node.
-- **Sliding.** `dock` is `"slide"`. The end sits where the line toward the other end leaves the outline, and moves smoothly as the nodes move.
+- **Pinned.** `sourceSide` or `targetSide` names the end's side.
+- **At a port.** The node has [ports](#ports), and the end takes the usable port that faces the other node.
+- **On a side.** With `dock: "side"`, the end sits on the side that faces the other node.
+- **Sliding.** With `dock: "slide"`, the end sits where the line toward the other end leaves the outline. A sliding end moves smoothly as the nodes move.
 
-`dock` sets how an unpinned end meets a node without ports:
+`dock` sets how an unpinned end meets a node without ports. `dock` takes a mark option or a channel, so each row can set its own value:
 
 <div className="api-table-wrap">
   <table className="api-table">
     <thead>
-      <tr><th><code>dock</code></th><th>an unpinned end</th></tr>
+      <tr><th><code>dock</code></th><th>Where an unpinned end sits</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>"auto"</code> (default)</td><td><code>"side"</code> for <code>curve: "orthogonal"</code>, <code>"slide"</code> for every other curve</td></tr>
-      <tr><td><code>"side"</code></td><td>on the side facing the other node, spread with the other ends on that side</td></tr>
-      <tr><td><code>"slide"</code></td><td>on the outline, where the line toward the other end leaves it</td></tr>
+      <tr><td><code>"auto"</code> (default)</td><td>as <code>"side"</code> with <code>curve: "orthogonal"</code>, and as <code>"slide"</code> with every other curve</td></tr>
+      <tr><td><code>"side"</code></td><td>on the side that faces the other node, spread apart from the other ends on that side</td></tr>
+      <tr><td><code>"slide"</code></td><td>on the outline, where the line toward the other end leaves the outline</td></tr>
     </tbody>
   </table>
 </div>
 
-The side that **faces** the other node depends on the space between the two boxes. Apart on x only, it is the left or right side; apart on y only, the top or bottom. Apart on both, the side follows the axis the other links at its two nodes run along, so a left-to-right flow uses left and right sides and a top-down tree uses top and bottom. Only those links count, so moving one node never turns the ends of a link between two others. An end changes side only where one box stops overlapping the other on an axis. Ports use the same rule: an end takes the facing port, else the facing port on the other axis.
+The side that **faces** the other node depends on the space between the two boxes. When the boxes are apart on x only, the end takes the left or right side. When the boxes are apart on y only, the end takes the top or bottom side. When the boxes are apart on both axes, the end follows the axis along which the other links at the link's two nodes run. A left-to-right flow then uses left and right sides, and a top-down tree uses top and bottom sides. Only the links at those two nodes count, so moving one node never changes the sides of a link between two other nodes. An end changes side only where one box stops overlapping the other on an axis. Ports follow the same rule: an end takes the facing port, else the facing port on the other axis.
 
-To place a side end, the link starts on that side of the node's box and moves inward until it touches the outline. `top` on a triangle is its apex.
+An end on a side sits where a line from that side of the node's box, moving inward, first touches the outline. On a triangle, the `top` end sits on the apex.
 
-`gap` is the space kept between links, in px (default `10`). Ends on the same side of a node, at its middle or at its port, spread `gap` px apart. They are ordered by where each link heads, so links don't cross by the node: toward the other end, or for a curve, toward its bend. They pack closer when the side is too short. `gap: 0` puts them on one point.
+`gap` sets the space between links in px, and defaults to `10`. Ends on the same side of a node, at the side's middle or at a port, spread `gap` px apart. Elicit.js orders the ends by where each link heads, so the links leave the node without crossing. A straight link heads toward its other end, and a curve heads toward its bend. When the side is too short, the ends pack closer than `gap`. `gap: 0` puts the ends on one side at one point, except that orthogonal links between one pair of nodes still part by their `curvature`.
 
-`sourceOffset` and `targetOffset` place an end along its side, as a fraction of the side from its middle, from `-0.5` to `0.5` (the corners). Positive runs clockwise: right along the top, down the right, left along the bottom, up the left. An end placed past the outline's reach on that side stops at its edge. An end with an offset keeps it and is left out of the spread. On a sliding end, the offset moves it along the side it slid to.
+`sourceOffset` and `targetOffset` place an end along its side, as a fraction of the side measured from the side's middle. `-0.5` and `0.5` are the corners. Positive offsets run clockwise: right along the top, down the right side, left along the bottom and up the left side. An offset past the outline's reach on that side stops where the outline ends. An end with an offset keeps the offset and takes no place in the spread. On a sliding end, the offset moves the end along the side that the end slid to.
 
 <Example
   code={docking}
   title="Docking on the outline"
-  blurb="Shape nodes. The hub's two links slide; the rest sit on the sides that face each other, spread 8px apart."
+  blurb="A shape mark draws the nodes, and the dock column sets how each link docks. The hub's two links slide, and the other links sit on the sides that face each other, spread 8px apart by gap: 8."
   try={(
     <>
-      <b>Drag</b> the circle round the triangle: its link slides round both outlines.{" "}
-      <b>Drag</b> the square straight above the triangle: the two links into it move from
-      its left side to its bottom, and spread there. The arrowheads touch the shapes.
+      <b>Drag</b> the circle round the triangle, and the link between them slides round both outlines.{" "}
+      <b>Drag</b> the square straight above the triangle, and the two links into the square move from
+      the square's left side to its bottom side and spread there. The arrowheads touch the shapes.
     </>
   )}
 />
 
-`inset` sets how far from a node's outline a link stops, in px (default `0`). `sourceInset` and `targetInset` set each end. An end at a port touches the port. An arrowhead fits in the gap, its tip on the outline. Both back off along the link's own direction at that end.
+`inset` sets how far from a node's outline a link stops, in px, and defaults to `0`. `sourceInset` and `targetInset` set the inset of one end. An end at a port touches the port and takes no inset. The line stops where an arrowhead begins, and the arrowhead's tip sits where the inset ends: on the outline when `inset` is `0`. The inset and the arrowhead both back off along the link's own direction at that end.
 
-`"line"` and `"bezier"` connectors meet the outline too, and a bezier leaves a side end square-on. An `"orthogonal"` connector routes between its ends; see [Orthogonal routing](#orthogonal).
+`curve: "line"` and `curve: "bezier"` also end on the outline. A `"bezier"` link leaves an end on a side square to that side. An `"orthogonal"` link routes between its ends. See [Orthogonal routing](#orthogonal).
 
-A node turned by `angle` turns its sides and ports with it, and a side names the node's own side. An `"orthogonal"` connector runs on the screen's axes, so a side on a turned node is the side of the space it takes on screen, and the end still touches the turned outline.
+When a node mark sets `angle`, the node's sides and ports turn with the node, and a side name such as `"top"` names the node's own turned side. `curve: "orthogonal"` routes on the screen's axes, so on a turned node it takes a side to mean the side of the screen space that the node covers. The end still touches the turned outline, and Elicit.js logs a warning.
 
 </Section>
 
 <Section id="orthogonal" title="Orthogonal routing">
 
-An `"orthogonal"` connector leaves each end square to its side, runs a short stub straight out, and joins the two stubs with the fewest turns that keep clear of every node in the way:
+A link with `curve: "orthogonal"` leaves each end square to its side, runs a short stub straight out, and joins the two stubs with the fewest turns that keep clear of every node in the way:
 
-- Two facing ends nearly in line, each alone on its side and not at a port, slide along the flat part of their sides to meet in one straight leg.
-- Ends further apart join with a Z, its middle leg halfway between the two nodes.
-- A node in the way sends the link round it. The leg that passes it keeps a stub&rsquo;s length off, so where it crosses another link&rsquo;s stub it misses that link&rsquo;s marker.
+- Two ends that face each other and nearly line up slide along the flat part of their sides to meet in one straight leg. Each of the two ends must be alone on its side and not at a port.
+- Ends farther apart join with a Z, whose middle leg runs halfway between the two nodes.
+- A node in the way sends the link round the node. The leg that passes the node keeps a stub&rsquo;s length away from the node, so where the leg crosses another link&rsquo;s stub, the leg misses that link&rsquo;s marker.
 
-A route depends only on its two ends and the nodes near it. Moving a node redraws only the links it was in the way of, and a link changes shape only where an end changes side or a node starts or stops blocking it. Two nodes with the same centre have no side facing each other, so no link is drawn between them, and a warning says so.
+A route depends only on its two ends and the nodes near the route. Moving a node changes only the routes of links that the node blocked or starts to block. A link changes shape only where an end changes side or a node starts or stops blocking the link. When two nodes share a centre, neither node has a side that faces the other, so Elicit.js draws no link between them and logs a warning.
 
-With `motion: true` on the link, a link that changes shape eases into the new one in about 140 ms, its markers and label carried with it. The node in your hand and the end you drag follow the pointer at once; only the change of shape eases.
+With `motion: true` on the `link` mark, a link that changes shape eases into the new shape, and the link's markers and label move with the route. The change of shape takes 0.65 of the spec's `motion.duration`: about 140 ms at the default of 220 ms. The node you drag and the end you drag follow the pointer at once. Only the change of shape eases.
 
-`gap` (default `10`) is also the space between parallel links. Legs of different links on one line spread `gap` px apart, in the order that lets them part without crossing. Where two links must cross, they cross away from the nodes.
+`gap`, which defaults to `10`, also sets the space between parallel links. Legs of different links on one line spread `gap` px apart, in the order that lets the links part without crossing. Where two links must cross, they cross away from the nodes.
 
-Where two boxes overlap on one axis and a link must leave both by sides on that axis, as ports on the left and right of field rows in stacked tables do, both ends take the same side, the one where the boxes&rsquo; edges are closer. The link loops round beside them instead of crossing between them.
+When two boxes overlap on one axis and a link must leave both boxes by sides on that axis, both ends take the same side: the side where the two boxes&rsquo; edges line up more closely. The link then loops round beside the two boxes instead of crossing between them. Ports on the left and right of the field rows in two stacked tables make a link leave both tables by a left or right side, so the link takes one shared side.
 
-In a chart that draws [containers](/marks/hierarchy/containers), a link crosses the walls of the containers that hold its two ends and leaves them by the shortest way. Every other container is a node in its way, and so is every row inside a container the link enters. See [A data model](/diagrams#data-model).
+In a chart that draws [containers](/marks/hierarchy/containers), a link crosses the walls of the containers that hold its two ends, by the shortest way out. Every other container blocks the link like a node, and so does every row inside a container that the link enters. See [A data model](/diagrams#data-model).
 
-`cornerRadius` rounds the turns (default `8`; `0` is square).
+`cornerRadius` sets the radius of the turns in px, and defaults to `8`. `cornerRadius: 0` draws square turns.
 
 <Example
   code={routing}
-  title="Routing"
-  blurb="Notes without ports: one connector straightened, one detouring around a node, one taking the perpendicular sides."
+  title="Orthogonal links routed around notes"
+  blurb='A sticker mark draws notes without ports, and the link mark sets curve: "orthogonal". The link from Collect to Score is straightened, the link from Score to Publish detours around Legal review, and the link from Publish to Ship leaves the right side of Publish and enters the left side of Ship as a Z.'
   try={(
     <>
-      <b>Drag</b> <i>Legal review</i> out of the way and the long connector takes the
-      direct route. <b>Drag</b> <i>Score</i> sideways and its connector from{" "}
-      <i>Collect</i> eases from straight to a Z. <b>Drag</b> <i>Ship</i> in a circle
-      round <i>Publish</i> and watch each end move to the side that faces the other note.
+      <b>Drag</b> <i>Legal review</i> out of the way, and the link from <i>Score</i> to{" "}
+      <i>Publish</i> takes the direct route. <b>Drag</b> <i>Score</i> sideways, and the link
+      from <i>Collect</i> eases from a straight line to a Z. <b>Drag</b> <i>Ship</i> in a circle
+      round <i>Publish</i>, and each end moves to the side that faces the other note.
     </>
   )}
 />
@@ -117,65 +117,77 @@ In a chart that draws [containers](/marks/hierarchy/containers), a link crosses 
 
 <Section id="ports" title="Ports">
 
-A **port** is a dot at the middle of a node's side, on its outline, where a link starts or ends. Declare ports with a `ports` channel on the mark that draws the nodes (any mark in [What can be a node](/marks/network/drawing#node-marks)), and put `edit.network.connect()` on it:
+A **port** is a dot on the outline at the middle of a node's side, where a link starts or ends. Declare ports with a `ports` channel on the mark that draws the nodes, which can be any mark in [What can be a node](/marks/network/drawing#node-marks). Put `edit.network.connect()` on the `ports` channel:
 
 ```js
 sticker({
   channels: {
-    x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+    x: {
+      field: "x",
+      edit: move({
+        channels: ["x", "y"],
+        mode: "relative",
+      }),
+    },
     y: { field: "y" },
     text: { field: "label" },
     ports: {
-      value: { out: ["right"], in: ["left"] },
+      value: {
+        out: ["right"],
+        in: ["left"],
+      },
       edit: edit.network.connect(),
     },
   },
-})
+});
 ```
 
-The value sets which edges a link may use. Use `fn` or `field` instead of `value` to vary it per node.
+The channel's value sets which sides a link may use. Use `fn` or `field` in place of `value` to set the sides per node.
 
 <div className="api-table-wrap">
   <table className="api-table">
     <thead>
-      <tr><th><code>value</code></th><th>ports</th></tr>
+      <tr><th><code>value</code></th><th>Ports drawn</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>true</code></td><td>all four edges, either way</td></tr>
-      <tr><td><code>"right"</code> or <code>["left", "right"]</code></td><td>those edges, either way</td></tr>
-      <tr><td><code>{"{ out: [\"right\"], in: [\"left\"] }"}</code></td><td>links leave by the right and arrive by the left (directed networks)</td></tr>
-      <tr><td><code>false</code></td><td>none</td></tr>
+      <tr><td><code>true</code></td><td>all four sides, for links in either direction</td></tr>
+      <tr><td><code>"right"</code> or <code>["left", "right"]</code></td><td>the listed sides, for links in either direction</td></tr>
+      <tr><td><code>{"{ out: [\"right\"], in: [\"left\"] }"}</code></td><td>links leave by the right side and arrive by the left side (directed networks)</td></tr>
+      <tr><td><code>false</code></td><td>no ports</td></tr>
     </tbody>
   </table>
 </div>
 
-Hover a node to see the ports a link can leave by. Start a drag and the ports that accept it light up. Both follow the `out` and `in` edges and the dataset's constraints.
+On a links table declared `directed: false`, Elicit.js uses every side in `out` and `in` for links in either direction, and logs a warning.
 
-Drag from a port and a dashed connector follows the pointer. Release on a port to connect there, or on a node's body to connect at its facing port. Release on empty space to cancel. Drag the body to move the node.
+Hover a node to show the ports that a link can leave by. During a drag, only the ports that accept the link show. Both sets follow the `out` and `in` sides and the dataset's constraints.
+
+Drag from a port, and a dashed link follows the pointer. Release on a port to connect there, or on a node's body to connect at the node's facing port. Release on empty space to cancel. Drag a node's body to move the node.
 
 <Example
   code={ports}
   title="Connecting from ports"
-  blurb="Stickers whose links leave by the right and arrive by the left."
+  blurb="A sticker mark draws the notes, and the ports value { out, in } makes links leave by the right side and arrive by the left side."
   try={(
     <>
-      <b>Hover</b> a note: one port, on the right. <b>Drag</b> from it and only left-hand
-      ports appear. Drop on one and <code>getData()</code> gains a row with both sides.
+      <b>Hover</b> a note to show its one port, on the right side. <b>Drag</b> from the port, and
+      only the ports on left sides appear. Drop on one, and <code>getData()</code> gains a link
+      row with both sides.
     </>
   )}
 />
 
-`ports: true` lets any edge connect to any edge, for a diagram you lay out freely.
+`ports: true` lets a link join any side of one node to any side of another, which suits a diagram that you lay out freely.
 
 <Example
   code={portsAny}
-  title="Any side to any side"
-  blurb="An undirected concept map. Two ties are pinned to edges; two meet whichever port faces the other note."
+  title="Links joining any side to any side"
+  blurb="The links table is undirected, and every note has ports on all four sides. Two links pin their sides in the data, and the other two meet whichever port faces the other note."
   try={(
     <>
-      <b>Drag</b> <i>What is at stake</i> above <i>Trust in forecasts</i>: its unpinned
-      tie moves to the facing ports. <b>Drag</b> from any port to any other note.{" "}
-      <b>Click</b> empty space for a new idea, <b>double-click</b> one to rename it.
+      <b>Drag</b> <i>What is at stake</i> above <i>Trust in forecasts</i>, and the unpinned link
+      between the two notes moves to the facing ports. <b>Drag</b> from any port to any other note.{" "}
+      <b>Click</b> empty space to add an idea, and <b>double-click</b> an idea to rename it.
     </>
   )}
 />
@@ -184,7 +196,7 @@ Drag from a port and a dashed connector follows the pointer. Release on a port t
 
 <Section id="recording" title="Recording sides">
 
-To record which edge each end uses, name the columns in `sourceSide` and `targetSide` channels on the `link` mark. Declare them in the links table as `categorical` over `"top"`, `"right"`, `"bottom"` and `"left"`:
+To record the side that each end uses, give the `link` mark `sourceSide` and `targetSide` channels that name columns. Declare the columns in the links table as `categorical`, with the domain `"top"`, `"right"`, `"bottom"` and `"left"`:
 
 ```js
 link({
@@ -192,54 +204,55 @@ link({
     sourceSide: { field: "fromSide" },
     targetSide: { field: "toSide" },
   },
-})
+});
 ```
 
-The gestures write those columns, and write the links table's `source` and `target` columns:
+The network edits write those columns along with the links table's `source` and `target` columns:
 
 <div className="api-table-wrap">
   <table className="api-table">
     <thead>
-      <tr><th>gesture</th><th>the links table</th></tr>
+      <tr><th>Gesture</th><th>Change to the links table</th></tr>
     </thead>
     <tbody>
-      <tr><td>port to port</td><td>a new row, with both sides</td></tr>
-      <tr><td>port to a node&rsquo;s body</td><td>a new row; the target side is <code>null</code></td></tr>
-      <tr><td>a link&rsquo;s end to another place on its own node</td><td>that row, with that end&rsquo;s new side (and offset)</td></tr>
-      <tr><td>a link&rsquo;s end to another node</td><td>that row re-pointed, with its new side</td></tr>
-      <tr><td>a link&rsquo;s end to empty space</td><td>that row removed</td></tr>
+      <tr><td>port to port</td><td>a new row with both sides</td></tr>
+      <tr><td>port to a node&rsquo;s body</td><td>a new row with a <code>null</code> target side</td></tr>
+      <tr><td>a link&rsquo;s end to another place on its own node</td><td>the link&rsquo;s row gets the end&rsquo;s new side, and the new offset when an offset column exists</td></tr>
+      <tr><td>a link&rsquo;s end to another node</td><td>the link&rsquo;s row points the end at the new node, with the end&rsquo;s new side</td></tr>
+      <tr><td>a link&rsquo;s end to empty space</td><td>the link&rsquo;s row is removed</td></tr>
     </tbody>
   </table>
 </div>
 
-A `null` side is unpinned. It meets the facing port, or meets a node that has no ports as [`dock`](#routing) says. With no side channel or [side option](#sides), every end is unpinned. To record where along the edge each end sits too, see [Placing ends on an edge](#placing).
+An end with a `null` side is unpinned. An unpinned end meets the facing port, or, on a node without ports, meets the node as [`dock`](#routing) sets. Without a side channel or a [side option](#sides), every end is unpinned. To also record where along the side each end sits, see [Placing ends on an edge](#placing).
 
-`edit.network.rewire()` in the `link` mark's `edits` puts a handle on each end while you hover the connector. Drag one to another node to reconnect it, or into empty space to disconnect it. `rewire({ channels: ["target"] })` handles one end only.
+`edit.network.rewire()` in the `link` mark's `edits` draws a handle on each end of a link while you hover the link. Drag a handle to another node to reconnect that end, or into empty space to remove the link. `rewire({ channels: ["target"] })` draws a handle on the target end only.
 
 <Example
   code={portsRewire}
-  title="Reconnect and disconnect"
-  blurb="node() dots with ports on the left and right, and rewire on the link."
+  title="Reconnecting and removing links"
+  blurb="A node() mark draws dots with ports on the left and right sides, and the link mark carries rewire."
   try={(
     <>
-      <b>Drag</b> from a port to another node&rsquo;s port. <b>Hover</b> a connector,
-      then drag its end onto another node to reconnect it, or into space to disconnect it.
+      <b>Drag</b> from a port to another node&rsquo;s port. <b>Hover</b> a link, then drag one of
+      the link&rsquo;s ends onto another node to reconnect the end, or into empty space to remove the link.
     </>
   )}
 />
 
-Constraints decide which ports show. Here each step shows an `out` port until it has one outgoing link.
+The dataset's constraints decide which ports show. In this example, a constraint allows each step one outgoing link, so a step shows its `out` port until the step has an outgoing link.
 
 <Example
   code={portsLimits}
-  title="Only usable ports"
-  blurb="An end step takes links in but sends none out, and a constraint allows each step one outgoing link."
+  title="Showing only the ports that accept a link"
+  blurb="The end step has only a port for incoming links, and a constraint allows each step one outgoing link."
   try={(
     <>
-      <b>Hover</b> <i>Ask</i>: no port, since it already leads somewhere. <b>Hover</b>{" "}
-      <i>Done</i>: no port either. <b>Drag</b> from <i>Check</i> and only the left-hand
-      ports of the other steps appear. Drag the end of <i>Ask</i>&rsquo;s link into
-      space and its port comes back.
+      <b>Hover</b> <i>Ask</i>: no port shows, because <i>Ask</i> already has an outgoing link.{" "}
+      <b>Hover</b> <i>Done</i>: no port shows, because an end step sends no links out.{" "}
+      <b>Drag</b> from <i>Check</i>, and only the left ports of the other steps appear.{" "}
+      <b>Drag</b> the end of <i>Ask</i>&rsquo;s link into empty space to remove the link, and{" "}
+      <i>Ask</i>&rsquo;s port shows again.
     </>
   )}
 />
@@ -248,36 +261,36 @@ Constraints decide which ports show. Here each step shows an `out` port until it
 
 <Section id="placing" title="Placing ends on an edge">
 
-To record where along the edge each end sits, add `sourceOffset` and `targetOffset` channels. Declare them as `quantitative` over `[-0.5, 0.5]`, the fraction of the side from its middle (see [`sourceOffset`](#routing)). With a side and an offset column for an end, where you drop it decides what is written:
+To record where along its side each end sits, add `sourceOffset` and `targetOffset` channels to the `link` mark. Declare their columns as `quantitative` over `[-0.5, 0.5]`: the fraction of the side, measured from the side's middle (see [`sourceOffset`](#routing)). When an end has both a side column and an offset column, the place where you drop the end sets what Elicit.js writes:
 
 <div className="api-table-wrap">
   <table className="api-table">
     <thead>
-      <tr><th>drop on</th><th>side</th><th>offset</th><th>the end</th></tr>
+      <tr><th>Drop on</th><th>Side written</th><th>Offset written</th><th>Where the end sits</th></tr>
     </thead>
     <tbody>
-      <tr><td>a port</td><td>that side</td><td><code>null</code></td><td>sits at the port</td></tr>
-      <tr><td>a node&rsquo;s edge</td><td>the nearest side</td><td>the nearest point on it</td><td>stays where you put it</td></tr>
-      <tr><td>a node&rsquo;s body</td><td><code>null</code></td><td><code>null</code></td><td>follows <a href="#routing"><code>dock</code></a></td></tr>
+      <tr><td>a port</td><td>the port&rsquo;s side</td><td><code>null</code></td><td>at the port</td></tr>
+      <tr><td>a node&rsquo;s edge</td><td>the nearest side</td><td>the nearest point on that side</td><td>where you dropped the end</td></tr>
+      <tr><td>a node&rsquo;s body</td><td><code>null</code></td><td><code>null</code></td><td>where <a href="#routing"><code>dock</code></a> places the end</td></tr>
     </tbody>
   </table>
 </div>
 
-The **edge** is the band within 8px of the node&rsquo;s outline, outside it or inside it. On a small node it reaches less far in, so the middle stays body. An edge drop snaps to the side&rsquo;s middle and to its quarter points (offsets `0`, `-0.25` and `0.25`) when it comes within 6px of one, or within a tenth of a short side. Anywhere else it keeps the exact place, to a thousandth. While you drag, the dashed link already ends where a release would put it. On a node with ports, an edge drop takes only a side the ports allow. Without an offset column, a drop on the edge inside the outline is a body drop and one outside it lands nowhere.
+A node&rsquo;s **edge** covers the band within 8px of the node&rsquo;s outline, outside or inside the outline. On a small node, the band reaches less far inside the outline, so the node keeps a body in the middle. An edge drop snaps to the side&rsquo;s middle or a quarter point (offsets `0`, `-0.25` and `0.25`) when the drop comes within 6px of the point, or within a tenth of a short side. Elsewhere, the drop keeps the exact place, rounded to a thousandth. While you drag, the dashed link ends where a release would place the end. On a node with ports, an edge drop lands only on a side that the ports allow. Without an offset column, a drop on the edge inside the outline counts as a body drop, and a drop outside the outline connects to nothing.
 
-Dragging an end along its own node&rsquo;s edge re-places it, and dropping it on that node&rsquo;s body makes it automatic again.
+Drag an end along its own node&rsquo;s edge to place the end again. Drop the end on its own node&rsquo;s body to write `null` to both columns, so the end follows `dock` again.
 
 <Example
   code={placement}
   title="Placing ends by hand"
-  blurb="Stickers with ports on every side; the link records a side and an offset for each end."
+  blurb="The stickers have ports on every side, and the link mark records a side and an offset for each end."
   try={(
     <>
-      <b>Hover</b> a connector and drag its end along the edge of its note: it stays where
-      you let go, and <code>getData()</code> gains its side and offset. Drop it near a
-      corner, then on a quarter point, and watch it snap. Drop it in the middle of the note
-      and both columns go back to <code>null</code>. <b>Drag</b> <i>Hub</i> about: placed
-      ends keep their place.
+      <b>Hover</b> a link and drag one of its ends along the edge of its note. The end stays where
+      you let go, and <code>getData()</code> shows the end&rsquo;s new side and offset. Drop the end
+      near a corner, and the end keeps the exact place. Drop the end near a quarter point, and the
+      end snaps to the quarter point. Drop the end in the middle of the note, and both columns go
+      back to <code>null</code>. <b>Drag</b> <i>Hub</i> around, and the placed ends keep their places.
     </>
   )}
 />
@@ -286,19 +299,18 @@ Dragging an end along its own node&rsquo;s edge re-places it, and dropping it on
 
 <Section id="sides" title="Pinned sides">
 
-As options, `sourceSide` and `targetSide` pin every link's ends to `"top"`, `"right"`, `"bottom"` or `"left"`, so a diagram reads the same way however the boxes are arranged. Both default to `"auto"`, unpinned. A pinned end leaves its side square-on, and routes around its own box if the other node is behind it. Pinned ends on one side spread `gap` px apart.
+As mark options, `sourceSide` and `targetSide` pin the ends of every link to `"top"`, `"right"`, `"bottom"` or `"left"`, so a diagram reads in the same direction wherever the boxes sit. Both options default to `"auto"`, which leaves the ends unpinned. A pinned end leaves its side square to the side, and routes around its own box when the other node sits behind the box. Pinned ends on one side spread `gap` px apart.
 
-The options set how links draw and write nothing to the data. Give one `{ fn: d => … }` to derive a side from a column you already have. To record sides in the data, use channels; see [Recording sides](#recording).
+The two options change only the drawing, and the edits write no side to the data. Set an option to `{ fn: d => … }` to compute a side from a column you already have. To record sides in the data, use channels: see [Recording sides](#recording).
 
 <Example
   code={sides}
-  title="Pinned sides"
-  blurb="curve: orthogonal with sourceSide and targetSide fixed, so flow reads left to right."
+  title="Links that leave by the right and enter by the left"
+  blurb='The link mark sets curve: "orthogonal", sourceSide: "right" and targetSide: "left", so the flow reads left to right.'
   try={(
     <>
-      <b>Drag</b> a stage anywhere. Every connector still leaves the right edge and
-      enters the left one, and <code>getData()</code> changes only{" "}
-      <code>x</code> and <code>y</code>.
+      <b>Drag</b> a stage anywhere. Every link still leaves a right side and enters a left side,
+      and <code>getData()</code> changes only <code>x</code> and <code>y</code>.
     </>
   )}
 />

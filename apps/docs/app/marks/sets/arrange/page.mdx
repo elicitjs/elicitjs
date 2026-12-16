@@ -13,32 +13,33 @@ export default function Layout({ children }) {
 
 # Arranging & labels
 
-<Lead>`layout.sets.arrange()` clusters members that share sets and pushes non-members out of containers they do not belong to. `avoidOverlap: true` on `plot.text()` keeps set titles clear of each other, of item labels, and of overlapping borders.</Lead>
+<Lead>`layout.sets.arrange()` groups members that share sets, and moves each non-member out of a set&rsquo;s container. `avoidOverlap: true` on `plot.text()` moves set titles apart from each other, from item labels and from overlapping borders.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="arrange" title="Clearing false overlaps">
 
-Fitted containers wrap the bounding box of their members. When an item joins a second set across the chart, the stretched box can pass behind unrelated items that do not belong to that set.
+A fitted container covers the bounding box of the set&rsquo;s members. When an item joins a second set across the chart, the second set&rsquo;s container stretches and can cover items outside the set.
 
-`layout.sets.arrange({ gap, margin })` runs after membership changes and on initial data:
+`layout.sets.arrange({ gap, margin })` runs on the seed data and after every commit that changes memberships or moves an item:
 
-- Items that share sets pull toward the centre of their shared sets and cluster by membership signature.
-- Overlapping items separate by at least `gap` px.
-- Any item that does not belong to a set is pushed outside that set&rsquo;s rectangle or circle by `margin` px.
-- Dragging a set container moves its members directly and leaves the carried placement intact.
+- Each item moves toward the centre of its sets, and items that belong to exactly the same sets move together.
+- Overlapping items move apart until `gap` px separates them.
+- Each item that does not belong to a set moves out of the set&rsquo;s rectangle or circle, to `margin` px past the edge.
+- A drag of a set container moves the set&rsquo;s members by the same distance, and the layout leaves the moved members where the drag put them.
 
-Pass `place: "new"` to arrange only rows that arrive with missing `x` or `y` values while keeping seeded positions fixed.
+With `place: "new"`, the layout moves only rows that arrive without an `x` or `y` value. Every row that has a position stays where it is.
 
 <Example
   code={arrange}
-  title="Auto-layout and non-overlapping titles"
-  blurb="Docs was seeded between Frontend and Backend and pushed clear automatically. Container titles pick open corners."
+  title="Items arranged by membership, with set titles placed in open corners"
+  blurb="The seed data places Docs between Frontend and Backend, and Docs belongs to neither set. layout.sets.arrange() moves Docs out of both containers, and avoidOverlap places each set title in an open corner."
   tall
   try={(
     <>
-      <b>Shift-drag</b> UI Kit into Security to create a new intersection and watch the
-      boxes and unrelated items settle cleanly. <b>Drag</b> Frontend to move it freely.
+      <b>Shift-drag</b> UI Kit into Security. Security grows to hold UI Kit, and the items
+      outside Security move out of the container. <b>Drag</b> Frontend. Frontend&rsquo;s
+      members move with the container.
     </>
   )}
 />
@@ -47,7 +48,7 @@ Pass `place: "new"` to arrange only rows that arrive with missing `x` or `y` val
 
 <Section id="labels" title="Non-overlapping titles">
 
-Overlapping containers often place their headers along the same top edge or arc. Set `avoidOverlap: true` (or a gap in px) on `plot.text()` to keep labels readable without changing row data:
+Overlapping containers place their titles along the same top edge or arc, so the titles can collide. Set `avoidOverlap: true` on `plot.text()` to move colliding labels 4 px apart, or set a number for the gap in px. The labels move on screen only, and the rows keep their values:
 
 ```js
 plot.text({
@@ -57,11 +58,13 @@ plot.text({
     x: { field: "x" },
     y: { field: "y" },
     text: { field: "label" },
-    dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0) },
+    dy: {
+      fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0),
+    },
   },
-})
+});
 ```
 
-Labels centred inside their own node stay pinned on the item. Perimeter titles — labels offset with `dx` or `dy` to a container&rsquo;s edge — choose the clearest corner (for rects) or perimeter arc (for circles) and dodge any remaining collisions. See [Text](/marks/text) for all label options.
+A label centred on its own node stays on the node. A title that `dx` or `dy` offsets to a container&rsquo;s edge moves to the clearest corner of a rect, or the clearest point on a circle&rsquo;s arc. The title then moves away from any label that the title still overlaps. [Text](/marks/text) lists every label option.
 
 </Section>

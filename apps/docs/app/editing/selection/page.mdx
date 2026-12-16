@@ -16,23 +16,23 @@ export default function Layout({ children }) {
 
 # Selection
 
-<Lead>The selection is the set of rows currently picked. It is **interface state**, kept beside the data. `edit.select()` makes a mark selectable, and selected rows get the `selected` effect. An edit that needs a row to write to, such as a legend picker or an external control, reads the selection. The answer data is unchanged.</Lead>
+<Lead>The **selection** holds the rows you have picked. Elicit.js keeps the selection beside the data as **interface state**, so selecting a row leaves the answer unchanged. `edit.select()` makes a mark selectable, and Elicit.js draws the `selected` effect on each selected row. An edit that needs a row to write, such as a legend picker or an external control, writes the selected rows.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="what-it-is" title="State, not data">
+<Section id="what-it-is" title="Selection as interface state">
 
-The selection stays out of `getData()`, fires no `change` and takes no undo step. It survives edits and resets when you call `setData` or advance a stage. It reports through its own `select` event.
+Selecting a row adds nothing to `getData()`, fires no `change` and adds no undo step. The selection survives edits, and `setData()` or a change of stage clears the selection. The selection reports each change through its own `select` event.
 
-`edit.select()` is a direct-pick click. A plain click selects one row and clears the rest. Clicking the selected row again deselects it.
+`edit.select()` selects the row of the mark you click, with a direct pick. A plain click selects one row and clears the rest. A click on the only selected row deselects that row.
 
 <Example
   code={selectABar}
-  title="Click a bar to select it"
-  blurb="The selected bar takes the highlight outline. getData() gains no column."
+  title="Bars that a click selects"
+  blurb="edit.select() outlines the bar you click. getData() returns the same rows, with no new column."
   try={(
     <>
-      <b>Click</b> a bar to select it, <b>click</b> it again to deselect · <b>drag</b> the top to change its value.
+      <b>Click</b> a bar to select it, and <b>click</b> the bar again to deselect it. <b>Drag</b> the top of a bar to change its value.
     </>
   )}
 />
@@ -41,29 +41,36 @@ The selection stays out of `getData()`, fires no `change` and takes no undo step
 
 <Section id="feedback" title="Seeing the selection">
 
-Selected rows get the `selected` [effect](/effects). By default it traces each mark's edge in a deep shade of its own colour. It applies to every mark over that row, so selecting a bar also outlines its label. Restyle it on the spec:
+Elicit.js draws the `selected` [effect](/effects) on selected rows. The default `selected` effect traces each mark’s edge in a deep shade of the mark’s own colour. The effect applies to every mark that draws the row, so selecting a bar also outlines the bar’s label. Restyle the effect on the spec:
 
 ```js
-effects: { selected: { outline: { color: "#2563eb", width: 3 } } }
+effects: {
+  selected: {
+    outline: {
+      color: "#2563eb",
+      width: 3,
+    },
+  },
+},
 ```
 
-`selected` outranks `hovered`, and `grabbed` outranks `selected`, so a row you are dragging shows as grabbed.
+When a row is in several states, `selected` overrides `hovered`, and `grabbed` overrides `selected`, so a row you are dragging shows as grabbed.
 
 </Section>
 
 <Section id="multi" title="Selecting several rows">
 
-`edit.select({ multi: true })` makes shift-click (or meta-click) add to the selection. Shift-clicking a selected row removes it. A plain click still replaces the whole selection. Use `exclusive: false` to make every click add, with no modifier.
+`edit.select({ multi: true })` adds a row to the selection on <kbd>Shift</kbd>+click or <kbd>Meta</kbd>+click. <kbd>Shift</kbd>+click on a selected row removes the row. A plain click still replaces the whole selection. Set `exclusive: false` to make every click add or remove a row, with no modifier.
 
-An edit that writes the selected row writes **all** selected rows, so one swatch click recategorises the whole selection.
+An edit that writes the selected row writes **every** selected row, so one swatch click changes the category of the whole selection.
 
 <Example
   code={selectSeveral}
-  title="Shift-click to build a selection"
-  blurb="One swatch click sets the group on every selected bar."
+  title="Bars selected with Shift+click and recoloured from the legend"
+  blurb="edit.select({ multi: true }) builds a selection of bars. One click on a legend swatch sets group on every selected bar."
   try={(
     <>
-      Choose <b>Select values above 10</b> to select A and C. <b>Shift-click</b> to add or remove a bar, then click a legend swatch.
+      Press <b>Select values above 10</b> to select A and C. <b>Shift+click</b> a bar to add the bar or remove it, then <b>click</b> a legend swatch.
     </>
   )}
 />
@@ -72,44 +79,53 @@ An edit that writes the selected row writes **all** selected rows, so one swatch
 
 <Section id="brush" title="Brush and lasso selection">
 
-`edit.brushSelect()` drags a region over empty space and selects every mark inside it. Set `shape` to `"rect"` (default), `"lasso"` for a freehand polygon, `"x"` for a full-height vertical band, or `"y"` for a full-width horizontal band. Hold <kbd>Shift</kbd> (or <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>) while brushing to add to the current selection. Click empty space to clear it.
+`edit.brushSelect()` selects every mark inside a region that you drag over empty space. `shape` sets the region: `"rect"` (the default) draws a rectangle, `"lasso"` a freehand polygon, `"x"` a full-height vertical band and `"y"` a full-width horizontal band. Hold <kbd>Shift</kbd> or <kbd>Meta</kbd> (<kbd>Cmd</kbd> on a Mac) while brushing to add to the current selection. A click on empty space clears the selection.
 
-When multiple rows are selected, acting on any selected mark applies to the whole selection: `edit.move()` moves them together, `edit.duplicate()` clones all of them, `edit.cycle()` and `edit.legend.category()` recategorise them, `edit.slide()` / `edit.resize()` / `edit.rotate()` adjust them together, `edit.remove()` deletes them in one step, and `edit.hierarchy.nest()` reparents them together. Acting on an unselected mark affects only that mark.
+When several rows are selected, an edit on a selected mark acts on the whole selection:
+
+- `edit.move()` moves every selected row together.
+- `edit.duplicate()` copies every selected row.
+- `edit.cycle()` and `edit.legend.category()` change the category of every selected row.
+- `edit.slide()`, `edit.resize()` and `edit.rotate()` adjust every selected row together.
+- `edit.remove()` deletes every selected row in one step.
+- `edit.hierarchy.nest()` moves every selected node to the new parent.
+
+An edit on an unselected mark changes only that mark’s row.
 
 <Example
   code={brushSelectAndMove}
-  title="Brush-select points, move or recolour them together"
-  blurb="Drag a box on empty space to select a cluster, then drag a selected dot or click a legend swatch."
+  title="Points selected with a brush and moved or recoloured together"
+  blurb="edit.brushSelect() selects the points inside a box that you drag on empty space. A drag on a selected point moves every selected point, and a legend swatch sets group on every selected point."
   try={(
     <>
-      <b>Drag</b> across empty space to box-select points · <b>drag</b> a selected point to move all of them · <b>click</b> a legend swatch to recategorise them · <b>click</b> empty space to clear.
+      <b>Drag</b> across empty space to select points with a box. <b>Drag</b> a selected point to move every selected point, or <b>click</b> a legend swatch to change the group of every selected point. <b>Click</b> empty space to clear the selection.
     </>
   )}
 />
 
 <Example
   code={brushSelectBars}
-  title="Band-select bars and adjust heights together"
-  blurb='brushSelect({ shape: "x" }) sweeps across categories; dragging one selected bar shifts all of them.'
+  title="Bars selected with a vertical band and dragged together"
+  blurb='brushSelect({ shape: "x" }) selects every bar that the band crosses. A drag on one selected bar moves the top of every selected bar by the same amount.'
   try={(
     <>
-      <b>Drag</b> across empty space above two bars to select them · <b>drag</b> either selected bar up or down to move both heights together.
+      <b>Drag</b> across empty space above two bars to select both bars. <b>Drag</b> either selected bar up or down to change both heights together.
     </>
   )}
 />
 
 </Section>
 
-<Section id="external" title="Driving it from outside">
+<Section id="external" title="Setting the selection from code">
 
-An external call and a click set the selection the same way. The selection belongs to the dataset, so [charts that share a dataset](/dataset#history) show one selection. See [External controls](/editing/external-controls#selection) for the related API.
+A call from your code and a click set the selection the same way. The dataset holds the selection, so [charts that share a dataset](/dataset#history) show one selection. [External controls](/editing/external-controls#selection) covers the related API.
 
 ```js
-chart.select(2);                                 // replace with row 2
-chart.select([0, 2]);                            // replace with rows 0 and 2
-chart.toggleSelection(3);                        // add or remove row 3
+chart.select(2);                                 // selects row 2 alone
+chart.select([0, 2]);                            // selects rows 0 and 2 alone
+chart.toggleSelection(3);                        // adds or removes row 3
 chart.selectAll();
-chart.selectWhere("group", "North", { all: true });   // a whole category
+chart.selectWhere("group", "North", { all: true });   // selects every North row
 chart.clearSelection();
 
 chart.getSelection();                            // 0  (the lowest, or null)
@@ -117,18 +133,18 @@ chart.getSelectionAll();                         // [0, 2]
 chart.on("select", (first, all) => …);
 ```
 
-A row of the primary table is its index. On a network or hierarchy, a row of another table is `{ table, index }`: `chart.select({ table: "links", index: 1 })`, and `getSelectionAll()` returns `[0, 2, { table: "links", index: 1 }]`.
+A row of the primary table is named by its index. On a network or hierarchy, a row of another table is named by `{ table, index }`, as in `chart.select({ table: "links", index: 1 })`. `getSelectionAll()` lists such rows after the primary table’s rows, as in `[0, 2, { table: "links", index: 1 }]`.
 
-`selectWhere` takes the first match by default. Pass `{ all: true }` for every row of a category, which is usually what a control that names a value wants. Use `chart.selectWhere(d => d.score > 80, { all: true })` to select every score above 80. The predicate receives a copy of the row and its index in `getData()`. It skips context rows. No match clears the selection.
+`selectWhere` selects the first match by default. Pass `{ all: true }` to select every row of a category, which a control that names a value usually needs. `chart.selectWhere(d => d.score > 80, { all: true })` selects every row with a score above 80. The predicate receives a copy of each row and the row’s index in `getData()`. `selectWhere` skips context rows, and clears the selection when no row matches.
 
-Selecting the same rows in a different order returns `false` and leaves `select` listeners quiet. If you have a selection, `setData()` clears it and your listener receives `(null, [])` once.
+Selecting the rows that are already selected, in any order, returns `false` and fires no `select` event. When rows are selected, `setData()` clears the selection and calls each `select` listener once with `(null, [])`.
 
 </Section>
 
 <Section id="targets" title="Edits that read the selection">
 
-A gesture that carries no row of its own reads the selection. A [legend](/editing/legend) picker is the main case: a swatch names a *value*, so its `row` defaults to the selection.
+A gesture that names no row of its own writes the selected rows. A [legend](/editing/legend) picker is the main case: a swatch names a *value*, so the picker’s `row` defaults to the selection.
 
-The swatch that matches the selection is ringed. With nothing selected and more than one row, a picker has no target and no ring. In a one-row table, the picker writes that row. If nothing in the chart can select, a warning says the picker has no target.
+Elicit.js draws a ring around the swatch that matches the selection. With nothing selected and more than one row, a picker has no target, and no swatch has a ring. In a table with one row, the picker writes that row. If the table has more than one row and no mark on the table carries `edit.select()` or `edit.brushSelect()`, Elicit.js warns that the picker has no target.
 
 </Section>

@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 520, height: 320,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 520,
+  height: 320,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,10 +14,23 @@ const chart = Elicit({
       notes: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          label: { type: "categorical", open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       flows: {
@@ -20,9 +39,16 @@ const chart = Elicit({
         fields: {
           source: { type: "source" },
           target: { type: "target" },
-          // The edge each end meets, or null to slide along the box.
-          fromSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
-          toSide: { type: "categorical", domain: ["top", "right", "bottom", "left"] },
+          // The side each end meets. `null` leaves the
+          // end unpinned, so it meets the facing port.
+          fromSide: {
+            type: "categorical",
+            domain: ["top", "right", "bottom", "left"],
+          },
+          toSide: {
+            type: "categorical",
+            domain: ["top", "right", "bottom", "left"],
+          },
         },
       },
     },
@@ -35,8 +61,18 @@ const chart = Elicit({
       { id: "ship", label: "Ship", x: 84, y: 80 },
     ],
     flows: [
-      { source: "idea", target: "draft", fromSide: "right", toSide: "left" },
-      { source: "draft", target: "review", fromSide: "right", toSide: "left" },
+      {
+        source: "idea",
+        target: "draft",
+        fromSide: "right",
+        toSide: "left",
+      },
+      {
+        source: "draft",
+        target: "review",
+        fromSide: "right",
+        toSide: "left",
+      },
     ],
   },
   marks: [
@@ -45,12 +81,15 @@ const chart = Elicit({
       curve: "orthogonal",
       stroke: "#50AEB7",
       strokeWidth: 2,
-      // The columns a connection writes.
+      // `connect` and `rewire` write these columns.
       channels: {
         sourceSide: { field: "fromSide" },
         targetSide: { field: "toSide" },
       },
-      edits: [edit.network.rewire(), remove({ when: when.alt })],
+      edits: [
+        edit.network.rewire(),
+        remove({ when: when.alt }),
+      ],
     }),
     sticker({
       fill: "#EDF7F8",
@@ -58,12 +97,22 @@ const chart = Elicit({
       cornerRadius: 6,
       maxWidth: 110,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
         text: { field: "label" },
-        // Links leave by the right edge and enter by the left.
+        // Links leave by the right side and enter by
+        // the left side.
         ports: {
-          value: { out: ["right"], in: ["left"] },
+          value: {
+            out: ["right"],
+            in: ["left"],
+          },
           edit: edit.network.connect(),
         },
       },

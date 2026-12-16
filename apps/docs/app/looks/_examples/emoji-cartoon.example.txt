@@ -1,17 +1,32 @@
 const chart = Elicit({
-  width: 380, height: 250,
+  width: 380,
+  height: 250,
   renderer: "canvas",
-  // An emoji is text, which only a shader look reaches.
+  // The `symbol` channel draws each emoji as text, so
+  // only a shader look covers the emoji.
   looks: [looks.cartoon()],
-  margins: { top: 16, right: 16, bottom: 30, left: 64 },
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 30,
+    left: 64,
+  },
   data: [
-    { day: "Mon", mood: "ok" },   { day: "Tue", mood: "good" },
-    { day: "Wed", mood: "bad" },  { day: "Thu", mood: "good" },
+    { day: "Mon", mood: "ok" },
+    { day: "Tue", mood: "good" },
+    { day: "Wed", mood: "bad" },
+    { day: "Thu", mood: "good" },
     { day: "Fri", mood: "great" },
   ],
   schema: {
-    day:  { type: "categorical", domain: ["Mon","Tue","Wed","Thu","Fri"] },
-    mood: { type: "ordinal", domain: ["bad","ok","good","great"] },
+    day: {
+      type: "categorical",
+      domain: ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    },
+    mood: {
+      type: "ordinal",
+      domain: ["bad", "ok", "good", "great"],
+    },
   },
   marks: [
     point({
@@ -21,7 +36,7 @@ const chart = Elicit({
         y: { field: "mood" },
         symbol: {
           field: "mood",
-          scale: { range: ["😢","😐","🙂","😄"] },
+          scale: { range: ["😢", "😐", "🙂", "😄"] },
           edit: cycle(),
         },
       },

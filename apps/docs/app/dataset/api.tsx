@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        A dataset that any number of charts read and write. It holds the rows, the schema, the dataset&rsquo;s rules, the undo history and the selection. Make a chart over it with <code className="inline">ds.chart(spec)</code>.
+        Creates a dataset that any number of charts read and write. The dataset holds the rows, the schema, the constraints, the undo history and the selection. <code className="inline">ds.chart(spec)</code> creates a chart that draws the dataset.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "required",
         desc: (
           <>
-            Each field&rsquo;s type and domain. See <a href="/schema">Data schema</a>.
+            Each field&rsquo;s data type and domain. See <a href="/schema">Data schema</a>.
           </>
         ),
       },
@@ -27,7 +27,7 @@ export const api: ApiEntry[] = [
         name: "data",
         type: "Datum[] | Record<string, Datum[]>",
         default: "[]",
-        desc: "The seed rows.",
+        desc: "The rows the dataset starts with.",
       },
       {
         name: "constraints",
@@ -35,7 +35,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            Rules that gate and repair every edit from every chart, and every <code className="inline">set</code>. See <a href="/constraints">Constraints</a>.
+            Rules that check every edit from every chart, and every <code className="inline">set</code>. A rule rejects the change or returns corrected rows. See <a href="/constraints">Constraints</a>.
           </>
         ),
       },
@@ -45,7 +45,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Read-only rows and reference rows, in every chart. See <a href="/editing/existence#seed">Locked rows</a> and <a href="/editing/existence#context">Context rows</a>.
+            <code className="inline">lock</code> declares rows that no gesture can change. <code className="inline">context</code> declares reference rows that every chart draws and <code className="inline">getData()</code> leaves out. See <a href="/editing/existence#seed">Locked rows</a> and <a href="/editing/existence#context">Context rows</a>.
           </>
         ),
       },
@@ -53,12 +53,12 @@ export const api: ApiEntry[] = [
         name: "onChange",
         type: "(data) => void",
         default: "—",
-        desc: "Called once per commit, from any chart, with the committed data.",
+        desc: "Receives the committed data once per commit, from any chart.",
       },
     ],
     returns: (
       <>
-        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. See <a href="/start#api">Getting started</a> for each.
+        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. <a href="/start#api">Getting started</a> describes each method.
       </>
     ),
   },
@@ -67,7 +67,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        A chart over the dataset. It takes every spec key the dataset doesn&rsquo;t: <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, <code className="inline">layout</code>, stages. Append <code className="inline">chart.dom()</code> to the page.
+        Creates a chart that draws the dataset. The chart spec takes the keys that <code className="inline">Elicit.dataset</code> does not: <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, <code className="inline">layout</code> and stages. Append <code className="inline">chart.dom()</code> to the page.
       </>
     ),
     signatures: [
@@ -85,12 +85,12 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Write one cell from outside any chart. Runs the dataset&rsquo;s constraints, then the lock. One undo step; fires <code className="inline">change</code> and redraws every chart. A value outside a closed categorical domain is refused with a warning; one outside a numeric or temporal domain is clamped to it.
+        Writes one cell from outside any chart. The write runs the dataset&rsquo;s constraints, then the lock. Each call is one undo step, fires <code className="inline">change</code> and redraws every chart. A closed categorical domain rejects a value outside the domain and logs a warning. A numeric or temporal domain clamps the value to the domain&rsquo;s ends.
       </>
     ),
     signatures: [
       "ds.set(\"share\", 40)                      // row 0 of the primary table",
-      "ds.set(\"share\", \"40\", { index: 2 })      // stored as the number 40",
+      "ds.set(\"share\", \"40\", { index: 2 })      // stores the number 40",
       "ds.set(\"weight\", 3, { index: 0, table: \"links\" })",
     ],
     options: [
@@ -100,7 +100,7 @@ export const api: ApiEntry[] = [
         default: "0",
         desc: (
           <>
-            The row, counted as <code className="inline">getData()</code> reports them: context rows left out.
+            The row&rsquo;s position in the rows <code className="inline">getData()</code> reports, which leave out context rows.
           </>
         ),
       },
@@ -108,12 +108,12 @@ export const api: ApiEntry[] = [
         name: "table",
         type: "string",
         default: "the primary table",
-        desc: "The table the row is in.",
+        desc: "The table that holds the row.",
       },
     ],
     returns: (
       <>
-        <code className="inline">true</code> when it commits. <code className="inline">false</code> when a constraint rejects it, the row is locked or the value is unchanged, and, with a warning, for an undeclared field, an index out of range or a value the field&rsquo;s type can&rsquo;t hold.
+        <code className="inline">true</code> when the write commits. <code className="inline">false</code> when a constraint rejects the value or the value is unchanged. <code className="inline">false</code> with a warning when the row is locked, the field is undeclared, the index is out of range or the field&rsquo;s type cannot hold the value.
       </>
     ),
   },
@@ -122,19 +122,19 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        The dataset&rsquo;s hovered row, which every chart with a <a href="#hover">linked hover</a> shows. It is interface state: no <code className="inline">change</code> event and no undo step. A row is named as the <a href="/editing/selection">selection</a> names it: a row of the primary table by its index, a row of another table as <code className="inline">{"{ table, index }"}</code>.
+        Sets and reads the dataset&rsquo;s hovered row, which every chart with a <a href="#hover">linked hover</a> outlines. A hover fires no <code className="inline">change</code> event and adds no undo step. A row of the primary table is named by its index, and a row of another table by <code className="inline">{"{ table, index }"}</code>, as in the <a href="/editing/selection">selection</a>.
       </>
     ),
     signatures: [
       "ds.hover(2)                           // hover row 2 of the primary table",
       "ds.hover({ table: \"links\", index: 0 }) // a row of another table",
-      "ds.hover(null)                        // clear it",
+      "ds.hover(null)                        // clear the hover",
       "ds.getHover()                         // 2, { table, index }, or null",
       "ds.on(\"hover\", (row) => { … })",
     ],
     returns: (
       <>
-        <code className="inline">hover</code> returns <code className="inline">true</code> when the hovered row changed.
+        <code className="inline">hover</code> returns <code className="inline">true</code> when the hovered row changes.
       </>
     ),
   },

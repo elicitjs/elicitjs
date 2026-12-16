@@ -179,7 +179,7 @@ export const UI_OPTIONS = {
 export const EDIT_UNIVERSAL_OPTIONS = [
     'type', 'name', 'gesture', 'channel', 'channels', 'when', 'pick', 'threshold',
     'scope', 'constrain', 'guide', 'stage', 'advance', 'target',
-    'cardinality', 'inverts', 'viewport', 'magnifies', 'table', 'apply',
+    'cardinality', 'inverts', 'viewport', 'magnifies', 'slot', 'table', 'apply',
     'targets', 'cursor', 'grabs',
 ];
 

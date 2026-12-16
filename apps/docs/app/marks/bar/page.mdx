@@ -25,113 +25,117 @@ export default function Layout({ children }) {
 
 # Bar
 
-<Lead>`bar` draws one rectangle per row: a categorical **band** on one axis, and a **value** on the other, drawn as length from a baseline or as a span (`x1`/`x2`, `y1`/`y2`). `bar` takes its orientation from the band axis; `barY` forces vertical, `barX` horizontal. For rectangles that span both axes, use [`rect`](/marks/rect) with `brushRect()`.</Lead>
+<Lead>`bar` draws one rectangle per row. A categorical **band** on one axis places each bar, and a **value** on the other axis sets the bar's length from the baseline, or a span from `x1` to `x2` or from `y1` to `y2`. `barY` draws vertical bars and `barX` horizontal bars. `bar` infers the orientation from the span channels, then from the axis that has a band scale. For a rectangle placed by values on both axes, use [`rect`](/marks/rect) with `brushRect()`.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="basics" title="Band × value">
+<Section id="basics" title="A band axis and a value axis">
 
-The band axis places the bars. The linear axis sets their length from a baseline.
+A `band` scale on the category axis divides the axis into one slot per category, and each bar fills the slot of its category. A `linear` scale on the value axis sets each bar's length from the baseline.
 
 <Example
   code={aVerticalBarChart}
   title="A vertical bar chart"
-  blurb="x band of categories, y linear value."
+  blurb="x encodes the categorical field cat on a band scale. y encodes the quantitative field n on a linear scale."
 />
 
 <Example
   code={colourByAField}
-  title="Colour by a field"
-  blurb={'Inside channels, fill: "kind" colours each bar by its kind. Set fill on the mark for one fixed colour.'}
+  title="Bars coloured by a field"
+  blurb={'fill: "kind" inside channels colours each bar by its kind. A fill option on the mark sets one colour for every bar.'}
 />
 
-`gradient: { stops, direction }` fills each bar with a linear gradient over its own box. Each stop is `[offset, colour]`, from 0 to 1. `direction: 'vertical'` (the default) runs from the bottom of the bar to its top; `'horizontal'` runs left to right. `area` and `rect` take the same option.
+`gradient: { stops, direction }` fills each bar with a linear gradient over the bar's own box. `stops` lists `[offset, colour]` pairs, with `offset` from 0 to 1. `direction` defaults to `'vertical'`, which runs from offset 0 at the bottom of the bar to 1 at the top. `'horizontal'` runs from left to right. `area` and `rect` take the same option.
 
 <Example
   code={aGradientFill}
-  title="A gradient fill"
-  blurb={"gradient: { stops: [[0, pale], [1, teal]] } — every bar shades from bottom to top."}
+  title="Bars filled with a vertical gradient"
+  blurb="The stops run from a pale colour at offset 0 to teal at offset 1, so each bar shades from pale at the bottom to teal at the top."
 />
 
 </Section>
 
 <Section id="orientation" title="Horizontal bars (barX)">
 
-Put the band on `y` and the value on `x`, and the bars run horizontally. `barX` forces this orientation; `bar` infers it from the band axis.
+Put the band on `y` and the value on `x` to draw horizontal bars. `barX` sets the horizontal orientation. `bar` infers the horizontal orientation when `y` has a band scale and `x` does not.
 
 <Example
   code={barxValueOnX}
-  title="barX — value on x"
-  blurb="y is the category band, x the linear value drawn rightward from the baseline."
+  title="Horizontal bars drawn with barX"
+  blurb="y places each region on a band scale. x sets each bar's length rightward from the baseline, on a linear scale."
 />
 
 </Section>
 
 <Section id="stack" title="Stacked bars">
 
-The `stack` channel stacks the bars that share a band. Each segment sits on the cumulative total of the ones before it. Rows with the same `x` (or `y`, for `barX`) stack together. Declare a schema domain that covers the stacked **total**.
+The `stack` channel places the rows that share a band end to end. Each segment starts at the running total of the segments below it in the band. Rows with the same `x` value stack together, or rows with the same `y` value for `barX`. Declare a schema domain on the value field that covers the stacked total.
 
-The `stack` field names each segment, and must be categorical or ordinal. Segments follow the order of its schema domain, so the same category sits at the same height in every band. With no domain declared, they follow the order the values first appear in the data. Colour is separate: bind `fill` to the same field to colour each segment by its category.
+The `stack` field names each segment. Declare the `stack` field `categorical` or `ordinal`. Elicit.js logs a warning for any other data type. Segments follow the order of the `stack` field's schema domain, so a category takes the same place in the stack in every band. Values outside the declared domain, or every value when the field declares no domain, follow in the order in which they first appear in the rows. To colour each segment by category, bind `fill` to the same field as `stack`.
 
-`stack` is the counterpart of `xOffset`: `xOffset` places the rows of a band side by side, and `stack` places them end to end. Without either, rows that share a band draw over each other. Elicit.js logs a warning, unless the bars are translucent (a constant `opacity` or `fillOpacity` below 1), which layers them on purpose. A span (`x1`/`x2` or `y1`/`y2`) places each bar itself, so `stack` has no effect on it.
+`xOffset` places the rows of a band side by side, and `stack` places the rows end to end. With neither channel, rows that share a band draw over each other, and Elicit.js logs a warning. Elicit.js skips the warning when the bars are translucent, with a constant `opacity` or `fillOpacity` below 1. A span (`x1`/`x2` or `y1`/`y2`) sets each bar's own ends, so Elicit.js ignores `stack` on a spanned bar and logs a warning.
 
 <Example
   code={aStackedBarChart}
   title="A stacked bar chart"
-  blurb={'stack and fill both use "asset". The pct domain covers the total, [0, 100].'}
+  blurb="stack and fill both encode asset. The schema declares pct from 0 to 100, which covers each year's total."
 />
 
 </Section>
 
 <Section id="grouped" title="Grouped bars (xOffset, yOffset)">
 
-`xOffset` splits each `x` category into one sub-band per value of a second field, so the bars of one category sit side by side. `yOffset` does the same inside each `y` category, for grouped `barX`. The offset needs a categorical `x` (or `y`) to divide. It has no axis, so colour the groups with `fill` on the same field and turn on its legend.
+`xOffset` splits each `x` category into one sub-band per value of a second field, so the bars of one category sit side by side. `yOffset` splits each `y` category the same way, for grouped `barX` bars. An offset channel requires a categorical field on its parent axis. On a continuous parent axis, Elicit.js ignores the offset and logs a warning. An offset channel draws no axis, so colour the groups with `fill` on the same field and turn on the `fill` legend.
 
-Sub-bands touch by default, and the gap between categories is the `x` band's padding. `scale: { padding }` on the offset channel opens a gap inside each group. `yOffset` puts its first value at the bottom of the slot, as a band `y` axis does.
+An offset channel's `padding` defaults to `0`, so the sub-bands touch. The padding of the `x` band scale sets the gap between categories. `scale: { padding }` on the offset channel opens a gap between the bars of each group. `yOffset` places the first value of its domain at the bottom of the slot, as a band `y` axis does.
 
 <Example
   code={groupedBars}
   title="Grouped bars"
-  blurb={'xOffset: "year" splits each region into three sub-bands. y carries edit: move().'}
-  try={<><b>Drag</b> any bar up or down.</>}
+  blurb={'xOffset: "year" splits each region into three sub-bands. The move() edit on y writes the sales of the bar you drag.'}
+  try={<><b>Drag</b> any bar up or down to set its sales.</>}
 />
 
-A bar draws only for a row that names both a category and a group. Combine `xOffset` with `stack` and each sub-band stacks on its own. `create()` and `toggle()` read the group from where you click, and `move({ channels: ["x", "xOffset"] })` drags a bar into another category and group.
+Elicit.js draws a bar for a row only when the row holds both a category and a group. With both `xOffset` and `stack`, each sub-band holds its own stack. `create()` and `toggle()` read the category and the group from the click position, on a grouped `barY` and on a grouped `barX`. `move({ channels: ["x", "xOffset"] })` drags a bar into another category and group.
 
 <Example
   code={fillInOneGroup}
-  title="Fill in one group"
-  blurb={'context marks 2023 as given; you drag the 2024 bar beside it in each region.'}
-  try={<><b>Drag</b> a teal bar to your estimate. The grey bars are fixed.</>}
+  title="Estimating 2024 beside a fixed 2023 bar in each region"
+  blurb="context marks the 2023 rows as given, so the 2023 rows are locked and left out of getData(). You drag the 2024 bar beside each 2023 bar."
+  try={<><b>Drag</b> a teal 2024 bar to your estimate. The grey 2023 bars stay fixed.</>}
 />
 
 </Section>
 
 <Section id="slice" title="Slicing a stack">
 
-A stacked bar divides one total among its rows. Three gestures reshape it, the same three that work on a [pie or donut](/marks/arc#slice):
+A stacked bar divides one total among the rows of a band. Three edits reshape the stack, and the same three edits reshape a [pie or donut](/marks/arc#slice):
 
-- `edit.stack.cut()` — **click** inside a segment to divide it in two at that point.
-- `edit.stack.edge()` — **drag** a boundary to move value across it. Only the two segments it separates change.
-- `edit.stack.merge()` — **double-click** a boundary to fuse those two back into one.
+- `edit.stack.cut()` divides a segment in two at the point you **click** inside the segment.
+- `edit.stack.edge()` moves value across a boundary as you **drag** the boundary. Only the two segments on either side of the boundary change.
+- `edit.stack.merge()` joins the two segments on either side of a boundary into one when you **double-click** the boundary.
 
-All three preserve the band's total. Cutting divides a magnitude, dragging moves value from one row to its neighbour, and merging adds two into one. Boundary handles appear once one of these edits is set, and take the shared `handles` / `handleSize` / `handleColor` options. With `pick: "nearest"`, a press near a boundary grabs it, which helps with thin segments. A focused boundary also takes the arrow keys.
+All three edits keep the band's total. A cut splits one row's value between two rows. A boundary drag moves value from one row to the next. A merge adds the upper row's value to the lower row and removes the upper row.
 
-A cut mints a row and writes its category into the `stack` field, taking a value from that field's schema domain, so building a stack takes no typing. The new segment takes a category that sorts next to the one you cut, so the other segments keep their places. A **closed** domain (the default) hands out the values that band doesn't yet use, and refuses the cut once they run out. Each band draws from its own copy of the domain, so `bonds` in 2023 and `bonds` in 2024 are both available.
+Elicit.js draws a handle on each boundary when the mark carries an `edit.stack.*` edit. The `handles`, `handleSize` and `handleColor` options style the boundary handles. With `pick: "nearest"`, a press near a boundary grabs the boundary, which makes thin segments easier to reach. A focused boundary handle moves one step with each arrow key.
+
+A cut mints a row and writes a category from the `stack` field's schema domain into the new row, so you build a stack without typing a name. Elicit.js picks a category that sorts next to the cut segment's category, so the other segments keep their places. A **closed** domain, the default, hands out the categories that the band does not use yet. When the band uses every category, Elicit.js refuses the cut and logs a warning. Each band draws on the whole domain, so a cut in 2023 and a cut in 2024 can both take `bonds`.
 
 <Example
   code={cutAStackIntoParts}
-  title="Cut a stack into parts"
-  blurb="Each year starts as one 100% block. The asset domain declares four categories, so each band takes four cuts."
-  try={<><b>Click</b> inside a segment to cut it, <b>drag</b> a boundary to shift value, <b>double-click</b> one to merge.</>}
+  title="Cutting a stack into parts"
+  blurb="Each year starts as one stocks segment at 100%. The asset domain declares four categories, so each band takes three cuts before the domain runs out."
+  try={<><b>Click</b> inside a segment to cut the segment. <b>Drag</b> a boundary to move value between two segments, or <b>double-click</b> a boundary to merge the two segments.</>}
 />
 
-Set `open: true` on the field's schema entry and the domain becomes a starting set instead: a cut appends a new category to it, named from `label` (`"Category"` by default) for you to rename later with `edit.scale.categories()`. An open field also skips the out-of-domain check on seed data. Its scale shows every value in the rows: the declared categories first, then the others in the order they first appear.
+With `open: true` on the field's schema entry, the declared domain becomes a starting set. A cut that finds no free category adds a new category to the domain. The cut's `label` option names the new category, followed by a number, and `label` defaults to `"Category"`. Rename a new category with `edit.scale.categories()`. A `stack` field with no declared domain takes new categories the same way.
+
+Elicit.js skips the out-of-domain check on an open field's seed rows. The scale of an open field lists the declared categories first, then every other value in the rows, in order of first appearance.
 
 <Example
   code={anOpenDomain}
-  title="An open domain"
-  blurb={'holding is declared open, so each cut adds a category rather than running out. label: "Holding" names them.'}
+  title="Adding holdings to an open domain"
+  blurb={'The schema declares holding with open: true, so each cut adds a new category to the domain. cut({ label: "Holding" }) names the new categories Holding 2, Holding 3 and so on.'}
   try={<><b>Click</b> inside a segment to add a holding.</>}
 />
 
@@ -139,39 +143,39 @@ Set `open: true` on the field's schema entry and the domain becomes a starting s
 
 <Section id="span" title="Explicit spans (x1/x2, y1/y2)">
 
-Give the value axis two endpoints, `x1`/`x2` for `barX` or `y1`/`y2` for `barY`, and each bar spans from one to the other instead of starting at the baseline. Use it for a range per category, as in a Gantt chart. `x1`/`x2` share the scale of `x` (likewise `y1`/`y2` with `y`), so only one needs an explicit type and domain.
+With two endpoint channels on the value axis, `x1`/`x2` for `barX` or `y1`/`y2` for `barY`, each bar runs from one endpoint to the other. With one endpoint given, the other end sits at the baseline. Use a span for a range per category, as in a Gantt chart. `x1` and `x2` share the x scale, and `y1` and `y2` share the y scale. The shared scale takes its type and domain from the endpoint fields that the schema declares. Declare both endpoint fields, because Elicit.js logs a warning for an endpoint field that the schema leaves out.
 
 <Example
   code={yearsActivePerPerson}
   title="Years active per person"
-  blurb="barX with x1/x2 spans; y is the category band."
+  blurb="barX draws each person's bar from start on x1 to end on x2. y places each person on a band scale."
 />
 
 <Example
   code={brushEdgesBodyTogether}
-  title="Brush: edges + body together"
-  blurb="brushSpan() combines both: grab near an edge to resize just that end, grab the body to move the whole span. Drag an edge past the other and release — the fields re-sort (start stays ≤ end) with no visual jump."
-  try={<><b>Drag</b> an edge to resize it, the body to move the whole bar, or drag one edge past the other to see it flip.</>}
+  title="A span resized by its edges and moved by its body"
+  blurb="brushSpan() resizes one end when you grab within edgeInset pixels of that end, and moves the whole span when you grab the body. When you drag one edge past the other, Elicit.js swaps start and end on release, so start stays at or below end and the bar keeps its place."
+  try={<><b>Drag</b> an edge to resize the bar, or the body to move the whole bar. Drag one edge past the other, and the bar keeps its place as start and end swap.</>}
 />
 
 </Section>
 
 <Section id="editing" title="Editing bars">
 
-Put `edit: move()` on the value channel and drag a bar to rewrite its value. With `pick: "nearest"`, you grab a bar from anywhere in its column, which helps with thin bars. A bar dragged to the baseline collapses to zero length but keeps a minimum grab target, with either pick mode, so you can drag it back up.
+With `edit: move()` on the value channel, a drag on a bar writes a new value to the bar's row. With `pick: "nearest"`, a press anywhere in a bar's column grabs the bar, which makes thin bars easier to reach. A press beside the column also grabs the bar when the press lies within `threshold` px of the column, and `threshold` defaults to 40. A bar dragged to the baseline draws at zero length and keeps a grab target at least 12 px thick, with either pick, so you can drag the bar back up.
 
 <Example
   code={dragAValue}
-  title="Drag a value"
-  blurb="y carries edit: move(). Dragging writes y back through the same scale."
-  try={<><b>Drag</b> a bar up or down.</>}
+  title="Dragging a bar to a new value"
+  blurb="The move() edit on y converts the pointer's position through the y scale into a new value of y."
+  try={<><b>Drag</b> a bar up or down. The bar's y value follows the pointer.</>}
 />
 
 <Example
   code={nearestPickSelfDrawnGuide}
-  title="Nearest pick + self-drawn guide"
-  blurb={'pick: "nearest" grabs a bar from anywhere in its column; guide: true draws the snap ring.'}
-  try={<><b>Drag</b> from anywhere in a column to grab that bar.</>}
+  title="Grabbing a bar from anywhere in its column"
+  blurb={'pick: "nearest" grabs the bar nearest the pointer, within the 40-pixel threshold. guide: true draws the catchment ring that shows the threshold.'}
+  try={<><b>Drag</b> from anywhere in a column to grab that column's bar.</>}
 />
 
 </Section>

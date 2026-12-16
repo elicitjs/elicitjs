@@ -16,17 +16,18 @@ export default function Layout({ children }) {
 # Mark & element contracts
 
 <Lead>
-  What every factory is for: its kind, whether create and remove apply, and
-  what you grab. Axes, grids and legends are on <code className="inline">{"elements.*"}</code>.
+  This page lists each factory's kind, how well create and remove edits suit
+  the factory, and the part of the mark that you grab.
+  <code className="inline">{"elements.*"}</code> exports the axes, grids and legends.
 </Lead>
 
 <Section id="kinds" title="Kinds of factory">
 
 <KindsTable />
 
-Data, parametric and map-chrome factories are all marks: they view rows. An element views a scale. Guides, the third kind on [Core concepts](/concepts#feature-kinds), view state and are covered on [Guides](/guides).
+Data, parametric and map-chrome factories all build marks. Data and parametric marks draw the dataset's rows. Map-chrome marks draw their own shapes in place of rows. An element draws a scale. Guides, the third kind of feature on [Core concepts](/concepts#feature-kinds), draw interaction state; see [Guides](/guides).
 
-Marks are **inert** until an edit names the column it writes. Edits write **fields**, so an edit goes on a <code className="inline">{"{ field }"}</code> channel. A constant <code className="inline">{"{ value }"}</code> channel carries none.
+A mark stays **inert**, ignoring the pointer, until one of the mark's channels carries an edit. An edit writes a **field**, so an edit goes on a <code className="inline">{"{ field }"}</code> channel. A constant <code className="inline">{"{ value }"}</code> channel takes no edit.
 
 </Section>
 
@@ -34,7 +35,11 @@ Marks are **inert** until an edit names the column it writes. Edits write **fiel
 
 <DataMarksTable />
 
-On every mark that draws a grip, <code className="inline">handles</code> takes <code className="inline">true</code> (drawn and grabbable), <code className="inline">false</code> (hidden and inert), or <code className="inline">&apos;hit&apos;</code> (invisible but grabbable).
+On every mark that draws a grip, <code className="inline">handles</code> takes one of three values:
+
+- <code className="inline">true</code> draws the grip, and you can grab the grip.
+- <code className="inline">false</code> hides the grip and turns the grip off.
+- <code className="inline">&apos;hit&apos;</code> hides the grip and keeps the grip grabbable.
 
 </Section>
 
@@ -42,7 +47,7 @@ On every mark that draws a grip, <code className="inline">handles</code> takes <
 
 <ParametricTable />
 
-Set a stage on the edit, as in <code className="inline">{"edit.trend.slope({ stage: 1 })"}</code>. The mark takes no stage option.
+Set a stage on the edit, as in <code className="inline">{"edit.trend.slope({ stage: 1 })"}</code>. The mark takes no <code className="inline">stage</code> option.
 
 </Section>
 
@@ -54,7 +59,7 @@ Set a stage on the edit, as in <code className="inline">{"edit.trend.slope({ sta
 
 <Section id="elements" title="Chart elements">
 
-Chart elements are exported as <code className="inline">{"elements.*"}</code>. Pass them in <code className="inline">elements: [...]</code> on the spec, or inside <code className="inline">marks</code>; both lists draw together, elements first.
+<code className="inline">{"elements.*"}</code> exports the chart elements. Pass an element in <code className="inline">elements: [...]</code> on the spec, or inside <code className="inline">marks</code>. Elicit.js draws both lists, with <code className="inline">elements</code> before <code className="inline">marks</code>.
 
 <ElementsTable />
 
@@ -64,6 +69,6 @@ See [Axis, Grid & Rule](/marks/axes#chart-elements) and [Legend](/marks/legend).
 
 <Section id="feedback" title="Guides and effects">
 
-An edit's <code className="inline">guide:</code> option draws its rules: <code className="inline">bounds</code>, <code className="inline">catchment</code> and <code className="inline">track</code>. An **effect** shows interaction state: <code className="inline">hovered</code>, <code className="inline">selected</code> or <code className="inline">grabbed</code>. Edits that select a target (<code className="inline">{'pick: "nearest"'}</code>, <code className="inline">{'pick: "sweep"'}</code>, <code className="inline">brushSpan</code>, <code className="inline">brushRect</code>, <code className="inline">edit.geo.brush</code>) turn catchment on when you omit <code className="inline">guide</code>. Set <code className="inline">guide: false</code> to turn it off. See [Edit guides](/guides/edit) and [Effects](/effects).
+An edit's <code className="inline">guide</code> option draws the edit's rules: <code className="inline">bounds</code>, <code className="inline">catchment</code>, <code className="inline">track</code> and <code className="inline">annotate</code>. An **effect** draws an interaction state: <code className="inline">hovered</code>, <code className="inline">selected</code> or <code className="inline">grabbed</code>. When you omit <code className="inline">guide</code>, an edit that selects a target turns on <code className="inline">catchment</code>: <code className="inline">{'pick: "nearest"'}</code>, <code className="inline">{'pick: "sweep"'}</code>, <code className="inline">brushSpan</code>, <code className="inline">brushRect</code> and <code className="inline">edit.geo.brush</code>. Set <code className="inline">guide: false</code> to turn the catchment ring off. See [Edit guides](/guides/edit) and [Effects](/effects).
 
 </Section>

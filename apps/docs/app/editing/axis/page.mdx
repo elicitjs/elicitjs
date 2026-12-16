@@ -22,135 +22,143 @@ export default function Layout({ children }) {
 
 # Axes and view: rescale, zoom & pan
 
-<Lead>An axis with an `edit` rewrites the field's **domain** on the schema, where a mark edit rewrites a **datum**. Drag a numeric axis to change its range. A categorical axis gains controls to **add, rename and remove** categories. The chart's `view` takes the edits that move the whole plot: the wheel zooms it and a drag pans it. The grid, guides and marks follow the new domain, and `chart.setDomain(field, domain)` does the same from a button. Read it with `chart.getSchema()`. The dataset is unchanged, except that removing a category deletes its rows.</Lead>
+<Lead>An `edit` on an axis writes the field's **domain** on the schema, where an edit on a mark writes a value in a row. `edit.axis.scale()` lets you drag the ends of a numeric axis, and `edit.scale.categories()` adds, renames and removes the categories of a categorical axis. The edits in the chart's `view` zoom and pan the whole plot, and `chart.setDomain(field, domain)` writes a domain from your own controls.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="numeric" title="Drag a numeric axis to rescale">
+<Section id="numeric" title="Dragging a numeric axis to rescale it">
 
-`axisX({ edit: edit.axis.scale() })` adds a draggable handle at each end of the axis. Drag a handle toward the middle to widen the range, so the data compresses into the same chart. Drag it outward to narrow the range. The opposite end stays fixed, and the dataset is unchanged.
+`axisX({ edit: edit.axis.scale() })` adds a draggable handle at each end of the axis. Drag a handle toward the middle to widen the domain, so the marks move closer together in the same chart. Drag the handle outward to narrow the domain. The opposite end keeps its value. The grid, guides and marks redraw on the new domain, and every row keeps its values.
+
+`mode: "grow"` keeps the pixels per unit and resizes the chart instead.
 
 <Example
   code={rescaleInPlace}
-  title="Rescale in place"
-  blurb="Dragging the end-handle rewrites x's schema domain; the grid follows."
+  title="An x-axis rescaled in place by its end handles"
+  blurb="Dragging a handle writes a new domain for x to the schema. The grid and the points redraw on the new domain."
   try={(
     <>
-      <b>Drag</b> the blue handle at either end of the x-axis.
+      <b>Drag</b> the blue handle at either end of the x-axis. The opposite end keeps its value, and the points move to the new scale.
     </>
   )}
 />
 
 <Example
   code={growTheChartInstead}
-  title="Grow the chart instead"
-  blurb="mode: 'grow' holds the data's scale constant and resizes the chart."
+  title="An axis drag that resizes the chart"
+  blurb="With mode: 'grow', the axis keeps its pixels per unit, so the chart grows or shrinks to fit the new domain."
   try={(
     <>
-      <b>Drag</b> the x-axis max handle — the chart itself grows/shrinks.
+      <b>Drag</b> the handle at the right end of the x-axis. The chart grows or shrinks, and the points keep their spacing.
     </>
   )}
 />
 
 </Section>
 
-<Section id="categorical" title="Add, rename & remove categories">
+<Section id="categorical" title="Adding, renaming and removing categories">
 
-`axisX({ edit: edit.scale.categories() })` makes each category label a rename target (double-click to type). Each label gets an × to remove it, and a ＋ at the end adds a new one. A rename relabels matching rows, and a removal deletes them, so the schema and data stay in step. The factory returns three edits, told apart by `action` (`"add"`, `"rename"`, `"remove"`); pass only some and the axis draws only their controls, so `edit.scale.categories().filter((e) => e.action !== "add")` renames and removes but adds nothing.
+`axisX({ edit: edit.scale.categories() })` adds three controls to a categorical axis:
 
-The domain belongs to the **scale**, so the same edit works on any element that draws it, including a [legend](/editing/legend#domain-authoring). When one scale spans several columns or tables, it writes all of them.
+- Double-click a label to type a new name. The rename also relabels every row in that category.
+- Click the × beside a label to remove the category. The removal also deletes every row in that category.
+- Double-click the ＋ after the last label to type a new category. The new category starts with no rows.
+
+`edit.scale.categories()` returns an array of three edits, and each edit's `action` names its control: `"add"`, `"rename"` or `"remove"`. Pass a subset, and the axis draws only those controls. `edit.scale.categories().filter((e) => e.action !== "add")` renames and removes, and draws no ＋.
+
+The edit writes the domain of the **scale**, so a [legend](/editing/legend#domain-authoring) that draws the same scale takes the same edit. When one scale draws several columns or tables, a rename or a removal writes all of them.
 
 <Example
   code={editTheCategoryList}
-  title="Edit the category list"
-  blurb="Double-click ＋ to add · double-click a label to rename · click × to remove."
+  title="A category axis with controls to add, rename and remove"
+  blurb="axisX takes edit.scale.categories(), so each fruit's label can be renamed or removed, and the ＋ adds a fruit."
   try={(
     <>
-      <b>Double-click</b> ＋ to add a bar · <b>double-click</b> a label to rename · <b>click</b> × to remove.
+      <b>Double-click</b> ＋ to add a category, <b>double-click</b> a label to rename the category, or <b>click</b> × to remove the category and its bar.
     </>
   )}
 />
 
 <Example
   code={growALikertScale}
-  title="Grow a Likert scale"
-  blurb="mode: 'grow' keeps each band the same width and grows the chart by a step per point added — extend a 5-point scale to 7 without cramming."
+  title="A Likert scale that widens the chart as points are added"
+  blurb="With mode: 'grow', each band keeps its width, and the chart grows by one band for each point you add. A 5-point scale extends to 7 points at the same bar width."
   try={(
     <>
-      <b>Double-click</b> ＋ to add points — the chart widens instead of the bars shrinking · <b>click</b> × to shrink it back.
+      <b>Double-click</b> ＋ to add a point. The chart widens, and the bars keep their width. <b>Click</b> × to remove a point and narrow the chart again.
     </>
   )}
 />
 
 </Section>
 
-<Section id="wheel" title="Zoom with the wheel">
+<Section id="wheel" title="Zooming with the wheel">
 
-Put `edit.view.zoom()` in the spec's `view`: `view: { edits: [edit.view.zoom()] }`. Scroll up to zoom in and down to zoom out. The value under the pointer stays where it is.
+`edit.view.zoom()` zooms the plot on the mouse wheel. Declare the zoom in the spec's `view`: `view: { edits: [edit.view.zoom()] }`. Scroll up to zoom in and down to zoom out. The value under the pointer keeps its position.
 
-It zooms `x` and `y` by one factor. Set `channels: ["x"]` or `channels: ["y"]` to zoom one axis and leave the other alone. The view needs no axis, so a chart with `axes: false` zooms the same way.
+`edit.view.zoom()` scales the `x` and `y` domains by one factor. Set `channels: ["x"]` or `channels: ["y"]` to zoom one axis and keep the other axis's domain. A view edit reads no axis, so a chart with `axes: false` zooms in the same way.
 
-The declared domain is the zoom-out ceiling, so you can always scroll back to the full view and no further. Set `limit` to an explicit `[lo, hi]` for a different ceiling, or `false` for none. `min` and `max` set the zoom levels it stops at, as multiples of the declared view: `max: 8` stops at eight times the declared size.
+`limit` sets the widest domain that a zoom-out reaches, and defaults to `"declared"`, the domain that the schema declares. With the default, you can always scroll back to the full declared view and no further. Set `limit` to `[lo, hi]` for another bound, or to `false` for none. `min` and `max` set the lowest and highest zoom levels, as multiples of the declared view: `max: 8` stops at eight times the declared size.
 
-A burst of wheel ticks is one step in [history](/editing/history), so one undo restores the domain from before you scrolled. Each tick notifies `change`, and `chart.getSchema()` reads the current domain. The domain is the dataset's, so [charts that share a dataset](/dataset) zoom together.
+Elicit.js records a burst of wheel ticks as one step in [history](/editing/history), so one undo restores the domain from before you scrolled. Each tick fires `change`, and `chart.getSchema()` returns the current domain. The dataset holds the schema, so [charts that share a dataset](/dataset) zoom together.
 
-Zoom works on numeric and temporal axes, and on [a map](/marks/geo#zoom-pan), where it moves the `lon` and `lat` domains. Mark edits keep working at every zoom level: drag a point and it inverts through the zoomed scale. A zoom changes only what is drawn. The declared domain stays the limit on values, so you can drag a point out of the window and it is clipped at the plot's edge. The buttons call `chart.setDomain` for each axis (see [below](#set-domain)).
+Zoom acts on numeric and temporal axes, and on [a map](/marks/geo#zoom-pan), where the zoom moves the `lon` and `lat` domains. An edit on a mark converts the pointer through the zoomed scale, so a drag writes the value under the pointer at every zoom level. A zoom changes only the drawn window. The declared domain still bounds each value, so you can drag a point past the edge of the window, and the plot clips the point at the edge. The buttons in this example call `chart.setDomain` for each axis (see [below](#set-domain)).
 
 <Example
   code={wheelBothAxes}
-  title="Zoom both axes"
-  blurb="edit.view.zoom() in view, plus buttons that zoom about the centre."
+  title="Zooming both axes with the wheel and with buttons"
+  blurb="The view declares edit.view.zoom(). Zoom in and Zoom out scale both axes about the centre of the view, and Reset restores the declared domains."
   try={(
     <>
-      <b>Scroll</b> over the plot or <b>click</b> Zoom in · <b>drag</b> a point at any zoom level.
+      <b>Scroll</b> over the plot, or <b>click</b> Zoom in. The axes narrow about the pointer or about the centre. <b>Drag</b> a point at any zoom level to move it.
     </>
   )}
 />
 
 </Section>
 
-<Section id="pan" title="Pan by dragging">
+<Section id="pan" title="Panning by dragging">
 
-Add `edit.view.pan()` beside the zoom. Drag the plot and the view follows the pointer, on both axes. `channels: ["x"]` pans along `x` only.
+`edit.view.pan()` moves the view when you drag the plot. Declare the pan in `view.edits` beside the zoom. The view follows the pointer on both axes, and `channels: ["x"]` pans along `x` only.
 
 A press on a mark with an edit of its own still edits that mark. A press anywhere else on the plot pans.
 
-Pan stops at the declared domain, keeping the span. Set `limit` as on zoom. One drag is one undo step.
+A pan stops at the declared domain and keeps the span of the view. `limit` takes the same values as on `edit.view.zoom()`. Elicit.js records one drag as one undo step.
 
-Zoom and pan write the same domains, so they combine. Each starts from where the other left it, and you can scroll to zoom in the middle of a drag.
+Zoom and pan write the same domains, so each starts from the domain that the other left. You can scroll to zoom in the middle of a pan.
 
 <Example
   code={panAndZoom}
-  title="Zoom and pan a year of data"
-  blurb="edit.view.zoom() and edit.view.pan() with channels: [&quot;x&quot;]. The buttons zoom about the centre of the view."
+  title="Zooming and panning a year of weekly rainfall"
+  blurb="The view declares edit.view.zoom() and edit.view.pan() with channels: [&quot;x&quot;], so both move the week axis only. The buttons zoom about the centre of the view."
   try={(
     <>
-      <b>Scroll</b> or <b>click</b> Zoom in · <b>drag</b> the plot to pan · <b>drag</b> a point to edit it.
+      <b>Scroll</b>, or <b>click</b> Zoom in, to narrow the weeks. <b>Drag</b> the plot to pan along the year, or <b>drag</b> a point to change its rainfall.
     </>
   )}
 />
 
 </Section>
 
-<Section id="magnify" title="Zoom sizes and text">
+<Section id="magnify" title="Zooming sizes and text">
 
-Zoom changes the domain, so by default only positions move with it. A `size`, `width`, `height` or font size in pixels stays the same on screen at every zoom level.
+A zoom changes the domain, so in the default mode, `"domain"`, only positions move. A `size`, `width`, `height` or font size in pixels keeps its size on screen at every zoom level.
 
-`edit.view.zoom({ mode: "magnify" })` scales every pixel length with the view. The sizes you write are the sizes at the declared domain. At twice the zoom a box, its text, its stroke and its corner radius all draw twice as large. Axes, legends and `ui` grips keep their size.
+`edit.view.zoom({ mode: "magnify" })` scales every pixel length with the view. Each size you write applies at the declared domain. At twice the zoom, a box, its text, its stroke and its corner radius all draw twice as large. Axes, legends and `ui` grips keep their size.
 
-A size that is data stays data. Drag a grip at twice the zoom and 40 pixels of travel write 20 units, so the value you elicit is the same at any zoom level.
+A size encoded from a field stays a value in the row. Elicit.js grows the range of each length scale by the zoom level, so a drag converts a drawn length into the same value at any zoom level. For a `width` scale that converts 1 unit to 1 pixel at the declared domain, 40 pixels of grip travel at twice the zoom write 20 units.
 
-A [layout](/layout) reads its `gap`, `rankGap` and `padding` at the declared size too. Zooming in spreads the rows and grows the gaps together, and the positions the layout wrote stay as they are.
+A [layout](/layout) also reads its `gap`, `rankGap` and `padding` at the declared size. Zooming in spreads the rows and grows the gaps by the same factor. The positions that the layout wrote to the rows keep their values.
 
-Zoom both axes, as the default does. With `channels: ["x"]`, widths follow the zoom and heights keep their size, so shapes stretch.
+Use magnify mode on both axes, as `channels` defaults to. With `channels: ["x"]`, widths follow the zoom and heights keep their size, so shapes stretch.
 
 <Example
   code={zoomABoard}
-  title="Zoom a board of notes"
-  blurb="mode: &quot;magnify&quot; on edit.view.zoom(), with axes: false and a layered layout."
+  title="A board of notes zoomed in magnify mode"
+  blurb="edit.view.zoom() takes mode: &quot;magnify&quot;, so the notes, their text and the layout's gaps grow with the view. The chart sets axes: false and places the notes with layout.network.layered()."
   try={(
     <>
-      <b>Scroll</b> to zoom · <b>drag</b> the plot to pan · <b>drag</b> a note to move it, or a grip on its side to resize it.
+      <b>Scroll</b> to zoom, and the notes grow with the view. <b>Drag</b> the plot to pan, <b>drag</b> a note to move the note, or <b>drag</b> a grip on a note's side to resize the note.
     </>
   )}
 />
@@ -159,42 +167,42 @@ Zoom both axes, as the default does. With `channels: ["x"]`, widths follow the z
 
 <Section id="data-sizes" title="Sizes in data units">
 
-This is a workaround for a chart that zooms in the default mode. It scales no size. It stores each shape's edges as data and draws the shape between them, and positions move with the zoom.
+In the default `"domain"` mode, a shape still grows with the zoom when its rows store the shape's edges as fields. Each edge is a position, and a position moves with the zoom, so a shape drawn between its edges grows as you zoom in. Elicit.js scales no size in this mode.
 
-A `rect` with `x1`/`x2` and `y1`/`y2` spans those values on the zoomed scales, so it grows as you zoom in. A corner radius of at least half the side draws a circle. Give the plot the same pixels per unit on both axes, so a circle stays round. Text and strokes keep their pixel size.
+A `rect` with `x1`/`x2` and `y1`/`y2` spans those values on the zoomed scales, so the rect grows as you zoom in. A corner radius of at least half the side draws a circle. Give the plot the same pixels per unit on both axes, so a circle stays round. Text and strokes keep their pixel size.
 
-Drag a shape with `move({ channels: ["x1", "x2", "y1", "y2"], mode: "relative" })`. It moves both edges by the same amount on each axis, so the shape keeps its size.
+Drag a shape with `move({ channels: ["x1", "x2", "y1", "y2"], mode: "relative" })`. The relative `move` shifts both edges by the same amount on each axis, so the shape keeps its size.
 
 <Example
   code={sizesInDataUnits}
   title="Boxes and circles in data units"
-  blurb="rect with x1/x2 and y1/y2 from the data; zoom and pan on the view."
+  blurb="The rect mark draws each shape between the fields x0 and x1 and the fields y0 and y1, and the view declares zoom and pan."
   try={(
     <>
-      <b>Scroll</b> to zoom · <b>drag</b> the plot to pan · <b>drag</b> a shape to move it.
+      <b>Scroll</b> to zoom, and the shapes grow between their edges. <b>Drag</b> the plot to pan, or <b>drag</b> a shape to move it.
     </>
   )}
 />
 
 </Section>
 
-<Section id="clip" title="Clip to the plot">
+<Section id="clip" title="Clipping to the plot">
 
-A zoomed or panned chart clips its marks to the plot area, axis to axis. A mark past an axis is hidden, and only the part inside the plot takes a press or shows a tip. Guides drawn at data positions are clipped too: reference lines, regions and edit guides, with their labels. Axes, legends and tooltips keep drawing in the margins.
+A chart that zooms or pans clips its marks to the plot area, axis to axis. Elicit.js hides the part of a mark past an axis, and only the part inside the plot takes a press or shows a tip. Guides drawn at data positions are clipped with the marks: reference lines, regions and edit guides, with their labels. Axes, legends and tooltips still draw in the margins.
 
-Clipping is on by default whenever the view carries `edit.view.zoom()` or `edit.view.pan()`. Set `clip: false` on the spec to turn it off, or `clip: true` to clip a chart with neither.
+`clip` defaults to on when the view declares `edit.view.zoom()` or `edit.view.pan()`, and to off otherwise. Set `clip: false` on the spec to turn clipping off, or `clip: true` to clip a chart with neither edit.
 
-`clip: { padding: 6 }` clips to the plot area grown by 6 pixels, so a point on the edge of the domain draws whole. Pass one number for every side, or `{ top, right, bottom, left }` for each side. A `padding` turns clipping on.
+`clip: { padding: 6 }` clips to the plot area grown by 6 pixels, so a point on the edge of the domain draws whole. Pass one number for every side, or `{ top, right, bottom, left }` for each side. The object form turns clipping on.
 
-Set `clip: false` on a mark to draw it past the clip, such as a label in the margin. Its marks take a press and show a tip out there too. On a `composite`, it applies to every part.
+Set `clip: false` on a mark to draw the mark past the clip, such as a label in the margin. Outside the plot, the mark also takes a press and shows a tip. On a `composite`, `clip: false` applies to every part.
 
 <Example
   code={clipPadAndLabels}
-  title="Pad the clip, label in the margin"
-  blurb="clip: { padding: 6 } on the spec and clip: false on the text mark."
+  title="A padded clip and a label drawn in the margin"
+  blurb="The spec sets clip: { padding: 6 }, so a point at 0 or 40 draws whole. The text mark sets clip: false, so the latest reading's label draws in the right margin."
   try={(
     <>
-      <b>Scroll</b> to zoom · <b>drag</b> the plot to pan · <b>drag</b> the last point and its label follows.
+      <b>Scroll</b> to zoom and <b>drag</b> the plot to pan. <b>Drag</b> the last point, and the label in the margin follows the point's value.
     </>
   )}
 />
@@ -203,40 +211,43 @@ Set `clip: false` on a mark to draw it past the clip, such as a label in the mar
 
 <Section id="modifier" title="One axis at a time">
 
-A plain wheel runs every `edit.view.zoom()` in the view. Declare one per axis with `channels`, and give each a `when` to split them by modifier key: `when.noAlt` on one and `when.alt` on the other.
+A plain wheel runs every `edit.view.zoom()` in the view. To zoom one axis at a time, declare one zoom per axis with `channels`, and give each zoom a `when` that tests a modifier key: `when.noAlt` on one and `when.alt` on the other.
 
-`minSpan` sets the narrowest the domain may zoom in to, in data units. Here time stops at three months and value at ten units.
+`minSpan` sets the narrowest span that a zoom-in reaches, in data units. In this example, the month axis stops at a span of three months, and the value axis at ten units.
 
 <Example
   code={oneAxisWithAModifier}
-  title="Time with the wheel, value with Alt"
-  blurb="Two zooms, one per channel: when.noAlt on x and when.alt on y; minSpan caps how far each zooms in."
+  title="Zooming time with the wheel and values with Alt"
+  blurb="The view declares one zoom on x with when.noAlt and one zoom on y with when.alt. minSpan sets how far each zoom narrows its axis."
   try={(
     <>
-      <b>Scroll</b> to zoom time · <b>Alt + scroll</b> to zoom value · <b>drag</b> a point on the line.
+      <b>Scroll</b> to zoom the months, or <b>Alt + scroll</b> to zoom the values. <b>Drag</b> a point on the line to change its value.
     </>
   )}
 />
 
 </Section>
 
-<Section id="set-domain" title="Set a domain from outside">
+<Section id="set-domain" title="Setting a domain from outside the chart">
 
-`chart.setDomain(field, domain)` writes a field's domain. It takes the same path as a wheel tick or a pan: one undo step, a `change` notification, and every scale reflows. Pass `null` to restore the domain declared in the schema.
+`chart.setDomain(field, domain)` writes a field's domain from outside the chart. The write commits as a wheel tick or a pan does: as one undo step that fires `change`, and every chart on the dataset redraws. Pass `null` to restore the domain declared in the schema.
 
-On a numeric or temporal field, a value may be anywhere in the declared domain or the current one, whichever reaches further. A narrower domain zooms in and leaves the declared limit. A wider one lets values reach its ends.
+On a numeric or temporal field, an edit accepts any value in the smallest interval that holds both the declared domain and the current domain. A narrower domain zooms in and keeps the declared bound on values. A wider domain lets values reach its ends.
 
 If the domain already matches, `setDomain` returns `false` without a warning, a `change` event or an undo step.
 
-`setDomain` returns `false` and logs a warning when the table declares no such field, or when the domain doesn't fit the field's type. A numeric or temporal field takes `[min, max]`; a categorical or ordinal one takes a list of distinct values. Pass `{ table }` to name a field of a table other than the primary one.
+`setDomain` returns `false` and logs a warning when the table declares no such field, or when the domain doesn't fit the field's type. A numeric or temporal field takes `[min, max]`. A categorical or ordinal field takes a list of distinct values. Pass `{ table }` to name a field of a table other than the primary one.
 
-It writes the domain as given. Clamp to the declared domain yourself when zooming out, as the buttons above do:
+`setDomain` writes the domain as given. Clamp the domain to the declared domain yourself when zooming out, as the buttons above do:
 
 ```js
 const zoomBy = (k) => {
   const [lo, hi] = chart.getSchema().week.domain;
   const half = Math.min((hi - lo) * k, 52) / 2;
-  const mid = Math.min(Math.max((lo + hi) / 2, half), 52 - half);
+  const mid = Math.min(
+    Math.max((lo + hi) / 2, half),
+    52 - half,
+  );
   chart.setDomain("week", [mid - half, mid + half]);
 };
 ```

@@ -11,7 +11,8 @@ import { makeEdit, mintDatum, acceptPick, acceptGesture, STEP_GESTURES } from '.
 import { membershipOf, setsOf } from '../core/sets.js';
 import { toBox } from '../plot/linkRouter.js';
 import { insideOutline } from '../plot/linkDock.js';
-import { fieldsOf } from '../core/schema.js';
+import { fieldsOf, tableNamed } from '../core/schema.js';
+import { warn } from '../core/dev.js';
 
 /**
  * Every set container whose actual outline (rect, circle, ellipse, polygon)
@@ -250,6 +251,26 @@ export function toggle(options = {}) {
 }
 
 /**
+ * The sets table a union or intersect reads: its `table` (a name, a role, or
+ * `"sets"` for the only sets table), through the resolver `targetTableOf` uses.
+ * These edits write the mark's table, so they can't hand `table` to the engine.
+ * Warns and returns null when it names no table.
+ * @param {any} c the edit context
+ * @param {string} type
+ * @param {any} named
+ * @returns {import('../core/sets.js').SetsSpec | null}
+ */
+function membershipNamed(c, type, named) {
+    const { table, why } = tableNamed(c.schemaSpec, named);
+    if (table) return membershipOf(c.schemaSpec, table);
+    warn(
+        'unknown-table', `edit:table:${type}:${named}`,
+        `edit ${type}({ table: "${named}" }): ${why.replace(/\.$/, '')}. It changes nothing.`
+    );
+    return null;
+}
+
+/**
  * union — merge another set into the targeted set: every member of the other set
  * joins this set (deduplicated) and the other set node is removed in one commit.
  *
@@ -258,7 +279,7 @@ export function toggle(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function union(options = {}) {
-    const { table: setsTable, ...rest } = acceptGesture(
+    const { table: setsTable = 'sets', ...rest } = acceptGesture(
         acceptPick(options, 'sets.union', ['direct'], 'it merges another set into the named set', true),
         'sets.union', STEP_GESTURES, 'one gesture is one step'
     );
@@ -269,7 +290,7 @@ export function union(options = {}) {
         ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
-            const specM = membershipOf(c.schemaSpec, setsTable);
+            const specM = membershipNamed(c, 'sets.union', setsTable);
             if (!specM || ctx.index == null) return undefined;
             const nodeRows = (c.tables || {})[specM.nodes] || [];
             if (ctx.index < 0 || ctx.index >= nodeRows.length) return undefined;
@@ -317,7 +338,7 @@ export function union(options = {}) {
  * @returns {import('../types').Edit}
  */
 export function intersect(options = {}) {
-    const { defaults = {}, table: setsTable, ...rest } = acceptGesture(
+    const { defaults = {}, table: setsTable = 'sets', ...rest } = acceptGesture(
         acceptPick(options, 'sets.intersect', ['direct'], 'it extracts the intersection of two sets', true),
         'sets.intersect', STEP_GESTURES, 'one gesture is one step'
     );
@@ -328,7 +349,7 @@ export function intersect(options = {}) {
         ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
             const c = /** @type {any} */ (ctx);
-            const specM = membershipOf(c.schemaSpec, setsTable);
+            const specM = membershipNamed(c, 'sets.intersect', setsTable);
             if (!specM || ctx.index == null) return undefined;
             const nodeRows = (c.tables || {})[specM.nodes] || [];
             if (ctx.index < 0 || ctx.index >= nodeRows.length) return undefined;

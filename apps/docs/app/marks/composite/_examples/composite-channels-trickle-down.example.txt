@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 380, height: 280,
-  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  width: 380,
+  height: 280,
+  margins: {
+    top: 14,
+    right: 14,
+    bottom: 26,
+    left: 30,
+  },
   data: [
     { x: 25, y: 35, theta: -15 },
     { x: 55, y: 60, theta: 40 },
@@ -8,29 +14,55 @@ const chart = Elicit({
     { x: 40, y: 78, theta: -50 },
   ],
   schema: {
-    x:     { type: "quantitative", domain: [0, 100] },
-    y:     { type: "quantitative", domain: [0, 100] },
-    theta: { type: "quantitative", domain: [-180, 180] },
+    x: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    y: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    theta: {
+      type: "quantitative",
+      domain: [-180, 180],
+    },
   },
   marks: [
     composite({
       id: "plus",
       discreteScale: "point",
-      // Glyph-wide: every part inherits these (unless it overrides).
+      // Every part takes these channels unless the part
+      // sets its own.
       channels: {
         x: { field: "x" },
         y: { field: "y" },
         angle: {
           field: "theta",
           scale: { range: [-180, 180] },
-          edit: rotate({ pivot: "mark", fold: false, pick: "direct" }),
+          edit: rotate({
+            pivot: "mark",
+            fold: false,
+            pick: "direct",
+          }),
         },
       },
       parts: [
-        // Horizontal arm — own stroke/length; inherits x/y/angle (edit stripped).
-        tickY({ length: 28, stroke: "#B7DEE1", strokeWidth: 5 }),
-        // Vertical arm — own stroke; last part keeps the inherited rotate().
-        tickX({ length: 28, stroke: "#50AEB7", strokeWidth: 5 }),
+        // The horizontal arm sets its own stroke and
+        // length. The arm takes x, y and angle from the
+        // composite, without the edit.
+        tickY({
+          length: 28,
+          stroke: "#B7DEE1",
+          strokeWidth: 5,
+        }),
+        // The vertical arm is the last part, so the
+        // vertical arm keeps the composite's
+        // `rotate()`.
+        tickX({
+          length: 28,
+          stroke: "#50AEB7",
+          strokeWidth: 5,
+        }),
       ],
     }),
   ],

@@ -1,18 +1,48 @@
 const chart = Elicit({
-  width: 540, height: 320,
-  margins: { top: 20, right: 16, bottom: 16, left: 16 },
+  width: 540,
+  height: 320,
+  margins: {
+    top: 20,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        label: { type: "categorical", open: true },
-        kind: { type: "categorical", domain: ["set", "item"] },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
-        w: { type: "quantitative", domain: [0, 600], default: 130 },
-        h: { type: "quantitative", domain: [0, 400], default: 76 },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        kind: {
+          type: "categorical",
+          domain: ["set", "item"],
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        w: {
+          type: "quantitative",
+          domain: [0, 600],
+          default: 130,
+        },
+        h: {
+          type: "quantitative",
+          domain: [0, 400],
+          default: 76,
+        },
       },
       memberships: {
         sets: true,
@@ -25,12 +55,60 @@ const chart = Elicit({
   },
   data: {
     nodes: [
-      { id: "high", label: "High Risk", kind: "set", x: 22, y: 55, w: 130, h: 100 },
-      { id: "review", label: "Needs Review", kind: "set", x: 50, y: 55, w: 130, h: 100 },
-      { id: "low", label: "Low Risk", kind: "set", x: 78, y: 55, w: 130, h: 100 },
-      { id: "a", label: "Auth", kind: "item", x: 22, y: 55, w: 72, h: 26 },
-      { id: "b", label: "Billing", kind: "item", x: 50, y: 55, w: 72, h: 26 },
-      { id: "c", label: "Docs", kind: "item", x: 78, y: 55, w: 72, h: 26 },
+      {
+        id: "high",
+        label: "High Risk",
+        kind: "set",
+        x: 22,
+        y: 55,
+        w: 130,
+        h: 100,
+      },
+      {
+        id: "review",
+        label: "Needs Review",
+        kind: "set",
+        x: 50,
+        y: 55,
+        w: 130,
+        h: 100,
+      },
+      {
+        id: "low",
+        label: "Low Risk",
+        kind: "set",
+        x: 78,
+        y: 55,
+        w: 130,
+        h: 100,
+      },
+      {
+        id: "a",
+        label: "Auth",
+        kind: "item",
+        x: 22,
+        y: 55,
+        w: 72,
+        h: 26,
+      },
+      {
+        id: "b",
+        label: "Billing",
+        kind: "item",
+        x: 50,
+        y: 55,
+        w: 72,
+        h: 26,
+      },
+      {
+        id: "c",
+        label: "Docs",
+        kind: "item",
+        x: 78,
+        y: 55,
+        w: 72,
+        h: 26,
+      },
     ],
     memberships: [
       { set: "high", member: "a" },
@@ -45,13 +123,26 @@ const chart = Elicit({
       maxDepth: 1,
       minSets: 1,
       maxSets: 2,
-      // High Risk and Low Risk are mutually exclusive.
-      disjoint: (a, b) => a.id === "high" && b.id === "low",
+      // `disjoint` keeps any item from belonging to
+      // both High Risk and Low Risk.
+      disjoint: (a, b) =>
+        a.id === "high" && b.id === "low",
     }),
   ],
   layout: [
-    layout.sets.contain({ padding: { top: 28, right: 14, bottom: 14, left: 14 }, fit: true }),
-    layout.sets.arrange({ gap: 10, margin: 14 }),
+    layout.sets.contain({
+      padding: {
+        top: 28,
+        right: 14,
+        bottom: 14,
+        left: 14,
+      },
+      fit: true,
+    }),
+    layout.sets.arrange({
+      gap: 10,
+      margin: 14,
+    }),
   ],
   marks: [
     rect({
@@ -60,12 +151,23 @@ const chart = Elicit({
       cornerRadius: 10,
       fillOpacity: 0.14,
       strokeWidth: 1.8,
-      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      edits: [
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
+      ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
         fill: { field: "label" },
         stroke: { field: "label" },
       },
@@ -77,7 +179,10 @@ const chart = Elicit({
       fill: "#FFFFFF",
       stroke: "#46596B",
       edits: [
-        move({ channels: ["x", "y"], mode: "relative" }),
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
         edit.sets.assign({ when: edit.when.plain }),
         edit.sets.join({ when: edit.when.shift }),
         edit.sets.leave({ when: edit.when.alt }),
@@ -85,8 +190,14 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
       },
     }),
     text({
@@ -97,7 +208,10 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0) },
+        dy: {
+          fn: (d) =>
+            d.kind === "set" ? -d.h / 2 + 14 : 0,
+        },
       },
     }),
   ],

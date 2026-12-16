@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['looks.rough', 'looks.sketch', 'looks.cartoon', 'looks.halftone', 'looks.custom'],
     summary: (
       <>
-        Import <code className="inline">looks</code> from <code className="inline">elicitjs</code> and pass in the chart&rsquo;s <code className="inline">looks: [...]</code>. A look changes how the chart is drawn and nothing else. <code className="inline">rough</code> draws in both renderers; the others are shaders and need <code className="inline">CanvasRenderer</code>.
+        Import <code className="inline">looks</code> from <code className="inline">elicitjs</code> and list the looks in the chart&rsquo;s <code className="inline">looks: [...]</code>. A look changes how Elicit.js draws the chart, and leaves the data, the scales and the gestures as they are. <code className="inline">rough</code> draws in both renderers. <code className="inline">sketch</code>, <code className="inline">cartoon</code>, <code className="inline">halftone</code> and <code className="inline">custom</code> run as shaders and require <code className="inline">CanvasRenderer</code>.
       </>
     ),
     signatures: [
@@ -21,19 +21,19 @@ export const api: ApiEntry[] = [
         name: "scope",
         type: "'marks' | 'frame'",
         default: "'marks'",
-        desc: "What the look covers: the marks that draw data, or the whole chart.",
+        desc: <><code className="inline">'marks'</code> covers the marks that draw data, and <code className="inline">'frame'</code> covers the whole chart.</>,
       },
       {
         name: "rough.roughness",
         type: "number",
         default: "1",
-        desc: "How far the pen strays, 0 to 3. 0 draws true lines.",
+        desc: <>How far the lines stray, from 0 to 3. <code className="inline">0</code> draws true lines.</>,
       },
       {
         name: "rough.fill",
         type: "'hachure' | 'solid'",
         default: "'hachure'",
-        desc: "How a mark's fill is drawn: hatched with lines, or filled.",
+        desc: <><code className="inline">'hachure'</code> hatches a mark&rsquo;s fill with lines, and <code className="inline">'solid'</code> fills the mark with colour.</>,
       },
       {
         name: "rough.seed / sketch.seed / custom.seed",
@@ -41,7 +41,7 @@ export const api: ApiEntry[] = [
         default: "1",
         desc: (
           <>
-            Picks the randomness. The same seed draws the same chart. A custom shader reads it as <code className="inline">u_seed</code>.
+            Sets the randomness of the look, so the same seed draws the same chart. A custom shader reads the seed as <code className="inline">u_seed</code>.
           </>
         ),
       },
@@ -49,25 +49,25 @@ export const api: ApiEntry[] = [
         name: "sketch.amount",
         type: "number",
         default: "1.2",
-        desc: "How far lines wobble, 0 to 2.",
+        desc: "How far the lines wobble, from 0 to 2.",
       },
       {
         name: "sketch.grain",
         type: "number",
         default: "0.25",
-        desc: "The strength of the pencil grain, 0 to 1.",
+        desc: "The strength of the pencil grain, from 0 to 1.",
       },
       {
         name: "cartoon.levels",
         type: "number",
         default: "4",
-        desc: "Steps of colour per channel, 2 to 16.",
+        desc: "The number of colour steps per colour channel, from 2 to 16.",
       },
       {
         name: "cartoon.outline",
         type: "number",
         default: "1",
-        desc: "The strength of the ink line, 0 to 1.",
+        desc: "The strength of the ink line, from 0 to 1.",
       },
       {
         name: "cartoon.ink",
@@ -79,7 +79,7 @@ export const api: ApiEntry[] = [
         name: "halftone.size",
         type: "number",
         default: "5",
-        desc: "The distance between dots in px, 2 to 40.",
+        desc: "The distance between dots in px, from 2 to 40.",
       },
       {
         name: "halftone.angle",
@@ -103,7 +103,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Numbers the fragment reads by name. A number is a <code className="inline">float</code>; two to four numbers are a <code className="inline">vec2</code>, <code className="inline">vec3</code> or <code className="inline">vec4</code>.
+            Numbers that the fragment reads by name. A number arrives as a <code className="inline">float</code>, and two to four numbers arrive as a <code className="inline">vec2</code>, <code className="inline">vec3</code> or <code className="inline">vec4</code>.
           </>
         ),
       },

@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 460, height: 320,
-  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  width: 460,
+  height: 320,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 20,
+    left: 20,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,26 +14,69 @@ const chart = Elicit({
       stages: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          label: { type: "categorical", open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
-          w: { type: "quantitative", domain: [40, 200] },
-          h: { type: "quantitative", domain: [24, 120] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          w: {
+            type: "quantitative",
+            domain: [40, 200],
+          },
+          h: {
+            type: "quantitative",
+            domain: [24, 120],
+          },
         },
       },
       flows: {
         role: "links",
         directed: true,
-        fields: { source: { type: "source" }, target: { type: "target" } },
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
       },
     },
   },
   data: {
     stages: [
-      { id: "a", label: "Collect", x: 22, y: 76, w: 92, h: 40 },
-      { id: "b", label: "Score", x: 70, y: 76, w: 92, h: 40 },
-      { id: "c", label: "Publish", x: 46, y: 22, w: 92, h: 40 },
+      {
+        id: "a",
+        label: "Collect",
+        x: 22,
+        y: 76,
+        w: 92,
+        h: 40,
+      },
+      {
+        id: "b",
+        label: "Score",
+        x: 70,
+        y: 76,
+        w: 92,
+        h: 40,
+      },
+      {
+        id: "c",
+        label: "Publish",
+        x: 46,
+        y: 22,
+        w: 92,
+        h: 40,
+      },
     ],
     flows: [
       { source: "a", target: "b" },
@@ -42,8 +91,10 @@ const chart = Elicit({
       inset: 4,
       stroke: "#50AEB7",
       strokeWidth: 2,
-      // Every flow leaves the right of its stage and enters the left of the next,
-      // wherever the two boxes end up. Drop the two sides to let position choose.
+      // Every flow leaves the right side of its stage
+      // and enters the left side of the next stage,
+      // wherever the two boxes sit. Remove the two
+      // options to let the positions choose the sides.
       sourceSide: "right",
       targetSide: "left",
     }),
@@ -52,10 +103,22 @@ const chart = Elicit({
       stroke: "#37919B",
       cornerRadius: 6,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
         text: { field: "label" },
       },
     }),

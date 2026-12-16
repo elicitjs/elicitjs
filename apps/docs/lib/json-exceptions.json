@@ -1,7 +1,7 @@
 {
   "/authoring": {
     "A custom square mark": "a mark written with the authoring kit",
-    "makeEdit + invertChannel": "an edit built with authoring.makeEdit",
-    "clickNearest — hover, then click to bump": "an edit built with authoring.makeEdit and its own driver"
+    "A snapping drag built with makeEdit and invertChannel": "an edit built with authoring.makeEdit",
+    "A clickNearest driver that raises the nearest dot on a click": "an edit built with authoring.makeEdit and its own driver"
   }
 }

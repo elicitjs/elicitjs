@@ -13,11 +13,11 @@ export default function Layout({ children }) {
 
 # Sets UI
 
-<Lead>The [UI layer](/ui) drives set memberships, unions, intersections and dissolves without modifier keys. Attach `ui.sets()` after creating the chart; every control fires a named edit declared on the spec, so constraints and undo apply.</Lead>
+<Lead>`ui.sets()` adds controls from the [UI layer](/ui) that add and remove memberships, merge and intersect sets, and dissolve a set, with no modifier keys. Attach `ui.sets()` after you create the chart. Each control fires a named edit declared on the spec, so constraints and undo apply to every change a control makes.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="overlay" title="Chips, set menus and batch selection">
+<Section id="overlay" title="Controls that appear on hover and selection">
 
 Attach `ui.sets()` through `ui.attach()`:
 
@@ -25,20 +25,21 @@ Attach `ui.sets()` through `ui.attach()`:
 ui.attach(chart, [ui.sets()], { motion: true });
 ```
 
-- **Items**: hover or select an item to show toggle chips for every set (`✓` active, `+` inactive). Clicking a chip fires `edit.sets.toggle`.
-- **Sets**: hover or select a set to show buttons in its top-right corner for **Union** (`∪`), **Intersect** (`∩`) and **Dissolve** (trash icon). Intersection choices with zero shared members are shown disabled.
-- **Multi-select**: select two or more items (via `edit.select()` or `edit.brushSelect()`) to open a bottom bar that adds or removes all selected items from a set in one commit.
+- **Item chips** appear when you hover or select an item, one chip for each set. `✓` marks a set that the item belongs to, and `+` marks every other set. A click on a chip fires `edit.sets.toggle`.
+- **Set buttons** appear at a set&rsquo;s top-right corner when you hover or select the set: Union (`∪`), Intersect (`∩`) and Dissolve (a trash icon). The Intersect menu disables each set that shares no member with the hovered set.
+- **The batch bar** opens at the bottom of the chart when you select two or more items with `edit.select()` or `edit.brushSelect()`. The bar adds every selected item to a set, or removes every selected item from a set, in one commit.
 
 <Example
   code={setsUi}
-  title="Sets UI overlay"
-  blurb="Hover items for toggle chips, hover sets for union/intersect/dissolve, or brush-select multiple items."
+  title="A sets chart with ui.sets() controls attached"
+  blurb="ui.sets() shows membership chips on a hovered item, and union, intersect and dissolve buttons on a hovered set. Selecting two or more items with brushSelect() opens the batch bar."
   try={(
     <>
-      <b>Hover</b> Interviews and click <b>+ Design</b> to add it to both sets.{" "}
-      <b>Hover</b> Research to merge (<code className="inline">∪</code>), extract the
-      intersection (<code className="inline">∩</code>), or dissolve it.{" "}
-      <b>Drag</b> across empty space to select multiple items for batch editing.
+      <b>Hover</b> Interviews and click <b>+ Design</b>. Interviews joins Design and stays in
+      Research. <b>Hover</b> Research, then click <code className="inline">∪</code> to merge a
+      set into Research, <code className="inline">∩</code> to extract an intersection, or the
+      trash icon to dissolve Research. <b>Drag</b> across empty space to select several items,
+      and the batch bar opens.
     </>
   )}
 />
@@ -47,9 +48,9 @@ ui.attach(chart, [ui.sets()], { motion: true });
 
 <Section id="needs" title="What the spec declares">
 
-Each control in `ui.sets()` looks up a named edit on the chart. An action whose edit is not declared is left out automatically.
+Each control in `ui.sets()` finds a named edit on the chart by the edit&rsquo;s type. When the spec declares no named edit for an action, `ui.sets()` leaves out the action&rsquo;s control.
 
-| Control | Edit | Where it goes |
+| Control | Edit | Mark that takes the edit |
 | --- | --- | --- |
 | Item toggle chips & batch bar | `edit.sets.toggle({ name, gesture: "commit" })` | item mark |
 | Union menu (`∪`) | `edit.sets.union({ name, gesture: "commit" })` | set mark |
@@ -57,6 +58,6 @@ Each control in `ui.sets()` looks up a named edit on the chart. An action whose 
 | Dissolve button | `edit.remove({ name, gesture: "commit" })` | set mark |
 | Multi-select batch bar | `edit.select()` / `edit.brushSelect()` | item mark |
 
-Pass `edits: { toggle, union, intersect, remove }` to `ui.sets()` when you want to bind explicit edit names instead of matching by edit type.
+To pick each edit by name, pass `edits: { toggle, union, intersect, remove }` to `ui.sets()`. Without `edits`, `ui.sets()` takes the first named edit of each type.
 
 </Section>

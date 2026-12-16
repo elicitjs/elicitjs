@@ -1,14 +1,28 @@
-const cats = ["A","B","C","D"];
+const cats = ["A", "B", "C", "D"];
 const chart = Elicit({
-  width: 460, height: 260,
-  margins: { top: 16, right: 12, bottom: 28, left: 28 },
+  width: 460,
+  height: 260,
+  margins: {
+    top: 16,
+    right: 12,
+    bottom: 28,
+    left: 28,
+  },
   data: [
-    { cat: "A", value: 1 }, { cat: "B", value: 3 },
-    { cat: "C", value: 6 }, { cat: "D", value: 2 },
+    { cat: "A", value: 1 },
+    { cat: "B", value: 3 },
+    { cat: "C", value: 6 },
+    { cat: "D", value: 2 },
   ],
   schema: {
-    cat:   { type: "categorical", domain: cats },
-    value: { type: "quantitative", domain: [0, 6] },
+    cat: {
+      type: "categorical",
+      domain: cats,
+    },
+    value: {
+      type: "quantitative",
+      domain: [0, 6],
+    },
   },
   scales: { x: { type: "band" } },
   marks: [
@@ -17,7 +31,10 @@ const chart = Elicit({
       shape: "circle",
       unit: 1,
       gap: 0,
-      channels: { x: { field: "cat" }, count: { field: "value" } },
+      channels: {
+        x: { field: "cat" },
+        count: { field: "value" },
+      },
     }),
   ],
 });

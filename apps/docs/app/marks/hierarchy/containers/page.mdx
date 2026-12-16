@@ -17,61 +17,81 @@ export default function Layout({ children }) {
 
 # Containers
 
-<Lead>`constraints.contain` decides which nodes may hold others. `layout.hierarchy.contain` keeps a container&rsquo;s contents inside it, and can size it to fit them. A mark&rsquo;s `contains` option is a shorthand for both, and `layout.dodge` keeps the contents apart.</Lead>
+<Lead>`constraints.contain` sets which nodes may hold other nodes. `layout.hierarchy.contain` keeps a container&rsquo;s contents inside the container&rsquo;s box, and with `fit` sizes the box to enclose them. A mark&rsquo;s `contains` option sets both for the rows that the mark draws, and `layout.dodge` pushes overlapping contents apart.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="containers" title="Containers">
 
-Containment splits cleanly into two pieces: **eligibility** (a pure-data invariant) and **geometry** (a pixel-space layout rule).
+Two options set up containment. A constraint sets **eligibility**: which rows may hold which, checked on the rows alone. A layout sets **geometry**: where the contents sit and how large each container is, in pixels.
 
-- `constraints.contain({ parent, child, maxDepth, maxChildren })` decides which rows may hold others, which may sit inside a container, and how deep or full a container may get. It guards every edit and `ds.set`. Rows in the seed or `setData` that break it are kept, and one warning names them; an edit is refused only for a break it adds.
-- `layout.hierarchy.contain({ where, padding, fit })` draws the tree as containers: a node's contents stay inside it and move with it. It sets the room between a container's edge and its contents, and whether the container sizes itself to fit them (`fit: true`, `"x"`, `"y"`, or `false`). `where` picks the containers that take this padding and fit; the others keep the default padding. Which rows may take a drop is still `constraints.contain` or a mark's `contains`.
+- `constraints.contain({ parent, child, maxDepth, maxChildren })` sets which rows may hold others, which rows may sit inside a container, how deep the nesting may go and how many children a container may hold. The constraint checks every edit and every `ds.set`. Rows from the seed or `setData` that break the rule are kept, and one warning names them. Elicit.js refuses an edit only when the edit adds a new break.
+- `layout.hierarchy.contain({ where, padding, fit })` draws the tree as containers: a node's contents stay inside the node's box and move with the node. `padding` sets the room between a container's edge and its contents. `fit` sets whether the container sizes itself to enclose its contents: `true`, `"x"`, `"y"` or `false`. `where` picks the containers that take this `padding` and `fit`, and the other containers keep the default padding. `constraints.contain` or a mark's `contains` still sets which rows may take a drop.
 
 ```js
 constraints: [
-  constraints.contain({ parent: (d) => d.kind === "group" }),
+  constraints.contain({
+    parent: (d) => d.kind === "group",
+  }),
 ],
 layout: [
-  layout.hierarchy.contain({ padding: 12, fit: true }),
+  layout.hierarchy.contain({
+    padding: 12,
+    fit: true,
+  }),
 ],
 ```
 
-When a chart draws different kinds of node with separate marks, or when one mark owns its own containers, the mark option `contains` is a shorthand for both:
+The mark option `contains` sets eligibility and geometry together, for the rows that one mark draws. Use `contains` when a chart draws different kinds of node with separate marks, or when one mark draws all the containers:
 
 ```js
 rect({
-  contains: { where: (d) => d.kind === "group", padding: 12, fit: true },
+  contains: {
+    where: (d) => d.kind === "group",
+    padding: 12,
+    fit: true,
+  },
   channels: {
     x: { field: "x" },
     y: { field: "y" },
-    width: { field: "w", scale: null },
-    height: { field: "h", scale: null },
+    width: {
+      field: "w",
+      scale: null,
+    },
+    height: {
+      field: "h",
+      scale: null,
+    },
   },
-})
+});
 ```
 
-`contains: true` lets every row drawn by that mark hold others, and `contains: (d) => …` picks rows with default padding. `scale: null` reads `w` and `h` as pixels.
+`contains: true` lets every row that the mark draws hold others. `contains: (d) => …` picks the rows that may hold others, with the default padding. With `scale: null`, Elicit.js encodes `w` and `h` directly as pixels.
 
-A container paints beneath its contents, in whatever order their marks come. A `link` mark keeps its place in `marks`, so declare it after the container marks, or the containers cover its lines.
+Elicit.js paints each container beneath its contents, whatever the order of their marks in `marks`. A `link` mark paints at its own place in `marks`, so declare the `link` mark after the container marks to draw its lines above the containers.
 
-A fitted container writes its size back to the mark's size fields (`width`/`height`, `size`, `rx`/`ry`, or `x1`/`x2`/`y1`/`y2`), so a resize edit leaves those fitted columns alone while an empty container stays editable. When a container loses its last child, it returns to each fitted column's schema `default` and keeps its top-left corner. Declare a `default` for every fitted column; without one, the container shrinks to its padding and logs a warning.
+A fitted container writes its size to the columns behind the mark's size channels: `width` and `height`, `size`, `rx` and `ry`, or `x1`, `x2`, `y1` and `y2`. A resize edit leaves those fitted columns unchanged while the container holds nodes, and resizes an empty container. When a container loses its last child, the container takes each fitted column's schema `default` and keeps its top-left corner. Declare a `default` for every fitted column. Without a `default`, the container shrinks to its padding and Elicit.js logs a warning.
 
 ```js
-w: { type: "quantitative", domain: [0, 600], default: 130 },
+w: {
+  type: "quantitative",
+  domain: [0, 600],
+  default: 130,
+},
 ```
 
-The fitted size is in the data, so other channels can read it. The examples here place a group's name from its `h` column.
+Elicit.js stores the fitted size in the row, so other channels can read the size. The examples on this page place each group&rsquo;s name from the group&rsquo;s `h` column.
 
 <Example
   code={levels}
   title="Groups inside groups"
-  blurb="A container is fitted after its contents, at any depth."
+  blurb="Elicit.js fits each container after the containers inside it, at every depth."
   tall
   try={(
     <>
       <b>Drag</b> a person between teams. <b>Drag</b> the Web team out of Engineering
-      and into Design. Every group it leaves or joins re-fits.
+      and into Design. Every group that the Web team leaves or joins re-fits round its
+      contents.
     </>
   )}
 />
@@ -79,11 +99,12 @@ The fitted size is in the data, so other channels can read it. The examples here
 <Example
   code={anyNode}
   title="Any node can hold others"
-  blurb="contains: { padding: 14, fit: true } — drop one node on another to make a group."
+  blurb="contains: { padding: 14, fit: true } lets every node hold other nodes. Drop one node on another to make a group."
   try={(
     <>
-      <b>Drag</b> Apple onto Fruit. <b>Click</b> empty space to add a node and{" "}
-      <b>Alt-click</b> one to delete it. Deleting a group deletes its contents.
+      <b>Drag</b> Apple onto Fruit. <b>Click</b> empty space to add a node, and{" "}
+      <b>Alt-click</b> a node to remove it. Removing a group removes the group&rsquo;s
+      contents.
     </>
   )}
 />
@@ -92,31 +113,39 @@ The fitted size is in the data, so other channels can read it. The examples here
 
 <Section id="spacing" title="Padding and spacing">
 
-Every container keeps `padding` between its edge and its contents. The default is 10px. Give one number, or a side each; a side you leave out takes the default.
+Every container keeps `padding` between the container&rsquo;s edge and its contents. `padding` defaults to 10px. Pass one number, or an object with a number for each side. A side you leave out takes the default.
 
 ```js
 layout: [
-  layout.hierarchy.contain({ padding: { top: 30, right: 12, bottom: 12, left: 12 }, fit: true }),
+  layout.hierarchy.contain({
+    padding: {
+      top: 30,
+      right: 12,
+      bottom: 12,
+      left: 12,
+    },
+    fit: true,
+  }),
   layout.dodge({ gap: 10 }),
-]
+],
 ```
 
-A fitted container is sized to leave that room. A container with a size of its own moves its contents inside it.
+A fitted container sizes itself to leave the padding round its contents. A container that keeps its own size moves its contents inside the padding.
 
-Add `layout.dodge({ gap, where, in })` to push overlapping siblings apart. `gap` defaults to 8px, `where` picks the rows that take part, and `in` scopes it to `"all"` (default), `"roots"`, `"containers"`, or a container predicate. Round nodes keep the gap edge to edge. A `composite` dodges as a whole, with every part, its label included.
+Add `layout.dodge({ gap, where, in })` to push overlapping siblings apart. `gap` defaults to 8px. `where` picks the rows that take part. `in` sets where the dodge applies: `"all"`, `"roots"`, `"containers"` or a container predicate. `in` defaults to `"all"`. Round nodes keep the gap between their edges. A `composite` dodges as one node, with every part, the label included.
 
-Nodes dodge their siblings: the contents of one container dodge each other, and top-level nodes dodge each other. When two overlap, the node you just dropped stays put and the other moves the shortest distance that clears it. When that leaves no room, the contents pack in reading order from the top-left. A container that grows pushes its neighbours the same way, and they take their contents along. A pushed node stays inside its container's padding, or inside the plot at the top level.
+A node dodges only its siblings: the contents of one container dodge each other, and top-level nodes dodge each other. When two nodes overlap, the node you dropped keeps its place, and the other node moves the shortest distance that clears the dropped node and keeps the other node inside its container. When the dropped node overlaps a sibling container, the container keeps its place and the dropped node moves. When neither of two overlapping nodes was moved, each node moves half the distance. If nodes still overlap after the pushes, Elicit.js places each node at the nearest free spot, and failing that, packs the contents in reading order from the top-left. When neither fits, the nodes stay overlapping and Elicit.js logs a warning. A container that grows pushes its neighbours the same way, and each pushed neighbour takes its contents along. A pushed node stays inside its container&rsquo;s padding, or inside the plot at the top level.
 
-Nodes are pushed apart on release, and when data arrives through `setData`. While you drag, they are drawn where the release will put them. Seeded data is spaced once, at the start.
+Elicit.js pushes nodes apart on release, and when rows arrive through `setData`. During a drag, Elicit.js draws the nodes where the release will put them. Elicit.js spaces the seed rows once, when the chart is created.
 
 <Example
   code={spacing}
-  title="Room for a name, and no overlaps"
-  blurb="padding by side; layout.dodge({ gap: 10 }) pushes overlapping siblings apart on release."
+  title="Groups padded for a name, with notes pushed apart"
+  blurb="padding sets each side separately and leaves room at the top for the group's name. layout.dodge({ gap: 10 }) pushes overlapping siblings apart on release."
   try={(
     <>
-      <b>Drop</b> the loose note on top of Interviews: Interviews and Survey make room.{" "}
-      <b>Drag</b> Research onto Build and let go.
+      <b>Drop</b> the loose note on top of Interviews. Interviews and Survey move aside to
+      make room. <b>Drag</b> Research onto Build and release.
     </>
   )}
 />
@@ -125,14 +154,14 @@ Nodes are pushed apart on release, and when data arrives through `setData`. Whil
 
 <Section id="fixed" title="Fixed containers">
 
-Leave `fit` off `layout.hierarchy.contain` and a container keeps the size it was given. Use this for regions that are part of the question: buckets, lanes, zones. Lock them with `lock` so only the cards move. Cards stay inside the bucket's padding, and a locked row stays where it is when nodes dodge. Add `layout.dodge()` to keep cards from overlapping, or `layout.column()` / `layout.grid()` to put them in slots.
+Without `fit`, `layout.hierarchy.contain` leaves each container at the size in its row. Use fixed containers for regions that belong to the question, such as buckets, lanes and zones. Lock the containers with `lock`, so only the cards move. Cards stay inside the bucket&rsquo;s padding, and a locked row keeps its place when nodes dodge. Add `layout.dodge()` to keep cards from overlapping, or `layout.column()` or `layout.grid()` to put the cards in slots.
 
-The answer is the nesting table: one row per card, naming its bucket.
+The nesting table holds the answer: a row for each card in a bucket, naming the card and the bucket.
 
 <Example
   code={buckets}
   title="Sorting cards into buckets"
-  blurb="No fit: each bucket keeps its size and its cards inside it; nesting records the sort."
+  blurb="Without fit, each bucket keeps its size and keeps its cards inside its padding. The nesting table records which bucket holds each card."
   try={(
     <>
       <b>Drag</b> each card into a bucket. A card released outside every bucket has no
@@ -145,15 +174,15 @@ The answer is the nesting table: one row per card, naming its bucket.
 
 <Section id="shapes" title="Other shapes">
 
-`point`, `ellipse`, `shape` and a `composite` hold other nodes the same way. A round mark fits the circle that encloses its contents. A `point` writes its fitted radius to `size`, and an `ellipse` writes to `rx` and `ry`.
+`point`, `ellipse`, `shape` and `composite` marks hold other nodes in the same way as `rect`. A fitted round mark takes the size of the circle that encloses its contents. A `point` writes its fitted radius to `size`, and an `ellipse` writes to `rx` and `ry`.
 
 <Example
   code={circles}
-  title="Circles"
-  blurb="contains: { where, padding: 8, fit: true } — a set's radius encloses its items."
+  title="Sets drawn as circles that enclose their items"
+  blurb="contains: { where, padding: 8, fit: true } lets each set hold items, and sizes the set's radius to enclose its items."
   try={(
     <>
-      <b>Drag</b> Penguin into Birds. <b>Drag</b> an item towards a set&rsquo;s edge and
+      <b>Drag</b> Penguin into Birds. <b>Drag</b> an item towards a set&rsquo;s edge, and
       the set grows on release.
     </>
   )}

@@ -4,6 +4,7 @@
 // `cursor` wins.
 
 import { axisOf, offsetParentOf } from '../core/encoding.js';
+import { isDiscrete } from '../core/scales.js';
 import { resolveChannels } from './route.js';
 import { driverFor } from './drivers/index.js';
 
@@ -49,6 +50,20 @@ const POINTER_GESTURES = new Set(['drag', 'click', 'dblclick']);
 
 /** Creators that place a new row where the pointer is. */
 const PLACES = new Set(['append', 'appendMany', 'toggle']);
+
+/**
+ * Whether a placing edit writes a position on a continuous scale. A click that
+ * only picks a band or point slot chooses an option instead.
+ * @param {any} edit
+ * @param {any} feature
+ * @param {import('../types').ScaleMap} scales
+ * @returns {boolean}
+ */
+function placesFreely(edit, feature, scales) {
+    const positions = resolveChannels(edit.channels, (feature && feature.channels) || {}, scales, feature)
+        .filter((ch) => axisOf(ch.name) || offsetParentOf(ch.name));
+    return !positions.length || positions.some((ch) => !isDiscrete(ch.scale));
+}
 
 /**
  * The cursor a driver declares for its edits (duplicate → `copy`, connect →
@@ -118,8 +133,9 @@ export function cursorOf(edits, feature, scales, node) {
  *
  * Order: an edit's own `cursor`; its driver's `cursor` (draw → `crosshair`); the
  * travel axis of drags whose driver only chooses a row (nearest, sweep); an edit
- * that places a row → `crosshair`; a drag on the plane itself (rotate) → `grab`;
- * any other pointer edit → `pointer`.
+ * that places a row at a continuous position → `crosshair`, one that only picks
+ * band or point slots (a Likert scale, a grid of cells) → `pointer`; a drag on
+ * the plane itself (rotate) → `grab`; any other pointer edit → `pointer`.
  * @param {{ feature: any, edits: import('../types').Edit[] }[]} groups active
  *   non-direct edits per feature
  * @param {import('../types').ScaleMap} scales
@@ -147,7 +163,10 @@ export function planeCursorFor(groups, scales) {
         const [only] = cursors;
         return cursors.size === 1 ? only : 'move';
     }
-    if (all.some((e) => e.gesture !== 'drag' && e.cardinality && PLACES.has(e.cardinality))) return 'crosshair';
+    const placing = groups.flatMap(({ feature, edits }) => edits
+        .filter((e) => POINTER_GESTURES.has(e.gesture) && e.gesture !== 'drag' && e.cardinality && PLACES.has(e.cardinality))
+        .map((e) => placesFreely(e, feature, scales)));
+    if (placing.length) return placing.some(Boolean) ? 'crosshair' : 'pointer';
     if (all.some((e) => e.gesture === 'drag' && e.pick === 'plane')) return 'grab';
     return 'pointer';
 }

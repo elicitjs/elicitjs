@@ -1076,12 +1076,13 @@ export function settleLayout({
      * A fitted container that just lost its last child takes its size columns'
      * schema `default`, keeping its top-left. With no default it shrinks to its padding.
      * @param {number} i
+     * @param {typeof containOf} contain the container geometry: a hierarchy's or the sets'
      */
-    const restore = (i) => {
+    const restore = (i, contain) => {
         const at = drawn(i);
         if (!at) return;
         const fields = (spec.tables[table] || {}).fields || {};
-        const cSpec = containOf ? containOf(work[i], i, work) : null;
+        const cSpec = contain ? contain(work[i], i, work) : null;
         const pad = paddingOf(cSpec ? cSpec.padding : undefined);
         const fitAxes = cSpec ? cSpec.fit : { x: false, y: false };
         /** @type {Record<string, any>} */
@@ -1120,7 +1121,7 @@ export function settleLayout({
         for (const i of tree.bottomUp) {
             if (frozen && frozen.has(i)) continue;
             if (!tree.hasChildren(i)) {
-                if (emptied && emptied.has(i)) restore(i);
+                if (emptied && emptied.has(i)) restore(i, containOf);
                 continue;
             }
             const at = drawn(i);
@@ -1295,7 +1296,7 @@ export function settleLayout({
         for (const i of fitOrder) {
             if (frozen && frozen.has(i)) continue;
             if (!setGraph.hasMembers(i)) {
-                if (emptied && emptied.has(i)) restore(i);
+                if (emptied && emptied.has(i)) restore(i, setsContainOf);
                 continue;
             }
             const at = drawn(i);

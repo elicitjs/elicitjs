@@ -262,7 +262,11 @@ const DAY_DATA = `  data: [
     { activity: "Play",   hours: 4 },
   ],`;
 const DAY_RULES_CODE = `  constraints: [
-    maintainSum({ field: "hours", total: 24 }),
+    maintainSum({
+      field: "hours",
+      total: 24,
+      strategy: "redistribute",
+    }),
     clamp({ field: "hours", min: 0, max: 16 }),
     snap({ field: "hours", step: 0.5 }),
   ],`;
@@ -370,10 +374,10 @@ export const WIDGET_PICKS: { name: string; label: string; code: string; spec: ()
 
 export const CHAPTERS: Chapter[] = [
   {
-    id: 'elicit', name: 'Elicit',
+    id: 'elicit', name: 'Schema',
     steps: [{
       id: 'schema',
-      body: <><b>Start by declaring the data you want back.</b> {c('schema')} names each field with its type and range. {c('data')} holds the rows people start from.</>,
+      body: <><b>Start by declaring the data you want back.</b> {c('schema')} declares each field&rsquo;s data type, and gives {c('hours')} a domain from 0 to 16. {c('data')} holds the rows that people start from.</>,
       more: { href: '/concepts', label: 'Core concepts' },
       file: 'day.js',
       code: `const chart = Elicit({
@@ -393,7 +397,7 @@ ${DAY_DATA}
     steps: [
       {
         id: 'bars',
-        body: <><b>A mark draws each row.</b> {c('barY')} puts {c('activity')} on {c('x')} and {c('hours')} on {c('y')}. The scales come from the schema.</>,
+        body: <><b>A mark draws the rows.</b> {c('barY')} draws one bar per row. {c('x')} places each bar by {c('activity')}, and {c('y')} sets its height from {c('hours')}. Elicit.js infers both scales from the schema.</>,
         more: { href: '/marks/bar', label: 'Marks' },
         file: 'day.js',
         code: `const chart = Elicit({
@@ -408,7 +412,7 @@ ${BARS()}
       },
       {
         id: 'stack',
-        body: <><b>Swap the mark, and the same rows take a new shape.</b> {c('barX')} with {c('stack')} lays the four activities end to end as one 24-hour day.</>,
+        body: <><b>Another mark draws the same rows another way.</b> {c('barX')} with a {c('stack')} channel places the four activities end to end, as one bar for the 24-hour day.</>,
         more: { href: '/marks/bar', label: 'Bar' },
         file: 'day.js',
         code: `const chart = Elicit({
@@ -440,7 +444,7 @@ ${BARS()}
     id: 'edits', name: 'Edits',
     steps: [{
       id: 'move',
-      body: <><b>Add an edit to a channel to let people change it.</b> With {c('move()')} on {c('y')}, dragging a bar writes a new {c('hours')}. {c('on("change")')} gives you the rows after every edit. <b>Drag a bar</b> to try it.</>,
+      body: <><b>An edit on a channel lets people change the field.</b> {c('move()')} on {c('y')} converts a drag on a bar into a new {c('hours')} value and writes the value to the row. {c('on("change")')} runs your function after each change, and {c('getData()')} returns the rows. <b>Drag a bar</b> to try it.</>,
       more: { href: '/editing', label: 'Editing' },
       file: 'day.js',
       code: `const chart = Elicit({
@@ -462,7 +466,7 @@ chart.on("change", () => save(chart.getData()));`,
     steps: [
       {
         id: 'change',
-        body: <><b>Each break is a row.</b> {c('move()')} on {c('x')} lets people drag a break to a new time. <b>Drag a break</b> to try it.</>,
+        body: <><b>Each break is a row.</b> {c('move()')} on {c('x')} converts a drag along the line into a new time in {c('at')}. <b>Drag a break</b> to try it.</>,
         more: { href: '/editing/gestures', label: 'Gestures' },
         file: 'breaks.js',
         code: BREAKS(false, false),
@@ -474,7 +478,7 @@ chart.on("change", () => save(chart.getData()));`,
       },
       {
         id: 'create',
-        body: <><b>{c('create()')} adds a row where people click.</b> The click becomes a new break at that hour. <b>Click the empty line</b> to add one.</>,
+        body: <><b>{c('create()')} adds a row at the click.</b> Elicit.js converts the click&rsquo;s position into an hour and writes the hour to the new row&rsquo;s {c('at')}. <b>Click the empty line</b> to add a break.</>,
         more: { href: '/editing/existence', label: 'Create & remove' },
         file: 'breaks.js',
         code: BREAKS(true, false),
@@ -486,7 +490,7 @@ chart.on("change", () => save(chart.getData()));`,
       },
       {
         id: 'remove',
-        body: <><b>{c('remove()')} deletes the row people click.</b> Dragging still moves a break, and clicking empty space still adds one. <b>Click a break</b> to remove it.</>,
+        body: <><b>{c('remove()')} deletes the row that people click.</b> A drag on a break still moves the break, and a click on the empty line still adds a break. <b>Click a break</b> to remove the break.</>,
         more: { href: '/editing/existence', label: 'Create & remove' },
         file: 'breaks.js',
         code: BREAKS(true, true),
@@ -499,11 +503,11 @@ chart.on("change", () => save(chart.getData()));`,
     ],
   },
   {
-    id: 'control', name: 'Control',
+    id: 'control', name: 'Constraints',
     steps: [
       {
         id: 'sum',
-        body: <><b>Constraints keep the answer valid.</b> {c('maintainSum')} holds the day at 24 hours, so raising one bar lowers the others. {c('clamp')} keeps each activity between 0 and 16 hours, and {c('snap')} rounds to half hours. <b>Drag a bar</b> to see the rest adjust.</>,
+        body: <><b>Constraints correct each change before Elicit.js writes it.</b> {c('maintainSum')} keeps the four values at a total of 24 hours, so raising one bar lowers the others. {c('clamp')} keeps each activity between 0 and 16 hours. {c('snap')} rounds each value to the nearest half hour. <b>Drag a bar</b> to see the other bars change.</>,
         more: { href: '/constraints', label: 'Constraints' },
         file: 'day.js',
         code: `const chart = Elicit({
@@ -520,7 +524,7 @@ ${DAY_RULES_CODE}
       },
       {
         id: 'count',
-        body: <><b>Constraints also limit new rows.</b> {c('count({ max: 5 })')} allows at most five breaks, and {c('snap')} puts each on a quarter hour. <b>Keep clicking the line</b> until it is full.</>,
+        body: <><b>Constraints also limit how many rows people add.</b> {c('count({ max: 5 })')} refuses a sixth break. {c('snap')} moves each break to the nearest quarter hour. <b>Keep clicking the line</b> until the line holds five breaks.</>,
         more: { href: '/constraints', label: 'Constraints' },
         file: 'breaks.js',
         code: `const chart = Elicit({
@@ -550,7 +554,7 @@ ${DAY_RULES_CODE}
     steps: [
       {
         id: 'jars',
-        body: <><b>Build your own glyph from simple marks.</b> A {c('composite')} draws each jar from rects, points and text. The liquid&rsquo;s height is {c('hours')}, and the constraints still apply, so filling one jar drains the others. <b>Drag the top of the liquid.</b></>,
+        body: <><b>A composite builds a glyph from other marks.</b> {c('composite')} draws each row as a jar made of rects, points and text. The top of the liquid encodes {c('hours')}. The same constraints apply, so filling one jar lowers the liquid in the others. <b>Drag the top of the liquid.</b></>,
         more: { href: '/marks/composite', label: 'Composite & glyphs' },
         file: 'jars.js',
         code: `composite({
@@ -583,7 +587,7 @@ ${DAY_RULES_CODE}
       },
       {
         id: 'faces',
-        body: <><b>Some marks are glyphs already.</b> {c('face')} draws a face for each row. {c('slide()')} on {c('mouthCurve')} turns dragging the mouth into a {c('mood')} from -1 to 1. <b>Drag a mouth up</b> to smile.</>,
+        body: <><b>Some marks draw a whole glyph.</b> {c('face')} draws a face for each row. {c('slide()')} on {c('mouthCurve')} converts a vertical drag on the mouth into a {c('mood')} between -1 and 1. <b>Drag a mouth up</b> to make the face smile.</>,
         more: { href: '/marks/face', label: 'Face' },
         file: 'moods.js',
         code: `const chart = Elicit({
@@ -621,7 +625,7 @@ ${DAY_RULES_CODE}
     steps: [
       {
         id: 'chat',
-        body: <><b>Your agent can ask with a chart in the chat.</b> With the {c('elicitjs-mcp')} server, it writes the spec as JSON and shows it as a card. People answer on the card, and the agent reads the rows. <b>Drag a bar on the card.</b></>,
+        body: <><b>An AI agent can ask its question with a chart in the chat.</b> With the {c('elicitjs-mcp')} server, the agent writes the spec as JSON, and the chat shows the chart as a card. People answer on the card, and the agent reads the rows. <b>Drag a bar on the card.</b></>,
         more: { href: '/start/agents', label: 'Coding agents' },
         file: 'ask_with_visual',
         code: `ask_with_visual({
@@ -630,7 +634,8 @@ ${DAY_RULES_CODE}
     "data": [ … ],
     "schema": { … },
     "constraints": [
-      { "type": "maintainSum", "field": "hours", "total": 24 }
+      { "type": "maintainSum", "field": "hours",
+        "total": 24, "strategy": "redistribute" }
     ],
     "marks": [{
       "type": "barY",
@@ -648,7 +653,7 @@ ${DAY_RULES_CODE}
       },
       {
         id: 'app',
-        body: <><b>Your agent can also build the chart into your app.</b> It writes the component, then tests it with {c('check_spec')}, which answers the chart the way a person would.</>,
+        body: <><b>A coding agent can also build the chart into your app.</b> The agent writes the component, then tests the spec with {c('check_spec')}. {c('check_spec')} answers the chart with gestures, as a person would, and reports the rows that result.</>,
         more: { href: '/start/agents', label: 'Coding agents' },
         file: 'DaySplit.tsx',
         code: `import { Elicit } from "elicitjs";
@@ -676,7 +681,7 @@ export function DaySplit({ onAnswer }) {
     steps: [
       {
         id: 'diagram',
-        body: <><b>Widgets are ready-made interfaces in one call.</b> {c('widgets.flowchart')} turns a few steps and links into a flowchart people can rework. <b>Drag a step, connect two, or add one</b>: every change comes back as rows of steps and links.</>,
+        body: <><b>A widget builds a complete interface from one call.</b> {c('widgets.flowchart')} draws a flowchart from a list of steps and links, and lets people move, connect, add and remove steps. <b>Drag a step, connect two steps, or add a step.</b> Each change updates the rows of the {c('steps')} and {c('links')} tables.</>,
         more: { href: '/widgets/diagrams', label: 'Diagram widgets' },
         file: 'order.js',
         code: `const chart = Elicit(${WIDGET_PICKS[0].code});`,
@@ -686,7 +691,7 @@ export function DaySplit({ onAnswer }) {
       },
       {
         id: 'gallery',
-        body: <><b>Pick a diagram, or build your own.</b> Causal maps, sequences, architectures, state machines and plans each come with their own controls. Other widgets cover ratings, rankings, budgets and boards. When none fits, combine marks, edits and constraints into any interface. <b>Pick one</b> above the interface.</>,
+        body: <><b>Elicit.js has a widget for each common diagram.</b> The causal map, sequence, architecture, state machine and phases widgets each add controls for their diagram. Other widgets ask for ratings, rankings, budgets and boards. When no widget fits, build the interface from marks, edits and constraints. <b>Pick a widget</b> above the interface.</>,
         more: { href: '/widgets', label: 'Every widget' },
         file: 'widget.js',
         code: '',

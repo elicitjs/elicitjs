@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 520, height: 260,
-  margins: { top: 20, right: 20, bottom: 30, left: 20 },
+  width: 520,
+  height: 260,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 30,
+    left: 20,
+  },
   data: [
     { state: "IL", party: "D", share: 55 },
     { state: "IL", party: "R", share: 38 },
@@ -14,16 +20,26 @@ const chart = Elicit({
   ],
   schema: {
     party: { type: "categorical" },
-    share: { type: "quantitative", domain: [0, 100] },
-    state: { type: "categorical", domain: ["IL", "NY", "NC"] },
+    share: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    state: {
+      type: "categorical",
+      domain: ["IL", "NY", "NC"],
+    },
   },
   marks: [
     donut({
       edits: [edit.stack.edge()],
       handleSize: 6,
       channels: {
-        x: { field: "state" },          // band axis → one donut per state
-        theta: { field: "share" },      // party's share within its state
+        // x is a band axis, so each state gets one
+        // donut.
+        x: { field: "state" },
+        // theta encodes each party's share within its
+        // state.
+        theta: { field: "share" },
         fill: { field: "party" },
       },
     }),

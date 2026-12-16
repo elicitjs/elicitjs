@@ -1,29 +1,50 @@
 const chart = Elicit({
-  width: 380, height: 240,
-  margins: { top: 16, right: 16, bottom: 28, left: 40 },
+  width: 380,
+  height: 240,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 40,
+  },
   data: [
-    { cat: "A", n: 30 }, { cat: "B", n: 55 },
-    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+    { cat: "A", n: 30 },
+    { cat: "B", n: 55 },
+    { cat: "C", n: 22 },
+    { cat: "D", n: 44 },
   ],
   schema: {
     cat: ["A", "B", "C", "D"],
-    n:   [0, 60],
+    n: [0, 60],
   },
-  // Fires after every committed edit, with the whole dataset.
+  // `onChange` receives the whole dataset after every
+  // commit.
   onChange: (data) => {
-    readout.textContent = data.map((d) => `${d.cat}: ${Math.round(d.n)}`).join("   ");
+    readout.textContent = data
+      .map((d) => `${d.cat}: ${Math.round(d.n)}`)
+      .join("   ");
   },
   marks: [
     barY({
       fill: "#50AEB7",
-      channels: { x: "cat", y: { field: "n", edit: move() } },
+      channels: {
+        x: "cat",
+        y: {
+          field: "n",
+          edit: move(),
+        },
+      },
     }),
   ],
 });
 
 const readout = document.createElement("pre");
-readout.style.cssText = "font-size:12px;margin:8px 0 0;color:#6F8294";
-readout.textContent = chart.getData().map((d) => `${d.cat}: ${d.n}`).join("   ");
+readout.style.cssText =
+  "font-size:12px;margin:8px 0 0;color:#6F8294";
+readout.textContent = chart
+  .getData()
+  .map((d) => `${d.cat}: ${d.n}`)
+  .join("   ");
 
 mount(chart.dom());
 mount(readout);

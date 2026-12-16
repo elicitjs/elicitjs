@@ -1,18 +1,40 @@
 const chart = Elicit({
-  width: 460, height: 260,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 460,
+  height: 260,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
-      // One row per factor.
+      // The nodes table holds a row for each factor.
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        label: { type: "categorical", open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
       },
-      // One row per cause. A fact, directed, and two ends named by type.
+      // The links table holds a row for each cause.
+      // `directed: true` gives each link a direction.
+      // The column types `source` and `target` name the
+      // two ends.
       links: {
         directed: true,
         fields: {
@@ -26,8 +48,18 @@ const chart = Elicit({
     nodes: [
       { id: "rain", label: "Rain", x: 15, y: 75 },
       { id: "traffic", label: "Traffic", x: 50, y: 75 },
-      { id: "late", label: "Late to work", x: 85, y: 45 },
-      { id: "alarm", label: "Missed alarm", x: 40, y: 18 },
+      {
+        id: "late",
+        label: "Late to work",
+        x: 85,
+        y: 45,
+      },
+      {
+        id: "alarm",
+        label: "Missed alarm",
+        x: 40,
+        y: 18,
+      },
     ],
     links: [
       { from: "rain", to: "traffic" },
@@ -35,13 +67,25 @@ const chart = Elicit({
     ],
   },
   marks: [
-    link({ inset: 3, stroke: "#94A5B3", strokeWidth: 1.5 }),
+    link({
+      inset: 3,
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+    }),
     node({
       size: 10,
       fill: "#50AEB7",
-      edits: [edit.network.connect({ when: when.shift })],
+      edits: [
+        edit.network.connect({ when: when.shift }),
+      ],
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], when: when.noShift }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            when: when.noShift,
+          }),
+        },
         y: { field: "y" },
         text: { field: "label" },
       },

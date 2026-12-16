@@ -1,13 +1,34 @@
-const bins = ["never","rarely","sometimes","often","always"];
+const bins = [
+  "never",
+  "rarely",
+  "sometimes",
+  "often",
+  "always",
+];
 const chart = Elicit({
-  width: 460, height: 260,
-  margins: { top: 16, right: 16, bottom: 28, left: 84 },
+  width: 460,
+  height: 260,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 84,
+  },
   data: [
-    { bin: "rarely" }, { bin: "rarely" }, { bin: "sometimes" },
-    { bin: "sometimes" }, { bin: "sometimes" }, { bin: "often" },
+    { bin: "rarely" },
+    { bin: "rarely" },
+    { bin: "sometimes" },
+    { bin: "sometimes" },
+    { bin: "sometimes" },
+    { bin: "often" },
   ],
   onChange: (d) => console.log("tokens:", d.length),
-  schema: { bin: { type: "ordinal", domain: bins } },
+  schema: {
+    bin: {
+      type: "ordinal",
+      domain: bins,
+    },
+  },
   scales: { y: { type: "point" } },
   marks: [
     dotStackX({
@@ -15,7 +36,13 @@ const chart = Elicit({
       fill: "#2B5D87",
       // The category is on y, so tokens stack along x.
       channels: { y: { field: "bin" } },
-      edits: [ create({ gesture: "click", channels: ["y"] }), remove() ],
+      edits: [
+        create({
+          gesture: "click",
+          channels: ["y"],
+        }),
+        remove(),
+      ],
     }),
   ],
 });

@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.track'],
     summary: (
       <>
-        A value drawn as a length along a route. The route is the <code className="inline">path</code> option, and the <code className="inline">length</code> channel is the fraction of it drawn. Each row draws its route as an invisible grab area, then its bar.
+        Draws a value as a length along a route. The <code className="inline">path</code> option sets the route, and the <code className="inline">length</code> channel sets the fraction of the route that the bar covers. Each row draws its whole route as an invisible grab area, then draws its bar.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The route: an SVG path, or a function of the row returning one. Each <code className="inline">M</code> starts a lane, and only lanes hold value. In plot pixels, or in unit form when <code className="inline">x</code>, <code className="inline">y</code> or <code className="inline">size</code> is bound. A path that can&rsquo;t be read draws nothing and logs a warning.
+            The route: an SVG path, or a function of the row that returns one. Each <code className="inline">M</code> starts a lane, and only lanes hold value. The path takes plot pixels, or unit form when <code className="inline">x</code>, <code className="inline">y</code> or <code className="inline">size</code> is bound. A path that Elicit.js can&rsquo;t read draws nothing and logs a warning.
           </>
         ),
       },
@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         default: "'none'",
         desc: (
           <>
-            What connects one lane to the next. It holds no value. <code className="inline">&apos;round&apos;</code> leaves along one lane and arrives along the next.
+            What <code className="inline">track</code> draws between one lane and the next. A join holds no value. <code className="inline">&apos;round&apos;</code> draws a curve that leaves along one lane and arrives along the next.
           </>
         ),
       },
@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Channel map — see <b>Channels</b>.
+            The channel map. See <b>Channels</b>.
           </>
         ),
       },
@@ -49,7 +49,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Mark-level edits. <code className="inline">move()</code> on <code className="inline">length</code> walks the bar along the route from where you grab it (<code className="inline">mode: &quot;absolute&quot;</code> puts the end at the pointer); <code className="inline">slide()</code> adds to it along one axis.
+            Edits on the whole mark. <code className="inline">move()</code> on <code className="inline">length</code> moves the end of the bar along the route as far as the pressed point travels. <code className="inline">mode: &quot;absolute&quot;</code> puts the end at the pointer. <code className="inline">slide()</code> adds to the value as you drag along one axis.
           </>
         ),
       },
@@ -57,7 +57,7 @@ export const api: ApiEntry[] = [
         name: "stroke, strokeWidth, opacity, …",
         type: "style",
         default: "stroke: theme ink, strokeWidth: 2",
-        desc: "Shorthands for constant channels. The bar is a stroke and is never filled.",
+        desc: "Shorthands for constant channels. track draws the bar as a stroke, and a fill channel logs a warning and draws nothing.",
       },
     ],
     channels: [
@@ -66,7 +66,7 @@ export const api: ApiEntry[] = [
         type: "linear",
         desc: (
           <>
-            How much of the route is drawn. Its range is <code className="inline">[0, 1]</code>, so the schema&rsquo;s domain spans the whole route. Omitted, the whole route is drawn. Pair with <code className="inline">move()</code>.
+            How much of the route the bar covers. The scale&rsquo;s range is <code className="inline">[0, 1]</code>, so the schema&rsquo;s domain spans the whole route. Without <code className="inline">length</code>, the bar covers the whole route. A row with no value draws no bar, and the row&rsquo;s route still takes a grab. Put <code className="inline">move()</code> on <code className="inline">length</code> to drag the bar.
           </>
         ),
       },
@@ -75,7 +75,7 @@ export const api: ApiEntry[] = [
         type: "linear | point",
         desc: (
           <>
-            Where a unit-form path is centred. Binding either one places the path.
+            The centre of a unit-form path. Binding <code className="inline">x</code> or <code className="inline">y</code> places the path.
           </>
         ),
       },
@@ -84,14 +84,14 @@ export const api: ApiEntry[] = [
         type: "linear",
         desc: (
           <>
-            The radius of the box a unit-form path fits, in px (default 6).
+            The radius of the box that a unit-form path fits, in px. Defaults to 6.
           </>
         ),
       },
       {
         name: "angle",
         type: "linear",
-        desc: "Rotation of a unit-form path in degrees, counter-clockwise from east.",
+        desc: "The rotation of a unit-form path, in degrees counter-clockwise from east.",
       },
       {
         name: "stroke / strokeWidth / strokeDash / opacity",

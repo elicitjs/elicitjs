@@ -20,33 +20,35 @@ export default function Layout({ children }) {
 
 # Rect
 
-<Lead>`rect` draws a rectangle whose extent on each axis resolves separately: a **span** (`x1`/`x2`, `y1`/`y2`), a fixed pixel **size** (`width`/`height`) centred on an anchor, a categorical **band**, or a baseline→value length. Use it for heatmap cells, 2-D regions, binned histograms and annotation boxes, and edit it with `brushRect()`. `rectX` / `rectY` force one axis to a baseline→value length. When one axis is a band and the other a value, use [`bar`](/marks/bar).</Lead>
+<Lead>`rect` draws one rectangle per row and sets the extent on each axis separately: a **span** from `x1` to `x2` or from `y1` to `y2`, a fixed pixel **size** (`width`, `height`) centred on `x` or `y`, a categorical **band**, or a length from the baseline to a value. Use `rect` for heatmap cells, 2-D regions, binned histograms and annotation boxes, and edit a rect with `brushRect()`. `rectY` draws y from the baseline to the value, and `rectX` draws x from the baseline to the value. When one axis is a band and the other a value, use [`bar`](/marks/bar).</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="basics" title="A 2-D rectangle (both axes are spans)">
+<Section id="basics" title="Spans on both axes">
 
-Give both axes explicit endpoints and each row draws a rectangle from `x1` to `x2` and `y1` to `y2`.
+With endpoints on both axes, each row draws a rectangle from `x1` to `x2` and from `y1` to `y2`.
 
 <Example
   code={regionBoxes}
   title="Region boxes"
-  blurb="x1/x2 and y1/y2 place each rect; fill by a field."
+  blurb="x1, x2, y1 and y2 place each rect. fill encodes the categorical field kind."
 />
 
 </Section>
 
-<Section id="heatmap" title="Heatmap (both axes categorical)">
+<Section id="heatmap" title="Heatmap cells on two categorical axes">
 
-Put a category on both axes and each row draws one cell at that (`x`, `y`) intersection, giving a heatmap. A quantitative `fill` resolves to a sequential colour ramp, a categorical `fill` to a palette. Band scales pad by default; set `scale: { padding: 0 }` on each axis so the cells touch. A drag can't invert a colour, so edit a cell's value through the legend: `select()` on the cells makes the one you click the target row, and `legendColor({ edit: edit.legend.value() })` drags that row's value along the ramp.
+With a categorical field on both `x` and `y`, each row draws one cell where the row's two categories meet, and the cells form a heatmap. On `fill`, a quantitative field takes a `sequential` scale and a categorical field an `ordinal` scale. A band scale leaves a gap between cells by default. Set `scale: { padding: 0 }` on each axis so the cells touch.
+
+A drag converts back into a value through a positional scale only, so set a cell's value through the legend. `select()` on the cells makes the clicked cell the target row. `legendColor({ edit: edit.legend.value() })` then sets the target row's value as you drag the legend handle along the ramp.
 
 <Example
   code={heatmapCells}
-  title="Coloured cells"
-  blurb="A category on x and y; fill by a quantitative field; padding 0 so cells touch."
+  title="Cells coloured by load"
+  blurb="day on x and slot on y place each cell. fill encodes the quantitative field load, and padding: 0 on both axes makes the cells touch."
   try={(
     <>
-      <b>Click</b> a cell to select it, then <b>drag</b> the legend handle to set its value.
+      <b>Click</b> a cell to select it, then <b>drag</b> the legend handle to set the cell's load.
     </>
   )}
 />
@@ -55,15 +57,15 @@ Put a category on both axes and each row draws one cell at that (`x`, `y`) inter
 
 <Section id="fixed-size" title="Fixed-size boxes (width/height)">
 
-Give an axis a pixel extent with `width` (x) or `height` (y) and the rect becomes a fixed-size box centred on its `x`/`y` anchor. An explicit size overrides the band interval and the baseline→value length. A size bound to a field reads the field as pixels. Give it `scale: { range: [min, max] }` to scale it instead. The anchor is a positional channel, so a `move()` on `x` and `y` moves the whole box.
+With `width` on x or `height` on y, each rect takes a fixed size in px, centred on the row's `x` or `y` position. A size takes precedence over a band and over a length from the baseline. A span on the same axis takes precedence over a size. A field on `width` or `height` gives the size in px directly. To convert the field through a scale, set `scale: { range: [min, max] }` on the channel. `x` and `y` stay positional channels, so `move()` on both moves the whole box.
 
 <Example
   code={fixedSizeBoxes}
   title="Boxes at data points"
-  blurb="x/y anchor each box; width/height set a constant 28×28 px size."
+  blurb="x and y place the centre of each box. width and height set every box to 28 × 28 px."
   try={(
     <>
-      <b>Drag</b> a box to move it (its size stays fixed).
+      <b>Drag</b> a box to move it. The box keeps its 28 px size.
     </>
   )}
 />
@@ -72,60 +74,65 @@ Give an axis a pixel extent with `width` (x) or `height` (y) and the rect become
 
 <Section id="histogram" title="Binned histogram (rectY)">
 
-`rectY` draws a histogram: `x` is a quantitative bin span (`x1`/`x2`) and `y` is a count from the baseline. Pass data already binned, one row per bin. Use `barY` when bins are categorical labels instead of numeric edges.
+`rectY` draws a histogram. `x1` and `x2` place each bin's edges on a quantitative x scale, and `y` draws the count from the baseline. Pass rows that are already binned, with one row for each bin. Use `barY` when the bins have categorical labels in place of numeric edges.
 
 <Example
   code={preBinnedCounts}
   title="Pre-binned counts"
-  blurb="x1/x2 place each bin on a shared quantitative x; y is the count."
+  blurb="x1 and x2 place each bin's edges on the x scale. y draws n, the count in the bin."
 />
 
 <Example
   code={editableBinHeights}
   title="Editable bin heights"
-  blurb="Drag on y to reshape the distribution; clamp keeps counts ≥ 0."
+  blurb="move() on y sets each bin's count n. clamp keeps n between 0 and 24, and guide: true draws the clamp's limits."
   try={(
     <>
-      <b>Drag</b> a bin’s top edge to change its count.
+      <b>Drag</b> a bin up or down. The bin's top follows the pointer, and n changes.
     </>
   )}
 />
 
 </Section>
 
-<Section id="editing" title="Composable 2-D editing (brushRect)">
+<Section id="editing" title="Resizing and moving with brushRect()">
 
-`brushRect()` edits all four extents. Grab an edge to resize one side, a corner to resize two extents, or the body to move the whole rect. `resize` (`'both' | 'x' | 'y' | 'none'`) sets which axes resize. `move` (boolean) turns the body drag on or off. Together they give resize-one-axis, move-only and resize-only variants.
+`brushRect()` writes all four span fields of a rect: `x1`, `x2`, `y1` and `y2`. Drag an edge to resize one side, a corner to resize two sides, or the body to move the whole rect. `edgeInset` sets how close to an edge, in px, a press must land to resize that edge.
+
+- `resize` sets which axes resize: `'both'` (the default), `'x'`, `'y'` or `'none'`.
+- `move` turns the body drag on or off, and defaults to `true`.
+
+When `move` is on, a press on an edge that cannot resize moves the rect. `resize: 'x'` resizes only the width, `resize: 'none'` only moves the rect, and `move: false` only resizes the rect.
 
 <Example
   code={full2DEdgesCornersBody}
-  title="Full 2-D: edges, corners, body"
-  blurb="Default brushRect(): every direction live."
+  title="A rect resized by its edges and corners and moved by its body"
+  blurb="brushRect() with its defaults resizes both axes and moves the body. edgeInset: 12 sets a 12-pixel edge zone."
   try={(
     <>
-      <b>Drag</b> an edge to resize a side, a corner to resize two extents, or the body to move.
+      <b>Drag</b> an edge to resize a side, a corner to resize two sides, or the body to move the rect.
     </>
   )}
 />
 
 <Example
   code={resizeXOnly}
-  title="Resize x only"
-  blurb={"brushRect({ resize: \"x\" }) — only the vertical edges resize; body still moves."}
+  title="A rect that resizes only along x"
+  blurb={'brushRect({ resize: "x" }) resizes the left and right edges. A drag on the body, or on the top or bottom edge, moves the rect.'}
   try={(
     <>
-      <b>Drag</b> a left/right edge to resize width; the body to move.
+      <b>Drag</b> the left or right edge to resize the width, or the body to move the rect.
     </>
   )}
 />
 
 <Example
   code={moveOnly}
-  title="Move only"
-  blurb={"brushRect({ resize: \"none\" }) — no edges grab; the whole rect translates."}
+  title="A rect that only moves"
+  blurb={'brushRect({ resize: "none" }) turns off every resize zone, so a drag anywhere on the rect moves the whole rect.'}
   try={(
     <>
-      <b>Drag</b> anywhere in the rect to move it (edges do nothing).
+      <b>Drag</b> anywhere in the rect, edges included, to move the rect.
     </>
   )}
 />
@@ -134,6 +141,8 @@ Give an axis a pixel extent with `width` (x) or `height` (y) and the rect become
 
 <Section id="creating" title="Creating rects">
 
-`create()` works on a rect as on any data mark (see [Create · Remove · Anchors](/editing/existence)). A click gives one point and a rect needs a size, so the creator must seed the extent. A `rectY`-style rect (band or baseline→value length) takes its size from the axis and creates like a `bar`. A 2-D span rect (`x1`/`x2`, `y1`/`y2`) needs the opposite corner from `create({ defaults: { x2, y2 } })`; `brushRect()` then shapes it. Without an extent, the new row mints at zero size, invisible, and logs a warning. On a map, `edit.geo.createRect()` mints a box sized from default spans around the click.
+`create()` adds a rect as it adds a row to any data mark. See [Create · Remove · Anchors](/editing/existence). A click gives one point, and a rect needs a size, so a new rect needs a seeded extent. A rect that takes a band or a length from the baseline gets its size from the axis, and creates as a `bar` does. `create()` converts the click through `x`, `y`, `xOffset` and `yOffset` by default. A rect with spans on both axes encodes none of those channels, so a click mints no row, and Elicit.js warns with `edit-never-fires`. Name the span channels that the click places, and seed every endpoint field in `defaults`: with `create({ channels: ["x1", "y1"], defaults })`, the click replaces the seeded values of the fields on `x1` and `y1`, and the fields on `x2` and `y2` keep their seeded values. `brushRect()` then shapes the new rect.
+
+When an endpoint field takes no value from the click, from `defaults` or from a schema `default`, Elicit.js warns with `schema-incomplete`, and the new row draws at zero size. On a map, `edit.geo.createRect()` mints a box around the click, 10° wide and 6° high by default.
 
 </Section>

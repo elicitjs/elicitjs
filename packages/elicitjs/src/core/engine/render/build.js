@@ -117,7 +117,7 @@ export function buildPass(ctx) {
         warnOffsetSupport(feature);
         warnScopeMismatch(feature, declaredEdits);
         warnMisplacedEdits(feature, markLabel);
-        warnCreateOnNonMark(feature, declaredEdits, chart.scales);
+        warnCreateOnNonMark(feature, declaredEdits, chart.scales, fieldsOf(schemaSpec, feature.table));
         warnCreateEmptyExtent(feature, declaredEdits, fieldsOf(schemaSpec, feature.table));
         warnDeadEditChannels(feature, declaredEdits, chart.scales);
         warnMissingEditChannels(feature, declaredEdits);

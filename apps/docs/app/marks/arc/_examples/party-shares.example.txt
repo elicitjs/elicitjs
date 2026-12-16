@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 300, height: 280,
-  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  width: 300,
+  height: 280,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 20,
+    left: 20,
+  },
   axes: false,
   data: [
     { party: "D", share: 48 },
@@ -9,7 +15,10 @@ const chart = Elicit({
   ],
   schema: {
     party: { type: "categorical" },
-    share: { type: "quantitative", domain: [0, 100] },
+    share: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
   marks: [
     arc({

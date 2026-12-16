@@ -14,38 +14,38 @@ export default function Layout({ children }) {
 
 # Points and labels
 
-<Lead>`geoPoint` places a dot and `geoText` a label at each row&rsquo;s `lon` and `lat`. `edit.geo.move()` drags them, `edit.geo.create()` adds one where you click, and `editText()` renames a label.</Lead>
+<Lead>`geoPoint` draws a dot, and `geoText` draws a label, at each row&rsquo;s `lon` and `lat`. `edit.geo.move()` drags a dot or a label, `edit.geo.create()` adds a row where you click, and `editText()` retypes a label.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="points" title="Place and move points on the map">
+<Section id="points" title="Placing and moving points">
 
-`geoPoint` places a row at its lon/lat through the projection. Click empty space to add a point, and drag one to move it. Lon/lat come back through `onChange` and `getData()`.
+`geoPoint` draws a dot for each row at the row&rsquo;s `lon` and `lat`, through the projection. With `edit.geo.create()`, a click on empty space adds a row. With `edit.geo.move()`, a drag moves a dot. `onChange` and `getData()` return each row&rsquo;s new `lon` and `lat`.
 
 <Example
   code={beliefPinsOnVancouver}
   title="Pins on Vancouver"
-  blurb="Seeded near Downtown & Kitsilano; click elsewhere to add more."
+  blurb="The seed data places two pins, near Downtown and Kitsilano. edit.geo.create() adds a pin wherever you click on open map."
   try={(
     <>
-      <b>Click</b> to place a pin; <b>drag</b> an existing one.
+      <b>Click</b> the map to place a pin, and <b>drag</b> a pin to move it.
     </>
   )}
 />
 
 </Section>
 
-<Section id="labels" title="Label and rename places">
+<Section id="labels" title="Labelling and renaming places">
 
-`geoText` is a text mark positioned by the projection instead of x/y scales. Every other text behaviour carries over: `editText()` to retype the content, `cycle()` to advance a categorical label, `rotate()` on `angle`. Pair it with a `geoPoint` that reads the same rows, and the label follows when you drag the dot. `dx`/`dy` offset the text from its anchor and leave the lon/lat unchanged.
+`geoText` draws a text mark that the projection places, in place of x and y scales. The other text edits apply unchanged: `editText()` retypes the text, `cycle()` steps a categorical label to the next category, and `rotate()` on `angle` turns the label. Draw a `geoPoint` over the same rows, and the label follows the dot when you drag the dot. `dx` and `dy` offset the text from the anchor in px and leave `lon` and `lat` unchanged.
 
 <Example
   code={namedPinsYouCanRename}
-  title="Named pins you can rename"
-  blurb="geoPoint carries the drag; geoText carries the label. editText() opens an inline editor on double-click and writes the string back to the row."
+  title="Named pins with editable labels"
+  blurb="geoPoint takes the drag, and geoText draws the label above the dot. editText() opens an inline editor on double-click and writes the typed string to the row's place field."
   try={(
     <>
-      <b>Double-click</b> a name to retype it · <b>drag</b> a dot (the label follows) · <b>click</b> the map to add a pin.
+      <b>Double-click</b> a name to retype it. <b>Drag</b> a dot, and the label follows the dot. <b>Click</b> the map to add a pin.
     </>
   )}
 />

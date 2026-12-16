@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['elements.axisRadial'],
     summary: (
       <>
-        Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>. A curved axis for a polar scale: an arc spine with ticks and labels, and optional coloured bands behind it. It takes no edits: <code className="inline">edit</code>, <code className="inline">edits</code>, <code className="inline">field</code> and <code className="inline">table</code> warn.
+        Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>. <code className="inline">axisRadial</code> draws a polar scale as an arc spine with ticks and labels, with optional coloured bands behind the spine. The axis takes no edits: <code className="inline">edit</code>, <code className="inline">edits</code>, <code className="inline">field</code> and <code className="inline">table</code> each warn and are ignored.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "'theta'",
         desc: (
           <>
-            Which scale to read. <code className="inline">&apos;radius&apos;</code> draws concentric rings at the radius scale&rsquo;s ticks, the key for an arc with a <code className="inline">radius</code> channel.
+            The scale that the axis draws. <code className="inline">&apos;radius&apos;</code> draws concentric rings at the radius scale&rsquo;s ticks, as a key for an arc with a <code className="inline">radius</code> channel.
           </>
         ),
       },
@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         default: "42% of min(w,h)",
         desc: (
           <>
-            Arc radius in px. The arc spans the <code className="inline">theta</code> scale&rsquo;s <code className="inline">range</code>. Ignored with <code className="inline">channel: &apos;radius&apos;</code>, whose rings sit at the scale&rsquo;s own extent.
+            The arc&rsquo;s radius in px. The arc spans the <code className="inline">theta</code> scale&rsquo;s <code className="inline">range</code>. With <code className="inline">channel: &apos;radius&apos;</code>, the axis ignores <code className="inline">outerRadius</code> and warns, and draws each ring at the radius scale&rsquo;s own value.
           </>
         ),
       },
@@ -37,7 +37,11 @@ export const api: ApiEntry[] = [
         name: "bands",
         type: "boolean",
         default: "false",
-        desc: "Fill annular sectors for discrete domains (categorical gauge chrome).",
+        desc: (
+          <>
+            Fills one annular sector per category when the <code className="inline">theta</code> scale is discrete.
+          </>
+        ),
       },
       {
         name: "bandWidth",
@@ -45,7 +49,7 @@ export const api: ApiEntry[] = [
         default: "18",
         desc: (
           <>
-            Radial thickness of coloured bands when <code className="inline">innerRadius</code> is 0.
+            The radial thickness of each band in px, when <code className="inline">innerRadius</code> is 0.
           </>
         ),
       },
@@ -53,7 +57,7 @@ export const api: ApiEntry[] = [
         name: "innerRadius",
         type: "number",
         default: "0",
-        desc: "Inner radius of band rings (donut-style chrome).",
+        desc: "The inner edge of the bands in px. A non-zero value replaces bandWidth, so each band runs from innerRadius to the arc.",
       },
       {
         name: "ticks / tickValues / tickFormat",
@@ -61,7 +65,7 @@ export const api: ApiEntry[] = [
         default: "5",
         desc: (
           <>
-            Same tick helpers as Cartesian axes. <code className="inline">ticks: 0</code> draws labels only; <code className="inline">tickFormat</code> takes a d3-format string or a function.
+            The tick options of a Cartesian axis: a tick count, a list of tick values, and a d3-format string or a function. On a discrete scale, the axis labels every category and ignores <code className="inline">ticks</code>. <code className="inline">ticks: 0</code> on a continuous scale draws no ticks and no labels.
           </>
         ),
       },
@@ -69,13 +73,13 @@ export const api: ApiEntry[] = [
         name: "tickSize / tickPadding",
         type: "number",
         default: "theme (6) / 14",
-        desc: "Tick length (px, inward) and label distance beyond the rim.",
+        desc: "The tick length in px, drawn inward from the rim, and the label's distance beyond the rim in px. tickSize: 0 draws the labels without tick lines.",
       },
       {
         name: "fontSize / fill",
         type: "…",
         default: "theme (10 / '#374151')",
-        desc: "Tick-label size and colour.",
+        desc: "The tick labels' font size and colour.",
       },
       {
         name: "stroke / strokeWidth",
@@ -83,7 +87,7 @@ export const api: ApiEntry[] = [
         default: "theme ('#6b7280') / 1.25",
         desc: (
           <>
-            Spine and tick colour, and width. Unset options take the theme&rsquo;s <code className="inline">axis</code> tokens, as on <code className="inline">axis</code>.
+            <code className="inline">stroke</code> colours the spine and the ticks. <code className="inline">strokeWidth</code> sets the spine&rsquo;s width, and the ticks stay 1 px wide. An unset option takes the theme&rsquo;s <code className="inline">axis</code> token, as on <code className="inline">axis</code>.
           </>
         ),
       },
@@ -91,7 +95,7 @@ export const api: ApiEntry[] = [
         name: "title",
         type: "string",
         default: "—",
-        desc: "A caption for the axis.",
+        desc: "A caption that the axis draws below the arc. With channel: 'radius', the caption sits at the top of the plot.",
       },
       {
         name: "channels",
@@ -99,7 +103,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Placement only — <code className="inline">x</code>/<code className="inline">y</code> for one ring per row, and <code className="inline">fill</code> for band colour. An element views a scale, so this is chrome, not encoding.
+            Placement and colour channels. <code className="inline">x</code> and <code className="inline">y</code> place one axis per row, and <code className="inline">fill</code> colours the bands. The axis draws a scale and writes no field, so these channels take no edits.
           </>
         ),
       },
@@ -107,33 +111,33 @@ export const api: ApiEntry[] = [
         name: "id",
         type: "string",
         default: "—",
-        desc: "Stable identity, as on every mark.",
+        desc: "An identifier that stays the same across renders, as on every mark.",
       },
     ],
     channels: [
       {
         name: "theta",
         type: "linear | point",
-        desc: "Usually shares the needle’s theta field + range.",
+        desc: "The angular position. Encode the same field and range as the needle that the axis keys.",
       },
       {
         name: "fill",
         type: "ordinal",
         desc: (
           <>
-            Colours categorical bands when <code className="inline">bands: true</code>. Set a palette with <code className="inline">scale: {'{'} scheme: "…" {'}'}</code> (add <code className="inline">reverse: true</code> to flip) or <code className="inline">scale: {'{'} range: [...] {'}'}</code>.
+            Colours the bands when <code className="inline">bands</code> is <code className="inline">true</code>. Set a palette with <code className="inline">scale: {'{'} scheme: "…" {'}'}</code> or <code className="inline">scale: {'{'} range: [...] {'}'}</code>. <code className="inline">reverse: true</code> flips the palette.
           </>
         ),
       },
       {
         name: "x / y",
         type: "linear | point",
-        desc: "Optional centre (default: plot centre). When bound to fields, one ring is drawn per row (small-multiple needles).",
+        desc: "The axis centre, which defaults to the plot centre. When x or y encodes a field, the axis draws one arc per row, around small-multiple needles.",
       },
     ],
     returns: (
       <>
-        A chart <b>element</b> emitting background <code className="inline">path</code>/<code className="inline">line</code>/<code className="inline">text</code> nodes.
+        A chart <b>element</b> that draws its paths, lines, circles and labels in the background layer, under the marks.
       </>
     ),
   },

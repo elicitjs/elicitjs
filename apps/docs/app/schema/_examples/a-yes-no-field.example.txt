@@ -1,9 +1,18 @@
 const chart = Elicit({
-  width: 380, height: 220,
-  margins: { top: 16, right: 16, bottom: 30, left: 36 },
+  width: 380,
+  height: 220,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 30,
+    left: 36,
+  },
   schema: {
-    guess: { type: "quantitative", domain: [0, 100] },
-    sure:  { type: "boolean" },
+    guess: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    sure: { type: "boolean" },
   },
   axes: { x: { title: "guess" } },
   legends: true,
@@ -17,7 +26,10 @@ const chart = Elicit({
       size: 9,
       channels: {
         x: { field: "guess" },
-        fill: { field: "sure", edit: cycle() },
+        fill: {
+          field: "sure",
+          edit: cycle(),
+        },
       },
       edits: [
         create({ gesture: "dblclick" }),

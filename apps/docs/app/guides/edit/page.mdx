@@ -14,23 +14,23 @@ export default function Layout({ children }) {
 
 # Edit guides
 
-<Lead>`guide:` on an edit draws the edit's own rules: **`bounds`** for its constraints, **`catchment`** for how far a proximity pick reaches, and **`track`** for where a handle can travel. The edit already knows its channel, scale and constraints, so you repeat none of them. `guide: true` turns on the defaults, and an object switches and restyles each part. `annotate` writes the edit's gesture beside its mark; see [Annotations](/guides/annotate).</Lead>
+<Lead>`guide:` on an edit draws the edit's own rules in three parts: `bounds` draws the edit's constraints, `catchment` draws how far a proximity pick reaches, and `track` draws where a handle can travel. The edit already knows its channel, its scale and its constraints, so you repeat none of them. `guide: true` turns on `bounds` and `catchment`, and an object turns each part on and restyles the part. `annotate` writes the edit's gesture beside its mark. See [Annotations](/guides/annotate).</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="edit-bounds" title="An edit draws its own rules">
+<Section id="edit-bounds" title="Drawing an edit's constraints">
 
-`guide: true` on an edit turns on `bounds` and `catchment`. It draws every dataset constraint whose `field` matches its own channel.
+`guide: true` on an edit turns on `bounds` and `catchment`. `bounds` draws every constraint whose `field` matches the field of the edit's first channel, every constraint that names no field, and the edit's own `constrain`. A constraint written as a bare function draws nothing. An edit of both `x` and `y`, with a `clamp` on each field, also draws the box that the two clamps allow.
 
-Bounds follow the edit's axis. The same `clamp` draws horizontal lines on a y-edit and vertical ones on an x-edit.
+The bounds follow the edit's axis: the same `clamp` draws horizontal lines on an edit of `y` and vertical lines on an edit of `x`.
 
 <Example
   code={anEditDrawsItsBounds}
-  title="clamp and snap, drawn by the edit"
-  blurb="guide: true draws the allowed band and a labelled line at each clamp limit."
+  title="A clamp drawn by a bar's edit"
+  blurb="guide: true on the move edit draws the band that the clamp allows on n, with a labelled line at 20 and at 85."
   try={(
     <>
-      <b>Drag</b> a bar past a limit, or between the snap stops.
+      <b>Drag</b> a bar past a limit. The bar stops at the limit line.
     </>
   )}
 />
@@ -39,25 +39,23 @@ Bounds follow the edit's axis. The same `clamp` draws horizontal lines on a y-ed
 
 <Section id="parts" title="Restyling the parts">
 
-`guide: true` is shorthand for the parts at their defaults. Pass an object to switch and restyle each one.
+`guide: true` turns on `bounds` and `catchment` at their defaults. Pass an object to turn each part on or off and to restyle the part.
 
-A `snap`'s stops draw as short ticks at the plot edge, where the axis also sits. Raise `bounds.tickLength` and `bounds.tickOpacity` to pull them clear of it.
+- `bounds` draws the constraint boundaries: a `clamp`'s band and limits, a `snap`'s stops and a `maintainSum` cap. `guide: true` turns `bounds` on.
+- `catchment` draws the radius within which a proximity pick resolves the pointer to a mark. `guide: true` turns `catchment` on. An edit that selects a target (`pick: "nearest"`, `pick: "sweep"`, `brushSpan`, `brushRect`, `edit.geo.brush`) also draws its catchment when `guide` is unset. Set `guide: false` to turn the catchment off.
+- `track` draws the segment that a handle travels along, for an edited `x` or `y` channel that a composite part places with `frame:`. `track` is off by default. Turn `track` on where the mark does not show the range, as on [a face's parameters](/marks/face#track). On a [track](/marks/track#route), `track` draws the whole route faintly beneath the bar, in the bar's own colour.
 
-**`bounds`** draws the constraint boundaries: a `clamp`'s band and limits, a `snap`'s stops, a `maintainSum` cap. On with `guide: true`.
+`bounds` draws a `snap`'s stops as short ticks at the plot edge, where the axis also sits. Raise `bounds.tickLength` and `bounds.tickOpacity` to set the stops apart from the axis ticks.
 
-**`catchment`** draws the radius in which a proximity pick resolves a free pointer to a mark. On with `guide: true`. Edits that select a target (`pick: "nearest"`, `pick: "sweep"`, `brushSpan`, `brushRect`, `edit.geo.brush`) also turn catchment on when you **omit** `guide`. Set `guide: false` to turn it off.
-
-**`track`** draws where a handle can travel, for handles whose range isn't a scale. Off by default — turn it on where that range isn't obvious from the mark, as on [a face's parameters](/marks/face#track). On a [track](/marks/track#route) it draws the whole route faintly beneath the bar, in the bar's own ink.
-
-Each part takes `color`, `dash`, `width` and `opacity`; `bounds` adds `bandOpacity`, `fontSize`, `tickLength` and `tickOpacity`. A `color` on the guide itself sets all three parts at once. Theme tokens live at `theme.guide.bounds|catchment|track` (and `theme.constraint.color`).
+Each part takes `color`, `dash`, `width` and `opacity`. `bounds` also takes `bandOpacity`, `fontSize`, `tickLength` and `tickOpacity`. A `color` on the guide sets the colour of all three parts, and a part's own `color` overrides the guide's. To restyle the parts on every chart, set `theme.guide.bounds`, `theme.guide.catchment` and `theme.guide.track`. `theme.constraint.color` sets the default colour of all three parts.
 
 <Example
   code={restylingTheParts}
-  title="One colour, or one per part"
-  blurb="Left sets one colour for every part. Right styles each separately and lengthens the snap ticks."
+  title="Two charts that restyle the bounds and the catchment"
+  blurb="The left chart sets one colour for the bounds and the catchment. The right chart styles each part separately and sets tickLength to 18 to lengthen the snap ticks."
   try={(
     <>
-      <b>Move</b> near a dot to see the catchment ring, then <b>drag</b> it into the band.
+      <b>Move</b> the pointer near a dot to see the catchment ring, then <b>drag</b> the dot into the band.
     </>
   )}
 />

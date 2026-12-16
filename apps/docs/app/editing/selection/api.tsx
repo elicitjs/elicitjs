@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['edit.select'],
     summary: (
       <>
-        Makes a mark selectable. Selection is transient <b>pipeline state</b> — the chart remembers which rows are picked, and nothing is written to the data. That is the point: it replaces a <code className="inline">selected</code> column, so no <code className="inline">change</code> fires, nothing lands in undo, and the elicited dataset stays clean.
+        Makes a mark selectable. The chart keeps the selection as <b>interface state</b>, beside the data, so selecting a row writes no <code className="inline">selected</code> column. A selection fires no <code className="inline">change</code>, adds no undo step and leaves the elicited rows unchanged.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Shift- or meta-click adds to the selection; a plain click still replaces it. Shift-clicking a selected row removes it. Turning this on changes nothing about the gesture you already had.
+            Shift+click or Meta+click adds a row to the selection, and a plain click still replaces the selection. Shift+click on a selected row removes the row. A plain click acts the same with <code className="inline">multi</code> on or off.
           </>
         ),
       },
@@ -27,13 +27,13 @@ export const api: ApiEntry[] = [
         name: "exclusive",
         type: "boolean",
         default: "true",
-        desc: "Selecting a row clears the rest. false makes every click additive, with no modifier — the flat override for a chart that is always multi.",
+        desc: "Selecting a row clears the other rows. false makes every click add or remove a row, with no modifier, for a chart that always selects several rows.",
       },
       {
         name: "toggle",
         type: "boolean",
         default: "true",
-        desc: "Clicking an already-selected row deselects it. false never deselects.",
+        desc: "A click on the only selected row deselects the row. With exclusive: false, a click on any selected row deselects that row. false keeps a clicked row selected.",
       },
     ],
   },
@@ -42,7 +42,7 @@ export const api: ApiEntry[] = [
     json: ['edit.brushSelect'],
     summary: (
       <>
-        Drag a marquee box, 1D band, or freehand lasso over the plot to select every mark inside. Works across any positional scale (continuous, temporal, log, band, point, or geographic). Dragging any selected mark with <code className="inline">edit.move()</code> moves every selected row together.
+        Drag a rectangle, a band or a freehand lasso over the plot to select every mark inside the region. <code className="inline">brushSelect</code> tests marks in pixels, so the brush selects on any positional scale: continuous, temporal, log, band, point or geographic. With <code className="inline">edit.move()</code> on the mark, a drag on any selected mark moves every selected row together.
       </>
     ),
     signatures: [
@@ -53,31 +53,31 @@ export const api: ApiEntry[] = [
         name: "shape",
         type: "'rect' | 'lasso' | 'x' | 'y'",
         default: "'rect'",
-        desc: "Brush geometry: a 2D rectangle ('rect'), a freehand polygon ('lasso'), a full-height x-band ('x'), or a full-width y-band ('y').",
+        desc: "The brush region: a rectangle ('rect'), a freehand polygon ('lasso'), a full-height band across x ('x') or a full-width band across y ('y').",
       },
       {
         name: "multi",
         type: "boolean",
         default: "true",
-        desc: "Shift- or meta-drag adds the brushed marks to the existing selection; a plain brush replaces it.",
+        desc: "Shift+drag or Meta+drag adds the brushed marks to the selection, and a plain brush replaces the selection.",
       },
       {
         name: "exclusive",
         type: "boolean",
         default: "true",
-        desc: "A plain brush replaces the selection. false makes every brush additive with no modifier.",
+        desc: "A plain brush replaces the selection. false makes every brush add to the selection, with no modifier.",
       },
       {
         name: "clear",
         type: "boolean",
         default: "true",
-        desc: "Clicking empty space clears the selection. false leaves the selection intact.",
+        desc: "A click on empty space clears the selection. false keeps the selection.",
       },
       {
         name: "live",
         type: "boolean",
         default: "true",
-        desc: "Updates the selection during the drag. false commits only on release.",
+        desc: "The selection updates during the drag. false updates the selection only on release.",
       },
     ],
   },
@@ -86,7 +86,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Selection has its own small API beside <code className="inline">getData</code>/<code className="inline">setData</code>, and its own <code className="inline">select</code> event. Every route — a mark click, an external control, the keyboard — goes through the same commit, so the selection is always in one shape. A row of the primary table is its index; a row of another table is <code className="inline">{"{ table, index }"}</code>. Indices count the rows <code className="inline">getData()</code> reports.
+        The selection has its own methods beside <code className="inline">getData</code> and <code className="inline">setData</code>, and its own <code className="inline">select</code> event. A click on a mark with <code className="inline">edit.select()</code>, <kbd>Enter</kbd> or <kbd>Space</kbd> on a focused mark, and the methods below all change the same set of selected rows, and each change fires <code className="inline">select</code>. A row of the primary table is named by its index, and a row of another table by <code className="inline">{"{ table, index }"}</code>. Indices count the rows that <code className="inline">getData()</code> reports.
       </>
     ),
     signatures: [
@@ -102,37 +102,37 @@ export const api: ApiEntry[] = [
         name: "getSelection / getSelectionAll",
         type: "() => row | null / row[]",
         default: "—",
-        desc: "The primary selection, and every selected row. getSelectionAll lists the primary table's indices in ascending order, then each other table's rows as { table, index }. getSelection is the first of them: the lowest selected index. It stays scalar when several are selected. A row that was removed drops out.",
+        desc: "getSelectionAll returns every selected row: the primary table's indices in ascending order, then each other table's rows as { table, index }. getSelection returns the first of these, the lowest selected index, as a single value even when several rows are selected. A removed row drops out of the selection.",
       },
       {
         name: "select",
         type: "(row | row[] | null)",
         default: "—",
-        desc: "Replace the selection. An array selects exactly those rows in one commit; null, an empty array, or an out-of-range index clears. A table the dataset lacks warns.",
+        desc: "Replaces the selection. An array selects exactly those rows in one commit. null, an empty array or an out-of-range index clears the selection. A table that the dataset lacks raises a warning.",
       },
       {
         name: "toggleSelection / selectAll",
         type: "(row) / ()",
         default: "—",
-        desc: "Add or remove one row, leaving the rest alone (the external counterpart of a shift-click); or select every reported row in the primary table.",
+        desc: "toggleSelection adds or removes one row and leaves the other rows selected, as a Shift+click does. selectAll selects every reported row of the primary table.",
       },
       {
         name: "selectWhere",
         type: "(field, value, options?) or (predicate, options?)",
         default: "all: false",
-        desc: "Search the primary table. The predicate receives a copy of each row and its reported index. Pass { all: true } for every match. The default takes the first. No match clears the selection.",
+        desc: "Searches the primary table. The predicate receives a copy of each row and the row's reported index. { all: true } selects every match, and the default selects the first match. No match clears the selection.",
       },
       {
         name: "clearSelection",
         type: "()",
         default: "—",
-        desc: "Clear the selection. The select event fires only if a row was selected.",
+        desc: "Clears the selection. The select event fires only when a row was selected.",
       },
       {
         name: "on('select')",
         type: "(first, all) => void",
         default: "—",
-        desc: "Fires whenever the selection moves, with getSelection() and getSelectionAll(). No data changed, so this is not a change event.",
+        desc: "Fires each time the selection changes, with getSelection() and getSelectionAll(). Selecting changes no data, so the change event stays silent.",
       },
     ],
   },

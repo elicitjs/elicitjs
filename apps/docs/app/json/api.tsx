@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Turns a JSON spec into the spec <code className="inline">Elicit()</code>, <code className="inline">Elicit.dataset()</code> or <code className="inline">ds.chart()</code> takes. It throws, with the path into the JSON, for an unknown keyword, an unregistered function or an expression it cannot read.
+        Converts a JSON spec into the spec that <code className="inline">Elicit()</code>, <code className="inline">Elicit.dataset()</code> or <code className="inline">ds.chart()</code> takes. <code className="inline">compile</code> throws an error that gives the path into the JSON for an unknown keyword, an unregistered function or an expression that <code className="inline">compile</code> cannot read.
       </>
     ),
     signatures: ["compile(json, { functions? }) → ElicitSpec"],
@@ -17,19 +17,19 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            The functions the spec names with <code className="inline">{'{ "fn": "<name>" }'}</code>. A name here wins over one set with <code className="inline">registerFunction</code>.
+            The functions that the spec names with <code className="inline">{'{ "fn": "<name>" }'}</code>. A name in <code className="inline">functions</code> overrides the same name set with <code className="inline">registerFunction</code>.
           </>
         ),
       },
     ],
-    returns: "A spec. It builds one chart, so compile again for another.",
+    returns: "A spec that builds one chart. Call compile again for each further chart.",
   },
   {
     name: "registerFunction(name, fn)",
     json: false,
     summary: (
       <>
-        Registers a function for every later <code className="inline">compile()</code>. Registering a name again replaces it.
+        Registers a function for every later <code className="inline">compile()</code>. Registering a name again replaces the earlier function.
       </>
     ),
     signatures: ["registerFunction(name, fn) → void"],
@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Writes a spec built in JavaScript as JSON. It returns the namespaces <code className="inline">plot</code>, <code className="inline">elements</code>, <code className="inline">edit</code>, <code className="inline">constraints</code>, <code className="inline">layout</code>, <code className="inline">guides</code>, <code className="inline">looks</code>, <code className="inline">widgets</code> and <code className="inline">format</code>. Build the spec from them, then call <code className="inline">toJSON(spec)</code>. While recording, a factory returns its JSON descriptor. <code className="inline">live(fn)</code> runs <code className="inline">fn</code> with the factories building for real, for a function the spec keeps that calls one. <code className="inline">stop()</code> ends the recording, and the factories build for real from then on.
+        Writes a spec built in JavaScript as JSON. <code className="inline">recorder()</code> returns the namespaces <code className="inline">plot</code>, <code className="inline">elements</code>, <code className="inline">edit</code>, <code className="inline">constraints</code>, <code className="inline">layout</code>, <code className="inline">guides</code>, <code className="inline">looks</code>, <code className="inline">widgets</code> and <code className="inline">format</code>. Build the spec from these namespaces, then call <code className="inline">toJSON(spec)</code>. While recording, a factory returns its JSON descriptor. <code className="inline">live(fn)</code> runs <code className="inline">fn</code> with factories that build real objects, for a function in the spec that calls a factory. <code className="inline">stop()</code> ends the recording, and the factories build real objects from then on.
       </>
     ),
     signatures: [
@@ -53,7 +53,7 @@ export const api: ApiEntry[] = [
         name: "functions",
         type: "Record<string, Function>",
         default: "{}",
-        desc: "Names for the functions the spec uses. A function left out is named after its option.",
+        desc: "Names for the functions that the spec uses. toJSON names a function left out after its option.",
       },
     ],
   },

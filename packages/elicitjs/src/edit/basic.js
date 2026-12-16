@@ -9,6 +9,7 @@ import { axisOf, screenAxisOf, pointerDegrees, unwrapDegrees, isDiscreteMeasure 
 import { warn } from '../core/dev.js';
 import { coerceToType, fitToDomain, valueField, keyFieldOf } from '../core/schema.js';
 import { clamp } from '../core/util.js';
+import { isDiscrete } from '../core/scales.js';
 import { moveOptions, MOVE_MODE } from '../vocabulary.js';
 
 const warnRelativePaired = () => warn(
@@ -677,8 +678,22 @@ export function create(options = {}) {
 }
 
 /**
+ * The channels a toggle compares. With channels that collectEdits supplied
+ * (`slotted`), only the ones on a band or point scale (a bar's category and
+ * group, on x or y), or all of them when none is.
+ * @param {import('../types').EditContext} ctx
+ * @returns {import('../types').ResolvedChannel[]}
+ */
+function slotChannels(ctx) {
+    if (!(ctx.edit && ctx.edit.slotted)) return ctx.channels;
+    const categories = ctx.channels.filter((ch) => isDiscrete(ch.scale));
+    return categories.length ? categories : ctx.channels;
+}
+
+/**
  * toggle — the pointer names a slot; a datum in that slot is removed, otherwise
- * one is minted there. A slot is the tuple of the governed channels' values.
+ * one is minted there. A slot is the tuple of the governed channels' values:
+ * the channel the edit is placed on, its `channels`, or else `slotChannels`.
  * `pick: 'probe'` previews the toggle on hover.
  * @param {import('../types').ToggleOptions} [options]
  * @returns {import('../types').Edit}
@@ -688,17 +703,20 @@ export function toggle(options = {}) {
     return makeEdit({
         type: 'toggle',
         gesture: 'click',
-        channels: ['x', 'xOffset'],
+        // No default channels: a toggle placed on a channel reads that channel, and
+        // one in `edits` takes the mark's position channels (collectEdits, `slot`).
+        slot: true,
         pick: 'plane',
         // Mints or drops a row per click, so there is no single active datum.
         cardinality: 'toggle',
         defaults, // exposed on the descriptor for the create guards (see create)
         ...rest,
         apply: (/** @type {import('../types').EditContext} */ ctx) => {
-            const datum = mintDatum(ctx, { defaults });
+            const channels = slotChannels(ctx);
+            const datum = mintDatum({ ...ctx, channels }, { defaults });
             if (!datum) return undefined; // no positionable channel: no slot named
 
-            const keys = ctx.channels.map((ch) => ch.field);
+            const keys = channels.map((ch) => ch.field);
             // Compared as keys, so two Dates for one moment are one slot.
             const occupant = ctx.data.findIndex((d) => keys.every((k) => seriesKeyOf(d[k]) === seriesKeyOf(datum[k])));
             return occupant >= 0

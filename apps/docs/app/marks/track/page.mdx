@@ -14,31 +14,31 @@ export default function Layout({ children }) {
 
 # Track
 
-<Lead>`track()` draws a value as a length along a route: a bar that wraps, coils or curls round a circle. The route is the `path` option, an SVG path. The `length` channel is how much of it is drawn, and `move()` on `length` drags the end of the bar along the route.</Lead>
+<Lead>`track()` draws a value as a length along a route, as a bar that wraps, coils or curls round a circle. The `path` option sets the route as an SVG path. The `length` channel sets how much of the route the bar covers, and `move()` on `length` drags the end of the bar along the route.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="route" title="A route for every row">
 
-The schema's domain spans the whole route: the domain's maximum draws all of it, and half of it draws half. Rows read on one scale when every row's route is the same length.
+The `length` scale converts the schema's domain to the whole route: the domain's maximum draws the whole route, and the domain's midpoint draws half the route. Each row draws a fraction of its own route, so two rows compare by length only when their routes have the same length.
 
-`path` is in plot pixels. A function of the row, `(d, i, data) => string`, gives each row its own route. When `x`, `y` or `size` is bound, the path is in unit form and placed the way [`shape`](/marks/shape) places one: centred at `x`/`y`, fitted to a box of radius `size`, turned by `angle`. One path then draws a route for every row.
+`path` takes coordinates in plot pixels. A function of the row, `(d, i, data) => string`, gives each row its own route. When `x`, `y` or `size` is bound, Elicit.js reads the path in unit form and places the path as [`shape`](/marks/shape) does: centred at `x` and `y`, fitted to a box of radius `size` and turned by `angle`. One path then draws a route for every row. On a path in plot pixels, an `angle` channel logs a warning and turns nothing.
 
-`move()` on `length` drags the bar along its route. The point you press walks along the route after the pointer, and the end of the bar moves as far. A press writes nothing, and the bar never jumps to a part of the route that only passes close by. To carry a bar onto its next lane, drag round the turn. To empty a bar or fill it, keep dragging past the end of the route. You can press anywhere on the route, even where no bar is drawn, so a bar at zero can still be grabbed.
+`move()` on `length` drags the bar along its route. The point you press follows the pointer along the route, and the end of the bar moves the same distance. A press alone leaves the value unchanged. The drag follows the stretch of route under the pointer, even where another part of the route passes close by. To carry a bar onto its next lane, drag round the turn. To empty or fill a bar, keep dragging past the end of the route. A press anywhere on the route grabs the bar, even where no bar is drawn, so a bar at zero can still be grabbed.
 
-`move({ mode: "absolute" })` puts the end of the bar at the point of the route nearest the pointer instead, so a press moves the end there. During a drag the end follows the route from where it was. `slide()` on `length` also works: it adds to the value as you drag along one axis.
+`move({ mode: "absolute" })` instead puts the end of the bar at the point of the route nearest the pointer, so a press moves the end to the pointer. During the drag, the end follows the route from its last position. `slide()` on `length` adds to the value as you drag along one axis.
 
-`guide: { track: true }` on the edit draws the whole route faintly beneath the bar, in the bar's own ink, so a reader can see where the bar can go. It is off by default. `track: { color, width, opacity, dash }` restyles it.
+`guide: { track: true }` on the edit draws the whole route faintly beneath the bar, in the bar's own colour, so a reader sees where the bar can go. The route guide is off by default, and `guide: true` leaves the route guide off. `track: { color, width, opacity, dash }` restyles the route guide.
 
-With `motion: true` on the mark, the bar fills along its route to a new value instead of jumping there. Only the drawing is eased: the data has the new value at once.
+With `motion: true` on the mark, the bar grows or shrinks along its route to a new value instead of jumping to the value. Elicit.js eases only the drawing, and the row takes the new value at once.
 
 <Example
   code={progressRings}
   title="Project progress"
-  blurb="One circular path, placed per row by x and size. move() on length writes done, and its guide draws each full circle faintly."
+  blurb="One circular path draws a ring for each project: x places the ring, and size sets the ring's radius. move() on length writes done, and the edit's guide draws each full circle faintly."
   try={(
     <>
-      <b>Drag any part of a ring</b> round its circle · start on the faint circle past its end to grab a ring at zero.
+      <b>Drag any part of a ring</b> round its circle. To grab a ring at zero, press on the faint circle past the ring's end.
     </>
   )}
 />
@@ -47,21 +47,27 @@ With `motion: true` on the mark, the bar fills along its route to a new value in
 
 <Section id="lanes" title="Lanes and joins">
 
-Each `M` in the path starts a **lane**. Only lanes hold value, so the gap from one lane to the next adds nothing to the length. `join` draws what connects them: `"round"` turns through a curve that leaves along one lane and arrives along the next, so two lanes running opposite ways get a half circle. `"straight"` draws a line across the gap. `"none"` (the default) leaves it empty. A join is drawn once the bar reaches the next lane.
+Each `M` in the path starts a **lane**. Only lanes hold value, so the gap between two lanes adds nothing to the length. `join` sets what `track` draws across each gap:
 
-A route with one lane, such as a coil with square corners, needs no `join`: every pixel of it holds value.
+- `"round"` draws a curve that leaves along one lane and arrives along the next, so two lanes that run opposite ways join with a half circle.
+- `"straight"` draws a line across the gap.
+- `"none"`, the default, leaves the gap empty.
+
+Elicit.js draws a join once the bar reaches the next lane.
+
+A route with one lane, such as a coil with square corners, needs no `join`, because every pixel of the route holds value.
 
 <Example
   code={joins}
-  title="Three joins"
-  blurb="Three charts over one dataset. Each draws the same value along the same three lanes, with a different join."
+  title="One value drawn with each of the three joins"
+  blurb="Three charts draw one dataset. Each chart draws the same value along the same three lanes, with a different join."
   try={(
     <>
-      <b>Drag the end of any bar</b> round a turn · the other two charts follow.
+      <b>Drag the end of any bar</b> round a turn. The other two charts redraw with the new value.
     </>
   )}
 />
 
-[Du Bois's wrapped bars](/case-studies/du-bois-wrapped) builds wrapped bars with `track`, and [his coil and spiral](/case-studies/du-bois-spiral) draw a coil and a spiral with it.
+[Du Bois's wrapped bars](/case-studies/du-bois-wrapped) builds wrapped bars with `track`. [Du Bois's coil and spiral](/case-studies/du-bois-spiral) draws a coil and a spiral with `track`.
 
 </Section>

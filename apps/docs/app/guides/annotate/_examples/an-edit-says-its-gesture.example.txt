@@ -1,23 +1,56 @@
 const chart = Elicit({
-  width: 420, height: 280,
-  margins: { top: 14, right: 14, bottom: 28, left: 32 },
-  schema: {
-    x: { type: "quantitative", domain: [0, 100] },
-    y: { type: "quantitative", domain: [0, 100] },
+  width: 420,
+  height: 280,
+  margins: {
+    top: 14,
+    right: 14,
+    bottom: 28,
+    left: 32,
   },
-  data: [{ x: 20, y: 30 }, { x: 45, y: 62 }, { x: 78, y: 70 }],
+  schema: {
+    x: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    y: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+  },
+  data: [
+    { x: 20, y: 30 },
+    { x: 45, y: 62 },
+    { x: 78, y: 70 },
+  ],
   guides: [
     guides.rule({ y: 50 }),
-    // Inside the plot, at a point in data values.
-    guides.annotate("Break-even", { at: { x: 100, y: 50 }, side: "inside", line: false }),
+    // `side: "inside"` draws the annotation inside the
+    // plot, at a point in data values.
+    guides.annotate("Break-even", {
+      at: {
+        x: 100,
+        y: 50,
+      },
+      side: "inside",
+      line: false,
+    }),
   ],
   marks: [
     point({
       fill: "#1B3F60",
       size: 9,
-      channels: { x: { field: "x" }, y: { field: "y" } },
-      // The edit says its gesture, Drag, beside the dot nearest the right side.
-      edits: [move({ channels: ["x", "y"], guide: { annotate: true } })],
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+      },
+      // `annotate: true` writes the edit's gesture,
+      // Drag, beside the dot nearest the right side.
+      edits: [
+        move({
+          channels: ["x", "y"],
+          guide: { annotate: true },
+        }),
+      ],
     }),
   ],
 });

@@ -1,6 +1,8 @@
-const chart = Elicit(widgets.multipleChoice({
-  question: "Which apply?",
-  options: ["Fast","Cheap","Reliable","Simple"],
-  maxChoices: 2,
-}));
+const chart = Elicit(
+  widgets.multipleChoice({
+    question: "Which apply?",
+    options: ["Fast", "Cheap", "Reliable", "Simple"],
+    maxChoices: 2,
+  }),
+);
 mount(chart.dom());

@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 560, height: 440,
-  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  width: 560,
+  height: 440,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,13 +14,28 @@ const chart = Elicit({
       ideas: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          label: { type: "categorical", open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
-      // A tree: each idea has one parent. The tree layout finds this table.
+      // `tree: true` declares that each idea has one
+      // parent, so `layout.network.tree` takes this
+      // table.
       branches: {
         tree: true,
         fields: {
@@ -54,7 +75,11 @@ const chart = Elicit({
     ],
   },
   layout: [
-    layout.network.tree({ direction: "right", gap: 8, place: "all" }),
+    layout.network.tree({
+      direction: "right",
+      gap: 8,
+      place: "all",
+    }),
   ],
   marks: [
     link({ stroke: "#7D8B99" }),
@@ -63,7 +88,13 @@ const chart = Elicit({
       stroke: "#4B3D78",
       cornerRadius: 8,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
         text: { field: "label" },
       },

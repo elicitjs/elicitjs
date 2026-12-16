@@ -15,57 +15,69 @@ export default function Layout({ children }) {
 
 # Probe & stages
 
-<Lead>`pick: "probe"` previews an edit before it commits. Moving the pointer draws an uncommitted ghost, and `getData()` reports only the last settled answer. Stages split a question into steps: first do X, then do Y. Give an edit a numeric `stage` and it is active only in that stage; an edit with no `stage` is always active. Move between stages with `nextStage()`, `setStage(n)` and `getStage()`, and listen with `on("stage", cb)`. A staged probe edit advances to the next stage when it commits.</Lead>
+<Lead>`pick: "probe"` previews an edit before the edit commits. As the pointer moves, the chart draws an uncommitted ghost, and `getData()` keeps the last committed answer. **Stages** split a question into steps. An edit with a numeric `stage` runs only in that stage, and an edit with no `stage` runs in every stage. `nextStage()`, `setStage(n)` and `getStage()` move and read the stage, `on("stage", cb)` reports each change, and a staged probe edit moves the chart to the next stage when the edit commits.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="preview" title="Ghost proposals">
 
-`pick: "probe"` splits an edit into preview and commit. As the pointer moves, the marks draw an inert **ghost** of what a commit would produce.
+`pick: "probe"` splits an edit into a preview and a commit. As the pointer moves, the marks draw an inert **ghost** of the rows that a commit would write.
 
-The proposal applies to the dataset, so every mark reading those rows shows the ghost. `getData()` and `onChange` stay unchanged until you commit.
+Elicit.js draws the proposal for the whole table, so every mark that draws those rows shows the ghost. `getData()` and `onChange` stay unchanged until you commit.
 
 <Example
   code={probeASingleValue}
-  title="Probe a single value"
-  blurb="move({ pick: 'probe' }) displays a ghost knob that settles on click or drag release."
-  try={"Move across the track and click — or grab the knob and drag."}
+  title="A single value set with a probe"
+  blurb="move({ pick: 'probe' }) draws a ghost knob that follows the pointer. A click, or the end of a drag, commits the knob's value."
+  try={(
+    <>
+      <b>Move</b> the pointer along the track and <b>click</b> to set the value, or <b>drag</b> the knob. The committed value below the chart changes on each commit.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="commit-modes" title="Two ways to commit">
 
-A probe edit commits on either gesture:
-1. **Move, then click**: move the pointer without pressing to place the ghost, then click to settle it.
-2. **Grab and drag**: press on the mark, drag to the value, and release.
+A probe edit commits on either of two gestures:
+1. **Move, then click**: move the pointer without pressing to place the ghost, then click to commit the ghost.
+2. **Grab and drag**: press on the mark, drag to the value and release.
 
 </Section>
 
-<Section id="basics" title="Stages: place, then size">
+<Section id="basics" title="Placing and then sizing a point in two stages">
 
-Stage 0 drags the point along `x` (where). Stage 1 resizes it (how confident). Only one edit is live at a time.
+In stage 0, a drag moves the point along `x`, to say where. In stage 1, a drag resizes the point, to say how confident you are. Only the edit for the current stage responds.
 
-A staged probe edit advances the stage when it commits. Set `advance: false` on it to advance by hand instead.
+A staged probe edit moves the chart to the next stage when the edit commits. Set `advance: false` on the edit to change the stage from your own code instead.
 
 <Example
   code={twoStagePoint}
-  title="Two-stage point"
-  blurb="Same mark, two staged edits, a Next button."
-  try={"drag horizontally; press Next; drag outward to resize."}
+  title="A point moved in stage 0 and resized in stage 1"
+  blurb="move({ stage: 0 }) on x and resize({ stage: 1 }) on size edit the same point mark. The Next button calls chart.nextStage()."
+  try={(
+    <>
+      <b>Drag</b> the point sideways. Press <b>Next</b>, then <b>drag</b> outward from the point to make the point larger.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="stages" title="Probe across stages">
 
-A probe edit with a `stage` advances to the next stage when it commits, unless it sets `advance: false`.
+A probe edit with a `stage` moves the chart to the next stage when the edit commits, unless the edit sets `advance: false`. In this example, `edit.trend.slope()` sets the slope in stage 0, and `edit.trend.slopeSpread()` sets the spread in stage 1. Both edits use `pick: "probe"`, so each click commits a value and moves the chart to the next stage.
 
 <Example
   code={aimThenOpen}
-  title="Two steps: slope, then spread"
-  blurb="Stage 0 sets the trend slope; stage 1 opens the confidence cone."
-  try={"Move the pointer to aim the line and click; then move to open the confidence cone and click."}
+  title="A trend line aimed in stage 0 and widened into a cone in stage 1"
+  blurb="In stage 0, edit.trend.slope() sets the slope of the trend line. In stage 1, edit.trend.slopeSpread() opens the confidence cone around the line."
+  try={(
+    <>
+      <b>Move</b> the pointer to aim the line, and <b>click</b> to set the slope. Then <b>move</b> the pointer to open the confidence cone, and <b>click</b> to set the spread.
+    </>
+  )}
 />
 
 </Section>

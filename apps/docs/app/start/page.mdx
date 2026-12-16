@@ -17,28 +17,34 @@ export default function Layout({ children }) {
 # Getting started
 
 <Lead>
-  Install Elicit.js, build an elicitation interface with `Elicit(spec)`, make it
-  editable by putting an `edit` on a channel, and read the answer back through
-  `onChange`. Every example on these pages runs the code beside it.
+  `Elicit(spec)` builds an elicitation chart from one spec object. An `edit` on
+  a channel turns a drag into a new value in the row, and `onChange` receives
+  the dataset after each commit. Each example on these pages runs the code shown
+  beside the chart.
 </Lead>
 
 <Section id="install" title="Install">
 
-Elicit.js is ESM-only. Use it with a bundler (Vite, webpack, Next) or an import map.
+Elicit.js ships as ES modules only. Load the package through a bundler, such as Vite, webpack or Next.js, or through an import map.
 
 ```bash
 npm install elicitjs
 ```
 
-`d3` v7 is a peer dependency. npm 7+ and pnpm 8+ install it for you; on Yarn, add it yourself with `yarn add elicitjs d3`.
+Elicit.js declares `d3` v7 as a peer dependency. npm 7+ and pnpm 8+ install `d3` along with `elicitjs`. On Yarn, install both packages: `yarn add elicitjs d3`.
 
 ```javascript
-import { Elicit, plot, edit, constraints } from "elicitjs";
+import {
+  Elicit,
+  plot,
+  edit,
+  constraints,
+} from "elicitjs";
 ```
 
-Types ship with the package, so TypeScript needs no separate `@types` install. `elicitjs/dist` is a prebuilt single-file bundle if you would rather not bundle the source.
+The package includes its TypeScript types, so TypeScript needs no `@types` package. `elicitjs/dist` serves a prebuilt single-file bundle, which imports `d3` as a separate module.
 
-For a plain HTML page, map both names in an import map:
+For a plain HTML page, map both `d3` and `elicitjs` in an import map:
 
 ```html
 <script type="importmap">
@@ -56,32 +62,38 @@ For a plain HTML page, map both names in an import map:
 
 </Section>
 
-<Section id="spec" title="Built through a spec">
+<Section id="spec" title="The spec">
 
-An elicitation interface is built through a declarative spec. `Elicit(spec)` takes one object and returns a chart. Append `chart.dom()` to the page. A spec has three main keys:
+`Elicit(spec)` takes one spec object and returns a chart. Append `chart.dom()` to the page. The spec has three main keys:
 
-- `data` — the rows of the dataset. Every mark is a view over them.
-- `schema` — each field's **type** and **domain**. Scales are derived from this, so no mark declares one.
-- `marks` — how the rows are drawn.
+- `data` holds the rows of the dataset. A mark draws the rows as shapes: one bar or dot per row, or one line per series.
+- `schema` declares each field's data **type** and **domain**. Every scale takes its domain from the schema, so marks declare no domain.
+- `marks` lists the marks that draw the rows.
 
-Only `schema` is required. Leave out `data` to start from an empty chart. To draw one dataset in several charts, see [Datasets & linked charts](/dataset).
+`schema` is the only required key. Without `data`, the chart starts with no rows. To draw one dataset in several charts, see [Datasets & linked charts](/dataset).
 
 <Example
   code={aStaticChart}
   title="A static bar chart"
-  blurb="A complete spec: data, schema and one mark. Nothing here is editable yet."
+  blurb="The spec sets data, schema and one barY mark. The mark draws a bar for each of the four rows, and the next example makes the bars draggable."
 />
 
-A mark names its columns in `channels`. `x: "cat"` means `x: { field: "cat" }`. It places each bar along the x axis by category. The schema declares `cat` as `categorical` and a bar needs an interval, so that resolves to a band scale.
+A mark names the fields it draws in `channels`. `x: "cat"` is shorthand for `x: { field: "cat" }`, and places each bar along the x axis by category. The schema's array of strings declares `cat` categorical, so the bar draws `cat` on a `band` scale, with one slot of equal width per category.
 
 </Section>
 
-<Section id="examples" title="Reading the examples">
+<Section id="examples" title="Names in the examples">
 
-The examples on this site name each mark, element, constraint and universal edit bare: `barY(...)`, `axisX(...)`, `clamp(...)`, `move()`. In your code they are members of the namespaces you import. Destructure them to write the same short form:
+The examples on this site call marks, elements, constraints, universal edits and `when` by their bare names: `barY(...)`, `axisX(...)`, `clamp(...)`, `move()`. The package exports each of these names as a member of a namespace: `plot`, `elements`, `constraints` or `edit`. Destructure the namespaces to write the same short names:
 
 ```javascript
-import { Elicit, plot, elements, edit, constraints } from "elicitjs";
+import {
+  Elicit,
+  plot,
+  elements,
+  edit,
+  constraints,
+} from "elicitjs";
 
 const { barY } = plot;
 const { axisX } = elements;
@@ -89,92 +101,100 @@ const { clamp } = constraints;
 const { move, when } = edit;
 ```
 
-Scoped edits, guides, layouts, looks and widgets keep their namespace in the examples, as in `edit.line.draw()`, `guides.rule()` and `widgets.likert()`.
+The examples keep the namespace on scoped edits, guides, layouts, looks and widgets: `edit.line.draw()`, `guides.rule()`, `widgets.likert()`.
 
-`mount(node)` is the docs page's helper: it places the node beside the code. In your page, write `parent.append(chart.dom())`.
+`mount(node)` appends a node to the docs page, beside the code. In your page, write `parent.append(chart.dom())`.
 
 </Section>
 
-<Section id="editable" title="Make it editable">
+<Section id="editable" title="Edits">
 
-An edit is the inverse of encoding. A channel encodes data to pixels through a scale. An `edit` on that channel maps a gesture back through the same scale, and writes the column the channel names.
+A channel encodes a field through a scale. An `edit` on the channel converts a gesture back through the same scale into a new value, and writes the value to the field the channel names.
 
 <Example
   code={nowEditable}
-  title="The same chart, now editable"
-  blurb="`edit: move()` on the y channel. Dragging a bar inverts the y scale and writes `n`."
-  try={<><b>Drag</b> any bar up or down.</>}
+  title="The bar chart with a move edit"
+  blurb="edit: move() sits on the y channel. A drag converts the pointer's y position through the y scale into a new value of n."
+  try={<><b>Drag</b> a bar up or down. The bar's height follows the pointer, and n takes the new value.</>}
 />
 
-To add the edit, expand `y: "n"` to `y: { field: "n", edit: move() }`. You can keep `x` in its short form.
+To add the edit, expand `y: "n"` to `y: { field: "n", edit: move() }`. `x` keeps its short form.
 
-`move()` is one of the universal edits, which work on any mark. Others create and delete rows, draw a path, turn a needle, pick a category from a legend, or rewrite a scale's domain. See [Editing](/editing) for the vocabulary, or the [API index](/api) for every name.
+`move()` belongs to the universal edits, which apply to any mark that draws the channels they govern. Other edits create and delete rows, draw a path, turn a needle, pick a category from a legend or set a scale's domain. [Editing](/editing) lists the edits, and the [API index](/api) lists every exported name.
 
 </Section>
 
-<Section id="reading" title="Read the answer back">
+<Section id="reading" title="Reading the answer">
 
-Three ways to get the elicited data:
+Elicit.js returns the elicited data in three ways:
 
-- `onChange(data)` fires after every committed edit, with the whole dataset.
-- `chart.getData()` returns it on demand.
-- `chart.on("change", cb)` subscribes a listener to the same commits.
+- `onChange(data)` on the spec receives the whole dataset after every commit: an edit, `set()`, `setDomain()`, `undo()` or `redo()`.
+- `chart.getData()` returns a deep copy of the dataset when called.
+- `chart.on("change", cb)` adds a listener, which receives the same data as `onChange` after the same commits.
 
 <Example
   code={readingTheAnswer}
   title="Reading the elicited data"
-  blurb="`onChange` writes the current values under the chart."
-  try={<><b>Drag</b> a bar — the numbers below follow.</>}
+  blurb="onChange writes each bar's value of n into the text under the chart."
+  try={<><b>Drag</b> a bar. The value of n under the chart follows the drag.</>}
 />
 
-Use `getSchema()` to read the current domains and `setData()` to reset the rows. [Group writes](/editing/history#transactions) with `transaction(run)` so one `undo()` or `redo()` covers them all. See [dataset and chart events](/dataset#shared) for listener arguments. Call `destroy()` when you unmount it in a framework, to release its resize observer and pointer handlers.
+`getSchema()` returns the current domains, and `setData()` replaces the rows. `transaction(run)` [groups writes](/editing/history#transactions) into one undo step, so one `undo()` or `redo()` reverts or reapplies every write in the group. [What each chart keeps](/dataset#shared) lists the arguments of each listener. When a framework unmounts the chart, call `destroy()`. `destroy()` detaches the chart from its dataset, stops its resize observer and removes its pointer listeners.
 
 </Section>
 
-<Section id="constraints" title="Constrain what can be said">
+<Section id="constraints" title="Constraints">
 
-A constraint is a rule over the dataset. It applies to every edit and every mark, so declare it once in `constraints: [...]` on the spec.
+A **constraint** checks each proposed change to the dataset, and rejects the change or returns corrected rows. Declare constraints once, in `constraints: [...]` on the spec. Every edit on every mark passes through them.
 
 <Example
   code={withAConstraint}
-  title="Four bars that always sum to 100"
-  blurb={'`clamp` keeps values non-negative. `maintainSum` with `strategy: "redistribute"` holds the bar you drag and adjusts the others so the total stays 100.'}
-  try={<><b>Drag</b> a bar — the others compensate.</>}
+  title="Four bars that sum to 100"
+  blurb={'clamp({ min: 0 }) holds each n between 0 and the domain maximum, 100. maintainSum with strategy: "redistribute" keeps the dragged bar\'s value and rescales the other bars so the total stays 100.'}
+  try={<><b>Drag</b> a bar. The other three bars rescale, and the four values still sum to 100.</>}
 />
 
-A constraint can reject a proposed change, or repair it by returning corrected rows. See [Constraints](/constraints) for the full set.
+[Constraints](/constraints) lists every constraint.
 
 </Section>
 
 <Section id="widgets" title="Widgets">
 
-Common survey instruments are one call each. Each returns a spec you pass to `Elicit`, so you can start from a widget and edit its spec.
+Each function in `widgets` returns the spec of one survey instrument. Pass the spec to `Elicit`, or change the spec's keys first.
 
 ```javascript
 import { Elicit, widgets } from "elicitjs";
 
-const chart = Elicit(widgets.likert({
-  question: "How confident are you?",
-  options: ["Not at all", "Slightly", "Moderately", "Very", "Extremely"],
-}));
+const chart = Elicit(
+  widgets.likert({
+    question: "How confident are you?",
+    options: [
+      "Not at all",
+      "Slightly",
+      "Moderately",
+      "Very",
+      "Extremely",
+    ],
+  }),
+);
 document.body.append(chart.dom());
 ```
 
-`likert`, `multipleChoice`, `slider`, `matrix`, `lineCone`, `ranking`, `allocation`, `probabilityTokens`, `interval`, `histogram`, `region`, `thermometer` and `labeledValue` are documented on [Widgets](/widgets), and `kanban`, `flowchart` and `dataModel` on [Diagrams](/widgets/diagrams).
+[Widgets](/widgets) documents `likert`, `multipleChoice`, `slider`, `matrix`, `lineCone`, `ranking`, `allocation`, `probabilityTokens`, `interval`, `histogram`, `region`, `thermometer` and `labeledValue`. [Diagrams](/widgets/diagrams) documents `kanban`, `flowchart`, `dataModel`, `conceptMap`, `causalMap`, `decisionTree`, `cardSort`, `whiteboard`, `stateMachine`, `architecture`, `swimlanes`, `classDiagram`, `sequence` and `phases`.
 
 </Section>
 
 <ApiReference entries={api} />
 
-<Section id="next" title="Where to go next">
+<Section id="next" title="Next pages">
 
 <div className="next-grid">
-  <a className="next-card" href="/concepts"><b>Core concepts</b><span>Schema, channels, scales, and the encode/edit duality</span></a>
-  <a className="next-card" href="/api"><b>API index</b><span>Every name in the grammar, searchable</span></a>
-  <a className="next-card" href="/marks/bar"><b>Marks</b><span>The drawing vocabulary, one page per mark</span></a>
-  <a className="next-card" href="/editing"><b>Editing</b><span>Gestures, handles, and multi-step stages</span></a>
-  <a className="next-card" href="/widgets"><b>Widgets</b><span>Ready-made survey instruments</span></a>
-  <a className="next-card" href="/playground"><b>Playground</b><span>Compose a chart from menus and read the code</span></a>
+  <a className="next-card" href="/concepts"><b>Core concepts</b><span>The schema, channels, scales, and how an edit writes through a scale</span></a>
+  <a className="next-card" href="/api"><b>API index</b><span>A searchable list of every exported name</span></a>
+  <a className="next-card" href="/marks/bar"><b>Marks</b><span>A page for each mark, with live examples</span></a>
+  <a className="next-card" href="/editing"><b>Editing</b><span>Gestures, handles and multi-step stages</span></a>
+  <a className="next-card" href="/widgets"><b>Widgets</b><span>Functions that each build a survey instrument</span></a>
+  <a className="next-card" href="/playground"><b>Playground</b><span>Write a JSON spec and see the chart it builds</span></a>
 </div>
 
 </Section>

@@ -168,7 +168,7 @@ function RunHeading({ children }: { children: string }) {
 }
 
 /**
- * The sections of the page being read, as a rail beside the content (from 1440px).
+ * The sections of the page being read, as a rail beside the content (from 1280px).
  * It sticks under the site header and marks the section in view. Renders
  * nothing for a page with no sections to jump to.
  */

@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 520, height: 320,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 520,
+  height: 320,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,10 +14,29 @@ const chart = Elicit({
       stations: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          kind: { type: "categorical", domain: ["circle", "triangle", "star", "diamond", "square"] },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          kind: {
+            type: "categorical",
+            domain: [
+              "circle",
+              "triangle",
+              "star",
+              "diamond",
+              "square",
+            ],
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       feeds: {
@@ -20,8 +45,12 @@ const chart = Elicit({
         fields: {
           source: { type: "source" },
           target: { type: "target" },
-          // How each link's unpinned ends meet their nodes.
-          dock: { type: "categorical", domain: ["slide", "side"] },
+          // `dock` sets how each link's unpinned ends
+          // meet their nodes.
+          dock: {
+            type: "categorical",
+            domain: ["slide", "side"],
+          },
         },
       },
     },
@@ -55,10 +84,38 @@ const chart = Elicit({
     shape({
       size: 22,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
-        symbol: { field: "kind", scale: { range: ["circle", "triangle", "star", "diamond", "square"] } },
-        fill: { field: "kind", scale: { range: ["#50AEB7", "#7DB86B", "#F2C14E", "#EE7B5E", "#9C8ADE"] } },
+        symbol: {
+          field: "kind",
+          scale: {
+            range: [
+              "circle",
+              "triangle",
+              "star",
+              "diamond",
+              "square",
+            ],
+          },
+        },
+        fill: {
+          field: "kind",
+          scale: {
+            range: [
+              "#50AEB7",
+              "#7DB86B",
+              "#F2C14E",
+              "#EE7B5E",
+              "#9C8ADE",
+            ],
+          },
+        },
       },
     }),
   ],

@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 560, height: 360,
-  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  width: 560,
+  height: 360,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,10 +14,23 @@ const chart = Elicit({
       concepts: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          label: { type: "categorical", open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       relations: {
@@ -24,11 +43,17 @@ const chart = Elicit({
       },
     },
   },
-  // Three concepts are placed; the rest arrive with no position.
+  // Three concepts have a position. The other seven
+  // have none, so the layout places them.
   data: {
     concepts: [
       { id: "co2", label: "CO₂", x: 50, y: 55 },
-      { id: "temp", label: "Temperature", x: 75, y: 55 },
+      {
+        id: "temp",
+        label: "Temperature",
+        x: 75,
+        y: 55,
+      },
       { id: "emis", label: "Emissions", x: 25, y: 55 },
       { id: "energy", label: "Energy" },
       { id: "coal", label: "Coal" },
@@ -51,9 +76,7 @@ const chart = Elicit({
       { source: "ocean", target: "co2" },
     ],
   },
-  layout: [
-    layout.network.force({ length: 80 }),
-  ],
+  layout: [layout.network.force({ length: 80 })],
   marks: [
     link({ stroke: "#7D8B99" }),
     sticker({
@@ -61,7 +84,13 @@ const chart = Elicit({
       stroke: "#22573A",
       cornerRadius: 8,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
         text: { field: "label" },
       },

@@ -19,58 +19,58 @@ export default function Layout({ children }) {
 
 # Arc · Pie · Donut
 
-<Lead>`arc` and `donut` draw **pie** and **donut** slices. Each row's magnitude, on the `theta` channel, is stacked and normalised to a full circle or a partial arc. `edit.stack.edge()`, `cut()` and `merge()` reshape the slices while keeping the total fixed. `x`/`y` scatter one donut per value, and a `radius` channel gives each slice its own rim for a rose plot.</Lead>
+<Lead>`arc` and `donut` draw **pie** and **donut** slices. Elicit.js stacks each row's magnitude, on the `theta` channel, and normalises the stack to a full circle or a partial arc. `edit.stack.edge()`, `edit.stack.cut()` and `edit.stack.merge()` reshape the slices and keep the total fixed. Bind `x` or `y` to a field to draw one donut per value, and bind `radius` to give each slice its own rim for a rose plot.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="pie" title="Pie">
 
-Full circle, zero inner radius.
+`arc` with no `innerRadius` draws a pie: the slices fill the whole circle from the centre.
 
 <Example
   code={partyShares}
-  title="Party shares"
-  blurb="Three slices from a shared total."
+  title="Three party shares drawn as a pie"
+  blurb="theta encodes share, so each party's slice takes its share of the total."
 />
 
 </Section>
 
 <Section id="donut" title="Donut">
 
-The same layout with an inner hole, which leaves room for a centre label.
+`donut` draws the same slices around an inner hole, which leaves room for a label in the centre.
 
 <Example
   code={donutWithCenterText}
-  title="Donut with centre text"
-  blurb="Static proportions; text is a sibling mark."
+  title="A donut with a label in its centre"
+  blurb="The donut has no edit. A separate text mark draws the label in the centre."
 />
 
 </Section>
 
 <Section id="edit" title="Editable slice boundaries">
 
-Add `edit.stack.edge()` and every interior boundary gets a draggable handle, so _n_ slices give _n_ − 1 handles. The seam where the last slice meets the first stays fixed, since the orientation and the total are both fixed.
+`edit.stack.edge()` draws a handle on every interior boundary, so _n_ slices take _n_ − 1 handles. The seam where the last slice meets the first sits at the start of the span and has no handle, so the pie keeps its orientation.
 
-Dragging a boundary moves value between the two slices it separates. One grows by what the other loses, so the total is preserved.
+Dragging a boundary moves value between the two slices on either side of the boundary. One slice grows by the amount that the other slice loses, so the total stays the same.
 
 <Example
   code={dragAnyBoundary}
-  title="Drag any boundary"
-  blurb="Each handle pair-shifts the two slices it sits between; the rest of the pie holds still."
+  title="A pie with a handle on each boundary"
+  blurb="Each handle moves share between the two slices beside the handle. The other slices keep their values."
   try={(
     <>
-      <b>Drag</b> a dot on any slice edge.
+      <b>Drag</b> a dot on a slice boundary. The two slices beside the dot change size.
     </>
   )}
 />
 
 <Example
   code={donutFourSlices}
-  title="Donut, four slices"
-  blurb="Four slices → three handles."
+  title="A donut with four slices and three handles"
+  blurb="The four slices take three boundary handles, and handleSize sets each handle's radius to 6 px."
   try={(
     <>
-      <b>Drag</b> any edge — the two adjacent slices rebalance.
+      <b>Drag</b> a handle. The two slices beside the handle change size, and the total stays at 100.
     </>
   )}
 />
@@ -79,36 +79,40 @@ Dragging a boundary moves value between the two slices it separates. One grows b
 
 <Section id="slice" title="Cutting and merging slices">
 
-A pie divides one total among its rows, as a stacked `bar` does along an axis. The same three gestures work on both:
+A pie divides one total among its rows, as a stacked `bar` does along an axis. The same three edits apply to both marks:
 
-- `edit.stack.cut()` — **click** inside a slice to divide it in two at the pointer angle.
-- `edit.stack.edge()` — **drag** a boundary to move value across it.
-- `edit.stack.merge()` — **double-click** a boundary to fuse those two slices back into one.
+- `edit.stack.cut()`: **click** inside a slice to divide the slice in two at the pointer's angle.
+- `edit.stack.edge()`: **drag** a boundary to move value across the boundary.
+- `edit.stack.merge()`: **double-click** a boundary to fuse the two slices beside the boundary into one.
 
-Each preserves the pie's total, and each takes `pick: "nearest"` to grab a slice or boundary from close by. A cut needs a `stack` channel: it writes the new slice's category into that field, taking a value from its schema domain, so it needs no typing. A pie always stacks, so on `arc` the `stack` channel only names the slices and orders them by its domain. Without it, slices follow data order. A closed domain hands out the values this pie doesn't yet use, and refuses the cut once they run out. `open: true` lets each cut append a new one. See [Slicing a stack](/marks/bar#slice) for the bar form.
+All three edits keep the pie's total. Each edit's `pick` defaults to `"direct"`, which takes the slice or boundary under the pointer. With `pick: "nearest"`, the edit takes the slice or boundary closest to the pointer, within `threshold` px, which defaults to 40.
+
+`edit.stack.cut()` requires a `stack` channel. The cut writes the new slice's category into the `stack` field, taking an unused value from the field's schema domain, so the reader types nothing. A pie always stacks its rows, so on `arc` the `stack` channel names the slices and orders the slices by the field's domain. Without a `stack` channel, the slices follow data order.
+
+With a closed domain, each cut takes a value that the pie does not use yet, and Elicit.js rejects the cut once every value is in use. With `open: true` on the schema field, each cut adds a new value to the domain. See [Slicing a stack](/marks/bar#slice) for the same edits on a bar.
 
 <Example
   code={cutASlice}
-  title="Cut a slice"
-  blurb="One full circle to start. The category domain declares five values, so the pie takes four cuts."
-  try={<><b>Click</b> inside a slice to cut it, <b>drag</b> a boundary to shift share, <b>double-click</b> one to merge.</>}
+  title="A pie that starts as one slice and takes cuts"
+  blurb="The pie starts as one full circle. The category domain declares five values, so the pie takes four cuts."
+  try={<><b>Click</b> inside a slice to cut the slice, <b>drag</b> a boundary to move share, or <b>double-click</b> a boundary to merge two slices.</>}
 />
 
 </Section>
 
 <Section id="grid" title="A grid of donuts">
 
-Bind `x` (and optionally `y`) to a field and each distinct value becomes a **slot** with its own donut. The rows at that slot are its slices, so the encoding does the grouping. A `size` field scales each donut separately, and `outerRadius` sets one radius for all. Otherwise the radius fits the slot.
+Bind `x`, `y` or both to a field, and Elicit.js draws one donut at each distinct position, called a **slot**. The rows at a slot are the slices of the slot's donut, so the encoding groups the rows. A `size` channel sets each donut's outer radius separately, and `outerRadius` sets one radius for every donut. With neither, the radius fits the slot.
 
-Here `x: { field: 'state' }` gives a band axis, so `IL`, `NY` and `NC` each get a donut of their own party split. A boundary drag moves share within that state only, and the other states keep their totals.
+In this example, `x: { field: 'state' }` draws on a band axis, so `IL`, `NY` and `NC` each take a donut of the party shares in that state. A boundary drag moves share inside one state, and the other states keep their shares.
 
 <Example
   code={donutGrid}
-  title="Party split per state"
-  blurb="One donut per band-axis category; each state's boundaries redistribute within that state alone."
+  title="A donut of party shares for each state"
+  blurb="x places one donut in each band of the state axis. A boundary drag moves share between parties within one state."
   try={(
     <>
-      <b>Drag</b> a boundary in one state — only that state’s shares rebalance.
+      <b>Drag</b> a boundary in one state. Only that state’s shares change.
     </>
   )}
 />
@@ -117,14 +121,14 @@ Here `x: { field: 'state' }` gives a band axis, so `IL`, `NY` and `NC` each get 
 
 <Section id="radius" title="Rose plots (radius)">
 
-The `radius` channel gives each slice its own outer radius, between `innerRadius` and `outerRadius`, for a rose or radial plot. `theta` still sets each slice's angle. `theta: { value: 1 }` makes every slice the same width, so the value reads from the rim alone. With no `outerRadius`, the ring's extent is 40% of the smaller plot dimension.
+The `radius` channel gives each slice its own outer radius, between `innerRadius` and `outerRadius`, for a rose or radial plot. `theta` still sets each slice's angular width. `theta: { value: 1 }` gives every slice the same width, so only the rim encodes the value. With no `outerRadius`, the radius scale's range ends at 40% of the smaller plot dimension.
 
-`scale: 'sqrt'` makes a slice's area grow with its value; the default linear scale makes its radius grow with it. Put `edit: move()` on the channel to drag a slice's rim in or out. `axisRadial({ channel: 'radius' })` draws concentric rings as its key.
+With `scale: 'sqrt'`, a slice's area grows with its value. With the default linear scale, the slice's radius grows with the value. Put `edit: move()` on the channel to drag a slice's rim in or out. `axisRadial({ channel: 'radius' })` draws concentric rings as a key for the radius scale.
 
 <Example
   code={aRoseYouCanReshape}
-  title="A rose you can reshape"
-  blurb={"radius: { field: \"speed\", scale: \"sqrt\", edit: move() } — eight equal slices, each rim a value."}
+  title="A rose plot with a draggable rim on each slice"
+  blurb="radius encodes speed on a sqrt scale and takes a move edit. theta: { value: 1 } gives the eight slices equal widths."
   try={(
     <>
       <b>Drag</b> a slice's rim outward or inward to change its speed.
@@ -132,6 +136,6 @@ The `radius` channel gives each slice its own outer radius, between `innerRadius
   )}
 />
 
-A `radius` channel replaces a per-donut `size` and sets one ring's extent. On a grid of donuts, every slot uses that extent.
+When both `radius` and `size` are bound, `radius` wins and Elicit.js warns that it ignores `size`. On a grid of donuts, every slot uses the extent of a single ring, and Elicit.js warns.
 
 </Section>

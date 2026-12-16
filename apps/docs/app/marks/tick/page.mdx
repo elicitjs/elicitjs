@@ -15,41 +15,41 @@ export default function Layout({ children }) {
 
 # Tick
 
-<Lead>`tick` draws a line at a value on one axis, spanning the other axis. Over a category band it marks a value per category; with no band it spans the full extent, as a rug or strip plot. `tickY` and `tickX` force the value axis; `tick` infers it. `inset` shrinks each end, and `length` sets a fixed, centred length.</Lead>
+<Lead>`tick` draws a line at a value on one axis, across the other axis. On a band axis, the line crosses the band of the row's category. On an axis with no band, the line crosses the whole plot, as in a rug or strip plot. `tickY` puts the value on y and `tickX` on x, and `tick` infers the value axis from the channels and scales. `inset` shortens each end of the line in px, and `length` sets a fixed, centred length in px.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="value-marker" title="A value marker across bands">
 
-`tickY` marks a `y` value across each category's band. It takes the same channels and edits as a `bar`, and drags the same way.
+`tickY` draws a horizontal line at the row's `y` value, across the band of the row's `x` category. `tickY` takes the same `x` and `y` channels as `barY`, and `move()` on `y` drags a tick as `move()` drags a bar.
 
 <Example
   code={ticksOverABandAxis}
   title="Ticks over a band axis"
-  blurb="One tick per category, spanning the band at its y value."
+  blurb="Each row draws one tick across the band of its category x, at its y value."
 />
 
 <Example
   code={dragAValueTicks}
-  title="Drag a value (ticks)"
-  blurb={"Same y edit as a bar; pick: \"nearest\" grabs the tick from anywhere in its column."}
+  title="Dragging a tick to a new value"
+  blurb={'move() on y drags the tick as move() drags a bar. pick: "nearest" grabs the tick nearest the pointer, so a press anywhere in a column grabs the tick in that column.'}
   try={(
     <>
-      <b>Drag</b> a tick up or down — from anywhere in its column.
+      <b>Drag</b> up or down from anywhere in a column. The column's tick follows the pointer.
     </>
   )}
 />
 
 </Section>
 
-<Section id="rug" title="A rug / strip plot">
+<Section id="rug" title="A rug or strip plot">
 
-With no band on the other axis, a tick spans the full extent, giving a strip of marks at each row's position. `inset` trims the ends so the strip sits clear of the frame.
+When the other axis has no band, each tick crosses the whole plot, and the ticks form a strip at the rows' positions. `inset` shortens both ends of each tick, so the strip stays clear of the plot's edges.
 
 <Example
   code={tickxADistributionStrip}
-  title="tickX — a distribution strip"
-  blurb="Values along x, each drawn as a vertical mark spanning y. inset shortens them."
+  title="A distribution strip drawn with tickX"
+  blurb="tickX draws each value of v as a vertical line across the plot. inset: 10 shortens each end of the line by 10 px."
 />
 
 </Section>

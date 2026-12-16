@@ -1,13 +1,28 @@
 const chart = Elicit({
-  width: 380, height: 220,
-  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  width: 380,
+  height: 220,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 34,
+  },
   data: [
-    { t: 1, n: 20 }, { t: 2, n: 55 }, { t: 3, n: 35 },
-    { t: 4, n: 70 }, { t: 5, n: 45 },
+    { t: 1, n: 20 },
+    { t: 2, n: 55 },
+    { t: 3, n: 35 },
+    { t: 4, n: 70 },
+    { t: 5, n: 45 },
   ],
   schema: {
-    t: { type: "quantitative", domain: [1, 5] },
-    n: { type: "quantitative", domain: [0, 100] },
+    t: {
+      type: "quantitative",
+      domain: [1, 5],
+    },
+    n: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
   marks: [
     areaY({
@@ -16,7 +31,10 @@ const chart = Elicit({
       opacity: 0.7,
       channels: {
         x: { field: "t" },
-        y: { field: "n", edit: move() },
+        y: {
+          field: "n",
+          edit: move(),
+        },
       },
     }),
   ],

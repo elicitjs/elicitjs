@@ -1,17 +1,31 @@
 const chart = Elicit({
-  width: 380, height: 240,
-  margins: { top: 14, right: 14, bottom: 26, left: 30 },
-  data: [{ x: 20, y: 30 }, { x: 50, y: 62 }, { x: 78, y: 40 }],
+  width: 380,
+  height: 240,
+  margins: {
+    top: 14,
+    right: 14,
+    bottom: 26,
+    left: 30,
+  },
+  data: [
+    { x: 20, y: 30 },
+    { x: 50, y: 62 },
+    { x: 78, y: 40 },
+  ],
   schema: {
     x: [0, 100],
     y: [0, 100],
   },
   marks: [
     point({
-      fill: "#50AEB7", opacity: 0.85,
+      fill: "#50AEB7",
+      opacity: 0.85,
       size: 9,
-      channels: { x: "x", y: "y" },
-      // Joint gesture: one drag writes both channels.
+      channels: {
+        x: "x",
+        y: "y",
+      },
+      // Each drag writes both `x` and `y`.
       edits: [move(["x", "y"])],
     }),
   ],

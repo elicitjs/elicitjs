@@ -9,6 +9,7 @@ import { axisOf } from './encoding.js';
 import { scaleFor } from './scales.js';
 import { drivers, driverFor, needsPlaneOnTop } from '../edit/drivers/index.js';
 import { UNVERIFIED } from '../edit/shared.js';
+import { isDatasetCreator, trendUnseeded, resolveChannels } from '../edit/route.js';
 import { warn, warningsEnabled, joinPath } from './dev.js';
 
 /**
@@ -302,22 +303,18 @@ export function warnConnectConflict(feature, edits) {
     );
 }
 
-// A creator declares `cardinality`; read as a capability, never a list of type names.
-const CREATES = new Set(['append', 'appendMany', 'toggle']);
-/** @param {import('../types').Edit} e @returns {boolean} */
-function isDatasetCreator(e) {
-    return e.target !== 'domain' && CREATES.has(/** @type {string} */ (e.cardinality));
-}
-
 /**
  * Creation mints dataset rows, so it needs a data mark with an invertible
  * positional channel. Warn when a creator sits on a chart element (which edits the
- * domain instead) or on a mark whose positional channels cannot invert.
+ * domain instead), on a trend whose intercept and slope nothing seeds (both of
+ * which the engine drops: `creatorNeverFires`), on a mark that encodes none of the
+ * creator's channels as a field, or on one whose positional channels cannot invert.
  * @param {any} feature
  * @param {import('../types').Edit[]} edits
  * @param {import('../types').ScaleMap} scales
+ * @param {Record<string, any>} [fields] the mark's table's schema fields
  */
-export function warnCreateOnNonMark(feature, edits, scales) {
+export function warnCreateOnNonMark(feature, edits, scales, fields) {
     for (const e of edits) {
         if (!isDatasetCreator(e)) continue;
         const key = `${markLabel(feature)}:nomark:${e.type}`;
@@ -332,10 +329,38 @@ export function warnCreateOnNonMark(feature, edits, scales) {
             );
             continue;
         }
+        const unseeded = trendUnseeded(feature, e, fields);
+        if (unseeded.length) {
+            const fix = `Seed them: create({ defaults: { ${unseeded.map((f) => `${f}: …`).join(', ')} } }).`;
+            warn(
+                'edit-never-fires', key,
+                `a create/${e.type} edit is on the trend ${markLabel(feature)}, and nothing seeds ` +
+                `${unseeded.join(', ')}. A trend draws a row from its intercept and slope, and a click ` +
+                `converts into neither, so the create mints no row. ${fix}`, { path: feature.specPath, hint: fix }
+            );
+            continue;
+        }
         const names = e.channels && e.channels.length ? e.channels : ['x', 'y'];
         // A port feature is placed by its host: read the host's channels. A field
         // drawn with `scale: null` has its own identity scale (core/resolve.js).
         const channels = ((feature.portHost || feature).channels) || {};
+        // The channels the click places, resolved as the edit pass resolves them.
+        // None: the pointer writes no column, so the create mints nothing.
+        if (e.pick !== 'direct' && e.table == null
+            && !resolveChannels(e.channels || names, feature.channels || {}, scales, feature).length) {
+            const spans = ['x1', 'y1'].filter((n) => channels[n] && channels[n].field != null);
+            const fix = spans.length
+                ? `Name the span channels the click places: create({ channels: [${spans.map((n) => `'${n}'`).join(', ')}], defaults: { … } }), ` +
+                  `with defaults seeding the other endpoints.`
+                : `Name a channel the mark draws from a field in create({ channels }).`;
+            warn(
+                'edit-never-fires', key,
+                `a create/${e.type} edit is on ${markLabel(feature)}, which draws none of its channels ` +
+                `(${(e.channels || names).join(', ')}) from a field, so a click places nothing and ` +
+                `mints no row. ${fix}`, { path: feature.specPath, hint: fix }
+            );
+            continue;
+        }
         const anyInvertible = names.some((n) => {
             const spec = channels[n];
             const s = /** @type {any} */ (spec && spec.field != null ? scaleFor(scales, n, spec.field) || scales[n] : scales[n]);
@@ -354,8 +379,8 @@ export function warnCreateOnNonMark(feature, edits, scales) {
 
 /**
  * An extent mark (a rect from x1/x2 or y1/y2 spans) needs its span seeded, or a
- * create mints a zero-size row. Warn when neither the schema nor the creator's
- * `defaults` seeds the endpoints.
+ * create mints a zero-size row. Warn when neither the schema, the creator's
+ * `defaults`, nor the click (a span channel the creator names) seeds the endpoints.
  * @param {any} feature
  * @param {import('../types').Edit[]} edits
  * @param {Record<string, any> | undefined} schema
@@ -372,6 +397,8 @@ export function warnCreateEmptyExtent(feature, edits, schema) {
     for (const e of edits) {
         if (!isDatasetCreator(e) || e.pick === 'direct') continue;
         const seeded = new Set(Object.keys(e.defaults || {}));
+        // The click writes the field of each channel it places.
+        for (const n of e.channels || []) if (ch[n] && ch[n].field != null) seeded.add(ch[n].field);
         const missing = named.filter((f) =>
             !seeded.has(f) && !(schema && schema[f] && schema[f].default !== undefined));
         if (!missing.length) continue;
@@ -532,8 +559,11 @@ export function warnMissingEditChannels(feature, edits) {
         warn(
             'edit-never-fires', `${markLabel(feature)}:nochannel:${e.type}`,
             `${e.type}() on ${markLabel(feature)} names no channel, so it has nothing to write. ` +
-            `Put it on the channel it edits (\`y: { field, edit: ${e.type}() }\`) or pass ` +
-            `\`channels: ['y']\`.`, { path: feature.specPath }
+            // moveSpan writes a pair of span ends, so it names two channels.
+            (e.type === 'moveSpan'
+                ? `Pass the span pair it moves: \`channels: ['y1', 'y2']\` or \`['x1', 'x2']\`.`
+                : `Put it on the channel it edits (\`y: { field, edit: ${e.type}() }\`) or pass ` +
+                  `\`channels: ['y']\`.`), { path: feature.specPath }
         );
     }
 }

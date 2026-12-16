@@ -1,15 +1,27 @@
 const chart = Elicit({
-  width: 380, height: 220,
-  margins: { top: 20, right: 16, bottom: 30, left: 40 },
+  width: 380,
+  height: 220,
+  margins: {
+    top: 20,
+    right: 16,
+    bottom: 30,
+    left: 40,
+  },
   data: [
     { group: "North", value: 12 },
     { group: "South", value: 8 },
-    { group: "East",  value: 15 },
-    { group: "West",  value: 6 },
+    { group: "East", value: 15 },
+    { group: "West", value: 6 },
   ],
   schema: {
-    group: { type: "categorical", domain: ["North", "South", "East", "West"] },
-    value: { type: "quantitative", domain: [0, 16] },
+    group: {
+      type: "categorical",
+      domain: ["North", "South", "East", "West"],
+    },
+    value: {
+      type: "quantitative",
+      domain: [0, 16],
+    },
   },
   marks: [
     barY({
@@ -19,8 +31,8 @@ const chart = Elicit({
         fill: { field: "group" },
       },
     }),
-    // A legend for the fill channel, reserving space on the right so the bars
-    // shrink to make room instead of drawing under it.
+    // The legend reserves a band on the right, and the
+    // bars shrink to make room for the band.
     legendColor({ anchor: "right" }),
   ],
 });

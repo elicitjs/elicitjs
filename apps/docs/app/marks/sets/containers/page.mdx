@@ -15,26 +15,32 @@ export default function Layout({ children }) {
 
 # Containers & shapes
 
-<Lead>`constraints.sets` decides which nodes may act as sets or members and enforces cardinality, disjoint and subset rules. `layout.sets.contain` draws sets as overlapping rects, circles or ellipses that grow around their members and separate nested or identical sets into concentric rings.</Lead>
+<Lead>`layout.sets.contain()` draws each set as a rectangle, circle or ellipse that grows around the set&rsquo;s members. Elicit.js draws nested sets, and sets with the same members, as concentric rings. `constraints.sets()` decides which nodes may act as sets or members, and checks limits on counts, disjoint sets and subsets.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="fitting" title="Fitted containers and shapes">
 
-`layout.sets.contain({ padding, fit })` reads whichever size channels the container mark binds: `width`/`height` or `x1`/`x2`/`y1`/`y2` for rects, `size` for circles (`plot.point`), or `rx`/`ry` for ellipses. `fit` defaults to `true`, so containers expand and shrink automatically as members join or leave.
+`layout.sets.contain({ padding, fit })` fits the size channels that the container mark encodes:
 
-Declare a schema `default` on every fitted size column. When a set loses its last member, it returns to its schema `default` size.
+- On a rect, `width` and `height`, or `x1`, `x2`, `y1` and `y2`.
+- On a circle drawn by `plot.point`, `size`.
+- On an ellipse, `rx` and `ry`.
 
-Drop targets test each container&rsquo;s actual outline, so dropping an item in the empty corner outside a circle&rsquo;s arc leaves the circle untouched.
+`fit` defaults to `true`, so each container grows and shrinks as members join or leave.
+
+Declare a schema `default` on every fitted size column. When a set loses its last member, the set&rsquo;s size columns return to their schema `default`. Without a `default`, the container shrinks to its padding and Elicit.js logs a warning.
+
+A drop tests each container&rsquo;s drawn outline. An item dropped in the corner of a circle&rsquo;s bounding box, outside the arc, stays out of the circle&rsquo;s set.
 
 <Example
   code={circles}
   title="Circular set containers"
-  blurb="Use point() with a size channel. Fitting, arrangement and outline hit testing all follow the circle."
+  blurb="A point() mark with a size channel draws each set as a circle. Fitting, arrangement and drop tests all use the circle's outline."
   try={(
     <>
-      <b>Drag</b> Cleanup into the overlap between Urgent and Important to join both.{" "}
-      <b>Shift-drag</b> Bug into Important to grow both circles around it.
+      <b>Drag</b> Cleanup into the overlap between Urgent and Important. Cleanup joins both sets.{" "}
+      <b>Shift-drag</b> Bug into Important. Both circles grow around Bug.
     </>
   )}
 />
@@ -43,19 +49,19 @@ Drop targets test each container&rsquo;s actual outline, so dropping an item in 
 
 <Section id="concentric" title="Subsets and coincident sets">
 
-When one set&rsquo;s members are a subset of another&rsquo;s — or two sets contain the exact same members — fitting both to the same box would bury one container under the other.
+When one set&rsquo;s members form a subset of another set&rsquo;s members, or two sets hold the same members, both sets would fit the same box and one container would hide the other.
 
-`layout.sets.contain` fits smaller sets first and wraps supersets and equal-member peers concentrically outside them. Larger outer sets paint beneath smaller inner sets, and items paint on top of every container. Both borders, headers and drag targets stay visible and reachable.
+`layout.sets.contain()` fits the sets with fewer members first. A superset, or a set with the same members as a set already fitted, then fits as a ring outside that set. Elicit.js draws each outer set beneath the sets inside it, and draws items above every container. Every set keeps a visible border and title, and you can drag each container.
 
 <Example
   code={concentric}
-  title="Concentric rings for equal and subset sets"
-  blurb="Core Team and On-Call share identical members; Product Launch is a superset of both."
+  title="Three sets drawn as concentric rings"
+  blurb="Core Team and On-Call hold the same two members. Product Launch holds those two members and Sam."
   try={(
     <>
-      <b>Drag</b> any of the three container frames to carry its members.{" "}
-      <b>Shift-drag</b> Sam into On-Call to see On-Call expand to match Product Launch while
-      staying distinct.
+      <b>Drag</b> any of the three containers. The container&rsquo;s members move with the container.{" "}
+      <b>Shift-drag</b> Sam into On-Call. On-Call grows to hold the same members as Product Launch,
+      and the two sets keep separate rings.
     </>
   )}
 />
@@ -64,25 +70,26 @@ When one set&rsquo;s members are a subset of another&rsquo;s — or two sets con
 
 <Section id="rules" title="Membership rules">
 
-`constraints.sets()` enforces pure-data invariants on every edit and `ds.set` call. Seed rows that break a rule are kept and reported once; an edit is refused only for a violation it adds.
+`constraints.sets()` checks membership rules on every edit and every `ds.set` call. The rules read the rows only, never pixels. Elicit.js keeps a seed row that breaks a rule and reports the row once. Elicit.js refuses an edit only when the edit adds a new violation.
 
-- `set` and `member` gate which node rows may act as sets or members.
-- `maxSets` and `minSets` bound how many sets a member can belong to (`maxSets: 1` enforces a partition; `minSets: 1` enforces a cover).
-- `maxMembers` and `minMembers` bound set sizes; `maxDepth: 1` keeps sets flat.
-- `disjoint(setA, setB)` forbids any member from belonging to both sets.
-- `subset(sub, sup)` requires every member of `sub` to belong to `sup`.
+- `set` and `member` decide which node rows may act as sets and which may act as members.
+- `maxSets` and `minSets` set the most and the fewest sets a member may belong to. `maxSets: 1` keeps the sets disjoint, and `minSets: 1` puts every member in at least one set.
+- `maxMembers` and `minMembers` set the most and the fewest direct members a set may hold.
+- `maxDepth` sets the most levels of containment. `maxDepth: 1` keeps sets one level deep.
+- `disjoint(setA, setB)` returns `true` for two sets that may share no member.
+- `subset(sub, sup)` returns `true` when every member of `sub` must also belong to `sup`.
 
-A drop a rule refuses shows no highlight and leaves the dataset unchanged.
+When a rule refuses a drop, Elicit.js highlights no container and leaves the memberships unchanged. A `move` edit on the item&rsquo;s mark still writes the item&rsquo;s new position.
 
 <Example
   code={rules}
-  title="Disjoint sets and cardinality limits"
-  blurb="minSets: 1, maxSets: 2, and disjoint(High Risk, Low Risk)."
+  title="Rules that keep two sets disjoint and limit how many sets an item joins"
+  blurb="minSets: 1 and maxSets: 2 keep each item in one or two sets. disjoint returns true for High Risk and Low Risk, so no item belongs to both."
   try={(
     <>
-      <b>Shift-drag</b> Auth into Low Risk: it is refused because High Risk and Low Risk are
-      disjoint. <b>Shift-drag</b> Auth into Needs Review instead. <b>Drag</b> Docs onto empty
-      space: refused by <code className="inline">minSets: 1</code>.
+      <b>Shift-drag</b> Auth into Low Risk. Elicit.js refuses the drop, because High Risk and Low
+      Risk are disjoint. <b>Shift-drag</b> Auth into Needs Review, and Auth joins a second set.{" "}
+      <b>Drag</b> Docs onto empty space. <code className="inline">minSets: 1</code> refuses the drop.
     </>
   )}
 />

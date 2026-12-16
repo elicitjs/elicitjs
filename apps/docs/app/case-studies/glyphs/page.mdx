@@ -16,30 +16,30 @@ export default function Layout({ children }) {
 
 # A face, a plant and an hourglass
 
-<Lead>Three elicitation interfaces built from existing marks and edits: a face whose colour you slide, a plant you grow, and an hourglass you fill. Each follows the same steps: declare the fields, draw the parts, then put an edit on each channel a gesture should write.</Lead>
+<Lead>This page builds three elicitation glyphs from existing marks and edits: a face whose colour you slide, a plant that you grow, and an hourglass that you fill. Each glyph takes the same steps: declare the fields, draw the parts, then put an edit on each channel that a gesture writes.</Lead>
 
 <Section id="steps" title="The steps">
 
-1. **Declare the answer.** One field per thing you ask. The `schema` gives each field its type and domain.
-2. **Draw the glyph.** A [`composite` in box mode](/marks/composite#box) places every part in the glyph's own units: `x` and `y` from `-1` to `1`, y up. The composite's `size` sets the box's half-size, so the whole glyph scales with it.
-3. **Bind the fields.** A channel with a `field` and a `frame: [lo, hi]` range maps the field's domain onto that slice of the box. Two parts that read the same field and range always line up.
-4. **Add the gestures.** An edit on a channel writes that channel's field: `move` for a position, `slide` for a size, colour or angle. A drag passes through any part with no edit.
+1. **Declare the answer.** Declare one field for each question you ask. The `schema` declares each field's data type and domain.
+2. **Draw the glyph.** A [`composite` in box mode](/marks/composite#box) places every part in the glyph's own units: `x` and `y` run from `-1` to `1`, with y up. The composite's `size` sets the box's half-size, so the whole glyph scales with `size`.
+3. **Encode the fields.** A channel with a `field` and a `frame: [lo, hi]` range converts the field's domain to the slice of the box from `lo` to `hi`. Two parts that encode the same field over the same range always line up.
+4. **Add the gestures.** An edit on a channel writes the channel's field. Use `move` for a position, and `slide` for a size, a colour or an angle. A part with no edit takes no pointer events, so a drag on that part reaches the part below.
 
 </Section>
 
 <Section id="face" title="A face that changes colour">
 
-[`face()`](/marks/face) already draws a head, eyes, brows and a mouth. Its `fill` channel colours the head, so binding it to a field adds a question with no new parts.
+[`face()`](/marks/face) draws a head, eyes, brows and a mouth. The face's `fill` channel colours the head, so encoding a field on `fill` adds a question without adding a part.
 
-`feeling` runs from `-1` (anger) to `1` (disgust). A diverging scale maps it from red through yellow to green. `slide({ axis: "x" })` on the head writes it, so you drag the head left for anger and right for disgust. `slide` works on a colour ramp because it moves along the field's domain. The mouth keeps its own `slide` on valence, so the two answers come from two different parts.
+The schema declares `feeling` from `-1` (anger) to `1` (disgust). A `diverging` scale converts `feeling` to a colour from red through yellow to green. `slide({ axis: "x" })` on `fill` writes `feeling`, so you drag the head left for anger and right for disgust. `slide` can write a colour channel because `slide` converts the pointer's travel into a change along the field's domain, without the colour scale. The mouth keeps its own `slide` on `valence`, so each answer comes from its own part.
 
 <Example
   code={angerOrDisgust}
-  title="Anger or disgust"
-  blurb="The emotion preset's mouth, plus a head colour bound to a field: red for anger, green for disgust."
+  title="A face coloured from anger to disgust"
+  blurb="The mouth bends with valence, as in the face's emotion preset. The head's fill encodes feeling: red for anger, green for disgust."
   try={(
     <>
-      <b>Drag the head</b> left or right to colour it · <b>drag the mouth</b> up or down.
+      <b>Drag the head</b> left or right to colour the head, or <b>drag the mouth</b> up or down to bend the mouth.
     </>
   )}
 />
@@ -48,19 +48,19 @@ export default function Layout({ children }) {
 
 <Section id="plant" title="A plant that grows">
 
-Three answers about your week, one plant: `energy` is how tall it grows, `joy` how big it blooms, and `support` how full its leaves are.
+One plant holds three answers about your week. `energy` sets how tall the plant grows, `joy` sets how big the bloom opens, and `support` sets how full the leaves are.
 
-The stem's top and the flower both read `energy` over the same range, `frame: [-0.15, 0.65]`, so the flower always sits on the stem. Drag the flower up or down: `move({ channels: ["y"] })` writes `energy`. Drag it sideways: a `slide` on its `size` writes `joy`. Each edit reads its own direction of the drag, so one drag can set both.
+The stem's top and the flower both encode `energy` over the same range, `frame: [-0.15, 0.65]`, so the flower always sits on the stem. `move({ channels: ["y"] })` on the flower writes `energy` when you drag the flower up or down. A `slide` on the flower's `size` writes `joy` when you drag the flower sideways. Each edit reads one direction of the drag, so one diagonal drag sets both fields.
 
-Each leaf's centre and width both read `support`. As the leaf widens, its centre moves out by the same amount, so its inner edge stays on the stem. Drag a leaf outward to make it fuller.
+Each leaf's centre and width both encode `support`. As a leaf widens, the leaf's centre moves outward by the same amount, so the leaf's inner edge stays on the stem. Drag either leaf outward to make both leaves fuller.
 
 <Example
   code={wellbeingPlant}
-  title="How is your week going?"
-  blurb="A ruleX stem, two ellipse leaves, a rect pot and a point flower, each placed in the glyph's own units."
+  title="A plant that shows how your week is going"
+  blurb="A ruleX draws the stem, two ellipses draw the leaves, a rect draws the pot and two points draw the flower. Each part is placed in the glyph's own units."
   try={(
     <>
-      <b>Drag the flower</b> up to grow the plant, sideways to open the bloom · <b>drag a leaf</b> outward.
+      <b>Drag the flower</b> up to grow the plant or sideways to open the bloom, and <b>drag a leaf</b> outward to fill out the leaves.
     </>
   )}
 />
@@ -69,19 +69,19 @@ Each leaf's centre and width both read `support`. As the leaf widens, its centre
 
 <Section id="hourglass" title="An hourglass you fill">
 
-How long will this work take? The timer holds 12 weeks of sand. The top bulb holds your estimate and the bottom holds the rest.
+The hourglass asks how long a piece of work will take. The timer holds 12 weeks of sand. The top bulb holds your estimate, and the bottom bulb holds the rest of the 12 weeks.
 
-Each pile of sand is a `rect`, drawn as a plain bar. The top pile's upper edge, `y2`, reads `weeks` over `frame: [0, 0.8]`. The bottom pile reads the same field over the mirrored range, `[0, -0.8]`, so as the top drains the bottom fills. Both carry `move({ mode: "relative" })`, so you can drag either pile and its surface stays under the pointer. `snap({ step: 1 })` rounds the answer to whole weeks.
+A `rect` draws each pile of sand as a plain bar. The top pile's upper edge, `y2`, encodes `weeks` over `frame: [0, 0.8]`. The bottom pile encodes the same field over the mirrored range, `[0, -0.8]`, so the bottom pile grows as the top pile shrinks. Both piles carry `move({ mode: "relative" })`, so you can drag either pile and the pile's surface stays under the pointer. `snap({ step: 1 })` rounds the answer to whole weeks.
 
-The glass is a [`shape`](/marks/shape) drawn from an SVG path. A second `shape` is a mask: a box with the glass cut out of it, painted over the sand in the background colour. It trims each bar to the curve of its bulb. Neither shape carries an edit, so a drag passes through them to the sand.
+A [`shape`](/marks/shape) draws the glass from an SVG path. A second `shape` draws a mask: a box with the glass cut out of the box, painted over the sand in the background colour. The mask trims each bar to the curve of its bulb. Neither shape carries an edit, so a drag on either shape reaches the sand below.
 
 <Example
   code={hourglass}
-  title="How long will this take?"
-  blurb="Two bars on one field with mirrored ranges, trimmed to the glass by a masking shape and snapped to whole weeks."
+  title="An hourglass filled with an estimate in weeks"
+  blurb="Two bars encode weeks over mirrored ranges. A masking shape trims the bars to the glass, and snap rounds weeks to whole numbers."
   try={(
     <>
-      <b>Drag either pile of sand</b> up or down: the other pile moves the opposite way.
+      <b>Drag either pile of sand</b> up or down. The other pile moves the opposite way.
     </>
   )}
 />
@@ -90,46 +90,46 @@ The glass is a [`shape`](/marks/shape) drawn from an SVG path. A second `shape` 
 
 <Section id="positions" title="Glyphs as points">
 
-A glyph's own `x` and `y` place it on the chart's scales, like a `point`. Give the composite a field for each, and you get one glyph per row: a scatter plot when both are quantitative, a grid when both are categories. The positions are data you already have, and the glyphs are the answers. Every part keeps its edit, so each glyph is answered on its own.
+A glyph's own `x` and `y` place the glyph on the chart's scales, as on a `point`. Encode a field on each, and the composite draws one glyph per row: a scatter plot when both fields are quantitative, or a grid when both fields are categorical. The positions come from data you already have, and the glyphs collect the answers. Every part keeps its edit, so you answer each glyph on its own.
 
 With `x` and `y` on band scales, each glyph fills its cell by default. On a continuous scale, set `size` to fix the box's half-size in pixels.
 
-A `move` on the composite's `x` moves the whole glyph, writing both position fields. Its press would compete with the parts' edits, so `when` splits the gestures by modifier:
+A `move` on the composite's `x` moves the whole glyph and writes both position fields. A press would start both the move and the parts' edits, so `when` splits the gestures by modifier key:
 
 - `move({ channels: ["x", "y"], pick: "nearest", when: when.shift })` takes a Shift-drag and moves the nearest glyph.
-- Every part's own edit takes `when: when.noShift`, so a plain drag still answers with the part you grab.
+- Every part's own edit takes `when: when.noShift`, so a plain drag answers with the part you grab.
 
-On a categorical axis the move snaps to the nearest category, so a plant dragged with Shift lands in another cell.
+On a categorical axis, the move snaps to the nearest category, so a Shift-drag moves a plant into another cell.
 
 <Example
   code={facesScatter}
-  title="How does each person feel?"
-  blurb="face() with x and y bound to fields: one face per person, placed by hours slept and worked. Shift-drag moves a face."
+  title="A face for each person, placed by hours slept and worked"
+  blurb="face() encodes slept on x and worked on y, so the chart draws one face per person. A Shift-drag moves a face."
   try={(
     <>
-      <b>Drag a head</b> sideways to colour that face · <b>drag a mouth</b> up or down · <b>Shift-drag</b> a face to move it.
+      <b>Drag a head</b> sideways to colour that face, <b>drag a mouth</b> up or down, or <b>Shift-drag</b> a face to move the face.
     </>
   )}
 />
 
 <Example
   code={plantsGrid}
-  title="A plant per person per week"
-  blurb="The plant as a function of its channels, placed on an ordinal x and a categorical y."
+  title="A plant for each person in each week"
+  blurb="A function builds the plant from its x and y channels. The chart places each plant on an ordinal x for the week and a categorical y for the person."
   try={(
     <>
-      <b>Drag any flower</b> up or down to grow its plant · <b>Shift-drag</b> a plant to another cell.
+      <b>Drag any flower</b> up or down to grow that plant, or <b>Shift-drag</b> a plant to another cell.
     </>
   )}
 />
 
 <Example
   code={hourglassScatter}
-  title="An estimate per task"
-  blurb="One hourglass per task, on an ordinal x and a quantitative y."
+  title="An hourglass for each task's estimate"
+  blurb="The chart draws one hourglass per task, on an ordinal x for the task and a quantitative y for the team size."
   try={(
     <>
-      <b>Drag the sand</b> in any hourglass to change that task's estimate · <b>Shift-drag</b> an hourglass to move it.
+      <b>Drag the sand</b> in any hourglass to change that task's estimate, or <b>Shift-drag</b> an hourglass to move the hourglass.
     </>
   )}
 />

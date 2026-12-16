@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.line', 'plot.lineY', 'plot.lineX', 'plot.path', 'plot.polygon'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One non-interactive connector path per series, drawn under one draggable <code className="inline">circle</code> handle per datum. <code className="inline">lineY</code>/<code className="inline">lineX</code> pin the value axis; <code className="inline">path</code> defaults to <code className="inline">connect: "sequence"</code>.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">line</code> draws one path per series and, above the paths, one draggable <code className="inline">circle</code> handle per row. The path takes no pointer events, so a press reaches the handles. <code className="inline">lineY</code> and <code className="inline">lineX</code> fix the value axis, and <code className="inline">path</code> defaults to <code className="inline">connect: "sequence"</code>. <code className="inline">polygon</code> builds a <code className="inline">path</code> with <code className="inline">closed: true</code>.
       </>
     ),
     signatures: [
@@ -22,7 +22,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Channel map — see <b>Channels</b>.
+            The channel map. See <b>Channels</b>.
           </>
         ),
       },
@@ -32,7 +32,7 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            Which axis the value runs along (<code className="inline">'vertical'</code> = y). Inferred from a band scale or the lone bound channel; <code className="inline">lineY / lineX</code> pin it.
+            The axis the value runs along. <code className="inline">'vertical'</code> puts the value on y. When <code className="inline">orientation</code> is unset, the value runs along the axis opposite a band scale, else along the one bound positional channel, else along y. <code className="inline">lineY</code> and <code className="inline">lineX</code> set <code className="inline">orientation</code>.
           </>
         ),
       },
@@ -42,7 +42,7 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            The column grouping points into lines. A <b>channel</b>, because it names a column. Defaults to <code className="inline">fill</code>&rsquo;s field (then <code className="inline">stroke</code>&rsquo;s), so a coloured chart auto-groups.
+            The column that groups points into lines. <code className="inline">series</code> is a <b>channel</b> because it names a column. Defaults to the field on <code className="inline">fill</code>, then <code className="inline">stroke</code>, then <code className="inline">strokeDash</code>, so a chart coloured by a field draws one line per colour.
           </>
         ),
       },
@@ -52,7 +52,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The column each series is sorted by. Also a channel — a route&rsquo;s <code className="inline">stop</code> number orders the line and encodes nothing, so there is no other channel to point at.
+            The column that sorts the points of each series, in place of <code className="inline">connect</code>. <code className="inline">order</code> is a channel because it names a column, such as a route&rsquo;s <code className="inline">stop</code> number, that orders the line and encodes nothing else.
           </>
         ),
       },
@@ -60,7 +60,11 @@ export const api: ApiEntry[] = [
         name: "connect",
         type: "'domain' | 'sequence'",
         default: "'domain'",
-        desc: "How points connect when no order channel is given: sorted by the domain axis, or as drawn. The mode only — it names no column.",
+        desc: (
+          <>
+            How <code className="inline">line</code> orders the points of a series when no <code className="inline">order</code> channel is set. <code className="inline">'domain'</code> sorts the points along the domain axis, and <code className="inline">'sequence'</code> keeps row order. <code className="inline">connect</code> takes a mode rather than a column, so <code className="inline">connect</code> is an option.
+          </>
+        ),
       },
       {
         name: "closed",
@@ -68,7 +72,7 @@ export const api: ApiEntry[] = [
         default: "false (true on polygon)",
         desc: (
           <>
-            Join each line&rsquo;s last point to its first and fill the inside: the <code className="inline">fill</code> you give, or a tint of the stroke. <code className="inline">edit.line.moveSeries()</code> drags the region by its inside.
+            Joins each line&rsquo;s last point to its first and fills the inside with the <code className="inline">fill</code> you set, or else a tint of the stroke. <code className="inline">edit.line.moveSeries()</code> drags the region by its inside.
           </>
         ),
       },
@@ -78,7 +82,7 @@ export const api: ApiEntry[] = [
         default: "'linear'",
         desc: (
           <>
-            Interpolation between handles (e.g. <code className="inline">"catmullRom"</code>, <code className="inline">"step"</code>).
+            The interpolation between points, such as <code className="inline">"catmullRom"</code> or <code className="inline">"step"</code>.
           </>
         ),
       },
@@ -88,7 +92,7 @@ export const api: ApiEntry[] = [
         default: "true with an edit",
         desc: (
           <>
-            <code className="inline">true</code> draws a grabbable circle per datum. <code className="inline">'hit'</code> keeps the grab target but draws nothing. <code className="inline">false</code> is neither drawn nor grabbable, so a sweep or nearest pick has nothing to target. The default is <code className="inline">true</code> when the mark carries an edit and <code className="inline">false</code> otherwise.
+            <code className="inline">true</code> draws a grabbable circle on every row. <code className="inline">'hit'</code> draws an invisible circle that still takes a grab. <code className="inline">false</code> draws no circle, so a sweep or a nearest pick finds no target. Defaults to <code className="inline">true</code> when the mark carries an edit, else <code className="inline">false</code>.
           </>
         ),
       },
@@ -96,7 +100,7 @@ export const api: ApiEntry[] = [
         name: "handleSize",
         type: "number",
         default: "5",
-        desc: "Pixel radius of each handle.",
+        desc: "The radius of each handle, in px.",
       },
       {
         name: "handleColor",
@@ -104,7 +108,7 @@ export const api: ApiEntry[] = [
         default: "theme",
         desc: (
           <>
-            Handle fill. Defaults to the series&rsquo; stroke, so each handle matches its line; the ring is the theme&rsquo;s <code className="inline">handleStroke</code>.
+            The fill of every handle. Defaults to the colour of the handle&rsquo;s series, so each handle matches its line. The theme&rsquo;s <code className="inline">handleStroke</code> sets the ring around each handle.
           </>
         ),
       },
@@ -114,7 +118,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            As on every mark. Line authoring edits live under <code className="inline">edit.line.*</code>.
+            The edits and the id, as on every mark. The edits that add points and lines are under <code className="inline">edit.line.*</code>.
           </>
         ),
       },
@@ -123,40 +127,40 @@ export const api: ApiEntry[] = [
       {
         name: "x",
         type: "linear | band | time",
-        desc: "Domain or value axis (per variant / inference).",
+        desc: "The domain axis or the value axis. lineY, lineX or orientation sets which, else Elicit.js infers it.",
       },
       {
         name: "y",
         type: "linear | band | time",
-        desc: "The other axis; the value axis carries the handle edit.",
+        desc: "The other axis. Put the handles' edit on the value axis.",
       },
       {
         name: "stroke",
         type: "const | field",
         desc: (
           <>
-            Line colour; a field here also becomes the default <code className="inline">series</code> grouping.
+            The line&rsquo;s colour. A field on <code className="inline">stroke</code> also groups rows into lines when <code className="inline">series</code> and <code className="inline">fill</code> are unset.
           </>
         ),
       },
       {
         name: "strokeWidth, opacity",
         type: "const | field",
-        desc: "Standard style surface for the connector + handles.",
+        desc: "The width and opacity of the path.",
       },
       {
         name: "strokeDash",
         type: "const | field",
         desc: (
           <>
-            Dash pattern. A constant is an SVG dash array (<code className="inline">'4 2'</code>); a field maps each category onto a dash vocabulary through an ordinal scale. Takes <code className="inline">legend: true</code>.
+            The dash pattern. A constant takes an SVG dash array, such as <code className="inline">'4 2'</code>. A field assigns each category a dash pattern through an ordinal scale. Takes <code className="inline">legend: true</code>.
           </>
         ),
       },
     ],
     returns: (
       <>
-        A <b>mark</b> with <code className="inline">supportsSeries: true</code>. Emits one <code className="inline">path</code> per series (<code className="inline">pointerEvents:"none"</code>) plus one indexed <code className="inline">circle</code> handle per datum, each tagged with its <code className="inline">series</code>.
+        A <b>mark</b> with <code className="inline">supportsSeries: true</code>, which lets the <code className="inline">edit.line.*</code> edits act on its series. The mark draws one <code className="inline">path</code> per series, with <code className="inline">pointerEvents: "none"</code>, and one <code className="inline">circle</code> handle per row, tagged with the row&rsquo;s index and <code className="inline">series</code>.
       </>
     ),
   },

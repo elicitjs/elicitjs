@@ -1,25 +1,44 @@
 const chart = Elicit({
-  width: 400, height: 250,
-  margins: { top: 16, right: 16, bottom: 28, left: 36 },
+  width: 400,
+  height: 250,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 36,
+  },
   data: [
-    { region: "North", year: "2022", sales: 40 }, { region: "North", year: "2023", sales: 55 },
-    { region: "North", year: "2024", sales: 62 }, { region: "South", year: "2022", sales: 30 },
-    { region: "South", year: "2023", sales: 34 }, { region: "South", year: "2024", sales: 48 },
-    { region: "West",  year: "2022", sales: 52 }, { region: "West",  year: "2023", sales: 47 },
-    { region: "West",  year: "2024", sales: 58 },
+    { region: "North", year: "2022", sales: 40 },
+    { region: "North", year: "2023", sales: 55 },
+    { region: "North", year: "2024", sales: 62 },
+    { region: "South", year: "2022", sales: 30 },
+    { region: "South", year: "2023", sales: 34 },
+    { region: "South", year: "2024", sales: 48 },
+    { region: "West", year: "2022", sales: 52 },
+    { region: "West", year: "2023", sales: 47 },
+    { region: "West", year: "2024", sales: 58 },
   ],
   schema: {
     region: ["North", "South", "West"],
-    year:   ["2022", "2023", "2024"],
-    sales:  [0, 80],
+    year: ["2022", "2023", "2024"],
+    sales: [0, 80],
   },
   marks: [
     barY({
       channels: {
-        x:       "region",
+        x: "region",
         xOffset: "year",
-        y:       { field: "sales", edit: move() },
-        fill:    { field: "year", legend: { anchor: "top", title: false } },
+        y: {
+          field: "sales",
+          edit: move(),
+        },
+        fill: {
+          field: "year",
+          legend: {
+            anchor: "top",
+            title: false,
+          },
+        },
       },
     }),
   ],

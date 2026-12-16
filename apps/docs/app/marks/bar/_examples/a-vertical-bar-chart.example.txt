@@ -1,13 +1,21 @@
 const chart = Elicit({
-  width: 380, height: 240,
-  margins: { top: 16, right: 16, bottom: 28, left: 34 },
+  width: 380,
+  height: 240,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 34,
+  },
   data: [
-    { cat: "A", n: 30 }, { cat: "B", n: 55 },
-    { cat: "C", n: 22 }, { cat: "D", n: 44 },
+    { cat: "A", n: 30 },
+    { cat: "B", n: 55 },
+    { cat: "C", n: 22 },
+    { cat: "D", n: 44 },
   ],
   schema: {
     cat: ["A", "B", "C", "D"],
-    n:   [0, 60],
+    n: [0, 60],
   },
   marks: [
     bar({

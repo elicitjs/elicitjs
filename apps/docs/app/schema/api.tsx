@@ -5,7 +5,7 @@ export const api: ApiEntry[] = [
     name: "schema — Record<field, FieldInput>",
     summary: (
       <>
-        Required on <code className="inline">Elicit</code> — marks never own domains. Each field maps to a spec that fixes its measurement type, range and creation default — the source of truth a scale and a minted datum both read.
+        Declares each field of the elicited dataset: its data type, its domain and its creation default. Scales and minted rows read every field from the schema, and a mark declares no domain. <code className="inline">Elicit</code> requires <code className="inline">schema</code>. Without one, Elicit.js warns and infers each field&rsquo;s type and domain from the seeded rows.
       </>
     ),
     signatures: [
@@ -20,7 +20,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The field’s measurement type — picks the scale family (quantitative→linear, categorical→band/ordinal, temporal→time). <code className="inline">boolean</code> holds <code className="inline">true</code> and <code className="inline">false</code>: its domain is always <code className="inline">[false, true]</code>, it scales as a category, and a created row gets <code className="inline">false</code>. <code className="inline">ref</code> means the value names a row of another table by its key; it scales as a category, and its domain comes from the column it points at. <code className="inline">source</code> and <code className="inline">target</code> are references that name the two ends of a link, and <code className="inline">parent</code> and <code className="inline">child</code> the two ends of a link in a tree. A links table has one column of each of its pair.
+            The field’s data type. Elicit.js infers the scale type from the data type: <code className="inline">linear</code> for <code className="inline">quantitative</code>, <code className="inline">time</code> for <code className="inline">temporal</code>, and <code className="inline">band</code>, <code className="inline">point</code> or <code className="inline">ordinal</code> for a discrete type (see <a href="/scales">Scales</a>). A <code className="inline">boolean</code> field holds <code className="inline">true</code> and <code className="inline">false</code>, scales as a category, and starts a created row at <code className="inline">false</code>. A <code className="inline">ref</code> field names a row of another table by its key, scales as a category, and takes its domain from the key column. <code className="inline">source</code> and <code className="inline">target</code> declare a reference that names one end of a link. <code className="inline">parent</code> and <code className="inline">child</code> name the ends of a link in a tree, and <code className="inline">set</code> and <code className="inline">member</code> the ends in a sets table (see <a href="/marks/sets">Sets</a>). A links table declares exactly one column of each type in its pair.
           </>
         ),
       },
@@ -30,7 +30,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The field’s data range or category list; feeds the resolved scale and the axis. A quantitative or temporal domain is <code className="inline">[min, max]</code>. Write <code className="inline">null</code> at an end for no limit on that side: <code className="inline">[0, null]</code>. The axis then reaches the furthest row on that side. A temporal end is a Date or an ISO string, such as <code className="inline">"2020-01-01"</code>.
+            The input values the field accepts, which set the scale&rsquo;s domain and the axis. A quantitative or temporal domain takes <code className="inline">[min, max]</code>, or <code className="inline">[max, min]</code> to reverse the axis. A discrete domain lists the categories in order. <code className="inline">null</code> at one end removes the limit on that side, as in <code className="inline">[0, null]</code>, and the axis extends to the furthest row on that side. A temporal end takes a <code className="inline">Date</code> or an ISO string, such as <code className="inline">"2020-01-01"</code>.
           </>
         ),
       },
@@ -40,7 +40,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Is the domain a ceiling or a starting set? Closed (the default) means the declared categories are the whole vocabulary: <code className="inline">edit.stack.cut()</code> hands out the unused ones and refuses once they run out, and a seed value outside the domain is reported. <code className="inline">open: true</code> lets a cut append a new category and skips that check. The scale then shows every value in the rows: the declared categories first, then the others in the order they first appear. A value that is only in the rows leaves the scale with its last row. A field with no <code className="inline">domain</code> is open either way — its domain is inferred from the data.
+            Sets whether a discrete <code className="inline">domain</code> lists every allowed category or a starting set. With a closed domain, <code className="inline">edit.stack.cut()</code> assigns the next unused category and refuses the cut once none is left, and Elicit.js warns about a seeded value outside the domain. <code className="inline">open: true</code> lets a cut append a new category and skips the warning. The scale&rsquo;s domain then lists the declared categories, then the other values in the rows in order of first appearance. A value leaves the scale&rsquo;s domain when its last row is deleted. When a field has no <code className="inline">domain</code>, Elicit.js infers the domain from the rows, whatever <code className="inline">open</code> says.
           </>
         ),
       },
@@ -50,7 +50,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            This field is the table’s identity — the column a <code className="inline">ref</code> points at, and the one <code className="inline">create</code> writes a fresh value into when it mints a row. One per table. Pair it with <code className="inline">open: true</code> so a gesture can mint an identity without asking you to type; a closed <code className="inline">domain</code> caps how many rows may exist.
+            Marks the column whose value identifies each row. A <code className="inline">ref</code> names rows by this column, and <code className="inline">create</code> writes a new identity into it: the first unused value of the <code className="inline">domain</code>, then a placeholder such as <code className="inline">Item 3</code>. A table declares at most one key, and a second throws. Pair <code className="inline">key</code> with <code className="inline">open: true</code> so the scale and the seed check accept identities beyond the <code className="inline">domain</code>. <code className="inline">open: false</code> with a <code className="inline">domain</code> limits <code className="inline">create</code> to the declared values, which caps the number of rows.
           </>
         ),
       },
@@ -60,7 +60,7 @@ export const api: ApiEntry[] = [
         default: "the nodes table’s key",
         desc: (
           <>
-            On a <code className="inline">ref</code> field or a link&rsquo;s end, which column it points at: <code className="inline">"id"</code> for a column of the nodes table, <code className="inline">"links.id"</code> for another table’s. You rarely need it.
+            On a <code className="inline">ref</code> field or a link end, names the column the reference reads: <code className="inline">"id"</code> for a column of the nodes table, <code className="inline">"links.id"</code> for a column of another table. Without <code className="inline">to</code>, a reference reads the nodes table&rsquo;s key.
           </>
         ),
       },
@@ -70,7 +70,7 @@ export const api: ApiEntry[] = [
         default: "'table'",
         desc: (
           <>
-            Which tables the dataset has. <code className="inline">"table"</code> is one, and its schema is the bare field map above. <code className="inline">"network"</code> is a nodes table and its links tables, under <code className="inline">tables</code> — see <a href="/marks/network">Network</a>. A links table declared <code className="inline">nesting: true</code> makes it a <a href="/marks/hierarchy">hierarchy</a>.
+            Declares which tables the dataset holds. <code className="inline">"table"</code> holds one table, declared by the bare field map. <code className="inline">"network"</code> holds a nodes table and one or more links tables, declared under <code className="inline">tables</code> (see <a href="/marks/network">Network</a>). A links table declared <code className="inline">nesting: true</code> turns the network into a <a href="/marks/hierarchy">hierarchy</a>.
           </>
         ),
       },
@@ -80,7 +80,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Under a multi-table <code className="inline">structure</code>, the tables by <b>name</b> — and the name is the key you seed <code className="inline">data</code> with and read <code className="inline">getData()</code> back by. A table whose value is a bare field map takes its role from its own name.
+            Declares the tables of a multi-table <code className="inline">structure</code>, keyed by name. The same name keys the table&rsquo;s rows in <code className="inline">data</code> and <code className="inline">getData()</code>. A table declared as a bare field map takes the role its name matches.
           </>
         ),
       },
@@ -90,7 +90,7 @@ export const api: ApiEntry[] = [
         default: "the table's name",
         desc: (
           <>
-            Which role in the structure this table fills (<code className="inline">nodes</code>, <code className="inline">links</code>). Separate from the name, so an argument map can call its tables <code className="inline">claims</code> and <code className="inline">supports</code> and marks still find them. A table that states a fact below, or has a <code className="inline">source</code> and a <code className="inline">target</code> column, is a links table without it. A table with neither a role nor a role&rsquo;s name is a plain table.
+            Sets the role the table fills in the structure: <code className="inline">nodes</code> or <code className="inline">links</code>. With <code className="inline">role</code>, an argument map can name its tables <code className="inline">claims</code> and <code className="inline">supports</code>, and marks still find them. A table that states a fact below, or declares an end column such as <code className="inline">source</code>, takes the <code className="inline">links</code> role without <code className="inline">role</code>. A table with no role and no role&rsquo;s name holds plain rows, which a mark reaches by name.
           </>
         ),
       },
@@ -100,7 +100,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Facts about a links table, beside its <code className="inline">fields</code>: whether a link has a direction, whether two nodes can hold several links, and whether a link can join a node to itself. See <a href="/marks/network/types#kinds">Kinds of network</a>.
+            Facts about a links table, declared beside its <code className="inline">fields</code>. <code className="inline">directed</code> sets whether a link runs from source to target. <code className="inline">multi</code> lets a gesture join two nodes with a second link. <code className="inline">selfLoops</code> lets a gesture join a node to itself. When <code className="inline">multi</code> or <code className="inline">selfLoops</code> is unset, a gesture refuses that link. See <a href="/marks/network/types#kinds">Kinds of network</a>.
           </>
         ),
       },
@@ -110,7 +110,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Two names for one fact about a links table: its links form a tree, where every node has at most one parent and none sits inside itself. Its ends are the column types <code className="inline">parent</code> and <code className="inline">child</code>. It is directed, with one link between two nodes and no loops, and stating the opposite throws. A dataset holds one such table. See <a href="/marks/hierarchy">Hierarchy</a>.
+            <code className="inline">tree</code> and <code className="inline">nesting</code> declare the same fact about a links table: the links form a tree, where each node has at most one parent and no cycles. The table names its ends with the column types <code className="inline">parent</code> and <code className="inline">child</code>. A tree table implies <code className="inline">directed: true</code>, <code className="inline">multi: false</code> and <code className="inline">selfLoops: false</code>, and stating the opposite of one throws. A dataset holds at most one tree table. See <a href="/marks/hierarchy">Hierarchy</a>.
           </>
         ),
       },
@@ -120,14 +120,14 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            The value a newly-created datum gets for this field (<code className="inline">null</code> = present but unset, editable later).
+            The value the field takes in a created row. <code className="inline">null</code> leaves the field present and unset, for a later edit to fill. A <code className="inline">boolean</code> field defaults to <code className="inline">false</code>.
           </>
         ),
       },
     ],
     returns: (
       <>
-        With a schema, a mark resolves scales and draws axes from <b>no starter data</b>; <code className="inline">create</code> seeds every declared field before the pointer places the positional ones.
+        Elicit.js builds scales and draws axes from the schema, with no starter data. <code className="inline">create</code> sets every declared field to its <code className="inline">default</code>, then sets the positional fields from the pointer.
       </>
     ),
   },

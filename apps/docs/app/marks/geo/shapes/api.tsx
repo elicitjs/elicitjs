@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.geoLine', 'plot.geoPolygon', 'plot.geoRect'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">geoLine</code> and <code className="inline">geoPolygon</code> draw a path or a region, from rows of <code className="inline">lon</code> and <code className="inline">lat</code> or from GeoJSON on each row. <code className="inline">geoRect</code> draws a box aligned to lon/lat.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">geoLine</code> draws a path and <code className="inline">geoPolygon</code> draws a region, from rows of <code className="inline">lon</code> and <code className="inline">lat</code> or from GeoJSON on each row. <code className="inline">geoRect</code> draws a box whose edges follow meridians and parallels.
       </>
     ),
     signatures: [
@@ -23,10 +23,12 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            <code className="inline">geoLine</code> with <code className="inline">lon</code>/
-            <code className="inline">lat</code> channels: join the last vertex to the first and fill
-            the region. A <code className="inline">geoPolygon</code> with those channels is this form.
-            On the <code className="inline">coordinates</code> form it logs a warning.
+            On a <code className="inline">geoLine</code> with <code className="inline">lon</code> and{" "}
+            <code className="inline">lat</code> channels, joins the last vertex to the first and fills
+            the region. A <code className="inline">geoPolygon</code> with <code className="inline">lon</code>{" "}
+            and <code className="inline">lat</code> channels draws this closed form. On the{" "}
+            <code className="inline">coordinates</code> form, <code className="inline">closed</code> logs
+            a warning and has no effect.
           </>
         ),
       },
@@ -39,12 +41,13 @@ export const api: ApiEntry[] = [
             Vertex handles on <code className="inline">geoLine</code> and a{" "}
             <code className="inline">lon</code>/<code className="inline">lat</code>{" "}
             <code className="inline">geoPolygon</code>, as on <code className="inline">line</code>.{" "}
-            <code className="inline">true</code> draws one at every vertex,{" "}
+            <code className="inline">true</code> draws a handle at every vertex,{" "}
             <code className="inline">false</code> draws none, and{" "}
-            <code className="inline">"hit"</code> keeps them grabbable but unseen. A line from a{" "}
-            <code className="inline">coordinates</code> cell draws them only when you set{" "}
-            <code className="inline">handles</code>. A <code className="inline">geometry</code>{" "}
-            <code className="inline">geoPolygon</code> has no vertex rows, so these options log a warning there.
+            <code className="inline">"hit"</code> keeps each handle draggable but hidden. A line from a{" "}
+            <code className="inline">coordinates</code> cell draws handles only when you set{" "}
+            <code className="inline">handles</code>. A <code className="inline">geoPolygon</code> drawn
+            from <code className="inline">geometry</code> has no vertex rows, so the three options log a
+            warning there.
           </>
         ),
       },
@@ -53,37 +56,37 @@ export const api: ApiEntry[] = [
       {
         name: "lon / lat",
         type: "quantitative",
-        desc: "Position in degrees. One dot per row on geoPoint, the anchor on geoText; on geoLine, connects the rows into one path; on geoPolygon, into one closed region.",
+        desc: "The position in degrees. geoPoint draws a dot at each row's position, and geoText anchors a label there. geoLine joins the rows into one path, and geoPolygon joins the rows into one closed region.",
       },
       {
         name: "geometry",
         type: "GeoJSON",
-        desc: "geoPolygon path geometry on each row. Drawn as given; to edit vertices use lon / lat rows.",
+        desc: "The GeoJSON geometry of each row's region on geoPolygon, drawn as given. To edit vertices, use lon and lat rows.",
       },
       {
         name: "coordinates",
         type: "[[lon,lat],…]",
-        desc: "geoLine vertex list, one line per row. Drawn as given; to edit vertices use lon / lat rows.",
+        desc: "The vertex list of each row's line on geoLine, drawn as given. To edit vertices, use lon and lat rows.",
       },
       {
         name: "west/south/east/north",
         type: "quantitative",
-        desc: "geoRect geographic AABB.",
+        desc: "The edges of a geoRect box, in degrees.",
       },
       {
         name: "fill / stroke / size",
         type: "style",
-        desc: "Ordinary style scales (not projected).",
+        desc: "Style channels on ordinary scales. The projection places only lon and lat.",
       },
     ],
-    returns: "Marks emitting path / rect nodes in projected pixel space.",
+    returns: "Marks that draw path and rect nodes at projected pixel positions.",
   },
   {
     name: "edit.geo.draw() · edit.geo.moveSeries() · edit.geo.brush() · edit.geo.createRect()",
     json: ['edit.geo.draw', 'edit.geo.moveSeries', 'edit.geo.brush', 'edit.geo.createRect'],
     summary: (
       <>
-        Geo-scoped edits (<code className="inline">scope: "geo"</code>). They write <code className="inline">lon</code>/<code className="inline">lat</code> through the chart projection, and a declared domain on those fields limits them. <code className="inline">edit.geo.move()</code> drags a vertex. Delete a vertex or a box with <code className="inline">remove</code>.
+        Edits with <code className="inline">scope: "geo"</code>. The edits convert the pointer through the chart&rsquo;s projection and write <code className="inline">lon</code> and <code className="inline">lat</code>, or a box&rsquo;s edges. A declared domain on each of those fields limits where the edits write. <code className="inline">edit.geo.move()</code> drags a vertex. Delete a vertex or a box with <code className="inline">remove</code>.
       </>
     ),
     signatures: [

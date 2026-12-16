@@ -19,90 +19,76 @@ export default function Layout({ children }) {
 
 # Scales & channels
 
-<Lead>A **data type** says what a field _is_: `quantitative`, `categorical`, `ordinal`, `boolean` or `temporal`. You declare it once, on the [schema](/schema). A **scale type** says how a channel _draws_ it: `linear`, `log`, `band`, `ordinal`, and so on. The scale type is normally **derived**. A categorical field on a bar’s x is a band, because a bar needs an interval; on a dot’s x it is a point, because a dot sits on a tick. When you do name a scale, `scale` takes a name, a spec, or a live d3 scale. Every positional scale is invertible, which is what makes editing possible.</Lead>
+<Lead>A **scale** converts a value from a field's domain into a visual value: a pixel position, a colour or a radius. Elicit.js picks the scale type from the field's data type, declared on the [schema](/schema), and from the mark that draws the field. Set `scale` on a channel to pick the scale yourself. A positional scale also converts a pixel back into a data value, which lets an `edit` on the channel turn a drag into a new value in the row.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="derived" title="The scale is derived from the data type">
+<Section id="derived" title="Derived scales">
 
-Nothing below names a scale. The schema says `cat` is categorical and `n` is quantitative; the bar says it needs an interval for discrete data. Band and linear fall out. Swap `bar` for `point` and x becomes a point scale, with no other change.
+When a channel has no `scale` option, the field's data type and the channel set the scale type:
+
+| Data type | Position or size | Colour (`fill`, `stroke`) |
+| --- | --- | --- |
+| `quantitative` | `linear` | `sequential` |
+| `temporal` | `time` | `sequential` |
+| `categorical`, `ordinal`, `boolean` | `band` or `point` | `ordinal` |
+
+For a categorical position, the mark picks `band` or `point`. A `band` scale divides the axis into one slot of equal width per category, and `bar`, `rect` and `arc` draw into those slots. A `point` scale places each category at a single position, and `point`, `line`, `text` and most other marks draw there.
+
+In this example, the schema declares `cat` categorical and `n` quantitative. The bar draws `cat` on a `band` scale and `n` on a `linear` scale. Change `bar` to `point`, and x becomes a `point` scale.
 
 <Example
   code={noScaleNamedAnywhere}
-  title="No scale named anywhere"
-  blurb="Data type (schema) + what the mark needs = the scale. Drag a bar to see it invert."
+  title="Band and linear scales inferred from the data types"
+  blurb="cat is categorical, so x is a band scale. n is quantitative, so y is a linear scale."
   try={(
     <>
-      <b>Drag</b> a bar.
+      <b>Drag</b> a bar. The linear scale turns the pixel into a new value of n.
     </>
   )}
 />
 
 </Section>
 
-<Section id="continuous" title="Continuous → colour & size">
+<Section id="categorical-position" title="Categorical position">
 
-The same numeric field through a colour channel becomes a ramp, and through the size channel a radius. A size channel’s output `range` (radii, in px) is a property of the scale, so it rides on `scale`.
+A `point` scale places each category of a field at one tick on the axis, in domain order. With categorical fields on both `x` and `y`, the dots fall on a grid of cells. In this example, the schema declares `y` as `ordinal` because Low, Mid and High run in order.
+
+<Example
+  code={aDiscreteGrid}
+  title="Dots placed on two categorical axes"
+  blurb="x and y both encode categories on point scales, so each dot sits on a cell of the (x, y) grid."
+/>
+
+</Section>
+
+<Section id="continuous" title="Colour and size">
+
+On `fill` or `stroke`, a quantitative field takes a `sequential` scale, which interpolates a colour ramp across the field's domain. On `size`, a quantitative field takes a `linear` scale whose range is a radius in pixels. Set the smallest and largest radius with `scale: { range: [min, max] }`.
 
 <Example
   code={sequentialRampSize}
-  title="Sequential ramp + size"
-  blurb={"fill: { field } → ramp, size: { field } → radius, from one numeric field."}
+  title="A field encoded by both colour and radius"
+  blurb="The quantitative field weight sets both the fill colour and the radius of each dot."
 />
 
 </Section>
 
-<Section id="zero-crossing" title="Crossing zero — symlog & diverging">
+<Section id="categorical" title="Categorical colour">
 
-Elicited quantities are often _differences_: a revision, an error, a surprise. They can span orders of magnitude in both directions. `log` is undefined at 0 and below, and a `sequential` ramp has no reference point. `symlog` is linear near zero and logarithmic beyond it. `diverging` colours by distance from a pivot, scaling each side on its own.
-
-<Example
-  code={symlogAndADivergingRamp}
-  title="symlog position, diverging colour"
-  blurb="A domain that crosses zero — where log has no answer and a sequential ramp has no reference."
-  try={(
-    <>
-      <b>Drag</b> a dot across zero: the position stays readable at ±3 and at ±400 alike, and the colour turns as it passes the pivot.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="override" title="Naming a scale: by name, by spec, by d3">
-
-`scale` takes three forms: a name (log x), a spec (a sqrt size range), or a d3 scale (a band with custom padding). A d3 scale is used as built. A positional d3 scale with no range gets the plot’s pixel range. It keeps its padding and stays invertible, so the drag works.
-
-<Example
-  code={logSqrtAnAdoptedD3Scale}
-  title="log · sqrt · an adopted d3 scale"
-  blurb="x is logarithmic, size ramps by sqrt, and the categorical fill uses a d3 ordinal scale."
-  try={(
-    <>
-      <b>Drag</b> a dot vertically — an adopted scale inverts like any other.
-    </>
-  )}
-/>
-
-</Section>
-
-<Section id="categorical" title="Categorical → ordinal palette">
-
-A categorical field on a colour channel resolves through the ordinal palette — one hue per category.
+On `fill` or `stroke`, a categorical field takes an `ordinal` scale, which assigns each category its own hue from a palette, in domain order.
 
 <Example
   code={ordinalPalette}
-  title="Ordinal palette"
-  blurb={"fill: { field: \"kind\" } assigns palette colours across the category domain."}
+  title="A distinct hue for each category"
+  blurb="kind has two categories, so the bars take two hues."
 />
 
 </Section>
 
-<Section id="ordered-colour" title="Ordered data gets an ordered ramp">
+<Section id="ordered-colour" title="Ordinal colour">
 
-Colour follows the field's data type as well as its scale. `categorical` values are unordered, so they get distinct hues. `ordinal` values run low to high, so they get a **ramp sampled to one swatch per category**, light to dark, in order. A Likert scale then reads as a scale rather than as four unrelated colours.
-
-Declare the difference and the colour follows:
+The colours of a discrete field follow its data type. An `ordinal` field takes swatches sampled from one ramp, light to dark in domain order. A `categorical` field takes distinct hues. Declare a Likert field `ordinal`, and its colours run from least to most agreement.
 
 ```js
 agree: { type: "ordinal",     domain: ["disagree", "neutral", "agree", "strongly agree"] }
@@ -111,30 +97,66 @@ team:  { type: "categorical", domain: ["north", "south", "east"] }
 
 <Example
   code={orderedVsUnorderedColour}
-  title="Ordinal above, categorical below"
-  blurb="One ramp for the ordered field, distinct hues for the unordered one."
+  title="Ordinal and categorical colour"
+  blurb="The ordinal field agree takes a ramp. The categorical field team takes distinct hues."
 />
 
-Use `categorical` for a group identifier, even when you list its values in an order. A series key is unordered.
+Declare a group identifier, such as a series key, `categorical`, even when its domain lists the groups in a fixed order.
 
 </Section>
 
-<Section id="two-encodings-colour" title="Two encodings on one channel">
+<Section id="two-encodings-colour" title="A colour scale for each encoding">
 
-A scale belongs to one **encoding**: a (channel, field) pair. Two marks colouring by *different* fields get two scales, each with its own domain and legend. They also get different scheme **families**, so the two stay perceptually distinct.
+Elicit.js builds one colour scale per **encoding**, the pairing of a channel with a field, such as `fill` with `kind`. Each encoding gets its own domain and legend.
 
-Two marks colouring by the *same* field share one scale, one set of colours, and one legend, so a shared colour means a shared value.
+When two marks colour by the same field, they share one scale, so one colour stands for one value on both marks. When two marks colour by different fields, each field gets its own scale. The second scale draws its default colours from a different scheme family, so the two legends use different colours.
+
+Positional channels share one scale per axis across all marks. `x`, `x1` and `x2` draw through the x scale, and the x domain spans the schema domains of every field on x.
 
 </Section>
 
-<Section id="categorical-position" title="Categorical position → point scale">
+<Section id="override" title="Choosing a scale">
 
-When a positional channel is categorical, a dot resolves it to a point scale and sits on the category’s tick. Two categorical axes make a discrete grid. Here `y` is `ordinal`, so its domain’s _order_ is meaningful.
+`scale` takes four forms:
+
+- a scale type: `scale: "log"`
+- a scale spec: `scale: { type: "sqrt", range: [5, 16] }`
+- a d3 scale: `scale: d3.scaleOrdinal([...])`
+- `null`: the field value is drawn as-is, as a pixel or a colour
+
+Elicit.js keeps a d3 scale's settings, with two changes. If the d3 scale's domain is unset, Elicit.js sets it to the schema's domain. On a positional channel, Elicit.js sets the d3 scale's range to the plot's pixel extent. Edits invert a positional d3 scale the same way as a built-in scale.
+
+To set a scale for the whole chart, use `spec.scales`, keyed by channel. An entry in `spec.scales` overrides the channel's `scale`.
 
 <Example
-  code={aDiscreteGrid}
-  title="A discrete grid"
-  blurb="Both positions are categories, so each dot lands on an (x, y) cell."
+  code={logSqrtAnAdoptedD3Scale}
+  title="A log x scale, a sqrt size scale and a d3 fill scale"
+  blurb="x is a log scale, size is a sqrt scale, and fill is a d3 ordinal scale."
+  try={(
+    <>
+      <b>Drag</b> a dot up or down to change w. The radius follows w.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="zero-crossing" title="Values that cross zero">
+
+Elicited values are often differences: a revision, an error, a surprise. Differences can be negative and can span orders of magnitude. Two scale types draw these values legibly:
+
+- `symlog` spaces values near zero evenly and compresses large values logarithmically, on both sides of zero. `constant` sets the width of the even region around zero. Use `symlog` in place of `log`, which has no value at zero or below.
+- `diverging` colours each value by its distance from `pivot`. The two sides of the pivot are scaled separately, so the pivot keeps the middle colour on a lopsided domain such as `[-100, 1000]`.
+
+<Example
+  code={symlogAndADivergingRamp}
+  title="A symlog x scale and a diverging fill scale"
+  blurb="delta runs from -100 to 1000. x is a symlog scale, and fill is a diverging scale around 0."
+  try={(
+    <>
+      <b>Drag</b> a dot across zero. The dot stays readable at ±3 and at ±400, and the colour changes side at 0.
+    </>
+  )}
 />
 
 </Section>

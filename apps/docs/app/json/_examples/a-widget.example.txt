@@ -1,13 +1,16 @@
-// A widget is a whole spec, so it sits under "widget". Chart keys go beside it.
+// A widget returns a whole spec, so its descriptor sits
+// under `widget`. Chart keys such as `caption` sit
+// beside `widget`.
 const json = {
-  "widget": {
-    "type": "slider",
-    "question": "How likely is rain tomorrow?",
-    "domain": [0, 100],
-    "value": 40,
-    "width": 420
+  widget: {
+    type: "slider",
+    question: "How likely is rain tomorrow?",
+    domain: [0, 100],
+    value: 40,
+    width: 420,
   },
-  "caption": "0 means it will stay dry. 100 means it will rain."
+  caption:
+    "0 means it will stay dry. 100 means it will rain.",
 };
 
 const chart = Elicit(compile(json));

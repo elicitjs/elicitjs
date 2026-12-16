@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 560, height: 440,
-  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  width: 560,
+  height: 440,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,10 +14,23 @@ const chart = Elicit({
       factors: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          label: { type: "categorical", open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          label: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       causes: {
@@ -24,7 +43,8 @@ const chart = Elicit({
       },
     },
   },
-  // No row has a position: the layout places them all.
+  // No row has a position, so the layout places every
+  // row.
   data: {
     factors: [
       { id: "rates", label: "Interest rates" },
@@ -51,19 +71,37 @@ const chart = Elicit({
     ],
   },
   layout: [
-    layout.network.layered({ direction: "down", gap: 20, rankGap: 28 }),
+    layout.network.layered({
+      direction: "down",
+      gap: 20,
+      rankGap: 28,
+    }),
   ],
   marks: [
-    link({ arrow: true, curve: "orthogonal", motion: true, stroke: "#7D8B99" }),
+    link({
+      arrow: true,
+      curve: "orthogonal",
+      motion: true,
+      stroke: "#7D8B99",
+    }),
     sticker({
       fill: "#ECF3F9",
       stroke: "#1D4467",
       cornerRadius: 8,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
         text: { field: "label" },
-        ports: { value: true, edit: edit.network.connect() },
+        ports: {
+          value: true,
+          edit: edit.network.connect(),
+        },
       },
     }),
   ],

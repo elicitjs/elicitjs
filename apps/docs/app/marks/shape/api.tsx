@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.shape'],
     summary: (
       <>
-        One SVG path per row, centred at <code className="inline">x</code>/<code className="inline">y</code>. The shape comes from the <code className="inline">symbol</code> channel. It takes every universal edit, is picked inside its body, and declares a node box for a <a href="/marks/network">network</a>.
+        Draws one SVG path per row, centred at <code className="inline">x</code> and <code className="inline">y</code>. The <code className="inline">symbol</code> channel sets the shape. <code className="inline">shape</code> takes every universal edit and a press anywhere inside its outline, and declares a node box for a <a href="/marks/network">network</a>.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "'circle'",
         desc: (
           <>
-            Shorthand for a constant <code className="inline">symbol</code> channel: a shape name, an SVG path, or a function of the row returning either. A string that is neither draws a circle and logs a warning.
+            Sets a constant <code className="inline">symbol</code> channel: a shape name, an SVG path, or a function of the row that returns either. A string that is neither draws a circle and logs a warning.
           </>
         ),
       },
@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The shape's background image: a URL painted inside each shape in place of the fill. Takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> as channel params, as in CSS. See <a href="/marks/image#settings">Image</a>.
+            The shape&rsquo;s background image: a URL that Elicit.js paints inside each shape in place of the fill. The channel takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> as params, as in CSS. See <a href="/marks/image#settings">Image</a>.
           </>
         ),
       },
@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Channel map — see <b>Channels</b>.
+            The channel map. See <b>Channels</b>.
           </>
         ),
       },
@@ -49,7 +49,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Mark-level edits. <code className="inline">move</code>, <code className="inline">resize</code>, <code className="inline">rotate</code> and the rest work as on <code className="inline">point</code>.
+            Edits on the whole mark. <code className="inline">move</code>, <code className="inline">resize</code>, <code className="inline">rotate</code> and the other universal edits act on a shape as on a <code className="inline">point</code>.
           </>
         ),
       },
@@ -64,14 +64,14 @@ export const api: ApiEntry[] = [
       {
         name: "x / y",
         type: "linear | point",
-        desc: "The shape's centre. Omitted, it sits at the middle of the plot on that axis.",
+        desc: "The shape's centre. On an axis without a channel, the shape sits at the middle of the plot.",
       },
       {
         name: "symbol",
         type: "ordinal",
         desc: (
           <>
-            The shape per row. A field maps onto the named shapes <code className="inline">circle</code>, <code className="inline">square</code>, <code className="inline">triangle</code>, <code className="inline">diamond</code>, <code className="inline">star</code>, <code className="inline">cross</code>, <code className="inline">wye</code> by default, or onto <code className="inline">{'scale: { range: [...] }'}</code> — names or SVG path strings. Default <code className="inline">circle</code>.
+            The shape for each row. A field takes the named shapes <code className="inline">circle</code>, <code className="inline">square</code>, <code className="inline">triangle</code>, <code className="inline">diamond</code>, <code className="inline">star</code>, <code className="inline">cross</code>, <code className="inline">wye</code> in domain order, or the names and SVG path strings in <code className="inline">{'scale: { range: [...] }'}</code>. Defaults to <code className="inline">circle</code>.
           </>
         ),
       },
@@ -80,7 +80,7 @@ export const api: ApiEntry[] = [
         type: "linear",
         desc: (
           <>
-            The radius of the box the shape fits, in px (default 6). Pair with <code className="inline">resize()</code> to drag it.
+            The radius of the box that the shape fits, in px. Defaults to 6. Put <code className="inline">resize()</code> on <code className="inline">size</code> to drag the size.
           </>
         ),
       },
@@ -89,7 +89,7 @@ export const api: ApiEntry[] = [
         type: "linear",
         desc: (
           <>
-            Rotation in degrees, counter-clockwise from east, about the shape&rsquo;s centre. Pair with <code className="inline">{"rotate({ pick: 'direct', pivot: 'mark', fold: false })"}</code>.
+            The rotation about the shape&rsquo;s centre, in degrees counter-clockwise from east. Put <code className="inline">{"rotate({ pick: 'direct', pivot: 'mark', fold: false })"}</code> on <code className="inline">angle</code> to turn the shape by dragging.
           </>
         ),
       },
@@ -103,7 +103,7 @@ export const api: ApiEntry[] = [
         type: "true | sides | { out, in }",
         desc: (
           <>
-            Where links may meet the shape&rsquo;s box in a network. Pair with <code className="inline">edit.network.connect()</code>.
+            Where links may meet the shape&rsquo;s outline in a network. Put <code className="inline">edit.network.connect()</code> on <code className="inline">ports</code> to draw links from the ports.
           </>
         ),
       },

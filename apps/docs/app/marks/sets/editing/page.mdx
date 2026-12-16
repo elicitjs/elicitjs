@@ -14,40 +14,43 @@ export default function Layout({ children }) {
 
 # Editing sets
 
-<Lead>Arbitrate item drags with `when` to separate **assign**, **join** and **leave**. Dragging a set carries its members without changing memberships. Commit edits — `toggle`, `union` and `intersect` — run through `chart.control()` or `ui.sets()` as single undoable steps.</Lead>
+<Lead>Three drag edits change an item&rsquo;s memberships: `edit.sets.assign()`, `join()` and `leave()`. Give each one a `when` predicate to pick the edit by modifier key. A drag of a set moves the set&rsquo;s members and keeps every membership. The commit edits `toggle`, `union` and `intersect` run from `chart.control()` or `ui.sets()`, each as one undo step.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="arbitration" title="Arbitrating drags with when">
 
-Pair `edit.move({ channels: ["x", "y"], mode: "relative" })` on the item mark with three `when`-arbitrated edits:
+Put `edit.move({ channels: ["x", "y"], mode: "relative" })` on the item mark beside three sets edits, each with a `when` predicate:
 
 ```js
 edits: [
-  edit.move({ channels: ["x", "y"], mode: "relative" }),
+  edit.move({
+    channels: ["x", "y"],
+    mode: "relative",
+  }),
   edit.sets.assign({ when: edit.when.plain }),
-  edit.sets.join({   when: edit.when.shift }),
-  edit.sets.leave({  when: edit.when.alt   }),
-]
+  edit.sets.join({ when: edit.when.shift }),
+  edit.sets.leave({ when: edit.when.alt }),
+],
 ```
 
-- `edit.sets.assign()` replaces the item&rsquo;s memberships with every container enclosing the drop point, or clears all memberships over empty space.
-- `edit.sets.join()` keeps existing memberships and adds every container enclosing the drop point.
-- `edit.sets.leave()` removes every container enclosing the drop point while keeping other memberships, or leaves every set over empty space.
+- `edit.sets.assign()` replaces the item&rsquo;s memberships with the sets of every container around the drop point. A drop on empty space removes the item from every set.
+- `edit.sets.join()` keeps the item&rsquo;s memberships and adds the sets of every container around the drop point.
+- `edit.sets.leave()` removes the item from the sets of every container around the drop point, and keeps the item&rsquo;s other memberships. A drop on empty space removes the item from every set.
 
-While dragging, affected containers preview live and every receiving container lights up. The dataset commits on release.
+During the drag, Elicit.js redraws the containers as the drop would leave them, and highlights each container that would receive the item. The edit commits to the dataset on release.
 
-Dragging a set container with `edit.move()` carries its members by the same delta and leaves memberships untouched; any other fitted set sharing a carried member refits around it.
+A drag of a set container with `edit.move()` moves the set&rsquo;s members by the same distance and keeps every membership. Each other fitted set that shares a moved member refits around the member.
 
 <Example
   code={arbitration}
-  title="Assign, join and leave"
-  blurb="Plain drag replaces sets, Shift-drag adds another set, Alt-drag subtracts a set."
+  title="Dragging items to assign, join and leave sets"
+  blurb="A plain drag replaces an item's sets. A Shift-drag adds the sets under the drop point, and an Alt-drag removes the item from those sets."
   try={(
     <>
-      <b>Drag</b> Export into the overlap between Quick Win and Strategic to join both.{" "}
-      <b>Shift-drag</b> Caching into Strategic to keep Quick Win and add Strategic.{" "}
-      <b>Alt-drag</b> Search onto Quick Win&rsquo;s left side to remove Quick Win only.
+      <b>Drag</b> Export into the overlap between Quick Win and Strategic. Export joins both sets.{" "}
+      <b>Shift-drag</b> Caching into Strategic. Caching stays in Quick Win and joins Strategic.{" "}
+      <b>Alt-drag</b> Search onto Quick Win&rsquo;s left side. Search leaves Quick Win and stays in Strategic.
     </>
   )}
 />
@@ -56,28 +59,29 @@ Dragging a set container with `edit.move()` carries its members by the same delt
 
 <Section id="add-remove" title="Adding and dissolving sets">
 
-`edit.create()` on a node mark mints a new node at the clicked point. In a chart with `layout.sets.contain()`, a node created inside one or more containers joins every enclosing container in the same undo step, subject to `constraints.sets()`.
+`edit.create()` on a node mark mints a node at the clicked point. In a chart with `layout.sets.contain()`, a node created inside containers joins the set of every container around the point, in the same undo step. `constraints.sets()` checks the new memberships.
 
-`edit.remove()` on a set node dissolves the set: its membership rows are dropped while every member stays in `nodes` and keeps its other memberships.
+`edit.remove()` on a set node dissolves the set. Elicit.js drops the set&rsquo;s membership rows. Every member stays in `nodes` and keeps the member&rsquo;s other memberships.
 
 </Section>
 
-<Section id="operations" title="Toggle, union and intersect">
+<Section id="operations" title="Running set operations from code">
 
-`edit.sets.toggle()`, `edit.sets.union()` and `edit.sets.intersect()` default to `gesture: "commit"` so you drive them from buttons, `chart.control()`, or [Sets UI](/marks/sets/ui).
+`edit.sets.toggle()`, `edit.sets.union()` and `edit.sets.intersect()` default to `gesture: "commit"`, so the three edits run only when `chart.control()` or [Sets UI](/marks/sets/ui) fires them. Call `chart.control()` from your own buttons. In the example below, the edits take the names `toggleSet`, `merge` and `extract`:
 
-- `chart.control("toggleSet", itemIndex).set({ set: setKey })` flips one membership. Pass `{ set, action: "add" | "remove", members: [i1, i2] }` to update several items in one commit.
-- `chart.control("merge", keepSetIndex).set({ with: otherSetKey })` moves all members of `otherSetKey` into `keepSetIndex` (deduplicated) and removes the merged set in one undo step.
-- `chart.control("extract", setIndex).set({ with: otherSetKey })` mints a new set node containing the shared members (`A ∩ B`) in one undo step. It does nothing when the two sets share no members.
+- `chart.control("toggleSet", itemIndex).set({ set: setKey })` adds the item to the set, or removes the item when the item already belongs. Pass `{ set, action: "add" | "remove", members: [i1, i2] }` to add or remove several items in one commit.
+- `chart.control("merge", keepSetIndex).set({ with: otherSetKey })` moves every member of the other set into the set at `keepSetIndex`, once each, and removes the other set&rsquo;s node. The union is one undo step.
+- `chart.control("extract", setIndex).set({ with: otherSetKey })` mints a set node that holds the members the two sets share (`A ∩ B`), in one undo step. The new node takes the values in `intersect({ defaults })`, and an unset `x` or `y` takes the mean position of the shared members. When the two sets share no members, the edit leaves the dataset unchanged.
 
 <Example
   code={operations}
-  title="Programmatic set operations"
-  blurb="Each button drives a named commit edit via chart.control(); Undo reverts both tables in one step."
+  title="Buttons that run set operations through chart.control()"
+  blurb="Each button runs a named commit edit through chart.control(). Undo reverts the nodes table and the memberships table in one step."
   try={(
     <>
-      <b>Click</b> <b>Extract A ∩ B</b> to mint a concentric subset around Beta, or{" "}
-      <b>Union A ∪ B</b> to merge both sets. Click <b>Undo</b> to step back cleanly.
+      <b>Click</b> <b>Extract A ∩ B</b>. A new set ring appears around Beta, the member that
+      both sets share. <b>Click</b> <b>Union A ∪ B</b> to merge Set B into Set A.{" "}
+      <b>Click</b> <b>Undo</b> to revert the last operation.
     </>
   )}
 />

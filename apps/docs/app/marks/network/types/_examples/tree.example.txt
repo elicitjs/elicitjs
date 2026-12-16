@@ -1,17 +1,37 @@
 const chart = Elicit({
-  width: 520, height: 300,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 520,
+  height: 300,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        name: { type: "categorical", open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        name: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
       },
-      // A tree: each person reports to one manager, and nobody to themselves.
+      // `tree: true` gives each person at most one
+      // manager, and nobody reports to themselves.
       reports: {
         tree: true,
         fields: {
@@ -44,14 +64,24 @@ const chart = Elicit({
       inset: 3,
       stroke: "#94A5B3",
       strokeWidth: 1.5,
-      edits: [edit.network.rewire({ channels: ["source"] })],
+      edits: [
+        edit.network.rewire({ channels: ["source"] }),
+      ],
     }),
     node({
       size: 10,
       fill: "#50AEB7",
-      edits: [edit.network.connect({ when: when.shift })],
+      edits: [
+        edit.network.connect({ when: when.shift }),
+      ],
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], when: when.noShift }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            when: when.noShift,
+          }),
+        },
         y: { field: "y" },
         text: { field: "name" },
       },

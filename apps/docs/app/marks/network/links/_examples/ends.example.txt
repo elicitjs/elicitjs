@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 460, height: 300,
-  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  width: 460,
+  height: 300,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 20,
+    left: 20,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,15 +14,28 @@ const chart = Elicit({
       steps: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       flows: {
         role: "links",
         directed: true,
-        fields: { source: { type: "source" }, target: { type: "target" } },
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
       },
     },
   },
@@ -38,11 +57,12 @@ const chart = Elicit({
     link({
       motion: true,
       curve: "bezier",
-      // Each end sits on the side that faces the other node.
+      // Each end sits on the side that faces the other
+      // node.
       dock: "side",
-      // Ends sharing a side sit 14px apart.
+      // Ends that share a side sit 14 px apart.
       gap: 14,
-      // Stop 3px short of the outline.
+      // Each link stops 3 px short of the outline.
       inset: 3,
       stroke: "#7A8B99",
       strokeWidth: 1.5,
@@ -52,7 +72,13 @@ const chart = Elicit({
       stroke: "#37919B",
       cornerRadius: 6,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
         width: { value: 84 },
         height: { value: 40 },

@@ -3,8 +3,8 @@
  * JavaScript beside it, and the functions it names.
  */
 
-// The code pane is about 60 characters wide beside a chart.
-const WIDTH = 58;
+// The code pane is 56 characters wide beside a chart (scripts/format-examples.mjs).
+const WIDTH = 56;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -21,31 +21,35 @@ function inline(value: unknown): string {
 }
 
 /**
- * JSON with short values kept on one line, so a channel reads
- * `"x": { "field": "cat" }` as it does in JavaScript. A long list of short
- * items (a row of coordinates) fills its lines.
+ * JSON printed as the JavaScript beside it is: an object of two or more keys
+ * puts each on its own line, and a one-key object or an array item (a data
+ * row) stays on one line when it fits, so a channel reads
+ * `"x": { "field": "cat" }`. A long list of short items (a row of coordinates)
+ * fills its lines.
  */
-export function formatJson(value: unknown, indent = ''): string {
+export function formatJson(value: unknown, indent = '', item = false): string {
   const flat = inline(value);
-  if (indent.length + flat.length <= WIDTH || (!Array.isArray(value) && !isObject(value))) return flat;
+  if (!Array.isArray(value) && !isObject(value)) return flat;
+  const expand = isObject(value) && !item && Object.keys(value).length >= 2;
+  if (!expand && indent.length + flat.length <= WIDTH) return flat;
   const inner = `${indent}  `;
   if (Array.isArray(value)) {
     const items = value.map(inline);
-    const short = items.every((item) => item.length <= 24);
+    const short = items.every((one) => one.length <= 24) && value.every((v) => !isObject(v));
     if (short) {
       const lines: string[] = [];
       let line = '';
-      for (const item of items) {
-        if (line && inner.length + line.length + item.length + 2 > WIDTH) {
+      for (const one of items) {
+        if (line && inner.length + line.length + one.length + 2 > WIDTH) {
           lines.push(line);
           line = '';
         }
-        line = line ? `${line}, ${item}` : item;
+        line = line ? `${line}, ${one}` : one;
       }
       if (line) lines.push(line);
       return `[\n${lines.map((l) => inner + l).join(',\n')}\n${indent}]`;
     }
-    return `[\n${value.map((v) => inner + formatJson(v, inner)).join(',\n')}\n${indent}]`;
+    return `[\n${value.map((v) => inner + formatJson(v, inner, true)).join(',\n')}\n${indent}]`;
   }
   const body = Object.entries(value)
     .map(([k, v]) => `${inner}${JSON.stringify(k)}: ${formatJson(v, inner)}`)

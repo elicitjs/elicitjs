@@ -12,21 +12,21 @@ export default function Layout({ children }) {
 
 # Renderers
 
-<Lead>A mark produces plain-data **scene nodes**: a circle at `cx,cy`, a rect, a path. The engine hands the whole scene to a **renderer**, which draws the nodes and reports gestures back. The renderer is the only link between the engine and the screen, so marks, edits, scales, guides and constraints behave the same under any renderer. Set it with `renderer:` on the spec.</Lead>
+<Lead>A mark builds plain-data **scene nodes**, such as a circle at `cx, cy`, a rect or a path. Elicit.js hands the whole scene to a **renderer**, which draws the nodes and reports the pointer's gestures back to the engine. Only the renderer touches the screen, so marks, edits, scales, guides and constraints behave the same under any renderer. Set the renderer with `renderer` on the spec.</Lead>
 
-The default is `renderer: "svg"`, an SVG backend (`D3Renderer`). `renderer: "canvas"` (`CanvasRenderer`) implements the same contract (`render(context)` in, `onEvent` out) and draws to a `<canvas>`. A JSON spec takes the same two names. Any object that meets the contract works as well, given as an instance. The examples below run on canvas, and every pointer edit behaves as it does under SVG, because the interaction model lives in the engine. [What each renderer supports](#supports) lists where the two differ.
+`renderer` defaults to `"svg"`, which draws with the SVG renderer, `D3Renderer`. `renderer: "canvas"` selects `CanvasRenderer`, which draws to a `<canvas>` through the same contract: the engine calls `render(context)`, and the renderer reports events through `context.onEvent`. A JSON spec takes the same two names. A JS spec also takes any object that meets the contract, given as an instance. The examples below run on canvas. Every pointer edit behaves as it does under SVG, because the engine runs the edits and the renderer only reports the pointer. [What each renderer supports](#supports) lists where the two renderers differ.
 
 <Section id="direct" title="Direct-pick drag, on canvas">
 
-Under SVG, the browser picks the element under the pointer. A canvas is a single element, so the canvas renderer finds the touched mark geometrically, with the same distance maths as the `nearest` pick. It then dispatches the same `move` edit. Drag a bar and the gesture inverts through the `y` scale and rewrites the value, as it does under SVG.
+Under SVG, the browser finds the element under the pointer. A canvas draws everything into one element, so the canvas renderer finds the mark under the pointer by geometry, with the same distance tests as the `nearest` pick. The engine then runs the same `move` edit as under SVG: a drag on a bar converts the pointer through the `y` scale and writes the new value to the row.
 
 <Example
   code={canvasDragABar}
-  title="Drag a value (canvas)"
-  blurb="renderer: 'canvas'. y carries edit: move(); the direct-pick target is hit-tested geometrically against the scene nodes."
+  title="Dragging bars drawn on a canvas"
+  blurb="The chart sets renderer: 'canvas', and y carries edit: move(). The canvas renderer finds the bar under the pointer by testing the geometry of the scene nodes."
   try={(
     <>
-      <b>Drag</b> a bar up or down.
+      <b>Drag</b> a bar up or down. The bar's y value follows the pointer.
     </>
   )}
 />
@@ -35,15 +35,15 @@ Under SVG, the browser picks the element under the pointer. A canvas is a single
 
 <Section id="plane" title="Plane gestures, on canvas">
 
-Plane-driven edits (`sweep`, `draw`, `nearest`, `create`) resolve their target from the pointer coordinates. The canvas renderer feeds those coordinates through the same pointer state machine, so a you-draw-it sweep works unchanged.
+A plane edit, such as `sweep`, `draw`, `nearest` or `create`, finds its target from the pointer's coordinates. The canvas renderer reports those coordinates through the same pointer handling as the SVG renderer, so a you-draw-it sweep behaves as it does under SVG.
 
 <Example
   code={canvasSweepALine}
-  title="Sweep a line (canvas)"
-  blurb="A plane-pick sweep: drag across the plot to redraw the line. It works from pointer coordinates through the scale, with no node identity needed."
+  title="Sweeping a line drawn on a canvas"
+  blurb={'move({ pick: "sweep" }) writes demand at each month that the pointer crosses. The sweep converts the pointer\'s coordinates through the scales, so the sweep needs no node under the pointer.'}
   try={(
     <>
-      <b>Drag</b> left-to-right across the chart to reshape the line.
+      <b>Drag</b> from left to right across the chart. The line follows the path of the pointer.
     </>
   )}
 />
@@ -52,7 +52,7 @@ Plane-driven edits (`sweep`, `draw`, `nearest`, `create`) resolve their target f
 
 <Section id="supports" title="What each renderer supports">
 
-Both renderers draw every mark, element, guide and effect, and report every pointer gesture. A renderer declares what it does beyond that in `supports`. A spec that asks for something its renderer does not declare logs a warning.
+Both renderers draw every mark, element, guide and effect, and report every pointer gesture. A renderer declares each further capability in `supports`. When a spec asks for a capability that its renderer does not declare, Elicit.js warns.
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -69,12 +69,12 @@ Both renderers draw every mark, element, guide and effect, and report every poin
   </table>
 </div>
 
-Canvas differs in three more ways, none of which a spec can ask for:
+The canvas renderer also differs from the SVG renderer in three ways that no `supports` key covers:
 
-- It finds the mark under the pointer geometrically, with a 4px tolerance around every shape. SVG tests the drawn shape exactly.
-- It picks a path along its `points`, so a custom mark that emits only `d` draws and takes no press.
-- It draws pixels, so a mark has no element to style with CSS, select in a test, or expose to a screen reader.
+- The canvas renderer finds the mark under the pointer by geometry, with a 4px tolerance around every shape. The SVG renderer tests the drawn shape exactly.
+- The canvas renderer tests a path node along the node's `points`, so a custom mark that emits only `d` draws the path, and the path takes no press.
+- The canvas renderer draws pixels, so a mark has no DOM element to style with CSS, to select in a test, or to expose to a screen reader.
 
-A custom renderer sets `supports` to what it implements; unset declares nothing. It can also define `destroy()`, which `chart.destroy()` calls so the renderer can release its listeners and caches.
+A custom renderer sets `supports` to the capabilities that the renderer implements. A renderer with no `supports` declares no capability. A custom renderer can also define `destroy()`, which `chart.destroy()` calls so the renderer can release its listeners and caches.
 
 </Section>

@@ -12,19 +12,19 @@ export default function Layout({ children }) {
 
 # Du Bois's coil and spiral
 
-<Lead>Two of Du Bois's charts for the 1900 Paris Exposition do not fold a bar back and forth: they wind it, into a square coil and into a spiral. A coil and a spiral are geometry, so each route is written in pixels in place of data units. The chart is the same [`track`](/marks/track) with `move()` on its `length` as on the [wrapped bars page](/case-studies/du-bois-wrapped); only the route changes. Every row's route holds the same length, so the rows share one scale.</Lead>
+<Lead>Two of Du Bois's charts for the 1900 Paris Exposition wind a long bar into a square coil or a spiral, in place of folding the bar back and forth. A coil and a spiral follow a geometric shape, so each route is written in pixels in place of data units. Each chart uses the same [`track`](/marks/track) with `move()` on the track's `length` as the [wrapped bars page](/case-studies/du-bois-wrapped), and only the route differs. Every row's route holds the same length, so the rows share one scale.</Lead>
 
 <Section id="religion" title="A square coil">
 
-The route runs right along the bottom, up, back left and down, then turns inward one step and goes round again. Each side is one step shorter than the side before it on that axis. The route is one lane, so the corners hold value too, and every pixel of the coil holds about 1,750 people.
+The route runs right along the bottom, up, back left and down, then turns inward one step and goes round again. Each side runs one step shorter than the previous side on the same axis. The route forms one lane, so the corners hold value too, and every pixel of the coil holds about 1,750 people.
 
 <Example
   code={religion}
   title="Religion of Black Americans"
-  blurb="14,517 Catholics beside 2,659,460 Protestants. The Protestant bar coils inward to fit the page."
+  blurb="The chart draws 14,517 Catholics beside 2,659,460 Protestants. The Protestant bar coils inward to fit the page."
   try={(
     <>
-      <b>Drag the end of the green coil</b> to wind it further in · <b>drag the end of the red bar</b> along the coil to grow it.
+      <b>Drag the end of the green coil</b> to wind the coil further in, or <b>drag the end of the red bar</b> along the coil to grow the red bar.
     </>
   )}
 />
@@ -33,15 +33,15 @@ The route runs right along the bottom, up, back left and down, then turns inward
 
 <Section id="furniture" title="A spiral">
 
-Each year starts at the top and runs clockwise. Its radius shrinks by six bands a turn, so the turns of all six years nest without touching. The value is the length of the spiral, so an outer turn holds more than an inner one. Each year's spiral is cut to the same length, which holds $1,600,000.
+Each year's spiral starts at the top and runs clockwise. The spiral's radius shrinks by six bands a turn, so the turns of all six years nest without touching. The value sets the length of the spiral, so an outer turn holds more value than an inner turn. Each year's spiral stops at the same length, which holds $1,600,000.
 
 <Example
   code={furniture}
   title="Furniture owned by Black Georgians"
-  blurb="The assessed value of household and kitchen furniture, 1875 to 1899. Each year is a band of the spiral."
+  blurb="The chart draws the assessed value of household and kitchen furniture from 1875 to 1899. Each year draws one band of the spiral."
   try={(
     <>
-      <b>Drag the end of a band</b> to wind it further round · <b>drag the short pink band</b> at the top clockwise to grow 1875.
+      <b>Drag the end of a band</b> to wind the band further round, or <b>drag the short pink band</b> at the top clockwise to grow 1875.
     </>
   )}
 />

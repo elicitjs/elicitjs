@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 400, height: 260,
-  margins: { top: 16, right: 16, bottom: 32, left: 40 },
+  width: 400,
+  height: 260,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 32,
+    left: 40,
+  },
   data: [
     { x: 25, y: 70, group: "A" },
     { x: 50, y: 50, group: "B" },
@@ -14,11 +20,12 @@ const chart = Elicit({
   marks: [
     point({
       size: 9,
-      channels: { x: "x", y: "y", fill: "group" },
-      edits: [
-        edit.move(["x", "y"]),
-        edit.duplicate(),
-      ],
+      channels: {
+        x: "x",
+        y: "y",
+        fill: "group",
+      },
+      edits: [edit.move(["x", "y"]), edit.duplicate()],
     }),
   ],
 });

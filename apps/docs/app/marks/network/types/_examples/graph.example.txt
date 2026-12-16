@@ -1,17 +1,37 @@
 const chart = Elicit({
-  width: 460, height: 280,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 460,
+  height: 280,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        name: { type: "categorical", open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        name: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
       },
-      // A graph: a tie has no direction, and a pair holds one tie.
+      // `directed: false` makes a graph: a tie has no
+      // direction, and a pair of people holds one tie.
       ties: {
         directed: false,
         fields: {
@@ -36,13 +56,26 @@ const chart = Elicit({
     ],
   },
   marks: [
-    link({ inset: 3, stroke: "#94A5B3", strokeWidth: 1.5, edits: [remove({ when: when.alt })] }),
+    link({
+      inset: 3,
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+      edits: [remove({ when: when.alt })],
+    }),
     node({
       size: 10,
       fill: "#50AEB7",
-      edits: [edit.network.connect({ when: when.shift })],
+      edits: [
+        edit.network.connect({ when: when.shift }),
+      ],
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], when: when.noShift }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            when: when.noShift,
+          }),
+        },
         y: { field: "y" },
         text: { field: "name" },
       },

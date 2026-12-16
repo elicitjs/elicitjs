@@ -15,20 +15,20 @@ export default function Layout({ children }) {
 
 # Image
 
-<Lead>Pictures work as they do in CSS. `image()` draws one picture per row at `x`, `y`, from its `src` channel, like an `<img>`. On `bar`, `rect`, `area`, `point`, `ellipse`, `shape`, `waffle` and `dotStack`, the `image` channel is the shape's background image: it paints inside the shape in place of the fill. Both channels take their settings as params: `fit`, `position`, and on `image`, `repeat`. For a picture behind the whole chart, use [`guides.image`](/guides/rules#image).</Lead>
+<Lead>`image()` draws one picture per row at `x` and `y` from its `src` channel, as an `<img>` does. On `bar`, `rect`, `area`, `point`, `ellipse`, `shape`, `waffle` and `dotStack`, the `image` channel sets the shape's background image, which Elicit.js paints inside the shape in place of the fill. Both channels take the CSS settings `fit` and `position` as params, and `image` also takes `repeat`. For a picture behind the whole chart, use [`guides.image`](/guides/rules#image).</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="per-row" title="One picture per row">
 
-`image()` centres each picture on its row's `x` and `y`, in a square of side `2 * size` (default `size: 16`, a 32px square). Give one URL with the `src` shorthand, or a column of URLs with `channels: { src: { field } }`. A row with no URL draws nothing.
+`image()` centres each picture on its row's `x` and `y`, in a square of side `2 * size`. `size` defaults to 16, which draws a 32 px square. Give one URL with the `src` shorthand, or a column of URLs with `channels: { src: { field } }`. A row with no URL draws nothing.
 
-The picture moves, picks and outlines like any other mark, so `move()` places it.
+Elicit.js draws each picture as a rect filled with the picture, so a picture takes edits, picks and hover outlines like any other mark. `move()` places a picture.
 
 <Example
   code={placeEachForecast}
-  title="Place each forecast"
-  blurb="Each row names its icon in src; move() writes both coordinates."
+  title="Weather icons placed by chance and impact"
+  blurb="The src channel reads each row's icon URL from the icon field. move() writes chance and impact as you drag an icon."
   try={(
     <>
       <b>Drag</b> each icon to how likely and how disruptive you think that day's weather is.
@@ -40,27 +40,27 @@ The picture moves, picks and outlines like any other mark, so `move()` places it
 
 <Section id="inside" title="Pictures inside marks">
 
-Set the `image` channel on a mark with a shape and the picture replaces its fill. The mark keeps its stroke, its edits and its geometry. `fillOpacity` and `opacity` fade the picture. A hover or selection effect that sets `fill` shows its colour in place of the picture.
+Set the `image` channel on a mark that draws a shape, and the picture replaces the shape's fill. The mark keeps its stroke, its edits and its geometry. `fillOpacity` and `opacity` fade the picture. A hover or selection effect that sets `fill` shows the effect's colour in place of the picture.
 
-`repeat` repeats the picture from where `position` puts it, as `background-repeat` does. With `fit: 'contain'`, `position: 'bottom'` and `repeat: 'repeat-y'`, each picture is as wide as the bar and they stack up from its base, so a taller bar shows more copies.
+`repeat` repeats the picture from where `position` puts the picture, as `background-repeat` does. With `fit: 'contain'`, `position: 'bottom'` and `repeat: 'repeat-y'`, each copy of the picture takes the bar's width, and the copies stack up from the bar's base. A taller bar then shows more copies.
 
 <Example
   code={peopleInABar}
   title="People in a bar"
-  blurb={'image: { value, fit: "contain", position: "bottom", repeat: "repeat-y" }'}
+  blurb={'The image channel sets fit: "contain", position: "bottom" and repeat: "repeat-y", so copies of the person icon stack up from the base of each bar. move() on y sets people.'}
   try={(
     <>
-      <b>Drag</b> a bar up or down.
+      <b>Drag</b> a bar up or down. The bar shows more or fewer people.
     </>
   )}
 />
 
-On a `waffle`, each filled cell shows the picture and empty cells stay the track. With one cell per person, the chart is a pictogram.
+On a `waffle`, each filled cell shows the picture, and empty cells keep the track colour. With one cell per person, the waffle draws a pictogram.
 
 <Example
   code={aPictogramWaffle}
-  title="A pictogram you fill"
-  blurb="100 cells, one per person; edit.waffle.fill() sets how many are filled."
+  title="A pictogram that you fill"
+  blurb="The waffle draws 100 cells, one for each person. edit.waffle.fill() on count sets how many cells are filled."
   try={(
     <>
       <b>Drag</b> up or down the grid to set how many people out of 100.
@@ -72,14 +72,14 @@ On a `waffle`, each filled cell shows the picture and empty cells stay the track
 
 <Section id="settings" title="Fit, position and repeat">
 
-The settings are params of the channel, next to its `field` or `value`: `image: { field: 'photo', fit: 'contain', position: 'top' }`. A mark's box is its shape's bounding box. An `image()`'s box is its square.
+Set `fit`, `position` and `repeat` as params of the channel, next to its `field` or `value`: `image: { field: 'photo', fit: 'contain', position: 'top' }`. On a mark, the picture's box is the shape's bounding box. On `image()`, the box is the picture's square.
 
-- `fit` sizes the picture, as `object-fit`. `'cover'` fills the box and crops what spills over; `'contain'` shows all of it; `'fill'` stretches it to the box; `'none'` keeps the picture's own size; `'scale-down'` is the smaller of `'none'` and `'contain'`. The default is `'cover'` on `image` and `'contain'` on `src`.
-- `position` places the picture in what room is left, as `object-position` and `background-position`. It takes keywords (`'center'`, `'top'`, `'bottom left'`) and percentages (`'25% 75%'`). The default is `'center'`.
-- `repeat` repeats the picture across the box, as `background-repeat`: `'no-repeat'` (the default), `'repeat'`, `'repeat-x'` or `'repeat-y'`. It applies to `image` only, since an `<img>` does not repeat.
+- `fit` sizes the picture, as `object-fit` does. `'cover'` fills the box and crops the overflow. `'contain'` shows the whole picture. `'fill'` stretches the picture to the box. `'none'` keeps the picture's own size. `'scale-down'` takes the smaller size of `'none'` and `'contain'`. `fit` defaults to `'cover'` on `image` and `'contain'` on `src`.
+- `position` places the picture in the room left in the box, as `object-position` and `background-position` do. `position` takes keywords (`'center'`, `'top'`, `'bottom left'`) and percentages (`'25% 75%'`), and defaults to `'center'`.
+- `repeat` repeats the picture across the box, as `background-repeat` does: `'no-repeat'`, `'repeat'`, `'repeat-x'` or `'repeat-y'`. `repeat` defaults to `'no-repeat'`. Only the `image` channel takes `repeat`, as an `<img>` has no repeat. On `src`, `repeat` logs a warning.
 
-`fit: 'none'` and `'scale-down'` read the picture's own width and height. Give an SVG explicit `width` and `height` attributes, or these use its default size.
+Every `fit` except `'fill'` reads the picture's natural width and height, as the browser reports them. `'none'` and `'scale-down'` draw the picture at that size, and `'cover'` and `'contain'` take the picture's aspect ratio from it. Chrome and Safari report 300 × 150 px for an SVG without `width` and `height` attributes, whatever the SVG's `viewBox`. Give an SVG explicit `width` and `height` attributes.
 
-`arc`, `line`, `text` and the other marks draw no `image` channel and log a warning when given one.
+`arc`, `line`, `text` and the other marks ignore an `image` channel and log a warning.
 
 </Section>

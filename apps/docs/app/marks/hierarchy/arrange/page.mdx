@@ -16,55 +16,63 @@ export default function Layout({ children }) {
 
 # Arranging contents
 
-<Lead>An arrangement rule in `layout` places a container&rsquo;s contents. `layout.row`, `layout.column` and `layout.grid` put them in slots, and `layout.pack` draws them together. In a row, column or grid, the order is the answer.</Lead>
+<Lead>An arrangement rule in `layout` places the contents of each container. `layout.row`, `layout.column` and `layout.grid` put the contents in slots, and `layout.pack` draws the contents together until they touch. In a row, column or grid, the order of the contents records the answer.</Lead>
 
 <Section id="arrange" title="Arranging contents">
 
-Add an arrangement rule to `layout` to place contents in slots or packed clusters. See [Layout](/layout) for the full vocabulary, including flat tables and networks.
+Add an arrangement rule to `layout` to place a container&rsquo;s contents in slots or in a packed cluster. See [Layout](/layout) for every layout rule, including the rules for flat tables and networks.
 
-| Rule | Contents |
+| Rule | Where the contents go |
 | --- | --- |
-| `layout.dodge({ gap, where, in })` | Where you drop them, pushed apart when they overlap. |
-| `layout.row({ gap, stretch, in })` | Left to right from the top-left. A row with a fixed width wraps at it. |
-| `layout.column({ gap, stretch, in })` | Top to bottom from the top-left. A column with a fixed height wraps at it. |
-| `layout.grid({ columns, gap, in })` | Equal cells, the size of the largest node, `columns` to a row. |
-| `layout.pack({ gap, keep, in })` | Drawn together where you drop them, touching. |
+| `layout.dodge({ gap, where, in })` | Each node stays where you drop it, and overlapping nodes move apart. |
+| `layout.row({ gap, stretch, in })` | Left to right from the top-left. A row with a fixed width wraps at that width. |
+| `layout.column({ gap, stretch, in })` | Top to bottom from the top-left. A column with a fixed height wraps at that height. |
+| `layout.grid({ columns, gap, in })` | Into cells of equal size, each as large as the largest node, with `columns` cells to a row. |
+| `layout.pack({ gap, keep, in })` | Each node moves in from where you drop it until the node touches the others. |
 
-In a hierarchy, `row`, `column`, `grid` and `pack` default to `in: "containers"`. Pass `in: "roots"` to arrange top-level nodes, `in: "all"` for both, or `in: (d) => …` to arrange different container kinds differently — for example `layout.row({ in: "roots" })` beside `layout.column({ in: (d) => d.kind === "lane" })`.
+In a hierarchy, `in` defaults to `"containers"` for `row`, `column`, `grid` and `pack`. Pass `in: "roots"` to arrange the top-level nodes, or `in: "all"` to arrange the top-level nodes and the contents of every container. Pass `in: (d) => …` to give each kind of container its own arrangement, for example `layout.row({ in: "roots" })` beside `layout.column({ in: (d) => d.kind === "lane" })`.
 
-In a row, column or grid, the order of the contents is the answer. Drag a node within its container to reorder it. Drop one into a container and it takes the nearest slot. While you drag, the other nodes open a space where it will land. On release, every node snaps to its slot.
+In a row, column or grid, the order of the contents records the answer. Drag a node within its container to move the node to another slot. A node dropped into a container takes the nearest slot. During a drag, the other nodes open a space where the dragged node will land. On release, every node moves into its slot.
 
-A pack has no order. A node you drop there moves in to touch the others, and the others stay where they are. Nothing in a pack moves until you let go, so the node you aim at holds still. Round nodes pack as circles. Boxes pack as boxes, so they meet edge to edge.
+A pack records no order. A node dropped into a pack moves in until the node touches the other nodes, and the other nodes keep their places. The nodes in a pack hold still until you release, so the node you aim at stays under the pointer. When every node in a pack is round, the nodes pack as circles. Otherwise the nodes pack as boxes and meet edge to edge.
 
 `keep` sets how a dropped node moves in:
 
-| `keep` | The node moves |
+| `keep` | Where the dropped node moves |
 | --- | --- |
-| `"distance"` | To the free spot nearest where you let go. The default. |
-| `"angle"` | Straight towards the node in the middle of the pack, or away from it, until it touches. Its direction from the middle stays the same. |
+| `"distance"` | To the free spot nearest the release point. `keep` defaults to `"distance"`. |
+| `"angle"` | Along a straight line towards or away from the node in the middle of the pack, until the dropped node touches another node. The dropped node keeps its direction from the middle. |
 
-Use `"angle"` when where a node sits around the middle is the answer.
+Use `"angle"` when the direction of each node from the middle records the answer.
 
-`gap` is the space between slots, 8px by default. `columns` sets a grid's cells to a row. Without it, a grid fills a fixed width, or makes a square.
+`gap` sets the space between slots, and defaults to 8px. `columns` sets how many cells a grid puts in a row. Without `columns`, a grid fits as many cells as a fixed width takes, or else forms the smallest square.
 
 ```js
 layout: [
-  layout.hierarchy.contain({ padding: { top: 30, right: 10, bottom: 10, left: 10 }, fit: true }),
+  layout.hierarchy.contain({
+    padding: {
+      top: 30,
+      right: 10,
+      bottom: 10,
+      left: 10,
+    },
+    fit: true,
+  }),
   layout.column({ gap: 6 }),
-]
+],
 ```
 
-The order is read from the `x` and `y` columns, which hold each node's slot. A fitted container keeps its top-left corner and grows right and down, or shrinks up and left. A node that joins or leaves it, or moves inside it, changes only its size, never where it sits. A pack is fitted round its contents.
+Elicit.js reads the order from the `x` and `y` columns, which hold each node&rsquo;s slot. A fitted row, column or grid container keeps its top-left corner, and grows right and down or shrinks up and left. A node that joins the container, leaves the container or moves inside the container changes only the container&rsquo;s size, and the corner stays in place. A fitted pack container takes the box round its contents, wherever the contents sit.
 
 <Example
   code={kanban}
-  title="A board that grows"
-  blurb="layout.column({ gap: 6 }) — each lane stacks its cards and fits round them."
+  title="A board whose lanes grow to fit their cards"
+  blurb="layout.column({ gap: 6 }) stacks the cards in each lane, and fit: true sizes each lane round its cards."
   tall
   try={(
     <>
       <b>Drag</b> Pilot study above Write survey. <b>Drag</b> Ethics form into Done,
-      between the cards there. Doing returns to its default size.
+      between the cards in Done. Doing, now empty, returns to its default size.
     </>
   )}
 />
@@ -72,45 +80,46 @@ The order is read from the `x` and `y` columns, which hold each node's slot. A f
 <Example
   code={rows}
   title="Rows inside rows"
-  blurb="layout.row({ gap: 6 }) — rows hold tiles and other rows, at any depth."
+  blurb="layout.row({ gap: 6 }) lines up each row's contents left to right. A row holds tiles and other rows, at any depth."
   try={(
     <>
-      <b>Drag</b> A2 into any row. <b>Drag</b> a whole row into another one.
+      <b>Drag</b> A2 into any row. <b>Drag</b> a whole row into another row.
     </>
   )}
 />
 
 <Example
   code={grid}
-  title="A grid"
-  blurb="layout.grid({ columns: 3, gap: 8 }) — fixed boards that fill in reading order."
+  title="Items placed in a grid on two fixed boards"
+  blurb="layout.grid({ columns: 3, gap: 8 }) places each board's items in cells, three to a row, in reading order. The boards have no fit, so each board keeps its size."
   try={(
     <>
-      <b>Drag</b> items onto Drop. <b>Drag</b> an item between two others to reorder.
+      <b>Drag</b> an item onto Drop. <b>Drag</b> an item between two others to change the
+      order.
     </>
   )}
 />
 
 <Example
   code={pack}
-  title="Packed circles"
-  blurb="layout.pack({ gap: 3 }) — an item lands where you drop it, touching the others."
+  title="Items packed as circles inside sets"
+  blurb="layout.pack({ gap: 3 }) moves a dropped item in from the release point until the item touches the others."
   try={(
     <>
-      <b>Drag</b> Rain into Unlikely. <b>Drag</b> every item out of a set and it returns
-      to its default radius.
+      <b>Drag</b> Rain into Unlikely. <b>Drag</b> every item out of a set, and the empty
+      set returns to its default radius.
     </>
   )}
 />
 
 <Example
   code={packBoxes}
-  title="Packed boxes"
-  blurb={'layout.pack({ keep: "angle", gap: 6 }) — a card keeps its direction from Price.'}
+  title="Cards packed as boxes round Price"
+  blurb={'layout.pack({ keep: "angle", gap: 6 }) moves a dropped card in until the card touches another card. The card keeps its direction from Price.'}
   try={(
     <>
-      <b>Drag</b> Fuel to the far right of the board. It slides in beside Price on
-      that side.
+      <b>Drag</b> Fuel to the far right of the board. Fuel moves in beside Price, on the
+      right side.
     </>
   )}
 />
@@ -119,30 +128,46 @@ The order is read from the `x` and `y` columns, which hold each node's slot. A f
 
 <Section id="lists" title="Lists inside nodes">
 
-A row inside a node is a node. A data-model table is a container row, and each of its fields is a row nested in it. `layout.column({ stretch: true })` stacks the fields and makes each one as wide as the table. In a column, `stretch` writes each item&rsquo;s `width` column (or `x1` and `x2`); in a row, its `height` (or `y1` and `y2`). A stretched column never wraps. In a fitted container, the container fits its widest item first, and the others stretch to it.
+A list inside a node holds one nested node row for each item. In a data model, the nodes table holds a container row for each table, and a row nested in that container for each of the table&rsquo;s fields. `layout.column({ stretch: true })` stacks the fields and makes each field as wide as the table. In a column, `stretch` writes each item&rsquo;s `width` column, or `x1` and `x2`. In a row, `stretch` writes each item&rsquo;s `height` column, or `y1` and `y2`. A stretched row or column never wraps. In a fitted container, the container first fits its widest item, and the other items stretch to the container&rsquo;s inner size.
 
-`where` on a mark picks the rows it draws, so one node table holds tables and fields, each drawn by its own mark. Here a `rect` draws the tables and a `composite` draws each field as a key badge, a name and a type. A link between two fields is a relationship.
+`where` on a mark picks the rows that the mark draws, so one node table can hold both tables and fields, each kind drawn by its own mark. In this example, a `rect` draws the tables, and a `composite` draws each field as a key badge, a name and a type. Each link between two fields records a relationship.
 
-`layout.network.layered({ where })` places the tables. A link to a field counts as a link to the table that holds it, and each table moves with its fields. The gap between ranks grows to fit the link labels in it.
+`layout.network.layered({ where })` places the tables. The layout treats a link to a field as a link to the table that holds the field, and each table moves with its fields. The gap between ranks grows to fit the link labels between the ranks.
 
 ```js
 layout: [
-  layout.hierarchy.contain({ where: entity, padding: { top: 28, right: 0, bottom: 0, left: 0 }, fit: true }),
-  layout.column({ gap: 0, stretch: true }),
-  layout.network.layered({ table: "links", where: entity, direction: "down" }),
-]
+  layout.hierarchy.contain({
+    where: entity,
+    padding: {
+      top: 28,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    },
+    fit: true,
+  }),
+  layout.column({
+    gap: 0,
+    stretch: true,
+  }),
+  layout.network.layered({
+    table: "links",
+    where: entity,
+    direction: "down",
+  }),
+],
 ```
 
-Each field has ports on its left and right sides, so a relationship leaves a field at its table's wall, level with the row. `curve: "orthogonal"` routes it round the other tables. Two tables stacked one above the other are joined on the same side, so the link loops round beside them. The `sourceArrow` and `targetArrow` channels read each end's crow's foot from a column of [marker names](/marks/network/links#markers).
+Each field has ports on its left and right sides, so a relationship leaves a field at the side of the field&rsquo;s table, level with the field&rsquo;s row. `curve: "orthogonal"` routes each relationship round the other tables. When one table sits above another, the link joins both tables on the same side and loops round beside them. The `sourceArrow` and `targetArrow` channels read each end&rsquo;s crow&rsquo;s foot from a column of [marker names](/marks/network/links#markers).
 
 <Example
   code={dataModel}
   title="A data model"
-  blurb="layout.column({ stretch: true }) — each field row spans its table, and the tables are placed by the links between their fields. Each end's crow's foot comes from the sourceEnd and targetEnd columns."
+  blurb="layout.column({ stretch: true }) makes each field row span its table. layout.network.layered places the tables by the links between their fields. The sourceEnd and targetEnd columns set the crow's foot at each end of a link."
   tall
   try={(
     <>
-      <b>Drag</b> a table by its name: its fields come with it. <b>Drag</b> from a field&rsquo;s port to another field to relate them.
+      <b>Drag</b> a table by its name, and the table&rsquo;s fields move with it. <b>Drag</b> from a field&rsquo;s port to another field to add a relationship.
     </>
   )}
 />

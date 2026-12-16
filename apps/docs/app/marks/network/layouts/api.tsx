@@ -6,10 +6,12 @@ export const api: ApiEntry[] = [
     json: ['layout.network.layered', 'layout.network.tree', 'layout.network.force'],
     summary: (
       <>
-        Place nodes from their links. Each places the nodes a links table joins.{" "}
-        <code className="inline">layered</code> and <code className="inline">force</code> take
-        the only links table, and <code className="inline">tree</code> the table declared a
-        tree. Name the table with <code className="inline">table</code> when several fit.
+        Place nodes from the links between them. Each layout places the nodes that one links
+        table joins. <code className="inline">layered</code> and{" "}
+        <code className="inline">force</code> take the dataset&rsquo;s only links table, and{" "}
+        <code className="inline">tree</code> takes the links table declared{" "}
+        <code className="inline">tree: true</code> or <code className="inline">nesting: true</code>.
+        Name the table with <code className="inline">table</code> when several tables fit.
       </>
     ),
     signatures: [
@@ -22,13 +24,13 @@ export const api: ApiEntry[] = [
         name: "direction",
         type: "'down' | 'right' | 'up' | 'left' (tree also 'radial')",
         default: "'down'",
-        desc: <>Which way links run (<code className="inline">layered</code>) or the tree grows from its root (<code className="inline">tree</code>).</>,
+        desc: <>Sets the way links run in <code className="inline">layered</code>, or the way the tree grows from its root in <code className="inline">tree</code>.</>,
       },
       {
         name: "gap",
         type: "number",
         default: "24 (layered), 12 (tree), 8 (force)",
-        desc: <>Space in px between neighbouring boxes.</>,
+        desc: <>Sets the space in px between neighbouring boxes.</>,
       },
       {
         name: "rankGap",
@@ -36,8 +38,8 @@ export const api: ApiEntry[] = [
         default: "48 (layered), 40 (tree)",
         desc: (
           <>
-            Space in px between ranks or depths. On <code className="inline">layered</code>, a gap that a link label crosses
-            grows to fit the largest such label, plus room each side.
+            Sets the space in px between ranks or depths. In <code className="inline">layered</code>, a gap that link labels
+            cross grows to fit the largest of those labels, plus room on each side.
           </>
         ),
       },
@@ -45,7 +47,7 @@ export const api: ApiEntry[] = [
         name: "force.length",
         type: "number",
         default: "100",
-        desc: <>Distance in px between the centres of two linked nodes.</>,
+        desc: <>Sets the distance in px between the centres of two linked nodes.</>,
       },
       {
         name: "place",
@@ -53,9 +55,9 @@ export const api: ApiEntry[] = [
         default: "'new'",
         desc: (
           <>
-            <code className="inline">"new"</code> positions only rows with no position;{" "}
+            <code className="inline">"new"</code> positions only rows with no position.{" "}
             <code className="inline">"all"</code> redraws every row when the nodes or links change.
-            Locked rows stay put.
+            Locked rows keep their places under both settings.
           </>
         ),
       },
@@ -65,8 +67,8 @@ export const api: ApiEntry[] = [
         default: "every node (the top-level rows in a chart that draws containers)",
         desc: (
           <>
-            Picks the nodes the layout places. The others stay where they are. In a chart that draws containers, a link
-            from a row inside a placed container counts as a link from that container.
+            Picks the nodes that the layout places. The other nodes stay where they are. In a chart that draws
+            containers, a link from a row inside a placed container counts as a link from the container.
           </>
         ),
       },
@@ -76,8 +78,8 @@ export const api: ApiEntry[] = [
         default: "the only table that fits",
         desc: (
           <>
-            The links table the layout follows. <code className="inline">tree</code> draws the
-            tree in any links table you name, and leaves out the links that break one.
+            Names the links table that the layout follows. <code className="inline">tree</code> draws
+            a tree from any links table you name, and leaves out the links that break the tree.
           </>
         ),
       },

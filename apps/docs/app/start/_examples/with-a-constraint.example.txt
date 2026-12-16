@@ -1,23 +1,40 @@
 const chart = Elicit({
-  width: 380, height: 240,
-  margins: { top: 16, right: 16, bottom: 28, left: 40 },
+  width: 380,
+  height: 240,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 40,
+  },
   data: [
-    { cat: "A", n: 25 }, { cat: "B", n: 25 },
-    { cat: "C", n: 25 }, { cat: "D", n: 25 },
+    { cat: "A", n: 25 },
+    { cat: "B", n: 25 },
+    { cat: "C", n: 25 },
+    { cat: "D", n: 25 },
   ],
   schema: {
     cat: ["A", "B", "C", "D"],
-    n:   [0, 100],
+    n: [0, 100],
   },
-  // A rule about the DATA, not about any one mark. It holds for every edit.
+  // Constraints check every edit, from any mark.
   constraints: [
     clamp({ min: 0 }),
-    maintainSum({ total: 100, strategy: "redistribute" }),
+    maintainSum({
+      total: 100,
+      strategy: "redistribute",
+    }),
   ],
   marks: [
     barY({
       fill: "#50AEB7",
-      channels: { x: "cat", y: { field: "n", edit: move() } },
+      channels: {
+        x: "cat",
+        y: {
+          field: "n",
+          edit: move(),
+        },
+      },
     }),
   ],
 });

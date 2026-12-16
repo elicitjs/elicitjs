@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['axis'],
     summary: (
       <>
-        The implicit layer. Every key desugars into the <code className="inline">axis</code> and <code className="inline">grid</code> marks below, and an explicit one you compose yourself always wins over the injected one.
+        The spec&rsquo;s <code className="inline">axes</code> key builds the <code className="inline">axis</code> and <code className="inline">grid</code> elements below for each positional channel. An axis or grid that you compose yourself replaces the one that <code className="inline">axes</code> would build on that channel.
       </>
     ),
     signatures: [
@@ -21,7 +21,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Options for that channel&rsquo;s axis — any option in the table below. <code className="inline">false</code> suppresses the channel.
+            Options for the channel&rsquo;s axis: any option in the axis table below, plus <code className="inline">grid</code>. <code className="inline">false</code> removes the channel&rsquo;s axis and grid.
           </>
         ),
       },
@@ -31,7 +31,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Draw the <code className="inline">count</code> axis of a counting mark (<a href="/marks/waffle">waffle</a>, <a href="/marks/dotstack">dotStack</a>). It sits on whichever side that mark stacks along. Pass an object for the usual axis options.
+            Draws the <code className="inline">count</code> axis of a counting mark, such as <a href="/marks/waffle">waffle</a> or <a href="/marks/dotstack">dotStack</a>. The count axis sits on the side along which the mark stacks. Pass an object to set the usual axis options.
           </>
         ),
       },
@@ -41,14 +41,14 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            Cross both axes at zero, instead of the left/bottom frame. Inferred <code className="inline">true</code> when a <a href="/marks/trend">trend</a> is present and you wrote no <code className="inline">axes</code> at all; state it either way to override.
+            Crosses both axes at zero, in place of the frame on the left and bottom. When the spec has no <code className="inline">axes</code> key and the chart has a <a href="/marks/trend">trend</a> mark, <code className="inline">origin</code> defaults to <code className="inline">true</code>. Set <code className="inline">origin</code> to <code className="inline">true</code> or <code className="inline">false</code> to override the default.
           </>
         ),
       },
     ],
     returns: (
       <>
-        The injected <code className="inline">axis</code> / <code className="inline">grid</code> marks, in the background layer.
+        The <code className="inline">axis</code> and <code className="inline">grid</code> elements that <code className="inline">axes</code> adds, drawn in the background layer behind the data marks.
       </>
     ),
   },
@@ -57,7 +57,7 @@ export const api: ApiEntry[] = [
     json: ['elements.axis', 'elements.axisX', 'elements.axisY'],
     summary: (
       <>
-        A spine, ticks, labels and an optional title for one channel’s scale. Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>, or reach it through the <code className="inline">axes</code> option above.
+        Draws a spine, ticks, labels and an optional title for one channel’s scale. Import <code className="inline">elements</code> from <code className="inline">elicitjs</code>, or configure the axis through the <code className="inline">axes</code> key above.
       </>
     ),
     signatures: [
@@ -68,25 +68,37 @@ export const api: ApiEntry[] = [
         name: "channel",
         type: "'x' | 'y'",
         default: "'x'",
-        desc: "Which scale to draw (pinned by axisX/axisY).",
+        desc: (
+          <>
+            The channel whose scale the axis draws. <code className="inline">axisX</code> and <code className="inline">axisY</code> set <code className="inline">channel</code>.
+          </>
+        ),
       },
       {
         name: "anchor",
         type: "'bottom'|'top'|'left'|'right'",
         default: "per axis",
-        desc: "Which side the axis sits on.",
+        desc: (
+          <>
+            The side the axis sits on. <code className="inline">anchor</code> defaults to <code className="inline">'bottom'</code> on x and <code className="inline">'left'</code> on y.
+          </>
+        ),
       },
       {
         name: "transform",
         type: "(ctx) => {x?,y?}",
         default: "—",
-        desc: "Override the base translate — cross at the origin, or a centred 1D axis.",
+        desc: (
+          <>
+            Returns <code className="inline">{'{'} x?, y? {'}'}</code> to replace the axis&rsquo;s position, for an axis that crosses at the origin or a centred one-dimensional axis. An axis with a <code className="inline">transform</code> reserves no margin.
+          </>
+        ),
       },
       {
         name: "ticks",
         type: "number",
         default: "5",
-        desc: "Approximate tick count (linear scales).",
+        desc: "The approximate number of ticks on a continuous scale.",
       },
       {
         name: "tickValues",
@@ -94,7 +106,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Explicit tick values (overrides <code className="inline">ticks</code>).
+            The exact tick values. <code className="inline">tickValues</code> overrides <code className="inline">ticks</code>.
           </>
         ),
       },
@@ -102,13 +114,21 @@ export const api: ApiEntry[] = [
         name: "tickFormat",
         type: "string | fn",
         default: "auto",
-        desc: "A d3-format string or a formatter function. A newline in a label breaks it onto a second line.",
+        desc: (
+          <>
+            A d3-format string or a formatter function. On a temporal scale, a string is a d3-time-format specifier, such as <code className="inline">"%b %Y"</code>. A <code className="inline">\n</code> in a label starts a second line.
+          </>
+        ),
       },
       {
         name: "tickSize",
         type: "number | (v, i) => number",
         default: "theme (6)",
-        desc: "Tick mark length in pixels; 0 draws none. A function sets each tick's length.",
+        desc: (
+          <>
+            The tick length in px. <code className="inline">0</code> draws no ticks. A function <code className="inline">(v, i) =&gt; number</code> sets each tick&rsquo;s length.
+          </>
+        ),
       },
       {
         name: "tickPadding",
@@ -120,19 +140,27 @@ export const api: ApiEntry[] = [
         name: "labelAngle",
         type: "number",
         default: "theme (0)",
-        desc: "Tick-label rotation in degrees, counter-clockwise like a mark's angle. The axis reserves the room the turned labels need.",
+        desc: (
+          <>
+            The rotation of the tick labels in degrees, counter-clockwise like a mark&rsquo;s <code className="inline">angle</code>. The axis reserves the room that the turned labels need.
+          </>
+        ),
       },
       {
         name: "title",
         type: "string",
         default: "—",
-        desc: "Axis title, centred along the axis and pushed past the tick labels. A y title is rotated to run along its axis.",
+        desc: "The axis title, centred along the axis past the tick labels. A y title turns to run along the axis.",
       },
       {
         name: "titleAngle",
         type: "number",
         default: "90 left · -90 right",
-        desc: "Rotation of the title in degrees. 0 lays a y title flat. On an x axis the title is flat unless set.",
+        desc: (
+          <>
+            The title&rsquo;s rotation in degrees. <code className="inline">0</code> lays a y title flat. An x title stays flat unless <code className="inline">titleAngle</code> is set.
+          </>
+        ),
       },
       {
         name: "stroke / strokeWidth / line",
@@ -140,7 +168,7 @@ export const api: ApiEntry[] = [
         default: "theme (#6b7280 / 1 / true)",
         desc: (
           <>
-            Spine and tick colour and width; <code className="inline">line: false</code> drops the spine. <code className="inline">stroke</code> also takes <code className="inline">(v, i) =&gt; colour</code> per tick.
+            The colour and width of the spine and ticks. <code className="inline">line: false</code> removes the spine. <code className="inline">stroke</code> also takes <code className="inline">(v, i) =&gt; colour</code> for each tick.
           </>
         ),
       },
@@ -150,7 +178,7 @@ export const api: ApiEntry[] = [
         default: "theme (#374151 / 10)",
         desc: (
           <>
-            Label paint (labels are text nodes, so they take a <code className="inline">fill</code>). <code className="inline">fill</code> and <code className="inline">fontWeight</code> also take a per-tick function.
+            The paint of the tick labels. A label is text, so <code className="inline">fill</code> sets the label&rsquo;s colour. <code className="inline">fill</code> and <code className="inline">fontWeight</code> also take a function for each tick.
           </>
         ),
       },
@@ -158,31 +186,47 @@ export const api: ApiEntry[] = [
         name: "titleFill / titleFontSize / titleFontWeight / titlePadding",
         type: "style",
         default: "theme (label fill / fontSize + 1 / — / 0)",
-        desc: "The title's paint, and extra pixels between the labels and the title.",
+        desc: (
+          <>
+            The title&rsquo;s paint, and <code className="inline">titlePadding</code>, the extra gap in px between the labels and the title.
+          </>
+        ),
       },
       {
         name: "labelAlign / labelOffset",
         type: "'start' | 'middle' | 'end' / number",
         default: "theme (side's own / 0)",
-        desc: "A tick label's text-anchor, and pixels every label moves along the axis. With a negative tickPadding, labelAlign: 'start' on a left axis puts the labels inside the plot.",
+        desc: (
+          <>
+            <code className="inline">labelAlign</code> sets each tick label&rsquo;s text-anchor, and <code className="inline">labelOffset</code> moves every label along the axis, in px. With a negative <code className="inline">tickPadding</code>, <code className="inline">labelAlign: 'start'</code> on a left axis puts the labels inside the plot.
+          </>
+        ),
       },
       {
         name: "titleAnchor",
         type: "'start' | 'middle' | 'end'",
         default: "theme ('middle')",
-        desc: "Where the title sits along the axis; 'end' is the right of x, the top of y. A flat y title at an end sits past it, over the plot: leave room in that margin.",
+        desc: (
+          <>
+            Where the title sits along the axis. <code className="inline">'end'</code> places the title at the right of an x axis or the top of a y axis. A flat y title at either end sits beyond that end of the axis, above or below the plot, so leave room in that margin.
+          </>
+        ),
       },
       {
         name: "offset",
         type: "number",
         default: "0",
-        desc: "Move the axis this many pixels away from the plot.",
+        desc: "Moves the axis away from the plot by this many px.",
       },
       {
         name: "grid",
         type: "boolean | grid options",
         default: "false",
-        desc: "In the global axes config, also add a matching grid. An object styles it (strokeDash, zero, …).",
+        desc: (
+          <>
+            In the <code className="inline">axes</code> key, <code className="inline">grid: true</code> adds a grid at the axis&rsquo;s ticks, and an object also styles the grid, as with <code className="inline">strokeDash</code> or <code className="inline">zero</code>. On an axis that you compose yourself, <code className="inline">grid</code> draws nothing and logs a warning: add <code className="inline">elements.gridX()</code> or <code className="inline">elements.gridY()</code> beside the axis.
+          </>
+        ),
       },
       {
         name: "edit / edits",
@@ -190,45 +234,49 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            An axis is inert until you give it one. <code className="inline">edit.axis.scale()</code> drags the domain; see <a href="/editing/axis">Editing the scale</a>.
+            An axis takes no gesture until you give the axis an edit. <code className="inline">edit.axis.scale()</code> changes the domain when you drag an end of the axis. See <a href="/editing/axis">editing the scale</a>.
           </>
         ),
       },
       {
         name: "field",
         type: "string",
-        default: "the scale's first field",
-        desc: "Which column an edit on this axis writes, when the scale carries several.",
+        default: "every field on the scale",
+        desc: (
+          <>
+            Names the one field whose domain an edit on this axis writes. Without <code className="inline">field</code>, an edit on the axis writes the domain of every field on the axis&rsquo;s scale.
+          </>
+        ),
       },
       {
         name: "table",
         type: "string",
         default: "the primary table",
-        desc: "Which table that edit writes to, by name.",
+        desc: "The name of the table that an edit on this axis writes.",
       },
       {
         name: "handleColor / handleSize",
         type: "string / number",
         default: "theme / 5",
-        desc: "The grip an axis edit draws. Inert axes draw none.",
+        desc: "The colour and size of the grips that an axis edit draws. An axis without an edit draws no grips.",
       },
       {
         name: "id",
         type: "string",
         default: "—",
-        desc: "Stable identity, as on every mark.",
+        desc: "Gives the axis one identity across renders, as on every mark.",
       },
     ],
     returns: (
       <>
-        A chart <b>element</b> emitting <code className="inline">line</code> + <code className="inline">text</code> nodes; redraws as the domain grows.
+        A chart <b>element</b> that draws <code className="inline">line</code> and <code className="inline">text</code> nodes in the background layer, and redraws when the domain changes.
       </>
     ),
   },
   {
     name: "grid · gridX · gridY",
     json: ['elements.grid', 'elements.gridX', 'elements.gridY'],
-    summary: "Full-span gridlines across the plot, one per tick.",
+    summary: "Draws a line across the whole plot at each tick of one channel's scale.",
     signatures: [
       "gridY({ ticks, tickValues, stroke, strokeWidth }) → ChartElement",
     ],
@@ -237,13 +285,17 @@ export const api: ApiEntry[] = [
         name: "channel",
         type: "'x' | 'y'",
         default: "'x'",
-        desc: "Which scale to draw lines for (pinned by gridX/gridY).",
+        desc: (
+          <>
+            The channel whose scale sets the lines. <code className="inline">gridX</code> and <code className="inline">gridY</code> set <code className="inline">channel</code>.
+          </>
+        ),
       },
       {
         name: "ticks",
         type: "number",
         default: "5",
-        desc: "Approximate line count.",
+        desc: "The approximate number of lines on a continuous scale.",
       },
       {
         name: "tickValues",
@@ -251,7 +303,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Explicit positions (overrides <code className="inline">ticks</code>).
+            The exact values at which lines draw. <code className="inline">tickValues</code> overrides <code className="inline">ticks</code>.
           </>
         ),
       },
@@ -259,30 +311,42 @@ export const api: ApiEntry[] = [
         name: "stroke / strokeWidth / strokeDash / opacity",
         type: "style",
         default: "theme (#e5e7eb / 1)",
-        desc: "Line paint. stroke, strokeWidth and strokeDash also take (v, i) => value per line.",
+        desc: (
+          <>
+            The paint of the lines. <code className="inline">stroke</code>, <code className="inline">strokeWidth</code> and <code className="inline">strokeDash</code> also take <code className="inline">(v, i) =&gt; value</code> for each line.
+          </>
+        ),
       },
       {
         name: "zero",
         type: "boolean | { stroke, strokeWidth, strokeDash }",
         default: "theme (none)",
-        desc: "An emphasised line at 0 on a continuous scale. true takes the theme's grid.zero style.",
+        desc: (
+          <>
+            Draws an emphasised line at 0 on a continuous scale whose domain contains 0. <code className="inline">true</code> takes the theme&rsquo;s <code className="inline">grid.zero</code> style, and an object sets a style of its own.
+          </>
+        ),
       },
       {
         name: "bandPosition",
         type: "number",
         default: "theme (0.5)",
-        desc: "On a band axis, where in each band a line sits: 0 its start edge, so the lines run between the categories.",
+        desc: (
+          <>
+            On a band scale, the position of each line within its band, from <code className="inline">0</code> at the band&rsquo;s start edge to <code className="inline">1</code> at its end. <code className="inline">0</code> draws the lines between the categories.
+          </>
+        ),
       },
       {
         name: "id",
         type: "string",
         default: "—",
-        desc: "Stable identity, as on every mark.",
+        desc: "Gives the grid one identity across renders, as on every mark.",
       },
     ],
     returns: (
       <>
-        A chart <b>element</b> emitting one full-span <code className="inline">line</code> per tick.
+        A chart <b>element</b> that draws one <code className="inline">line</code> across the plot at each tick.
       </>
     ),
   },
@@ -291,7 +355,7 @@ export const api: ApiEntry[] = [
     json: ['plot.rule', 'plot.ruleX', 'plot.ruleY'],
     summary: (
       <>
-        A straight reference line at a value on one axis — or, with a pair of endpoint channels, a <b>span</b> segment (a lollipop stem / error-bar whisker) at a category. An ordinary editable mark: put an <code className="inline">edit</code> on an endpoint channel and its cap becomes a handle. A rule with no edit is left <code className="inline">pointerEvents:"none"</code> by the engine, so an inert whisker never swallows a sibling handle’s drag.
+        Draws a straight reference line across the plot at a value on one axis. With a pair of endpoint channels, a rule draws a <b>span</b>: a segment at a category, such as a lollipop stem or an error-bar whisker. Put an <code className="inline">edit</code> on an endpoint channel to make that end draggable. Elicit.js sets <code className="inline">pointerEvents: "none"</code> on a rule with no edit, so a whisker passes drags through to the handles beside it.
       </>
     ),
     signatures: [
@@ -305,7 +369,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            The value channel — <code className="inline">{'{'} datum {'}'}</code> for a constant, <code className="inline">{'{'} field {'}'}</code> for one rule per row. <code className="inline">y1/y2</code> or <code className="inline">x1/x2</code> switch to span mode.
+            The value channel takes <code className="inline">{'{'} datum {'}'}</code> for one constant rule, or <code className="inline">{'{'} field {'}'}</code> for one rule per row. A <code className="inline">y1</code>/<code className="inline">y2</code> or <code className="inline">x1</code>/<code className="inline">x2</code> channel switches the rule to span mode.
           </>
         ),
       },
@@ -315,7 +379,7 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            Which axis carries the reference value (<code className="inline">'vertical'</code> = y). Inferred from the bound channel; <code className="inline">ruleY / ruleX</code> pin it.
+            The axis that carries the reference value: <code className="inline">'vertical'</code> places the value on y. Elicit.js infers <code className="inline">orientation</code> from the channels, and <code className="inline">ruleY</code> and <code className="inline">ruleX</code> set it.
           </>
         ),
       },
@@ -325,7 +389,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            As on any mark. A per-channel <code className="inline">edit</code> makes that endpoint draggable.
+            Mark-level edits, as on any mark. An <code className="inline">edit</code> on an endpoint channel makes that endpoint draggable.
           </>
         ),
       },
@@ -333,19 +397,27 @@ export const api: ApiEntry[] = [
         name: "discreteScale",
         type: "'band' | 'point'",
         default: "—",
-        desc: "Which variant of a categorical axis the rule sits on. Left unset so a composite can stamp its own.",
+        desc: (
+          <>
+            The scale type, <code className="inline">'band'</code> or <code className="inline">'point'</code>, of a categorical axis that the rule sits on. <code className="inline">discreteScale</code> stays unset by default, so a composite can set its own.
+          </>
+        ),
       },
       {
         name: "strokeDash",
         type: "string",
         default: "—",
-        desc: "Dash pattern passthrough.",
+        desc: (
+          <>
+            The dash pattern of the line, such as <code className="inline">"4 3"</code>.
+          </>
+        ),
       },
       {
         name: "stroke, strokeWidth, opacity",
         type: "style",
-        default: "stroke:'black'",
-        desc: "Standard style surface.",
+        default: "stroke: the theme's ink",
+        desc: "The line's colour, width and opacity.",
       },
     ],
     channels: [
@@ -354,24 +426,24 @@ export const api: ApiEntry[] = [
         type: "datum | field",
         desc: (
           <>
-            The reference value axis. <code className="inline">{'{'} datum: 50 {'}'}</code> is DATA space — it goes through the scale. (<code className="inline">{'{'} value: 50 {'}'}</code> would be 50 pixels.)
+            The reference value. <code className="inline">{'{'} datum: 50 {'}'}</code> takes data units and converts them through the scale. <code className="inline">{'{'} value: 50 {'}'}</code> draws at 50 px.
           </>
         ),
       },
       {
         name: "y1 / y2",
         type: "linear",
-        desc: "Span endpoints (vertical). A lone endpoint spans from the value-axis baseline.",
+        desc: "The ends of a vertical span. With one endpoint, the span starts at the baseline of the value axis.",
       },
       {
         name: "x1 / x2",
         type: "linear",
-        desc: "Span endpoints (horizontal).",
+        desc: "The ends of a horizontal span.",
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one non-interactive <code className="inline">line</code> per rule (full-extent, or a span segment).
+        A <b>mark</b> that draws one <code className="inline">line</code> per row, across the plot or as a span. A rule whose channels read no field draws one line.
       </>
     ),
   },

@@ -1,30 +1,48 @@
 const chart = Elicit({
-  width: 360, height: 300,
-  margins: { top: 16, right: 16, bottom: 28, left: 34 },
-  // Without this, axes here would still cross at zero — a trend mark is
-  // present and axes was otherwise unspecified. origin: false states the
-  // ordinary left/bottom frame explicitly instead of leaving it inferred.
+  width: 360,
+  height: 300,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 28,
+    left: 34,
+  },
+  // A chart with a trend and no `axes` crosses its axes
+  // at the origin. `origin: false` draws the axes on
+  // the left and bottom edges instead.
   axes: { origin: false },
   schema: {
-    // A domain that doesn't need to span negative values, so trend's default
-    // anchor (0, whenever 0 lies in the x domain — here that's the domain's
-    // own start) lands exactly where the y-axis is drawn, instead of
-    // floating mid-plot the way it would over a domain like [-10, 10].
-    x: { type: "quantitative", domain: [0, 20] },
-    y: { type: "quantitative", domain: [0, 20] },
+    // The x domain starts at 0, so the default anchor
+    // at 0 puts the intercept handle on the y-axis at
+    // the left edge.
+    x: {
+      type: "quantitative",
+      domain: [0, 20],
+    },
+    y: {
+      type: "quantitative",
+      domain: [0, 20],
+    },
     intercept: { type: "quantitative" },
-    slope:     { type: "quantitative" },
+    slope: { type: "quantitative" },
   },
   data: [{ intercept: 2, slope: 0.5 }],
   marks: [
     trend({
-      // grip: "probe" puts a single slope handle at the domain's far end, or
-      // where the line leaves the plot before it. Drag it anywhere: the line
-      // turns about the intercept handle through the pointer.
+      // `grip: "probe"` puts one slope handle at the
+      // far end of the x domain, or where the line
+      // leaves the plot first. A drag turns the line
+      // about the intercept handle through the pointer.
       grip: "probe",
       channels: {
-        intercept: { field: "intercept", edit: edit.trend.intercept() },
-        slope:     { field: "slope",     edit: edit.trend.slope() },
+        intercept: {
+          field: "intercept",
+          edit: edit.trend.intercept(),
+        },
+        slope: {
+          field: "slope",
+          edit: edit.trend.slope(),
+        },
       },
     }),
   ],

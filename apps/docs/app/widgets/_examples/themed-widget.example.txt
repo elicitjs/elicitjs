@@ -1,9 +1,12 @@
-// The same slider, restyled by themes.survey — answer ink, track, and labels
-// all follow the theme. See /theming.
-const chart = Elicit(widgets.slider({
-  question: "How confident are you?",
-  domain: [0, 100],
-  value: 60,
-  theme: themes.survey,
-}));
+// `themes.survey` restyles this slider. The answer ink,
+// the track and the labels all follow the theme. See
+// /theming.
+const chart = Elicit(
+  widgets.slider({
+    question: "How confident are you?",
+    domain: [0, 100],
+    value: 60,
+    theme: themes.survey,
+  }),
+);
 mount(chart.dom());
