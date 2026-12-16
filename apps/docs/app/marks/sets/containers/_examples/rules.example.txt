@@ -123,7 +123,8 @@ const chart = Elicit({
       maxDepth: 1,
       minSets: 1,
       maxSets: 2,
-      // High Risk and Low Risk are mutually exclusive.
+      // `disjoint` keeps any item from belonging to
+      // both High Risk and Low Risk.
       disjoint: (a, b) =>
         a.id === "high" && b.id === "low",
     }),

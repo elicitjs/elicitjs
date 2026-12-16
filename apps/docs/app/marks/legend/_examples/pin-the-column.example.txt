@@ -20,9 +20,9 @@ const chart = Elicit({
   },
   axes: false,
   marks: [
-    // Two marks put DIFFERENT columns on `fill`. That
-    // is two encodings, so it is two scales — different
-    // colour families, not one shared vocabulary.
+    // The two marks encode different fields on `fill`,
+    // so Elicit.js builds two scales in two colour
+    // families.
     point({
       size: 22,
       channels: {
@@ -57,11 +57,9 @@ const chart = Elicit({
       textAnchor: "start",
       fontSize: 12,
     }),
-    // `field` NAMES the encoding each legend is a key
-    // for — the one case where it is required, because
-    // the channel alone no longer identifies a scale.
-    // It doubles as the title, so neither legend
-    // restates anything.
+    // `fill` carries two encodings, so each legend
+    // names its encoding with `field`. The title
+    // defaults to the field's name.
     legendColor({
       anchor: "right",
       field: "now",

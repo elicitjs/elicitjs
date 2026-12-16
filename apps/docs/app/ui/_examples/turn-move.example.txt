@@ -52,9 +52,9 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        // The tilt is data, in degrees
-        // counter-clockwise, so there is something to
-        // turn.
+        // The `tilt` field sets the angle, in degrees
+        // counter-clockwise, so the note has an angle
+        // to turn.
         angle: {
           field: "tilt",
           scale: { range: [-180, 180] },

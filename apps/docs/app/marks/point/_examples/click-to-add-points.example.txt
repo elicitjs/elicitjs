@@ -40,11 +40,9 @@ const chart = Elicit({
           edit: move(),
         },
       },
-      // dblclick, not click: a plain click would race
-      // the move-drag on the same mark. The pointer
-      // inverts through x and y to mint the datum;
-      // group comes from the schema default. count caps
-      // the dataset.
+      // `gesture: "dblclick"` keeps creation apart from
+      // the `move()` drag on the same mark. The new row
+      // takes `group` from the schema default.
       edits: [create({ gesture: "dblclick" })],
     }),
   ],

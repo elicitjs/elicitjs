@@ -19,40 +19,40 @@ export default function Layout({ children }) {
 
 # Geo
 
-<Lead>Geo marks place rows by longitude and latitude through a chart-level `projection`, instead of x/y scales. Frame any place by fitting GeoJSON or a lon/lat bounding box in `projection.domain`, or by passing a live `d3.geo*` instance with your own `center` and `scale`. `geoBasemap({ geojson })` draws vector maps and `geoTile()` lays Web Mercator raster tiles behind your marks.</Lead>
+<Lead>Geo marks place each row by longitude and latitude through the chart&rsquo;s `projection`, in place of x and y scales. To frame a place, fit GeoJSON or a lon/lat bounding box with `projection.domain`, or pass a live `d3.geo*` instance with your own `center` and `scale`. `geoBasemap({ geojson })` draws a vector map, and `geoTile()` draws Web Mercator raster tiles behind your marks.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="locations" title="Framing a location">
 
-A bare projection name such as `projection: "mercator"` fits the whole world. Point the map at a specific place in one of three ways:
+A projection name alone, such as `projection: "mercator"`, fits the whole world. Frame a smaller place in one of three ways:
 
-- **Fit a GeoJSON object:** `projection: { type: "mercator", domain: geojson, inset: 6 }`. Any FeatureCollection, Feature, or Geometry fills the plot frame. Note that `d3-geo` treats clockwise exterior rings as the interior of a polygon (opposite to RFC 7946), so a reversed polygon zooms out to the globe and logs a warning.
-- **Fit a lon/lat bounding box (no GeoJSON needed):** pass a `MultiPoint` of the southwest and northeast corners as `domain`: `domain: { type: "MultiPoint", coordinates: [[west, south], [east, north]] }`. A `MultiPoint` has no ring winding, so it fits any rectangle reliably.
-- **Centre on `[lon, lat]` and zoom level:** pass a live `d3.geoMercator()` instance directly as `projection`. Options such as `center` and `scale` belong on a `d3.geo*` instance rather than the plain `projection` options object. For Web Mercator tiles, slippy-map zoom level `z` converts directly to scale with `(256 * 2 ** z) / (2 * Math.PI)`, and `translate([innerWidth / 2, innerHeight / 2])` puts `center` in the middle of the plot.
+- To fit a GeoJSON object, pass the object as `domain`: `projection: { type: "mercator", domain: geojson, inset: 6 }`. The projection fits any FeatureCollection, Feature or Geometry to the plot frame. `d3-geo` expects exterior rings wound clockwise, the opposite of RFC 7946. `d3-geo` reads a polygon wound counterclockwise, the RFC 7946 winding, as covering the rest of the globe. The map then fits the whole world, and Elicit.js logs a warning.
+- To fit a lon/lat bounding box, pass a `MultiPoint` of the southwest and northeast corners as `domain`: `domain: { type: "MultiPoint", coordinates: [[west, south], [east, north]] }`. A `MultiPoint` has no rings to wind, so the projection fits the box in any region, with no GeoJSON file.
+- To centre on `[lon, lat]` at a zoom level, pass a live `d3.geoMercator()` instance as `projection`. Set `center` and `scale` on the `d3.geo*` instance, because the `projection` options object takes neither. For Web Mercator tiles, `(256 * 2 ** z) / (2 * Math.PI)` converts slippy-map zoom level `z` to a scale. `translate([innerWidth / 2, innerHeight / 2])` puts `center` in the middle of the plot.
 
-For globe or regional projections such as `"orthographic"` or `"conic-conformal"`, pass `rotate: [-lon, -lat]` in the `projection` options object to centre on `[lon, lat]`.
+To centre a globe or regional projection, such as `"orthographic"` or `"conic-conformal"`, on `[lon, lat]`, pass `rotate: [-lon, -lat]` in the `projection` options object.
 
-`lon` and `lat` are placed through the projection, so their `schema` entries only need `{ type: "quantitative" }`. Declare a `domain` on either to bound where a pin can be dropped or dragged. With [zoom and pan](#zoom-pan), the domains hold the window on show.
+The projection places `lon` and `lat`, so each field&rsquo;s `schema` entry needs only `{ type: "quantitative" }`. Declare a `domain` on either field to limit where a pin can be dropped or dragged. With [zoom and pan](#zoom-pan), the two domains hold the window that the map shows.
 
 <Example
   code={frameByBbox}
-  title="Frame any region with a bounding box"
-  blurb="Pass two opposite corners as a GeoJSON MultiPoint in projection.domain. Swap the two pairs to move the map anywhere on Earth."
+  title="A map of London framed by a bounding box"
+  blurb="projection.domain takes the southwest and northeast corners of central London as a GeoJSON MultiPoint. Change the two coordinate pairs to frame another region."
   try={(
     <>
-      <b>Click</b> the map to drop a pin; <b>drag</b> any pin to move it.
+      <b>Click</b> the map to drop a pin. <b>Drag</b> a pin to move it.
     </>
   )}
 />
 
 <Example
   code={centreAndSwitchLocations}
-  title="Centre on coordinates and switch locations"
-  blurb="A live d3.geoMercator() with .center([lon, lat]), .scale(scaleForZoom(z)) and .translate([W / 2, H / 2]) frames the first view. A button writes the lon and lat domains with setDomain() to jump to a new city."
+  title="A map centred on Tokyo, with buttons that switch cities"
+  blurb="A live d3.geoMercator() with .center([lon, lat]), .scale(scaleForZoom(z)) and .translate([W / 2, H / 2]) frames the first view. Each button writes a city's window to the lon and lat domains with setDomain(), and the map moves to the city."
   try={(
     <>
-      <b>Click</b> a city button to reframe the map · <b>click</b> the map to drop a pin · <b>drag</b> a pin to move it.
+      <b>Click</b> a city button to move the map to the city. <b>Click</b> the map to drop a pin, and <b>drag</b> a pin to move it.
     </>
   )}
 />
@@ -61,35 +61,35 @@ For globe or regional projections such as `"orthographic"` or `"conic-conformal"
 
 <Section id="zoom-pan" title="Zooming and panning">
 
-A map zooms and pans with the same view edits as any chart: `view: { edits: [edit.view.zoom(), edit.view.pan()] }`. The wheel zooms about the place under the pointer. A drag on open map pans; a drag on a pin, vertex or study box still edits that mark.
+A map takes the same view edits as any chart: `view: { edits: [edit.view.zoom(), edit.view.pan()] }`. The wheel zooms about the place under the pointer. A drag on open map pans the view. A drag on a pin, a vertex or a study box edits that mark.
 
-On a map the view edits write the `lon` and `lat` domains, and the projection moves to show that window. So a map view is undoable, and `chart.setDomain("lon", [west, east])` with `chart.setDomain("lat", [south, north])` sets it from a button. `chart.setDomain("lon", null)` restores the declared domain, or the view the projection framed when none is declared. A zoom changes only the view: a pin can still be dragged anywhere in the declared `lon` and `lat` domains, or anywhere at all when none is declared.
+On a map, the view edits write the `lon` and `lat` domains, and the projection moves to show that window. You can therefore undo a zoom or a pan. `chart.setDomain("lon", [west, east])` with `chart.setDomain("lat", [south, north])` sets the window from a button. `chart.setDomain("lon", null)` restores the declared domain, or the view that the projection framed when no domain is declared. A zoom changes the view only. A pin can still be dragged anywhere in the declared `lon` and `lat` domains, or anywhere on the map when no domain is declared.
 
-- **Limits:** `min` and `max` are zoom levels, as multiples of the view the projection frames. A declared `lon` or `lat` domain is the widest window the view reaches; `limit: false` lifts it.
-- **Both axes:** a projection places longitude and latitude together, so a map moves both. `channels` and `minSpan` have no effect.
-- **Projections:** the window is exact on a cylindrical projection such as `"mercator"` or `"equirectangular"`. On a conic or azimuthal projection the view fits the window's bounding box, so it shows a little more at the corners.
-- **Sizes:** pins, strokes and labels keep their pixel size. `edit.view.zoom({ mode: "magnify" })` scales them with the map. `geoTile()` and `geoBasemap()` keep their stroke width in both modes.
+- `min` and `max` set the zoom limits, as multiples of the view that the projection frames. A declared `lon` or `lat` domain sets the widest window that the view reaches, and `limit: false` removes that bound.
+- Elicit.js ignores `channels` and `minSpan` on a map, because a projection places longitude and latitude together and the view moves both.
+- On a cylindrical projection such as `"mercator"` or `"equirectangular"`, the view shows the window exactly. On a conic or azimuthal projection, the view fits the window&rsquo;s bounding box and shows a little more at the corners.
+- Pins, strokes and labels keep their pixel size as the map zooms. `edit.view.zoom({ mode: "magnify" })` scales pins, strokes and labels with the map. `geoBasemap()` keeps its stroke width in both modes, and `geoTile()` draws the same tiles in both modes.
 
-Set `margins: { top: 0, right: 0, bottom: 0, left: 0 }` so tiles, vector outlines and marks clip to the frame. Raster tiles load at the zoom level on show.
+Set `margins: { top: 0, right: 0, bottom: 0, left: 0 }` so that tiles, vector outlines and marks clip to the frame. `geoTile()` loads the tiles for the zoom level that the map shows.
 
 <Example
   code={zoomAndPanTiles}
-  title="Zoom and pan an OpenStreetMap basemap"
-  blurb="edit.view.zoom({ min, max }) and edit.view.pan() in the view. The buttons write the same lon and lat domains with setDomain()."
+  title="An OpenStreetMap basemap of Tokyo that zooms and pans"
+  blurb="The view takes edit.view.zoom({ min, max }) and edit.view.pan(). The buttons write the same lon and lat domains with setDomain()."
   try={(
     <>
-      <b>Scroll</b> to zoom · <b>drag</b> open map to pan · <b>drag</b> a pin to move it · <b>click</b> open map to add a pin.
+      <b>Scroll</b> to zoom, and <b>drag</b> open map to pan. <b>Drag</b> a pin to move it, or <b>click</b> open map to add a pin.
     </>
   )}
 />
 
 <Example
   code={zoomAndPanBasemap}
-  title="Zoom and pan a GeoJSON basemap"
-  blurb="The projection is fitted to the GeoJSON once. Zoom and pan write the lon and lat domains; Reset takes them away with setDomain(field, null)."
+  title="A GeoJSON basemap of Vancouver that zooms and pans"
+  blurb="A d3.geoMercator() fitted to the GeoJSON frames the first view. Zoom and pan write the lon and lat domains, and Reset clears both domains with setDomain(field, null)."
   try={(
     <>
-      <b>Scroll</b> to zoom · <b>drag</b> open map to pan · <b>drag</b> or <b>click</b> to edit pins.
+      <b>Scroll</b> to zoom, and <b>drag</b> open map to pan. <b>Drag</b> a pin to move it, or <b>click</b> open map to add a pin.
     </>
   )}
 />
@@ -98,27 +98,27 @@ Set `margins: { top: 0, right: 0, bottom: 0, left: 0 }` so tiles, vector outline
 
 <Section id="basemap" title="Providing basemap data">
 
-`geoBasemap` draws the map and cannot be edited. Pass it GeoJSON, and pass the same object as `projection.domain` so the map fills the frame. The examples below use Vancouver's 22 local areas (`vancouver` in the docs scope); your app imports or fetches its own file.
+`geoBasemap` draws a background map from GeoJSON instead of from the dataset&rsquo;s rows, so no edit changes the map. Pass the GeoJSON as `geojson`, and pass the same object as `projection.domain` so that the map fills the frame. The examples on the geo pages use Vancouver&rsquo;s 22 local areas, which the docs provide as `vancouver`. Your app imports or fetches its own file.
 
 <Example
   code={vancouverLocalAreas}
-  title="Vancouver local areas"
-  blurb={"Pass any FeatureCollection: geoBasemap({ geojson }). Fit with projection.domain. In your app: const map = await fetch(\"…/my-map.geojson\").then(r => r.json())."}
+  title="Vancouver's local areas drawn as a basemap"
+  blurb={"geoBasemap({ geojson }) draws any FeatureCollection, and projection.domain fits the map to the same object. In your app, load the file first: const map = await fetch('…/my-map.geojson').then(r => r.json())."}
 />
 
 </Section>
 
-<Section id="tiles" title="Real basemaps (OSM raster tiles)">
+<Section id="tiles" title="Raster tile basemaps">
 
-`geoTile()` lays a raster basemap — a pyramid of 256px tiles from a tile server — behind your marks. Tiles are pre-rendered in Web Mercator, so it requires `projection: "mercator"` or a `d3.geoMercator()` instance; other projections draw nothing and log a warning instead of a misaligned map. Lon/lat marks and `edit.geo.*` gestures work the same on top, because they use the same projection. Every tile service requires attribution as a licence condition, and `geoTile()` draws it by default. Public OSM tiles are rate-limited, so in production point `url` at your own server or a paid provider.
+`geoTile()` draws a raster basemap behind your marks from a tile server&rsquo;s pyramid of 256 px tiles. Tiles are pre-rendered in Web Mercator, so `geoTile()` requires an unrotated `projection: "mercator"` or a `d3.geoMercator()` instance. Under any other projection, `geoTile()` draws no tiles and logs a warning. Lon/lat marks and `edit.geo.*` edits use the same projection as the tiles, so marks and edits line up with the tiles. Every tile service requires attribution as a licence condition, and `geoTile()` draws the attribution by default. Public OSM tiles are rate-limited, so in production set `url` to your own server or a paid provider.
 
 <Example
   code={pinsOnOpenstreetmap}
   title="Pins on OpenStreetMap"
-  blurb="geoTile() replaces geoBasemap, so no GeoJSON is needed. Fit the view with a two-corner MultiPoint in projection.domain."
+  blurb="geoTile() draws the basemap from OpenStreetMap tiles in place of geoBasemap, so the chart loads no GeoJSON. A two-corner MultiPoint in projection.domain frames the view."
   try={(
     <>
-      <b>Click</b> to drop a pin; <b>drag</b> it. Lon/lat come back as data.
+      <b>Click</b> to drop a pin, and <b>drag</b> a pin to move it. Each pin&rsquo;s lon and lat appear in the data.
     </>
   )}
 />
@@ -126,10 +126,10 @@ Set `margins: { top: 0, right: 0, bottom: 0, left: 0 }` so tiles, vector outline
 <Example
   code={tilesUnderTheNeighborhoodOutlines}
   title="Tiles under the neighbourhood outlines"
-  blurb={"geoTile() lays the imagery, geoBasemap() draws the boundaries over it (fill \"none\"), and the elicited marks sit on top of both. Dim the tiles with opacity so your data stays readable."}
+  blurb="geoTile() draws CARTO tiles, and geoBasemap() with fill: 'none' draws the local-area boundaries over the tiles. The geoRect study boxes draw on top of both. opacity: 0.85 dims the tiles so that the boxes stay readable."
   try={(
     <>
-      <b>Drag</b> a study box; <b>click</b> open map to add one.
+      <b>Drag</b> a study box&rsquo;s edge to resize the box, or the box&rsquo;s middle to move the box. <b>Click</b> open map to add a box.
     </>
   )}
 />

@@ -11,18 +11,18 @@ export default function Layout({ children }) {
 # Introduction
 
 <Lead>
-  Elicit.js is a grammar for **visual elicitation**. It gives you a concise way
-  to build visualisations that work as elicitation interfaces: charts people
-  can change to tell you what they think.
+  Elicit.js is a grammar for **visual elicitation**: charts that people change
+  to tell you what they think. You declare a chart in a short spec, and each
+  gesture on the chart writes the person's answer to the chart's data.
 </Lead>
 
-Alpha: pre-1.0 and under active development, so expect breaking changes.
-Elicit.js is ESM-only, with `d3` v7 as a peer dependency. Install it with
-`npm install elicitjs`.
+Elicit.js is an alpha release before 1.0, so expect breaking changes.
+Elicit.js ships as ESM only and takes `d3` v7 as a peer dependency. Install
+Elicit.js with `npm install elicitjs`.
 
 <Section id="walkthrough" title="Turn a chart into a question">
 
-Scroll down to learn what you can build with Elicit.js. Things are interactive so feel free to touch the bars when it looks like it is interactive!
+Scroll through the steps to see what you can build with Elicit.js. Beside the steps, a live chart draws each step's spec, and a drawn pointer acts out the step's gesture. Use the chart yourself to try the gesture: the drawn pointer steps aside while your pointer is over the chart.
 
 <Walkthrough />
 
@@ -30,7 +30,7 @@ Scroll down to learn what you can build with Elicit.js. Things are interactive s
 
 <Section id="marks" title="Ask with any mark">
 
-Pick a chart from the grid to try it large. The large chart and its small copy share one dataset, so the small one follows your answer.
+Pick a chart from the grid to open a large copy of the chart. The large chart and the small chart draw one dataset, so the small chart follows your answer.
 
 <MarkGallery />
 
@@ -45,23 +45,23 @@ Pick a chart from the grid to try it large. The large chart and its small copy s
   </a>
   <a className="next-card" href="/concepts">
     <b>Core concepts</b>
-    <span>Schema, channels, scales, and the encode/edit duality</span>
+    <span>Learn how the schema, channels and scales encode data, and how an edit writes a gesture back</span>
   </a>
   <a className="next-card" href="/editing">
     <b>Editing</b>
-    <span>Gestures, handles, and multi-step stages</span>
+    <span>Turn gestures into new values, with handles and multi-step stages</span>
   </a>
   <a className="next-card" href="/marks/bar">
     <b>Marks</b>
-    <span>The drawing vocabulary, one page per mark</span>
+    <span>Read one page for each mark that Elicit.js draws</span>
   </a>
   <a className="next-card" href="/json">
     <b>JSON specs</b>
-    <span>The same grammar as data, for storage and models</span>
+    <span>Write the same grammar as JSON, to store a spec or to have a model write one</span>
   </a>
   <a className="next-card" href="/playground">
     <b>Playground</b>
-    <span>Compose a chart from menus and read the code</span>
+    <span>Write a JSON spec and see the chart that the spec builds</span>
   </a>
 </div>
 

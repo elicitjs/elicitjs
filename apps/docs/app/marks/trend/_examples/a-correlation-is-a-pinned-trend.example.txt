@@ -9,8 +9,8 @@ const chart = Elicit({
   },
   axes: false,
   schema: {
-    // Standardized units, matched on both axes, so a
-    // slope of 1 is a 45° line.
+    // Both axes take the same standardized domain, so a
+    // slope of 1 draws at 45°.
     x: {
       type: "quantitative",
       domain: [-1, 1],
@@ -31,8 +31,8 @@ const chart = Elicit({
     },
   },
   data: [{ r: 0, spread: 0 }],
-  // What makes it a CORRELATION rather than a free
-  // trend — declared, not baked in.
+  // The clamps keep `r` in [-1, 1] and `spread` in [0,
+  // 1], which makes the trend a correlation.
   constraints: [
     clamp({
       field: "r",
@@ -50,7 +50,8 @@ const chart = Elicit({
       render: "samples",
       samples: 80,
       channels: {
-        // pinned at the origin
+        // `{ datum: 0 }` pins the intercept at the
+        // origin.
         intercept: { datum: 0 },
         slope: { field: "r" },
         slopeSpread: { field: "spread" },

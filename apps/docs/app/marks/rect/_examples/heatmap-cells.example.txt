@@ -36,12 +36,9 @@ const chart = Elicit({
     },
   },
   marks: [
-    // A category on BOTH axes draws one cell per (day,
-    // slot). `scale: { padding: 0 }` removes the band
-    // gap so the cells touch, as a heatmap wants. A
-    // quantitative `fill` resolves to a sequential
-    // colour ramp. `select()` makes a cell the target
-    // row, so the legend edits the one you click.
+    // `scale: { padding: 0 }` removes the gap between
+    // bands, so the cells touch. `select()` makes the
+    // clicked cell the row that the legend edits.
     rect({
       edits: [edit.select()],
       channels: {
@@ -56,10 +53,8 @@ const chart = Elicit({
         fill: { field: "load" },
       },
     }),
-    // Colour isn't gesture-invertible, so the ramp
-    // handle sets the value by hand. It tracks the
-    // selected cell — click a cell, then drag the
-    // handle to set it.
+    // `edit.legend.value()` sets the selected cell's
+    // `load` as you drag the handle along the ramp.
     legendColor({
       anchor: "right",
       title: "load",

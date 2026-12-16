@@ -29,8 +29,9 @@ const chart = Elicit({
           type: "categorical",
           open: true,
         },
-        // Who does the step. The lanes are this
-        // column's domain, top lane first.
+        // `lane` names the team that does the step. The
+        // column's domain lists the lanes, top lane
+        // first.
         lane: {
           type: "categorical",
           domain: [
@@ -94,8 +95,9 @@ const chart = Elicit({
     ],
   },
   constraints: [
-    // Steps in one lane keep 20 apart on x: a step's
-    // width and a gap.
+    // `spacing` keeps the steps of one lane at least 20
+    // apart on `x`, which covers a step's width and a
+    // gap.
     constraints.spacing({
       field: "x",
       min: 20,
@@ -103,14 +105,15 @@ const chart = Elicit({
     }),
   ],
   marks: [
-    // A line between lanes: the y grid, at the edge of
-    // each band.
+    // The y grid draws a line between lanes, at the
+    // edge of each band.
     grid({
       channel: "y",
       bandPosition: 0,
     }),
-    // A step sits on its lane's band. Drag it across a
-    // line to hand it over.
+    // Each step sits on its lane's band. Drag a step
+    // across a line to hand the step to the other
+    // lane's team.
     sticker({
       id: "step",
       fill: "#ECFDF5",
@@ -127,9 +130,10 @@ const chart = Elicit({
           mode: "relative",
         }),
         editText({ multiline: true }),
-        // gesture: "commit" is a gesture no pointer
-        // makes: only the UI fires these. A step made
-        // at a point takes the lane under it.
+        // `gesture: "commit"` responds to no pointer
+        // gesture, so only the UI fires these edits. A
+        // step made at a point takes the lane under the
+        // point.
         create({
           name: "addStep",
           gesture: "commit",
@@ -142,7 +146,8 @@ const chart = Elicit({
       ],
       channels: {
         x: { field: "x" },
-        // Lanes fill the plot, and the first lane is at
+        // `padding: 0` makes the lanes fill the plot,
+        // and `reverse: true` puts the first lane at
         // the top.
         y: {
           field: "lane",
@@ -182,7 +187,7 @@ mount(chart.dom());
 ui.attach(
   chart,
   [
-    // Beside a flow: remove it.
+    // A bin beside each flow removes the flow.
     ui.actions({
       on: { mark: "flow" },
       items: [
@@ -195,8 +200,9 @@ ui.attach(
     }),
     ui.contextMenu({
       items: [
-        // On the board: a new step where you clicked,
-        // in the lane under the pointer.
+        // On the board, this menu row adds a step at
+        // the point you clicked, in the lane under the
+        // pointer.
         {
           label: "Add a step here",
           icon: "plus",

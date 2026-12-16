@@ -127,8 +127,9 @@ const chart = Elicit({
         w: 74,
         h: 26,
       },
-      // Seeded between Frontend and Backend, but
-      // belongs to neither — arrange pushes it clear.
+      // Docs starts between Frontend and Backend and
+      // belongs to neither set, so
+      // `layout.sets.arrange()` moves Docs out of both.
       {
         id: "n6",
         label: "Docs",

@@ -53,8 +53,9 @@ const chart = Elicit({
       ],
     }),
 
-    // The label: same rows, positioned by the same
-    // projection, nudged above the dot.
+    // geoText draws the same rows through the same
+    // projection, and `dy` moves each label 12 px above
+    // the dot.
     geoText({
       dy: -12,
       fontSize: 12,

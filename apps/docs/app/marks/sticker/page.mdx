@@ -17,17 +17,17 @@ export default function Layout({ children }) {
 
 # Sticker
 
-<Lead>`sticker()` draws a rounded box with text inside and **sizes the box to the text**. A long note wraps at `maxWidth` and grows taller. Add `editText({ multiline: true })` to double-click and type into it. It is a preset over `composite`, made of a `rect` and a `text`, so every channel, scale, edit and constraint works as on other marks.</Lead>
+<Lead>`sticker()` draws a rounded box with text inside and sizes the box to the text. A long note wraps at `maxWidth` and grows taller. Add `editText({ multiline: true })` to `edits`, and a double-click opens the note for typing. `sticker()` returns a `composite` of a `rect` and a `text`, so channels, scales, edits and constraints apply to a sticker as to any other mark.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="sizing" title="Sizing">
 
-The box is measured from the `text` channel string, at the `fontSize` and `fontFamily` it is drawn in, plus `padding` on every side.
+Elicit.js measures the box from the `text` channel's string, at the `fontSize` and `fontFamily` that the label draws in, and adds `padding` on every side.
 
-`maxWidth` is both the ceiling and the wrap width. A longer note breaks onto more lines and the box gets taller. `minWidth` keeps a one-word note from collapsing.
+`maxWidth` sets both the widest the box grows and the width at which the text wraps. A longer note breaks onto more lines, and the box grows taller. `minWidth` sets the narrowest box, so a one-word note keeps a usable width.
 
-State a `width` or `height` channel to pin that dimension instead:
+Set a `width` or `height` channel to pin that dimension:
 
 ```js
 sticker({
@@ -38,15 +38,15 @@ sticker({
 });
 ```
 
-Auto-sizing stops for that axis only, so a pinned width still lets height follow the wrapped text. Size from the row with `{ fn }`, or read a column of pixel widths with `{ field: "w", scale: null }`.
+A pinned dimension turns off auto-sizing on that axis only, so with a pinned width, the height still follows the wrapped text. To size each box from its row, use `{ fn }`, or read a column of pixel widths with `{ field: "w", scale: null }`.
 
-A pinned `width` is also the wrap width, in place of `maxWidth`. Narrow a note and the text re-flows; with height still auto-sized, the box grows taller to fit.
+A pinned `width` also sets the wrap width, in place of `maxWidth`. When a note narrows, the text re-wraps, and an auto-sized height grows to fit the extra lines.
 
 </Section>
 
 <Section id="resizing" title="Resizing">
 
-Bind `width` to a field and give it an edit to make a resize handle. The channel is in pixels, so give it a `range` that matches the field's domain. The column then holds the box's width directly:
+To resize a note by dragging, give `width` a field and an edit. The text wraps at the field's raw value in pixels, so give the scale a `range` equal to the field's domain. The column then holds the box's width in pixels:
 
 ```js
 width: {
@@ -61,23 +61,23 @@ width: {
 },
 ```
 
-`slide` changes the value by how far you drag, so the box stays put when you press it. `extent` is the drag distance that sweeps the whole domain. The box grows about its centre, so an `extent` of half the domain's span (`95` for a 190-wide domain) keeps the dragged edge under the pointer.
+`slide` changes the value by the distance you drag, so the box keeps its size when you press it. `extent` sets the drag distance, in pixels, that sweeps the whole domain. The box grows about its centre, so an `extent` of half the domain's span (`95` for a domain 190 wide) keeps the dragged edge under the pointer.
 
-For grips on the note's sides, attach [`ui.handles()`](/ui#handles) to the chart. A grip moves its own side and holds the other still, and the `width` channel needs no edit.
+To put grips on the note's sides, attach [`ui.handles()`](/ui#handles) to the chart. A grip writes the note's `width`, and writes the note's `x` too, so the grip's own side moves and the opposite side stays still. The `width` channel then needs no edit.
 
-A `move` on `x` and a `slide` on `width` both read horizontal travel. Gate them with `when.shift` and `when.noShift` so each gets its own gesture.
+A `move` on `x` and a `slide` on `width` both read horizontal drags. Gate the two edits with `when.noShift` and `when.shift`, so a plain drag moves the note and a Shift-drag resizes the note.
 
-Pin `height` the same way for a fixed-size card. Leave it off and height keeps following the text.
+Pin `height` the same way for a card of fixed size. Without a `height` channel, the height follows the text.
 
 <Example
   code={resizeNotes}
-  title="Resizable notes"
-  blurb="Drag the width, and the text re-wraps to fit."
+  title="Notes resized with a Shift-drag"
+  blurb="width encodes w and carries a slide() gated by when.shift. The text re-wraps at the new width."
   try={(
     <>
-      <b>Shift-drag</b> a note sideways to resize it — the text re-wraps and the box
-      gets taller as it narrows. <b>Drag</b> without Shift to move it, and{' '}
-      <b>double-click</b> to retype.
+      <b>Shift-drag</b> a note sideways to resize the note. The text re-wraps, and the box
+      grows taller as the note narrows. <b>Drag</b> without Shift to move the note, and{' '}
+      <b>double-click</b> to retype the text.
     </>
   )}
 />
@@ -86,7 +86,7 @@ Pin `height` the same way for a fixed-size card. Leave it off and height keeps f
 
 <Section id="typing" title="Typing">
 
-`editText()` writes what you type back into the `text` channel's field. Put it in `edits`:
+`editText()` writes the typed string into the field of the `text` channel. Put `editText()` in `edits`:
 
 ```js
 sticker({
@@ -99,21 +99,21 @@ sticker({
 });
 ```
 
-Double-click a note to type into it. The text stays where it was drawn, in the same font, wrap and colour, and a ring marks the box. Drag or double-click anywhere on the box, including the gaps between words.
+Double-click a note to type into the note. The editor shows the text in place, in the same font, wrap and colour, and a ring outlines the box. The box takes a drag or a double-click anywhere inside, including the gaps between words.
 
-- **Keys.** With `multiline: true`, Enter inserts a newline and Cmd/Ctrl+Enter commits. Without it, Enter commits and the text still wraps in the box. Escape cancels and puts the note back as it was.
-- **Clicking away** commits. That click does nothing else: clicking empty space to finish a note adds no new one, and a double-click there does not either.
-- **While you type** the note is drawn as it will be committed. The box follows its sizing rule on every keystroke, and connectors docked to it follow the box. Nothing is written until you commit.
+- **Keys.** With `multiline: true`, Enter inserts a newline and Cmd/Ctrl+Enter commits. Without `multiline`, Enter commits, and the text still wraps in the box. Escape cancels the edit and restores the note's text.
+- **Clicking away** commits the text. The chart ignores that click, so a click or a double-click on empty space that ends the typing adds no new note.
+- **While you type**, Elicit.js draws the note as the commit will draw it. The box resizes by its sizing rule on every keystroke, and connectors docked to the box follow the box. Elicit.js writes the row only on commit.
 
-`overflow` sets what happens when the text outgrows the box:
+`overflow` on `editText()` sets what happens when the text outgrows the box:
 
-- `"grow"` (default): the box grows taller. A pinned `height` is the shortest it gets, so the text always fits.
-- `"scroll"`: a pinned `height` stays as it is. The text scrolls inside the box while you type, and at rest it shows the lines that fit, the last one ending in an ellipsis.
+- `"grow"`, the default, makes the box taller. A pinned `height` sets the box's minimum height, so the text always fits.
+- `"scroll"` keeps a pinned `height`. The text scrolls inside the box while you type. At rest, the note shows the lines that fit, and the last line ends in an ellipsis.
 
 <Example
   code={scrollNotes}
-  title="Fixed-size cards"
-  blurb="A pinned width and height, and overflow: &quot;scroll&quot; on editText()."
+  title="Cards of fixed size that scroll their text"
+  blurb="The width and height channels pin each card at 170 by 96 px, and editText() sets overflow: &quot;scroll&quot;."
   try={(
     <>
       <b>Double-click</b> a card and keep typing. The card keeps its size and the
@@ -122,28 +122,28 @@ Double-click a note to type into it. The text stays where it was drawn, in the s
   )}
 />
 
-Typing needs the SVG renderer. Under `CanvasRenderer` a sticker draws and drags only.
+`editText()` requires the SVG renderer. Under `CanvasRenderer`, a sticker takes drag edits only.
 
 </Section>
 
 <Section id="editing" title="Editing a board">
 
-The universal edits do the rest:
+The universal edits move, add, delete and recolour notes:
 
-- `move({ channels: ["x", "y"], mode: "relative" })` on `x` drags a note. Use `mode: "relative"` on anything with area: it moves by how far you drag and keeps the grab point under the pointer. The default `"absolute"` puts the note's centre at the pointer, so a big box jumps when you press it.
-- `create()` in `edits` mints one where you click. Give it `defaults` so a new note arrives with a colour and a placeholder.
-- `remove({ when: when.alt })` deletes the note under the pointer.
-- `cycle()` on `fill` steps through the colours in that field's domain.
+- `move({ channels: ["x", "y"], mode: "relative" })` on `x` drags a note. Use `mode: "relative"` on any mark with area: the mark moves by the distance you drag, and the grab point stays under the pointer. The default, `"absolute"`, puts the note's centre at the pointer, so a large box jumps when you press the box.
+- `create()` in `edits` mints a note where you click. Give `create()` a `defaults` object, so a new note starts with a colour and a placeholder text.
+- `remove({ when: when.alt })` deletes the note you Alt-click.
+- `cycle()` on `fill` sets the next colour in the field's domain on each click.
 
 <Example
   code={stickyNotes}
-  title="Sticky notes"
-  blurb="Boxes sized by what you type."
+  title="Sticky notes sized by their text"
+  blurb="Each note sizes its box to its text. The fill channel reads tone as a colour with scale: null, and cycle() steps through the domain of tone."
   try={(
     <>
-      <b>Drag</b> a note. <b>Double-click</b> one and type — Enter makes a new line,
-      and the box resizes as you type. Cmd/Ctrl+Enter or a click away commits. <b>Click</b> a note to recolour it,
-      <b>click</b> empty space to add one, and <b>Alt-click</b> to delete.
+      <b>Drag</b> a note. <b>Double-click</b> a note and type: Enter starts a new line,
+      and the box resizes as you type. Cmd/Ctrl+Enter or a click away commits. <b>Click</b> a note to recolour the note,{' '}
+      <b>click</b> empty space to add a note, and <b>Alt-click</b> a note to delete the note.
     </>
   )}
 />
@@ -152,49 +152,49 @@ The universal edits do the rest:
 
 <Section id="diagram" title="Diagram board">
 
-A diagram board is a `network` schema with a `sticker` over the nodes and a `link` over the links. List `link()` first so connectors sit behind the boxes.
+A diagram board draws a `network` schema: a `sticker` draws the nodes table, and a `link` draws the links table. List `link()` first, so the connectors draw behind the boxes.
 
-With `curve: "orthogonal"`, each connector leaves a box at a right angle from one of its edges. It docks to the sticker's measured box and routes around any note in the way. See [where a link meets a node](/marks/network/ports#routing).
+With `curve: "orthogonal"`, each connector leaves a box at a right angle from one of the box's edges. The connector docks to the sticker's measured box and routes around any note in its path. See [how a link meets a node](/marks/network/ports#routing).
 
-Give the sticker a `ports` channel with `edit.network.connect()` on it. Hover a box and a port appears on each edge. Drag from one to another box to connect them; drop on a port to pin that end, or on the box to connect at its facing port. The `link` mark's `sourceSide` and `targetSide` channels name the columns the sides are written to — see [Ports](/marks/network/ports#ports). Dragging a box's body still moves it.
+Give the sticker a `ports` channel with `edit.network.connect()`. When you hover a box, a port appears on each edge. Drag from a port to another box to connect the two boxes. Drop on a port to store the port's side in the column that `targetSide` names. Drop on the box body to leave that side empty. An end with an empty side follows the link's `dock`, so an orthogonal connector meets the box on the side that faces the source box. The `link` mark's `sourceSide` and `targetSide` channels name the columns that store the sides: see [Ports](/marks/network/ports#ports). A drag on a box's body still moves the box.
 
-`edit.network.rewire()` on the link puts a handle on each end while you hover it: drag one to another box to reconnect, or into space to disconnect. Deleting a box drops its connectors, because a link must name a node that exists.
+`edit.network.rewire()` on the link puts a handle on each end of a hovered connector. Drag a handle to another box to reconnect the connector, or into empty space to remove the connector. Deleting a box also deletes the box's connectors, because Elicit.js drops every link whose `source` or `target` names a node that no longer exists.
 
 <Example
   code={flowchart}
-  title="Flowchart"
-  blurb="Boxes you type into, connectors you drag, flip and restyle."
+  title="A flowchart with editable boxes and connectors"
+  blurb="A sticker draws each step and a link draws each flow. You type into the boxes, and you drag, reverse and restyle the connectors."
   try={(
     <>
-      <b>Double-click</b> a box and type — Enter makes a new line, Cmd/Ctrl+Enter
+      <b>Double-click</b> a box and type: Enter starts a new line, Cmd/Ctrl+Enter
       commits, and the box grows to fit. <b>Hover</b> a box and <b>drag</b> from one of
-      its ports to another box to connect them; drop on a port to pin that end, or on
-      the box to connect at its facing port. <b>Hover</b> a connector and drag its end to reconnect it, or
-      into space to remove it. <b>Drag</b> a box around another and watch its connectors
-      follow. <b>Click</b> a connector to switch it between an elbow and a curve,
-      and <b>Alt-click</b> one to reverse it. <b>Click</b> empty space for a new box,
-      and <b>Alt-click</b> a box to delete it — its connectors go too.
+      the box's ports to another box to connect the two. Drop on a port to pin that end to the port, or on
+      the box to let the end meet the side that faces the source. <b>Hover</b> a connector and drag an end to reconnect the connector, or
+      drag the end into empty space to remove the connector. <b>Drag</b> a box past another box, and the dragged box's connectors
+      follow. <b>Click</b> a connector to switch the connector between an elbow and a curve,
+      and <b>Alt-click</b> a connector to reverse the connector. <b>Click</b> empty space for a new box,
+      and <b>Alt-click</b> a box to delete the box and the box's connectors.
     </>
   )}
 />
 
 </Section>
 
-<Section id="lanes" title="Notes on a scale">
+<Section id="lanes" title="Notes placed in lanes by a band scale">
 
-A sticker is placed through the same scales as any mark. Point `x` at a categorical field and the notes sit in columns. `move` inverts the drag through that band scale, so dropping a note in another column writes the new category into the row.
+A sticker draws through the chart's scales, as any mark does. Encode a categorical field on `x`, and the notes sit in columns. `move` converts the drop position back through the band scale, so dropping a note in another column writes the column's category into the row.
 
-The lane a note ends in is the answer. `getData()` returns it as `lane`. Sort within a lane by pointing `y` at a quantitative field, as here with `rank`.
+The lane that holds a note records the answer, and `getData()` returns the lane in the note's `lane` field. To order notes within a lane, encode a quantitative field on `y`, such as `rank` in this example.
 
 <Example
   code={lanes}
-  title="Lanes"
-  blurb="A band scale on x, so a drag re-files a card."
+  title="Cards filed into lanes"
+  blurb="x encodes lane on a band scale, so dragging a card into another lane writes that lane into the row."
   try={(
     <>
-      <b>Drag</b> a card into another lane — it snaps to the column and the row&rsquo;s{' '}
-      <code>lane</code> changes. <b>Double-click</b> to retype, <b>click</b> empty space
-      to add a card, and <b>Alt-click</b> to delete.
+      <b>Drag</b> a card into another lane. The card snaps to the column, and the row&rsquo;s{' '}
+      <code>lane</code> changes. <b>Double-click</b> a card to retype its text, <b>click</b> empty space
+      to add a card, and <b>Alt-click</b> a card to delete the card.
     </>
   )}
 />

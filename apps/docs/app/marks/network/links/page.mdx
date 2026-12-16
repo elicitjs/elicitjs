@@ -16,13 +16,13 @@ export default function Layout({ children }) {
 
 # Drawing links
 
-<Lead>`link()` draws one line per row of a links table, between the two nodes the row references. `curve` sets the line&rsquo;s shape, `arrow`, `sourceArrow` and `targetArrow` its ends, and the link row&rsquo;s own columns drive its style and its label.</Lead>
+<Lead>`link()` draws one line per row of a links table, between the two nodes that the row references. `curve` sets the line&rsquo;s shape, and `arrow`, `sourceArrow` and `targetArrow` set the markers at its ends. Channels encode the link row&rsquo;s own columns as the line&rsquo;s style and label.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="curves" title="Connector styles">
 
-`curve` sets a link's shape:
+`curve` sets the shape of a link:
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -30,43 +30,43 @@ export default function Layout({ children }) {
       <tr><th><code>curve</code></th><th>shape</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>"line"</code></td><td>straight segment (the default)</td></tr>
-      <tr><td><code>"step"</code></td><td>right-angled elbow, turning midway</td></tr>
-      <tr><td><code>"stepBefore"</code> / <code>"stepAfter"</code></td><td>elbow turning at the source / at the target</td></tr>
-      <tr><td><code>"orthogonal"</code></td><td>elbow that leaves each node square out of one of its edges</td></tr>
-      <tr><td><code>"arc"</code></td><td>quadratic bow to one side</td></tr>
-      <tr><td><code>"bezier"</code></td><td>cubic with square tangents</td></tr>
+      <tr><td><code>"line"</code></td><td>a straight segment (the default)</td></tr>
+      <tr><td><code>"step"</code></td><td>a right-angled elbow that turns midway</td></tr>
+      <tr><td><code>"stepBefore"</code> / <code>"stepAfter"</code></td><td>an elbow that turns at the source / at the target</td></tr>
+      <tr><td><code>"orthogonal"</code></td><td>an elbow that leaves and enters each node at a right angle to one of the node's edges</td></tr>
+      <tr><td><code>"arc"</code></td><td>a quadratic curve that bows to one side</td></tr>
+      <tr><td><code>"bezier"</code></td><td>a cubic curve whose ends leave along the horizontal or the vertical, whichever the link spans more</td></tr>
     </tbody>
   </table>
 </div>
 
-The `"step"` kinds turn on the straight line between two node positions. `"orthogonal"` leaves and arrives perpendicular to an edge of the node's shape, and routes round the nodes in its way; see [Orthogonal routing](/marks/network/ports#orthogonal). `cornerRadius` rounds its turns (default `8`; `0` is square).
+The three `"step"` curves turn on the straight line between the two node positions. `"orthogonal"` leaves and enters each node at a right angle to an edge of the node's shape, and routes around the nodes in its path, as [Orthogonal routing](/marks/network/ports#orthogonal) describes. `cornerRadius` rounds the turns of an `"orthogonal"` link and defaults to `8`. `cornerRadius: 0` draws square turns.
 
-Give `curve` a column to mix shapes in one mark:
+To draw several shapes with one mark, encode a column on the `curve` channel:
 
 ```js
 link({ channels: { curve: { field: "kind" } } });
 ```
 
-Any column works, or `{ fn: d => … }` to map one. `arrow` reads a column the same way, so one field can drive both shape and arrowheads. Each marker sits on its end along the line's own direction there, on every curve.
+The `curve` channel takes any column, or `{ fn: d => … }` to compute the shape from the row. The `arrow` channel reads a column the same way, so one field can set both the shape and the arrowheads. On every curve, each marker points along the line's direction at its end.
 
-`curvature` sets how far a link bows. The default, `"auto"`, fans out links that share a pair of nodes and keeps a lone link straight. On a directed network every link bows to the same side of its direction, so `a → b` and `b → a` separate. Pass a number to bow every link equally, and `spread` to change the gap `"auto"` leaves between siblings.
+`curvature` sets how far a link bows, as a fraction of the link's length. `curvature` defaults to `"auto"`, which fans out the links that share a pair of nodes and keeps a lone link straight. On a directed network, every link bows to the same side of its own direction, so `a → b` and `b → a` separate. A number bows every link by the same amount. `spread` sets the gap that `"auto"` leaves between the links of one pair.
 
-Under `"auto"`, a lone `"arc"` draws straight. A `"line"` with curvature draws as an arc, so links sharing a pair fan apart on a plain `link()`.
+Under `"auto"`, a lone `"arc"` draws straight. A `"line"` with a bow draws as an arc, so the links that share a pair fan apart on a plain `link()`.
 
-A link whose source and target are the same node draws a loop; see [Parallel links and loops](/marks/network/types#multi).
+A link whose source and target name the same node draws a loop, as [Parallel links and loops](/marks/network/types#multi) describes.
 
-A `click` edit such as `reverse` or `remove` responds anywhere along the line.
+A `click` edit, such as `reverse` or `remove`, fires on a click anywhere along the line.
 
 <Example
   code={curves}
   title="Connector shapes"
-  blurb="One link() mark, a kind column driving curve, at a fixed curvature: 0.1."
+  blurb="One link() mark encodes the kind column on curve, and curvature: 0.1 bows every link by the same amount."
   try={(
     <>
-      <b>Click</b> a connector to step it to the next shape in the{" "}
-      <code>kind</code> domain. The label is the column, so it changes with it — and
-      stepping one to <code>line</code> draws an arc, since this mark sets a curvature.
+      <b>Click</b> a connector to step its <code>kind</code> to the next shape in the{" "}
+      domain. The label shows <code>kind</code>, so the label changes with the shape. A
+      connector stepped to <code>line</code> draws as an arc, because the mark sets a curvature.
     </>
   )}
 />
@@ -75,9 +75,9 @@ A `click` edit such as `reverse` or `remove` responds anywhere along the line.
 
 <Section id="markers" title="Arrowheads and markers">
 
-`arrow` says which ends carry a marker: `"target"`, `"source"`, `"both"` or `"none"`. `"auto"` (the default) puts one at the target end when the links table is `directed: true`.
+`arrow` sets which ends carry a marker: `"target"`, `"source"`, `"both"` or `"none"`. `arrow` defaults to `"auto"`, which puts a marker at the target end when the links table declares `directed: true`.
 
-`sourceArrow` and `targetArrow` name the marker each end draws (default `"triangle"`):
+`sourceArrow` and `targetArrow` name the marker that each end draws, and both default to `"triangle"`:
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -97,9 +97,9 @@ A `click` edit such as `reverse` or `remove` responds anywhere along the line.
   </table>
 </div>
 
-A crow&rsquo;s foot reads from the node out: the symbol against the node is the most rows (a bar is one, a foot is many), the one further out the fewest (a ring is zero, a bar is one).
+Read a crow&rsquo;s foot from the node outward. The symbol against the node gives the most rows: a bar means one, and a foot means many. The symbol further out gives the fewest rows: a ring means zero, and a bar means one.
 
-Both read per row, like `curve`. To read them from the data, give the links table a categorical column whose domain is marker names, and name it on the channel with no scale:
+`sourceArrow` and `targetArrow` read per row, as `curve` does. To read the markers from the data, give the links table a categorical column whose domain lists marker names, and encode the column on the channel. The channel reads each marker name without a scale:
 
 ```js
 links: { fields: { source: { type: "source" }, target: { type: "target" },
@@ -108,15 +108,15 @@ links: { fields: { source: { type: "source" }, target: { type: "target" },
 link({ arrow: "target", channels: { targetArrow: { field: "end" } } })
 ```
 
-An unknown name logs a warning and draws a triangle. `arrowSize` sets the marker&rsquo;s size in px (default `8`), and reads per row too. Every marker is drawn on that one size, so a triangle and a crow&rsquo;s foot match. The line stops where a solid marker begins and runs on under a crow&rsquo;s foot, and the marker&rsquo;s tip touches the node&rsquo;s outline.
+An unknown marker name logs a warning and draws a triangle. `arrowSize` sets the marker&rsquo;s size in px, reads per row, and defaults to `8`. Elicit.js draws every marker at that one size, so a triangle and a crow&rsquo;s foot match. The line stops where a solid marker begins and runs on under a crow&rsquo;s foot. The marker&rsquo;s tip touches the node&rsquo;s outline.
 
 <Example
   code={markers}
   title="Markers"
-  blurb="One link() mark, an end column driving targetArrow, at arrowSize: 10."
+  blurb="One link() mark encodes the end column on targetArrow and draws every marker at arrowSize: 10."
   try={(
     <>
-      <b>Drag</b> a block to turn a link: its marker turns with it.
+      <b>Drag</b> a block to turn a link. The link&rsquo;s marker turns with the line.
     </>
   )}
 />
@@ -125,9 +125,9 @@ An unknown name logs a warning and draws a triangle. `arrowSize` sets the marker
 
 <Section id="attributes" title="Link attributes">
 
-A link row is a row like any other. Give the links table columns, then encode them on `link()`'s style channels or edit them with `set`, `cycle` and `editText`.
+A link row holds columns like any other row. Encode the columns of the links table on the style channels of `link()`, or edit the columns with `set`, `cycle` and `editText`.
 
-`stroke` and `strokeWidth` paint the connector and its markers. `strokeDash` dashes the connector: a dash string such as `"4 2"`, or a categorical column, which takes a dash pattern per value. `opacity` fades the whole link. Each takes a constant, a column or a `{ fn }`, as on any mark:
+`stroke` and `strokeWidth` paint the connector and its markers. `strokeDash` dashes the connector, from a dash string such as `"4 2"` or from a categorical column, which assigns a dash pattern to each value. `opacity` fades the whole link. Each of the four channels takes a constant, a column or a `{ fn }`, as on any mark:
 
 ```js
 link({
@@ -144,11 +144,11 @@ link({
 <Example
   code={linkAttributes}
   title="Link attributes"
-  blurb="A link's own columns drive its width, its colour and its label."
+  blurb="The trust column sets the width and the colour of each link, and the note column sets the link's label."
   try={(
     <>
-      <b>Double-click</b> a connector to retype its label. <b>Drag</b> a name to move it —
-      the connectors and their labels follow.
+      <b>Double-click</b> a connector to retype its label. <b>Drag</b> a dot to move the
+      person, and the connectors and their labels follow.
     </>
   )}
 />
@@ -157,11 +157,11 @@ link({
 
 <Section id="labels" title="Labels">
 
-`channels.text` draws a label on the connector. `fill` paints it (default: the theme's ink), and `format` formats it for display while the column keeps its value. The label takes `editText()` as a `text` mark does: double-click anywhere along the connector to open the editor, as in [Link attributes](#attributes) above.
+`channels.text` draws a label on the connector. `fill` paints the label and defaults to the theme&rsquo;s ink. `format` formats the label for display, and the column keeps its value. The label takes `editText()` as a `text` mark does: double-click anywhere along the connector to open the editor, as in [Link attributes](#attributes) above.
 
-A label sits on its connector&rsquo;s longest straight stretch, a level one first, since it reads along it. It keeps clear of nodes, markers, other labels and the other links&rsquo; lines, sliding along its connector to find room. Along its own line it keeps a few px more from a marker, so a plate never touches a crow&rsquo;s foot. Where there is none, it sits at the connector&rsquo;s middle.
+Elicit.js places each label on the longest straight stretch of its connector, and counts a horizontal stretch double, because a label reads along the line. The label slides along its connector to keep clear of nodes, markers, other labels and the lines of other links. Along its own line, the label keeps 4 px more from a marker, so a plate never touches a crow&rsquo;s foot. When the connector has no clear stretch, the label sits at the connector&rsquo;s middle.
 
-A plate behind the label masks the line, so the label reads as a gap in it. `labelBackground` sets it: `true` (the default) uses the theme's backdrop, a colour string any other plate, and `false` draws the text alone. On a theme with a transparent backdrop, `true` uses the theme's `handleStroke`, the colour it sets for the page behind a handle. A hollow marker, such as `circle` or the ring of `zeroOrMany`, is filled with the same colour:
+A plate behind the label masks the line, so the label reads as a gap in the line. `labelBackground` sets the plate and defaults to `true`, which fills the plate with the theme&rsquo;s backdrop. A colour string fills the plate with that colour, and `false` draws the text without a plate. On a theme with a transparent backdrop, `true` uses the theme&rsquo;s `handleStroke`, the page colour that the theme sets behind a handle. Elicit.js fills a hollow marker, such as `circle` or the ring of `zeroOrMany`, with the same colour:
 
 ```js
 link({
@@ -171,27 +171,33 @@ link({
 });
 ```
 
-`labelOpacity` (default `0.9`) sets how much of the connector shows through. `labelPadding` and `labelRadius` size the plate.
+`labelOpacity` sets the plate&rsquo;s fill opacity and defaults to `0.9`. Lower `labelOpacity` to let more of the connector show through the plate. `labelPadding` sets the space between the label and the plate&rsquo;s edge, and `labelRadius` sets the plate&rsquo;s corner radius. Both are in px and default to `3`.
 
 </Section>
 
 <Section id="ends" title="Where a link meets its node">
 
-A link meets the outline its node mark draws, and a marker&rsquo;s tip touches it. `inset` stops the link short of the outline, in px (default `0`); `sourceInset` and `targetInset` set each end.
+A link meets the outline that its node mark draws, and a marker&rsquo;s tip touches the outline. `inset` stops the link short of the outline, in px, and defaults to `0`. `sourceInset` and `targetInset` set the inset of one end.
 
-`dock` sets where an end sits on a node without ports: `"slide"` where the line toward the other end leaves the outline, `"side"` on the side that faces the other node. The default, `"auto"`, is `"side"` for an `"orthogonal"` curve and `"slide"` for every other. Ends sharing a side spread `gap` px apart (default `10`), ordered so they don&rsquo;t cross by the node.
+`dock` sets where an unpinned end sits on a node without ports:
 
-`sourceSide` and `targetSide` pin an end to `"top"`, `"right"`, `"bottom"` or `"left"`, and `sourceOffset` and `targetOffset` place it along that side. Ports, recording sides in the data and placing ends by hand are on [Ports and routing](/marks/network/ports#routing).
+- `"slide"` places the end where the line toward the other end leaves the outline.
+- `"side"` places the end on the side that faces the other node.
+- `"auto"`, the default, picks `"side"` for an `"orthogonal"` curve and `"slide"` for every other curve.
+
+Ends that share a side spread `gap` px apart, in an order that keeps the links from crossing next to the node. `gap` defaults to `10`.
+
+`sourceSide` and `targetSide` pin an end to `"top"`, `"right"`, `"bottom"` or `"left"`. `sourceOffset` and `targetOffset` place an end along its side. [Ports and routing](/marks/network/ports#routing) covers ports, sides recorded in the data and ends placed by hand.
 
 <Example
   code={ends}
   title="Ends on the facing side"
-  blurb={'Stickers, and bezier links with dock: "side" and gap: 14.'}
+  blurb={'Stickers draw the steps. The bezier links set dock: "side", so each end sits on the side that faces the other node, and gap: 14 spaces the ends on one side 14 px apart.'}
   try={(
     <>
-      <b>Drag</b> <i>Test</i> above <i>Plan</i>: its link moves from <i>Plan</i>&rsquo;s right
-      side to its top. <b>Drag</b> <i>Build</i> below <i>Test</i> and the ends on{" "}
-      <i>Plan</i>&rsquo;s right side spread to make room.
+      <b>Drag</b> <i>Test</i> above <i>Plan</i>: the link from <i>Plan</i> to <i>Test</i> moves
+      from <i>Plan</i>&rsquo;s right side to <i>Plan</i>&rsquo;s top. <b>Drag</b> <i>Build</i> below <i>Test</i>, and the ends on{" "}
+      <i>Plan</i>&rsquo;s right side change order, so the three links leave <i>Plan</i> without crossing.
     </>
   )}
 />
@@ -200,6 +206,6 @@ A link meets the outline its node mark draws, and a marker&rsquo;s tip touches i
 
 <Section id="motion" title="Motion">
 
-With `motion: true` on the link, a link that changes shape eases into the new one in about 140 ms, its markers and label carried with it: a new `curve`, an end moving to another side, an orthogonal route gaining or losing a turn. The node in your hand and the end you drag follow the pointer at once; only the change of shape eases. The examples in [Connector styles](#curves) and [Where a link meets its node](#ends) set it: click a connector in the first to watch one change.
+With `motion: true` on `link()`, a link that changes shape eases into the new shape, and the link&rsquo;s markers and label move with the line. The change of shape takes 0.65 of the spec&rsquo;s `motion.duration`: about 140 ms at the default of 220 ms. A link changes shape when the link takes a new `curve`, when an end moves to another side, or when an orthogonal route gains or loses a turn. The node and the end that you drag follow the pointer at once, and only the change of shape eases. The examples in [Connector styles](#curves) and [Where a link meets its node](#ends) set `motion: true`. Click a connector in the first example to watch the shape change.
 
 </Section>

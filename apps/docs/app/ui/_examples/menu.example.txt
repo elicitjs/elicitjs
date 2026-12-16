@@ -59,15 +59,16 @@ mount(chart.dom());
 ui.attach(chart, [
   ui.contextMenu({
     items: [
-      // On empty space: add a point of the chosen team,
-      // there.
+      // On empty space, this entry adds a point of the
+      // chosen team at the pointer.
       {
         edit: "add",
         channel: "fill",
         mark: "idea",
         label: "Add an idea for",
       },
-      // On a point: its team, then Remove.
+      // On a point, the menu lists the point's team and
+      // then Remove.
       { channel: "fill", label: "Team" },
       { separator: true },
       { edit: "delete" },

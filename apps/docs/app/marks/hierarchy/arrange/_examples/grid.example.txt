@@ -8,8 +8,8 @@ const chart = Elicit({
     left: 16,
   },
   axes: false,
-  // The two boards are the question, so they stay where
-  // they are.
+  // The two boards belong to the question, so `lock`
+  // keeps them from moving.
   lock: (d, i, table) =>
     table === "nodes" && d.kind === "board",
   schema: {
@@ -115,8 +115,9 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    // No `fit`: a board keeps its size. Items fill
-    // three cells to a row under its name.
+    // Without `fit`, each board keeps its size.
+    // `layout.grid` fills three cells to a row below
+    // the board's name.
     layout.hierarchy.contain({
       padding: {
         top: 30,

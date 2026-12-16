@@ -111,8 +111,8 @@ const chart = Elicit({
       },
     ],
     memberships: [
-      // Core Team and On-Call share the exact same
-      // members; Product Launch is a superset of both.
+      // Core Team and On-Call hold the same members.
+      // Product Launch holds those members and Sam.
       { set: "core", member: "p1" },
       { set: "core", member: "p2" },
       { set: "same", member: "p1" },

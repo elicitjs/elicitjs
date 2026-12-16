@@ -16,9 +16,8 @@ const chart = Elicit({
       type: "quantitative",
       domain: [-10, 10],
     },
-    // The band's four elicited columns. Every column of
-    // the dataset belongs in the schema — that is the
-    // contract of what this chart elicits.
+    // The schema declares the four columns that the
+    // chart elicits.
     intercept: { type: "quantitative" },
     slope: { type: "quantitative" },
     aSd: { type: "quantitative" },
@@ -35,9 +34,9 @@ const chart = Elicit({
         slopeSpread: { field: "bSd" },
       },
     }),
-    // Drag either handle to move the line; the band
-    // above re-derives from the same two parameters, so
-    // it follows without carrying an edit of its own.
+    // The edits sit on the line. The band re-derives
+    // from the same row, so the band follows the line
+    // without an edit of its own.
     trend({
       stroke: "#50AEB7",
       channels: {

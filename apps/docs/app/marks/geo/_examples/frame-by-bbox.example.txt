@@ -1,6 +1,7 @@
-// Fit the map to any region by passing its southwest
-// and northeast corners as a GeoJSON MultiPoint — no
-// GeoJSON polygon file or ring-winding needed.
+// `projection.domain` fits the map to a GeoJSON
+// MultiPoint of the region's southwest and northeast
+// corners. A MultiPoint has no rings, so ring winding
+// cannot reverse the fit.
 const londonBounds = {
   type: "MultiPoint",
   coordinates: [

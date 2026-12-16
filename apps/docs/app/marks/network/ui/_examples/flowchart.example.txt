@@ -107,8 +107,8 @@ const chart = Elicit({
       },
       edits: [
         edit.network.rewire({ name: "rewire" }),
-        // gesture: "commit" is a gesture no pointer
-        // makes: only the UI fires these.
+        // No pointer makes the `commit` gesture, so
+        // only the UI fires these two edits.
         edit.network.reverse({
           name: "reverse",
           gesture: "commit",

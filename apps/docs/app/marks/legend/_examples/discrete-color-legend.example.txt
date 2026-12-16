@@ -31,9 +31,8 @@ const chart = Elicit({
         fill: { field: "group" },
       },
     }),
-    // A legend for the fill channel, reserving space on
-    // the right so the bars shrink to make room instead
-    // of drawing under it.
+    // The legend reserves a band on the right, and the
+    // bars shrink to make room for the band.
     legendColor({ anchor: "right" }),
   ],
 });

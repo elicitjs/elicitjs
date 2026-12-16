@@ -20,122 +20,166 @@ export default function Layout({ children }) {
 
 # Theming & style
 
-<Lead>The **theme** holds every default colour, font and affordance token. Pass a partial `theme` on `Elicit` or on any widget. It deep-merges over the built-in defaults, so you name only what you change. A per-datum paint channel (`fill`, `stroke`) wins over any theme token. A theme can also set [effects](/effects) defaults, and `effects` on the spec overrides them. Twenty [named themes](/theming/themes) ship with the library: `theme: "nyt"` restyles a whole chart from one word.</Lead>
+<Lead>The **theme** sets every default colour, font and affordance token that a chart draws with. Pass a partial `theme` on `Elicit` or on any widget. Elicit.js deep-merges the partial over the built-in defaults, so you name only the tokens you change. A per-datum paint channel (`fill`, `stroke`) overrides any theme token. A theme also sets the defaults of the [effects](/effects) layer, and `effects` on the spec overrides those defaults. Elicit.js ships twenty [named themes](/theming/themes): `theme: "nyt"` restyles a whole chart by name.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="survey" title="A themed instrument">
 
-`themes.survey` is a built-in theme for survey widgets. Pass it to any widget to restyle the answer ink and the chrome. The behaviour stays the same. It also sets the widgets' [design](/widgets#designs): `survey` draws outlined boxes, `surveyBlocks` filled blocks and `surveyLines` hairlines. The widget tokens are `theme.widget`, where `design` names the design and the rest are the colours and sizes it reads.
+`themes.survey` restyles the survey [widgets](/widgets). Pass `themes.survey` as a widget's `theme` to restyle the answer ink and the chrome. The widget's gestures stay the same.
+
+The survey themes also set the widgets' [design](/widgets#designs): `survey` draws outlined boxes, `surveyBlocks` draws filled blocks, and `surveyLines` draws hairlines. `theme.widget` holds the widget tokens: `design` names the design, and the other tokens set the colours and sizes that the design reads.
 
 <Example
   code={surveyTheme}
   title="The survey theme"
-  blurb="One object — themes.survey — restyles the ink, the chrome and the design."
-  try={"move across the options, click to answer — the look is the only change."}
+  blurb="The likert widget takes theme: themes.survey, which sets its answer ink, its chrome and its box design."
+  try={(
+    <>
+      <b>Click</b> an option to answer. The chosen option takes the survey theme's indigo accent.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="dark" title="Dark mode">
 
-The `background` token paints the chart's own surface, margins included. `themes.dark` uses it with light ink, light labels and a slate grid, so it needs no host CSS. The same spec renders light or dark by changing only the `theme`.
+The `background` token paints the chart's surface, margins included. `themes.dark` sets `background` to a dark slate and draws light ink, light labels and a slate grid, so a dark chart needs no CSS from the host page. Change only `theme` to draw the same spec light or dark.
 
 <Example
   code={darkMode}
-  title="themes.dark"
-  blurb="A slate backdrop with light ink and chrome — the chart paints its own surface."
-  try={"drag a bar — the interaction is identical, only the palette is dark."}
+  title="A bar chart drawn with themes.dark"
+  blurb="themes.dark paints a slate background behind the plot and the margins, and draws the bars, the axes and the grid in light colours."
+  try={(
+    <>
+      <b>Drag</b> a bar up or down to set its value.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="tokens" title="A theme on a plain chart">
 
-A theme is a plain object, so it deep-merges cleanly. `ink` is the primary mark colour, used by every mark with no paint channel of its own. `axis` and `grid` style the chrome. A token you name changes, and a token you leave out keeps its default.
+Elicit.js deep-merges a theme object into the defaults: a nested object merges key by key, and an array or a single value replaces the default. `ink` sets the primary mark colour, which every mark without a paint channel of its own draws in. The `axis` and `grid` tokens style the chrome. A token you leave out keeps its default.
 
 <Example
   code={perChartTheme}
-  title="Per-chart theme"
-  blurb="ink recolours the bars; axis/grid restyle the chrome. Drag a bar — the value axis still works."
-  try={"drag a bar up or down."}
+  title="A bar chart restyled by ink, axis and grid tokens"
+  blurb="ink recolours the bars. axis recolours the axis lines and the labels, and grid recolours the gridlines."
+  try={(
+    <>
+      <b>Drag</b> a bar up or down to set its value.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="chrome" title="Axes, grids and the plot panel">
 
-The `axis` tokens style every axis: `stroke` and `strokeWidth` for the spine and ticks, `line: false` to drop the spine, `tickSize` (0 for none) and `tickPadding` for the gap to the label, `labelAngle` to turn the labels. Each is also an [`axis()` option](/marks/axes#styling), and the option wins. `grid.show` adds gridlines without a `grid()` element. `panel` paints the plot area under the grid and can frame it; `background` covers the margins too. `bandPadding` sets the gap between bars.
+The `axis` tokens style every axis:
+
+- `stroke` and `strokeWidth` set the colour and the width of the spine and the ticks.
+- `line: false` removes the spine and keeps the ticks and the labels.
+- `tickSize` sets the tick length in px. `tickSize: 0` draws no ticks.
+- `tickPadding` sets the gap between a tick and its label, in px.
+- `labelAngle` rotates the labels, in degrees counter-clockwise.
+
+Each `axis` token is also an [`axis()` option](/marks/axes#styling) of the same name, and the option overrides the token. `grid.show` draws gridlines on the axes that Elicit.js adds for you, with no `grid()` element. `panel.fill` paints the plot area under the grid, and `panel.stroke` draws a frame around the plot area. `background` paints the margins as well as the plot area. `bandPadding` sets the gap between bars.
 
 <Example
   code={chromeTokens}
-  title="A grey panel, white gridlines"
-  blurb="panel, grid, axis and bandPadding tokens, and nothing else."
-  try={"drag a bar."}
+  title="A grey panel under white gridlines"
+  blurb="The theme's panel, grid, axis, bandPadding and ink tokens draw this look. The bar mark sets no style of its own."
+  try={(
+    <>
+      <b>Drag</b> a bar up or down to set its value.
+    </>
+  )}
 />
 
-`axis.discrete` and `axis.continuous` override any axis token for axes of that kind. Use them to drop the spine on the value axis and keep it under the categories. `grid.show: "value"` grids the axis the value runs along: the continuous one, or y when both are. `grid.zero` draws an emphasised line at 0.
+`axis.discrete` overrides any `axis` token on a category axis, and `axis.continuous` overrides any `axis` token on a value axis. Use the two to remove the spine from the value axis and keep the spine under the categories. `grid.show: "value"` draws gridlines on the value axis: the continuous axis, or y when both axes are continuous. `grid.zero` draws an emphasised line at 0.
 
 <Example
   code={perKindAxes}
-  title="Per-kind axes and a zero rule"
-  blurb="A spine under the categories, none on the values, a dotted value grid and a rule at 0."
-  try={"drag Q2 above zero."}
+  title="Axes styled by kind, with a rule at zero"
+  blurb='axis.discrete draws a spine under the quarters, and axis.continuous removes the spine from the value axis. grid.show: "value" draws dotted gridlines across the values, and grid.zero draws a rule at 0.'
+  try={(
+    <>
+      <b>Drag</b> the Q2 bar above zero. The bar crosses the rule at 0.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="typography" title="Typography">
 
-`font.family` sets the chart's typeface. `null` inherits the page's. `title`, `subtitle` and `caption` each take `fontFamily`, `fontStyle`, `fontWeight`, `fontSize` and `fill`, so a headline can be a serif over sans-serif labels. The axis takes `fontFamily` and `fontWeight` for its labels and `titleFill`, `titleFontSize` and `titleFontWeight` for its title. A [`text`](/marks/text) mark takes `fontWeight`, `fontStyle` and `fontFamily`, each a constant or a channel.
+`font.family` sets the chart's typeface. `font.family` defaults to `null`, which draws text in the host page's font. The `title`, `subtitle` and `caption` tokens each take `fontFamily`, `fontStyle`, `fontWeight`, `fontSize` and `fill`, so a serif headline can sit over sans-serif labels. The `axis` tokens take `fontFamily` and `fontWeight` for the tick labels, and `titleFill`, `titleFontSize` and `titleFontWeight` for the axis title. A [`text`](/marks/text) mark takes `fontWeight`, `fontStyle` and `fontFamily`, each as a constant or as a channel.
 
 <Example
   code={typography}
   title="A serif title over sans-serif labels"
-  blurb="font, title, subtitle and axis tokens, and a bold text mark."
-  try={"drag a bar."}
+  blurb="The theme sets font.family, a Georgia title, an italic subtitle and bold axis titles. A text mark writes each claim's name in bold."
+  try={(
+    <>
+      <b>Drag</b> a bar up or down to set your confidence in the claim.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="titles" title="Titles and captions">
 
-`title`, `subtitle` and `caption` on the `Elicit` spec draw text above and below the plot, left-aligned with it. They reserve space the way a legend does: the chart keeps its declared `width` and `height`, and the plot shrinks to make room. The theme's `title`, `subtitle` and `caption` tokens style them, each with `fill`, `fontSize`, `fontWeight`, `fontFamily` and `fontStyle` (see [Typography](#typography)). A token with no `fill` takes the axis label colour, so the titles follow a dark theme.
+`title` and `subtitle` on the `Elicit` spec draw text above the plot, and `caption` draws text below the plot. All three are left-aligned with the plot. The three texts reserve space as a legend does: the chart keeps its declared `width` and `height`, and the plot shrinks to make room.
+
+The theme's `title`, `subtitle` and `caption` tokens style the three texts, each with `fill`, `fontSize`, `fontWeight`, `fontFamily` and `fontStyle` (see [Typography](#typography)). A title token with no `fill` takes the axis label colour, so the titles stay legible under a dark theme.
 
 <Example
   code={titledChartWithACaption}
   title="A titled chart with a caption"
-  blurb="title, subtitle and caption on the spec; theme.title and theme.caption recolour two of them."
-  try={"drag a bar — the plot sits between the title block and the caption."}
+  blurb="The spec sets title, subtitle and caption. theme.title recolours the title, and theme.caption recolours the caption."
+  try={(
+    <>
+      <b>Drag</b> a bar sideways to set a party's share. The plot sits between the title block and the caption.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="precedence" title="Overrides & precedence">
 
-The most specific setting wins. A per-datum channel or mark option beats `theme.marks[name]`, which beats the theme token (`ink`), which beats the renderer default. A theme sets the overall look, and a single mark can still override it.
+Elicit.js applies the most specific style setting. A per-datum channel or a mark option overrides `theme.marks[name]`. `theme.marks[name]` overrides a theme token such as `ink`, and a theme token overrides the renderer's default. A theme sets the look of the whole chart, and a single mark can override the theme.
 
 <Example
   code={perMarkOverride}
-  title="Per-mark override"
-  blurb="ink colours the bars; theme.marks.point overrides just the dots."
-  try={"drag a dot — its colour comes from theme.marks.point, not ink."}
+  title="theme.marks.point recolouring the dots"
+  blurb="ink colours the bars. theme.marks.point overrides ink for the dots."
+  try={(
+    <>
+      <b>Drag</b> a dot up or down. The dot keeps the colour from theme.marks.point, and the bar under the dot follows it.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="app-wide" title="App-wide defaults">
 
-Call `setTheme(partial)` once at startup to theme a whole application. Every chart built afterwards inherits it, and a chart's own `theme` layers on top. `setTheme(themes.survey)` makes the survey look the default. `setTheme(null)` resets to the built-in theme.
+Call `setTheme(partial)` once at startup to set the default theme of every chart in an application. Every chart built after the call starts from that theme, and a chart's own `theme` deep-merges over it. `setTheme(themes.survey)` makes the survey look the default. `setTheme` also takes a theme's name. `setTheme(null)` restores the built-in theme.
 
 ```js
-import { setTheme, themes } from "elicit-js";
+import { setTheme, themes } from "elicitjs";
 
-setTheme(themes.survey); // app-wide default
-// …every Elicit(...) after this inherits it or a named
-// theme by name
+// Every chart built after this call starts from survey.
+setTheme(themes.survey);
+// setTheme also takes the name of a named theme.
 setTheme("economist");
-// or just a token or two
+// A partial changes only the tokens it names.
 setTheme({ ink: "#4f46e5" });
 ```
 

@@ -1,14 +1,15 @@
-// ── This chart's route: one lane, then a tight turn back
-// In data units, X is men along a lane and Y is a level
-// (one per row). A lane holds 85,000. The bar turns
-// down and runs back under itself.
+// The route runs one lane, then turns tightly back. In
+// data units, X counts men along a lane and Y is a
+// level, one per row. A lane holds 85,000. A longer bar
+// turns down and runs back under the first lane.
 const THRESH = 85000,
   MAX = 170000;
-// how far down the turn steps, in levels
+// `STEP` sets how far down the turn steps, in levels.
 const STEP = 0.375;
 
-// Two linear scales map the route to pixels: x from [0,
-// THRESH], y one row per level.
+// Two linear functions convert the route to pixels. `x`
+// spreads [0, THRESH] across the plot, and `y` gives
+// each level one row.
 const X0 = 236,
   W = 380,
   TOP = 22,
@@ -16,8 +17,9 @@ const X0 = 236,
 const x = (v) => X0 + (v / THRESH) * W;
 const y = (level) => TOP + level * ROW;
 
-// The longest bar a row allows: right, then back left
-// one step down.
+// `routeOf` traces the longest bar that a row allows:
+// one lane right, then one lane back left, one step
+// down.
 const routeOf = (i) =>
   `M${x(0)},${y(i)}L${x(THRESH)},${y(i)}` +
   `M${x(THRESH)},${y(i + STEP)}L${x(0)},${y(i + STEP)}`;
@@ -32,9 +34,9 @@ const chart = Elicit({
     left: 0,
   },
   theme: { background: "#ecdcc6" },
-  // Occupations of Black men over ten in Georgia, 1890.
-  // The last row is the fifteen smaller trades Du Bois
-  // bracketed together, summed.
+  // Each row counts Black men over ten in Georgia in an
+  // occupation, in 1890. The last row sums the fifteen
+  // smaller trades that Du Bois bracketed together.
   data: [
     { occupation: "Agricultural laborers", men: 98400 },
     { occupation: "Farmers and planters", men: 83012 },

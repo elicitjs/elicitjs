@@ -1,4 +1,4 @@
-// Six districts: what people pay, and what they earn.
+// Each row holds a district's rent and income.
 const ds = Elicit.dataset({
   schema: {
     district: [
@@ -22,8 +22,8 @@ const ds = Elicit.dataset({
   ],
 });
 
-// Neither chart sets `effects`. Two charts on one
-// dataset link their hover.
+// Neither chart sets `effects`, because charts that
+// draw one dataset link their hover by default.
 const bars = ds.chart({
   width: 440,
   height: 200,
@@ -48,7 +48,8 @@ const bars = ds.chart({
   ],
 });
 
-// A view-only chart takes part too.
+// The scatter has no edits and still takes part in the
+// linked hover.
 const scatter = ds.chart({
   width: 440,
   height: 220,

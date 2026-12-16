@@ -22,8 +22,8 @@ const chart = Elicit({
       domain: [0, 100],
     },
   },
-  // The rules this chart enforces. An edit governed by
-  // them can draw them.
+  // The dataset declares a `clamp` on `n`. An edit of
+  // `n` with `guide: true` draws the `clamp`.
   constraints: [
     clamp({
       field: "n",
@@ -37,10 +37,9 @@ const chart = Elicit({
         x: { field: "cat" },
         // `guide: true` turns on bounds and catchment.
         // This edit has no proximity pick, so only the
-        // bounds draw: the allowed band and a labelled
-        // line at each `clamp` limit. You repeat none
-        // of it — the edit draws every constraint whose
-        // `field` matches its channel.
+        // bounds draw: the band that the `clamp` allows
+        // and a labelled line at each limit. The edit
+        // draws every constraint whose `field` is `n`.
         y: {
           field: "n",
           edit: move({ guide: true }),

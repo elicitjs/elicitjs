@@ -1,5 +1,5 @@
-// A year of weekly rainfall. Zoom in, then drag the
-// plot to pan along it.
+// The line shows a year of weekly rainfall. Zoom in,
+// then drag the plot to pan along the year.
 const data = d3.range(53).map((week) => ({
   week,
   rain: Math.round(
@@ -29,9 +29,9 @@ const chart = Elicit({
     },
   },
   data,
-  // Zoom and pan both write the week domain, so each
-  // picks up where the other left off. `channels:
-  // ["x"]` leaves y alone.
+  // Zoom and pan both write the `week` domain, so each
+  // starts from the domain that the other left.
+  // `channels: ["x"]` keeps the y domain fixed.
   view: {
     edits: [
       edit.view.zoom({
@@ -65,7 +65,8 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-const [LO, HI] = [0, 52]; // the declared week domain
+// The schema declares `week` from 0 to 52.
+const [LO, HI] = [0, 52];
 const zoomBy = (k) => {
   const [lo, hi] = chart.getSchema().week.domain;
   const half = Math.max(

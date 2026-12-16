@@ -27,7 +27,8 @@ const chart = Elicit({
   marks: [
     point({
       size: 15,
-      // one glyph, no mapping — pure identity
+      // A constant `symbol` draws one glyph on every
+      // point, without a scale.
       symbol: "⚽",
       channels: {
         x: { field: "stage" },

@@ -23,11 +23,12 @@ const chart = Elicit({
       domain: [0, 100],
     },
   },
-  // Different weights: `hovered` says which bar a
-  // gesture would take, `selected` says which one you
-  // picked. `selected` outranks `hovered`. Both keep
-  // the default `color: "auto"` (a shade of the bar's
-  // own colour); `darken` sets how deep.
+  // `hovered` shows which bar a gesture would take, and
+  // `selected` shows which bar you picked. `selected`
+  // takes precedence over `hovered`. Both states keep
+  // the default `color: "auto"`, a shade of the bar's
+  // own colour, and `darken` sets how deep the shade
+  // is.
   effects: {
     hovered: {
       outline: {
@@ -52,10 +53,10 @@ const chart = Elicit({
           edit: move(),
         },
       },
-      // Selection is pipeline state, not a data column:
-      // nothing here writes a `selected` field.
-      // Alt-click selects, so a plain click still
-      // drags.
+      // The interface holds the selection apart from
+      // the data, so `select` leaves the rows
+      // unchanged. `when.alt` selects on Alt-click, so
+      // a plain press still drags.
       edits: [select({ when: when.alt })],
     }),
   ],

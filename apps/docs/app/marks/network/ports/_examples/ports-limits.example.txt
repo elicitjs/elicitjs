@@ -95,7 +95,7 @@ const chart = Elicit({
       },
     ],
   },
-  // Each step leads to one next step.
+  // The constraint allows each step one outgoing link.
   constraints: [
     constraints.custom(
       ({ data }) => {

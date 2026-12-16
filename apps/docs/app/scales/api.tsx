@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['channel'],
     summary: (
       <>
-        Each entry in a mark’s <code className="inline">channels</code> is one channel: a field, a constant, or a raw field — plus an optional co-located <code className="inline">edit</code>. No <code className="inline">domain</code> here; a domain belongs to the data, not to a mark’s view of it.
+        One entry in a mark’s <code className="inline">channels</code>: a field, a constant or a function, with an optional <code className="inline">edit</code>. A field’s domain is declared on the schema.
       </>
     ),
     options: [
@@ -14,7 +14,7 @@ export const api: ApiEntry[] = [
         name: "field",
         type: "string",
         default: "—",
-        desc: "The data field to read and map through the channel’s scale.",
+        desc: "The data field to draw through the channel’s scale.",
       },
       {
         name: "value",
@@ -22,7 +22,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A <b>visual-space</b> constant — it skips the scale. <code className="inline">fill: "red"</code> desugars to this.
+            A constant in visual space, drawn without the scale. <code className="inline">fill: "red"</code> is shorthand for <code className="inline">fill: {'{'} value: "red" {'}'}</code>.
           </>
         ),
       },
@@ -32,7 +32,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A <b>data-space</b> constant — it goes <i>through</i> the scale. <code className="inline">y: {'{'} datum: 25 {'}'}</code> lands where y = 25 is, not at pixel 25.
+            A constant in data space, drawn through the scale. <code className="inline">y: {'{'} datum: 25 {'}'}</code> draws at the data value 25.
           </>
         ),
       },
@@ -42,7 +42,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A <b>derived</b> channel, computed per datum in visual space — the result is used as-is, never scaled. <code className="inline">fill: d ={'>'} …</code> is the shorthand. It is <b>read-only</b>: a derived channel cannot carry an <code className="inline">edit</code>, because it is opaque to the edit layer. Put the edit on the source field&rsquo;s channel; the function re-derives from the committed rows on every render.
+            A function of <code className="inline">(d, i, data)</code> that returns a visual value for each row, drawn without the scale. <code className="inline">fill: d ={'>'} …</code> is shorthand. A function channel takes no <code className="inline">edit</code>: put the edit on the channel of the field the function reads. The function reruns on every render, so its value follows each edit.
           </>
         ),
       },
@@ -52,7 +52,7 @@ export const api: ApiEntry[] = [
         default: "from schema",
         desc: (
           <>
-            The field’s <b>data</b> type. An override for a field the schema doesn’t cover — normally you declare it once on the schema instead.
+            The field’s data type, for a field the schema leaves out. Declare data types on the schema.
           </>
         ),
       },
@@ -62,7 +62,7 @@ export const api: ApiEntry[] = [
         default: "derived",
         desc: (
           <>
-            How to draw it. <code className="inline">null</code> passes the field through unscaled (a literal colour / pixel). See <b>Scale forms</b>.
+            A scale type, a scale spec or a d3 scale. <code className="inline">null</code> draws the field value as-is, as a pixel or a colour. See <b>Scale forms</b>.
           </>
         ),
       },
@@ -72,7 +72,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Position this channel <b>locally</b>, inside the enclosing <a href="/marks/composite">composite</a>&rsquo;s box, and switch that composite into box mode. Shorthand for a <code className="inline">frame</code> scale.
+            Places this channel inside the enclosing <a href="/marks/composite">composite</a>&rsquo;s box and switches the composite to box mode. Shorthand for a <code className="inline">frame</code> scale.
           </>
         ),
       },
@@ -82,7 +82,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Draw a key for this encoding. Non-positional channels only — an axis is the key for x and y. See <a href="/marks/legend">Legend</a>.
+            Draws a key for this encoding, on a colour, size or other non-positional channel. The axis is the key for x and y. See <a href="/marks/legend">Legend</a>.
           </>
         ),
       },
@@ -90,18 +90,18 @@ export const api: ApiEntry[] = [
         name: "edit",
         type: "Edit",
         default: "—",
-        desc: "Co-locate an edit so a gesture writes this channel back through the same scale.",
+        desc: "An edit that writes this channel back through the same scale.",
       },
     ],
     returns: (
       <>
-        The engine resolves <b>one global scale per channel</b>, unioning across marks and across <code className="inline">x/x1/x2</code> and <code className="inline">y/y1/y2</code> — including their <b>schema domains</b>, so an error bar’s <code className="inline">mean</code>, <code className="inline">lo</code> and <code className="inline">hi</code> share one y axis spanning all three. Scales reach <code className="inline">build</code> as <code className="inline">scales.x</code>, <code className="inline">scales.y</code>, ….
+        Each axis has one scale across all marks. <code className="inline">x</code>, <code className="inline">x1</code> and <code className="inline">x2</code> share the x scale, and the x domain spans the schema domains of every field on x. An error bar’s <code className="inline">mean</code>, <code className="inline">lo</code> and <code className="inline">hi</code> share one y axis. A mark’s <code className="inline">build</code> reads the scales as <code className="inline">scales.x</code>, <code className="inline">scales.y</code>, ….
       </>
     ),
   },
   {
     name: "Scale forms",
-    summary: "The three ways to name a scale, when the derived one isn’t what you want. A d3 scale is adopted as you built it; for a positional channel we hand it the plot’s pixel range (pixels are ours to know, palettes and radii are yours).",
+    summary: "The scale option takes four kinds of value, and each kind replaces the derived scale. Elicit.js uses a d3 scale as you built it. On a positional channel, the d3 scale takes the plot’s pixel range. A colour or size d3 scale keeps its own range.",
     signatures: [
       "scale: \"log\"                                  // by name",
       "scale: { type: \"sqrt\", range: [4, 20] }       // by spec",
@@ -125,7 +125,7 @@ export const api: ApiEntry[] = [
         default: "1",
         desc: (
           <>
-            For <code className="inline">symlog</code> — how wide the linear region around zero is. <code className="inline">symlog</code> is <code className="inline">log</code> for a domain that <b>crosses zero</b> or goes negative, where plain <code className="inline">log</code> has no answer. It stays continuous and invertible, so it drags.
+            For <code className="inline">symlog</code>: the width of the region around zero where values stay evenly spaced. <code className="inline">symlog</code> compresses large values like <code className="inline">log</code> and accepts zero and negative values. Edits invert <code className="inline">symlog</code> like any continuous scale.
           </>
         ),
       },
@@ -135,7 +135,7 @@ export const api: ApiEntry[] = [
         default: "0, or the domain midpoint",
         desc: (
           <>
-            For <code className="inline">diverging</code> — the data value that takes the middle colour, with each side scaled independently so the pivot keeps its colour even on a lopsided domain like <code className="inline">[-2, 10]</code>. Defaults to 0 when the domain straddles it. Like <code className="inline">sequential</code>, it is a colour scale: not invertible, so it can’t carry an edit.
+            For <code className="inline">diverging</code>: the data value that takes the middle colour. Each side of the pivot has its own scale, so the pivot keeps the middle colour on a lopsided domain such as <code className="inline">[-2, 10]</code>. Defaults to 0 when the domain contains 0, else to the domain midpoint. <code className="inline">diverging</code> and <code className="inline">sequential</code> are colour scales and take no <code className="inline">edit</code>.
           </>
         ),
       },
@@ -143,7 +143,7 @@ export const api: ApiEntry[] = [
         name: "ScaleSpec.range",
         type: "any[]",
         default: "from geometry",
-        desc: "The output extent — pixels, radii, colours. Positional ranges default to the plot size.",
+        desc: "The output values: pixels, radii or colours. A positional range defaults to the plot’s extent.",
       },
       {
         name: "ScaleSpec.scheme",
@@ -151,7 +151,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A named colour palette (<code className="inline">"RdBu"</code>, <code className="inline">"Tableau10"</code>, …), used when no explicit <code className="inline">range</code> is given. An explicit range still wins.
+            A named colour scheme, such as <code className="inline">"RdBu"</code> or <code className="inline">"Tableau10"</code>. A <code className="inline">range</code> overrides the scheme.
           </>
         ),
       },
@@ -159,19 +159,19 @@ export const api: ApiEntry[] = [
         name: "ScaleSpec.reverse",
         type: "boolean",
         default: "false",
-        desc: "Flip the range end for end — a scheme read the other way, or an axis that counts down.",
+        desc: "Reverses the range: a scheme from dark to light, or an axis that counts down.",
       },
       {
         name: "ScaleSpec.padding",
         type: "number",
         default: "0.1 / 0.5",
-        desc: "Band / point padding.",
+        desc: "The padding of a band scale (0.1) or a point scale (0.5).",
       },
       {
         name: "ScaleSpec.nice / clamp",
         type: "boolean",
         default: "false",
-        desc: "Continuous-scale refinements.",
+        desc: "For continuous scales. nice extends the domain to round values. clamp keeps the output inside the range.",
       },
       {
         name: "ScaleSpec.base / exponent",
@@ -179,7 +179,7 @@ export const api: ApiEntry[] = [
         default: "10 / 1",
         desc: (
           <>
-            For <code className="inline">log</code> and <code className="inline">pow</code>.
+            The base of a <code className="inline">log</code> scale and the exponent of a <code className="inline">pow</code> scale.
           </>
         ),
       },
@@ -189,14 +189,14 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The chart-level override, keyed by channel. Scales are global, so this is their honest home; it wins over a channel’s own <code className="inline">scale</code>.
+            Scale specs for the whole chart, keyed by channel. An entry overrides the channel’s own <code className="inline">scale</code>.
           </>
         ),
       },
     ],
     returns: (
       <>
-        A scale carries what it can <b>do</b> — <code className="inline">kind</code> (<code className="inline">band</code> | <code className="inline">point</code> | <code className="inline">continuous</code> | <code className="inline">discrete</code>) and <code className="inline">invertible</code> — sniffed from the scale object itself. Marks and edits branch on that, never on a type name, which is why an adopted d3 scale drags exactly like a built-in one. On a map, <code className="inline">lon</code> and <code className="inline">lat</code> are <code className="inline">paired</code>: the projection places them together, so <code className="inline">chart.scale('lon')</code> encodes a longitude with its latitude and inverts a whole point.
+        Elicit.js tags each scale with two flags, read from the scale object itself: <code className="inline">kind</code> (<code className="inline">band</code>, <code className="inline">point</code>, <code className="inline">continuous</code> or <code className="inline">discrete</code>) and <code className="inline">invertible</code>. Marks and edits read the flags, so edits invert a d3 scale the same way as a built-in scale. On a map, <code className="inline">lon</code> and <code className="inline">lat</code> are <code className="inline">paired</code>: the projection places them together. <code className="inline">chart.scale('lon')</code> encodes a longitude with its latitude and inverts a whole point.
       </>
     ),
   },

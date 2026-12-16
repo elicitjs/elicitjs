@@ -29,11 +29,9 @@ const chart = Elicit({
       domain: [0, 100],
     },
   },
-  // Invariant on the DATA: the centre stays within the
-  // ends. A cap drag and a dot drag are different
-  // marks, but one rule gates both — which is exactly
-  // why a constraint is declared here, on the spec, and
-  // not inside either mark.
+  // The constraint keeps `mean` between `lo` and `hi`.
+  // The constraint sits on the spec, so the constraint
+  // checks the dot's drags and the caps' drags alike.
   constraints: [
     constraints.custom(({ active }) =>
       active
@@ -62,8 +60,8 @@ const chart = Elicit({
           size: 6,
           channels: {
             x: { field: "g" },
-            // Coupled move: the dot shifts lo/hi by the
-            // mean's delta.
+            // The dot's edit moves `lo` and `hi` by the
+            // same amount as `mean`.
             y: {
               field: "mean",
               edit: edit.custom((ctx) => {

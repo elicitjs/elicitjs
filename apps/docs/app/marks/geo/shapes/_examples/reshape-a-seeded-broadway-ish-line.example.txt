@@ -12,7 +12,8 @@ const chart = Elicit({
     domain: vancouver,
     inset: 6,
   },
-  // One row per vertex, in the order they connect.
+  // Each row holds one vertex, in the order that the
+  // line connects the vertices.
   data: [
     { lon: -123.185, lat: 49.264 },
     { lon: -123.155, lat: 49.263 },

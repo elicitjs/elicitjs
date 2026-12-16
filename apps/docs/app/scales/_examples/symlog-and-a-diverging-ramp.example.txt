@@ -33,11 +33,10 @@ const chart = Elicit({
       size: 9,
       channels: {
         y: { field: "metric" },
-        // symlog: the deltas span orders of magnitude
-        // AND cross zero, where plain `log` has no
-        // answer. `constant` sets how wide the linear
-        // region around zero is. Still continuous and
-        // invertible — it drags.
+        // The deltas cross zero and span orders of
+        // magnitude, so x takes a `symlog` scale.
+        // `constant` sets the width of the even region
+        // around zero.
         x: {
           field: "delta",
           scale: {
@@ -46,10 +45,10 @@ const chart = Elicit({
           },
           edit: move(),
         },
-        // diverging: colour by distance from a PIVOT.
-        // Each side is scaled on its own, so 0 keeps
-        // the neutral colour even though the domain is
-        // lopsided (-100 vs 1000).
+        // A `diverging` scale colours each delta by its
+        // distance from `pivot`. The scale treats each
+        // side of `pivot` separately, so 0 keeps the
+        // middle colour on a lopsided domain.
         fill: {
           field: "delta",
           scale: {
@@ -60,9 +59,8 @@ const chart = Elicit({
         },
       },
     }),
-    // The zero line, through the symlog scale (`datum`,
-    // not `value` — `value` would put it 0 pixels from
-    // the left edge).
+    // A rule marks zero. `datum: 0` draws the rule at x
+    // = 0 through the symlog scale.
     ruleX({
       channels: { x: { datum: 0 } },
       stroke: "#94A5B3",

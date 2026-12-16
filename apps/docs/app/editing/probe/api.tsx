@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['edit'],
     summary: (
       <>
-        Not a new edit — a <b>pick</b> you give an existing one. It runs that edit twice. On <code className="inline">hover</code> or <code className="inline">drag</code> the proposal is parked as a preview and drawn as an inert <b>ghost</b>; on <code className="inline">click</code> or <code className="inline">dragend</code> the same proposal is committed. The ghost is therefore exactly what a commit writes. Both gestures settle, so a knob can be dragged as well as clicked.
+        A <b>pick</b> that you give an existing edit. The probe runs the edit twice. On <code className="inline">hover</code> or <code className="inline">drag</code>, Elicit.js keeps the proposal as a preview and draws the preview as an inert <b>ghost</b>. On <code className="inline">click</code> or <code className="inline">dragend</code>, Elicit.js commits the same proposal, so the ghost shows exactly what a commit writes. Both gestures commit, so you can drag a knob as well as click to place the knob.
       </>
     ),
     signatures: [
@@ -20,7 +20,7 @@ export const api: ApiEntry[] = [
         name: "stage",
         type: "number",
         default: "null",
-        desc: "Active only in this stage. A click settling it advances the chart to the next stage, freezing the field.",
+        desc: "The stage in which the edit runs. Unless advance is false, a commit moves the chart to the next stage, which turns the edit off and keeps the committed value.",
       },
       {
         name: "advance",
@@ -28,14 +28,14 @@ export const api: ApiEntry[] = [
         default: "true",
         desc: (
           <>
-            Set <code className="inline">false</code> so a click commits without advancing — the edit stays live for repeated answers.
+            Set <code className="inline">false</code> so that a commit leaves the stage unchanged. The edit then stays active for repeated answers.
           </>
         ),
       },
     ],
     returns: (
       <>
-        Previews never reach <code className="inline">onChange</code>, <code className="inline">getData</code> or the belief store; leaving the plot discards the proposal. Constraints run on the preview too, so a rejected value never even previews.
+        A preview never reaches <code className="inline">onChange</code>, <code className="inline">getData()</code> or the dataset&rsquo;s committed rows. Moving the pointer off the plot discards the proposal. Constraints run on the preview too. The ghost draws a repaired proposal as the constraint repaired it, and a proposal that a constraint rejects clears the ghost.
       </>
     ),
   },
@@ -44,7 +44,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Add <code className="inline">stage</code> to any edit factory. The engine filters edits by the current stage in dispatch, cursor, plane-on-top, and guides — one gate everywhere.
+        Add <code className="inline">stage</code> to any edit factory. One check of the current stage decides which edits respond to gestures, set the cursor, take the plot&rsquo;s pick order and draw guides.
       </>
     ),
     signatures: [
@@ -60,19 +60,19 @@ export const api: ApiEntry[] = [
         name: "edit.stage",
         type: "number",
         default: "null",
-        desc: "The stage this edit is active in. Unset, it is active in every stage.",
+        desc: "The stage in which the edit runs. When stage is unset, the edit runs in every stage.",
       },
       {
         name: "spec.stage",
         type: "number",
         default: "0",
-        desc: "Which stage the chart starts on.",
+        desc: "The stage that the chart starts in.",
       },
       {
         name: "spec.stageLabels",
         type: "string[]",
         default: "[]",
-        desc: "A caption per stage, read back with getStageLabel().",
+        desc: "A caption for each stage. getStageLabel() returns the caption of the current stage.",
       },
       {
         name: "edit.advance",
@@ -80,14 +80,14 @@ export const api: ApiEntry[] = [
         default: "true",
         desc: (
           <>
-            Whether a settled <a href="#preview">probe</a> click moves the chart on. Set <code className="inline">false</code> to answer repeatedly within one stage.
+            Whether a committed <a href="#preview">probe</a> edit moves the chart to the next stage. Set <code className="inline">false</code> to answer repeatedly within one stage.
           </>
         ),
       },
     ],
     returns: (
       <>
-        <code className="inline">setStage</code> and <code className="inline">nextStage</code> emit <code className="inline">stage</code> and re-render. The stage gates dispatch, the cursor, plane pick order, and guides, so an edit outside the current stage is inert everywhere at once.
+        <code className="inline">setStage</code> and <code className="inline">nextStage</code> fire the <code className="inline">stage</code> event and redraw the chart. A stage change also clears the selection and any gesture in progress. An edit outside the current stage takes no gesture, sets no cursor and draws no guide.
       </>
     ),
   },

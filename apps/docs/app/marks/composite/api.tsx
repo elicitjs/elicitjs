@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.composite'],
     summary: (
       <>
-        A glyph: a group of marks over the shared dataset. Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. Returns an <b>array of marks</b>, which <code className="inline">Elicit</code> flattens into its <code className="inline">marks</code> list. In <b>box mode</b> — switched on by a part stating a <code className="inline">frame:</code> channel — the composite&rsquo;s own <code className="inline">x</code> / <code className="inline">y</code> / <code className="inline">size</code> place and size a per-row box, and the parts are placed inside it.
+        Groups marks into a glyph that draws the rows of one dataset. Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">composite()</code> returns an <b>array of marks</b>, which <code className="inline">Elicit</code> flattens into its <code className="inline">marks</code> list. A <code className="inline">frame:</code> channel on a part switches the composite to <b>box mode</b>: the composite&rsquo;s <code className="inline">x</code> and <code className="inline">y</code> place a box for each row, <code className="inline">size</code> sets the box&rsquo;s half-size, and the parts sit inside the box.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            The sub-marks, in z-order (later parts paint on top — visual parts first, handles last). Each part is an ordinary mark with its <b>own</b> <code className="inline">channels</code> / style shorthands (arm geometry, per-part stroke, a tip’s <code className="inline">size</code>). A part with an <code className="inline">edit</code> is a handle; a part without one is inert and the engine makes it <code className="inline">pointerEvents:"none"</code> so it can’t swallow a sibling’s drag.
+            The marks that make up the glyph, in paint order. A later part paints over an earlier one, so list the drawn parts first and the handles last. Each part is an ordinary mark with its own <code className="inline">channels</code> and style shorthands, such as an arm&rsquo;s length, a stroke, or a tip&rsquo;s <code className="inline">size</code>. A part with an <code className="inline">edit</code> becomes a handle. Elicit.js sets <code className="inline">pointerEvents: "none"</code> on a part without an edit, so a drag passes through the part to the handle beneath.
           </>
         ),
       },
@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Shared channel map merged into every part. Use it for glyph-wide bindings (<code className="inline">x</code>/<code className="inline">y</code>/<code className="inline">angle</code>/<code className="inline">fill</code>). A part’s own channel for the same name <b>wins</b> (shallow replace). Inherited <code className="inline">edit</code>s land on the last part only. In <b>box mode</b> <code className="inline">x</code> / <code className="inline">y</code> / <code className="inline">size</code> are withheld — they define the box, not each part’s position — and everything else still trickles.
+            Channels that every part takes, such as <code className="inline">x</code>, <code className="inline">y</code>, <code className="inline">angle</code> or <code className="inline">fill</code>. When a part sets a channel of the same name, the part&rsquo;s channel replaces the composite&rsquo;s. An <code className="inline">edit</code> on a composite channel goes to the last part only. In box mode, the composite keeps <code className="inline">x</code>, <code className="inline">y</code> and <code className="inline">size</code> to place the box, and passes its other channels to the parts.
           </>
         ),
       },
@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Constant shorthands desugared into <b>composite</b> channels (shared by every part unless a part overrides). Parts keep their own shorthands too — e.g. a composite <code className="inline">angle</code>, per-part <code className="inline">stroke</code>.
+            Constant shorthands that Elicit.js turns into composite channels. Every part takes a shorthand unless the part sets its own. Parts keep their own shorthands too, so a composite can set <code className="inline">angle</code> while each part sets its own <code className="inline">stroke</code>.
           </>
         ),
       },
@@ -49,7 +49,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Mark-level edits. They ride the <b>last</b> part — one dataset, so a whole-dataset edit declared on every part would fire once per part. In box mode they ride the <b>box</b>, whose channel map holds the glyph’s placement columns.
+            Mark-level edits. Elicit.js puts mark-level edits on the <b>last</b> part only, because an edit such as <code className="inline">create</code> on every part would fire once per part. In box mode, Elicit.js puts the edits on the <b>box</b>, whose channels hold the fields of the glyph&rsquo;s <code className="inline">x</code>, <code className="inline">y</code> and <code className="inline">size</code>.
           </>
         ),
       },
@@ -57,7 +57,7 @@ export const api: ApiEntry[] = [
         name: "discreteScale",
         type: "'band' | 'point'",
         default: "'band'",
-        desc: "Stamped onto any part that doesn’t declare its own. A glyph usually sits in a band slot.",
+        desc: "The scale type of a categorical axis, for every part that sets none. A glyph usually sits in a band slot.",
       },
       {
         name: "id",
@@ -65,7 +65,7 @@ export const api: ApiEntry[] = [
         default: "'composite'",
         desc: (
           <>
-            Prefix for the parts’ generated ids (<code className="inline">id/0</code>, <code className="inline">id/1</code>, …), so each part keeps a stable identity across renders.
+            The prefix of the parts&rsquo; ids (<code className="inline">id/0</code>, <code className="inline">id/1</code>, …), so each part keeps one identity across renders. In box mode, the box&rsquo;s id is <code className="inline">id/frame</code>.
           </>
         ),
       },
@@ -76,7 +76,7 @@ export const api: ApiEntry[] = [
         type: "local position",
         desc: (
           <>
-            Local range <code className="inline">[-1, 1]</code> from the box&rsquo;s centre, <b>y up</b> — so <code className="inline">{'{'} frame: -0.4 {'}'}</code> is 40% of the way to the left edge. A local part that states <b>no</b> x/y sits at the origin, so parts never repeat the composite&rsquo;s own position. Long form: <code className="inline">{'{'} datum: -0.4, scale: &quot;frame&quot; {'}'}</code>.
+            Places the part in box units from <code className="inline">-1</code> to <code className="inline">1</code>, with <code className="inline">0</code> at the box&rsquo;s centre and y increasing upward. <code className="inline">{'{'} frame: -0.4 {'}'}</code> on <code className="inline">x</code> sits 40% of the way from the centre to the left edge. A part with a <code className="inline">frame:</code> channel and no <code className="inline">x</code> or <code className="inline">y</code> sits at the centre, so the parts need not repeat the composite&rsquo;s position. Long form: <code className="inline">{'{'} datum: -0.4, scale: &quot;frame&quot; {'}'}</code>.
           </>
         ),
       },
@@ -85,7 +85,7 @@ export const api: ApiEntry[] = [
         type: "local magnitude",
         desc: (
           <>
-            Local range <code className="inline">[0, 1]</code>: a fraction of the box&rsquo;s half-size, so the part scales with the glyph.
+            Sets the magnitude as a fraction of the box&rsquo;s half-size, from <code className="inline">0</code> to <code className="inline">1</code>, so the part scales with the glyph.
           </>
         ),
       },
@@ -94,7 +94,7 @@ export const api: ApiEntry[] = [
         type: "field → box",
         desc: (
           <>
-            Maps the field&rsquo;s <b>schema domain</b> onto that slice of the box. The range is on the channel, the domain on the schema — the same division as everywhere else. Long form: <code className="inline">scale: {'{'} type: &quot;frame&quot;, range: […] {'}'}</code>.
+            Converts the field&rsquo;s <b>schema domain</b> into the slice of the box from <code className="inline">lo</code> to <code className="inline">hi</code>. The channel sets the range and the schema declares the domain, as on every other channel. Long form: <code className="inline">scale: {'{'} type: &quot;frame&quot;, range: […] {'}'}</code>.
           </>
         ),
       },
@@ -112,7 +112,7 @@ export const api: ApiEntry[] = [
         type: "derived local",
         desc: (
           <>
-            <code className="inline">fn(d)</code> returns local units, the same units as <code className="inline">{'{'} frame: -0.4 {'}'}</code>. Use it to place a part where another part&rsquo;s value puts it: a forearm at the end of an upper arm. It writes nothing, so it carries no edit.
+            <code className="inline">fn(d)</code> returns box units, the units of <code className="inline">{'{'} frame: -0.4 {'}'}</code>. Use a function to place a part at the point that another part&rsquo;s value sets, such as a forearm at the end of an upper arm. A function channel writes no field, so the channel takes no <code className="inline">edit</code>.
           </>
         ),
       },
@@ -121,14 +121,14 @@ export const api: ApiEntry[] = [
         type: "private scale",
         desc: (
           <>
-            No local box — the units are the channel&rsquo;s own (degrees, half-chords). The scale is still per part, which is how two mirrored parts get opposite ranges without colliding on a global axis.
+            Keeps the channel&rsquo;s own units: degrees for <code className="inline">angle</code>, half-chords for <code className="inline">curvature</code>. Elicit.js still builds a separate scale for each part, so two mirrored parts can take opposite ranges for one field.
           </>
         ),
       },
     ],
     returns: (
       <>
-        An <b>array of marks</b> — the parts, with ids assigned, composite channels merged in. In box mode the array is led by the <b>box</b>, which carries the composite&rsquo;s x/y/size and covers the whole glyph — so a <code className="inline">move()</code> / <code className="inline">resize()</code> on those channels picks the glyph up from anywhere on it. Nothing about the glyph reaches the engine: it sees ordinary marks reading the one dataset.
+        An <b>array of marks</b>: the parts, each with an id and with the composite&rsquo;s channels merged in. In box mode, the <b>box</b> comes first. The box carries the composite&rsquo;s <code className="inline">x</code>, <code className="inline">y</code> and <code className="inline">size</code> and draws an invisible circle that covers the glyph, so a <code className="inline">move()</code> or <code className="inline">resize()</code> on those channels picks the glyph up from anywhere on the glyph. Each part draws as an ordinary mark over the one dataset.
       </>
     ),
   },

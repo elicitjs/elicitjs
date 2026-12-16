@@ -1,6 +1,6 @@
-// Turned labels and two-line labels. `labelAngle` turns
-// the tick labels (the axis makes room for them); a
-// `\n` in a formatted label starts a second line.
+// `labelAngle` turns the tick labels, and the axis
+// reserves room for the turned labels. A `\n` in a
+// formatted label starts a second line.
 const chart = Elicit({
   width: 460,
   height: 280,

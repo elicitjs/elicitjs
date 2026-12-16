@@ -132,8 +132,8 @@ const chart = Elicit({
     layout.dodge(),
   ],
   marks: [
-    // Box and label are parts of one glyph, so a
-    // right-click on either is on the node.
+    // The box and the label are parts of one glyph, so
+    // a right-click on either part targets the node.
     composite({
       id: "card",
       channels: {
@@ -152,8 +152,8 @@ const chart = Elicit({
               mode: "relative",
             }),
             edit.hierarchy.nest(),
-            // gesture: "commit" is a gesture no pointer
-            // makes, so only the UI fires these.
+            // No pointer makes the `commit` gesture, so
+            // only the UI fires these three edits.
             create({
               name: "add",
               gesture: "commit",
@@ -207,15 +207,16 @@ ui.attach(
   [
     ui.contextMenu({
       items: [
-        // On empty space: add a theme or a quote,
-        // there.
+        // On empty space, this entry adds a theme or a
+        // quote at the point.
         {
           edit: "add",
           channel: "fill",
           mark: "card/box",
           label: "Add a",
         },
-        // On a node: its kind, then Remove.
+        // On a node, the menu lists the node's kind,
+        // then Remove.
         {
           channel: "fill",
           mark: "card/box",

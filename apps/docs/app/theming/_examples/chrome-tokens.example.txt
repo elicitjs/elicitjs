@@ -1,6 +1,6 @@
-// The ggplot2 look from tokens alone: a grey panel
-// under white gridlines, no spines or ticks, and wider
-// gaps between the bars.
+// The theme's tokens alone draw a ggplot2 look: a grey
+// panel under white gridlines, short ticks with no
+// spine, and wider gaps between the bars.
 const chart = Elicit({
   width: 440,
   height: 260,

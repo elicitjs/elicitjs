@@ -21,9 +21,10 @@ const chart = Elicit({
   },
   data: [{ intercept: 2, slope: 0.5 }],
   marks: [
-    // Unstaged: both handles live at once. Each edit
-    // claims its own handle, so dragging the intercept
-    // never moves the slope and vice versa.
+    // The edits set no stage, so both handles stay
+    // active. Each edit claims its own handle, so a
+    // drag on one handle leaves the other parameter as
+    // it was.
     trend({
       channels: {
         intercept: {

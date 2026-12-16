@@ -56,8 +56,9 @@ const chart = Elicit(
 );
 mount(chart.dom());
 
-// The whiteboard's own controls: a toolbar of notes and
-// colours, + at a port, a menu.
+// `widgets.whiteboard.ui` returns the whiteboard's own
+// controls: a toolbar that adds notes and sets colours,
+// a + at each port and a right-click menu.
 ui.attach(chart, widgets.whiteboard.ui(chart), {
   motion: true,
 });

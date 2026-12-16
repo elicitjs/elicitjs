@@ -36,16 +36,18 @@ const chart = Elicit({
       innerRadius: 12,
       outerRadius: 120,
       padAngle: 2,
-      // clockwise, N centred at the top
+      // The span runs clockwise and centres the N slice
+      // at the top.
       start: 112.5,
       end: -247.5,
       fill: "#1B3F60",
       fillOpacity: 0.85,
       channels: {
-        // equal slices: the value lives on the radius
+        // Every slice takes the same width, so only the
+        // radius encodes the value.
         theta: { value: 1 },
-        // sqrt: a slice's AREA grows with the value,
-        // not its radius.
+        // A sqrt scale makes a slice's area grow with
+        // the value.
         radius: {
           field: "speed",
           scale: "sqrt",

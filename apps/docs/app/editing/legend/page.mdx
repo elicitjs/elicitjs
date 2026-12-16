@@ -16,21 +16,21 @@ export default function Layout({ children }) {
 
 # Legend pickers & editing
 
-<Lead>A legend can take input as well as label a scale. Click a swatch to set a categorical field, drag a ramp handle to set a continuous value, or double-click to edit the scale's domain. With more than one row, a picker writes to the selected rows.</Lead>
+<Lead>A legend can take input as well as draw a key for an encoding. Click a swatch to set a categorical field, or drag a ramp handle to set a continuous value. `edit.scale.categories()` lets you add, rename and remove the scale’s categories from the legend. In a table with more than one row, a picker writes the selected rows.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="category-picker" title="Categorical swatch pickers">
 
-Pass `edit: edit.legend.category()` to make each swatch a click target. A click sets the channel's field on the target row and recolours the mark.
+Pass `edit: edit.legend.category()` to a legend to make each swatch a click target. A click sets the channel’s field on the target row to the swatch’s category, and the mark redraws in the new colour.
 
 <Example
   code={categoryPicker}
-  title="Click a swatch to set category"
-  blurb="A one-row answer whose category is set from the legend."
+  title="A legend that sets the category of one point"
+  blurb="The data holds one row, so a click on a swatch sets status on that row."
   try={(
     <>
-      <b>Click</b> a swatch to change the status.
+      <b>Click</b> a swatch to change the point’s status and colour.
     </>
   )}
 />
@@ -39,17 +39,17 @@ Pass `edit: edit.legend.category()` to make each swatch a click target. A click 
 
 <Section id="selection-target" title="Targeting selected rows">
 
-With several rows, a picker needs a row to write. Its `row` target **defaults to the selection**: click a mark, then a swatch, and that mark updates.
+With several rows, a picker needs a row to write. The picker’s `row` target **defaults to the selection**: click a mark, then a swatch, and the picker writes the swatch’s category to the clicked mark’s row.
 
-With `edit.select({ multi: true })`, one swatch click updates every selected row at once.
+With `edit.select({ multi: true })`, one swatch click writes every selected row.
 
 <Example
   code={pickAndEditSelection}
-  title="Select bars, then pick a group"
-  blurb="Click a bar to select it (or Shift-click for multiple), then click a swatch to reassign its group."
+  title="Bars that take a group from the legend once selected"
+  blurb="edit.select({ multi: true }) on the bars selects one bar on a click and adds a bar on Shift+click. A click on a swatch sets group on every selected bar."
   try={(
     <>
-      <b>Click</b> a bar, <b>Shift-click</b> another, then <b>click</b> a legend swatch.
+      <b>Click</b> a bar, <b>Shift+click</b> another bar, then <b>click</b> a legend swatch.
     </>
   )}
 />
@@ -58,15 +58,15 @@ With `edit.select({ multi: true })`, one swatch click updates every selected row
 
 <Section id="value-picker" title="Continuous ramp sliders">
 
-For a continuous field, `edit: edit.legend.value()` adds a draggable handle to the colour ramp. Dragging it writes that value to the row.
+For a continuous field, `edit: edit.legend.value()` adds a draggable handle to the colour ramp. Dragging the handle writes the ramp’s value at the handle’s position to the target row.
 
 <Example
   code={valuePickerRamp}
-  title="Drag the gradient ramp"
-  blurb="Dragging the ramp handle updates the numeric temperature value."
+  title="A colour ramp with a handle that sets temperature"
+  blurb="The data holds one row, so the ramp's handle sets temp on that row, and the point's colour follows temp."
   try={(
     <>
-      <b>Drag</b> the handle up and down along the gradient ramp.
+      <b>Drag</b> the handle up and down the colour ramp. The point’s colour changes with temp.
     </>
   )}
 />
@@ -75,17 +75,17 @@ For a continuous field, `edit: edit.legend.value()` adds a draggable handle to t
 
 <Section id="domain-authoring" title="Authoring categories on the scale">
 
-A swatch picker writes to a row. `edit.scale.categories()` writes to the **scale's domain**.
+A swatch picker writes to a row. `edit.scale.categories()` writes to the **scale’s domain** instead.
 
-It adds three controls to the legend: **double-click a swatch** to rename its category, **click the ×** to delete it, and **double-click the ＋** to add a category. A rename updates matching rows, and a delete removes them.
+`edit.scale.categories()` adds three controls to the legend. **Double-click a swatch** to rename the swatch’s category, **click the ×** to delete a category, and **double-click the ＋** to add a category. A rename changes the rows that hold the old name, and a delete removes the rows that hold the deleted category.
 
 <Example
   code={editTheCategoriesDomain}
-  title="Rename, remove, and add categories"
-  blurb="Double-click ＋ to append · double-click a label to rename · click × to remove."
+  title="A legend that adds, renames and removes categories"
+  blurb="edit.scale.categories() on the legend edits the domain of cat. Double-click ＋ to add a category, double-click a swatch to rename the swatch's category, or click × to remove a category and its bar."
   try={(
     <>
-      <b>Double-click</b> the ＋ icon to add a category · <b>double-click</b> a label to rename it.
+      <b>Double-click</b> the ＋ to add a category, or <b>double-click</b> a swatch to rename the swatch’s category. You type the new name over the label.
     </>
   )}
 />

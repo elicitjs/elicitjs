@@ -1,5 +1,6 @@
-// A forecast over 24 months. The plain wheel zooms
-// time; Alt + wheel zooms the value.
+// The line shows a forecast over 24 months. The plain
+// wheel zooms the months, and Alt + wheel zooms the
+// values.
 const data = d3.range(25).map((m) => ({
   month: m,
   value: 50 + 20 * Math.sin(m / 4) + m * 0.8,

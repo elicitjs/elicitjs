@@ -9,7 +9,8 @@ const chart = Elicit({
   },
   data: [],
   schema: {
-    // the series key; declared so create() mints it
+    // `s` is the series key. Declaring `s` lets an edit
+    // that adds a line mint a key for the new line.
     s: { type: "categorical" },
     x: {
       type: "quantitative",

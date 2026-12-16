@@ -153,8 +153,9 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        // No edit here, so no button: the icons below
-        // fold a theme.
+        // `fold` carries no edit, so Elicit.js draws no
+        // button. The `ui.actions` icons below fold
+        // each theme.
         fold: { field: "folded" },
       },
       parts: [
@@ -168,7 +169,9 @@ const chart = Elicit({
               mode: "relative",
             }),
             edit.hierarchy.nest(),
-            // Run only from outside, by name.
+            // `gesture: "commit"` lets only the UI
+            // layer or `chart.control` run the edit, by
+            // name.
             edit.hierarchy.fold({
               name: "fold",
               gesture: "commit",

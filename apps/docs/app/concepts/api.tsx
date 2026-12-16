@@ -5,7 +5,7 @@ export const api: ApiEntry[] = [
     name: "Where things live on the spec",
     summary: (
       <>
-        One place for each concern. The dataset spec holds the data; a chart spec holds the views. <code className="inline">Elicit(spec)</code> takes both in one object. Marks are views — they never own <code className="inline">data</code> or domains.
+        Elicit.js reads the rows, the schema and the constraints from the dataset spec, and the marks from a chart spec. <code className="inline">Elicit(spec)</code> takes both in one object. A mark draws rows from the dataset and declares no <code className="inline">data</code> or domain.
       </>
     ),
     options: [
@@ -15,7 +15,7 @@ export const api: ApiEntry[] = [
         default: "required",
         desc: (
           <>
-            Field type + domain + default. See <a href="/schema">Data schema</a>.
+            Each field’s data type, domain and default. See <a href="/schema">Data schema</a>.
           </>
         ),
       },
@@ -23,13 +23,13 @@ export const api: ApiEntry[] = [
         name: "data",
         type: "on the dataset",
         default: "[]",
-        desc: "The elicited rows. Every mark in every chart over the dataset reads them.",
+        desc: "The rows. Every mark in every chart over the dataset draws these rows.",
       },
       {
         name: "marks",
         type: "on a chart",
         default: "[]",
-        desc: "Marks (views) that encode — and optionally edit — columns of that dataset.",
+        desc: "The marks that encode fields of the dataset and, through edits, write the fields.",
       },
       {
         name: "constraints",
@@ -37,7 +37,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            Dataset invariants. They live here and nowhere else — a constraint gates every edit from every mark. See <a href="/constraints">Constraints</a>.
+            The rules that check each proposed change to the dataset, from every edit on every mark. An edit’s <code className="inline">constrain</code> option adds a rule for that edit alone. See <a href="/constraints">Constraints</a>.
           </>
         ),
       },
@@ -45,7 +45,11 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "on a mark",
         default: "—",
-        desc: "Use a field name or a descriptor. A descriptor can also set a scale or attach an edit.",
+        desc: (
+          <>
+            Assigns a field name or a channel spec to each channel. A channel spec can also set <code className="inline">scale</code> or carry an <code className="inline">edit</code>.
+          </>
+        ),
       },
       {
         name: "edits",
@@ -53,7 +57,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Mark-level edits for joint / multi-channel gestures (<code className="inline">edits: [move(["x","y"])]</code>).
+            Edits whose gesture writes several channels at once, such as <code className="inline">edits: [move(["x","y"])]</code>.
           </>
         ),
       },
@@ -64,7 +68,7 @@ export const api: ApiEntry[] = [
     json: ['channel'],
     summary: (
       <>
-        The five shapes a channel can take on any mark’s <code className="inline">channels</code>, plus the co-located <code className="inline">edit</code> that makes it writable. Full scale options live on the <a href="/scales">Scales & channels</a> page.
+        The five forms a channel takes in a mark’s <code className="inline">channels</code>, and the <code className="inline">edit</code> that makes the channel writable. Scale options are on <a href="/scales">Scales & channels</a>.
       </>
     ),
     options: [
@@ -74,7 +78,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            <code className="inline">y: "n"</code> and <code className="inline">y: {'{'} field: "n" {'}'}</code> both map the field through the channel’s scale.
+            <code className="inline">y: "n"</code> and <code className="inline">y: {'{'} field: "n" {'}'}</code> both encode n through the channel’s scale.
           </>
         ),
       },
@@ -84,7 +88,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A fixed visual, which <b>skips the scale</b> — <code className="inline">fill: {'{'} value: "red" {'}'}</code>. The top-level shorthand <code className="inline">fill: "red"</code> desugars to it.
+            Draws the same visual value for every row, without the scale: <code className="inline">fill: {'{'} value: "red" {'}'}</code>. The mark option <code className="inline">fill: "red"</code> expands to <code className="inline">{'{'} value: "red" {'}'}</code>.
           </>
         ),
       },
@@ -94,7 +98,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A constant in the field’s own units, mapped <b>through</b> the scale — <code className="inline">y: {'{'} datum: 25 {'}'}</code> lands where y = 25 is. (<code className="inline">{'{'} value: 25 {'}'}</code> would be pixel 25.)
+            A constant in the field’s units, converted through the scale: <code className="inline">y: {'{'} datum: 25 {'}'}</code> draws at the position of 25 on y. <code className="inline">{'{'} value: 25 {'}'}</code> draws at pixel 25.
           </>
         ),
       },
@@ -102,7 +106,7 @@ export const api: ApiEntry[] = [
         name: "{ field, scale: null }",
         type: "raw",
         default: "—",
-        desc: "A field passed through unscaled (the datum already holds a literal colour / pixel).",
+        desc: "Draws the field’s value as-is, for a field whose values are colours or pixels.",
       },
       {
         name: "{ fn }",
@@ -110,7 +114,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Computed per datum in <b>visual space</b> (used as-is, never scaled) — <code className="inline">fill: {'{'} fn: d ={'>'} d.x {'>'} 50 ? "red" : "blue" {'}'}</code>. The shorthand <code className="inline">fill: d ={'>'} …</code> desugars to it. Read-only: put the <code className="inline">edit</code> on the source field and the fn re-derives on commit.
+            Computes a visual value from each row and uses the value without a scale: <code className="inline">fill: {'{'} fn: d ={'>'} d.x {'>'} 50 ? "red" : "blue" {'}'}</code>. The mark option <code className="inline">fill: d ={'>'} …</code> expands to <code className="inline">{'{'} fn {'}'}</code>. A <code className="inline">{'{'} fn {'}'}</code> channel takes no <code className="inline">edit</code>. Put the edit on the channel of the field the function reads, and the function re-derives from the committed rows.
           </>
         ),
       },
@@ -120,14 +124,14 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Attach an edit so a gesture inverts back to <code className="inline">field</code> through the same scale.
+            Converts a gesture into a new value of <code className="inline">field</code> through the channel’s scale and writes the value to the row.
           </>
         ),
       },
     ],
     returns: (
       <>
-        Encoding maps <b>data → visual</b>; an edit maps <b>gesture → data</b> through the same scale — the whole model.
+        An encoding converts a data value into a visual value. An edit converts a gesture into a data value through the same scale.
       </>
     ),
   },

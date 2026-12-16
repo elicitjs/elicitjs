@@ -1,5 +1,5 @@
-// A network: factors (nodes) and what causes what
-// (links).
+// The nodes table holds the factors, and the links
+// table holds which factor causes which.
 const chart = Elicit({
   width: 440,
   height: 260,
@@ -58,8 +58,8 @@ const chart = Elicit({
       { source: "Speculation", target: "House prices" },
     ],
   },
-  // Hover a factor: its links light up with it, and
-  // everything else fades.
+  // Hovering a factor highlights the factor's links and
+  // neighbours, and fades every other row.
   effects: {
     hovered: {
       neighbours: true,

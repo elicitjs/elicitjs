@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.trend'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A single-datum parametric line; the line itself is non-interactive and each handle is a draggable circle claimed by its own parameter.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">trend</code> draws a parametric line from one row. The line takes no pointer events. Each handle draws a circle that the edit on the handle&rsquo;s parameter claims.
       </>
     ),
     signatures: [
@@ -17,61 +17,89 @@ export const api: ApiEntry[] = [
         name: "anchor",
         type: "number",
         default: "0 (if in x domain), else the first domain end",
-        desc: "x position of the intercept handle and the slope-rotation pivot. 0 is the classic y-intercept. Where the line is outside the plot at that x, the handle sits on the line's nearest point inside it, and the line turns about that point.",
+        desc: "Sets the x position of the intercept handle, which is also the pivot that a slope drag turns the line about. At 0, the handle sits on the y-intercept. When the line lies outside the plot at that x, the handle sits on the line's nearest point inside the plot, and the line turns about that point.",
       },
       {
         name: "grip",
         type: "\"end\" | \"probe\"",
         default: "\"end\"",
-        desc: "Where the slope grips sit. end puts one on each end of the drawn line. probe puts one at x = probe, or on the line's nearest point in the plot when the line leaves it before that column. Either way a drag passes the line through the pointer, so it reaches any slope. An end grip that would sit on the intercept handle is left out.",
+        desc: (
+          <>
+            Sets where the slope grips sit. <code className="inline">"end"</code> puts a grip on each end of the drawn line. <code className="inline">"probe"</code> puts one grip at <code className="inline">x = probe</code>, or on the line&rsquo;s nearest point in the plot when the line leaves the plot before that column. With either value, a drag turns the line through the pointer, so a drag reaches any slope. Elicit.js leaves out an end grip that would sit on the intercept handle.
+          </>
+        ),
       },
       {
         name: "probe",
         type: "number",
         default: "the other x-domain end",
-        desc: "The column the slope grip sits at, under grip: \"probe\" only. Setting it under the default grip warns.",
+        desc: (
+          <>
+            Sets the x column of the slope grip, under <code className="inline">grip: "probe"</code> only. Setting <code className="inline">probe</code> under the default grip triggers a warning.
+          </>
+        ),
       },
       {
         name: "handles",
         type: "boolean | \"hit\"",
         default: "true with an edit",
-        desc: "Unset, the grips draw where an edit reaches the row. true always draws them, as ink on a trend with no edit. Turn them off with false when the line is driven from the plane. \"hit\" keeps them grabbable but invisible.",
+        desc: (
+          <>
+            When <code className="inline">handles</code> is unset, each grip draws where an edit reaches the row. <code className="inline">true</code> always draws the grips, as ink on a trend with no edit. Set <code className="inline">false</code> when a plane edit drives the line. <code className="inline">"hit"</code> keeps the grips grabbable and draws nothing.
+          </>
+        ),
       },
       {
         name: "handleSize",
         type: "number",
         default: "5",
-        desc: "Handle circle radius.",
+        desc: "Sets the radius of each handle circle, in px.",
       },
       {
         name: "handleColor",
         type: "string",
         default: "the mark's fill",
-        desc: "Handle circle paint.",
+        desc: (
+          <>
+            Sets the fill of each handle circle. Without <code className="inline">handleColor</code>, the handles take the mark&rsquo;s <code className="inline">fill</code>.
+          </>
+        ),
       },
     ],
     channels: [
       {
         name: "x, y",
         type: "field",
-        desc: "The plot's AXES, not columns of the datum. Declare their domains in the schema.",
+        desc: (
+          <>
+            Name the plot&rsquo;s axes, not columns of the row. Declare the domains of <code className="inline">x</code> and <code className="inline">y</code> in the schema.
+          </>
+        ),
       },
       {
         name: "intercept",
         type: "field | datum",
         default: "field \"intercept\"",
-        desc: "The line's value at x = 0. Unscaled — a parameter in its own units, projected through y.",
+        desc: (
+          <>
+            Sets the line&rsquo;s value at <code className="inline">x = 0</code>. Elicit.js reads <code className="inline">intercept</code> without a scale, in its own units, and draws the value through the y scale.
+          </>
+        ),
       },
       {
         name: "slope",
         type: "field | datum",
         default: "field \"slope\"",
-        desc: "The line's slope, in y units per x unit. Unscaled. Pin either parameter with { datum: 0 } to make it a constant no edit can write.",
+        desc: (
+          <>
+            Sets the line&rsquo;s slope, in y units per x unit, read without a scale. Pin either parameter with <code className="inline">{'{'} datum: 0 {'}'}</code>, and no edit writes the parameter.
+          </>
+        ),
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting the <code className="inline">line</code> (edge-to-edge through the plot) plus handle <code className="inline">circle</code>s tagged <code className="inline">intercept</code> / <code className="inline">slope</code> — one at the anchor, and one at each end of the line under the default grip. If the chart's <code className="inline">axes</code> is left unspecified, chart axes cross at the origin; state it explicitly with <code className="inline">axes: {'{'} origin: true | false {'}'}</code> either way.
+        A <b>mark</b> that draws the <code className="inline">line</code> from edge to edge of the plot, plus handle <code className="inline">circle</code>s tagged <code className="inline">intercept</code> or <code className="inline">slope</code>: one at the anchor, and one at each end of the line under the default grip. When the chart leaves <code className="inline">axes</code> unset, the axes cross at the origin. Set <code className="inline">axes: {'{'} origin: true | false {'}'}</code> to choose the frame.
       </>
     ),
   },
@@ -80,7 +108,7 @@ export const api: ApiEntry[] = [
     json: ['plot.trendBand'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. The uncertainty around a parametric line: every line the belief’s ranges allow, drawn as one envelope, a stack of nested envelopes, or a fan of samples. Declares no edits of its own — put them on the mark the reader grabs.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">trendBand</code> draws the uncertainty around a parametric line: every line that the row&rsquo;s ranges allow. <code className="inline">render</code> draws the family as one envelope, a stack of nested envelopes, or a fan of sampled lines. <code className="inline">trendBand</code> adds no edits by itself: put each edit on a channel of the band or of the line.
       </>
     ),
     signatures: [
@@ -91,94 +119,150 @@ export const api: ApiEntry[] = [
         name: "render",
         type: "\"region\" | \"gradient\" | \"samples\"",
         default: "\"region\"",
-        desc: "One exact envelope polygon; nested envelopes stacked so the ink darkens toward the line; or individual sampled lines.",
+        desc: (
+          <>
+            <code className="inline">"region"</code> draws one exact envelope polygon. <code className="inline">"gradient"</code> stacks nested envelopes, so the ink darkens toward the line. <code className="inline">"samples"</code> draws individual lines sampled from the family.
+          </>
+        ),
       },
       {
         name: "levels",
         type: "number",
         default: "5",
-        desc: "gradient only — how many nested envelopes. Their opacities compound to fillOpacity at the centre.",
+        desc: (
+          <>
+            Sets the number of nested envelopes, under <code className="inline">render: "gradient"</code> only. The opacities of the envelopes compound to <code className="inline">fillOpacity</code> at the centre.
+          </>
+        ),
       },
       {
         name: "samples",
         type: "number",
         default: "60",
-        desc: "samples only — how many lines to draw from the family.",
+        desc: (
+          <>
+            Sets the number of lines drawn from the family, under <code className="inline">render: "samples"</code> only.
+          </>
+        ),
       },
       {
         name: "seed",
         type: "number",
         default: "7",
-        desc: "samples only — PRNG seed, so the fan is stable across re-renders.",
+        desc: (
+          <>
+            Seeds the random draws under <code className="inline">render: "samples"</code>, so the fan keeps the same lines on every render.
+          </>
+        ),
       },
       {
         name: "distribution",
         type: "\"normal\" | \"uniform\"",
         default: "\"normal\"",
-        desc: "samples only — normal treats the bounds as a sigma-wide envelope; uniform spreads flat across them.",
+        desc: (
+          <>
+            Sets how <code className="inline">render: "samples"</code> draws lines. <code className="inline">"normal"</code> places the bounds <code className="inline">sigma</code> standard deviations from the line. <code className="inline">"uniform"</code> draws every line between the bounds with equal likelihood.
+          </>
+        ),
       },
       {
         name: "sigma",
         type: "number",
         default: "1.96",
-        desc: "The envelope half-width in standard deviations when sampling normally, so ~95% of draws land inside the band that was pointed at.",
+        desc: (
+          <>
+            Sets the band&rsquo;s half-width in standard deviations, under <code className="inline">distribution: "normal"</code>. At the default 1.96, about 95% of the sampled lines fall inside the band.
+          </>
+        ),
       },
       {
         name: "grip",
         type: "\"end\" | \"probe\"",
         default: "\"end\"",
-        desc: "As trend. end puts the slopeSpread grips on the ends of the band's upper edge, probe puts one at x = probe on that edge.",
+        desc: (
+          <>
+            Takes the same values as on <code className="inline">trend</code>. <code className="inline">"end"</code> puts the <code className="inline">slopeSpread</code> grips on the ends of the band&rsquo;s upper edge. <code className="inline">"probe"</code> puts one grip at <code className="inline">x = probe</code> on that edge.
+          </>
+        ),
       },
       {
         name: "handles",
         type: "boolean | \"hit\"",
         default: "true with an edit",
-        desc: "A grip on each spread, on the band's upper edge: the intercept's at the anchor, the slope's where grip says. A grip whose point is outside the plot sits on the edge's nearest point inside it. As on trend: unset, they draw where an edit reaches the row; false hides them; \"hit\" keeps them grabbable but invisible.",
+        desc: (
+          <>
+            Draws a grip for each spread on the band&rsquo;s upper edge: the <code className="inline">interceptSpread</code> grip at the anchor, and the <code className="inline">slopeSpread</code> grips where <code className="inline">grip</code> places them. A grip whose point lies outside the plot sits on the edge&rsquo;s nearest point inside the plot. When <code className="inline">handles</code> is unset, the grips draw when the band has an edit. <code className="inline">false</code> hides the grips, and <code className="inline">"hit"</code> keeps the grips grabbable and draws nothing.
+          </>
+        ),
       },
       {
         name: "handleSize",
         type: "number",
         default: "5",
-        desc: "Handle circle radius.",
+        desc: "Sets the radius of each handle circle, in px.",
       },
       {
         name: "handleColor",
         type: "string",
         default: "theme",
-        desc: "Handle circle paint.",
+        desc: (
+          <>
+            Sets the fill of each handle circle. Without <code className="inline">handleColor</code>, the handles take the band&rsquo;s <code className="inline">fill</code>.
+          </>
+        ),
       },
       {
         name: "fillOpacity",
         type: "number",
         default: "0.18",
-        desc: "region / gradient — the ink of the filled envelope. Gradient divides it across levels so the stack compounds back to it.",
+        desc: (
+          <>
+            Sets the opacity of the filled envelope under <code className="inline">"region"</code> and <code className="inline">"gradient"</code>. <code className="inline">"gradient"</code> divides the opacity across <code className="inline">levels</code>, so the stack compounds back to <code className="inline">fillOpacity</code> at the centre.
+          </>
+        ),
       },
       {
         name: "strokeOpacity",
         type: "number",
         default: "0.15",
-        desc: "samples — the ink of ONE line in the fan, so raising samples darkens the overlap and lowering this thins it back out.",
+        desc: (
+          <>
+            Sets the opacity of each line in the fan under <code className="inline">"samples"</code>. Raising <code className="inline">samples</code> darkens the overlap, and lowering <code className="inline">strokeOpacity</code> lightens the fan.
+          </>
+        ),
       },
     ],
     channels: [
       {
         name: "x, y, intercept, slope",
-        desc: "As trend — the axes, and the line the band surrounds.",
+        desc: (
+          <>
+            Take the same meaning as on <code className="inline">trend</code>: the axes, and the line that the band surrounds.
+          </>
+        ),
       },
       {
         name: "interceptSpread, slopeSpread",
         type: "field",
-        desc: "HALF-WIDTHS in the field's own units: the symmetric form, and what one pointer distance sets.",
+        desc: (
+          <>
+            Set the half-widths of symmetric ranges, in each field&rsquo;s own units. A spread edit writes a half-width from one pointer position.
+          </>
+        ),
       },
       {
         name: "intercept1 / intercept2, slope1 / slope2",
         type: "field",
-        desc: "Explicit asymmetric ranges, the same 1/2 span spelling area and rect use. These win wherever both forms are declared.",
+        desc: (
+          <>
+            Set asymmetric ranges by their ends, with the same <code className="inline">1</code>/<code className="inline">2</code> suffixes that <code className="inline">area</code> and <code className="inline">rect</code> use. When both forms are declared, the ends win.
+          </>
+        ),
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one <code className="inline">path</code> (region), <code className="inline">levels</code> paths (gradient), or <code className="inline">samples</code> <code className="inline">line</code>s — all inert and painted in the background layer — plus the optional spread handles.
+        A <b>mark</b> that draws one <code className="inline">path</code> under <code className="inline">"region"</code>, <code className="inline">levels</code> paths under <code className="inline">"gradient"</code>, or <code className="inline">samples</code> <code className="inline">line</code>s under <code className="inline">"samples"</code>. Elicit.js paints the band in the background layer and gives the band no pointer events. The mark also draws the spread handles when <code className="inline">handles</code> calls for them.
       </>
     ),
   },
@@ -187,7 +271,7 @@ export const api: ApiEntry[] = [
     json: ['edit.trend.intercept', 'edit.trend.slope', 'edit.trend.interceptSpread', 'edit.trend.slopeSpread'],
     summary: (
       <>
-        The trend-scoped edits. Each inverts the pointer through <code className="inline">x</code>/<code className="inline">y</code> and solves for the parameter it owns, writing the column that parameter’s channel names. A pinned parameter is never written.
+        The edits for <code className="inline">trend</code> and <code className="inline">trendBand</code>. Each edit converts the pointer back into data values through the <code className="inline">x</code> and <code className="inline">y</code> scales, solves for the edit&rsquo;s parameter, and writes the column that the parameter&rsquo;s channel names. <code className="inline">edit.trend.slope()</code> also rewrites <code className="inline">intercept</code>, so the line keeps its value at the pivot. A pinned parameter keeps its constant.
       </>
     ),
     signatures: [
@@ -201,12 +285,16 @@ export const api: ApiEntry[] = [
         name: "anchor",
         type: "number",
         default: "where the mark draws its intercept handle",
-        desc: "The pivot: the x whose value a rotation holds, and where an intercept drag places the line. Every drag measures at the pointer's own x, so the line follows the cursor.",
+        desc: (
+          <>
+            Sets the pivot: the x at which a slope drag holds the line&rsquo;s value, and at which an intercept drag puts the line under the pointer. <code className="inline">edit.trend.slope()</code> and <code className="inline">edit.trend.slopeSpread()</code> measure at the pointer&rsquo;s own x, so the line or the band&rsquo;s edge passes through the pointer.
+          </>
+        ),
       },
     ],
     returns: (
       <>
-        An <b>Edit</b> with <code className="inline">scope: "trend"</code>, claiming the handle tagged with its own channel. <code className="inline">trend()</code> generates the first two for you; declare them yourself to restage them, retarget them, or drive them from the plane.
+        An <b>Edit</b> with <code className="inline">scope: "trend"</code> that claims the handle tagged with the edit&rsquo;s own channel. <code className="inline">trend()</code> adds no edits by itself: declare each edit on its channel, with a stage, a renamed column or a plane pick as needed.
       </>
     ),
   },

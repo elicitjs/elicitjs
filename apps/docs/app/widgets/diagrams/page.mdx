@@ -26,13 +26,13 @@ export default function Layout({ children }) {
 
 # Diagrams
 
-<Lead>The board and diagram widgets build a kanban, a flowchart, a data model, a concept map, a causal map, a decision tree, a state machine, an architecture diagram, swimlanes, a class diagram, a sequence diagram, a phases plan, a card sort or a whiteboard from a list of cards, steps, tables or notes. Each places what you give it, so positions are optional. Each returns an `ElicitSpec`, like every [widget](/widgets), and each has a **UI preset**, `widgets.<name>.ui(chart)`, with the controls it needs: a **+** that adds a card, a bin that removes one, a right-click menu.</Lead>
+<Lead>The board and diagram widgets build a kanban, a flowchart, a data model, a concept map, a causal map, a decision tree, a state machine, an architecture diagram, swimlanes, a class diagram, a sequence diagram, a phases plan, a card sort or a whiteboard from a list of cards, steps, tables or notes. Each widget places the items that you give it, so positions are optional. Like every [widget](/widgets), each one returns an `ElicitSpec`. Each widget also has a **UI preset**, `widgets.<name>.ui(chart)`, that returns the controls the widget needs, such as a **+** that adds a card, a bin that removes a card and a right-click menu.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="controls" title="Attach the controls">
+<Section id="controls" title="Attaching the controls">
 
-Make the chart, then pass the preset to [`ui.attach`](/ui). The preset returns the UI layer parts for the widget's own edits, so constraints and undo apply to every change.
+Make the chart, then pass the preset's parts to [`ui.attach`](/ui). The preset returns UI layer parts that fire the widget's own edits, so constraints and undo apply to every change.
 
 ```js
 const chart = Elicit(widgets.kanban({ columns }));
@@ -42,22 +42,22 @@ ui.attach(chart, widgets.kanban.ui(chart), {
 });
 ```
 
-A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Attach its preset in code the same way. The card that the [MCP server](/start) draws attaches it from the widget's `type`.
+A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Attach the widget's preset in code the same way. The card that the [MCP server](/start) draws attaches the preset that the widget's `type` names.
 
 </Section>
 
 <Section id="kanban" title="Kanban">
 
-`columns` lists the columns left to right, each as `{ name, cards }` with its cards from the top. A string is an empty column. Each column grows to fit its cards.
+`columns` lists the columns left to right, each as `{ name, cards }` with the column's cards from the top. A string in `columns` makes an empty column with that name. Each column grows to fit its cards.
 
 <Example
   code={kanban}
   title="Kanban"
-  blurb="Columns of cards, with a + under each column."
+  blurb="The board draws columns of cards, with a + under each column."
   tall
   try={(
     <>
-      <b>Drag</b> a card to reorder it, or into another column. Hover a column and click <b>+</b> under it to add a card. <b>Double-click</b> a card or a column&rsquo;s name to type. <b>Right-click</b> the board to add a column.
+      <b>Drag</b> a card to reorder it, or drag the card into another column. <b>Hover</b> a column and click <b>+</b> under it to add a card. <b>Double-click</b> a card or a column&rsquo;s name to type. <b>Right-click</b> the board to add a column.
     </>
   )}
 />
@@ -66,16 +66,16 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="flowchart" title="Flowchart">
 
-`steps` lists the steps as `{ id, label, kind }`. `kind` is `"terminal"` for a start or an end, `"step"` (the default) or `"decision"`. `id` defaults to the label in lower case with dashes. `links` joins two steps by id, with an optional `label`. A step with no `x` and `y` is placed by its links, top to bottom.
+`steps` lists the steps as `{ id, label, kind }`. `kind` takes `"terminal"` for a start or an end, `"step"` or `"decision"`, and defaults to `"step"`. `id` defaults to the label in lower case with dashes. A link in `links` joins two steps by id, with an optional `label`. The widget places a step that has no `x` and `y` by its links, top to bottom.
 
 <Example
   code={flowchart}
   title="Flowchart"
-  blurb="Steps, decisions and ends, placed by their links."
+  blurb="The widget places the steps, decisions and ends by their links."
   tall
   try={(
     <>
-      Bring the pointer to a step&rsquo;s edge and click <b>+</b> to add a linked step. <b>Drag</b> from a port to link two steps. <b>Double-click</b> a step or a link to type. <b>Right-click</b> the board to add a step, a decision or an end.
+      <b>Hover</b> a step&rsquo;s edge and click <b>+</b> to add a linked step. <b>Drag</b> from a port to link two steps. <b>Double-click</b> a step or a link to type. <b>Right-click</b> the board to add a step, a decision or an end.
     </>
   )}
 />
@@ -84,16 +84,16 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="data-model" title="Data model">
 
-`tables` lists the tables as `{ name, fields }`. A field is `{ name, type, key }`, with `key` `"PK"`, `"FK"` or `""`, or a bare name. `relationships` joins two fields named `"table.field"`. Each end draws a crow&rsquo;s foot: `sourceEnd` defaults to `"onlyOne"` and `targetEnd` to `"zeroOrMany"`. The tables are placed by the relationships between their fields.
+`tables` lists the tables as `{ name, fields }`. Each field takes `{ name, type, key }`, with `key` set to `"PK"`, `"FK"` or `""`, or takes a bare name. A relationship in `relationships` joins two fields named `"table.field"`. Each end of a relationship draws a crow&rsquo;s foot. `sourceEnd` defaults to `"onlyOne"`, and `targetEnd` defaults to `"zeroOrMany"`. The widget places the tables by the relationships between their fields.
 
 <Example
   code={dataModel}
   title="Data model"
-  blurb="Tables of fields, with a + under each table."
+  blurb="The widget draws tables of fields, with a + under each table."
   tall
   try={(
     <>
-      Hover a table and click <b>+</b> under it to add a field. <b>Drag</b> from a field&rsquo;s side to another field to relate them. <b>Right-click</b> a relationship to change its ends, or the board to add a table.
+      <b>Hover</b> a table and click <b>+</b> under it to add a field. <b>Drag</b> from a field&rsquo;s side to another field to relate the two fields. <b>Right-click</b> a relationship to change its ends, or right-click the board to add a table.
     </>
   )}
 />
@@ -102,16 +102,16 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="concept-map" title="Concept map">
 
-`concepts` lists the concepts. A string is a concept with that label, and `id` defaults to the label in lower case with dashes. `links` joins two concepts by id, and its `label` is the linking phrase. A concept with no `x` and `y` is placed by its links, with room for the phrases.
+`concepts` lists the concepts. A string in `concepts` makes a concept with that label. `id` defaults to the label in lower case with dashes. A link in `links` joins two concepts by id, and the link&rsquo;s `label` holds the linking phrase. The widget places a concept that has no `x` and `y` by its links, with room for the phrases.
 
 <Example
   code={conceptMap}
   title="Concept map"
-  blurb="Concepts joined by linking phrases."
+  blurb="Links labelled with linking phrases join the concepts."
   tall
   try={(
     <>
-      Bring the pointer to a concept&rsquo;s edge and click <b>+</b> to add a linked concept. <b>Drag</b> from a port to link two concepts. <b>Double-click</b> a concept or a link to type. <b>Right-click</b> the board to add a concept.
+      <b>Hover</b> a concept&rsquo;s edge and click <b>+</b> to add a linked concept. <b>Drag</b> from a port to link two concepts. <b>Double-click</b> a concept or a link to type. <b>Right-click</b> the board to add a concept.
     </>
   )}
 />
@@ -120,16 +120,16 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="causal-map" title="Causal map">
 
-`factors` lists the factors, like `concepts`. A link runs from cause to effect. Its `sign` is `"+"` (the default) when more of the cause means more of the effect, and `"-"` when it means less. Each sign has its own colour and a disc near the arrowhead. Links curve, so a pair of opposite links both show.
+`factors` lists the factors in the same form as `concepts`. A link runs from cause to effect. Set the link&rsquo;s `sign` to `"+"` when more of the cause means more of the effect, and to `"-"` when more of the cause means less of the effect. `sign` defaults to `"+"`. The widget draws each sign in its own colour, with a disc near the arrowhead. The links curve, so two opposite links between the same factors both stay visible.
 
 <Example
   code={causalMap}
   title="Causal map"
-  blurb="Factors joined by + and − links, with a feedback loop."
+  blurb="Links marked + or − join the factors, and the links between traffic, travel time and driving form a feedback loop."
   tall
   try={(
     <>
-      Hover a link and click its sign icon to flip it, or <b>+</b> to put a factor in between. <b>Drag</b> from a factor&rsquo;s port to another factor to link them. <b>Right-click</b> a link to pick its sign, reverse it or remove it.
+      <b>Hover</b> a link and click its sign icon to flip the sign, or click <b>+</b> to put a factor in between. <b>Drag</b> from a factor&rsquo;s port to another factor to link the two. <b>Right-click</b> a link to pick its sign, reverse it or remove it.
     </>
   )}
 />
@@ -138,16 +138,16 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="decision-tree" title="Decision tree">
 
-`tree` is the root node, with its `children` nested. A node is `{ label, kind, branch, children }`. `kind` is `"decision"` (a square), `"chance"` (a circle) or `"outcome"` (a triangle). It defaults to `"decision"` for a node with children and `"outcome"` for a leaf. `branch` labels the link from the node&rsquo;s parent. The tree grows left to right.
+`tree` holds the root node, with the root&rsquo;s `children` nested inside it. Each node takes `{ label, kind, branch, children }`. `kind` sets the node&rsquo;s shape: `"decision"` draws a square, `"chance"` a circle and `"outcome"` a triangle. `kind` defaults to `"decision"` for a node with children and to `"outcome"` for a leaf. `branch` labels the link from the node&rsquo;s parent. The widget lays the tree out from left to right.
 
 <Example
   code={decisionTree}
   title="Decision tree"
-  blurb="Decisions, chances and outcomes, with a label on each branch."
+  blurb="The tree holds decisions, chances and outcomes, with a label on each branch."
   tall
   try={(
     <>
-      Hover a node and click <b>+</b> to add a branch. <b>Double-click</b> a node or a branch to type. <b>Right-click</b> a node to change its kind or remove it with everything under it.
+      <b>Hover</b> a node and click <b>+</b> to add a branch. <b>Double-click</b> a node or a branch to type. <b>Right-click</b> a node to change its kind, or to remove the node with everything under it.
     </>
   )}
 />
@@ -156,16 +156,16 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="state-machine" title="State machine">
 
-`states` lists the states. A string is a state with that label, and `id` defaults to the label in lower case with dashes. A state with `states` is a composite state that holds them. `kind` is `"state"` (the default), `"final"`, `"choice"` or `"initial"`. `transitions` joins two states by id; the same id twice is a self-loop. Its `event` is the label, in UML&rsquo;s form `event [guard] / action`. A start dot leads to the first state: `initial` names another, and `initial: false` draws none.
+`states` lists the states. A string in `states` makes a state with that label, and `id` defaults to the label in lower case with dashes. A state with its own `states` list becomes a composite state that holds those states. `kind` takes `"state"`, `"final"`, `"choice"` or `"initial"`, and defaults to `"state"`. A transition in `transitions` joins two states by id, and a transition that names the same id twice draws a self-loop. The transition&rsquo;s `event` sets its label, written in UML&rsquo;s form `event [guard] / action`. A start dot leads to the first state. Set `initial` to another state&rsquo;s id to start the dot there, or set `initial: false` to draw no start dot.
 
 <Example
   code={stateMachine}
   title="State machine"
-  blurb="States in a composite state, an end, and a self-loop."
+  blurb="The machine holds states inside a composite state, an end state and a self-loop."
   tall
   try={(
     <>
-      Bring the pointer to a state&rsquo;s edge and click <b>+</b> to add a state with a transition to it. Hover the composite and click <b>+</b> under it to add a state inside. <b>Drag</b> a state into or out of the composite. <b>Double-click</b> a state or an event to type. <b>Right-click</b> a state to colour it, or the board to add a composite, a choice, a start or an end.
+      <b>Hover</b> a state&rsquo;s edge and click <b>+</b> to add a state with a transition to it. <b>Hover</b> the composite and click <b>+</b> under it to add a state inside. <b>Drag</b> a state into or out of the composite. <b>Double-click</b> a state or an event to type. <b>Right-click</b> a state to colour it, or right-click the board to add a composite, a choice, a start or an end.
     </>
   )}
 />
@@ -174,18 +174,18 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
 
 <Section id="architecture" title="Architecture">
 
-Each card shows the node’s `label`, `description`, `kind` and `technology`. Set `kind` to `"person"`, `"system"`, `"container"` (the default), `"component"`, `"database"` or `"queue"`. Set `external: true` for a dashed border or `color` for a tint.
+Each card shows the node’s `label`, `description`, `kind` and `technology`. Set `kind` to `"person"`, `"system"`, `"container"`, `"component"`, `"database"` or `"queue"`. `kind` defaults to `"container"`. `external: true` draws a dashed border, and `color` sets a tint.
 
-Give a node its own `nodes` list to group cards under one heading. The group’s `technology` is an optional subtitle. Each entry in `relationships` connects two ids, even across groups. In this example, the web and mobile apps both call the Shop API.
+Give a node its own `nodes` list to group cards under one heading. The group’s optional `technology` draws a subtitle. Each entry in `relationships` connects two ids, even when the two nodes sit in different groups. In this example, the web and mobile apps both call the Shop API.
 
 <Example
   code={architecture}
   title="Architecture"
-  blurb="Two frontend apps share a backend."
+  blurb="Two frontend apps call one backend API, which writes to a database and publishes to a queue."
   tall
   try={(
     <>
-      Bring the pointer to an element&rsquo;s edge and click <b>+</b> to add a linked container. Hover the group and click <b>+</b> under it to add one inside. <b>Double-click</b> a name, a technology, a description or a label to type. <b>Right-click</b> an element to change its kind, mark it external or colour it, or the board to add a group. Drag a card into a group to move it there.
+      <b>Hover</b> an element&rsquo;s edge and click <b>+</b> to add a linked container. <b>Hover</b> the group and click <b>+</b> under it to add a container inside the group. <b>Double-click</b> a name, a technology, a description or a label to type. <b>Right-click</b> an element to change its kind, mark it external or colour it, or right-click the board to add a group. <b>Drag</b> a card into a group to move the card there.
     </>
   )}
 />
@@ -194,18 +194,18 @@ Give a node its own `nodes` list to group cards under one heading. The group’s
 
 <Section id="swimlanes" title="Swimlanes">
 
-`lanes` lists the lanes from the top, each a name or `{ name, color }`. `steps` lists the steps as `{ id, label, lane, kind }`: `kind` is `"step"` (the default), `"decision"` or `"terminal"`, and a step with no `lane` goes in the first. `links` joins two steps by id. Steps are placed by their links, left to right; `direction: "down"` turns the pool so the lanes stand side by side and the flow runs down.
+`lanes` lists the lanes from the top, each as a name or as `{ name, color }`. `steps` lists the steps as `{ id, label, lane, kind }`. `kind` takes `"step"`, `"decision"` or `"terminal"`, and defaults to `"step"`. A step with no `lane` goes in the first lane. A link in `links` joins two steps by id. The widget places the steps by their links, left to right. `direction: "down"` turns the pool, so the lanes stand side by side and the flow runs down.
 
-Each lane is a band, and a step sits on its lane&rsquo;s line, so dragging a step across a line hands it to that lane. The lane names are the axis: double-click one to rename it, click its × to remove it and its steps, and ＋ adds a lane. The lanes are the `lane` field&rsquo;s domain, read with `chart.getSchema()`.
+The widget draws each lane as a band, and each step sits on its lane&rsquo;s line, so dragging a step across a line hands the step to that lane. The axis draws the lane names. Double-click a lane name to rename the lane, click the lane&rsquo;s × to remove the lane and its steps, and double-click ＋ to add a lane. The schema declares the lanes as the `lane` field&rsquo;s domain, which `chart.getSchema()` returns.
 
 <Example
   code={swimlanes}
   title="Swimlanes"
-  blurb="A bug report handed between three teams, with a decision."
+  blurb="Three teams hand a bug report between their lanes, with one decision on the way."
   tall
   try={(
     <>
-      <b>Drag</b> a step into another lane. Bring the pointer to a step&rsquo;s edge and click <b>+</b> to add a linked step. <b>Right-click</b> a lane to add a step, a decision or an end there. <b>Double-click</b> a lane&rsquo;s name to rename it, or ＋ to add a lane.
+      <b>Drag</b> a step into another lane. <b>Hover</b> a step&rsquo;s edge and click <b>+</b> to add a linked step. <b>Right-click</b> a lane to add a step, a decision or an end there. <b>Double-click</b> a lane&rsquo;s name to rename the lane, or double-click ＋ to add a lane.
     </>
   )}
 />
@@ -214,24 +214,24 @@ Each lane is a band, and a step sits on its lane&rsquo;s line, so dragging a ste
 
 <Section id="class-diagram" title="Class diagram">
 
-`classes` lists the classes as `{ id, label, stereotype, attributes, methods }`. `stereotype` is `"interface"`, `"abstract"` (its name in italics) or `"enum"`, and is shown as `«interface»` over the name. `attributes` and `methods` are lists of lines, written as you would in UML: `"- id: string"`, `"+ total(): number"`. `relations` joins two classes by id. Its `kind` draws its line and ends:
+`classes` lists the classes as `{ id, label, stereotype, attributes, methods }`. `stereotype` takes `"interface"`, `"abstract"` or `"enum"`, and the widget draws the stereotype over the class name, as in `«interface»`. An `"abstract"` class also draws its name in italics. `attributes` and `methods` each take a list of lines, written as in UML: `"- id: string"`, `"+ total(): number"`. A relation in `relations` joins two classes by id, and the relation&rsquo;s `kind` sets its line and ends:
 
-- `"association"` (the default): a line with an open arrow at the target;
-- `"inheritance"`: a hollow triangle at the parent, the target;
-- `"realization"`: a dashed line and a hollow triangle at the interface;
-- `"composition"` and `"aggregation"`: a filled or a hollow diamond at the whole, the source;
-- `"dependency"`: a dashed line with an open arrow.
+- `"association"`, the default, draws a line with an open arrow at the target.
+- `"inheritance"` draws a hollow triangle at the parent, which is the target.
+- `"realization"` draws a dashed line and a hollow triangle at the interface.
+- `"composition"` and `"aggregation"` draw a filled or a hollow diamond at the whole, which is the source.
+- `"dependency"` draws a dashed line with an open arrow.
 
-`sourceMultiplicity` and `targetMultiplicity` are drawn by each end. Classes are placed by their relations, a parent above its children.
+The widget draws `sourceMultiplicity` and `targetMultiplicity` beside the matching ends. The widget places the classes by their relations, with a parent above its children.
 
 <Example
   code={classDiagram}
   title="Class diagram"
-  blurb="An interface, an enum, a composition and multiplicities."
+  blurb="Order realizes the Payable interface, holds line items by composition with multiplicities, and depends on the Status enum."
   tall
   try={(
     <>
-      <b>Double-click</b> a class&rsquo;s name, its attributes or its methods to type; press <b>Enter</b> to add another line and <b>Cmd/Ctrl+Enter</b> or click outside to commit. Bring the pointer to a class&rsquo;s edge and click <b>+</b> to add an associated class or drag from a port to link two classes. Hover a relation to cycle its kind, or <b>right-click</b> it to pick its kind or multiplicities.
+      <b>Double-click</b> a class&rsquo;s name, its attributes or its methods to type. Press <b>Enter</b> to add another line, and press <b>Cmd/Ctrl+Enter</b> or click outside to commit. <b>Hover</b> a class&rsquo;s edge and click <b>+</b> to add an associated class, or <b>drag</b> from a port to link two classes. <b>Hover</b> a relation and click its rotate icon to switch to the next kind, or <b>right-click</b> the relation to pick its kind or multiplicities.
     </>
   )}
 />
@@ -240,22 +240,22 @@ Each lane is a band, and a step sits on its lane&rsquo;s line, so dragging a ste
 
 <Section id="sequence" title="Sequence diagram">
 
-`participants` lists who takes part, left to right: a name, or `{ name, kind, color }`, where `kind` is `"participant"` (the default), `"actor"`, `"database"` or `"queue"`. `messages` run top to bottom as `{ source, target, label, kind }`, between two participants by name or from one to itself. A name a message uses that `participants` doesn't list is added at the right. Lifelines are solid. The message kind determines the arrow.
+`participants` lists the participants left to right, each as a name or as `{ name, kind, color }`. `kind` takes `"participant"`, `"actor"`, `"database"` or `"queue"`, and defaults to `"participant"`. `messages` lists the messages top to bottom as `{ source, target, label, kind }`. A message joins two participants by name, or leads from one participant back to the same participant. When a message names a participant that `participants` leaves out, the widget adds the participant at the right. The widget draws each lifeline as a solid line, and the message&rsquo;s `kind` sets the arrow:
 
-- `"sync"` (the default): a call, a solid line with a filled arrowhead;
-- `"async"`: a solid line with an open arrowhead;
-- `"reply"`: a dashed line with an open arrowhead.
+- `"sync"`, the default, draws a call as a solid line with a filled arrowhead.
+- `"async"` draws a solid line with an open arrowhead.
+- `"reply"` draws a dashed line with an open arrowhead.
 
-Set `showActivations: true` to draw a bar from each call to its reply. `autonumber: true` numbers the messages. The answer is two tables: `participants` as `{ name, kind, color }` and `messages` with an `order` from 1 at the top.
+Set `showActivations: true` to draw a bar from each call to its reply. `autonumber: true` numbers the messages. `getData()` returns two tables: `participants`, with rows of `{ name, kind, color }`, and `messages`, with an `order` column that counts from 1 at the top.
 
 <Example
   code={sequence}
   title="Sequence diagram"
-  blurb="A sign-in, from the user to the database and back."
+  blurb="The messages trace a sign-in from the user to the database and back."
   tall
   try={(
     <>
-      <b>Drag</b> a message up or down to move it in the order, or drag its arrowhead or its tail to another lifeline. <b>Double-click</b> a message to type its label, or a participant&rsquo;s name to rename it everywhere. <b>Right-click</b> to add a message where you clicked or a participant, to change a message&rsquo;s kind, or to change or remove a participant.
+      <b>Drag</b> a message up or down to move it in the order, or drag its arrowhead or its tail to another lifeline. <b>Double-click</b> a message to type its label, or double-click a participant&rsquo;s name to rename the participant everywhere. <b>Right-click</b> to add a message where you clicked or a participant, to change a message&rsquo;s kind, or to change or remove a participant.
     </>
   )}
 />
@@ -264,20 +264,20 @@ Set `showActivations: true` to draw a bar from each call to its reply. `autonumb
 
 <Section id="phases" title="Phases">
 
-`phases` lists discrete stages left to right as names or `{ name, color }`. `tasks` run top to bottom as `{ id, label, phase, section, after, status, color }`, without continuous dates. A task with no `phase` stays in the phase above; any phase a task names that `phases` omits is added at the right. `after` and `links` are optional: leave them out for a plain phased plan, or pass task ids to draw dependency arrows. `status` is `"todo"` (the default), `"doing"` or `"done"`.
+`phases` lists the stages left to right, each as a name or as `{ name, color }`. `tasks` lists the tasks top to bottom as `{ id, label, phase, section, after, status, color }`, with no dates. A task with no `phase` stays in the phase of the task above it. When a task names a phase that `phases` leaves out, the widget adds the phase at the right. `after` and `links` are optional. Leave them out for a plain phased plan, or pass task ids to draw dependency arrows. `status` takes `"todo"`, `"doing"` or `"done"`, and defaults to `"todo"`.
 
-The diagram sizes columns to fit the task names and wraps long names inside their cards. Adding a phase widens the diagram so existing cards keep their width.
+The widget sizes the columns to fit the task names and wraps a long name inside its card. Adding a phase widens the diagram, so the existing cards keep their width.
 
-The phase names are the top axis: double-click one to rename it across every task, click its × to remove it, and double-click ＋ to add a phase. The answer is two tables: `tasks` with each task&rsquo;s `phase`, `order` from 1 at the top, `section` and `status`, and `links`.
+The top axis draws the phase names. Double-click a phase name to rename the phase across every task, click the phase&rsquo;s × to remove the phase, and double-click ＋ to add a phase. `getData()` returns two tables: `tasks`, with each task&rsquo;s `phase`, `order` from 1 at the top, `section` and `status`, and `links`.
 
 <Example
   code={phases}
   title="Phases"
-  blurb="A multi-phase plan of action with status badges and optional dependencies."
+  blurb="The plan spreads tasks over several phases, with a status badge on each task and dependency arrows from after."
   tall
   try={(
     <>
-      <b>Drag</b> a task across columns to move it to another phase, or up and down to reorder it. <b>Double-click</b> a task to rename it, or a phase header to rename that phase across every task. Hover a task&rsquo;s right edge to link it or click <b>+</b> to add a follow-up task. <b>Right-click</b> to add a task in a phase or set its status and colour.
+      <b>Drag</b> a task across columns to move it to another phase, or up and down to reorder it. <b>Double-click</b> a task to rename it, or double-click a phase header to rename that phase across every task. <b>Hover</b> a task&rsquo;s right edge to link the task, or click <b>+</b> to add a follow-up task. <b>Right-click</b> to add a task in a phase, or to set a task&rsquo;s status and colour.
     </>
   )}
 />
@@ -286,16 +286,16 @@ The phase names are the top axis: double-click one to rename it across every tas
 
 <Section id="card-sort" title="Card sort">
 
-`cards` start in the **Unsorted** pile. Drag each into one of the `categories`. In an open sort (`open: true`, the default) you can add, rename and remove categories; removing one returns its cards to the pile. In a closed sort (`open: false`) the categories are fixed. An open sort with no `categories` starts with one empty category.
+Every card in `cards` starts in the **Unsorted** pile. Drag each card into one of the `categories`. In an open sort (`open: true`, the default), you can add, rename and remove categories. Removing a category returns the category&rsquo;s cards to the pile. In a closed sort (`open: false`), the categories stay fixed. An open sort with no `categories` starts with one empty category.
 
 <Example
   code={cardSort}
   title="Card sort"
-  blurb="Ten pages to sort into three categories."
+  blurb="The sort starts with ten pages in the pile and three categories."
   tall
   try={(
     <>
-      <b>Drag</b> a card into a category, or back to the pile. <b>Double-click</b> a category&rsquo;s name to rename it. <b>Right-click</b> the board to add a category.
+      <b>Drag</b> a card into a category, or back to the pile. <b>Double-click</b> a category&rsquo;s name to rename the category. <b>Right-click</b> the board to add a category.
     </>
   )}
 />
@@ -304,22 +304,23 @@ The phase names are the top axis: double-click one to rename it across every tas
 
 <Section id="whiteboard" title="Whiteboard">
 
-`notes` lists the notes. A string is a yellow sticky. A note is `{ id, label, kind, color, x, y }`: `kind` is `"sticky"` (the default), `"box"` or `"text"`, and `color` is `"yellow"`, `"orange"`, `"pink"`, `"violet"`, `"blue"`, `"green"` or `"grey"`. `links` joins two notes by id. A note with no `x` and `y` is placed in a cluster under the note it links to, and notes with no links follow in rows.
+`notes` lists the notes. A string in `notes` makes a yellow sticky. A note takes `{ id, label, kind, color, x, y }`. `kind` takes `"sticky"`, `"box"` or `"text"`, and defaults to `"sticky"`. `color` takes `"yellow"`, `"orange"`, `"pink"`, `"violet"`, `"blue"`, `"green"` or `"grey"`. A link in `links` joins two notes by id. The widget places the notes with no `x` and `y` in clusters, one cluster for each group of linked notes. A cluster puts the notes that the other notes link to in a row on top, and the other notes under that row, two or three to a line. A note with no links makes a cluster of its own. Each cluster takes the first free spot on the board, reading left to right.
 
 The preset adds a toolbar under the board:
-- buttons that add a sticky, a box or text;
-- swatches that set the colour of new notes and recolour the selected ones;
-- a bin for the selected notes;
-- **Tidy up**, which places every note again in one undo step.
+
+- Three buttons add a sticky, a box or text.
+- Swatches set the colour of new notes and recolour the selected notes.
+- A bin removes the selected notes.
+- **Tidy up** places every note again, in one undo step.
 
 <Example
   code={whiteboard}
   title="Whiteboard"
-  blurb="Coloured stickies and boxes, joined by arrows, with a toolbar."
+  blurb="Arrows join coloured stickies and boxes, and a toolbar sits under the board."
   tall
   try={(
     <>
-      Click a note to select it, then a swatch to recolour it. <b>Drag</b> a note anywhere. <b>Drag</b> from a port to link two notes. <b>Double-click</b> a note to type. Click <b>Tidy up</b> to let the board place every note.
+      <b>Click</b> a note to select the note, then click a swatch to recolour the note. <b>Drag</b> a note anywhere. <b>Drag</b> from a port to link two notes. <b>Double-click</b> a note to type. <b>Click</b> <b>Tidy up</b> to place every note again.
     </>
   )}
 />
@@ -328,7 +329,7 @@ The preset adds a toolbar under the board:
 
 <Section id="answer" title="The answer">
 
-`getData()` returns the board as rows: a nodes table, a nesting table that puts each card in its column or category and each field in its table, and a links table for the links and relationships. The rows use the option names: `label`, `kind`, `color`, `sign`, `source`, `target`, `sourceEnd`. A card&rsquo;s or a field&rsquo;s `parent` is its column&rsquo;s, category&rsquo;s or table&rsquo;s id; an unsorted card&rsquo;s `parent` is `"unsorted"`. A field&rsquo;s id is `"table.field"`. A decision tree&rsquo;s branch is its link&rsquo;s `label`. Sequence and phases diagrams number their rows from top to bottom in the `order` column.
+`getData()` returns the board as rows: a nodes table, a nesting table that puts each card in its column or category and each field in its table, and a links table for the links and relationships. The rows use the option names as column names: `label`, `kind`, `color`, `sign`, `source`, `target` and `sourceEnd`. A card&rsquo;s or a field&rsquo;s `parent` holds the id of its column, category or table. An unsorted card&rsquo;s `parent` holds `"unsorted"`. A field&rsquo;s id takes the form `"table.field"`. A decision tree stores each branch in the `label` of the branch&rsquo;s link. The sequence and phases widgets number their rows from top to bottom in the `order` column.
 
 To change a diagram beyond what the options cover, start from the plain-mark versions on [Diagrams: flowcharts, data models and more](/diagrams).
 

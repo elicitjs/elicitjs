@@ -37,9 +37,10 @@ const chart = Elicit({
     },
   },
   marks: [
-    // A mini radial axis rings each pivot, so every
-    // needle shows the 0→100 span it encodes. Same x/y
-    // channels as the needle → one ring per row.
+    // The radial axis takes the needle's `x` and `y`
+    // channels, so the axis draws a small ring around
+    // each pivot. Each ring shows the 0 to 100 span of
+    // `belief`.
     axisRadial({
       outerRadius: 22,
       ticks: 0,

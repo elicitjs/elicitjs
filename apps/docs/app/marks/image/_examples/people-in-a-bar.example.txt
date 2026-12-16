@@ -36,8 +36,9 @@ const chart = Elicit({
           field: "people",
           edit: move(),
         },
-        // As CSS: each picture as wide as the bar,
-        // stacked up from its base.
+        // As in CSS, each copy of the picture takes the
+        // bar's width, and the copies stack up from the
+        // bar's base.
         image: {
           value: "/images/person.svg",
           fit: "contain",

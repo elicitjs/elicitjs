@@ -5,7 +5,7 @@ export const api: ApiEntry[] = [
     name: "Elicit({ responsive, width, height, … })",
     summary: (
       <>
-        One option on the <code className="inline">ElicitSpec</code>. Everything else about a chart is unchanged — marks, edits and scales all read the (possibly resized) inner dimensions, so the whole scene reflows for free.
+        The <code className="inline">responsive</code> option on the <code className="inline">ElicitSpec</code> sets how the chart fits its parent element. Marks, edits and scales read the chart&rsquo;s inner size after any resize, so the whole chart lays out again at the new size.
       </>
     ),
     options: [
@@ -15,7 +15,7 @@ export const api: ApiEntry[] = [
         default: "'fixed'",
         desc: (
           <>
-            <code className="inline">'fixed'</code>: draw at the pixel width/height. <code className="inline">'scale'</code>: viewBox, SVG fills the parent width (aspect kept). <code className="inline">'reflow'</code> (or <code className="inline">true</code>): re-draw at the parent's measured width on resize.
+            <code className="inline">'fixed'</code> draws at <code className="inline">width</code> and <code className="inline">height</code> in pixels. <code className="inline">'scale'</code> draws the chart once in a viewBox, which the browser stretches to the parent&rsquo;s width while keeping the aspect ratio. <code className="inline">'reflow'</code>, or <code className="inline">true</code>, redraws the chart at the parent&rsquo;s measured width each time the parent resizes.
           </>
         ),
       },
@@ -25,14 +25,14 @@ export const api: ApiEntry[] = [
         default: "600 / 400",
         desc: (
           <>
-            The design size — the exact pixels in <code className="inline">"fixed"</code>, the viewBox in <code className="inline">"scale"</code>, and the initial width + fixed height in <code className="inline">"reflow"</code>.
+            The design size: the exact pixels in <code className="inline">"fixed"</code>, the viewBox in <code className="inline">"scale"</code>, and the starting width and the fixed height in <code className="inline">"reflow"</code>.
           </>
         ),
       },
     ],
     returns: (
       <>
-        The same <b>Chart</b>. A <code className="inline">"reflow"</code> chart also wires a <code className="inline">ResizeObserver</code>; call <code className="inline">chart.destroy()</code> when you unmount it to detach the observer (a no-op in the other modes).
+        The same <b>Chart</b>. A <code className="inline">"reflow"</code> chart also watches its parent with a <code className="inline">ResizeObserver</code>. In every mode, <code className="inline">chart.destroy()</code> stops the chart&rsquo;s observers, detaches the chart from its dataset and releases its renderer. Call <code className="inline">chart.destroy()</code> when you unmount the chart.
       </>
     ),
   },

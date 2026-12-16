@@ -17,65 +17,65 @@ export default function Layout({ children }) {
 
 # Authoring SDK
 
-<Lead>Extend Elicit.js with new marks, edits and gestures. Marks use `authoring.encodeChannel` and `resolveStyle`. Edits use `authoring.makeEdit` and `invertChannel`. Multi-event lifecycles register with `authoring.registerDriver`. Edits go on a channel (`y: { field, edit: move() }`) or in a mark's `edits: [...]`. For the model these extend, see [Core concepts](/concepts). For the stock edits, see [Editing](/editing).</Lead>
+<Lead>The `authoring` namespace extends Elicit.js with new marks, edits and gestures. A mark resolves its channels with `authoring.encodeChannel` and `resolveStyle`. An edit is built with `authoring.makeEdit` and converts the pointer with `invertChannel`. `authoring.registerDriver` registers a lifecycle that spans several pointer events. An edit goes on a channel (`y: { field, edit: move() }`) or in a mark's `edits: [...]`. [Core concepts](/concepts) describes the model that these functions extend, and [Editing](/editing) lists the stock edits.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="custom-mark" title="A custom mark">
 
-A mark is a view over the chart’s dataset. The factory returns a feature object, and its only required method is `build(data, scales, width, height, ctx?)`.
+A mark draws the rows of the chart’s dataset. The mark factory returns a feature object, and `build(data, scales, width, height, ctx?)` is the object’s only required method.
 
 - Call `normalizeMarkOptions` first.
 - Resolve every channel through `encodeChannel` and `resolveStyle`.
-- Spread `authoring.markCommon(opts)` to pass `id`, `edits`, `table`, `tip`, `clip`, `motion` and `where` through unchanged.
+- Spread `authoring.markCommon(opts)` to pass `id`, `edits`, `table`, `tip`, `clip`, `motion`, `contains` and `where` through unchanged.
 - Set `discreteScale` when discrete data needs a band or a point scale.
-- Set `type` on the feature. Every feature carries one; the example uses `"square"`.
-- Leave mark-wide `pointerEvents` to the engine.
+- Set `type` on the feature. Every feature carries a `type`, and the example sets `"square"`.
+- Leave mark-wide `pointerEvents` unset. Elicit.js turns off pointer events on a mark that no edit can grab.
 
 To let a datum’s [derived channels (`{ fn }`)](/concepts#derived) see their row index and the dataset, pass the optional `index` and `data` arguments when you resolve per datum: `authoring.resolveStyle(scales, channels, d, defaults, i, data)`.
 
 <Example
   code={aCustomSquareMark}
   title="A custom square mark"
-  blurb="authoring.normalizeMarkOptions → encodeChannel / resolveStyle → FeatureNode[]. Stock drag still works because the nodes carry data and index."
+  blurb="square() calls authoring.normalizeMarkOptions, resolves each row through encodeChannel and resolveStyle, and returns one rect node per row. The stock move() drags the squares because each node carries data and index."
   try={(
     <>
-      <b>Drag</b> a square — same edit path as a point.
+      <b>Drag</b> a square. move() writes x and y, as on a point.
     </>
   )}
 />
 
 </Section>
 
-<Section id="edit-ladder" title="The edit ladder">
+<Section id="edit-ladder" title="Choosing how to build an edit">
 
-Reach for the smallest tool that fits:
+Use the first of these four that does what you need:
 
-1. **Stock edit** — `move`, `resize`, `create`, … when the behaviour already exists.
-2. **`custom(fn)`** — one-off `apply`, same gesture/pick defaults.
-3. **`makeEdit(spec)`** — full descriptor control (`type`, `pick`, `cardinality`, `name`, …).
-4. **`registerDriver`** — multi-event lifecycle / a new `pick` value.
+1. `move`, `resize`, `create` and the other stock edits cover the behaviours that Elicit.js already has.
+2. `custom(fn)` wraps a one-off `apply`, with the default gesture and pick.
+3. `makeEdit(spec)` builds the full descriptor, so you set `type`, `pick`, `cardinality`, `name` and the other keys.
+4. `registerDriver` adds a lifecycle that spans several events, under a new `pick` value.
 
-`apply` is pure: return a new datum, a new array, or `undefined`. Prefer `invertChannel` over hand-rolled `scale.invert`.
+`apply` reads `ctx` and returns a result without changing `ctx`: a new datum, a new array, or `undefined`. Use `invertChannel` in place of calling `scale.invert` yourself.
 
 <Example
   code={customVsMakeedit}
-  title="custom(fn) — a one-off apply"
-  blurb="custom wraps fn as apply. Drag rewrites y from the pointer; x still uses stock move()."
+  title="A one-off apply written with custom(fn)"
+  blurb="custom(fn) wraps fn as the edit's apply. A drag on a dot sets y from the pointer, and the stock move() on x sets x."
   try={(
     <>
-      <b>Drag</b> vertically on a dot to set y; drag the dot itself to move in x.
+      <b>Drag</b> a dot. The custom edit sets y from the pointer, and move() on x sets x.
     </>
   )}
 />
 
 <Example
   code={snapDragViaCustomApply}
-  title="makeEdit + invertChannel"
-  blurb="Full descriptor: invert y, then snap to the nearest 10. Same idea as custom, with an explicit type and channels list."
+  title="A snapping drag built with makeEdit and invertChannel"
+  blurb="makeEdit sets the edit's type and channels list. apply converts the pointer through the y channel with invertChannel and rounds the value to the nearest 10."
   try={(
     <>
-      <b>Drag</b> the point — it lands on multiples of 10.
+      <b>Drag</b> the point. n takes only multiples of 10.
     </>
   )}
 />
@@ -84,12 +84,12 @@ Reach for the smallest tool that fits:
 
 <Section id="apply-array" title="When apply returns a full array">
 
-Most edits return one datum, which replaces the row at `index`. Whole-dataset edits, such as reorder, create and remove, return a new array. `rank()` is the built-in example: drag swaps discrete rank slots.
+Most edits return one datum, which replaces the row at `index`. An edit that changes the whole dataset, such as a reorder, a create or a remove, returns a new array. The stock `rank()` returns an array: a drag moves the row to the rank under the pointer and shifts the rows in between by one place, so the ranks stay unique.
 
 <Example
   code={dragToReorder}
-  title="rank() — array-returning apply"
-  blurb="Point scale over ranks; drag swaps with the nearest slot. Your makeEdit can return [...ctx.data] the same way."
+  title="Reordering rows with rank(), which returns an array"
+  blurb="rank is ordinal, so y takes a point scale with one slot per rank. A drag moves a row to another rank and shifts the rows in between. Your own makeEdit can return [...ctx.data] the same way."
   try={(
     <>
       <b>Drag</b> a point to another rank.
@@ -101,28 +101,30 @@ Most edits return one datum, which replaces the row at `index`. Whole-dataset ed
 
 <Section id="drivers" title="Register a driver">
 
-Stock `pick` values (`direct`, `nearest`, `plane`, `probe`, `sweep`, …) cover most lifecycles. For a new one, register a driver. An edit reaches a driver by naming it, as in `pick: "clickNearest"`, and each edit reaches exactly one driver. `wants(edit)` claims an edit by capability, such as a relative slide, and doesn't re-test `pick`.
+The stock `pick` values (`direct`, `nearest`, `plane`, `probe`, `sweep`, …) cover most lifecycles. For a new lifecycle, register a driver. An edit reaches a driver by naming the driver in `pick`, as in `pick: "clickNearest"`. Each edit reaches exactly one driver: the driver whose `name` equals the edit's `pick`, else the first driver whose `wants(edit)` returns `true`. `wants` claims an edit by capability, such as a relative slide, and never tests `pick`.
 
-`onEvent` handles hover, click and drag. `runEdit` and `previewEdit` commit or preview through the same constraint and undo path as stock edits. Declare `sessionKeys`. Every driver on the mark shares the per-feature session, and the `session.clear()` you receive nulls only your keys. Declare `options` for any setting your driver reads off the edit, or the engine reports it as an unknown option. Set `selects: true` if `guide: true` should draw a snap ring. Set `targetsRow: true` if the driver only chooses a row, so that `chart.control(name, index)` can run its edits on a given row.
+`onEvent` receives hover, click and drag events. `runEdit` and `previewEdit` apply an edit through the dataset's constraints, as a stock edit does. `runEdit` commits the result as an undo step, and `previewEdit` parks the result as an uncommitted preview.
+
+Declare `sessionKeys`. Every driver on the mark shares one per-feature session, and a driver's `session.clear()` nulls only that driver's keys. Declare `options` for each setting that the driver reads off the edit, or Elicit.js warns that the setting is an unknown option. Set `selects: true` when the driver writes a selection into the session, so the driver's edits draw a catchment ring. Set `targetsRow: true` when the driver only chooses a row, so that `chart.control(name, index)` can run the driver's edits on a named row.
 
 <Example
   code={clickNearestDriver}
-  title="clickNearest — hover, then click to bump"
-  blurb={"registerDriver + makeEdit({ pick: \"clickNearest\" }). Hover highlights; click adds 10 to y."}
+  title="A clickNearest driver that raises the nearest dot on a click"
+  blurb={'registerDriver adds the clickNearest driver, and makeEdit({ pick: "clickNearest" }) routes the bump edit to that driver. Hovering highlights the nearest dot, and a click adds 10 to the dot\'s y.'}
   try={(
     <>
-      <b>Hover</b> near a dot, then <b>click</b> to bump its y.
+      <b>Hover</b> near a dot, then <b>click</b> to add 10 to the dot&rsquo;s y.
     </>
   )}
 />
 
 </Section>
 
-<Section id="glyphs" title="Glyphs: prefer a group of marks">
+<Section id="glyphs" title="Building a glyph from a group of marks">
 
-If a glyph’s handles map to distinct fields of a row, build it as a [`composite`](/marks/composite): ordinary marks over the same rows. Direct picks then keep each handle to its own field. Put several handles on one feature over one datum only when their positions are derived rather than stored as fields. Then tag each handle’s node with `channel` and wrap its edit in `claimEdge(edit, name)`, so the edit takes only the handle it names.
+When each handle of a glyph writes its own field of a row, build the glyph as a [`composite`](/marks/composite): ordinary marks that draw the same rows. A direct pick then sends each handle’s drag to the handle’s own field. Put several handles on one feature over one datum only when the handles’ positions are derived rather than stored as fields. In that case, tag each handle’s node with `channel` and wrap the handle’s edit in `claimEdge(edit, name)`, so the edit takes only the handle that `name` names.
 
-Put a whole-dataset plane gesture (`create`, `rotate`, …) on exactly one mark. Two marks with the same plane edit fire twice per click.
+Put a plane gesture that acts on the whole dataset, such as `create` or `rotate`, on exactly one mark. When two marks carry the same plane edit, the edit fires twice per click.
 
 </Section>
 
@@ -152,49 +154,49 @@ const { start, width } = categorySlot(
 
 ### Position and scale
 
-- Use `positionalKeys(channels)` for the mark's `xKey` and `yKey`. Read the column that groups rows with `seriesFieldOf(channels)`. For a directional mark, `resolveValueAxis(channels, scales, options)` returns `"x"` or `"y"`.
+- Use `positionalKeys(channels)` for the mark's `xKey` and `yKey`. Read the field that groups rows into series with `seriesFieldOf(channels)`. For a directional mark, `resolveValueAxis(channels, scales, options)` returns `"x"` or `"y"`.
 - Call `encodeValue(scales, channels, name, value)` to place a computed value such as a fitted mean. Use `baselineOf(scale)` for the pixel nearest zero in the scale's range.
 - Check `isDiscrete(scale)` for a category scale and `isBand(scale)` for one that gives each category a width. Read a row's category with `categoryOf(channels, name, d, key, i, data)`.
 - For a whole band, use `bandStartOf(scale, value)` and `bandwidthOf(scale)`. For grouped bars, `categorySlot` includes the offset within the band.
-- For a radial mark, `angularBand(scale, value)` gives the category's angular interval. Draw its centre line with `arcSpine(cx, cy, radius, startDeg, endDeg)`.
+- For a radial mark, `angularBand(scale, value)` returns the category's angular interval. `arcSpine(cx, cy, radius, startDeg, endDeg)` returns the path of an arc between two angles.
 - Call `projectPoint(projection, lon, lat)` for a map position. Skip the point if the result is `null`.
 
 ### Appearance and text
 
 - Read the chart theme with `themeOf(scales)`. Use `markDefaults(scales, name, fallbacks)` for a mark's defaults and `resolveHandles(scales, options)` for the handles' size, colours, visibility and grab behaviour.
-- Resolve a glyph with `resolveSymbol(scales, channels, d, i, data)`. Pass it to `symbolNode(glyph, cx, cy, size)` to centre it on the point.
-- Use `resolveFormat(format)` for a callback or a D3 format string. Measure a label's width with `measureText(text, font)`. Use `wrapText(text, { maxWidth })` for lines or `noteBox(text, options)` for the padded dimensions of a sticker.
+- Resolve a glyph with `resolveSymbol(scales, channels, d, i, data)`. Pass the glyph to `symbolNode(glyph, cx, cy, size)` to centre the glyph on the point.
+- `resolveFormat(format)` turns a callback or a d3 format string into a formatter. Measure a label's width with `measureText(text, font)`. Use `wrapText(text, { maxWidth })` for lines or `noteBox(text, options)` for the padded dimensions of a sticker.
 
 ### Edits and picking
 
-- Use `resolveMarkNode(ctx)` for the picked node and `markCenter(node)` for its centre. For a multi-handle mark, `claimEdge(edit, name)` restricts the edit to the matching tagged handle. Check `grabsNode(edit, node)` or find a suitable handle with `nodeForRow(nodes, edit, row)`.
+- Use `resolveMarkNode(ctx)` for the picked node and `markCenter(node)` for its centre. For a multi-handle mark, `claimEdge(edit, name)` restricts the edit to the matching tagged handle. `grabsNode(edit, node)` checks whether an edit acts on a node, and `nodeForRow(nodes, edit, row)` finds the row's node that the edit acts on.
 - Use `pickThreshold(edit)` with `nearestMark`, `nearestSeries` or `nearestMarkOnAxis` to limit how far a pick can reach.
 - Invert a pointer with `invertChannel` or move an interval with `recenterSpan`. Use `linearInvert(px, start, end, lo, hi)` for a straight track with its own pixel range. Read the choices for a cycle with `discreteDomain(channel, schema)`.
-- Start a row with `schemaDefaults(schema)`. For a pointer gesture, `mintDatum(ctx)` also fills in values from the gesture. Use `nextCategory(data, field, domain)` for a free category or `nextSeriesKey(data, seriesField, schema)` to start a line.
-- Report an unsupported option with `warn(code, key, message, { at: option })`. Choose a [warning code](/warnings) and reuse the same key for repeated reports of the same problem.
+- Start a row with `schemaDefaults(schema)`. For a pointer gesture, `mintDatum(ctx)` mints a row from the schema defaults and also fills in the values that the gesture sets. Use `nextCategory(data, field, domain)` for a free category or `nextSeriesKey(data, seriesField, schema)` to start a line.
+- Report an unsupported option with `warn(code, key, message, { at: option })`. Choose a [warning code](/warnings), and reuse one key for every report of the same problem, so Elicit.js prints the warning once.
 
 To restyle the built-in [widgets](/widgets), register a design: [`authoring.registerDesign`](/widgets#new-design).
 
-For a custom edit that creates rows, set `cardinality: "append"` so constraints know which row is new. For an edit that runs the pointer back through a scale, set `inverts: true` so the dead-drag guard can check the channel. To drive an edit from external UI, give it a `name` and call [`chart.control(name)`](/editing/external-controls).
+For a custom edit that creates rows, set `cardinality: "append"` so a constraint can tell which row is new. For an edit that converts the pointer back through a scale, set `inverts: true` so the dead-drag guard can check that the channel's scale converts pixels back. To drive an edit from your own UI, give the edit a `name` and call [`chart.control(name)`](/editing/external-controls).
 
 </Section>
 
 <Section id="custom-geometry" title="Custom geometry and picking">
 
-Keep the calculations specific to your mark in its `build` function. For example, sample a fitted curve in data units and use `encodeValue` to place each sample. Pass the resulting points to your line so drawing and picking follow the same curve.
+Keep the calculations that only your mark needs in the mark's `build` function. For example, sample a fitted curve in data units and place each sample with `encodeValue`. Draw the line through those points, so the drawn line and the picking follow the same curve.
 
-For a grouped bar, use `categorySlot` to get its start and width. For a stack, the built-in [bar](/marks/bar) and [arc](/marks/arc) marks support the `stack` channel. If you implement your own stack, compute the segment bounds and keep the row indices in stacking order.
+For a grouped bar, `categorySlot` returns the bar's start and width. For a stack, the built-in [bar](/marks/bar) and [arc](/marks/arc) marks take the `stack` channel. When you build your own stack, compute each segment's bounds and keep the row indices in stacking order.
 
-Use [`chart.hit(point, { reach })`](/editing/external-controls) to find the piece under a pointer. In a driver, use `nearestMark(marks, x, y, threshold)` for the row index. Write a custom distance function when your mark needs a different picking rule.
+Use [`chart.hit(point, { reach })`](/editing/external-controls) to find the node under a pointer. In a driver, `nearestMark(marks, x, y, threshold)` returns the row index of the nearest mark. Write your own distance function when your mark needs a different picking rule.
 
 </Section>
 
 <Section id="where-next" title="Where next">
 
-- **[Marks](/marks/bar)** — reference implementations (`point`, `bar`, `rule`) to mirror.
-- **[Editing](/editing)** — stock gestures, pick modes, stages, history.
-- **[Composite](/marks/composite)** — multi-handle glyphs as grouped marks.
-- **[Constraints](/constraints)** — dataset rules your `apply` must respect.
-- **[Gestures · Custom](/editing/gestures#custom)** — more `custom(fn)` patterns with `when`.
+- **[Marks](/marks/bar)** documents `point`, `bar`, `rule` and the other stock marks, whose source you can copy.
+- **[Editing](/editing)** covers the stock gestures, pick modes, stages and history.
+- **[Composite](/marks/composite)** builds multi-handle glyphs from grouped marks.
+- **[Constraints](/constraints)** lists the dataset rules that check each result of your `apply`.
+- **[Gestures · Custom](/editing/gestures#custom)** shows more `custom(fn)` patterns with `when`.
 
 </Section>

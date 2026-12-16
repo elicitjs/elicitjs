@@ -1,5 +1,6 @@
-// theme: "survey" draws each option as an outlined box
-// holding a checkbox, and stacks them as a list.
+// `theme: "survey"` draws each option as an outlined
+// box that holds a checkbox, and stacks the options as
+// a list.
 const chart = Elicit(
   widgets.multipleChoice({
     question: "Which apply?",

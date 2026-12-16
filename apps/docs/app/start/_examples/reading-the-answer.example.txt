@@ -17,8 +17,8 @@ const chart = Elicit({
     cat: ["A", "B", "C", "D"],
     n: [0, 60],
   },
-  // Fires after every committed edit, with the whole
-  // dataset.
+  // `onChange` receives the whole dataset after every
+  // commit.
   onChange: (data) => {
     readout.textContent = data
       .map((d) => `${d.cat}: ${Math.round(d.n)}`)

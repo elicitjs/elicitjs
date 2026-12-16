@@ -21,8 +21,9 @@ const chart = Elicit(
 );
 mount(chart.dom());
 
-// The decision tree's own controls: + beside a node, a
-// menu to set its kind.
+// `widgets.decisionTree.ui` returns the decision tree's
+// own controls: a + beside each node and a menu that
+// sets a node's kind.
 ui.attach(chart, widgets.decisionTree.ui(chart), {
   motion: true,
 });

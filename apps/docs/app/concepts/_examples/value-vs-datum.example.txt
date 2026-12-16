@@ -31,15 +31,15 @@ const chart = Elicit({
         y: { field: "n" },
       },
     }),
-    // datum: data units → through the scale (lands
-    // where n = 40 is)
+    // `datum` takes data units and converts them
+    // through the y scale, so the rule draws at n = 40.
     ruleY({
       stroke: "#50AEB7",
       strokeWidth: 2,
       channels: { y: { datum: 40 } },
     }),
-    // value: visual units → skips the scale (pixel 28
-    // from the top of the plot)
+    // `value` takes pixels and uses no scale, so the
+    // rule draws 28 px below the top of the plot.
     ruleY({
       stroke: "#F2B94B",
       strokeWidth: 2,

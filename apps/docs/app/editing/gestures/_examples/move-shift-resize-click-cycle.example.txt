@@ -49,12 +49,12 @@ const chart = Elicit({
         },
       },
       edits: [
-        // plain drag = move
+        // A drag without Shift moves the dot.
         move({
           channels: ["x", "y"],
           when: when.noShift,
         }),
-        // shift-drag = resize
+        // A drag with Shift held resizes the dot.
         resize({
           channel: "size",
           when: when.shift,

@@ -13,7 +13,8 @@ const chart = Elicit({
       type: "quantitative",
       domain: [-1, 1],
     },
-    // -1 is anger, +1 is disgust, 0 is neither.
+    // `feeling` runs from -1 for anger to 1 for
+    // disgust, with 0 for neither.
     feeling: {
       type: "quantitative",
       domain: [-1, 1],
@@ -22,7 +23,7 @@ const chart = Elicit({
   marks: [
     face({
       channels: {
-        // The mouth bends with valence, as in the
+        // The mouth bends with `valence`, as in the
         // emotion preset.
         mouthCurve: {
           field: "valence",
@@ -31,9 +32,9 @@ const chart = Elicit({
             increase: "up",
           }),
         },
-        // The head's colour is a field too: a diverging
-        // scale runs red → yellow → green, and a
-        // sideways slide on the head writes it.
+        // `fill` encodes `feeling` on a diverging scale
+        // from red through yellow to green. A sideways
+        // slide on the head writes `feeling`.
         fill: {
           field: "feeling",
           scale: {

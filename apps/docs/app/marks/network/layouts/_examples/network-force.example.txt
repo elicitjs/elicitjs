@@ -43,8 +43,8 @@ const chart = Elicit({
       },
     },
   },
-  // Three concepts are placed; the rest arrive with no
-  // position.
+  // Three concepts have a position. The other seven
+  // have none, so the layout places them.
   data: {
     concepts: [
       { id: "co2", label: "CO₂", x: 50, y: 55 },

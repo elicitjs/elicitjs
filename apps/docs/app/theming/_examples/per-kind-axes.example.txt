@@ -1,6 +1,8 @@
-// `axis.discrete` / `axis.continuous` style each KIND
-// of axis apart: a spine under the categories, none on
-// the values, a dotted value grid and a rule at 0.
+// `axis.discrete` styles the category axis, and
+// `axis.continuous` styles the value axis, so only the
+// category axis draws a spine. `grid.show: "value"`
+// draws dotted gridlines on the value axis, and
+// `grid.zero` draws a rule at 0.
 const chart = Elicit({
   width: 440,
   height: 260,

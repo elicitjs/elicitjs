@@ -15,43 +15,47 @@ export default function Layout({ children }) {
 
 # Responsive sizing
 
-<Lead>By default an interface draws at the exact `width` / `height` you give it, in pixels (600×400 if unset). The `responsive` option makes it fit its parent instead. `"scale"` stretches one drawing to the container through a **viewBox** and keeps the aspect ratio. `"reflow"` **redraws at native pixels** on resize: text stays crisp, the width tracks the container, and the height stays fixed. `responsive: true` is the same as `"reflow"`. In every mode, the `width` / `height` you pass is the design size.</Lead>
+<Lead>A chart draws at the `width` and `height` you give it, in pixels. `width` defaults to 600 and `height` to 400. The `responsive` option fits the chart to its parent element. `responsive: "scale"` stretches one drawing to the container through a **viewBox** and keeps the aspect ratio. `responsive: "reflow"` **redraws at native pixels** when the container resizes: text stays crisp, the width follows the container, and the height stays fixed. `responsive: true` equals `"reflow"`. In every mode, the `width` and `height` you pass set the design size.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="scale" title="Scale (viewBox)">
 
-`responsive: "scale"` keeps the chart's 480×300 aspect ratio and stretches it to fill the column. Text and strokes scale with it. Use it when a chart should grow and shrink with its container, and text and strokes can scale too.
+`responsive: "scale"` keeps the chart's aspect ratio and stretches the drawing to fill the parent's width. Text and strokes grow and shrink with the drawing. In this example, the chart keeps its 480×300 aspect ratio and fills the column. Use `"scale"` when a chart should follow its container's width and its text may change size with the drawing.
 
 <Example
   code={fillsTheParentWidth}
   title="Fills the parent width"
-  blurb={"the same spec at responsive: \"scale\"; the SVG scales to this card via a viewBox."}
+  blurb='With responsive: "scale", the SVG stretches to the width of this card through a viewBox.'
 />
 
 </Section>
 
 <Section id="reflow" title="Reflow (ResizeObserver)">
 
-`responsive: "reflow"` redraws at native pixels to fit this card. The width tracks the container and the height stays 300. Resize the window and the bars lay out again at full sharpness. Call `chart.destroy()` on unmount.
+`responsive: "reflow"` redraws the chart at native pixels whenever the container's width changes. In this example, the width follows the card and the height stays 300. Resize the window, and Elicit.js lays the bars out again at full sharpness. A reflow chart watches its container with a `ResizeObserver`, so call `chart.destroy()` when you unmount the chart.
 
 <Example
   code={redrawsToTheParentWidth}
   title="Redraws to the parent width"
-  blurb={"responsive: \"reflow\"; drag a bar, then resize the window — layout recomputes."}
-  try={"resize the window; drag a bar."}
+  blurb='With responsive: "reflow", the chart redraws at the width of this card each time the window resizes.'
+  try={(
+    <>
+      <b>Resize</b> the window. The bars lay out again at the new width. <b>Drag</b> a bar to set its value.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="fixed" title="Fixed (default)">
 
-With no `responsive` option, or `responsive: "fixed"`, the chart below is exactly 320×240 pixels at any container width. Use it when a chart must be a precise size.
+With no `responsive` option, or with `responsive: "fixed"`, a chart draws at exactly its `width` and `height` at any container width. The chart below measures 320×240 pixels. Use `"fixed"` when a chart must be a precise size.
 
 <Example
   code={exactPixels}
-  title="Exact pixels"
-  blurb="the default: a 320×240 chart that ignores the parent width."
+  title="A chart drawn at exactly 320×240 pixels"
+  blurb="With the default sizing, the chart draws at 320×240 pixels whatever the width of its parent."
 />
 
 </Section>

@@ -38,8 +38,8 @@ const chart = Elicit({
       curve: "catmullRom",
       channels: {
         x: { field: "x" },
-        // One sweep per edge: a drag paints the edge
-        // nearest where it starts.
+        // Each edge carries its own sweep. A drag
+        // paints the edge nearest the press.
         y1: {
           field: "lo",
           edit: edit.line.sweep(),

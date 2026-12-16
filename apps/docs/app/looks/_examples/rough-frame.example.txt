@@ -11,7 +11,8 @@ const chart = Elicit({
     bottom: 26,
     left: 30,
   },
-  // "frame" redraws the axes too. Text stays as it is.
+  // `scope: "frame"` also redraws the axes.
+  // `looks.rough()` leaves the text as drawn.
   looks: [
     looks.rough({
       scope: "frame",

@@ -39,8 +39,8 @@ const chart = Elicit({
         fields: {
           source: { type: "source" },
           target: { type: "target" },
-          // The edge each end meets, or null to slide
-          // along the box.
+          // The side each end meets. `null` leaves the
+          // end unpinned, so it meets the facing port.
           fromSide: {
             type: "categorical",
             domain: ["top", "right", "bottom", "left"],
@@ -81,7 +81,7 @@ const chart = Elicit({
       curve: "orthogonal",
       stroke: "#50AEB7",
       strokeWidth: 2,
-      // The columns a connection writes.
+      // `connect` and `rewire` write these columns.
       channels: {
         sourceSide: { field: "fromSide" },
         targetSide: { field: "toSide" },
@@ -106,8 +106,8 @@ const chart = Elicit({
         },
         y: { field: "y" },
         text: { field: "label" },
-        // Links leave by the right edge and enter by
-        // the left.
+        // Links leave by the right side and enter by
+        // the left side.
         ports: {
           value: {
             out: ["right"],

@@ -13,7 +13,7 @@ const chart = Elicit({
       ticks: 5,
       title: "Belief (0-100)",
     },
-    y: false, // drop the default y axis
+    y: false, // `false` removes the implicit y axis.
   },
   data: [{ v: 20 }, { v: 55 }, { v: 80 }],
   schema: {

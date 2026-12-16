@@ -1,9 +1,10 @@
 const W = 520,
   H = 360;
 
-// Web Mercator slippy-map zoom level z → d3.geoMercator
-// scale. Roughly: z = 4 continent, z = 11 city, z = 15
-// neighbourhood or campus.
+// `scaleForZoom` converts a Web Mercator slippy-map
+// zoom level `z` to a d3.geoMercator scale. Zoom 4
+// shows about a continent, zoom 11 a city, and zoom 15
+// a neighbourhood or campus.
 const scaleForZoom = (z) =>
   (256 * 2 ** z) / (2 * Math.PI);
 
@@ -70,8 +71,8 @@ const PLACES = {
   },
 };
 
-// A projection centred on [lon, lat] at slippy-map zoom
-// z.
+// `projectionAt` returns a projection centred on
+// `center` at slippy-map zoom `zoom`.
 const projectionAt = (center, zoom) =>
   d3
     .geoMercator()
@@ -130,8 +131,8 @@ controls.style.cssText =
 const readout = document.createElement("span");
 readout.style.color = "#6F8294";
 
-// The lon and lat window a centre and a zoom level
-// show.
+// `windowAt` returns the lon and lat window that a
+// projection at `center` and `zoom` shows.
 const windowAt = (center, zoom) => {
   const p = projectionAt(center, zoom);
   return {
@@ -146,8 +147,8 @@ const windowAt = (center, zoom) => {
   };
 };
 
-// The lon and lat domains are the map's view, so
-// setDomain() moves it.
+// The lon and lat domains set the map's view, so
+// setDomain() moves the map to the city.
 const goTo = (name) => {
   const { center, zoom, pins } = PLACES[name];
   const { lon, lat } = windowAt(center, zoom);

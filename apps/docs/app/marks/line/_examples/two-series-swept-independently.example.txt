@@ -18,7 +18,8 @@ const chart = Elicit({
     { g: "actual", x: 3, y: 68 },
   ],
   schema: {
-    // the series key; declared so create() mints it
+    // `s` is the series key. Declaring `s` lets an edit
+    // that adds a line mint a key for the new line.
     s: { type: "categorical" },
     x: {
       type: "quantitative",
@@ -28,7 +29,8 @@ const chart = Elicit({
       type: "quantitative",
       domain: [0, 100],
     },
-    // a group identifier, not an ordered scale
+    // `g` identifies a group, so the schema declares
+    // `g` categorical.
     g: { type: "categorical" },
   },
   marks: [
@@ -44,7 +46,8 @@ const chart = Elicit({
             guide: true,
           }),
         },
-        // groups AND colours the lines
+        // The `stroke` field groups the rows into lines
+        // and colours each line.
         stroke: { field: "g" },
       },
     }),

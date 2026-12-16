@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.ellipse'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A dot with <b>two independent radii</b>. <code className="inline">point</code> has one <code className="inline">size</code> channel because a circle has one radius; splitting it into <code className="inline">rx</code> and <code className="inline">ry</code> means each can carry its own field and its own edit — two elicited numbers in one shape.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">ellipse</code> draws a dot with <b>two independent radii</b>. <code className="inline">point</code> has one <code className="inline">size</code> channel because a circle has one radius. <code className="inline">ellipse</code> splits the radius into <code className="inline">rx</code> and <code className="inline">ry</code>, so each radius can carry its own field and its own edit, and one shape elicits two numbers.
       </>
     ),
     signatures: [
@@ -17,7 +17,11 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "Channels",
         default: "{}",
-        desc: "x, y, rx, ry, angle plus the standard style channels.",
+        desc: (
+          <>
+            <code className="inline">x</code>, <code className="inline">y</code>, <code className="inline">rx</code>, <code className="inline">ry</code>, <code className="inline">angle</code> and the standard style channels.
+          </>
+        ),
       },
       {
         name: "image",
@@ -33,23 +37,31 @@ export const api: ApiEntry[] = [
         name: "size",
         type: "number | ChannelSpec",
         default: "5",
-        desc: "The fallback for whichever radius is not otherwise named, so ellipse({ size: 6 }) is a circle.",
+        desc: (
+          <>
+            Sets each radius that has no channel of its own. <code className="inline">ellipse({'{'} size: 6 {'}'})</code> draws a circle of radius 6.
+          </>
+        ),
       },
       {
         name: "fill, stroke, …",
         type: "style",
         default: "theme ink",
-        desc: "The standard style surface, same as every mark.",
+        desc: "The style options that every mark takes.",
       },
     ],
     channels: [
-      { name: "x, y", type: "linear | band | point", desc: "The centre. A missing channel parks it at the centre of that dimension." },
+      { name: "x, y", type: "linear | band | point", desc: (
+          <>
+            Place the centre. Without an <code className="inline">x</code> or <code className="inline">y</code> channel, the centre sits at the middle of the plot on that axis.
+          </>
+        ) },
       {
         name: "rx",
         type: "size",
         desc: (
           <>
-            Horizontal radius in px (default range <code className="inline">[3, 18]</code>). Natural edit: <code className="inline">slide({'{'} axis: 'x' {'}'})</code>.
+            Sets the horizontal radius in px. The range defaults to <code className="inline">[3, 18]</code>. Edit the radius with <code className="inline">slide({'{'} axis: 'x' {'}'})</code>.
           </>
         ),
       },
@@ -58,12 +70,12 @@ export const api: ApiEntry[] = [
         type: "size",
         desc: (
           <>
-            Vertical radius in px. Natural edit: <code className="inline">slide({'{'} axis: 'y' {'}'})</code>. Both fall back to <code className="inline">size</code>.
+            Sets the vertical radius in px. The range defaults to <code className="inline">[3, 18]</code>. Edit the radius with <code className="inline">slide({'{'} axis: 'y' {'}'})</code>. <code className="inline">rx</code> and <code className="inline">ry</code> both fall back to <code className="inline">size</code>.
           </>
         ),
       },
-      { name: "angle", type: "linear", desc: "Tilt in math degrees about the centre. A rotated ellipse is hit-tested in its own frame, so it stays grabbable where it is drawn." },
+      { name: "angle", type: "linear", desc: "Tilts the ellipse about its centre, in math degrees. Elicit.js hit-tests a tilted ellipse in its own rotated frame, so the pointer grabs the ellipse where it is drawn." },
     ],
-    returns: <>A <b>mark</b> emitting one <code className="inline">ellipse</code> node per datum.</>,
+    returns: <>A <b>mark</b> that draws one <code className="inline">ellipse</code> node per row.</>,
   },
 ];

@@ -35,8 +35,9 @@ const chart = Elicit({
         fill: { field: "group" },
       },
     }),
-    // The domain belongs to the scale, so the edit sits
-    // on the element drawing it.
+    // `edit.scale.categories()` writes the scale's
+    // domain, so the edit goes on the legend that draws
+    // the scale.
     legendColor({
       anchor: "right",
       edit: edit.scale.categories(),

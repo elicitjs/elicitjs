@@ -1,5 +1,6 @@
-// A label of your own that follows a point: read the
-// chart, never reach into it.
+// An HTML label of your own follows each point. The
+// code reads positions from `chart.scene()` and changes
+// nothing inside the chart.
 const chart = Elicit({
   width: 420,
   height: 280,
@@ -47,15 +48,16 @@ const labels = chart.getData().map(() => {
   return el;
 });
 
-// After every frame: where is each dot now, and what
-// does its row hold?
+// After every frame, read each dot's position and row
+// from `chart.scene()`.
 chart.on("render", () => {
   const host = chart.dom().getBoundingClientRect();
   for (const view of chart.scene({ mark: "dot" })) {
     const el = labels[view.index];
     if (!el.isConnected) chart.dom().appendChild(el);
-    // Plot pixels -> the page -> the chart's own
-    // container.
+    // `toClient` converts plot pixels to page pixels.
+    // Subtracting the host's corner gives pixels in the
+    // chart's own container.
     const at = chart.toClient({
       x: view.center.x,
       y: view.box.y,

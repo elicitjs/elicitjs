@@ -19,13 +19,12 @@ const chart = Elicit({
     },
   },
   marks: [
-    // A face draws its features but writes nothing
-    // until an edit says so. The emotion preset binds
-    // mouthCurve ← valence and eyeScale ← arousal;
-    // declaring them here is what makes those two
-    // columns editable — and says which they are. Each
-    // param is a channel on a real part, so it takes
-    // the ordinary edits.
+    // The emotion preset encodes `valence` with
+    // `mouthCurve` and `arousal` with `eyeScale`,
+    // without edits. Declaring the two channels here
+    // with a `slide()` makes `valence` and `arousal`
+    // editable. Each parameter is a channel on one
+    // part, so each parameter takes the ordinary edits.
     face({
       channels: {
         mouthCurve: {

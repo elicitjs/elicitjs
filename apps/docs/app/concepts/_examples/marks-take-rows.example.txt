@@ -33,7 +33,7 @@ const chart = Elicit({
     },
   },
   marks: [
-    // The years already measured: drawn, never edited.
+    // The measured years draw grey and take no edit.
     point({
       where: known,
       fill: "#94A3B8",
@@ -43,7 +43,7 @@ const chart = Elicit({
         y: { field: "n" },
       },
     }),
-    // The years still to come: the reader places them.
+    // Drag a point for a future year to set its value.
     point({
       where: guess,
       fill: "#50AEB7",

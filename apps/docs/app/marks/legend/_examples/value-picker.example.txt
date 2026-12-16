@@ -16,8 +16,8 @@ const chart = Elicit({
   },
   axes: false,
   marks: [
-    // The dot's colour tracks the elicited value as you
-    // drag the ramp handle.
+    // The dot's fill shows `temp`, so the colour
+    // changes as you drag the ramp handle.
     point({
       size: 30,
       channels: {
@@ -26,10 +26,9 @@ const chart = Elicit({
         fill: { field: "temp" },
       },
     }),
-    // edit.legend.value() adds a handle you drag along
-    // the ramp to set `temp`. A colour scale isn't
-    // invertible, so the edit maps the drag to [0,30]
-    // by hand.
+    // `edit.legend.value()` adds a handle to the ramp.
+    // The edit converts the handle's position along the
+    // ramp into a value of `temp` from 0 to 30.
     legendColor({
       anchor: "right",
       edit: edit.legend.value(),

@@ -17,8 +17,9 @@ const chart = Elicit(
 );
 mount(chart.dom());
 
-// The kanban's own controls: + under a column, a bin
-// beside a card, a menu.
+// `widgets.kanban.ui` returns the kanban's own
+// controls: a + under each column, a bin beside each
+// card and a right-click menu.
 ui.attach(chart, widgets.kanban.ui(chart), {
   motion: true,
 });

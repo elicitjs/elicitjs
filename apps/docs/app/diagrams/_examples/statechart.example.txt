@@ -58,7 +58,8 @@ const chart = Elicit({
           default: 80,
         },
       },
-      // A state inside a state.
+      // The nesting table puts a state inside a
+      // composite state.
       nesting: {
         nesting: true,
         fields: {
@@ -66,8 +67,9 @@ const chart = Elicit({
           parent: { type: "parent" },
         },
       },
-      // An event moves the machine from one state to
-      // another, or back to itself.
+      // Each transition row records an event that moves
+      // the machine from one state to another state or
+      // back to the same state.
       transitions: {
         directed: true,
         selfLoops: true,
@@ -78,8 +80,9 @@ const chart = Elicit({
             type: "categorical",
             open: true,
           },
-          // The side an end leaves or meets, or null to
-          // face the other state.
+          // `fromSide` and `toSide` name the side where
+          // each end of a transition leaves or meets
+          // its state. `null` faces the other state.
           fromSide: {
             type: "categorical",
             domain: ["top", "right", "bottom", "left"],
@@ -183,8 +186,9 @@ const chart = Elicit({
         target: "playing",
         event: "seek",
       },
-      // From the group's edge: stop leaves whichever
-      // state inside is current.
+      // The `stop` transition starts at the composite's
+      // edge, so `stop` leaves whichever state inside
+      // the composite is current.
       {
         source: "active",
         target: "idle",
@@ -195,8 +199,9 @@ const chart = Elicit({
   },
   constraints: [constraints.contain({ parent: group })],
   layout: [
-    // The group fits its states, with room at the top
-    // for its name.
+    // `fit: true` sizes the composite to its states,
+    // and `padding.top` leaves room for the composite's
+    // name.
     layout.hierarchy.contain({
       where: group,
       padding: {
@@ -209,9 +214,10 @@ const chart = Elicit({
     }),
   ],
   marks: [
-    // A composite state: its box and its name are parts
-    // of one glyph, so the icons and the menu on either
-    // are the group's.
+    // The composite mark draws each composite state
+    // from two parts, its box and its name, so the
+    // icons and the menu on either part act on the
+    // composite state.
     composite({
       id: "group",
       where: group,
@@ -227,8 +233,9 @@ const chart = Elicit({
           stroke: "#FDA4AF",
           edits: [
             move2d,
-            // gesture: "commit" is a gesture no pointer
-            // makes: only the UI fires these.
+            // `gesture: "commit"` responds to no
+            // pointer gesture, so only the UI fires
+            // these edits.
             create({
               name: "addGroup",
               gesture: "commit",
@@ -237,8 +244,9 @@ const chart = Elicit({
                 label: "Composite",
               },
             }),
-            // Removing a composite removes the states
-            // inside it, and their transitions.
+            // Removing a composite also removes the
+            // states inside the composite and their
+            // transitions.
             remove({
               name: "removeGroup",
               gesture: "commit",
@@ -255,8 +263,10 @@ const chart = Elicit({
             },
           },
         }),
-        // Its name: drag the group by it, or
-        // double-click it to rename the group.
+        // This text part draws the composite's name.
+        // Drag the name to move the composite, or
+        // double-click the name to rename the
+        // composite.
         text({
           fontSize: 11,
           fontWeight: 600,
@@ -269,8 +279,9 @@ const chart = Elicit({
         }),
       ],
     }),
-    // A state: a rounded box you type in. Drag it into
-    // or out of Active.
+    // The sticker draws each state as a rounded box
+    // that you type in. Drag a state into or out of
+    // Active.
     sticker({
       id: "state",
       where: state,
@@ -285,7 +296,8 @@ const chart = Elicit({
         move2d,
         edit.hierarchy.nest(),
         editText(),
-        // A state made inside a composite joins it.
+        // A state made at a point inside a composite
+        // joins that composite.
         create({
           name: "addState",
           gesture: "commit",
@@ -313,7 +325,7 @@ const chart = Elicit({
         },
       },
     }),
-    // Where the machine starts: a dot.
+    // The point mark draws the initial state as a dot.
     point({
       where: initial,
       size: 7,
@@ -326,7 +338,8 @@ const chart = Elicit({
         y: { field: "y" },
       },
     }),
-    // Where it ends: a dot in a ring.
+    // This composite draws the final state as a dot in
+    // a ring.
     composite({
       where: final,
       channels: {
@@ -352,8 +365,9 @@ const chart = Elicit({
         }),
       ],
     }),
-    // A transition: a straight or bowed line, its event
-    // on it.
+    // The link mark draws each transition as a straight
+    // or bowed line, with the transition's event as its
+    // label.
     link({
       table: "transitions",
       curve: "bezier",
@@ -389,8 +403,9 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// A new state, made just inside the foot of a
-// composite: it joins it.
+// `addInside` fires `addState` at a point 20 px inside
+// the foot of a composite, so the new state joins the
+// composite.
 const addInside = (group) =>
   chart.control("addState").emit({
     type: "commit",
@@ -401,9 +416,10 @@ const addInside = (group) =>
 ui.attach(
   chart,
   [
-    // + at a state's port adds a state and a transition
-    // to it. A transition's icons reverse it, put a
-    // state on it or remove it.
+    // The + at a state's port adds a state and a
+    // transition to the new state. The icons on a
+    // transition reverse the transition, put a state on
+    // the transition or remove the transition.
     ui.network({
       edits: {
         create: "addState",
@@ -411,8 +427,9 @@ ui.attach(
       },
       menu: false,
     }),
-    // Beside a composite: + at its foot adds a state
-    // inside; the bin removes it.
+    // Beside each composite, the + at the composite's
+    // foot adds a state inside, and the bin removes the
+    // composite.
     ui.actions({
       on: { mark: "group/box" },
       placement: "bottom",

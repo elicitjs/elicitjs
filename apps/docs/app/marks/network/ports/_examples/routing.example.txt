@@ -53,8 +53,8 @@ const chart = Elicit({
   },
   data: {
     steps: [
-      // Collect sits 8px out of line with Score: close
-      // enough to join straight.
+      // Collect sits 8px out of line with Score, close
+      // enough for the link to straighten.
       {
         id: "collect",
         label: "Collect",
@@ -71,8 +71,7 @@ const chart = Elicit({
         w: 92,
         h: 40,
       },
-      // Review stands in the corridor between Score and
-      // Publish.
+      // Legal review stands between Score and Publish.
       {
         id: "review",
         label: "Legal review",
@@ -81,7 +80,8 @@ const chart = Elicit({
         w: 72,
         h: 180,
       },
-      // Ship is down and to the right of Publish.
+      // Ship is down and to the right of Publish, so
+      // the link from Publish to Ship takes a Z.
       {
         id: "publish",
         label: "Publish",

@@ -1,4 +1,5 @@
-// The plant from above, as a function of where it goes.
+// The plant from the single-chart example. The function
+// takes the channels that place the plant.
 const plant = (channels) =>
   composite({
     channels,
@@ -110,8 +111,9 @@ const weeks = ["Week 1", "Week 2", "Week 3"];
 const chart = Elicit({
   width: 400,
   height: 360,
-  // One plant per person per week: both positions are
-  // categories, so each plant fills its cell.
+  // The data holds a row for each person in each week.
+  // Both positions are categorical, so each plant fills
+  // its cell.
   data: people.flatMap((person, p) =>
     weeks.map((week, w) => ({
       person,
@@ -145,8 +147,9 @@ const chart = Elicit({
   },
   marks: [
     plant({
-      // Shift-drag moves the nearest plant to another
-      // cell; a plain drag answers.
+      // A Shift-drag moves the nearest plant to another
+      // cell. A plain drag answers with the part you
+      // grab.
       x: {
         field: "week",
         edit: move({

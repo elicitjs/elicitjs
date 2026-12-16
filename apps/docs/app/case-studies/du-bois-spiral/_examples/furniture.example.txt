@@ -1,13 +1,13 @@
-// ── This chart's route: a spiral ─────────────────────
-// Each year starts at the top and runs clockwise. Its
-// radius shrinks by six bands a turn, so the turns of
-// all six years nest without touching.
+// The route draws a spiral. Each year's spiral starts
+// at the top and runs clockwise. The radius shrinks by
+// six bands a turn, so the turns of all six years nest
+// without touching.
 const CX = 330,
   CY = 290,
   R0 = 230,
   BAND = 12,
   PITCH = 6 * BAND;
-// Every year's spiral is LENGTH px long, so the years
+// Every year's spiral runs LENGTH px, so the years
 // share one scale.
 const MAX = 1600000,
   LENGTH = 1227;
@@ -51,8 +51,9 @@ const chart = Elicit({
     left: 0,
   },
   theme: { background: "#ecdcc6" },
-  // Assessed value of household and kitchen furniture
-  // owned by Black Georgians, in dollars.
+  // Each row holds the assessed value, in dollars, of
+  // the household and kitchen furniture that Black
+  // Georgians owned in a year.
   data: [
     { year: 1875, value: 21186 },
     { year: 1880, value: 498532 },

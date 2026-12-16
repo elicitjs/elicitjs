@@ -37,8 +37,9 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        // Each category takes a named shape: circle,
-        // square, triangle, diamond, …
+        // Each category of `kind` takes a named shape
+        // in domain order: circle, square, triangle,
+        // then diamond.
         symbol: {
           field: "kind",
           edit: cycle(),

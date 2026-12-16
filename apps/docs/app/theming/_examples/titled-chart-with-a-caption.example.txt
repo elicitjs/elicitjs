@@ -11,8 +11,9 @@ const chart = Elicit({
   subtitle: "Drag each bar to your estimate",
   caption:
     "Shares in percent; they need not sum to 100.",
-  // Title tokens restyle all three; omitted ones keep
-  // their defaults.
+  // `theme.title` and `theme.caption` recolour the
+  // title and the caption. The subtitle keeps its
+  // default style.
   theme: {
     title: { fill: "#50AEB7" },
     caption: { fill: "#6F8294" },

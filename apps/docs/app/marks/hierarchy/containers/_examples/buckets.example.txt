@@ -8,8 +8,8 @@ const chart = Elicit({
     left: 16,
   },
   axes: false,
-  // The buckets are the question, so they stay where
-  // they are.
+  // The buckets belong to the question, so `lock` keeps
+  // them from moving.
   lock: (d, i, table) =>
     table === "nodes" && d.kind === "bucket",
   schema: {
@@ -139,8 +139,9 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    // No `fit`: a bucket keeps the size it was given,
-    // and cards stay below its name.
+    // Without `fit`, each bucket keeps its own size.
+    // The top padding keeps the cards below the
+    // bucket's name.
     layout.hierarchy.contain({ padding: { top: 26 } }),
     layout.dodge(),
   ],

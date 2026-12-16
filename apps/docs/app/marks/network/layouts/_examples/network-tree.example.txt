@@ -33,8 +33,9 @@ const chart = Elicit({
           },
         },
       },
-      // A tree: each idea has one parent. The tree
-      // layout finds this table.
+      // `tree: true` declares that each idea has one
+      // parent, so `layout.network.tree` takes this
+      // table.
       branches: {
         tree: true,
         fields: {

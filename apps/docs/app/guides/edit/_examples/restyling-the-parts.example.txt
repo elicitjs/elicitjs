@@ -1,6 +1,6 @@
-// `guide: true` is shorthand for the parts at their
-// defaults. Pass an object to switch and restyle each
-// one.
+// An object in `guide` turns each part on and restyles
+// the part. `guide: true` turns on bounds and catchment
+// at their defaults.
 const rows = [
   { x: 30, y: 45 },
   { x: 60, y: 62 },
@@ -28,7 +28,7 @@ const bounds = [
   }),
 ];
 
-// One colour for every part.
+// `color` on the guide sets one colour for every part.
 mount(
   Elicit({
     width: 300,
@@ -65,9 +65,10 @@ mount(
   }).dom(),
 );
 
-// Or one per part. `snap` stops draw as short ticks at
-// the plot edge, where the axis sits — `tickLength` and
-// `tickOpacity` pull them clear of it.
+// Here each part takes its own style. `snap` stops draw
+// as short ticks at the plot edge, where the axis sits.
+// A larger `tickLength` and `tickOpacity` set the stops
+// apart from the axis ticks.
 mount(
   Elicit({
     width: 300,

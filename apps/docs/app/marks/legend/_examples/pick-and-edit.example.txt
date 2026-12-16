@@ -28,9 +28,9 @@ const chart = Elicit({
     },
   },
   marks: [
-    // Click a bar to SELECT it. Selection is pipeline
-    // state (no `selected` column); the selected bar
-    // gets the highlight outline automatically.
+    // `edit.select()` selects a bar on a click and
+    // outlines the selected bar. The selection is kept
+    // outside the data, so no field records it.
     barY({
       channels: {
         x: { field: "name" },
@@ -40,10 +40,8 @@ const chart = Elicit({
       edits: [edit.select()],
     }),
 
-    // The legend picker edits whichever row is
-    // currently selected — its `row` defaults to the
-    // chart's selection, so there is no findIndex to
-    // keep in sync.
+    // The legend's `row` defaults to the chart's
+    // selection, so the picker writes the selected bar.
     legendColor({
       anchor: "right",
       edit: edit.legend.category(),

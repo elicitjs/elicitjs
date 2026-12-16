@@ -66,11 +66,13 @@ ui.attach(
       on: { mark: "note" },
       placement: "top-right",
       items: [
-        // A drag edit: drag the button, or click it and
-        // then click where to drop.
+        // The move edit named `drag` follows a drag
+        // from the button, or a click on the button and
+        // then a click where the note goes.
         { edit: "drag", icon: "grip", label: "Move" },
-        // A commit edit: one click fires it on the
-        // note.
+        // The remove edit named `delete` takes the
+        // `commit` gesture, so one click on the bin
+        // fires the edit on the note.
         {
           edit: "delete",
           icon: "trash",
@@ -81,4 +83,4 @@ ui.attach(
     }),
   ],
   { motion: true },
-); // the icons fade in and out
+); // `motion: true` fades the icons in and out.

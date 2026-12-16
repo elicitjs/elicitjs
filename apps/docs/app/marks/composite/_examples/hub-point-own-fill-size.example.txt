@@ -54,8 +54,10 @@ const chart = Elicit({
           stroke: "#94A5B3",
           strokeWidth: 3,
         }),
-        // Hub: own shape/fill/size; inherits x/y/angle;
-        // keeps rotate() (last).
+        // The hub sets its own shape, fill and size,
+        // and takes x, y and angle from the composite.
+        // The hub is the last part, so the hub keeps
+        // `rotate()`.
         point({
           shape: "square",
           size: 6,

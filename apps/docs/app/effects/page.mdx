@@ -21,36 +21,37 @@ export default function Layout({ children }) {
 
 # Interaction effects
 
-<Lead>An **effect** is how a mark looks while something happens to its row: the pointer is over it, it is selected, a drag holds it. Set effects in `effects: { ... }` on the `Elicit` spec. They paint over the mark and never change the data, so a data-driven `fill` comes back when the state ends. To draw the rules a gesture obeys, such as a clamp's bounds, see [Edit guides](/guides/edit).</Lead>
+<Lead>An **effect** restyles a mark while the mark's row is in an interaction state: hovered, selected, a drop target, or grabbed in a drag. Set effects in `effects: { ... }` on the `Elicit` spec. An effect paints over the mark and writes no data, so a data-driven `fill` returns when the state ends. To draw the rules that a gesture obeys, such as a `clamp`'s bounds, see [Edit guides](/guides/edit).</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="model" title="How highlighting works">
+<Section id="model" title="The parts of an effect">
 
-Every effect answers four questions. Each has its own option.
+Four options set an effect, one for each question in this table:
 
 | Question | Option | Default |
 | --- | --- | --- |
 | Which rows are in a state? | the state: `hovered`, `selected`, `target`, `grabbed` | set by the pointer and the selection |
-| How does a row in the state look? | the state's own options: restyle props and `outline` | an outline |
+| How does a row in the state look? | the state's own options: element props and `outline` | an outline |
 | How do the other rows look meanwhile? | `others`, the mute | unchanged |
 | Which rows count as in the state? | `neighbours`, and `hovered.link` across charts | the row itself, in this chart |
 
-A state's own options are its **highlight**. `others` is its **mute**: it restyles every row in no state, for as long as the state holds a row. A row in any state is never muted.
+A state's own options set its **highlight**. The state's `others` option sets its **mute**, which restyles every row that is in no state while the state holds at least one row. Elicit.js never mutes a row that is in a state.
 
-By default, hover lights only the editable mark under the pointer. Set `others` or `neighbours` on `hovered`, or link hover across charts, and hover lights the whole row: every mark that draws it, view-only marks too. In a [hierarchy](/marks/hierarchy), the row brings everything nested inside it, so the mute never fades a hovered container's contents.
+By default, `hovered` highlights only the editable mark under the pointer. When `hovered` sets `others` or `neighbours`, or when hover is linked across charts, `hovered` highlights the whole row: every mark that draws the row, including view-only marks. In a [hierarchy](/marks/hierarchy), a whole-row hover also highlights every row nested inside the hovered row, so the mute leaves a hovered container's contents unchanged.
 
-`motion` sits beside the states and fades every change in and out. It is on by default wherever a highlight changes other rows: a mute, `neighbours`, or a linked hover. See [Fade in and out](#motion).
+`motion` sits beside the states and fades each change of state in and out. `motion` is on by default when a highlight changes other rows: a mute, `neighbours` or a linked hover. See [Fade in and out](#motion).
 
 ```js
 effects: {
-  // light the row and what it links to, fade the rest
+  // Highlight the hovered row and its linked rows,
+  // and fade the other rows.
   hovered: {
     neighbours: true,
     others: { opacity: 0.2 },
   },
   selected: { outline: { width: 4 } },
-  // fade every state, plain hover too
+  // Fade every state, including a plain hover.
   motion: true,
 },
 ```
@@ -61,77 +62,59 @@ effects: {
 
 `effects` is keyed by state, and every state takes the same options.
 
-**`hovered`** applies when the pointer is over the mark, or when a proximity pick resolves to it. Pointing at a mark and a `pick: "nearest"` edit choosing it draw the same thing.
+- `hovered` applies when the pointer is over the mark, or when a proximity pick resolves to the mark. Pointing at a mark and a `pick: "nearest"` edit choosing the mark draw the same effect.
+- `selected` applies when the mark's row is in the interface's selection.
+- `target` outlines the container that a dragged node would join if you released the node now. See [Hierarchy](/marks/hierarchy). The default outline is `#2563eb`, padded 3 px out from the edge.
+- `grabbed` applies while you drag the mark, and defaults to the filter `brightness(0.82)`. A string sets the state's `filter`.
 
-**`selected`** applies when the mark is in the interface's selection.
-
-**`target`** outlines the container a dragged node would join if you released it now. See [Hierarchy](/marks/hierarchy). Its default outline is `#2563eb`, padded 3px out from the edge.
-
-**`grabbed`** applies while you drag the mark. Pass a string as shorthand for `{ filter }`.
-
-Set a state to `false` to switch it off.
+Set a state to `false` to turn the state off.
 
 </Section>
 
 <Section id="hover" title="Hover on an editable mark">
 
-`hovered` applies to every editable mark by default, with or without a `pick`.
-Point at a draggable bar and it responds before you press.
+`hovered` applies to every editable mark by default, with or without a `pick`. Point at a draggable bar, and the bar's outline shows before you press.
 
 <Example
   code={hoverAnyEditableMark}
-  title="A plain draggable bar"
-  blurb="A single move() on y. Nothing in the spec asks for hover feedback."
+  title="Draggable bars outlined on hover"
+  blurb="The bar mark sets one move() edit on y and no effects, so the hover outline comes from the defaults."
   try={(
     <>
-      <b>Move</b> across the bars without pressing, then <b>drag</b> one.
+      <b>Move</b> the pointer across the bars without pressing. Each bar under the pointer takes an outline. Then <b>drag</b> a bar.
     </>
   )}
 />
 
 </Section>
 
-<Section id="mechanisms" title="The highlight: restyle and outline">
+<Section id="mechanisms" title="Highlighting with element props and outlines">
 
-A state's highlight paints in one of two ways, and can use both at once.
+A state's highlight paints in two ways, element props and an outline, and a state can use both at once.
 
-**Element props** restyle the mark itself: `filter`, `opacity`, `fill`, `stroke`,
-`strokeWidth`, `cursor`. They override the mark's own paint while the state holds,
-and the mark's paint returns when it ends. Every prop paints in both
-[renderers](/renderers). On canvas, `filter` needs a browser whose 2D context has
-`filter`; in any other it logs a warning.
+**Element props** restyle the mark itself: `filter`, `opacity`, `fill`, `stroke`, `strokeWidth` and `cursor`. Element props override the mark's own paint while the state holds, and the mark's paint returns when the state ends. Every prop paints in both [renderers](/renderers). On canvas, `filter` requires a browser whose 2D context has `filter`. In other browsers, Elicit.js logs a warning and draws no filter.
 
-**`outline`** draws an overlay on the mark's edge, above every other layer. It takes
-`color`, `darken`, `fallback`, `width`, `padding`, `dash` and `opacity`, and traces
-whatever shape the mark is: a ring on a circle or ellipse, the box on a rect (with its
-corner radius), the segment on a tick, the path itself on an arc slice, line or
-polygon. `padding` moves the trace out from the edge, and is 0 by default. On a
-[glyph](/marks/composite), each part's outline is drawn right after the part, so the
-parts drawn after it cover it as they cover the part.
+**`outline`** draws an overlay on the mark's edge, above every other layer. `outline` takes `color`, `darken`, `fallback`, `width`, `padding`, `dash` and `opacity`. The outline traces the mark's shape: a ring around a circle or an ellipse, a box around a rect with the rect's corner radius, the segment of a tick, and the path itself for an arc slice, a line or a polygon. `padding` moves the trace out from the edge and defaults to 0. On a [glyph](/marks/composite), Elicit.js draws each part's outline right after the part, so later parts cover the outline as they cover the part.
 
-A text label gets no outline by default. The cursor change is its feedback. Set
-`outline` for a state in `effects` and labels get a box around the text in that state.
+A text label takes no outline by default, and the cursor change shows the label's state. Set `outline` on a state in `effects` to draw a box around each label in that state.
 
-The outline's colour comes from the mark. With the default `color: "auto"`, it is
-the mark's fill, or its stroke when the fill is missing or near-white, darkened by
-`darken` (0.6 for `hovered`, 1.5 for `selected`; a negative value lightens). A teal bar
-lights up in deep teal and a coral dot in deep coral. `"fill"` or `"stroke"` reads
-that paint only. A CSS colour fixes the outline to that colour. A function
-`(color, node) => string` receives the derived colour and returns the one to paint.
-`fallback` is used when the mark's paint can't be read, such as a gradient fill.
+With the default `color: "auto"`, the outline takes the mark's fill, or the mark's stroke when the fill is missing or near-white, and darkens the colour by `darken`. `darken` defaults to 0.6 for `hovered` and 1.5 for `selected`, and a negative value lightens. A teal bar takes a deep teal outline, and a coral dot a deep coral outline. `color` also takes these values:
 
-Element props follow the mark wherever it goes. An outline copies the mark's
-rotation: rotate a mark with an [`angle` channel](/marks/point#angle) and its outline
-turns with it. Proximity picking measures the same rotated shape, so the mark that
-lights up is the mark a drag grabs.
+- `"fill"` or `"stroke"` reads only that paint, darkened.
+- A CSS colour sets the outline to that colour, without `darken`.
+- A function `(color, node) => string` receives the darkened colour and returns the colour to paint.
+
+`fallback` sets the colour when Elicit.js can't read the mark's paint, such as a gradient fill, and defaults to `#475569`.
+
+Element props restyle the mark's own element, so the props move with the mark. An outline copies the mark's rotation: rotate a mark with an [`angle` channel](/marks/point#angle), and the outline turns with the mark. Proximity picking measures the same rotated shape, so the outlined mark is the mark that a drag grabs.
 
 <Example
   code={theTwoMechanisms}
-  title="Element props, and outline"
-  blurb="Left restyles the dot; right leaves it alone and rings it. Both keep the fill the data gives it."
+  title="Hover drawn with element props and with an outline"
+  blurb="The left chart brightens the hovered dot and widens its stroke with element props. The right chart leaves the dot's paint unchanged and draws a dashed ring around the dot. In both charts, group sets each dot's fill."
   try={(
     <>
-      <b>Hover</b> both charts. The dots' own colours never change.
+      <b>Hover</b> a dot in each chart. The left dot brightens, and the right dot takes a ring.
     </>
   )}
 />
@@ -140,20 +123,17 @@ lights up is the mark a drag grabs.
 
 <Section id="precedence" title="Hovered and selected together">
 
-`selected` outranks `hovered`: a selected mark draws as selected while you hover it.
-Give the two different weights. `hovered` shows which mark a gesture would take, and
-`selected` shows which one you picked.
+`selected` takes precedence over `hovered`: a selected mark draws as selected while you hover the mark. Give the two states different weights. `hovered` shows which mark a gesture would take, and `selected` shows which mark you picked.
 
-The interface holds the selection, separate from the data: `edit.select` writes no
-`selected` field. See [Editing a selected item](/marks/legend#dynamic-target).
+The interface holds the selection apart from the data, so `edit.select` leaves the rows unchanged. See [Editing a selected item](/marks/legend#dynamic-target).
 
 <Example
   code={hoveredThenSelected}
-  title="A light hover, a firm selection"
-  blurb="Alt-click selects, so a plain click still drags. A shallow shade on hover, a deep thick one on selection."
+  title="A thin hover outline and a thick selection outline"
+  blurb="select({ when: when.alt }) selects on Alt-click, so a plain press still drags. hovered draws a thin outline in a light shade, and selected draws a thick outline in a deep shade."
   try={(
     <>
-      <b>Alt-click</b> a bar to select it, <b>hover</b> the others, <b>drag</b> any.
+      <b>Alt-click</b> a bar to select the bar. <b>Hover</b> the other bars, then <b>drag</b> any bar.
     </>
   )}
 />
@@ -162,38 +142,38 @@ The interface holds the selection, separate from the data: `edit.select` writes 
 
 <Section id="mute" title="Highlight and mute">
 
-A state's own options are its highlight: how a mark in that state looks. `others` is its mute. It restyles every mark that is in no state, for as long as the state holds on at least one row. It takes the element props `opacity`, `filter`, `fill`, `stroke` and `strokeWidth`.
+A state's own options set the highlight, the look of a mark in that state. The state's `others` option sets the mute, which restyles every mark that is in no state while the state holds at least one row. `others` takes the element props `opacity`, `filter`, `fill`, `stroke` and `strokeWidth`.
 
-Every state takes `others`. On `selected` it gives a highlight that stays until you clear the selection.
+Every state takes `others`. On `selected`, `others` keeps the unselected marks muted until you clear the selection.
 
 <Example
   code={muteTheRest}
-  title="Select one, fade the rest"
-  blurb="selected keeps its default outline. others fades the unselected bars."
+  title="Fading the unselected bars"
+  blurb="selected keeps its default outline, and others: { opacity: 0.25 } fades the unselected bars."
   try={(
     <>
-      <b>Click</b> a bar to select it. Click it again to clear.
+      <b>Click</b> a bar to select the bar. <b>Click</b> the bar again to clear the selection.
     </>
   )}
 />
 
-Setting `others` on `hovered` makes hover apply to the row: every mark that draws the row lights up, on view-only marks too.
+`others` on `hovered` makes hover apply to the whole row, so every mark that draws the row takes the highlight, including view-only marks.
 
 </Section>
 
 <Section id="neighbours" title="Neighbours in a network">
 
-`neighbours: true` extends a state's highlight to the rows linked to it. Hover a node and its links light up, with the nodes at their other ends. Hover a link and its two nodes light up. In a [hierarchy](/marks/hierarchy), every node it lights brings everything nested inside it, so a container lit across a link lights its contents too.
+`neighbours: true` extends a state's highlight to the rows linked to the state's row. Hover a node, and the highlight covers the node's links and the nodes at their other ends. Hover a link, and the highlight covers the link's two nodes. In a [hierarchy](/marks/hierarchy), each node in the highlight also brings every row nested inside the node, so a container highlighted across a link highlights its contents too.
 
-`neighbours` applies to a network dataset, where a links table joins one row to another. On a dataset with a single table it does nothing and logs a warning.
+`neighbours` applies to a dataset whose schema links rows, such as a network dataset with a links table. On a dataset that links no rows, `neighbours` changes nothing and Elicit.js logs a warning.
 
 <Example
   code={hoverAFactor}
-  title="What a factor touches"
-  blurb="neighbours lights the hovered factor's links and the factors they connect it to. others fades the rest."
+  title="Highlighting a factor's links and neighbours on hover"
+  blurb="neighbours highlights the hovered factor's links and the factors at their other ends. others fades every other node and link to 0.2 opacity."
   try={(
     <>
-      <b>Hover</b> a factor, then a link.
+      <b>Hover</b> a factor, then a link. The highlight covers the factor's links and neighbours, then the link's two factors.
     </>
   )}
 />
@@ -202,30 +182,30 @@ Setting `others` on `hovered` makes hover apply to the row: every mark that draw
 
 <Section id="link" title="Hover across charts">
 
-`hovered` takes one more option, `link`. With `link: true` the chart's hover is the dataset's: the hovered row lights up in every chart on that dataset, and the other rows fade. It is on by default when two or more charts share a dataset. See [Linked hover](/dataset#hover).
+`hovered` takes one more option, `link`, which shares the chart's hover with the dataset. With `link: true`, a row hovered in one chart is highlighted in every chart on the dataset, and the other rows fade to opacity 0.3. `hovered.others` replaces that mute. `link` defaults to `true` when two or more charts draw the dataset. `link: 'receive'` shows the other charts' hover and sends none, and `link: false` keeps hover in this chart. See [Linked hover](/dataset#hover).
 
 </Section>
 
 <Section id="motion" title="Fade in and out">
 
-`effects.motion` fades each change of state in and out instead of switching it at once. The highlight, the outline and the mute all ease, and a row leaving a state fades out.
+`effects.motion` fades each change of state in and out, in place of an instant switch. The highlight, the outline and the mute all ease, and a row that leaves a state fades out.
 
-It is on by default wherever a highlight changes other rows too: a state with `others` or `neighbours`, or a hover linked across charts. A plain hover outline switches at once. `motion: true` fades every state, and `motion: false` switches every state at once.
+`effects.motion` is on by default when a highlight also changes other rows: a state with `others` or `neighbours`, or a hover linked across charts. A plain hover outline switches at once. `motion: true` fades every state, and `motion: false` switches every state at once.
 
-The fade takes the spec's `motion.duration`, 220 ms by default. `motion: false` on the spec turns it off with the rest of the chart's motion, as does reduced motion in the reader's system. Only the drawing fades; the data and the selection change at once.
+The fade lasts the spec's `motion.duration`, which defaults to 220 ms. `motion: false` on the spec turns the fade off along with the rest of the chart's motion. A reader's system setting for reduced motion also turns the fade off. Only the drawing fades. The data and the selection change at once.
 
 <Example
   code={fadeInAndOut}
   title="A linked hover that fades"
-  blurb="Two charts on one dataset. Hover a district in either: it lights in both, and the other rows fade to 0.2."
+  blurb="Two charts draw one dataset, so their hover is linked. A district hovered in either chart is highlighted in both, and the other rows fade to 0.2 opacity."
   try={(
     <>
-      <b>Move</b> across the bars, then across the dots.
+      <b>Move</b> the pointer across the bars, then across the dots. The highlight and the fade ease in both charts.
     </>
   )}
 />
 
-Set `effects: { motion: false }` on a chart to switch its states at once.
+Set `effects: { motion: false }` on a chart to switch the chart's states at once.
 
 To fade the [UI layer](/ui#motion) too, pass `{ motion: true }` to `ui.attach`.
 
@@ -233,54 +213,49 @@ To fade the [UI layer](/ui#motion) too, pass `{ motion: true }` to `ui.attach`.
 
 <Section id="off" title="Switching a state off">
 
-`false` disables a state. Turn one off where the mark reads clearly on its own, such
-as a dense grid where an outline per cell adds noise.
+`false` turns a state off. Turn a state off where the mark reads clearly without the state's feedback, such as a dense grid where an outline on each cell adds clutter.
 
 <Example
   code={switchingAStateOff}
-  title="Feedback only on drag"
-  blurb="hovered: false and selected: false; only the drag reads back."
+  title="Bars with feedback only while dragged"
+  blurb="hovered: false and selected: false turn both states off, so only the grabbed filter shows, during a drag."
   try={(
     <>
-      <b>Hover</b> a bar, then <b>drag</b> it.
+      <b>Hover</b> a bar, then <b>drag</b> the bar. The bar darkens only while you drag.
     </>
   )}
 />
 
 </Section>
 
-<Section id="default" title="Hover and proximity, one signal">
+<Section id="default" title="Hover and proximity drawing the same outline">
 
-A `pick: "nearest"` drag draws two things. The ring is the pick's `catchment`, a
-[guide](/guides/edit#parts) on the edit. The outline on the resolved dot is the `hovered`
-effect — the same one you get by pointing straight at a mark.
+A `pick: "nearest"` edit draws a ring and an outline. The ring is the pick's `catchment`, a [guide](/guides/edit#parts) on the edit. The outline on the resolved dot is the `hovered` effect, the same effect that pointing at a mark draws.
 
 <Example
   code={proximitySelect}
-  title="Proximity select"
-  blurb="Move near a dot to select it; drag from empty space to grab the nearest."
+  title="A proximity pick that outlines the nearest dot"
+  blurb='move with pick: "nearest" and threshold: 45 resolves the pointer to the nearest dot within 45 px and outlines that dot. guide: true draws the catchment ring.'
   try={(
     <>
-      <b>Move</b> near a dot to select it · <b>Drag</b> from empty space to grab the nearest.
+      <b>Move</b> near a dot to outline the dot. <b>Drag</b> from empty space to move the nearest dot.
     </>
   )}
 />
 
 </Section>
 
-<Section id="custom" title="Customized effects">
+<Section id="custom" title="Restyled effects">
 
-The same edit, restyled. The states go in `effects`. The ring goes in the edit's
-`guide: { catchment }`, because it describes the pick, not the mark's state.
-The dots keep the `stroke` you set throughout.
+This example restyles the proximity pick above. The states' styles go in `effects`. The ring's style goes in the edit's `guide: { catchment }`, because the ring describes the pick, not a state of the mark. The outlines draw as overlays, so the dots' own `fill` stays unchanged.
 
 <Example
   code={restyledFeedback}
-  title="Restyled feedback"
-  blurb="A fixed-colour ring padded out from the dot, a thicker selection, a softer grab — paint channels untouched."
+  title="A proximity pick with restyled effects and ring"
+  blurb="hovered draws a fixed-colour outline padded 8 px out from the dot, and selected sets a thicker outline. grabbed lightens the dot with brightness(1.08). guide: { catchment } draws the ring as a dotted line."
   try={(
     <>
-      <b>Move</b> / <b>drag</b> — fixed-colour ring, thicker outline, softer grab.
+      <b>Move</b> near a dot to see the padded outline and the dotted ring, then <b>drag</b> the dot.
     </>
   )}
 />

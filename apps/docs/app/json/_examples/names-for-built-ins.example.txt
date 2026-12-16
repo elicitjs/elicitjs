@@ -1,5 +1,5 @@
-// Predicates, formats and the renderer are written by
-// name.
+// The spec names the predicates, the formats and the
+// renderer.
 const json = {
   width: 440,
   height: 260,
@@ -40,8 +40,8 @@ const json = {
           },
         },
       },
-      // Shift-click removes a point; a plain drag moves
-      // it.
+      // A shift-click removes a point, and a drag
+      // without Shift moves the point.
       edits: [{ type: "remove", when: "shift" }],
     },
   ],

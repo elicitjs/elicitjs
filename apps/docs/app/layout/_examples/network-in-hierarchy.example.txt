@@ -58,9 +58,9 @@ const chart = Elicit({
       },
     },
   },
-  // The groups and the note are placed. The steps and
-  // topics have no position: each group's layout places
-  // them.
+  // The groups and the note have positions. The steps
+  // and topics have no positions, so each group's
+  // layout places the steps and topics.
   data: {
     nodes: [
       {
@@ -218,7 +218,8 @@ const chart = Elicit({
       },
       fit: true,
     }),
-    // Each layout places only the nodes `where` picks.
+    // Each layout places only the rows for which
+    // `where` returns `true`.
     layout.network.layered({
       table: "links",
       where: (d) => d.kind === "step",
@@ -234,8 +235,8 @@ const chart = Elicit({
       rankGap: 26,
       place: "all",
     }),
-    // Keep the groups and the note apart as the groups
-    // grow.
+    // `dodge` keeps the groups and the note apart as
+    // the groups grow.
     layout.dodge({
       in: "roots",
       gap: 16,

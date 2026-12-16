@@ -13,7 +13,8 @@ const chart = Elicit({
     { x: 80, y: 30, group: "gamma" },
   ],
   schema: {
-    // the series key; declared so create() mints it
+    // The schema declares `s`, though no mark here
+    // encodes `s`.
     s: { type: "categorical" },
     x: {
       type: "quantitative",

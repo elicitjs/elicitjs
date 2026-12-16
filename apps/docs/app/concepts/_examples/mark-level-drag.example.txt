@@ -25,7 +25,7 @@ const chart = Elicit({
         x: "x",
         y: "y",
       },
-      // Joint gesture: one drag writes both channels.
+      // Each drag writes both `x` and `y`.
       edits: [move(["x", "y"])],
     }),
   ],

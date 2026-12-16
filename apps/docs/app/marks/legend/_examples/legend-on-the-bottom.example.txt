@@ -38,10 +38,9 @@ const chart = Elicit({
         fill: { field: "group" },
       },
     }),
-    // anchor:'bottom' lays the swatches out in a row
-    // and reserves space below the x-axis (offset past
-    // the author's bottom margin, so it clears the
-    // axis).
+    // `anchor: "bottom"` lays the swatches out in a
+    // row. The legend starts past the bottom margin, so
+    // the row clears the x axis.
     legendColor({ anchor: "bottom" }),
   ],
 });

@@ -35,8 +35,8 @@ const chart = Elicit({
       field: ["lo", "hi"],
       lead: "mean",
     }),
-    // Drag one end: the other mirrors it about the
-    // mean.
+    // Drag one end, and the other end mirrors the drag
+    // about the mean.
     symmetric({
       field: ["lo", "hi"],
       about: "mean",

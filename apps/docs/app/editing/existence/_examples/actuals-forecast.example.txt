@@ -27,8 +27,8 @@ const chart = Elicit({
     { q: "Q3", n: 50, kind: "forecast" },
     { q: "Q4", n: 50, kind: "forecast" },
   ],
-  // The lock is a property of the row, so it reads
-  // straight off the data.
+  // The predicate reads `kind` on each row, so the
+  // row's own data decides the lock.
   lock: (d) => d.kind === "actual",
   marks: [
     barY({

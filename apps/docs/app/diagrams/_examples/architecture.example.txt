@@ -55,7 +55,8 @@ const chart = Elicit({
           default: 80,
         },
       },
-      // Each service sits in its group.
+      // The nesting table puts each service in its
+      // group.
       nesting: {
         nesting: true,
         fields: {
@@ -63,8 +64,8 @@ const chart = Elicit({
           parent: { type: "parent" },
         },
       },
-      // A call from one box, or a whole group, to
-      // another.
+      // Each link row records a call from one service
+      // or group to another.
       links: {
         directed: true,
         fields: {
@@ -78,8 +79,8 @@ const chart = Elicit({
       },
     },
   },
-  // Each group is placed by its top-left corner; it
-  // grows right and down to fit.
+  // A group keeps its top-left corner and grows right
+  // and down to fit its services.
   data: {
     nodes: [
       {
@@ -208,12 +209,13 @@ const chart = Elicit({
     ],
   },
   constraints: [
-    // Only a group holds services.
+    // `constraints.contain` lets only a group hold
+    // services.
     constraints.contain({ parent: group }),
   ],
   layout: [
-    // A group fits its services, with room at the top
-    // for its name.
+    // `fit: true` sizes each group to its services, and
+    // `padding.top` leaves room for the group's name.
     layout.hierarchy.contain({
       where: group,
       padding: {
@@ -224,17 +226,19 @@ const chart = Elicit({
       },
       fit: true,
     }),
-    // Its services stack, each as wide as the widest.
+    // A group's services stack, and `stretch: true`
+    // makes each service as wide as the widest.
     layout.column({
       gap: 10,
       stretch: true,
     }),
   ],
   marks: [
-    // A group: a tinted box you drag by its name. Its
-    // services come with it. The box and its name are
-    // parts of one glyph, so the icons and the menu on
-    // either are the group's.
+    // The composite draws each group as a tinted box
+    // that you drag by its name, and the group's
+    // services move with the group. The box and the
+    // name are parts of one glyph, so the icons and the
+    // menu on either part act on the group.
     composite({
       id: "group",
       where: group,
@@ -250,8 +254,9 @@ const chart = Elicit({
           stroke: "#CBD5E1",
           edits: [
             move2d,
-            // gesture: "commit" is a gesture no pointer
-            // makes: only the UI fires these.
+            // `gesture: "commit"` responds to no
+            // pointer gesture, so only the UI fires
+            // these edits.
             create({
               name: "addGroup",
               gesture: "commit",
@@ -261,8 +266,8 @@ const chart = Elicit({
                 sub: "",
               },
             }),
-            // Removing a group removes its services,
-            // and their calls.
+            // Removing a group also removes the group's
+            // services and their calls.
             remove({
               name: "removeGroup",
               gesture: "commit",
@@ -278,8 +283,9 @@ const chart = Elicit({
               field: "h",
               scale: null,
             },
-            // A link may start or end at a whole group,
-            // on its sides: its foot is the +'s.
+            // Ports on the left and right sides let a
+            // link start or end at a whole group, and
+            // leave the group's foot to the +.
             ports: {
               value: ["left", "right"],
               edit: edit.network.connect({
@@ -289,8 +295,9 @@ const chart = Elicit({
             },
           },
         }),
-        // Its name: drag the group by it, or
-        // double-click it to rename the group.
+        // This text part draws the group's name. Drag
+        // the name to move the group, or double-click
+        // the name to rename the group.
         text({
           fontSize: 11,
           fontWeight: 600,
@@ -303,8 +310,9 @@ const chart = Elicit({
         }),
       ],
     }),
-    // A service: a card with a name and a line under
-    // it. Drag it to another group.
+    // The composite draws each service as a card with a
+    // name and a line of text under the name. Drag a
+    // service to another group.
     composite({
       id: "service",
       where: box,
@@ -321,7 +329,8 @@ const chart = Elicit({
             move2d,
             edit.hierarchy.nest(),
             editText(),
-            // A service made inside a group joins it.
+            // A service made at a point inside a group
+            // joins that group.
             create({
               name: "addService",
               gesture: "commit",
@@ -373,8 +382,9 @@ const chart = Elicit({
         }),
       ],
     }),
-    // A call: right angles between the boxes, its
-    // protocol on it.
+    // The link mark draws each call at right angles
+    // between two boxes, with the call's protocol as
+    // its label.
     link({
       id: "call",
       table: "links",
@@ -402,8 +412,9 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// A new service, made just inside the foot of the
-// group: it joins the group in the last place.
+// `addService` fires the `create` at a point 6 px
+// inside the foot of the group, so the new service
+// joins the group in the last place.
 const addService = (group) =>
   chart.control("addService").emit({
     type: "commit",
@@ -414,8 +425,8 @@ const addService = (group) =>
 ui.attach(
   chart,
   [
-    // Beside a group: + at its foot adds a service; the
-    // bin removes the group.
+    // Beside each group, the + at the group's foot adds
+    // a service, and the bin removes the group.
     ui.actions({
       on: { mark: "group/box" },
       placement: "bottom",
@@ -438,7 +449,7 @@ ui.attach(
         },
       ],
     }),
-    // Beside a call: remove it.
+    // A bin beside each call removes the call.
     ui.actions({
       on: { mark: "call" },
       items: [
@@ -452,8 +463,8 @@ ui.attach(
     ui.contextMenu({
       items: [
         { edit: "addGroup", label: "Add a group" },
-        // On a group: a service where you clicked,
-        // inside the group.
+        // On a group, this menu row adds a service at
+        // the point you clicked, inside the group.
         {
           label: "Add a service",
           icon: "plus",

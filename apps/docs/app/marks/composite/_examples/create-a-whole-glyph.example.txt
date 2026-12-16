@@ -27,8 +27,8 @@ const chart = Elicit({
     composite({
       id: "lollipop",
       parts: [
-        // The stem: inert, so it stays
-        // pointer-transparent and carries no create.
+        // The stem carries no edit, so the pointer
+        // passes through the stem.
         ruleX({
           stroke: "#94A5B3",
           strokeWidth: 2,
@@ -37,13 +37,12 @@ const chart = Elicit({
             y2: { field: "value" },
           },
         }),
-        // The tip: the ONE part that owns the create. A
-        // plane gesture fans to every feature, so
-        // declaring create on a single part appends
-        // exactly one row — and because both parts read
-        // that row, a whole lollipop (stem + tip)
-        // appears. dblclick, since a move-drag also
-        // lives on this handle.
+        // Only the tip carries `create`. A gesture on
+        // empty space reaches every part, so `create`
+        // on one part appends one row. Both parts draw
+        // that row, so a whole lollipop appears.
+        // `create` takes a double-click because the
+        // tip's `move()` takes the drag.
         point({
           fill: "#50AEB7",
           size: 7,

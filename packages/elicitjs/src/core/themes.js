@@ -641,7 +641,8 @@ const material = fromFlint({
 
 /** The Data & Dialogue Lab palette (`themes.dd`, `scheme: 'dd'`). `teal` and `blue`
  *  are the two logo colours; every other hue is chosen to sit beside them. Each hue
- *  has a `*Dark` partner for the stroke that goes with it. */
+ *  has a `*Dark` partner, meant for a stroke in that hue; the theme applies only
+ *  `coralDark`, as `ui.danger`. */
 export const DD = {
     teal: '#50AEB7', tealDark: '#37919B',
     blue: '#2B5D87', blueDark: '#1D4467',
@@ -777,7 +778,7 @@ export const themes = {
     },
 
     // Data & Dialogue Lab: teal ink, blue accent, coral and gold contrast hues,
-    // blue-tinted neutrals. No stroke by default; a stroke is the hue's `*Dark` partner.
+    // blue-tinted neutrals. No stroke token: marks draw no stroke by default.
     dd: {
         ink: DD.teal,
         accent: DD.blue,

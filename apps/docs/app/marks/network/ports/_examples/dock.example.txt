@@ -45,8 +45,8 @@ const chart = Elicit({
         fields: {
           source: { type: "source" },
           target: { type: "target" },
-          // How each link's unpinned ends meet their
-          // nodes.
+          // `dock` sets how each link's unpinned ends
+          // meet their nodes.
           dock: {
             type: "categorical",
             domain: ["slide", "side"],

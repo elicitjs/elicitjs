@@ -1,7 +1,6 @@
-// A theme on a plain chart. `ink` recolours every mark
-// that has no explicit paint channel; `axis`/`grid`
-// restyle the chrome. A partial — you name only the
-// tokens you change, the rest inherit the default.
+// `ink` recolours every mark that has no paint channel
+// of its own. `axis` and `grid` recolour the chrome. A
+// token left out keeps its default.
 const chart = Elicit({
   width: 440,
   height: 240,

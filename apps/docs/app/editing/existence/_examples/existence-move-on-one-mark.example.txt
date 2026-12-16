@@ -12,7 +12,8 @@ const chart = Elicit({
     { x: 65, y: 65 },
   ],
   schema: {
-    // the series key; declared so create() mints it
+    // The schema declares `s`, so each row that
+    // `create()` mints has an `s` field.
     s: { type: "categorical" },
     x: {
       type: "quantitative",

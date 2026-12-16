@@ -1,10 +1,8 @@
-// A rotate icon spins a box. `rotate` is a positional
-// edit — it reads a pointer angle about the mark.
-// Driving it by a DATA value (degrees) is just the
-// inverse: `.set(deg)` forward-encodes the angle to the
-// pointer that would produce it, then runs the ordinary
-// edit. The box is also directly rotatable by dragging
-// it.
+// Two buttons turn a box. `rotate` reads the pointer's
+// angle about the mark. `.set(deg)` converts an angle
+// in degrees into the pointer position that would
+// produce the angle, then runs the rotate edit. A drag
+// on the box also rotates the box.
 const chart = Elicit({
   width: 300,
   height: 260,
@@ -61,7 +59,8 @@ controls.style.cssText =
 const spinBy = (delta) => {
   const now = chart.getData()[0].theta;
   const next = (((now + delta) % 360) + 360) % 360;
-  // forward-encodes deg -> pointer -> rotate
+  // `set` converts `next` into a pointer position for
+  // the rotate edit.
   chart.control("spin", 0).set(next);
 };
 

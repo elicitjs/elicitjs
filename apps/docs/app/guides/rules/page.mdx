@@ -15,18 +15,18 @@ export default function Layout({ children }) {
 
 # Rules, regions & counts
 
-<Lead>`guides.rule` draws a reference line, `guides.region` shades a band and `guides.image` puts a picture behind the marks. Each is placed in data space through the chart's scales, so it stays put as the marks move. `guides.remaining` states how much of a total is left to place.</Lead>
+<Lead>`guides.rule` draws a reference line, `guides.region` shades a band, and `guides.image` draws a picture behind the marks. Elicit.js converts each guide's data values through the chart's scales, so each guide keeps its data position while you drag the marks. `guides.remaining` writes how much of a total is left to place.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="annotations" title="Rule and region">
 
-Annotations you declare in `guides: [...]`. `guides.region` shades a band, `guides.rule` draws a reference line. Both position in data space through the same scales a mark uses, so they stay put as points move.
+`guides.rule` draws a line at a value on `x` or `y`, and `guides.region` shades the band between two values. Both guides convert their values through the same scales that the marks use, so the line and the band keep their data positions while you drag the points. Give a rule both `x` and `y` to draw a vertical and a horizontal line. Give a region both `x` and `y` to shade a vertical and a horizontal band.
 
 <Example
   code={aTargetBandWithARule}
   title="A target band with a rule"
-  blurb="guides.region shades 40–60; guides.rule marks the midpoint."
+  blurb="guides.region shades y from 40 to 60. guides.rule draws a line at the midpoint, 50."
   try={(
     <>
       <b>Drag</b> a dot in and out of the target band.
@@ -38,14 +38,14 @@ Annotations you declare in `guides: [...]`. `guides.region` shades a band, `guid
 
 <Section id="image" title="An image behind the marks">
 
-`guides.image({ src })` draws a picture behind the gridlines and marks, as a CSS background image on the plot. With no `x` or `y` it fills the plot, which makes it the chart's background. Give `x: [lo, hi]` and `y: [lo, hi]` in data units to place it, and it moves with the scales. Unset, either axis spans the plot.
+`guides.image({ src })` draws a picture behind the gridlines and marks, as a CSS background image on the plot. With no `x` or `y`, the picture fills the plot. Give `x: [lo, hi]` and `y: [lo, hi]` in data units to place the picture. Elicit.js converts both pairs through the scales, so the picture moves when a scale changes. An axis left unset spans the plot.
 
-`fit` defaults to `'fill'`: the picture stretches to its box, so a position on it reads in the same units as the axes. `fit`, `position` and `repeat` take the same values as on the [`image` channel](/marks/image#settings), so `fit: 'none', repeat: 'repeat'` tiles a texture. `opacity` fades it.
+`fit` defaults to `'fill'`, which stretches the picture to its box, so a point on the picture reads in the units of the axes. `fit`, `position` and `repeat` take the same values as on the [`image` channel](/marks/image#settings), so `fit: 'none', repeat: 'repeat'` tiles a texture. `opacity` sets the picture's opacity.
 
 <Example
   code={aFloorPlanToPlaceThingsOn}
-  title="A floor plan to place things on"
-  blurb="guides.image spans 40 × 30 m, so each point's x and y are metres on the plan."
+  title="A floor plan for placing a router and a speaker"
+  blurb="guides.image places the plan over x from 0 to 40 and y from 0 to 30, so each point's x and y are metres on the plan."
   try={(
     <>
       <b>Drag</b> the router and the speaker to where you would put them.
@@ -53,37 +53,42 @@ Annotations you declare in `guides: [...]`. `guides.region` shades a band, `guid
   )}
 />
 
-For a picture per row, or one inside a mark, see [Image](/marks/image).
+To draw a picture for each row, or a picture inside a mark, see [Image](/marks/image).
 
 </Section>
 
-<Section id="remaining" title="What is left to do">
+<Section id="remaining" title="The remainder of a budget">
 
-`guides.remaining()` states how much of a budget is still unallocated — the count a reader needs while placing tokens or splitting a total.
+`guides.remaining()` writes how much of a budget is still unallocated. A reader needs that count while placing tokens or splitting a total.
 
 ```js
-// "3 tokens left"
+// Writes "3 tokens left".
 guides.remaining({
   field: "y",
   total: 20,
   unit: "token",
 });
-// "45 of 100 left"
+// Writes "45 of 100 left".
 guides.remaining({
   field: "y",
   total: 100,
 });
 ```
 
-Pass no `total` and it reads the target from the chart's own `maintainSum` constraint, so the number you enforce and the number you show cannot drift apart. With neither a `total` nor a `maintainSum` on the field, the guide draws nothing. Set `unit` for the countable phrasing, `anchor` (`"top-right"` by default) for the corner, and `label` for a function of `(remaining, used, total)` when you want your own wording.
+When `total` is unset, `guides.remaining` reads the target from the dataset's `maintainSum` constraint, so the guide shows the total that the constraint enforces. With neither a `total` nor a `maintainSum` for the field, the guide draws nothing and Elicit.js logs a warning.
+
+- `field` names the column being allocated. When `field` is unset, the guide reads the `maintainSum`'s field, else the one column that the chart's edits write, else `y`.
+- `unit` names the counted thing, so the text reads "3 tokens left".
+- `anchor` sets the corner: `"top-right"` (default), `"top-left"`, `"bottom-right"` or `"bottom-left"`.
+- `label` takes a function of `(remaining, used, total)` that returns your own wording.
 
 <Example
   code={howMuchIsLeftToAllocate}
   title="A budget with its remainder"
-  blurb="guides.remaining reads the target from the maintainSum constraint, so the budget is written once."
+  blurb="guides.remaining sets no total, so the guide reads the target of 100 from the maintainSum constraint."
   try={(
     <>
-      <b>Drag</b> a bar — the count updates as the total moves.
+      <b>Drag</b> a bar. The count of points left changes with the total.
     </>
   )}
 />

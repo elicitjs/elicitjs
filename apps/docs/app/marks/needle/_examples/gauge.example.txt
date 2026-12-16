@@ -1,8 +1,8 @@
-// A gauge: a needle and a track over one field. The
-// route is a 270° arc about the plot's centre, from
-// 225° (about 7 o'clock) round the top to -45° (about 5
-// o'clock). The needle's theta range is the same span,
-// so the end of the track sits where the needle points.
+// The route runs a 270° arc about the plot's centre,
+// from 225° (about 7 o'clock) over the top to -45°
+// (about 5 o'clock). The needle's `theta` range spans
+// the same angles, so the fill ends where the needle
+// points.
 const START = 225;
 const END = -45;
 // The plot is 212 x 196 px inside the margins, so its
@@ -48,7 +48,7 @@ const chart = Elicit({
         lineAnchor: { value: "middle" },
       },
     }),
-    // The groove: the whole route.
+    // The groove track draws the whole route.
     track({
       path: route,
       channels: {
@@ -56,7 +56,8 @@ const chart = Elicit({
         strokeWidth: { value: 12 },
       },
     }),
-    // The value: as much of the route as `level` fills.
+    // The fill track draws the share of the route that
+    // `level` sets.
     track({
       path: route,
       channels: {

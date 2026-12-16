@@ -33,7 +33,8 @@ const chart = Elicit(
         ],
       },
     ],
-    // Each end names a field as "table.field".
+    // `source` and `target` each name a field as
+    // `"table.field"`.
     relationships: [
       {
         source: "users.id",

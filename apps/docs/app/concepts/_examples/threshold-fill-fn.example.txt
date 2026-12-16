@@ -22,8 +22,7 @@ const chart = Elicit({
     },
   },
   marks: [
-    // Dashed threshold at x = 50 (data units, through
-    // the scale).
+    // A dashed rule marks x = 50, in data units.
     ruleX({
       stroke: "#94A5B3",
       strokeWidth: 1.5,
@@ -38,9 +37,10 @@ const chart = Elicit({
           edit: move(),
         },
         y: { field: "y" },
-        // Derived channel: computed per datum in VISUAL
-        // space (a colour, used as-is). Read-only — the
-        // drag lives on x; fill re-derives on commit.
+        // The function returns a colour for each row,
+        // and the mark draws the colour as-is. The edit
+        // sits on `x`, so the colour changes as you
+        // drag.
         fill: {
           fn: (d) => (d.x > 50 ? "#EE7B5E" : "#50AEB7"),
         },

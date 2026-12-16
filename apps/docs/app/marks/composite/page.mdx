@@ -21,21 +21,21 @@ export default function Layout({ children }) {
 
 # Composite
 
-<Lead>A composite is a glyph: a group of ordinary marks, its `parts`, over the same rows of the dataset. Each part encodes some fields, and a part whose channel carries an `edit` is a handle. Give a part a `frame:` channel and the composite becomes a box that its parts sit inside.</Lead>
+<Lead>A **composite** groups ordinary marks, its `parts`, into one glyph, and every part draws the same rows of the dataset. A part with an `edit` on one of its channels becomes a handle, and the other parts redraw from the edited row. When a part has a `frame:` channel, the composite places its parts inside a box drawn for each row.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="lollipop" title="Lollipop">
 
-A lollipop is a stem plus a draggable tip. The stem is a `ruleX` spanning the baseline to the value. It carries no edit, so it is inert. The tip is a `point` that edits `value`. Drag a tip and its stem re-derives, because both marks read the same row.
+A lollipop composite has two parts: a `ruleX` stem and a `point` tip. The stem spans from the baseline to `value` and carries no edit, so the pointer passes through the stem. The tip carries `move()` on `y`, which writes `value`. When you drag a tip, the stem re-derives from the same row.
 
 <Example
   code={oneEditableFieldTheTip}
-  title="One editable field (the tip)"
-  blurb="The stem is a span ruleX (baseline → value); the tip point edits value."
+  title="A lollipop with a draggable tip"
+  blurb="The ruleX stem spans from the baseline to value. The point tip carries move() on y and writes value."
   try={(
     <>
-      <b>Drag</b> a lollipop tip up or down.
+      <b>Drag</b> a lollipop tip up or down. The stem follows the tip.
     </>
   )}
 />
@@ -44,12 +44,12 @@ A lollipop is a stem plus a draggable tip. The stem is a `ruleX` spanning the ba
 
 <Section id="error-bar" title="Error bar">
 
-One row holds three editable fields: `mean` (the dot), `lo` and `hi` (the caps). Each is its own mark with an edit on a plain `y` channel, so dragging a cap moves only that end. The whisker is a `ruleX` spanning `lo` to `hi`, and follows the caps because it reads the same rows.
+In an error bar, each row holds three editable fields: the dot draws `mean`, and the two caps draw `lo` and `hi`. Each of the three parts carries `move()` on its own `y` channel, so dragging a cap moves only that end. The whisker is a `ruleX` that spans from `lo` to `hi`. The whisker reads the same row as the caps, so the whisker follows the caps.
 
 <Example
   code={independentHandlesPerField}
-  title="Independent handles per field"
-  blurb="Each handle is its own mark. The whisker spans lo..hi and follows the caps."
+  title="An error bar with a handle for each field"
+  blurb="The dot, the low cap and the high cap each carry move() on y. The ruleX whisker spans from lo to hi and follows the caps."
   try={(
     <>
       <b>Drag</b> the centre dot to move the mean, or a cap to move an end.
@@ -59,39 +59,39 @@ One row holds three editable fields: `mean` (the dot), `lo` and `hi` (the caps).
 
 <Example
   code={coupledMoveCenterWithinEnds}
-  title="Coupled move, centre within ends"
-  blurb={"The dot's edit.custom sets mean from the pointer and shifts lo and hi by the same amount, so the whole bar moves. A constraint declared once on the spec keeps the centre within the ends. It applies to every part's edits, so a cap stops at the centre whichever handle you drag."}
+  title="An error bar that moves as a whole from its dot"
+  blurb={"The dot's edit.custom sets mean from the pointer and shifts lo and hi by the same amount, so the whole bar moves. A constraint on the spec keeps mean between lo and hi. The constraint checks the edits of every part, so a cap stops at the dot whichever handle you drag."}
   try={(
     <>
-      <b>Drag the dot</b> — the whole bar travels. <b>Drag a cap</b> past the dot — it stops at the centre.
+      <b>Drag</b> the dot, and the whole bar moves. <b>Drag</b> a cap past the dot, and the cap stops at the dot.
     </>
   )}
 />
 
 </Section>
 
-<Section id="plus" title="Composite channels + per-part channels">
+<Section id="plus" title="Sharing channels between parts">
 
-Channels bind at two levels. The composite's `channels` (here `x`, `y`, `angle`) pass down to every part, so the glyph shares one position and one orientation. Each part still declares its own channels and shorthands: arm length, stroke colour, a hub's `fill` and `size`. A part's key wins on conflict. Inherited `edit`s attach to the last part only, so one `rotate()` spins the whole glyph once.
+A composite's `channels` pass down to every part. In these examples, the composite sets `x`, `y` and `angle`, so every part of the glyph takes one position and one orientation. Each part also declares its own channels and shorthands, such as an arm's `length` and `stroke`, or a hub's `fill` and `size`. When a part and the composite both set a channel, the part's channel replaces the composite's. An `edit` on a composite channel goes to the last part only, so one `rotate()` spins the whole glyph once.
 
 <Example
   code={compositeChannelsTrickleDown}
-  title="Shared x/y/angle; per-part stroke on crossing ticks"
-  blurb="A + made of tickY (horizontal) and tickX (vertical). Composite channels bind position and angle once; each tick keeps its own stroke and length. The last part holds the inherited rotate() edit."
+  title="A plus sign whose arms share a position and an angle"
+  blurb="A horizontal tickY and a vertical tickX draw each plus sign. The composite sets x, y and angle once, and each tick sets its own stroke and length. The tickX is the last part, so the tickX takes the rotate() edit from the composite's angle channel."
   try={(
     <>
-      <b>Drag</b> the darker (vertical) arm of a + to spin it.
+      <b>Drag</b> the darker, vertical arm of a plus sign to spin the sign.
     </>
   )}
 />
 
 <Example
   code={hubPointOwnFillSize}
-  title="Same composite angle; hub point with its own fill/size"
-  blurb="A square hub is the third part. It inherits x/y/angle from the composite and sets its own shape, fill and size; part channels win for those names. rotate() is still on the last part."
+  title="A crosshair with a square hub"
+  blurb="A square point hub is the third part. The hub takes x, y and angle from the composite and sets its own shape, fill and size. The hub is the last part, so the hub carries the rotate() edit."
   try={(
     <>
-      <b>Drag</b> the hub (last part) to spin the whole glyph.
+      <b>Drag</b> the hub to spin the whole glyph.
     </>
   )}
 />
@@ -100,15 +100,15 @@ Channels bind at two levels. The composite's `channels` (here `x`, `y`, `angle`)
 
 <Section id="creating" title="Creating a whole glyph at once">
 
-A create gesture mints one row, and every part of the glyph encodes it, so one click adds a whole composite. See [what can be created](/editing/existence#what-can-create). Put `create` on one part only (here the tip). A click then appends one row, not one per part. The inert stem re-derives from the same row, so the stem and tip appear together.
+A `create` edit mints one row, and every part of the glyph draws the new row, so one gesture adds a whole composite. Put `create` on one part only, such as the tip. Each gesture then appends one row, in place of one row per part. The stem re-derives from the new row, so the stem and the tip appear together. See [what can be created](/editing/existence#what-can-create).
 
 <Example
   code={createAWholeGlyph}
-  title="Double-click to add a lollipop"
-  blurb={"create() is on the tip only; the stem (an inert ruleX from baseline → value) re-derives from the same new row. One row in, one whole glyph out. count({ max }) caps the dataset."}
+  title="Adding a lollipop with a double-click"
+  blurb={'The tip carries create() with gesture: "dblclick", and the stem re-derives from the new row. count({ max: 8 }) caps the dataset at eight rows.'}
   try={(
     <>
-      <b>Double-click</b> empty space to add a lollipop · <b>drag</b> a tip to move it.
+      <b>Double-click</b> empty space to add a lollipop, then <b>drag</b> a tip to move the lollipop.
     </>
   )}
 />
@@ -117,55 +117,55 @@ A create gesture mints one row, and every part of the glyph encodes it, so one c
 
 <Section id="box" title="A glyph with its own units">
 
-The parts above sit on the chart's axes. Some glyphs need their own units: a face's eye sits 16% of the way up *the face*, not at `y = 0.16` in the data.
+The parts above draw through the chart's x and y scales. Some glyphs place parts in the glyph's own units instead. A face's eye, for example, sits above the face's centre by 16% of the face's half-size, wherever the face is drawn.
 
-Give a part a `frame:` channel and the composite becomes a **box**. The composite's `x` / `y` / `size` set each row's box centre and half-size, and `frame:` values are read inside that box:
+When a part has a `frame:` channel, the composite switches to **box mode**. A `frame:` channel on the composite itself, on any channel other than `x`, `y` and `size`, also switches box mode on. The composite's `x` and `y` set the centre of each row's box, and `size` sets the box's half-size. A `frame:` channel places its part inside the box:
 
-- `x` / `y`: `[-1, 1]` from the centre, y up. `{ frame: -0.4 }` is 40% of the way to the left edge.
-- `size` / `rx` / `ry` / `strokeWidth`: `[0, 1]`, a fraction of the half-size.
-- `angle` / `curvature`: the channel's own units. Each part has its own scale, so two parts can take opposite ranges.
-- `{ field: "f", frame: [lo, hi] }` maps the field's schema domain onto that slice of the box. The domain stays on the schema.
-- A categorical field spreads its categories evenly over `[lo, hi]`, and an edit snaps to the nearest one.
-- `{ fn: (d) => …, frame: true }` is derived in local units. Use it to place a part where another part's value puts it, such as a forearm at the end of an upper arm.
+- `x` and `y` run from `-1` to `1` across the box, with `0` at the centre and y increasing upward. `{ frame: -0.4 }` on `x` places the part 40% of the way from the centre to the left edge.
+- `size`, `rx`, `ry` and `strokeWidth` run from `0` to `1`, as a fraction of the half-size.
+- `angle` and `curvature` keep the channel's own units: degrees for `angle`, and half-chords for `curvature`. Elicit.js builds a separate scale for each part, so two parts can map one field onto opposite ranges.
+- `{ field: "f", frame: [lo, hi] }` converts the field's schema domain into the slice of the box from `lo` to `hi`. The schema declares the domain, and the channel sets the range.
+- A categorical or ordinal field spreads its categories evenly from `lo` to `hi`, and an edit on the channel snaps to the nearest category.
+- `{ fn: (d) => …, frame: true }` returns a value in the box's units. Use `{ fn, frame: true }` to place a part at the point that another part's value sets, such as a forearm at the end of an upper arm.
 
-`x` / `y` / `size` describe the box, so they stay off the parts. A part that states no position sits at the centre. `{ value }` is in pixels, so use `frame:` for anything that should scale with the glyph.
+In box mode, the composite keeps `x`, `y` and `size` for the box and passes its other channels down to the parts. A part that sets no `x` or `y` sits at the box's centre. `{ value }` encodes a constant in pixels, so use `frame:` for any size or position that should scale with the glyph.
 
 <Example
   code={aLocalFrame}
-  title="A dial per row"
-  blurb="The composite's x and size place a box. The dial states no position, so it sits at the centre at the box's full half-size; the needle spans it in local units and rotates through its own angle scale."
+  title="A dial drawn for each row"
+  blurb="The composite's x, y and size place a box for each row. The dial sets no position, so the dial sits at the box's centre with a radius of the full half-size. The needle spans the dial in box units and rotates through the needle's own angle scale."
   try={(
     <>
-      <b>Drag</b> a needle around its own centre.
+      <b>Drag</b> a needle around its centre. The rotation writes a new load.
     </>
   )}
 />
 
-For a gauge with a fill and a needle, see [Needle → Gauge with a track](/marks/needle#track).
+For a gauge with a fill and a needle, see [a gauge with a track](/marks/needle#track) on the needle page.
 
 </Section>
 
-<Section id="why-scales" title="Why they're real scales">
+<Section id="why-scales" title="Edits inside a box">
 
-A `frame:` channel is a real scale, built once per row, so the ordinary edits work inside a box. `move`, `slide`, `rotate` and `resize` invert a gesture through the same mapping that placed the part, and `.accepts()` reports the field's real range to an [external control](/editing/external-controls).
+Elicit.js builds a scale for each `frame:` channel, once per row, so the ordinary edits run inside a box. `move`, `slide`, `rotate` and `resize` convert a gesture back into a data value through the same scale that placed the part. The `.accepts()` method of an [external control](/editing/external-controls) reads the frame scale of the control's row, row 0 by default, so `.accepts()` reports the field's domain.
 
-The chart's axes ignore `frame:` channels. An eye at `{ frame: -0.4 }` leaves the x domain and the axes unchanged.
+Elicit.js leaves `frame:` channels out of the chart's x and y scales. An eye at `{ frame: -0.4 }` changes neither the x domain nor the axes.
 
 </Section>
 
-<Section id="scaling" title="Everything scales together">
+<Section id="scaling" title="Resizing a glyph and its parts">
 
-A part's geometry is a fraction of the box, so resizing the glyph resizes its contents. An edit on an inner part still writes its own field on its own domain.
+A `frame:` channel measures a part as a fraction of the box, so resizing the box resizes every part inside the box. An edit on an inner part still writes the part's own field within that field's domain.
 
-An edit on the composite's own `x` / `y` / `size` moves or resizes the whole glyph. The box covers the glyph, so you can grab it anywhere, including between the parts. A part with its own edit takes the drag first.
+An edit on the composite's `x`, `y` or `size` moves or resizes the whole glyph. The box draws an invisible circle under the glyph, so you can grab the glyph anywhere, including between the parts. A part with its own edit sits above the box and takes the drags that start on the part.
 
 <Example
   code={itScales}
-  title="Resize the glyph, the contents follow"
-  blurb="The outer disc is the box's half-size; the inner one is 0..0.8 of it. resize() is on the composite, so dragging the outer ring grows the whole glyph and the share stays put."
+  title="A glyph whose parts grow with its box"
+  blurb="The outer disc's radius equals the box's half-size, and the inner disc's radius runs from 0 to 0.8 of the half-size. The composite's size channel carries resize(), so dragging the outer ring grows the whole glyph and leaves share unchanged."
   try={(
     <>
-      <b>Drag the inner disc</b> up to raise its share · <b>drag the outer ring</b> outward to grow the glyph.
+      <b>Drag</b> the inner disc up to raise share, or <b>drag</b> the outer ring outward to grow the glyph.
     </>
   )}
 />
@@ -174,34 +174,34 @@ An edit on the composite's own `x` / `y` / `size` moves or resizes the whole gly
 
 <Section id="parts" title="What box mode returns">
 
-Box mode returns the box first, then the parts, all as plain marks. The box carries the composite's `x` / `y` / `size`, so those fields still build the chart's axes. Without an edit on them, the box is inert.
+In box mode, `composite()` returns the box first, then the parts, all as plain marks. The box carries the composite's `x`, `y` and `size`, so the fields on those channels still set the chart's scales and axes. When those channels carry no edit and the composite has no `edits`, the pointer passes through the box.
 
-Two limits apply to a part placed in the box:
+Two limits apply to a part with a `frame:` channel:
 
-- A `{ fn }` channel is called as `(d, i, data)`, with the row's index and the whole table, as on any mark. Its result is in pixels; add `frame: true` to return local units.
-- A line-family mark inside a box is built one row at a time, so it cannot join rows into a series, and it logs a warning. To connect rows, position it on the global scales, or move it out of the composite.
+- Elicit.js calls a `{ fn }` channel as `(d, i, data)`, with the row's index and the whole table, as on any mark. The function returns pixels. Add `frame: true` to return box units instead.
+- Elicit.js builds a line-family part one row at a time, so the part draws no series across rows, and Elicit.js logs a warning. To connect rows, place the line on the chart's scales, or move the line out of the composite.
 
-A part with no `frame:` channel keeps the global scales, so one part of a glyph can still span to a data value.
+A part with no `frame:` channel draws through the chart's scales, so one part of a glyph can still reach a data value on an axis.
 
 </Section>
 
-<Section id="face" title="Build a face with one brow">
+<Section id="face" title="Building a face with one brow">
 
-[`face()`](/marks/face) is a composite in box mode: a `point` head, two [`ellipse`](/marks/ellipse) eyes, two `tickY` brows and a [`curveY`](/marks/curve) mouth. It is a preset, so you can build a different face from the same parts. Here it has one brow instead of two.
+[`face()`](/marks/face) returns a composite in box mode with a `point` head, two [`ellipse`](/marks/ellipse) eyes, two `tickY` brows and a [`curveY`](/marks/curve) mouth. You can build a different face from the same parts. The face in this example has one brow across both eyes.
 
-The brow and the mouth are both [`curve`](/marks/curve) marks. `curvature` is the apex's offset from the chord, as a fraction of the half-chord, so it scales with the glyph. Positive curvature bows to the left of the curve's direction, which arches a rightward chord upward. A descending `frame:` range reverses that, so a rising `grump` dips the brow and a rising `mood` deepens the smile.
+The brow and the mouth are both [`curveY`](/marks/curve) marks. `curvature` sets the apex's offset from the chord as a fraction of the half-chord, so the bend scales with the glyph. Positive curvature bows to the left of the direction from `x1` to `x2`, so a chord drawn left to right arches upward. A descending `frame:` range lowers the curvature as the field rises: a rising `grump` dips the brow, and a rising `mood` deepens the smile.
 
 <Example
   code={unibrow}
-  title="One brow, two curves"
-  blurb="Head, eyes, brow and mouth, all placed in the glyph's local units. The brow and the mouth are the same mark with opposite frame ranges."
+  title="A face with one brow drawn as a curve"
+  blurb="Every part sits in the box's units. The brow and the mouth are both curveY marks with descending frame ranges: grump bends the brow and mood bends the mouth."
   try={(
     <>
-      <b>Drag the unibrow down</b> to make a face grumpier · <b>drag a mouth up</b> to cheer it up.
+      <b>Drag</b> a brow down to make the face grumpier, or <b>drag</b> a mouth up to make the face happier.
     </>
   )}
 />
 
-The [face page](/marks/face) builds the preset's own parts the same way.
+The [face page](/marks/face#build) writes out the parts of `face()` in the same way.
 
 </Section>

@@ -27,8 +27,8 @@ const chart = Elicit({
   marks: [
     areaY({
       fillOpacity: 0.9,
-      // Offset 0 is the bottom of the area's box, 1 the
-      // top.
+      // Offset 0 sits at the bottom of the area's box
+      // and offset 1 at the top.
       gradient: {
         stops: [
           [0, "#EDF7F8"],

@@ -118,7 +118,7 @@ function warnInvertedRings(domain, type) {
         `projection domain has ${inverted.length} polygon(s) with reversed ring ` +
         `winding (${names.join(', ')}${inverted.length > 3 ? ', …' : ''}). d3 reads these as ` +
         `covering the whole globe, so the map fits the world and your features shrink to a dot. ` +
-        `Rewind the exterior rings counterclockwise (RFC 7946).`
+        `Rewind the exterior rings clockwise: d3-geo reads clockwise exterior rings, the reverse of RFC 7946.`
     );
 }
 

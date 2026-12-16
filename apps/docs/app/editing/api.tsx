@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['edit'],
     summary: (
       <>
-        Every edit factory (<code className="inline">edit.*</code>) returns this shape, built by <code className="inline">makeEdit</code>. The named factories are presets over it: each fixes a <code className="inline">gesture</code> and an <code className="inline">apply</code> — the inversion that turns the gesture back into data. <code className="inline">apply(ctx)</code> is pure: given the context it returns a datum (direct edit), a full array (whole-dataset edit), or <code className="inline">undefined</code> (no-op).
+        Every edit factory (<code className="inline">edit.*</code>) returns this shape, which <code className="inline">authoring.makeEdit</code> builds. Each named factory fixes a <code className="inline">gesture</code> and an <code className="inline">apply</code>, the function that converts the gesture back into data. <code className="inline">apply(ctx)</code> reads the context without changing it, and returns a datum for a direct edit, a full array for a whole-dataset edit, or <code className="inline">undefined</code> to change nothing.
       </>
     ),
     options: [
@@ -14,7 +14,11 @@ export const api: ApiEntry[] = [
         name: "gesture",
         type: "'drag'|'click'|'dblclick'|'commit'|'wheel'",
         default: "'drag'",
-        desc: "The raw gesture that triggers the edit. 'commit' is a value arriving from an inline editor or an external control. 'wheel' is a wheel tick over the plot.",
+        desc: (
+          <>
+            The gesture that fires the edit. A <code className="inline">commit</code> gesture carries a value from an inline editor or an external control. A <code className="inline">wheel</code> gesture fires on each wheel tick over the plot.
+          </>
+        ),
       },
       {
         name: "channels",
@@ -22,7 +26,7 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            Channel names it governs; <code className="inline">null</code> injects the channel it was placed on.
+            The names of the channels that the edit writes. With <code className="inline">null</code>, the edit writes the channel that it is placed on.
           </>
         ),
       },
@@ -32,7 +36,7 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            Arbitration — whether this edit claims the gesture (e.g. only on Shift). A drag is asked once, at the press, and keeps its answer until the release. See <code className="inline">edit.when</code>.
+            A predicate that decides whether this edit takes the gesture, for example only while Shift is held. Elicit.js calls <code className="inline">when</code> for a drag once, at the press, and keeps the answer until the release. See <code className="inline">edit.when</code>.
           </>
         ),
       },
@@ -42,7 +46,7 @@ export const api: ApiEntry[] = [
         default: "'direct'",
         desc: (
           <>
-            How the gesture selects its target. Everything but <code className="inline">direct</code> and <code className="inline">plane</code> routes through a driver; register your own with <code className="inline">authoring.registerDriver</code> and name it here. Each edit takes the picks that fit it; another logs a warning and the edit keeps its default.
+            How the gesture finds its target. Every pick except <code className="inline">direct</code> runs through a driver. Register your own driver with <code className="inline">authoring.registerDriver</code> and give the driver&rsquo;s name here. Each edit accepts the picks that fit what the edit writes. For any other pick, Elicit.js logs a warning, and the edit keeps its default pick.
           </>
         ),
       },
@@ -52,15 +56,15 @@ export const api: ApiEntry[] = [
         default: "40",
         desc: (
           <>
-            Proximity radius (px) for <code className="inline">nearest</code>-style picks. <code className="inline">edit.line.moveSeries</code> defaults to <code className="inline">6</code>, and an axis handle to <code className="inline">14</code>.
+            The radius in pixels within which a <code className="inline">nearest</code>-style pick finds a mark. <code className="inline">edit.line.moveSeries</code> defaults to <code className="inline">6</code>, and an axis handle to <code className="inline">14</code>.
           </>
         ),
       },
       {
         name: "scope",
-        type: "null | 'line' | 'stack' | 'waffle' | 'trend' | 'network' | 'geo' | 'axis' | 'legend' | 'scale'",
+        type: "null | 'line' | 'stack' | 'waffle' | 'trend' | 'network' | 'geo' | 'axis' | 'view' | 'legend' | 'scale'",
         default: "null",
-        desc: "The mark capability this edit needs. A mismatch warns instead of silently doing nothing.",
+        desc: "The mark capability that this edit requires. When the mark lacks the capability, Elicit.js logs a warning.",
       },
       {
         name: "constrain",
@@ -68,15 +72,19 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            Per-edit constraint sugar; the canonical home is the spec’s <code className="inline">constraints</code> (the dataset’s invariants).
+            Constraints that run only when this edit commits. Put a constraint that must hold for every edit in the spec&rsquo;s <code className="inline">constraints</code>.
           </>
         ),
       },
       {
         name: "guide",
-        type: "boolean",
+        type: "boolean | object",
         default: "null",
-        desc: "Self-draw this edit’s guide (constraint bounds + snap ring).",
+        desc: (
+          <>
+            With <code className="inline">true</code>, the edit draws its own guide: the constraint bounds and the snap ring. With <code className="inline">guide</code> unset, a <code className="inline">nearest</code> pick draws the snap ring alone, and <code className="inline">false</code> draws nothing. An object turns each part on or off and styles the part; see <a href="/guides/edit">Edit guides</a>.
+          </>
+        ),
       },
       {
         name: "name",
@@ -84,7 +92,7 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            The handle an external control addresses this edit by — <code className="inline">chart.control(name)</code>. See <a href="/editing/external-controls">External controls</a>. Unnamed edits stay pointer- and keyboard-driven.
+            The name that an external control passes to <code className="inline">chart.control(name)</code> to run this edit. See <a href="/editing/external-controls">External controls</a>. An edit without a name runs only from the pointer and the keyboard.
           </>
         ),
       },
@@ -94,7 +102,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The single-channel spelling of <code className="inline">channels</code>. Every factory takes either; the singular wins, so it overrides a factory&rsquo;s own default.
+            One channel name, in place of <code className="inline">channels</code>. Every factory takes either option. When both are given, <code className="inline">channel</code> wins, and <code className="inline">channel</code> also overrides a factory&rsquo;s default <code className="inline">channels</code>.
           </>
         ),
       },
@@ -104,7 +112,7 @@ export const api: ApiEntry[] = [
         default: "from the edit",
         desc: (
           <>
-            The CSS cursor over the edit&rsquo;s marks, or over empty space for a plane edit. The default follows the edit; see <a href="/editing#cursors">Cursors</a>. Set it to override, e.g. <code className="inline">move({"{"} cursor: &quot;grab&quot; {"}"})</code>.
+            The CSS cursor over the edit&rsquo;s marks, or over empty space for a plane edit. The default depends on the edit; see <a href="/editing#cursors">Cursors</a>. Set <code className="inline">cursor</code> to choose another, as in <code className="inline">move({"{"} cursor: &quot;grab&quot; {"}"})</code>.
           </>
         ),
       },
@@ -114,7 +122,7 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            Only active when the chart is on this stage. See <a href="/editing/probe#basics">Stages</a>.
+            The edit fires only while the chart&rsquo;s current stage equals <code className="inline">stage</code>. With <code className="inline">null</code>, the edit fires on every stage. See <a href="/editing/probe#basics">Stages</a>.
           </>
         ),
       },
@@ -124,7 +132,7 @@ export const api: ApiEntry[] = [
         default: "true",
         desc: (
           <>
-            Whether a settled <code className="inline">probe</code> click moves to the next stage. Set <code className="inline">false</code> to commit repeatedly within one stage.
+            With <code className="inline">true</code>, a click that settles a <code className="inline">probe</code> edit moves the chart to the next stage. Set <code className="inline">false</code> to commit several times within one stage.
           </>
         ),
       },
@@ -132,15 +140,19 @@ export const api: ApiEntry[] = [
         name: "table",
         type: "string",
         default: "the mark's table",
-        desc: "Which table this edit writes to, by role (nodes, links, nesting) or by name, as a constraint's table. A name that matches no table warns, and the edit writes its mark's table. Only meaningful on a multi-table schema.",
+        desc: (
+          <>
+            The table that this edit writes, by role (<code className="inline">nodes</code>, <code className="inline">links</code>, <code className="inline">nesting</code>) or by name, as in a constraint&rsquo;s <code className="inline">table</code>. A name that matches no table logs a warning, and the edit writes its mark&rsquo;s table. Set <code className="inline">table</code> only on a schema with several tables.
+          </>
+        ),
       },
       {
         name: "target",
-        type: "'domain'",
+        type: "'domain' | 'selection'",
         default: "—",
         desc: (
           <>
-            Write the <b>schema</b> rather than the dataset. Set by <code className="inline">edit.axis.*</code> and <code className="inline">edit.scale.*</code>; see <a href="/editing/axis">Editing the scale</a>.
+            With <code className="inline">&apos;domain&apos;</code>, the edit writes the schema in place of the dataset. <code className="inline">edit.axis.*</code> and <code className="inline">edit.scale.*</code> set <code className="inline">target</code>; see <a href="/editing/axis">Editing the scale</a>. With <code className="inline">&apos;selection&apos;</code>, the edit changes which row is selected and leaves the dataset unchanged. <code className="inline">edit.select</code> sets <code className="inline">&apos;selection&apos;</code>.
           </>
         ),
       },
@@ -150,7 +162,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The edit&rsquo;s kind, as its dotted path (<code className="inline">move</code>, <code className="inline">line.draw</code>, <code className="inline">geo.brush</code>). Each factory sets its own.
+            The edit&rsquo;s kind, written as its dotted path (<code className="inline">move</code>, <code className="inline">line.draw</code>, <code className="inline">geo.brush</code>). Each factory sets <code className="inline">type</code>.
           </>
         ),
       },
@@ -160,14 +172,14 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The edit itself — maps the gesture to data through the same scale. Never mutate <code className="inline">ctx.data</code>; return a new datum or array.
+            The function that converts the gesture into data through the channel&rsquo;s scale. Return a new datum or a new array, and leave <code className="inline">ctx.data</code> unchanged.
           </>
         ),
       },
     ],
     returns: (
       <>
-        An <b>Edit</b>. The engine matches <code className="inline">gesture</code> + <code className="inline">pick</code>, builds an <code className="inline">EditContext</code>, then calls <code className="inline">apply(ctx)</code>. Three more keys — <code className="inline">cardinality</code>, <code className="inline">inverts</code> and <code className="inline">inline</code> — declare what a new edit does to the dataset; see <a href="/authoring">Authoring</a>.
+        An <b>Edit</b>. When a gesture matches the edit&rsquo;s <code className="inline">gesture</code> and <code className="inline">pick</code>, Elicit.js builds an <code className="inline">EditContext</code> and calls <code className="inline">apply(ctx)</code>. Three more keys, <code className="inline">cardinality</code>, <code className="inline">inverts</code> and <code className="inline">inline</code>, declare what a new edit does to the dataset; see <a href="/authoring">Authoring</a>.
       </>
     ),
   },
@@ -175,7 +187,7 @@ export const api: ApiEntry[] = [
     name: "EditContext (ctx)",
     summary: (
       <>
-        The object handed to <code className="inline">apply(ctx)</code> and <code className="inline">when(ctx)</code> — and to <code className="inline">custom(fn)</code>'s one argument. It is the gesture already resolved into plot space plus the mark/scale state needed to invert it. Built once per edit invocation in the engine; read it, don’t mutate it.
+        The object that Elicit.js passes to <code className="inline">apply(ctx)</code>, to <code className="inline">when(ctx)</code> and to the function given to <code className="inline">custom(fn)</code>. The context holds the gesture in plot pixels, and the mark and scale state that an edit needs to convert the gesture back into data. Elicit.js builds one context each time an edit runs. Read the context, and leave the context unchanged.
       </>
     ),
     options: [
@@ -185,7 +197,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Pointer position in <b>plot pixels</b> (origin at the plot’s top-left, inside the margins). Invert with <code className="inline">ctx.scales.y.invertValue(ctx.pointer.y)</code>.
+            The pointer position in <b>plot pixels</b>, measured from the plot&rsquo;s top-left corner inside the margins. Convert the position into a data value with <code className="inline">ctx.scales.y.invertValue(ctx.pointer.y)</code>.
           </>
         ),
       },
@@ -193,7 +205,11 @@ export const api: ApiEntry[] = [
         name: "datum",
         type: "object | undefined",
         default: "—",
-        desc: "The row being edited. Set for direct/nearest picks; absent for plane creates that append.",
+        desc: (
+          <>
+            The row that the edit writes. A <code className="inline">direct</code> or <code className="inline">nearest</code> pick sets <code className="inline">datum</code>. A <code className="inline">plane</code> edit that appends a row receives no <code className="inline">datum</code>.
+          </>
+        ),
       },
       {
         name: "index",
@@ -201,7 +217,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Index of <code className="inline">datum</code> in <code className="inline">data</code>. Returning a plain object splices it back at this index.
+            The position of <code className="inline">datum</code> in <code className="inline">data</code>. When <code className="inline">apply</code> returns a single object, Elicit.js writes the object at <code className="inline">index</code>.
           </>
         ),
       },
@@ -211,7 +227,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The full current dataset (read-only). Return a new array from <code className="inline">apply</code> for whole-dataset edits (create/remove).
+            Every row of the current dataset. Leave <code className="inline">data</code> unchanged. For a whole-dataset edit, such as <code className="inline">create</code> or <code className="inline">remove</code>, return a new array from <code className="inline">apply</code>.
           </>
         ),
       },
@@ -221,7 +237,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Live scales by channel name (<code className="inline">ctx.scales.x</code>, <code className="inline">.y</code>, …). Each has <code className="inline">invertValue(pixel)</code> / <code className="inline">encode(value)</code>.
+            The chart&rsquo;s current scales, keyed by channel name (<code className="inline">ctx.scales.x</code>, <code className="inline">ctx.scales.y</code>, …). Each scale provides <code className="inline">invertValue(pixel)</code> and <code className="inline">encode(value)</code>.
           </>
         ),
       },
@@ -231,7 +247,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            This edit’s governed channels, each <code className="inline">{'{'} name, field, scale {'}'}</code>. Empty when the edit named none (typical for bare <code className="inline">custom</code>).
+            The channels that this edit writes, each as <code className="inline">{'{'} name, field, scale {'}'}</code>. The list is empty when the edit names no channel, as a bare <code className="inline">custom</code> edit usually does.
           </>
         ),
       },
@@ -239,7 +255,11 @@ export const api: ApiEntry[] = [
         name: "markChannels",
         type: "object",
         default: "—",
-        desc: "The mark’s full channel map (name → ChannelSpec). Use to look up a sibling field the edit didn’t declare.",
+        desc: (
+          <>
+            Every channel spec of the mark, keyed by channel name. Read <code className="inline">markChannels</code> to find the field of a channel that the edit does not write.
+          </>
+        ),
       },
       {
         name: "event",
@@ -247,7 +267,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The raw DOM event (for modifiers like <code className="inline">shiftKey</code>). Prefer <code className="inline">edit.when</code> for arbitration when you can.
+            The DOM event, which carries modifier keys such as <code className="inline">shiftKey</code>. To choose between edits by modifier key, use <code className="inline">edit.when</code>.
           </>
         ),
       },
@@ -255,7 +275,11 @@ export const api: ApiEntry[] = [
         name: "node",
         type: "FeatureNode | null",
         default: "—",
-        desc: "The scene node the edit acts on: the one under the pointer, or the one a nearest, sweep or probe pick chose. Null when the gesture names no row (plane).",
+        desc: (
+          <>
+            The scene node that the edit acts on: the node under the pointer, or the node that a <code className="inline">nearest</code>, <code className="inline">sweep</code> or <code className="inline">probe</code> pick chose. <code className="inline">node</code> is <code className="inline">null</code> when the gesture names no row, as with a <code className="inline">plane</code> pick.
+          </>
+        ),
       },
       {
         name: "value",
@@ -263,7 +287,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Non-pixel gesture payload — e.g. the typed string from <code className="inline">editText</code>’s <code className="inline">commit</code>. Undefined for pointer gestures.
+            The value that a gesture carries in place of a pixel, such as the string that <code className="inline">editText</code> sends on <code className="inline">commit</code>. A pointer gesture leaves <code className="inline">value</code> undefined.
           </>
         ),
       },
@@ -271,12 +295,16 @@ export const api: ApiEntry[] = [
         name: "schema, width, height",
         type: "—",
         default: "—",
-        desc: "Dataset schema (for minting rows) and the plot’s inner pixel size (for plane-relative geometry like rotate).",
+        desc: (
+          <>
+            <code className="inline">schema</code> holds the dataset&rsquo;s schema, which an edit reads to mint a row. <code className="inline">width</code> and <code className="inline">height</code> give the plot&rsquo;s inner size in pixels, which <code className="inline">rotate</code> reads to find the plot&rsquo;s centre.
+          </>
+        ),
       },
     ],
     returns: (
       <>
-        A line-scoped or driver-backed edit sees more — <code className="inline">seriesKey</code>, <code className="inline">connect</code>, and the driver&rsquo;s own <code className="inline">session</code>. The TypeScript definitions carry the full shape.
+        A line edit, or an edit that a driver serves, also reads <code className="inline">seriesKey</code>, <code className="inline">connect</code> and the driver&rsquo;s own <code className="inline">session</code>. The TypeScript definitions list every field.
       </>
     ),
   },
@@ -284,7 +312,7 @@ export const api: ApiEntry[] = [
     name: "Edit catalogue",
     summary: (
       <>
-        Universal edits sit on <code className="inline">edit</code> itself (<code className="inline">edit.move</code>). A scoped family sits under the subject it is about, and that dotted path is also the edit&rsquo;s <code className="inline">type</code>: <code className="inline">edit.line.draw()</code> is <code className="inline">{'{'} type: "line.draw" {'}'}</code>.
+        A universal edit sits on <code className="inline">edit</code> itself, as <code className="inline">edit.move</code> does. A scoped edit sits under the subject that it edits, and the dotted path also sets the edit&rsquo;s <code className="inline">type</code>: <code className="inline">edit.line.draw()</code> returns <code className="inline">{'{'} type: "line.draw" {'}'}</code>.
       </>
     ),
     options: [
@@ -294,7 +322,7 @@ export const api: ApiEntry[] = [
         default: "gestures · handles",
         desc: (
           <>
-            Position. <code className="inline">move</code> inverts the pointer on each positional channel; the other three move or resize a two-endpoint span or a 2-D box.
+            <code className="inline">move</code> converts the pointer back into a value on each positional channel. <code className="inline">moveSpan</code>, <code className="inline">brushSpan</code> and <code className="inline">brushRect</code> move or resize a span between two endpoints, or a 2-D box.
           </>
         ),
       },
@@ -304,7 +332,7 @@ export const api: ApiEntry[] = [
         default: "gestures",
         desc: (
           <>
-            Magnitude and angle. The pointer&rsquo;s axial distance (<code className="inline">slide</code>), radius (<code className="inline">resize</code>) or angle about a pivot (<code className="inline">rotate</code>) inverts to a value.
+            <code className="inline">slide</code> converts the pointer&rsquo;s travel along an axis into a value. <code className="inline">resize</code> converts the pointer&rsquo;s distance from the mark&rsquo;s centre, and <code className="inline">rotate</code> converts the pointer&rsquo;s angle about a pivot.
           </>
         ),
       },
@@ -314,7 +342,7 @@ export const api: ApiEntry[] = [
         default: "gestures",
         desc: (
           <>
-            Discrete value. <code className="inline">cycle</code> advances a channel to its next domain value, and <code className="inline">toggle</code> flips a row in or out.
+            <code className="inline">cycle</code> advances a channel to the next value in the channel&rsquo;s domain. <code className="inline">toggle</code> adds a row to an empty slot, or removes the row from an occupied slot.
           </>
         ),
       },
@@ -324,7 +352,7 @@ export const api: ApiEntry[] = [
         default: "gestures · external controls",
         desc: (
           <>
-            Write a value into the channel&rsquo;s field. Its input is the value itself, so an external control drives it.
+            <code className="inline">set</code> writes a value into the channel&rsquo;s field. <code className="inline">set</code> takes the value itself as input, so an external control can drive <code className="inline">set</code>.
           </>
         ),
       },
@@ -332,25 +360,41 @@ export const api: ApiEntry[] = [
         name: "rank",
         type: "drag",
         default: "gestures",
-        desc: "Drag a row to a new place in the order.",
+        desc: (
+          <>
+            <code className="inline">rank</code> moves a dragged row to a new place in the order.
+          </>
+        ),
       },
       {
         name: "create · remove",
         type: "click",
         default: "existence",
-        desc: "Mint a datum from the pointer, or delete the target.",
+        desc: (
+          <>
+            <code className="inline">create</code> mints a datum at the pointer, and <code className="inline">remove</code> deletes the target row.
+          </>
+        ),
       },
       {
         name: "editText",
         type: "dblclick",
         default: "sticker",
-        desc: "Open an inline editor over the mark and write the typed string back.",
+        desc: (
+          <>
+            <code className="inline">editText</code> opens an inline editor over the mark on a double-click, and writes the typed string to the row.
+          </>
+        ),
       },
       {
         name: "select",
         type: "click",
         default: "selection",
-        desc: "Chart state, not a data row — which rows the chart considers selected.",
+        desc: (
+          <>
+            <code className="inline">select</code> sets which rows the chart selects. The chart keeps the selection in its own state, so <code className="inline">select</code> writes no row and adds no undo step.
+          </>
+        ),
       },
       {
         name: "custom",
@@ -358,7 +402,7 @@ export const api: ApiEntry[] = [
         default: "gestures",
         desc: (
           <>
-            An arbitrary <code className="inline">(ctx) ={'>'} …</code> over the full EditContext, for anything the named edits do not cover.
+            <code className="inline">custom</code> runs your own <code className="inline">(ctx) ={'>'} …</code> function on the full EditContext, for a change that no named edit makes.
           </>
         ),
       },
@@ -368,7 +412,7 @@ export const api: ApiEntry[] = [
         default: "sweep · existence",
         desc: (
           <>
-            <code className="inline">anchor</code>, <code className="inline">newSeries</code>, <code className="inline">draw</code>, <code className="inline">sweep</code>, <code className="inline">removeSeries</code>, <code className="inline">moveSeries</code> — author, reshape and move connected paths. Needs a series-grouping mark.
+            <code className="inline">anchor</code>, <code className="inline">newSeries</code>, <code className="inline">draw</code>, <code className="inline">sweep</code>, <code className="inline">removeSeries</code> and <code className="inline">moveSeries</code> add, reshape, move and delete lines. Each one requires a mark that groups points into series.
           </>
         ),
       },
@@ -378,7 +422,7 @@ export const api: ApiEntry[] = [
         default: "axis",
         desc: (
           <>
-            Reshape a positional <b>domain</b> rather than the dataset: drag an axis end to rescale it.
+            <code className="inline">edit.axis.scale</code> writes a positional domain in place of the dataset. Drag an end of the axis to rescale the axis.
           </>
         ),
       },
@@ -388,7 +432,7 @@ export const api: ApiEntry[] = [
         default: "view",
         desc: (
           <>
-            Move the view rather than the dataset: zoom with the wheel, or drag the plot to pan. Declared in the spec&rsquo;s <code className="inline">view</code>. See <a href="/editing/axis#wheel">Zoom &amp; pan</a>.
+            <code className="inline">zoom</code> and <code className="inline">pan</code> change the view and leave the dataset unchanged. Zoom with the wheel, or drag the plot to pan. Declare both edits in the spec&rsquo;s <code className="inline">view</code>. See <a href="/editing/axis#wheel">Zoom &amp; pan</a>.
           </>
         ),
       },
@@ -398,7 +442,7 @@ export const api: ApiEntry[] = [
         default: "axis · legend",
         desc: (
           <>
-            Add, rename and remove categories, on an axis or a legend. <code className="inline">categories()</code> returns three edits — spread it.
+            <code className="inline">edit.scale.categories</code> adds, renames and removes categories on an axis or a legend. <code className="inline">categories()</code> returns three edits, so spread the result into <code className="inline">edits</code>.
           </>
         ),
       },
@@ -406,13 +450,21 @@ export const api: ApiEntry[] = [
         name: "edit.legend.category · edit.legend.value",
         type: "legend",
         default: "legend",
-        desc: "Turn a legend into an input: click a swatch, or drag the ramp handle.",
+        desc: (
+          <>
+            <code className="inline">category</code> and <code className="inline">value</code> turn a legend into an input. Click a swatch to set a category, or drag the ramp handle to set a value.
+          </>
+        ),
       },
       {
         name: "edit.stack.cut · edge · merge",
         type: "stack",
         default: "sweep · handles",
-        desc: "Divide a whole among rows: split a segment, move value across a boundary, fuse two back into one.",
+        desc: (
+          <>
+            <code className="inline">cut</code> splits a segment in two, <code className="inline">edge</code> moves value across a boundary, and <code className="inline">merge</code> fuses two segments back into one. Each one keeps the stack&rsquo;s total.
+          </>
+        ),
       },
       {
         name: "edit.trend.*",
@@ -420,7 +472,7 @@ export const api: ApiEntry[] = [
         default: "trend",
         desc: (
           <>
-            <code className="inline">intercept</code>, <code className="inline">slope</code>, <code className="inline">interceptSpread</code>, <code className="inline">slopeSpread</code> — edit a parametric line by its parameters.
+            <code className="inline">intercept</code>, <code className="inline">slope</code>, <code className="inline">interceptSpread</code> and <code className="inline">slopeSpread</code> edit a parametric line through the line&rsquo;s parameters.
           </>
         ),
       },
@@ -428,19 +480,31 @@ export const api: ApiEntry[] = [
         name: "edit.waffle.fill",
         type: "waffle",
         default: "waffle",
-        desc: "Fill up to the exact cell under the pointer.",
+        desc: (
+          <>
+            <code className="inline">fill</code> fills the waffle up to the cell under the pointer.
+          </>
+        ),
       },
       {
         name: "edit.network.connect · rewire · reverse",
         type: "network",
         default: "network",
-        desc: "Build a network's topology. Nodes themselves are plain create / remove.",
+        desc: (
+          <>
+            <code className="inline">connect</code>, <code className="inline">rewire</code> and <code className="inline">reverse</code> add and change the links of a network. Add and delete nodes with <code className="inline">create</code> and <code className="inline">remove</code>.
+          </>
+        ),
       },
       {
         name: "edit.hierarchy.nest",
         type: "drag",
         default: "hierarchy",
-        desc: "Drag a node into a container, or out of one. It writes the nesting table.",
+        desc: (
+          <>
+            <code className="inline">nest</code> moves a dragged node into a container or out of one, and writes the change to the nesting table.
+          </>
+        ),
       },
       {
         name: "edit.geo.*",
@@ -448,7 +512,7 @@ export const api: ApiEntry[] = [
         default: "geo",
         desc: (
           <>
-            <code className="inline">move</code>, <code className="inline">create</code>, <code className="inline">draw</code>, <code className="inline">moveSeries</code>, <code className="inline">brush</code>, <code className="inline">createRect</code> — the universal edits on a map&rsquo;s <code className="inline">lon</code>/<code className="inline">lat</code> channels, placed through the chart&rsquo;s projection.
+            <code className="inline">move</code>, <code className="inline">create</code>, <code className="inline">draw</code>, <code className="inline">moveSeries</code>, <code className="inline">brush</code> and <code className="inline">createRect</code> act like the universal edits on a map&rsquo;s <code className="inline">lon</code> and <code className="inline">lat</code> channels, and place each value through the chart&rsquo;s projection.
           </>
         ),
       },
@@ -458,14 +522,14 @@ export const api: ApiEntry[] = [
         default: "gestures",
         desc: (
           <>
-            Not an edit — the arbitration predicates for an edit&rsquo;s <code className="inline">when</code> (<code className="inline">when.shift</code>, <code className="inline">when.alt</code>, …).
+            <code className="inline">edit.when</code> holds the predicates that an edit&rsquo;s <code className="inline">when</code> option takes (<code className="inline">when.shift</code>, <code className="inline">when.alt</code>, …). A predicate picks which edit takes a gesture.
           </>
         ),
       },
     ],
     returns: (
       <>
-        See <a href="/editing/gestures">Gestures</a>, <a href="/editing/sweep">Sweep</a>, <a href="/editing/existence">Existence</a> and each mark&rsquo;s page for a factory&rsquo;s own options. There is no <code className="inline">edit.face.*</code>: a face is a composite of ordinary marks, so its parameters take the universal edits.
+        <a href="/editing/gestures">Gestures</a>, <a href="/editing/sweep">Sweep</a>, <a href="/editing/existence">Existence</a> and each mark&rsquo;s page list a factory&rsquo;s own options. A face is a composite of ordinary marks, so a face&rsquo;s parameters take the universal edits, and Elicit.js has no <code className="inline">edit.face.*</code> family.
       </>
     ),
   },

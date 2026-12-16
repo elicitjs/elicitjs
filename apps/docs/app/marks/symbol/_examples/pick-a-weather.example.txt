@@ -33,10 +33,9 @@ const chart = Elicit({
         },
       },
     }),
-    // A glyph legend that doubles as a picker:
-    // legendSymbol draws the row of glyphs,
-    // edit.legend.category() makes each one
-    // click-to-set the category.
+    // `legendSymbol` draws the row of glyphs, and
+    // `edit.legend.category()` sets `sky` to the glyph
+    // you click.
     legendSymbol({
       anchor: "bottom",
       swatchSize: 22,

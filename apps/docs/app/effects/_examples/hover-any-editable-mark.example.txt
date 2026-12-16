@@ -27,8 +27,8 @@ const chart = Elicit({
     bar({
       channels: {
         x: { field: "cat" },
-        // A plain direct-pick edit: you point straight
-        // at the bar. `hovered` applies to it like any
+        // A direct-pick edit: you press on the bar
+        // itself. `hovered` outlines the bar like any
         // other editable mark.
         y: {
           field: "n",

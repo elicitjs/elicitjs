@@ -23,8 +23,8 @@ const chart = Elicit({
     },
   },
   guides: [
-    // The plan spans 40 × 30 m, so a point on it reads
-    // in metres.
+    // The plan spans 40 × 30 m, so a point's x and y
+    // read in metres on the plan.
     guides.image({
       src: "/images/floorplan.svg",
       x: [0, 40],

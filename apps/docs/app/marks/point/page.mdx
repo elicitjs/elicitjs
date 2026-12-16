@@ -20,43 +20,43 @@ export default function Layout({ children }) {
 
 # Point
 
-<Lead>`point` draws one dot per row at `x`/`y`, for scatter plots and creatable points. `size`, `fill`, `stroke` and `angle` are channels like any other. The default shape is a circle; `shape: 'square'` draws a centred square of side `2 × size` that rotates about its centre.</Lead>
+<Lead>`point` draws one dot per row at the row's `x` and `y`, for scatter plots and for points that you add by clicking. `size` sets the radius in px, and `fill`, `stroke` and `angle` encode fields as on any mark. `shape` defaults to `'circle'`. `shape: 'square'` draws a square of side `2 × size`, centred on the point. An `angle` channel rotates the square about the square's centre.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="channels" title="Channels: size, fill, colour">
+<Section id="channels" title="Size and colour channels">
 
-A numeric field can drive the radius (`size`) and a continuous colour ramp at once. A categorical field drives the ordinal palette. Constants and fields mix on the same mark.
+A quantitative field can set both the radius, on `size`, and the colour, on `fill` with a `sequential` scale. On `fill`, a categorical field takes an `ordinal` scale, which gives each category its own hue. One mark can mix constant channels and field channels.
 
 <Example
   code={sequentialFillSizeFromANumber}
-  title="Sequential fill + size from a number"
-  blurb="A numeric field drives both the continuous colour ramp and the radius."
+  title="Dots coloured and sized by weight"
+  blurb="weight sets both the fill colour, through a sequential scale, and the radius of each dot."
 />
 
 <Example
   code={constantStyleShorthands}
-  title="Constant style shorthands"
-  blurb="Outlined, semi-transparent dots via top-level stroke / strokeWidth / opacity."
+  title="Dots styled by constant options"
+  blurb="fill, opacity and size on the mark give every dot the same colour, transparency and radius."
 />
 
-A `symbol` channel draws each point as a glyph, an emoji or a unicode shape, sized by `size`; see [Symbol](/marks/symbol). `point` draws a symbol as text, so an SVG path string as a symbol logs a warning. For path shapes, use [`plot.shape()`](/marks/shape).
+A `symbol` channel draws each point as a text glyph, such as an emoji or a unicode shape, sized by `size`. See [Symbol](/marks/symbol). `point` draws the symbol as text, so Elicit.js logs a warning when a symbol is an SVG path string. For path shapes, use [`plot.shape()`](/marks/shape).
 
-`tip: true` shows a tooltip of the row under the pointer, on `point` and every other mark. Drags work through it. See [Tooltips](/guides/tooltips#tips).
+`tip: true` shows a tooltip for the row under the pointer, on `point` and on every other mark. A drag on a dot still edits the row while the tooltip shows. See [Tooltips](/guides/tooltips#tips).
 
 </Section>
 
-<Section id="heatmap" title="Heatmap of circles / squares">
+<Section id="heatmap" title="A heatmap of circles or squares">
 
-Put a category on both `x` and `y` and each dot centres at that intersection, giving a grid heatmap. `fill` encodes the value as colour and `size` as radius, so magnitude reads twice. `shape: 'square'` swaps circles for centred squares. Use `rect` for filled cells that tile the plane. The `size` scale is invertible, so `resize()` on it drags a dot's radius back to a value, and its colour re-derives from the same field.
+With a categorical field on both `x` and `y`, each dot centres where the row's two categories meet, and the dots form a grid. `fill` encodes the value as colour, and `size` encodes the same value as radius. `shape: 'square'` draws centred squares in place of circles. Use `rect` for filled cells that tile the plot. `resize()` on `size` converts the dragged radius back through the `size` scale into a new value. The dot's colour re-derives from the same field.
 
 <Example
   code={heatmapOfCircles}
-  title="Sized, coloured grid"
-  blurb="Category on x and y; size and fill both ramp off the value field."
+  title="A grid of dots sized and coloured by load"
+  blurb="day on x and slot on y place each dot. size and fill both encode load."
   try={(
     <>
-      <b>Drag</b> a dot to resize it and set its value.
+      <b>Drag</b> a dot's edge outward or inward. The radius sets load, and the colour follows.
     </>
   )}
 />
@@ -65,15 +65,15 @@ Put a category on both `x` and `y` and each dot centres at that intersection, gi
 
 <Section id="editing" title="Moving points in 2D">
 
-When both `x` and `y` carry a drag, the pointer inverts through both positional scales.
+When one `move()` edit covers both `x` and `y`, a drag converts the pointer back through both positional scales and writes both fields.
 
 <Example
   code={ex2dMoveScatter}
-  title="2D move (scatter)"
-  blurb="A single move edit writes both x and y when you drag a dot."
+  title="Dragging a dot in two dimensions"
+  blurb={'move(["x", "y"]) in edits writes both x and y of the dot you drag.'}
   try={(
     <>
-      <b>Drag</b> a dot anywhere.
+      <b>Drag</b> a dot anywhere in the plot. The dot's x and y follow the pointer.
     </>
   )}
 />
@@ -82,15 +82,15 @@ When both `x` and `y` carry a drag, the pointer inverts through both positional 
 
 <Section id="creating" title="Adding points">
 
-`create()` on a `point` inverts the pointer through the `x` and `y` scales to mint a datum. A move-drag is on the same mark here, so the creator uses `gesture: "dblclick"` to keep the two gestures apart. See [Create · Remove · Anchors](/editing/existence) for the full model and which marks can create.
+`create()` on a `point` converts the pointer back through the `x` and `y` scales and mints a row at that position. In this example, `move()` on the same mark takes drags, so `create()` takes `gesture: "dblclick"` to keep the two gestures apart. [Create · Remove · Anchors](/editing/existence) explains creation in full and lists the marks that can create rows.
 
 <Example
   code={clickToAddPoints}
-  title="Double-click to add a point"
-  blurb={"create({ gesture: \"dblclick\" }) mints a datum at the pointer; group comes from the schema default; count({ max }) caps the dataset."}
+  title="Adding a point with a double-click"
+  blurb={'create({ gesture: "dblclick" }) mints a row at the pointer. The new row takes group from the schema default, and count({ max: 10 }) caps the dataset at 10 rows.'}
   try={(
     <>
-      <b>Double-click</b> empty space to add a point · <b>drag</b> to move it.
+      <b>Double-click</b> empty space to add a point, then <b>drag</b> the point to move it.
     </>
   )}
 />
@@ -99,17 +99,17 @@ When both `x` and `y` carry a drag, the pointer inverts through both positional 
 
 <Section id="angle" title="Rotating squares and ticks">
 
-An `angle` channel orients a mark about its centre. Degrees follow the math convention (0° = +x, counter-clockwise). `rotate()` inverts the pointer through the same scale. Squares use `point({ shape: 'square' })`. Short `tickX` / `tickY` segments (with `length`) rotate the same way, as directional markers on a scatter.
+An `angle` channel rotates a mark about the mark's centre. `angle` takes degrees in the math convention: 0° points along +x, and angles increase counter-clockwise. `rotate()` converts the pointer's angle about the pivot back through the `angle` scale. Draw squares with `point({ shape: 'square' })`. A `tickX` or `tickY` with `length` draws a short segment that rotates the same way, as a direction marker on a scatter.
 
-Picking follows the rotation: a proximity pick measures a tick where it is drawn, and hover and selection outlines turn with the mark.
+A nearest pick measures the distance to a rotated tick as drawn. Hover and selection outlines turn with the mark.
 
 <Example
   code={scatterOfRotatableSquares}
   title="Scatter of rotatable squares"
-  blurb={"shape: 'square' plus angle with rotate({ pivot: 'mark', fold: false, pick: 'direct' })."}
+  blurb={"shape: 'square' draws squares. rotate({ pivot: 'mark', fold: false, pick: 'direct' }) on angle spins the square you grab about the square's own centre, through the full circle."}
   try={(
     <>
-      <b>Drag</b> a square to spin it.
+      <b>Drag</b> a square to spin it. The square's theta follows the pointer's angle.
     </>
   )}
 />
@@ -117,7 +117,7 @@ Picking follows the rotation: a proximity pick measures a tick where it is drawn
 <Example
   code={scatterOfRotatableTicks}
   title="Scatter of rotatable ticks"
-  blurb="tickX with length centres a short vertical segment on (x, y); angle rotates it about that midpoint — a lean / direction marker."
+  blurb="tickX with length: 36 centres a short vertical segment on each row's x and y. angle rotates the segment about its midpoint, so each tick shows a direction."
   try={(
     <>
       <b>Drag</b> a tick to spin it.
@@ -128,11 +128,11 @@ Picking follows the rotation: a proximity pick measures a tick where it is drawn
 <Example
   code={grabbingASpunTickFromNearby}
   title="Grabbing a spun tick from nearby"
-  blurb="pick: 'nearest' with a 12px threshold. The catchment tracks each tick's drawn arm, so the flat one is grabbable along the horizontal."
+  blurb={"pick: 'nearest' grabs a tick within 12 px of the pointer, and guide: { catchment: true } draws that 12 px reach. Elicit.js measures the distance to each tick as drawn, so you grab the flat tick along its horizontal arm."}
   try={(
     <>
-      <b>Drag</b> from just off either tick — including off the END of the flat
-      one, well away from the vertical it would sit on at 0°.
+      <b>Drag</b> from a few pixels off either tick, including past the end of the flat
+      tick, far from where an unrotated tick would stand. The tick moves up or down with the pointer.
     </>
   )}
 />

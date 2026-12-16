@@ -31,7 +31,8 @@ const chart = Elicit({
   },
   data: [{ q: "2027 GDP", lo: 2.5, mean: 4, hi: 7 }],
   constraints: [
-    // Drag the mean: lo and hi move by the same amount.
+    // Drag the mean, and `lo` and `hi` move with the
+    // mean.
     follow({
       field: ["lo", "hi"],
       lead: "mean",

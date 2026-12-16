@@ -1,6 +1,6 @@
-// U.S. motor-vehicle deaths per year (NHTSA/FARS,
-// rounded). 1968-1990 is the record; the rest is what
-// you believe happened.
+// `record` holds U.S. motor-vehicle deaths per year
+// from NHTSA FARS, rounded, for 1968 to 1990. You draw
+// the years after 1990.
 const record = [
   [1968, 52725],
   [1969, 53543],
@@ -82,8 +82,8 @@ const chart = Elicit({
     },
   },
   data: record,
-  // the record is fact: undraggable, unsweepable,
-  // unpickable
+  // `lock: "seed"` locks the record, so no drag, sweep
+  // or pick changes the record's rows.
   lock: "seed",
   axes: {
     x: {
@@ -95,17 +95,19 @@ const chart = Elicit({
       grid: true,
     },
   },
-  // Stage 0 = you draw. Stage 1 = the answer is on
-  // screen, drawing is over.
+  // In stage 0 you draw. In stage 1 the chart shows the
+  // answer, and the draw edit is off.
   stageLabels: ["draw", "revealed"],
   guides: [
-    // The years you were given (the NYT's grey box).
+    // The grey region marks the years that the chart
+    // gives, as in the NYT original.
     guides.region({
       x: [1968, 1990],
       fill: "#94A5B3",
       opacity: 0.12,
     }),
-    // The endpoint readouts.
+    // This guide labels the record's first and last
+    // values.
     guides.custom(({ data, scales }) =>
       [1968, 1990]
         .map((y) => data.find((d) => d.year === y))
@@ -120,9 +122,9 @@ const chart = Elicit({
           fill: "#20555A",
         })),
     ),
-    // The answer key. Not data — it is not elicited, so
-    // it is a guide, and it stays out of getData(). It
-    // appears when the chart advances to stage 1.
+    // The answer key is a guide, not data, so
+    // `getData()` leaves the answer key out. The guide
+    // draws the true line from stage 1 on.
     guides.custom(({ scales, stage }) =>
       stage < 1
         ? []
@@ -150,8 +152,9 @@ const chart = Elicit({
         x: { field: "year" },
         y: { field: "deaths" },
       },
-      // One drag per year column. `stage: 0` retires
-      // the edit once you've asked to see the answer.
+      // The draw edit writes one point per year column.
+      // `stage: 0` turns the edit off when the chart
+      // moves to stage 1.
       edits: [
         edit.line.draw({
           samples: d3.range(1991, 2017),

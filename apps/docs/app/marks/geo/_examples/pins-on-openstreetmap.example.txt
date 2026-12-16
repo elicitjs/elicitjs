@@ -7,8 +7,8 @@ const chart = Elicit({
     bottom: 0,
     left: 0,
   },
-  // No GeoJSON needed: fit the projection to a
-  // two-corner lon/lat box.
+  // The projection fits a two-corner lon/lat box, so
+  // the chart needs no GeoJSON.
   projection: {
     type: "mercator",
     domain: {
@@ -29,7 +29,8 @@ const chart = Elicit({
     place: { type: "categorical" },
   },
   marks: [
-    // defaults to OSM standard + its attribution
+    // `geoTile()` defaults to OSM standard tiles and
+    // the OSM attribution.
     geoTile(),
 
     geoPoint({

@@ -1,7 +1,7 @@
-// Daily highs that touch both ends of the scale.
-// `padding` lets a point on the edge draw whole; `clip:
-// false` keeps the latest reading's label in the
-// margin.
+// The daily highs reach both ends of the domain, 0 and
+// 40. `padding` lets a point on the edge draw whole.
+//     `clip: false` on the text mark draws the latest
+//     reading's label in the margin.
 const data = d3.range(30).map((day) => ({
   day,
   high: Math.max(
@@ -39,7 +39,8 @@ const chart = Elicit({
     },
   },
   data,
-  // Clip to the plot, grown by 6 px on every side.
+  // The clip spans the plot, grown by 6 px on every
+  // side.
   clip: { padding: 6 },
   view: {
     edits: [
@@ -70,9 +71,9 @@ const chart = Elicit({
         },
       },
     }),
-    // Pinned 8 px past the plot's right edge, at the
-    // latest day's value. `clip: false` lets it draw in
-    // the margin.
+    // The label sits 8 px past the plot's right edge,
+    // at the latest day's value. `clip: false` lets the
+    // label draw in the margin.
     text({
       clip: false,
       textAnchor: "start",

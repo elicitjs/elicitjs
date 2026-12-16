@@ -1,8 +1,7 @@
-// themes.dark carries a `background` token, so the
-// chart paints its own dark surface — light ink, light
-// labels, slate grid, no host CSS required. The same
-// spec renders identically light or dark; only the
-// theme changes.
+// `themes.dark` sets a `background` token, so the chart
+// paints its own dark surface and needs no CSS from the
+// host page. Change only `theme` to draw this spec
+// light.
 const chart = Elicit({
   width: 440,
   height: 240,

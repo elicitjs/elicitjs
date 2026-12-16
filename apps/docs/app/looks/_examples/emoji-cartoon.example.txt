@@ -2,7 +2,8 @@ const chart = Elicit({
   width: 380,
   height: 250,
   renderer: "canvas",
-  // An emoji is text, which only a shader look reaches.
+  // The `symbol` channel draws each emoji as text, so
+  // only a shader look covers the emoji.
   looks: [looks.cartoon()],
   margins: {
     top: 16,

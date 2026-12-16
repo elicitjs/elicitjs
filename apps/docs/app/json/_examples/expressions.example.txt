@@ -1,5 +1,5 @@
-// An "expr" is a function written as text. Its
-// variables depend on the option.
+// An `expr` is a function written as text. The option
+// sets which variables the text can read.
 const json = {
   width: 420,
   height: 260,
@@ -23,7 +23,8 @@ const json = {
     },
     kind: { type: "categorical" },
   },
-  // The rows that are given stay fixed.
+  // `lock` fixes the actual rows, so only the forecast
+  // bars move.
   lock: { expr: "datum.kind == 'actual'" },
   marks: [
     {
@@ -34,16 +35,16 @@ const json = {
           field: "rate",
           edit: { type: "move" },
         },
-        // A derived channel: recomputed from the row
-        // after every edit.
+        // The fill expression recomputes the colour
+        // from the row after every edit.
         fill: {
           expr: "datum.kind == 'actual' ? '#94A5B3' : datum.rate > 5 ? '#EE7B5E' : '#50AEB7'",
         },
       },
     },
   ],
-  // A guide option reads the chart: here, the mean of a
-  // column.
+  // A guide option reads the chart's context. This rule
+  // sits at the mean of the `rate` column.
   guides: [
     {
       type: "rule",

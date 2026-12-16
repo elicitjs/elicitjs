@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.tick', 'plot.tickY', 'plot.tickX'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">tick</code> infers the value axis from which axis is a band; <code className="inline">tickY</code> marks a value on y (spans the x band), <code className="inline">tickX</code> on x.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">tickY</code> draws the value on y, across the x band. <code className="inline">tickX</code> draws the value on x, across the y band. <code className="inline">tick</code> infers the value axis from the channels and scales. All three take these options.
       </>
     ),
     signatures: [
@@ -21,7 +21,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            One band axis (span) + one linear axis (the marked value). See <b>Channels</b>.
+            The channels: a band axis that the tick crosses, and a linear axis for the value. See <b>Channels</b>.
           </>
         ),
       },
@@ -31,7 +31,7 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            Which axis the value runs along (<code className="inline">'vertical'</code> = y). Inferred from which axis is a band; <code className="inline">tickY / tickX</code> pin it.
+            Sets the value axis: <code className="inline">'vertical'</code> puts the value on y, and <code className="inline">'horizontal'</code> on x. When <code className="inline">orientation</code> is unset, <code className="inline">tick</code> infers the value axis from the span channels, then from the axis that has a band scale, then from the single bound axis. <code className="inline">tickY</code> and <code className="inline">tickX</code> set the orientation.
           </>
         ),
       },
@@ -39,7 +39,11 @@ export const api: ApiEntry[] = [
         name: "inset",
         type: "number",
         default: "0",
-        desc: "Pixels to shrink each end of the span.",
+        desc: (
+          <>
+            Shortens each end of the tick by this many px. <code className="inline">length</code> takes precedence over <code className="inline">inset</code>.
+          </>
+        ),
       },
       {
         name: "length",
@@ -47,7 +51,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Explicit centred span length in pixels. On a band axis it centres in the band; when the span axis also has a channel (e.g. scatter <code className="inline">x</code>+<code className="inline">y</code>), it centres on that channel’s encoded position so a short tick sits on the datum.
+            Sets a fixed tick length in px. On a band axis, the tick centres in the band. When the crossing axis also has a channel, as in a scatter with <code className="inline">x</code> and <code className="inline">y</code>, the tick centres on that channel&rsquo;s position, so a short tick sits on the row&rsquo;s point.
           </>
         ),
       },
@@ -55,39 +59,51 @@ export const api: ApiEntry[] = [
         name: "edits",
         type: "Edit[]",
         default: "—",
-        desc: "Mark-level edits; per-channel edits live in the channels map.",
+        desc: (
+          <>
+            The edits that act on the whole mark. An edit on one channel goes in <code className="inline">channels</code>.
+          </>
+        ),
       },
       {
         name: "stroke, strokeWidth, …",
         type: "style",
         default: "stroke:'steelblue'",
-        desc: "Style shorthands / channels.",
+        desc: (
+          <>
+            Constant styles for every tick, set on the mark. <code className="inline">strokeWidth</code> defaults to <code className="inline">2</code>.
+          </>
+        ),
       },
     ],
     channels: [
       {
         name: "x",
         type: "band | linear",
-        desc: "Category (band) or value (linear), per orientation.",
+        desc: (
+          <>
+            The category on a band scale for <code className="inline">tickY</code>, or the value on a linear scale for <code className="inline">tickX</code>.
+          </>
+        ),
       },
       {
         name: "y",
         type: "band | linear",
         desc: (
           <>
-            The other axis; the value axis carries <code className="inline">edit: move()</code> to drag the tick.
+            The value on a linear scale for <code className="inline">tickY</code>, or the category on a band scale for <code className="inline">tickX</code>. Put <code className="inline">edit: move()</code> on the value channel to drag the tick.
           </>
         ),
       },
       {
         name: "stroke, strokeWidth, opacity",
         type: "const | field",
-        desc: "Standard style surface.",
+        desc: "A constant, or a field converted through the channel’s scale.",
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one <code className="inline">line</code> per datum (a bar with zero thickness).
+        A <b>mark</b> that draws one <code className="inline">line</code> per row.
       </>
     ),
   },

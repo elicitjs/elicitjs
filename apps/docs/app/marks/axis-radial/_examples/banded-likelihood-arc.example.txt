@@ -8,7 +8,8 @@ const chart = Elicit({
     left: 64,
   },
   axes: false,
-  // long labels spill into the margin
+  // `overflow: "visible"` lets the long labels draw
+  // into the margin.
   overflow: "visible",
   data: [{ chance: "TOSSUP" }],
   schema: {
@@ -37,8 +38,9 @@ const chart = Elicit({
           field: "chance",
           scale: { range: [180, 0] },
         },
-        // RdBu is red→blue natively; reverse for the
-        // D→R (blue→red) reading.
+        // `dddiverging` runs from blue to coral.
+        // `reverse: true` flips the scheme, so VERY
+        // LIKELY D takes coral.
         fill: {
           field: "chance",
           scale: {

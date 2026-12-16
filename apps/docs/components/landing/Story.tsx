@@ -389,10 +389,12 @@ export function Story() {
     <section className="story" aria-labelledby="story-title">
       <header className="story-intro">
         <p className="story-kicker">How it works</p>
-        <h2 id="story-title">From a question to an interface</h2>
+        <h2 id="story-title">Building an interface from a question</h2>
         <p>
-          Elicit.js describes an interface as data, marks, edits and constraints. Scroll through how each
-          part works, and try every step on the live interface beside it.
+          Elicit.js builds an interface from the data you want back, the marks that draw the data, the
+          edits that change it and the constraints that correct each change. Each step below adds one
+          part. Scroll to run the step&rsquo;s gesture on the live interface beside it, or try the
+          gesture yourself.
         </p>
       </header>
 
@@ -464,7 +466,7 @@ export function Story() {
                 {step.view === 'chat' ? (
                   <div className="story-chat">
                     <p className="story-msg is-person">Help me plan a calmer week.</p>
-                    <p className="story-msg">First, how do you split a typical day? Drag the bars. They always add up to 24 hours.</p>
+                    <p className="story-msg">First, how do you split a typical day? Drag the bars. The four bars always add up to 24 hours.</p>
                     <div className="story-card">
                       <div className="story-fit" ref={slotRef} />
                       <p className="story-reads" aria-live="polite"><b>The agent reads</b> {answer}</p>
@@ -476,8 +478,8 @@ export function Story() {
                       <li className="is-person">Add a question to onboarding: how people split their day.</li>
                       <li><code>elicitjs_docs(&quot;maintainSum&quot;)</code></li>
                       <li>Wrote <code>DaySplit.tsx</code> and <code>day-spec.js</code></li>
-                      <li><code>check_spec</code> → nothing to fix</li>
-                      <li><code>check_spec</code> with steps: drag Work to 12 → the four still add up to 24</li>
+                      <li><code>check_spec</code> found nothing to fix</li>
+                      <li><code>check_spec</code> dragged Work to 12 hours, and the four activities still add up to 24</li>
                     </ol>
                     <div className="story-preview">
                       <div className="story-preview-bar" aria-hidden="true"><i /><i /><i /><span>localhost:3000/onboarding</span></div>
@@ -516,7 +518,7 @@ export function Story() {
 
       <div className="story-end">
         <h2>Ask with anything</h2>
-        <p>Start with a widget, or write your own spec. Every gesture comes back as rows.</p>
+        <p>Start from a widget, or write your own spec. Elicit.js writes every gesture to the rows that <code className="inline">getData()</code> returns.</p>
         <div className="landing-actions">
           <Link className="landing-btn is-primary" href="/start">Get started</Link>
           <Link className="landing-btn" href="/concepts">Read the docs</Link>

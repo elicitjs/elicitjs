@@ -18,38 +18,38 @@ export default function Layout({ children }) {
 
 # Mark-specific & path edits
 
-<Lead>Some edits work on a whole line or stack rather than one row. `edit.line.sweep()` repaints points across columns, and `edit.line.anchor()` builds connected paths. `edit.stack.edge()` and `edit.stack.cut()` reallocate slices in pies and stacked bars.</Lead>
+<Lead>The `edit.line.*` and `edit.stack.*` edits change a line or a stack as a whole. `edit.line.sweep()` repaints a line's points across the columns that a drag crosses, and `edit.line.anchor()` adds points to a line. `edit.stack.edge()` and `edit.stack.cut()` move value between the slices of a pie or a stacked bar.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="sweep" title="Line sweep (you-draw-it)">
+<Section id="sweep" title="Sweeping a line">
 
-`edit.line.sweep()` sets each point's value as the pointer crosses its column. The `x` positions stay fixed and the curve follows the drag. It is shorthand for `move({ pick: "sweep", guide: true })` on a line, the form the first two examples use.
+`edit.line.sweep()` sets each point's value as the pointer crosses the point's column, as in a you-draw-it chart. The `x` positions stay fixed, and the curve follows the drag. `edit.line.sweep()` builds `move({ pick: "sweep", guide: true })` and limits the edit to marks that group points into series. The first two examples write the `move` form.
 
 <Example
   code={drawACurve}
-  title="Sweep to shape a curve"
-  blurb={"edit: move({ pick: \"sweep\" }) on the y channel paints values as you drag horizontally."}
+  title="Shaping a curve with a sweep"
+  blurb='The y channel carries move({ pick: "sweep", guide: true }). A horizontal drag sets the y value of each point that the pointer passes.'
   try={(
     <>
-      <b>Sweep</b> left-to-right across the chart.
+      <b>Sweep</b> left to right across the chart. Each point takes the pointer's height as the pointer crosses the point's column.
     </>
   )}
 />
 
 </Section>
 
-<Section id="series" title="Series-scoped multi-line sweeps">
+<Section id="series" title="Sweeping one line among several">
 
-When several lines share a plot, a sweep locks onto the nearest line when the drag starts and paints only that series. The other series stay as they are.
+When several lines share a plot, a sweep takes the line nearest the press and paints only that line's series. The other series keep their values.
 
 <Example
   code={twoLinesSweptIndependently}
   title="Two lines swept independently"
-  blurb="The sweep locks onto the closest series at the start of the drag."
+  blurb="The sweep takes the series closest to the press and paints only that series for the whole drag."
   try={(
     <>
-      <b>Sweep</b> over one line to reshape it; the other remains fixed.
+      <b>Sweep</b> over one line to reshape the line. The other line keeps its values.
     </>
   )}
 />
@@ -58,31 +58,31 @@ When several lines share a plot, a sweep locks onto the nearest line when the dr
 
 <Section id="band" title="Sweeping a band">
 
-Put `edit.line.sweep()` on both edges of an `areaY` band, `y1` and `y2`. A sweep locks onto the edge whose handle is nearest where the drag starts, and paints that edge alone. The other edge stays where it is. Dragging a single handle still moves just that point.
+Put `edit.line.sweep()` on both edges of an `areaY` band, `y1` and `y2`. A sweep takes the edge whose handle lies nearest the press and paints only that edge. The other edge keeps its values. A vertical drag from a handle changes only that handle's point, and a drag across columns paints each point of the same edge that the pointer crosses.
 
 <Example
   code={sweepABand}
-  title="Sweep an uncertainty band"
-  blurb={"edit.line.sweep() on y1 and y2 — each sweep paints one edge; ordering keeps lo ≤ hi."}
+  title="Sweeping the two edges of an uncertainty band"
+  blurb="y1 and y2 each carry edit.line.sweep(), so each sweep paints one edge. The ordering constraint keeps lo at or below hi."
   try={(
     <>
-      <b>Sweep</b> starting near the upper edge to reshape it, then near the lower edge. Sweep the lower edge above the upper one and the upper edge is pushed along.
+      <b>Sweep</b> from near the upper edge to reshape the upper edge, then from near the lower edge. When you sweep the lower edge above the upper edge, the ordering constraint pushes the upper edge up with the lower edge.
     </>
   )}
 />
 
-Place the sweep on the channel it paints. A mark-level `edits: [edit.line.sweep()]` names no channel, so it has nothing to write, and the chart warns. A sweep targets the mark's handles, so `handles: false` leaves it nothing to aim at (it warns too). Use `handles: 'hit'` to hide the handles and keep them targetable.
+Place the sweep on the channel that the sweep paints. A mark-level `edits: [edit.line.sweep()]` names no channel, so the sweep writes nothing, and Elicit.js logs a warning. A sweep finds its target among the mark's handles. With `handles: false`, the sweep finds no target, and Elicit.js also logs a warning. Use `handles: 'hit'` to hide the handles and keep the handles as targets.
 
 </Section>
 
-<Section id="anchors" title="Line anchors & freehand paths">
+<Section id="anchors" title="Adding anchors and drawing freehand paths">
 
-`edit.line.anchor()` adds a point to the nearest line, or starts a new series in empty space. `edit.line.draw()` samples the pointer as you drag to record a freehand stroke.
+`edit.line.anchor()` adds a point to the nearest line on a click. On a mark with a `series` field, a click farther than `threshold` pixels from every line starts a new series. On a mark with no `series` field, every click adds a point to the one line. `edit.line.draw()` samples the pointer during a drag and records the samples as a freehand stroke.
 
 <Example
   code={clickToAddAnAnchor}
-  title="Click to add an anchor"
-  blurb="Clicking empty space appends the next anchor point to the line."
+  title="Adding an anchor to a line by clicking"
+  blurb='The line has no series field, so edit.line.anchor({ into: "nearest" }) appends a point to the line at every click on empty space. move() on the y channel drags an existing point up or down.'
   try={(
     <>
       <b>Drag</b> an existing point, or <b>click</b> empty space to append an anchor.
@@ -92,30 +92,30 @@ Place the sweep on the channel it paints. A mark-level `edits: [edit.line.sweep(
 
 </Section>
 
-<Section id="stacks-and-arcs" title="Arc slices & stacked bars">
+<Section id="stacks-and-arcs" title="Splitting and resizing pie slices and stacked segments">
 
-On a partition (a pie `arc`, a `donut` or a stacked `barY`), `edit.stack.edge()` and `edit.stack.cut()` change the proportions and keep the total constant.
+On a partition, such as a pie `arc`, a `donut` or a stacked `barY`, `edit.stack.edge()` and `edit.stack.cut()` change the proportions and keep the total.
 
-`edit.stack.edge()` lets you drag the seams between segments. With `edit.stack.cut()`, click inside a segment to split it there. The new piece takes an unused category from the domain of the mark's `stack` field.
+With `edit.stack.edge()`, drag the boundary between two segments to move value from one segment to the other. With `edit.stack.cut()`, click inside a segment to split the segment at the pointer. The new segment takes an unused category from the domain of the mark's `stack` field.
 
 <Example
   code={cutAStack}
-  title="Cut a stack into categories"
-  blurb="Click inside a 100% bar to cut it into categories; drag seams to adjust proportions."
+  title="Cutting a stacked bar into asset categories"
+  blurb="edit.stack.cut() splits a segment of the 100% bar at a click, and edit.stack.edge() moves share across a boundary on a drag. Each new segment takes an unused asset from the schema's domain."
   try={(
     <>
-      <b>Click</b> inside the bar to cut it into asset categories · <b>drag</b> seams to rebalance.
+      <b>Click</b> inside the bar to cut a new asset category from a segment. <b>Drag</b> a boundary to move share from one segment to the other.
     </>
   )}
 />
 
 <Example
   code={arcSliceBoundaries}
-  title="Pie slice boundary redistribution"
-  blurb="edit.stack.edge() on a pie mark redistributes adjacent shares."
+  title="Moving share between neighbouring pie slices"
+  blurb="edit.stack.edge() on the arc mark moves val from one slice to the neighbouring slice on a drag of the boundary between the two slices."
   try={(
     <>
-      <b>Drag</b> any slice seam to shift proportions between adjacent categories.
+      <b>Drag</b> a boundary between two slices. One slice grows by the share that the other slice loses.
     </>
   )}
 />

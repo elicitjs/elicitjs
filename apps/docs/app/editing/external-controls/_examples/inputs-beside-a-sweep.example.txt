@@ -1,8 +1,8 @@
-// A you-draw-it line takes its answer two ways: sweep
-// across the chart, or type a value per year. `move({
-// pick: "sweep" })` finds the row under the pointer;
-// `control("forecast", i)` names the row itself, so
-// `.set(v)` writes year i.
+// The line takes its answer from a sweep across the
+// chart or from a value typed under each year. `move({
+// pick: "sweep" })` finds the row under the pointer.
+// `control("forecast", i)` names the row, so `.set(v)`
+// writes year `i`.
 const years = [2024, 2025, 2026, 2027, 2028];
 const chart = Elicit({
   width: 420,

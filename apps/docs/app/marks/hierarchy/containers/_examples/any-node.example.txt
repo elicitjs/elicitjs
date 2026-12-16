@@ -100,8 +100,9 @@ const chart = Elicit({
       cornerRadius: 6,
       fill: "#E3F1DF",
       stroke: "#5C9A4B",
-      // Every node may hold others: drop one on another
-      // to make a group.
+      // `contains` with no `where` lets every node hold
+      // others. Drop one node on another to make a
+      // group.
       contains: {
         padding: 14,
         fit: true,
@@ -141,8 +142,9 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        // A node that has grown past a single line is a
-        // group: name it above.
+        // A node taller than 30px has grown round its
+        // contents, so the node's name goes above its
+        // box.
         dy: {
           fn: (d) => (d.h > 30 ? -d.h / 2 - 8 : 0),
         },

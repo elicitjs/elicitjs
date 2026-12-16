@@ -511,6 +511,39 @@ Object.assign(ICONS, {
       <path d="M10.9 4.3h2.2" />
     </>
   ),
+  '/marks/sets/containers': (
+    <>
+      <circle cx="10.3" cy="5.8" r="3.9" />
+      <rect x="1.8" y="6.6" width="7.6" height="7.6" rx="1.4" />
+      <circle cx="5.2" cy="10.6" r="1.4" {...F} />
+      <circle cx="11" cy="5.2" r="1.4" {...F} opacity=".5" />
+    </>
+  ),
+  '/marks/sets/arrange': (
+    <>
+      <path d="M5.5 2h5" strokeWidth="1.8" />
+      <circle cx="8" cy="9.5" r="4.9" />
+      <circle cx="6.3" cy="8.4" r="1.2" {...F} />
+      <circle cx="9.7" cy="8.4" r="1.2" {...F} />
+      <circle cx="8" cy="11.3" r="1.2" {...F} opacity=".5" />
+    </>
+  ),
+  '/marks/sets/editing': (
+    <>
+      <circle cx="10" cy="10" r="4.4" />
+      <circle cx="3.3" cy="3.3" r="1.6" opacity=".6" />
+      <circle cx="9.6" cy="9.6" r="1.7" {...F} />
+      <path d="M4.7 4.7 8.2 8.2" strokeDasharray="1.4 1.6" />
+    </>
+  ),
+  '/marks/sets/ui': (
+    <>
+      <circle cx="4.4" cy="10.4" r="3.2" />
+      <circle cx="7.4" cy="10.4" r="3.2" {...F} opacity=".45" />
+      <rect x="9.5" y="1.8" width="5" height="5" rx="1.2" />
+      <path d="m10.9 4.4.9.9 1.6-1.8" />
+    </>
+  ),
   '/marks/geo/points': (
     <>
       <path d="M2 13.5h12" opacity=".45" />

@@ -1,6 +1,6 @@
-// Three shares that always sum to 100. The rule is the
-// dataset's, so it holds for a drag in either chart and
-// for the slider below.
+// The three shares always sum to 100. The dataset
+// declares `maintainSum`, so the sum holds for a drag
+// in either chart and for the slider.
 const ds = Elicit.dataset({
   schema: {
     party: ["D", "R", "O"],
@@ -68,8 +68,8 @@ const bars = ds.chart({
 mount(pie.dom());
 mount(bars.dom());
 
-// A plain HTML slider. `ds.set` writes row 0's share;
-// the constraints repair the other rows, and both
+// A plain HTML slider. `ds.set` writes the share of row
+// 0, the constraints correct the other rows, and both
 // charts redraw.
 const label = document.createElement("label");
 label.style.cssText =

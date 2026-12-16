@@ -464,8 +464,9 @@ export class SvgGestures {
   /**
    * The listeners every interactive mark shares, made once for the renderer's
    * life. Each reads the node's datum when it fires.
-   * - click, and dblclick: the inline editor when the node has `editText`, else
-   *   a `dblclick` kept off the plane, where a create edit would add a row.
+   * - click: a plain `click` event.
+   * - dblclick: the inline editor when the node has `editText`, else a `dblclick`
+   *   kept off the plane, where a create edit would add a row.
    * - keydown: arrow keys emit a `nudge` (one step, not a pixel delta; the engine
    *   sizes it from the scale). Enter and Space press the node as a button: a
    *   `click` at its centre. Only `editable` and `focusable` nodes answer.

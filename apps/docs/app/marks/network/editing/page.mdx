@@ -13,34 +13,34 @@ export default function Layout({ children }) {
 
 # Editing a network
 
-<Lead>`edit.network.connect`, `rewire` and `reverse` build a network&rsquo;s topology: they add a link, move its ends and swap them. `create`, `move`, `editText` and `remove` work on nodes and links as on any other mark.</Lead>
+<Lead>`edit.network.connect` adds a link, `edit.network.rewire` moves a link&rsquo;s ends, and `edit.network.reverse` swaps a link&rsquo;s two ends. `create`, `move`, `editText` and `remove` edit nodes and links the same way as the rows of any other mark.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="gestures" title="Building the topology">
 
-Three edits are specific to networks. The rest is ordinary editing.
+Three edits apply only to networks: `connect`, `rewire` and `reverse`. Nodes and links take every other edit the same way as the rows of any other mark.
 
-`edit.network.connect()` creates a link. Put it on a [`ports`](/marks/network/ports#ports) channel, or in the node mark's `edits` to drag from a node's body. On the body, separate it from `move` with `when`: `connect({ when: when.shift })` beside `move({ when: when.noShift })`. With `selfLoops: true`, release on the starting node to draw a loop. When the nodes draw no shape, a drop within `threshold` px of a node's centre connects.
+`edit.network.connect()` creates a link. Put `connect` on a [`ports`](/marks/network/ports#ports) channel, or in the node mark's `edits` to drag a link from a node's body. On the body, separate `connect` from `move` with `when`: `connect({ when: when.shift })` beside `move({ when: when.noShift })`. When the links table declares `selfLoops: true`, release on the starting node to draw a loop. When no mark draws a shape for the nodes, a drop within `threshold` px of a node's centre connects.
 
-`edit.network.rewire()` moves a link's ends. Drag an end along its own node's edge to move it there, or onto the body to let it dock itself; see [Placing ends on an edge](/marks/network/ports#placing).
+`edit.network.rewire()` moves a link's ends to other nodes. When the link has side and offset columns, drag an end along its own node's edge to place the end there. Drop the end on the node's body to let `dock` place the end. See [Placing ends on an edge](/marks/network/ports#placing).
 
-`edit.network.reverse()` on the `link` mark swaps the two ends on a click. Columns the link records its sides and places in swap with the ends, so each node keeps the port the link meets it at. Every other column stays. Give it a `when` if the mark carries another click edit. On `directed: false` it leaves the row unchanged and logs a warning.
+`edit.network.reverse()` on the `link` mark swaps a link's two ends when you click the link. The side and offset columns that the link's channels name swap with the ends, so each node keeps the port where the link meets the node. Every other column keeps its value. Give `reverse` a `when` if the `link` mark carries another click edit. On a links table declared `directed: false`, `reverse` leaves the row unchanged and logs a warning. When the opposite link already exists and the links table does not declare `multi: true`, `reverse` also leaves the row unchanged and logs a warning.
 
-`create()` mints a node where you click. The node table's `key` gives it an identity, so you can link it straight away.
+`create()` mints a node where you click. The new node gets a value in the nodes table's `key` column, so you can link the node at once.
 
-`remove()` deletes a node and every link to it. In a [hierarchy](/marks/hierarchy/editing#add-remove) it also deletes the nodes inside it.
+`remove()` deletes a node and every link to the node. In a [hierarchy](/marks/hierarchy/editing#add-remove), `remove()` also deletes the nodes inside the removed node and the links to those nodes. `remove({ children: "keep" })` keeps the nodes inside and moves them up to the removed node&rsquo;s parent.
 
-[`ui.network()`](/marks/network/ui) puts these edits behind icons and a menu: a **+** beside a port that adds a linked node, link and detach icons beside it, and a right-click menu to add a node of a chosen category.
+[`ui.network()`](/marks/network/ui) drives these edits from icons and a menu. A **+** beside a port adds a linked node, the link and detach icons beside the port connect and disconnect links, and a right-click menu adds a node of a chosen category.
 
 <Example
   code={weightedLinks}
-  title="Weighted links"
-  blurb="A link's own columns drive its width and colour, and rewire moves its source end."
+  title="Links whose width and colour encode strength"
+  blurb="The link mark encodes strength with both strokeWidth and stroke, and rewire moves each link's source end."
   try={(
     <>
-      <b>Drag</b> a name to move it. <b>Hover</b> a link, then drag the handle at its
-      source end onto a different person to re-point it.
+      <b>Drag</b> a person&rsquo;s dot to move the person. <b>Hover</b> a link, then drag the handle at the
+      link&rsquo;s source end onto a different person to start the link from that person.
     </>
   )}
 />

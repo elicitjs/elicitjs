@@ -26,10 +26,9 @@ const chart = Elicit({
       domain: ["north", "south"],
     },
   },
-  // One legend per ENCODING — per (channel, field)
-  // pair, not per channel. For per-channel config:
-  // `legends: { fill: { anchor: "top" }, size: false
-  // }`.
+  // `legends: true` draws one legend per encoding. To
+  // set options per channel, write `legends: { fill: {
+  // anchor: "top" }, size: false }`.
   legends: true,
   marks: [
     bar({

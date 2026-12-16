@@ -1,7 +1,7 @@
-// ── This chart's route: a square coil ────────────────
-// Right along the bottom, up, back left, down, and
-// inward, a step at a time. One lane: the corners are
-// part of it, so every pixel of the coil holds value.
+// The route draws a square coil. The coil runs right
+// along the bottom, up, back left and down, then steps
+// inward. The route forms one lane that includes the
+// corners, so every pixel of the coil holds value.
 const START = 130,
   W = 440,
   H = 140,
@@ -42,7 +42,8 @@ const chart = Elicit({
     left: 0,
   },
   theme: { background: "#ecdcc6" },
-  // Religion of Black Americans, from Du Bois's chart.
+  // The rows count Black Americans by church, from Du
+  // Bois's chart.
   data: [
     { church: "Catholics", members: 14517 },
     { church: "Protestants", members: 2659460 },

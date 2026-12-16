@@ -24,7 +24,8 @@ const chart = Elicit({
   ],
   guides: [
     guides.rule({ y: 50 }),
-    // Inside the plot, at a point in data values.
+    // `side: "inside"` draws the annotation inside the
+    // plot, at a point in data values.
     guides.annotate("Break-even", {
       at: {
         x: 100,
@@ -42,8 +43,8 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
       },
-      // The edit says its gesture, Drag, beside the dot
-      // nearest the right side.
+      // `annotate: true` writes the edit's gesture,
+      // Drag, beside the dot nearest the right side.
       edits: [
         move({
           channels: ["x", "y"],

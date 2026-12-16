@@ -14,7 +14,7 @@ export default function Layout({ children }) {
 
 # Hierarchy
 
-<Lead>A **hierarchy** is nodes that sit inside each other. The data is a network whose links form a tree: one table of nodes, and a table declared `nesting: true` with one row per containment. Each chart says how it draws the tree: as boxes inside boxes, with `layout.hierarchy.contain` or a mark&rsquo;s `contains`, or as links.</Lead>
+<Lead>A **hierarchy** dataset records which node sits inside which other node. The schema declares a network with a table of nodes and a table declared `nesting: true`, which holds one row for each node inside a container. Each chart picks how to draw the tree: as boxes inside boxes, with `layout.hierarchy.contain` or a mark&rsquo;s `contains`, or as links.</Lead>
 
 For architecture diagrams, statecharts and swimlanes that mix nesting with links, see [Diagrams](/diagrams).
 
@@ -22,7 +22,7 @@ For architecture diagrams, statecharts and swimlanes that mix nesting with links
 
 <Section id="schema" title="Declaring the structure">
 
-Declare a `nodes` table and a table with `nesting: true` under `structure: "network"`. `tree: true` is the same fact under its other name. A plain `links` table beside it is optional.
+Declare a `nodes` table and a table with `nesting: true` under `structure: "network"`. `tree: true` declares the same fact as `nesting: true`. You may add a plain `links` table beside the nesting table.
 
 ```js
 schema: {
@@ -70,17 +70,18 @@ schema: {
 
 `getData()`, `onChange` and `setData` use one array per table. A table you leave out of `data` starts empty.
 
-The schema says only that the links form a tree. Each chart says how it draws that tree. `layout.hierarchy.contain()`, or a mark's `contains`, keeps a node's contents inside it. A chart with neither leaves every node where its columns put it, and can draw the tree with a `link` mark, as [One tree, two drawings](/structure#two-drawings) does. See [Structure](/structure) for how the tables fit together.
+The schema declares only that the nesting rows form a tree. Each chart sets how the tree is drawn. `layout.hierarchy.contain()`, or a mark's `contains`, keeps each container's contents inside the container's box. A chart with neither option draws each node where the node's own columns place it. A chart without containers can draw the tree with a `link` mark, as [A tree drawn as boxes and as connectors](/structure#two-drawings) does. See [Structure](/structure) for how the tables relate to each other.
 
 <Example
   code={groups}
-  title="Groups and notes"
-  blurb="constraints.contain picks the rows that hold others; layout.hierarchy.contain({ fit: true }) sizes them to their contents."
+  title="Notes dropped into groups that fit their contents"
+  blurb="constraints.contain lets only the rows of kind group hold other nodes. layout.hierarchy.contain({ fit: true }) sizes each group to enclose its notes."
   try={(
     <>
-      <b>Drag</b> a note into a group or out of one. <b>Drag</b> a group to move it with
-      its contents. Watch <code className="inline">nesting</code> and the group&rsquo;s{" "}
-      <code className="inline">w</code>/<code className="inline">h</code> in the data.
+      <b>Drag</b> a note into a group or out of one. <b>Drag</b> a group, and the
+      group&rsquo;s notes move with it. The data shows the new{" "}
+      <code className="inline">nesting</code> rows and the group&rsquo;s new{" "}
+      <code className="inline">w</code> and <code className="inline">h</code>.
     </>
   )}
 />
@@ -89,23 +90,25 @@ The schema says only that the links form a tree. Each chart says how it draws th
 
 <Section id="nesting" title="The nesting table">
 
-The nesting table is declared like any other table: a field map, with a type for every column.
+Declare the nesting table like any other table, with a field map that gives every column a type.
 
-It needs one column of type `child`, the contained node, and one of type `parent`, its container. Both are references to the nodes table's `key: true` column, so their values are node identities. The types name the two ends, so the column names and their order are yours.
+The nesting table requires one column of type `child`, which names the contained node, and one column of type `parent`, which names the container. Both columns reference the nodes table's `key: true` column, so each value names a node. The column types mark the two ends, so you choose the column names and their order.
 
 ```js
 nesting: {
   nesting: true,
   fields: {
-    child: { type: "child" }, // the contained node
-    parent: { type: "parent" }, // its container
+    // `child` names the contained node, and `parent`
+    // names the container.
+    child: { type: "child" },
+    parent: { type: "parent" },
   },
 },
 ```
 
-One row is one membership. A node with no row is at the top level. `nesting: true` states that a node has at most one container, and cannot contain itself or any node inside it. A row from `data` or `setData` that breaks either rule is dropped with a warning, and so is a row that names a missing node.
+Each row places one node inside one container. A node that no row names as `child` sits at the top level. `nesting: true` allows each node at most one container, and forbids a node from containing itself or any node inside it. Elicit.js drops a row from `data` or `setData` that breaks either rule, and logs a warning. Elicit.js also drops, with a warning, a row that names a missing node.
 
-Add any other columns you want to record about a membership. They take a `type`, a `domain` and a `default` like columns anywhere else. A row made by a drop takes each column's `default`, or the value you pass in `edit.hierarchy.nest({ defaults })`.
+Add columns to the nesting table to record facts about each membership. Each extra column takes a `type`, a `domain` and a `default`, as in any other table. A row that a drop creates takes each column's `default`, or the value you pass in `edit.hierarchy.nest({ defaults })`.
 
 ```js
 nesting: {
@@ -122,13 +125,13 @@ nesting: {
 },
 ```
 
-Deleting a node deletes everything inside it, at every depth, with the nesting rows and links that name them. `remove({ children: "keep" })` moves what it holds up to its parent instead. See [Adding and removing nodes](/marks/hierarchy/editing#add-remove).
+Removing a node removes every node inside it, at every depth, with the nesting rows and links that name those nodes. `remove({ children: "keep" })` instead moves the removed node's contents up to the removed node's parent. See [Adding and removing nodes](/marks/hierarchy/editing#add-remove).
 
 </Section>
 
 <Section id="naming" title="Naming the tables">
 
-Name the tables for your data. The nodes table takes `role: "nodes"`; a table called `nodes` needs no `role`, which is the short form used above. The nesting table needs only `nesting: true`.
+You can name the tables for your data. Give the nodes table `role: "nodes"`. A table named `nodes` needs no `role`, as in the examples above. The nesting table needs only `nesting: true`, under any name.
 
 ```js
 tables: {
@@ -137,18 +140,18 @@ tables: {
 }
 ```
 
-`data`, `getData()` and `setData` are then keyed `topics` and `memberships`. Marks, constraints, layouts and edits find the nodes by their role and the tree by its declaration.
+`data`, `getData()` and `setData` then key the rows by `topics` and `memberships`. Marks, constraints, layouts and edits find the nodes table by its `role` and the nesting table by `nesting: true`.
 
 <Example
   code={namedTables}
-  title="Named tables, and a column on the membership"
-  blurb="topics and memberships. A dropped quote's row takes coder's default."
+  title="Named tables with a coder column on each membership"
+  blurb="The schema names the nodes table topics and the nesting table memberships. Dropping a quote into a theme adds a memberships row, and coder takes the column's default, participant."
   try={(
     <>
-      <b>Drag</b> the loose quote into a theme and read its{" "}
-      <code className="inline">memberships</code> row: <code className="inline">coder</code>{" "}
-      is <code className="inline">participant</code>, where the seeded rows say{" "}
-      <code className="inline">seed</code>.
+      <b>Drag</b> the loose quote into a theme. The quote&rsquo;s new{" "}
+      <code className="inline">memberships</code> row sets{" "}
+      <code className="inline">coder</code> to <code className="inline">participant</code>,
+      and the seeded rows keep <code className="inline">seed</code>.
     </>
   )}
 />

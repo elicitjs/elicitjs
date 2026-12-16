@@ -1,6 +1,6 @@
-// Type from the theme: a body family, a serif title,
-// bold axis titles. A text mark takes `fontWeight`,
-// `fontStyle` and `fontFamily` per label.
+// The theme sets a body font, a serif title and bold
+// axis titles. A text mark takes `fontWeight`,
+// `fontStyle` and `fontFamily` for each label.
 const chart = Elicit({
   width: 440,
   height: 280,

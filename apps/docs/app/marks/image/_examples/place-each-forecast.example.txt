@@ -49,8 +49,9 @@ const chart = Elicit({
       channels: {
         x: { field: "chance" },
         y: { field: "impact" },
-        // One URL per row. `fit` and `position` work as
-        // on an <img>.
+        // `src` reads one URL from each row. `fit` and
+        // `position` size and place the picture, as on
+        // an <img>.
         src: {
           field: "icon",
           fit: "contain",

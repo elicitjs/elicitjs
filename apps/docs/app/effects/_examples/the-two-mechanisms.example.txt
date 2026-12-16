@@ -1,11 +1,13 @@
-// Two ways to paint a state, both available on every state.
+// Every state paints in two ways. Element props
+// (`filter`, `opacity`, `fill`, `stroke`,
+// `strokeWidth`, `cursor`) restyle the mark itself and
+// leave the mark's own paint attributes unchanged. An
+// `outline` draws an overlay around the mark, above
+// every layer.
 //
-//   element props  filter / opacity / fill / stroke / strokeWidth / cursor —
-//                  restyle the mark itself, without writing its own paint.
-//   outline        an overlay traced around the mark, above every layer.
-//
-// Left uses element props, right an outline. The dots keep the fill their `group`
-// field gives them in both.
+// The left chart uses element props, and the right
+// chart uses an outline. In both charts, the `group`
+// field sets each dot's fill.
 const rows = [
   { x: 22, y: 34, group: "a" },
   { x: 50, y: 66, group: "b" },
@@ -41,8 +43,8 @@ const dots = () =>
     },
   });
 
-// Element props: the dot brightens and thickens. No
-// overlay.
+// Element props brighten the dot and widen its stroke,
+// with no overlay.
 mount(
   Elicit({
     width: 300,
@@ -67,8 +69,8 @@ mount(
   }).dom(),
 );
 
-// Outline: the dot is untouched, and a ring is drawn
-// around it.
+// The outline leaves the dot's paint unchanged and
+// draws a ring around the dot.
 mount(
   Elicit({
     width: 300,

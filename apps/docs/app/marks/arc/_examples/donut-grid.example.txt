@@ -34,9 +34,11 @@ const chart = Elicit({
       edits: [edit.stack.edge()],
       handleSize: 6,
       channels: {
-        // band axis → one donut per state
+        // x is a band axis, so each state gets one
+        // donut.
         x: { field: "state" },
-        // party's share within its state
+        // theta encodes each party's share within its
+        // state.
         theta: { field: "share" },
         fill: { field: "party" },
       },

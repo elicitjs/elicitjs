@@ -1,11 +1,10 @@
-// Selection is pipeline state, so it has its own
-// external API beside the data — no `selected` column.
-// `el.select(index)` picks a SPECIFIC ITEM;
-// `el.selectWhere` picks by CATEGORY (the first row
-// matching a field/value). Clicking a bar selects it
-// too (edit.select), and `on("select")` reports
-// whichever way it moved. The legend then edits the
-// SELECTED bar's group.
+// Elicit.js keeps the selection beside the data, with
+// its own methods. `chart.select(index)` selects one
+// row by index, and `chart.selectWhere(field, value)`
+// selects the first row with that value. A click on a
+// bar also selects the bar through `select()`.
+// `on("select")` reports every change, and the legend
+// sets the group of the selected bar.
 const chart = Elicit({
   width: 360,
   height: 210,
@@ -33,7 +32,7 @@ const chart = Elicit({
         y: "value",
         fill: "group",
       },
-      // click a bar to select it
+      // A click on a bar selects the bar.
       edits: [select()],
     }),
     legendColor({
@@ -49,8 +48,8 @@ const controls = document.createElement("div");
 controls.style.cssText =
   "display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px;font:13px system-ui";
 
-// Select a SPECIFIC ITEM by its name (→ el.selectWhere
-// on the `name` field).
+// The item dropdown selects a bar by its `name`, with
+// `chart.selectWhere`.
 const item = document.createElement("select");
 for (const d of chart.getData()) {
   const o = document.createElement("option");
@@ -65,8 +64,8 @@ itemWrap.style.cssText =
   "display:flex;gap:6px;align-items:center";
 itemWrap.append("item", item);
 
-// Select a CATEGORY — the first bar in a group (→
-// el.selectWhere on `group`).
+// The group button selects the first bar in a group,
+// with `chart.selectWhere` on `group`.
 const cat = document.createElement("select");
 for (const g of ["North", "South"]) {
   const o = document.createElement("option");
@@ -83,7 +82,7 @@ catWrap.style.cssText =
   "display:flex;gap:6px;align-items:center";
 catWrap.append("group", cat, catBtn);
 
-// Clear.
+// The clear button empties the selection.
 const clear = document.createElement("button");
 clear.textContent = "clear";
 clear.onclick = () => chart.clearSelection();
@@ -95,8 +94,8 @@ readout.style.cssText =
 controls.append(itemWrap, catWrap, clear, readout);
 mount(controls);
 
-// on("select") hears selection changes — never
-// `change`, since no data moved.
+// `on("select")` fires when the selection changes.
+// `change` does not fire, because no row changed.
 chart.on("select", (i) => {
   const d = i == null ? null : chart.getData()[i];
   readout.textContent = d

@@ -14,40 +14,40 @@ export default function Layout({ children }) {
 
 # Ellipse
 
-<Lead>`ellipse` draws a dot with two radii, `rx` and `ry`. Each is its own channel, with its own field and its own edit, so one mark elicits two numbers. `size` sets any radius you leave unset.</Lead>
+<Lead>`ellipse` draws a dot with two radii, `rx` and `ry`. Each radius is a channel with its own field and its own edit, so one ellipse elicits two numbers. `size` sets each radius that has no channel of its own.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="uncertainty" title="Two uncertainties, one blob">
+<Section id="uncertainty" title="Eliciting an uncertainty on each axis">
 
-Use an ellipse for an estimate with per-axis uncertainty. The centre is the estimate, and each radius is the uncertainty along its axis.
+Use an ellipse for an estimate with a separate uncertainty on each axis. The centre places the estimate, and each radius encodes the uncertainty along its axis.
 
-Both radius edits are on the same mark, so one diagonal drag reshapes the blob. `slide({ axis: 'x' })` and `slide({ axis: 'y' })` read different components of the drag, so they work together.
+Both radius edits sit on the same mark, so one diagonal drag reshapes the ellipse. `slide({ axis: 'x' })` reads the horizontal component of the drag, and `slide({ axis: 'y' })` reads the vertical component, so one drag fires both edits without a conflict.
 
 <Example
   code={twoUncertainties}
-  title="Cost × benefit, with per-axis spread"
-  blurb="rx and ry are separate fields; drag a blob sideways to widen it, up or down to flatten it."
+  title="An ellipse for each region, with a spread on each axis"
+  blurb="rx encodes costSd and ry encodes benefitSd. Each radius carries its own slide edit."
   try={(
     <>
-      <b>Drag</b> a blob sideways (cost spread) or vertically (benefit spread).
+      <b>Drag</b> an ellipse right to widen it and raise its cost spread, or down to make it taller and raise its benefit spread.
     </>
   )}
 />
 
 </Section>
 
-<Section id="movable" title="Moving it as well">
+<Section id="movable" title="Moving and resizing one ellipse">
 
-Two edits that read the same component of a drag conflict on one mark: a `move()` on the centre and a radius `slide` would both fire. Gate one with `when` (for example `when.shift`, as on [Shape](/marks/shape#path)), or give each its own mark in a [composite](/marks/composite): an `ellipse` that resizes, and a `point` at its centre that moves. Direct pick sends each drag to the mark you touched.
+Two edits on one mark conflict when both read the same component of a drag: a `move()` on the centre and a `slide` on a radius would both fire. Gate one of the two edits with `when`, for example `when.shift`, as on [Shape](/marks/shape#path). Or give each edit its own mark in a [composite](/marks/composite): an `ellipse` that resizes, and a `point` at its centre that moves. `move()` and `slide()` both default to `pick: "direct"`, so each drag goes to the topmost mark under the pointer.
 
 <Example
   code={aMovableBlob}
-  title="A blob you can move and resize"
-  blurb="The ellipse carries the radius edit; a small centre dot carries the move. Two marks, two gestures, one row."
+  title="An ellipse that moves by its centre dot and resizes by its body"
+  blurb="The ellipse carries the radius edit, and a small dot at its centre carries the move. Both marks draw and write the same row."
   try={(
     <>
-      <b>Drag the dot</b> to move the blob · <b>drag the blob</b> to resize it.
+      <b>Drag</b> the dot to move the ellipse. <b>Drag</b> the ellipse sideways to resize it.
     </>
   )}
 />
@@ -56,6 +56,6 @@ Two edits that read the same component of a drag conflict on one mark: a `move()
 
 <Section id="glyphs" title="Inside a glyph">
 
-A [face](/marks/face) draws its eyes with `ellipse`: an `rx` that opens and an `ry` that squints, both set as fractions of the glyph's frame so they scale with the head. See [composite](/marks/composite#box) for how a mark places itself in a glyph's local coordinates.
+A [face](/marks/face) draws its eyes with `ellipse`. The eye's `rx` sets how wide the eye opens, and its `ry` sets the squint. Both radii are set as fractions of the glyph's frame, so the eyes scale with the head. See [composite](/marks/composite#box) for how a mark places itself in a glyph's local coordinates.
 
 </Section>

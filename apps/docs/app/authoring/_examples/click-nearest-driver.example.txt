@@ -1,9 +1,10 @@
-// A tiny driver: hover highlights the nearest mark;
-// click bumps its y.
+// The driver highlights the mark nearest the pointer on
+// hover, and a click runs the edit on that mark.
 authoring.registerDriver({
   name: "clickNearest",
-  // The keys this driver owns in the shared per-feature
-  // session; clear() nulls them.
+  // The driver owns these keys in the shared
+  // per-feature session, and `clear()` nulls only these
+  // keys.
   sessionKeys: ["px", "py", "threshold", "hoverIndex"],
   selects: true,
   onEvent({ event, edits, marks, session, runEdit }) {

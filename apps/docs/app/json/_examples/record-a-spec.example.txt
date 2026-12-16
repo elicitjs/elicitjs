@@ -1,5 +1,5 @@
 // Build the spec from the recorder's namespaces, then
-// ask for its JSON.
+// call `toJSON` for its JSON.
 const rec = recorder();
 
 const spec = {
@@ -36,8 +36,8 @@ const spec = {
           field: "votes",
           edit: rec.edit.move(),
         },
-        // An arrow that is one expression is written as
-        // an "expr".
+        // `toJSON` writes an arrow that is one
+        // expression as an `expr`.
         fill: {
           fn: (d) =>
             d.votes > 25 ? "#EE7B5E" : "#50AEB7",

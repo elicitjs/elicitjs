@@ -1,5 +1,6 @@
-// 2023 is given; you estimate 2024 beside it in every
-// region.
+// `given` holds the 2023 sales of each region. Each
+// region also gets a 2024 row that starts at the same
+// value, for you to set.
 const regions = ["North", "South", "West", "East"];
 const given = {
   North: 55,

@@ -1,5 +1,6 @@
-// Wind at three stations: drag an arrow to turn it,
-// Shift-drag to set its speed. points right (0°)
+// The chart shows the wind at three stations. A drag
+// turns an arrow, and a Shift-drag sets the wind speed.
+// The arrow path points right, at 0°.
 const arrow =
   "M0 7 L12 7 L12 2 L20 10 L12 18 L12 13 L0 13 Z";
 
@@ -49,7 +50,8 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        // Degrees, counter-clockwise from east.
+        // `dir` is in degrees, counter-clockwise from
+        // east.
         angle: {
           field: "dir",
           scale: { range: [0, 360] },

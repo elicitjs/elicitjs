@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        Chart option. Accepts a named projection (fits the world), an options object fitted to a GeoJSON <code className="inline">domain</code>, or a live <code className="inline">d3.geo*</code> instance (required when setting <code className="inline">center</code> / <code className="inline">scale</code> directly). It frames the first view; <a href="/marks/geo#zoom-pan">zoom and pan</a> move the view through the <code className="inline">lon</code> and <code className="inline">lat</code> domains. Auto axes default off when set.
+        A chart option that places <code className="inline">lon</code> and <code className="inline">lat</code>. A projection name fits the world. An options object fits a GeoJSON <code className="inline">domain</code>. A live <code className="inline">d3.geo*</code> instance takes your own <code className="inline">center</code> and <code className="inline">scale</code>, which the options object does not accept. The projection frames the first view, and <a href="/marks/geo#zoom-pan">zoom and pan</a> move the view through the <code className="inline">lon</code> and <code className="inline">lat</code> domains. With a projection, <code className="inline">axes</code> defaults to <code className="inline">false</code>.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         name: "type",
         type: "string | fn",
         default: "—",
-        desc: "Named projection (e.g. \"mercator\", \"albers-usa\", \"equal-earth\", \"orthographic\", \"identity\") or a d3.geo* factory.",
+        desc: "A projection name, such as \"mercator\", \"albers-usa\", \"equal-earth\", \"orthographic\" or \"identity\", or a d3.geo* factory.",
       },
       {
         name: "domain",
@@ -27,9 +27,10 @@ export const api: ApiEntry[] = [
         default: "{ type: \"Sphere\" }",
         desc: (
           <>
-            GeoJSON FeatureCollection, Feature, or Geometry fitted into the plot frame. Pass{" "}
+            The GeoJSON FeatureCollection, Feature or Geometry that the projection fits into the
+            plot frame. Pass{" "}
             <code className="inline">{'{'} type: "MultiPoint", coordinates: [[w, s], [e, n]] {'}'}</code>{" "}
-            to frame a lon/lat box with no polygon winding issues.
+            to frame a lon/lat box, which has no ring winding to reverse.
           </>
         ),
       },
@@ -37,7 +38,7 @@ export const api: ApiEntry[] = [
         name: "inset / insetTop / …",
         type: "number",
         default: "0",
-        desc: "Pixel padding inside the plot frame when fitting domain.",
+        desc: "The padding in px inside the plot frame when the projection fits domain.",
       },
       {
         name: "rotate",
@@ -49,7 +50,7 @@ export const api: ApiEntry[] = [
         name: "parallels / clipAngle / precision",
         type: "d3-geo",
         default: "— / — / 0.15",
-        desc: "Forwarded to the underlying d3-geo projection.",
+        desc: "Elicit.js passes each option to the d3-geo projection.",
       },
     ],
   },
@@ -58,7 +59,7 @@ export const api: ApiEntry[] = [
     json: ['plot.geoBasemap'],
     summary: (
       <>
-        Inert background map. Pass topology as a mark option — <code className="inline">geojson</code> — not as <code className="inline">Elicit</code> data. Load your own: <code className="inline">const map = await fetch("…").then(r ={'>'} r.json())</code> then <code className="inline">geoBasemap({'{'} geojson: map {'}'})</code>. A FeatureCollection draws <b>one path per feature</b> so boundaries show.
+        Draws a background map that edits leave unchanged. Pass the GeoJSON as the <code className="inline">geojson</code> mark option, apart from the <code className="inline">Elicit</code> data. Load your own file with <code className="inline">const map = await fetch("…").then(r ={'>'} r.json())</code>, then call <code className="inline">geoBasemap({'{'} geojson: map {'}'})</code>. A FeatureCollection draws one path per feature, so the boundaries between features show.
       </>
     ),
     signatures: [
@@ -69,13 +70,13 @@ export const api: ApiEntry[] = [
         name: "geojson",
         type: "GeoJSON",
         default: "—",
-        desc: "FeatureCollection, Feature, or Geometry. Required for a visible basemap.",
+        desc: "The FeatureCollection, Feature or Geometry to draw. Without geojson, the basemap draws nothing.",
       },
       {
         name: "fill / stroke / strokeWidth",
         type: "style",
         default: "'#e2e8f0' / theme.muted / 0.75",
-        desc: "Chrome styling (also via channels).",
+        desc: "The basemap's fill, stroke and stroke width. A { value } channel of the same name can also set each of the three.",
       },
     ],
   },
@@ -84,7 +85,7 @@ export const api: ApiEntry[] = [
     json: ['plot.geoTile'],
     summary: (
       <>
-        Raster basemap from a slippy-map tile server (OSM, CARTO, satellite, or your own). Requires <code className="inline">projection: "mercator"</code> or a <code className="inline">d3.geoMercator()</code> instance: tiles are pre-rendered in Web Mercator, so other projections draw nothing and log a warning. Inert chrome, like <code className="inline">geoBasemap</code> — compose both to draw boundaries over imagery.
+        Draws a raster basemap from a slippy-map tile server, such as OSM, CARTO, a satellite service or your own server. Tiles are pre-rendered in Web Mercator, so <code className="inline">geoTile()</code> requires <code className="inline">projection: "mercator"</code> or a <code className="inline">d3.geoMercator()</code> instance. Under any other projection, <code className="inline">geoTile()</code> draws no tiles and logs a warning. Like <code className="inline">geoBasemap</code>, <code className="inline">geoTile()</code> draws a background that edits leave unchanged. Layer <code className="inline">geoBasemap</code> over <code className="inline">geoTile()</code> to draw boundaries over the imagery.
       </>
     ),
     signatures: [
@@ -98,7 +99,7 @@ export const api: ApiEntry[] = [
         default: "OSM standard",
         desc: (
           <>
-            Template <code className="inline">{'{'}s{'}'}/{'{'}z{'}'}/{'{'}x{'}'}/{'{'}y{'}'}</code>, or a function of the tile.
+            A URL template such as <code className="inline">{'{'}s{'}'}/{'{'}z{'}'}/{'{'}x{'}'}/{'{'}y{'}'}</code>, or a function that takes the tile and returns its URL.
           </>
         ),
       },
@@ -108,7 +109,7 @@ export const api: ApiEntry[] = [
         default: "[]",
         desc: (
           <>
-            Hosts to rotate <code className="inline">{'{'}s{'}'}</code> across (e.g. a, b, c).
+            The subdomains that fill <code className="inline">{'{'}s{'}'}</code> in turn, such as a, b and c.
           </>
         ),
       },
@@ -116,25 +117,25 @@ export const api: ApiEntry[] = [
         name: "opacity",
         type: "number",
         default: "1",
-        desc: "Dim the imagery so overlaid data reads.",
+        desc: "The tiles' opacity. Lower the opacity to dim the imagery under your marks.",
       },
       {
         name: "attribution",
         type: "string | null",
         default: "\"© OpenStreetMap contributors\"",
-        desc: "Drawn bottom-right. A licence condition of every tile service — only pass null if you render the credit yourself.",
+        desc: "The credit text, drawn at the bottom right. Every tile service requires the credit as a licence condition. Pass null only when you draw the credit yourself.",
       },
       {
         name: "attributionSize",
         type: "number",
         default: "9",
-        desc: "Attribution font size in px.",
+        desc: "The attribution's font size in px.",
       },
       {
         name: "zoomOffset / minZoom / maxZoom",
         type: "number",
         default: "0 / 0 / 19",
-        desc: "Nudge or clamp the chosen zoom level (picked from the fitted scale).",
+        desc: "geoTile() picks the tile zoom level from the projection's scale. zoomOffset shifts that level, and minZoom and maxZoom clamp it.",
       },
       {
         name: "tileSize",
@@ -143,6 +144,6 @@ export const api: ApiEntry[] = [
         desc: "Edge length of one tile in px. Set it for a server that serves retina tiles.",
       },
     ],
-    returns: "A mark emitting image nodes into the background layer, keyed by {z}/{x}/{y} so on-screen tiles survive a re-render without re-fetching.",
+    returns: "A mark that draws image nodes in the background layer. Each node's key is its {z}/{x}/{y}, so a tile on screen stays loaded through a re-render.",
   },
 ];

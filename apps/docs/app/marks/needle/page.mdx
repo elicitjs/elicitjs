@@ -19,18 +19,18 @@ export default function Layout({ children }) {
 
 # Needle
 
-<Lead>`needle` draws a pointer for a gauge or dial: one shape, a round hub at the pivot that tapers to the tip. Its value is on the `theta` channel, and the `theta` scale's `range` sets the sweep in degrees: the default `[180, 0]` runs left to right through the top. A companion `axisRadial` draws the same `theta` scale, so give it the needle's range. `x`/`y` place the pivot, for many small needles in one chart.</Lead>
+<Lead>`needle` draws a pointer for a gauge or dial: one shape with a round hub at the pivot that tapers to the tip. The `theta` channel encodes the needle's value, and the `theta` scale's `range` sets the sweep in degrees. The default range `[180, 0]` runs from left to right over the top. An `axisRadial` beside the needle draws the chart's one `theta` scale, which the needle shares. State the range on one of the two marks, or the same range on both. When the two ranges differ, Elicit.js uses the first mark's range and warns. `x` and `y` place the pivot, so one chart can hold many small needles.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="gauge" title="Semicircle gauge + centre text">
+<Section id="gauge" title="A semicircle gauge with a value in its centre">
 
-A gauge combines `axisRadial` for the ticks, `needle`, and `text`. The default range `[180, 0]` puts 0 on the left and the maximum on the right.
+A gauge layers three marks: `axisRadial` draws the ticks, `needle` draws the pointer, and `text` draws the value. The default range `[180, 0]` puts the start of the domain on the left and the end on the right.
 
 <Example
   code={quantitativeGauge}
-  title="Quantitative gauge"
-  blurb="Domain [0, 100] maps to [180°, 0°] (left → right). Drag the needle."
+  title="A gauge over a quantitative field"
+  blurb="The theta scale converts the domain [0, 100] to the range [180°, 0°], from left to right."
   try={(
     <>
       <b>Drag</b> the needle left or right.
@@ -40,23 +40,23 @@ A gauge combines `axisRadial` for the ticks, `needle`, and `text`. The default r
 
 <Example
   code={rightFacingOrientRight}
-  title={"Right-facing"}
-  blurb={"Same data; the needle and axisRadial share the theta range [-90, 90]."}
+  title="A gauge that faces right"
+  blurb="The needle and axisRadial both set the theta range [-90, 90], so the arc opens to the right."
 />
 
 </Section>
 
-<Section id="grid" title="Many needles on x × y">
+<Section id="grid" title="Placing many needles on x and y">
 
-Each row is a pivot: `x` is categorical, `y` quantitative, and `theta` a third numeric answer. Drag a needle to write that row only.
+Each row draws one needle at its own pivot. In this example, `x` encodes a category, `y` encodes a quantity, and `theta` encodes a third, numeric answer. A drag on a needle writes that needle's row only.
 
 <Example
   code={smallNeedlesInAScatterOfPivots}
-  title="Small needles in a scatter of pivots"
-  blurb="Group on x, layer on y, answer on theta. Cartesian axes frame the pivots."
+  title="Small needles placed at pivots in a scatter"
+  blurb="x encodes the group, y encodes the layer, and theta encodes the answer. The x and y axes frame the pivots."
   try={(
     <>
-      <b>Drag</b> any small needle to change that cell’s answer.
+      <b>Drag</b> any small needle to change that needle’s answer.
     </>
   )}
 />
@@ -65,12 +65,12 @@ Each row is a pivot: `x` is categorical, `y` quantitative, and `theta` a third n
 
 <Section id="dial" title="Full-circle dial">
 
-For a full 360° knob, set the `theta` range to `[-180, 180]` on the needle and on `axisRadial`. `rotate({ fold: false })` lets the needle travel the whole circle.
+For a full 360° dial, set the `theta` range to `[-180, 180]` on the needle and on `axisRadial`. `rotate({ fold: false })` lets the needle turn through the whole circle.
 
 <Example
   code={quantitativeDial}
-  title="Quantitative dial"
-  blurb="Rotate anywhere around the hub."
+  title="A full-circle dial over a quantitative field"
+  blurb="The needle turns through the full circle, from 0 to 1."
   try={(
     <>
       <b>Drag</b> around the dial.
@@ -80,16 +80,16 @@ For a full 360° knob, set the `theta` range to `[-180, 180]` on the needle and 
 
 </Section>
 
-<Section id="track" title="Gauge with a track">
+<Section id="track" title="Drawing a gauge's fill with a track">
 
-A [`track`](/marks/track) draws a value as a length along a route, so a gauge's fill is a `track` on the needle's field. Give the track an arc about the pivot that spans the needle's `theta` range, and the end of the fill sits where the needle points. A second `track` with no `length` draws the whole route as the groove beneath it.
+A [`track`](/marks/track) draws a value as a length along a route, so a `track` on the needle's field draws a gauge's fill. Give the track an arc about the pivot that spans the needle's `theta` range, and the end of the fill sits where the needle points. A second `track` with no `length` draws the whole route as the groove beneath the fill.
 
-The span here is a 270° arc with a gap at the bottom: `225` (about 7 o'clock) round the top to `-45` (about 5 o'clock). The needle carries `rotate({ pivot: "mark", fold: false, pick: "direct" })`, and the fill re-derives as you drag.
+In this example, the route is a 270° arc with a gap at the bottom, from `225` (about 7 o'clock) over the top to `-45` (about 5 o'clock). The needle carries `rotate({ pivot: "mark", fold: false, pick: "direct" })`, and the fill re-derives as you drag.
 
 <Example
   code={gauge}
-  title="Gauge"
-  blurb="A needle and a track over one quantitative field. Drag the needle and the fill follows."
+  title="A gauge whose fill follows the needle"
+  blurb="A needle and a track both encode level. Dragging the needle writes level, and the track redraws its fill."
   try={(
     <>
       <b>Drag</b> the needle around the arc.
@@ -101,15 +101,15 @@ The span here is a 270° arc with a gap at the bottom: `225` (about 7 o'clock) r
 
 <Section id="categorical" title="Categorical needle">
 
-A discrete `theta` field uses a point scale, so a drag snaps to the nearest category. `axisRadial({ bands: true })` draws the coloured bands.
+A discrete `theta` field takes a point scale, so a drag snaps the needle to the nearest category. `axisRadial({ bands: true })` draws a coloured band for each category.
 
 <Example
   code={likelihoodGauge}
-  title="Likelihood gauge"
-  blurb="Seven ordered categories across a top-facing arc."
+  title="A gauge over seven likelihood categories"
+  blurb="The ordinal field chance places seven categories on an arc over the top."
   try={(
     <>
-      <b>Drag</b> the needle across categories.
+      <b>Drag</b> the needle across the categories.
     </>
   )}
 />
@@ -118,12 +118,12 @@ A discrete `theta` field uses a point scale, so a drag snaps to the nearest cate
 
 <Section id="continuous" title="Continuous needle">
 
-A quantitative `theta` field moves the needle smoothly across its span. Here `rep` is the chance a Republican wins: `0` points left, a sure Democratic win, and `1` points right. The coloured arc is an [`arc`](/marks/arc) over a second table of thin, equal slices, each coloured by its place on the same span. `tickFormat` labels each side with its party.
+A quantitative `theta` field moves the needle continuously across its span. In this example, `rep` holds the chance that the Republican wins: `0` points left, for a sure Democratic win, and `1` points right. An [`arc`](/marks/arc) over a second table draws the coloured band from thin, equal slices, and each slice takes the colour of its position on the same span. `tickFormat` labels each side of the axis with its party.
 
 <Example
   code={chanceOfWinning}
-  title="Chance of winning"
-  blurb="A Democrat-versus-Republican needle over a continuous 0–1 span, in steps of 1%."
+  title="A needle for the chance of winning"
+  blurb="The needle sets rep on a continuous 0–1 span, and snap rounds rep to steps of 1%."
   try={(
     <>
       <b>Drag</b> the needle toward either party.

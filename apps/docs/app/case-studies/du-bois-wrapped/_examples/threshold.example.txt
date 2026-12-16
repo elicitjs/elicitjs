@@ -1,19 +1,20 @@
-// ── This chart's route: a bar that wraps at a threshold
-// In data units, X is the value and Y is a level (one
-// per row). A bar runs right to THRESH, steps down,
-// runs back left to WRAP * THRESH, steps down, and so
-// on. Each `M` starts a lane; the steps between lanes
-// hold no value.
+// The route wraps a bar at a threshold. In data units,
+// X is the value and Y is a level, one per row. A bar
+// runs right to THRESH, steps down, runs back left to
+// WRAP * THRESH, and steps down again. Each `M` starts
+// a lane, and the steps between lanes hold no value.
 const THRESH = 1500,
   WRAP = 0,
   MAX = 6000;
-// what each lane after the first holds
+// `LANE` is the value that each lane after the first
+// holds.
 const LANE = (1 - WRAP) * THRESH;
-// how far down a wrap steps, in levels
+// `STEP` sets how far down a wrap steps, in levels.
 const STEP = 0.3;
 
-// Two linear scales map the route to pixels: x from [0,
-// THRESH], y one row per level.
+// Two linear functions convert the route to pixels. `x`
+// spreads [0, THRESH] across the plot, and `y` gives
+// each level one row.
 const X0 = 70,
   W = 470,
   TOP = 30,
@@ -21,15 +22,16 @@ const X0 = 70,
 const x = (v) => X0 + (v / THRESH) * W;
 const y = (level) => TOP + level * ROW;
 
-// How many times a value wraps, and so how many levels
-// its row takes.
+// `wraps` counts the times a value wraps, which sets
+// the number of extra levels that the row takes.
 const wraps = (v) =>
   v > THRESH
     ? Math.ceil((v - THRESH) / LANE - 1e-9)
     : 0;
-// The level a row starts on: the rows before it, plus
-// their wraps. It changes as you drag, so the rows
-// below a wrapping bar move down.
+// `levelOf` returns the level where a row starts: the
+// rows before the row, plus their wraps. The level
+// changes as you drag, so the rows below a wrapping bar
+// move down.
 const levelOf = (i, rows) =>
   rows
     .slice(0, i)
@@ -38,8 +40,8 @@ const levelOf = (i, rows) =>
       0,
     );
 
-// The longest bar a row allows, as one lane per `M`. It
-// holds MAX.
+// `routeOf` traces the longest bar that a row allows,
+// one lane per `M`. The lanes hold MAX in total.
 function routeOf(i, rows) {
   let level = levelOf(i, rows),
     from = 0,
@@ -58,7 +60,7 @@ function routeOf(i, rows) {
   return d;
 }
 
-// The x axis over [0, THRESH].
+// The guide draws the x axis over [0, THRESH].
 const xAxis = guides.custom(() =>
   [0, 250, 500, 750, 1000, 1250, 1500].flatMap((v) => [
     {

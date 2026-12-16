@@ -27,13 +27,10 @@ const chart = Elicit({
     { grade: "B", at: 78 },
     { grade: "A", at: 90 },
   ],
-  // Where do the grade boundaries go? Two coincident
-  // thresholds are almost always a slip of the hand —
-  // they read as one, and the top one then takes every
-  // later grab, so they can never be separated again.
-  // `min` is in DATA units: a constraint never sees the
-  // scale, and a rule that changed meaning when the
-  // chart was resized wouldn't be an invariant.
+  // Two thresholds at one value look like one, and the
+  // top one catches every later grab. `spacing` keeps
+  // them at least `min` apart, in data units, so the
+  // gap holds at any chart size.
   constraints: [
     spacing({
       field: "at",

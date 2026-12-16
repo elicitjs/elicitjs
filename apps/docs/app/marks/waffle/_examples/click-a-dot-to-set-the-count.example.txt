@@ -28,13 +28,14 @@ const chart = Elicit({
       gap: 0,
       channels: {
         x: { field: "cat" },
-        // drag to fill
+        // A drag fills the block up to the dot under
+        // the pointer.
         count: {
           field: "value",
           edit: edit.waffle.fill(),
         },
       },
-      // click to set
+      // A click sets the count to the clicked dot.
       edits: [
         edit.waffle.fill({
           channels: ["count"],

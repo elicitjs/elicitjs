@@ -1,8 +1,9 @@
-// A design states the parts it changes. The rest come
-// from the design it extends.
+// A design states the parts that it changes, and takes
+// the other parts from the design that `extends` names.
 authoring.registerDesign("pill", {
   extends: "box",
-  // One option: a pill with its label inside.
+  // `option` draws each option as a pill with the label
+  // inside.
   option: (o, t) => [
     {
       type: "rect",
@@ -20,14 +21,14 @@ authoring.registerDesign("pill", {
       fill: o.selected ? t.onAccent : t.label,
     }),
   ],
-  // The answer's ink: a block that fills the chosen
-  // pill, under its label.
+  // `answer` returns a block that fills the chosen
+  // pill, under the pill's label.
   answer: (o, t) => ({
     shape: "block",
     corner: o.height / 2,
   }),
-  // Registers theme: "pill" with the design's own
-  // tokens.
+  // `theme` registers `theme: "pill"` with the design's
+  // own tokens.
   theme: {
     extends: "survey",
     widget: {

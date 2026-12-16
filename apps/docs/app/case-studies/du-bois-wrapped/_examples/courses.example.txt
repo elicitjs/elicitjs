@@ -1,14 +1,15 @@
-// ── This chart's route: lanes that fold back and forth
-// In data units, X is students along a lane and Y is a
-// level (one per row). A lane holds 900. Each `M`
-// starts a lane; the turns hold no value.
+// The route folds a bar back and forth. In data units,
+// X counts students along a lane and Y is a level, one
+// per row. A lane holds 900. Each `M` starts a lane,
+// and the turns hold no value.
 const THRESH = 900,
   MAX = 2700;
-// how far down a turn steps, in levels
+// `STEP` sets how far down a turn steps, in levels.
 const STEP = 0.35;
 
-// Two linear scales map the route to pixels: x from [0,
-// THRESH], y one row per level.
+// Two linear functions convert the route to pixels. `x`
+// spreads [0, THRESH] across the plot, and `y` gives
+// each level one row.
 const X0 = 190,
   W = 400,
   TOP = 28,
@@ -16,8 +17,8 @@ const X0 = 190,
 const x = (v) => X0 + (v / THRESH) * W;
 const y = (level) => TOP + level * ROW;
 
-// The longest bar a row allows: three lanes, right,
-// left, right.
+// `routeOf` traces the longest bar that a row allows:
+// three lanes that run right, left and right.
 function routeOf(i) {
   let d = "";
   for (let lane = 0; lane < MAX / THRESH; lane++) {
@@ -39,8 +40,8 @@ const chart = Elicit({
     left: 0,
   },
   theme: { background: "#ecdcc6" },
-  // Number of Black students taking each course of
-  // study in Georgia schools.
+  // Each row counts the Black students taking a course
+  // of study in Georgia schools.
   data: [
     { course: "Business", students: 12 },
     { course: "Classical", students: 98 },

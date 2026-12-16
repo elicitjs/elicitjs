@@ -77,7 +77,9 @@ function exampleElements(mdx) {
       if (quote) {
         if (c === '\\') j++;
         else if (c === quote) quote = null;
-      } else if (c === '"' || c === "'" || c === '`') quote = c;
+      }
+      // An apostrophe after a letter is prose ("the bar's value"), not a string.
+      else if (c === '"' || c === '`' || (c === "'" && !/\w/.test(mdx[j - 1]))) quote = c;
       else if (c === '{') depth++;
       else if (c === '}') depth--;
       else if (depth === 0 && c === '/' && mdx[j + 1] === '>') break;

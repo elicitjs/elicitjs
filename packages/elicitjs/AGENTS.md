@@ -9,8 +9,8 @@ scale, and an edit's `apply()` maps a gesture → data through the same scale.
 
 Read `ARCHITECTURE.md` (layers, project structure) and `MARK_CONTRACTS.md` (per-mark
 contracts) before a structural change. `CONTRIBUTING.md` (repo root) covers publishing. The
-documentation is the docs app, `apps/docs` — follow its `STYLE.md` for any
-docs prose.
+documentation is the docs app, `apps/docs`. Any docs text you write, including
+example comments and `api.tsx` descriptions, follows `apps/docs/STYLE.md`: read it first.
 
 Detailed design rules live in `.claude/rules/`, scoped by path so they load only when you
 touch that area: data/schema, scales/encoding, marks, network, edits/drivers,

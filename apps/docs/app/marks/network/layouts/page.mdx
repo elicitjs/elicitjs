@@ -16,32 +16,32 @@ export default function Layout({ children }) {
 
 # Network layouts
 
-<Lead>`layout.network.layered`, `tree` and `force` place a network&rsquo;s nodes from its links. Declare them in `layout: [...]` on the spec. `place` decides whether a layout moves only new rows or every row.</Lead>
+<Lead>`layout.network.layered`, `layout.network.tree` and `layout.network.force` place a network&rsquo;s nodes from the links between them. Declare a layout in the spec&rsquo;s `layout` array. `place` sets whether a layout moves only new rows or every row.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="network" title="Network layouts">
 
-`layout.network.*` places nodes from their links. Each one places the nodes a links table joins. `layered` and `force` take the dataset's only links table, and `tree` takes the table declared `tree: true` or `nesting: true`. When several tables fit, name one with `table`. With none to take, a layout logs a warning and does nothing. `where` picks the nodes it places.
+Each `layout.network.*` layout places the nodes that one links table joins. `layered` and `force` take the dataset's only links table, and `tree` takes the links table declared `tree: true` or `nesting: true`. When several tables fit, name one with `table`. When no table fits, the layout logs a warning and places nothing. `where` picks the nodes that the layout places.
 
-- `layout.network.layered({ direction, gap, rankGap, place, where, table })` draws ranks for flowcharts and causal maps. Every link runs one way (`direction`: `"down"`, `"right"`, `"up"` or `"left"`), and nodes in a rank are ordered to cut crossings. Each node lines up with a node it links to wherever no other link is in the way, so a chain runs straight down. A link already drawn straight stays straight, so the yes branches of a flowchart drawn as one line stay one line. A cycle has to break somewhere, so one link in each loop points back.
-- `layout.network.tree({ direction, gap, rankGap, place, where, table })` draws a tidy tree for trees and mind maps. Each parent sits centred on its children, and siblings keep the order you drew them in. `direction: "radial"` puts the root in the middle with a ring per depth. The root is a node no link points to. Name any links table with `table` to draw the tree in it: links that make a cycle or give a node two parents are left out of the layout, with a warning.
-- `layout.network.force({ length, gap, place, where, table })` spreads a concept map. Linked nodes sit about `length` px apart (default `100`), and other pairs sit farther apart the more links lie between them. Groups of nodes with no links between them are drawn one by one and packed round the middle of the plot, biggest first, `gap` apart. The same rows always give the same drawing, and a settled drawing stays where it is when the layout runs again. Nodes stay inside the plot: when it is too small for `length`, the links come out shorter and a warning is logged.
+- `layout.network.layered({ direction, gap, rankGap, place, where, table })` places nodes in ranks, for flowcharts and causal maps. Every link runs in one `direction`: `"down"`, `"right"`, `"up"` or `"left"`. Elicit.js orders the nodes in each rank to cut crossings. Each node lines up with a node that it links to wherever no other link is in the way, so a chain runs straight down. A link already drawn straight stays straight, so the yes branches of a flowchart, drawn as one line, stay one line. One link in each cycle points back against `direction`, because a cycle cannot run one way.
+- `layout.network.tree({ direction, gap, rankGap, place, where, table })` places nodes as a tidy tree, for trees and mind maps. Each parent sits centred on its children, and siblings keep the order in which the drawing shows them. Siblings with no position yet keep the order of their rows. `direction: "radial"` puts the root in the middle and places each depth on a ring. The root is the node that no link points to. Name any links table with `table` to draw a tree from that table. Elicit.js leaves out of the layout every link that makes a cycle or gives a node a second parent, and logs a warning.
+- `layout.network.force({ length, gap, place, where, table })` spreads the nodes of a concept map. Linked nodes sit about `length` px apart, and `length` defaults to `100`. Other pairs of nodes sit farther apart the more links lie between them. Elicit.js draws each group of linked nodes on its own, and packs the groups round the middle of the plot, biggest first, `gap` px apart. The same rows always give the same drawing, and a settled drawing stays in place when the layout runs again. Nodes stay inside the plot. When the plot is too small for `length`, the links come out shorter and Elicit.js logs a warning.
 
-A layout runs when an edit commits: on release after a drag, or when you finish typing. While you type a node&rsquo;s name, the node grows in place and the rest stay put until the name is committed.
+A layout runs when an edit commits: on release after a drag, or when you finish typing. While you type a node&rsquo;s name, the node grows in place, and the other nodes keep their places until you commit the name.
 
-`gap` is the space in px between neighbouring boxes, and `rankGap` the space between ranks or depths. When a link mark draws a label on the links, `layered` widens the gap between two ranks to fit the largest label it crosses, plus a little room each side, and keeps labels side by side apart. `force` draws a labelled link longer than `length` when its label needs the room between the two boxes. Links without labels are drawn as before.
+`gap` sets the space in px between neighbouring boxes, and `rankGap` sets the space between ranks or depths. When a `link` mark draws labels on the links, `layered` widens each gap between two ranks to fit the largest label that crosses the gap, plus a little room on each side. `layered` also keeps labels that sit side by side apart. `force` draws a labelled link longer than `length` when the label needs more room between the two boxes. A link without a label keeps the spacing that `rankGap` and `length` set.
 
-In a chart that draws containers, a layout places whole containers. A link from a row inside a container counts as a link from the nearest row the layout places. With no `where`, that is the top-level row, so links between the fields of two tables place the tables. A placed container carries its contents. See [Lists inside nodes](/marks/hierarchy/arrange#lists).
+In a chart that draws containers, a layout places whole containers. A link from a row inside a container counts as a link from the nearest row that the layout places. With no `where`, the layout places the top-level rows, so links between the fields of two tables place the two tables. A placed container moves its contents with it. See [Lists inside nodes](/marks/hierarchy/arrange#lists).
 
 <Example
   code={networkLayered}
   title="A causal map laid out in ranks"
-  blurb='layout.network.layered places factors that have no position, and curve: "orthogonal" runs each link at right angles between the ranks. The loop through Supply points one link back up.'
+  blurb='layout.network.layered places the factors, which have no position, and curve: "orthogonal" runs each link at right angles between the ranks. The cycle through Supply has one link that points back up.'
   tall
   try={(
     <>
-      <b>Drag</b> a factor anywhere: it stays where you drop it. <b>Drag</b> from a port to another factor to add a cause.
+      <b>Drag</b> a factor anywhere, and the factor stays where you drop it. <b>Drag</b> from a port to another factor to add a cause.
     </>
   )}
 />
@@ -53,7 +53,7 @@ In a chart that draws containers, a layout places whole containers. A link from 
   tall
   try={(
     <>
-      <b>Drag</b> Hiking below Museums and let go: the two swap places.
+      <b>Drag</b> Hiking below Museums and let go, and Hiking and Museums swap places.
     </>
   )}
 />
@@ -62,21 +62,21 @@ In a chart that draws containers, a layout places whole containers. A link from 
 
 <Section id="place" title="Placing new rows or every row">
 
-`place` decides which rows a network layout moves.
+`place` sets which rows a network layout moves.
 
-- `place: "new"` (the default) positions only rows with no `x` or `y` yet: the seed, a `setData` call, or rows added from outside. Every row that has a position stays where it is, so a participant's arrangement is never redrawn. In `layered` and `tree`, a new row sits where the drawing puts it next to the placed row nearest it by links, kept inside the plot. A group linked to no placed row goes into free room beside them.
-- `place: "all"` redraws every row whenever the nodes or links change. It starts from the current drawing, so a dragged node changes its rank order, sibling order or starting point instead of springing back.
+- `place: "new"`, the default, positions only rows that have no `x` or `y` value yet: rows in the seed data, rows from a `setData` call, or rows added from outside the chart. Every row that has a position keeps the position, so Elicit.js never redraws a participant&rsquo;s arrangement. In `layered` and `tree`, a new row keeps the offset that the drawing gives it from the placed row nearest to it by links, inside the plot. A group of new rows linked to no placed row goes into free room beside the placed rows.
+- `place: "all"` redraws every row whenever the nodes or links change. The layout starts from the current drawing, so a dragged node changes the node&rsquo;s rank order, sibling order or starting point instead of springing back.
 
-Locked rows stay put under both.
+Locked rows keep their places under both settings.
 
 <Example
   code={networkForce}
   title="New concepts placed around the ones already drawn"
-  blurb='layout.network.force({ length: 80 }) places the seven concepts with no position. The three placed ones stay where they are.'
+  blurb="layout.network.force({ length: 80 }) places the seven concepts that have no position. The three placed concepts stay where they are."
   tall
   try={(
     <>
-      <b>Drag</b> any concept: nothing else moves.
+      <b>Drag</b> any concept, and the other concepts keep their places.
     </>
   )}
 />
@@ -85,7 +85,7 @@ Locked rows stay put under both.
 
 <Section id="explore" title="Layouts and link shapes together">
 
-A layout places the nodes, and the link mark's `curve` draws the links between them. `sourceSide` and `targetSide` pin where a link leaves and arrives, so its ends follow the layout's direction. Links are drawn one at a time, so several can end at one point on a node, and long links in a layered drawing pass close to the nodes they skip.
+A layout places the nodes, and the `link` mark&rsquo;s `curve` draws the links between the nodes. `sourceSide` and `targetSide` pin where a link leaves and arrives, so the link&rsquo;s ends follow the layout&rsquo;s direction. Ends that share a side of a node spread `gap` px apart. An `"orthogonal"` link routes around the nodes in its way. Every other curve takes its shape from its two ends alone, so a long link in a layered drawing can pass close to the nodes that the link skips.
 
 <LayoutExplorer />
 

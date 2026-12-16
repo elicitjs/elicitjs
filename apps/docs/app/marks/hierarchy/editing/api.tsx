@@ -6,8 +6,9 @@ export const api: ApiEntry[] = [
     json: ['edit.hierarchy.nest'],
     summary: (
       <>
-        Drop a node into the container under the pointer, or out of one. Put it on the
-        mark you drag, beside a <code className="inline">move</code>.
+        Moves a dragged node, on release, into the container under the pointer or out of
+        its container. Put <code className="inline">edit.hierarchy.nest()</code> on the mark
+        you drag, beside a <code className="inline">move</code>.
       </>
     ),
     signatures: ["edit.hierarchy.nest({ defaults, when }) → Edit"],
@@ -16,7 +17,7 @@ export const api: ApiEntry[] = [
         name: "defaults",
         type: "object",
         default: "{}",
-        desc: <>Values for any further columns of the nesting row it writes.</>,
+        desc: <>Sets values for the further columns of each nesting row that the edit writes.</>,
       },
     ],
   },

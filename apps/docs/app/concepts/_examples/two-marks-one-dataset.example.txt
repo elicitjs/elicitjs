@@ -24,8 +24,7 @@ const chart = Elicit({
     },
   },
   marks: [
-    // Both marks read the same rows — neither owns
-    // data.
+    // Both marks draw the same rows.
     bar({
       fill: "#EDF7F8",
       channels: {

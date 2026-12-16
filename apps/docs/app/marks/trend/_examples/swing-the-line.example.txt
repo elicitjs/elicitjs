@@ -20,9 +20,8 @@ const chart = Elicit({
     slope: { type: "quantitative" },
   },
   data: [{ intercept: 0, slope: 0.6 }],
-  // The slope grows without bound as the line
-  // approaches vertical. Bound it the same way you
-  // bound any other column.
+  // The slope grows without bound as the line nears
+  // vertical, so a `clamp` bounds the `slope` column.
   constraints: [
     clamp({
       field: "slope",

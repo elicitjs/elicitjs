@@ -66,8 +66,8 @@ const chart = Elicit({
       strokeWidth: 1.5,
       edits: [edit.network.rewire()],
     }),
-    // A plain text mark is the node: its glyph's box is
-    // where links meet it.
+    // A `text` mark draws each node. Links meet the box
+    // around the measured emoji.
     text({
       fontSize: 36,
       channels: {

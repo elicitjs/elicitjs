@@ -26,7 +26,7 @@ const chart = Elicit({
     x: { title: "age" },
     y: { title: "belief" },
   },
-  data: [], // start from nothing
+  data: [], // The chart starts with no rows.
   onChange: (d) => console.log("elicited", d),
   marks: [
     point({

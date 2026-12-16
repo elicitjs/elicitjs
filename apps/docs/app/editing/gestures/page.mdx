@@ -19,58 +19,58 @@ export default function Layout({ children }) {
 
 # Transforms & Modalities
 
-<Lead>A transform maps input to a channel's value through that channel's scale. `move` sets position, `resize` and `slide` set magnitude, `rotate` sets an angle, and `cycle` steps through categories. `toggle` adds or removes a row in a slot, `set` writes a value outright, `rank` reorders rows, and `custom` does anything else. A mark that takes a drag also takes the arrow keys, through the same edit and constraints.</Lead>
+<Lead>Each edit on this page converts a gesture into a value of one channel, through the channel's scale. `move` sets a position, `resize` and `slide` set a magnitude, `rotate` sets an angle, and `cycle` steps through categories. `toggle` adds or removes a row in a slot, `set` writes a value from an external control, `rank` reorders rows, and `custom` runs your own function. A mark that takes a drag with a `direct`, `nearest` or `sweep` pick also takes the arrow keys, through the same edit and constraints.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="move" title="Position — move">
+<Section id="move" title="Setting a position with move()">
 
-`move()` inverts the pointer on each positional channel it governs. On `x` and `y` together it is a 2D drag. On `y` alone it is a 1D bar drag.
+`move()` converts the pointer position back into a value on each positional channel that the edit writes. On `x` and `y` together, `move()` drags a mark in 2D. On `y` alone, `move()` drags a bar's value up or down.
 
-By default, the mark's centre snaps to the pointer. On marks with area, such as `rect` or `sticker`, pass `mode: "relative"`: the mark moves by the drag distance and keeps its grab offset. On a [track](/marks/track)'s `length`, relative is the default: the point you grab walks along the route.
+`move()` places the mark's centre at the pointer by default. On a mark with area, such as a `rect` or a `sticker`, pass `mode: "relative"`: the mark moves by the drag distance and keeps the offset between the pointer and the point you grabbed. On a [track](/marks/track)'s `length`, `mode: "relative"` is the default, and the point you grab moves along the route.
 
 <Example
   code={moveAPoint}
-  title="Move a point"
-  blurb={"edits: [move({ channels: [\"x\", \"y\"] })] — the pointer inverts onto both positional channels."}
+  title="Dragging a dot on both axes"
+  blurb='The mark-level edit move({ channels: ["x", "y"] }) converts the pointer position into new values of x and y.'
   try={(
     <>
-      <b>Drag</b> a dot anywhere.
+      <b>Drag</b> a dot. The dot's x and y follow the pointer.
     </>
   )}
 />
 
 </Section>
 
-<Section id="keyboard" title="Keyboard modality — arrow key nudging">
+<Section id="keyboard" title="Nudging with the arrow keys">
 
-Press <kbd>Tab</kbd> to focus a mark, then press the **arrow keys** to nudge its value by 1% of the scale domain. <kbd>Shift</kbd>+arrow nudges by 10%.
+Press <kbd>Tab</kbd> to focus a mark, then press the arrow keys to nudge the mark's value. Each press moves the value by 1% of the scale's range, or to the next category on a `band` or `point` scale. <kbd>Shift</kbd>+arrow moves the value by 10% of the range.
 
-<kbd>Enter</kbd> or <kbd>Space</kbd> on a focused mark is a click on it, so it runs the mark's click edits: `select()`, `cycle()`, a click `remove()`.
+<kbd>Enter</kbd> or <kbd>Space</kbd> on a focused mark sends a click at the mark's centre, which runs the mark's click edits, such as `select()`, `cycle()` and a click `remove()`.
 
-A nudge runs through the same edit, clamping and constraints as a drag. It works for `move()`, `slide()` or `resize()` with a `direct`, `nearest` or `sweep` pick, for a `rotate()` about its own mark, for a stack's boundaries (`edit.stack.edge()`), and for the brush edits. Set `focusOutline: true` to show the browser's native focus ring.
+A nudge runs through the same edit, clamping and constraints as a drag. The arrow keys nudge `move()`, `slide()`, `resize()` and `rotate()` with a `direct`, `nearest` or `sweep` pick, and `edit.stack.edge()` on a stack's boundaries. An edit with a `plane` or `probe` pick and the brush edits take no arrow keys. Set `focusOutline: true` to draw the browser's focus ring on the focused mark.
 
 <Example
   code={keyboardNudge}
-  title="Arrow keys move a point"
-  blurb="A mark configured with move() accepts arrow keys automatically. Domain clamps hold for both modalities."
+  title="Moving a dot with the arrow keys"
+  blurb="move() on x and y also answers the arrow keys. The clamp constraints keep effort and value between 0 and 100 for a drag and for a key press, and focusOutline: true draws the focus ring."
   try={(
     <>
-      <b>Tab</b> until a dot is focused, then use the <b>arrow keys</b> (or <b>Shift+arrow</b>) to nudge its position.
+      <b>Tab</b> to focus a dot, then press the <b>arrow keys</b> to nudge the dot by 1% of the axis. <b>Shift</b>+arrow nudges the dot by 10%.
     </>
   )}
 />
 
 </Section>
 
-<Section id="resize" title="Magnitude — resize (radial)">
+<Section id="resize" title="Setting a magnitude by radius with resize()">
 
-`resize()` inverts the pointer's distance from the mark's centre into the channel's value (`size: { edit: resize() }`). Stroke widths stay constant as the mark grows.
+`resize()` converts the pointer's distance from the mark's centre into a value of the channel, as in `size: { edit: resize() }`. The mark's stroke width stays the same as the mark grows.
 
 <Example
   code={dragOutwardToGrow}
-  title="Drag outward to grow"
-  blurb="resize() maps the gesture radius back to the size field."
+  title="Growing a dot by dragging outward"
+  blurb="resize() on the size channel converts the pointer's distance from a dot's centre into a value of mag. The clamp constraint keeps mag between 1 and 14."
   try={(
     <>
       <b>Drag</b> a dot outward or inward to change its size.
@@ -80,16 +80,16 @@ A nudge runs through the same edit, clamping and constraints as a drag. It works
 
 </Section>
 
-<Section id="slide" title="Magnitude — slide (linear)">
+<Section id="slide" title="Setting a magnitude along an axis with slide()">
 
-`slide()` is the linear counterpart to `resize`. It maps the pointer's travel along one **axis** onto the value's domain. Set `axis` to `'x'` or `'y'`, and `increase` to `'left'`, `'right'`, `'up'` or `'down'`.
+`slide()` converts the pointer's travel along one axis into a value across the channel's domain, where `resize()` reads a radius. Set `axis` to `'x'` or `'y'`. `increase` sets the direction that raises the value: `'left'` or `'right'` on x, and `'up'` or `'down'` on y.
 
 The default `mode: "relative"` changes the value by the distance dragged since the press. `extent` sets the drag distance that covers the full domain.
 
 <Example
   code={slideAlongAnAxis}
-  title="Slide along an axis"
-  blurb={"size: { edit: slide({ axis: \"x\", increase: \"left\" }) } — dragging left increases the value."}
+  title="Sizing a dot by dragging along x"
+  blurb='The size channel carries slide({ axis: "x", increase: "left" }), so a drag to the left raises mag and a drag to the right lowers mag.'
   try={(
     <>
       <b>Drag</b> the dot left to grow it, right to shrink it.
@@ -99,14 +99,14 @@ The default `mode: "relative"` changes the value by the distance dragged since t
 
 </Section>
 
-<Section id="rotate" title="Angle — rotate">
+<Section id="rotate" title="Setting an angle with rotate()">
 
-`rotate()` inverts the pointer's angle about a pivot into degrees. Set `pivot: "mark"` to rotate about the mark's centre, or `pivot: "plot"` for the plot's centre. Set `fold: false` for a full 360° dial, or `fold: true` for a directional cone.
+`rotate()` converts the pointer's angle about a pivot into a value of the channel, through a scale whose range is in degrees. Set `pivot: "mark"` to measure the angle about the mark's centre, or `pivot: "plot"`, the default, to measure the angle about the plot's centre. Set `fold: false` for a full 360° dial. `fold: true`, the default, folds the angle into the range from -90° to 90°, so opposite directions give the same value.
 
 <Example
   code={rotateABox}
-  title="Rotate a box"
-  blurb="Pointer angle inverts onto theta relative to the mark centre."
+  title="Turning a box about its centre"
+  blurb='rotate({ pick: "direct", pivot: "mark", fold: false }) on the angle channel converts the pointer angle about the centre of the box into a value of theta.'
   try={(
     <>
       <b>Drag</b> the box to spin it around its centre.
@@ -116,17 +116,17 @@ The default `mode: "relative"` changes the value by the distance dragged since t
 
 </Section>
 
-<Section id="multi" title="Discrete — cycle, and combining gestures">
+<Section id="multi" title="Stepping through categories with cycle() and combining edits">
 
-`cycle()` steps an ordinal channel to the next value in its domain on a `click`. When several edits share a mark, `when` picks which one fires by modifier key. A drag is decided at the press: pressing or releasing Shift mid-drag does not switch edits.
+On a `click`, `cycle()` steps a categorical or ordinal channel to the next value in the channel's domain. When several edits share a mark, each edit's `when` decides by modifier key which edit fires. Elicit.js picks a drag's edit at the press, so pressing or releasing <kbd>Shift</kbd> during the drag keeps the same edit.
 
 <Example
   code={moveShiftResizeClickCycle}
-  title="Move · Shift-resize · click-cycle"
-  blurb="when.noShift and when.shift split the drag; cycle() advances the fill category."
+  title="Dots that move on a drag, resize on a Shift-drag and recolour on a click"
+  blurb="when.noShift gives a plain drag to move(), and when.shift gives a Shift-drag to resize(). cycle() on the fill channel advances team to the next category on a click."
   try={(
     <>
-      <b>Drag</b> to move · <b><kbd>Shift</kbd>+drag</b> to resize · <b>Click</b> to recolour.
+      <b>Drag</b> a dot to move it. <b><kbd>Shift</kbd>+drag</b> a dot to resize it, and <b>click</b> a dot to change its colour.
     </>
   )}
 />
@@ -135,15 +135,15 @@ The default `mode: "relative"` changes the value by the distance dragged since t
 
 <Section id="custom" title="Custom transforms">
 
-`custom(fn)` sets `fn` as the edit's `apply`. It fires on a gesture (`drag` by default). `fn` receives an `EditContext` (`ctx.datum`, `ctx.event`, `ctx.pointer`, `ctx.scales`). Return a new datum, or an array of data; the fields you set are written back.
+`custom(fn)` sets `fn` as the edit's `apply`. The edit fires on a `drag` by default; set `gesture` in the options to choose another gesture. `fn` receives an `EditContext` (`ctx.datum`, `ctx.event`, `ctx.pointer`, `ctx.scales`). Return a new datum or a new array of rows. Elicit.js writes every field that you set on the returned datum.
 
 <Example
   code={invertYYourself}
-  title="Invert y directly"
-  blurb="ctx.pointer contains plot pixels; scales.y.invertValue maps them back to data."
+  title="Converting the pointer into y in a custom edit"
+  blurb="ctx.pointer holds the pointer position in plot pixels. ctx.scales.y.invertValue converts the pointer's y back into a data value."
   try={(
     <>
-      <b>Drag</b> a dot — y follows the pointer and the data panel reflects the updated field.
+      <b>Drag</b> a dot. The dot's y follows the pointer, and the data panel shows the new y and a touched field set to true.
     </>
   )}
 />

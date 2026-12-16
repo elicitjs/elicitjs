@@ -1,5 +1,6 @@
-// One chart, drawn under each theme. Only `theme`
-// changes.
+// `chart` builds the same chart under each theme that
+// it is given, so only `theme` differs between the
+// charts.
 const chart = (theme) =>
   Elicit({
     width: 320,

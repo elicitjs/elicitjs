@@ -1,5 +1,5 @@
-// `look` returns the pixel at uv. This one shifts each
-// row sideways and tints it.
+// `look` returns the pixel at `uv`. This `look` shifts
+// each row of pixels sideways and tints the row.
 const wave = `
 vec4 look(vec2 uv) {
   vec2 p = chartPx(uv);

@@ -1,5 +1,5 @@
-// Level B — custom(fn): one-off apply, stock
-// gesture/pick defaults.
+// `custom(fn)` wraps a one-off `apply` and keeps the
+// default gesture and pick.
 const bumpY = custom((ctx) => {
   if (!ctx.datum) return undefined;
   const y = ctx.scales.y.invertValue(ctx.pointer.y);

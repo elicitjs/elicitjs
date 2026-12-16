@@ -27,8 +27,8 @@ const chart = Elicit({
             type: "quantitative",
             domain: [0, 100],
           },
-          // The SAME vocabulary is declared on both
-          // tables.
+          // Both tables declare `team` with the same
+          // domain.
           team: {
             type: "categorical",
             domain: ["#EE7B5E", "#50AEB7"],
@@ -60,8 +60,8 @@ const chart = Elicit({
     ],
   },
   marks: [
-    // One `stroke` scale spans BOTH tables' `team`
-    // columns.
+    // One `stroke` scale spans the `team` field of both
+    // tables.
     link({
       strokeWidth: 3,
       channels: { stroke: { field: "team" } },

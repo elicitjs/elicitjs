@@ -24,8 +24,8 @@ const chart = Elicit({
     },
   },
   elements: [
-    // Concentric rings at the radius scale's ticks,
-    // labelled up the vertical.
+    // The axis draws a ring at each tick of the radius
+    // scale and labels the ring above the centre.
     axisRadial({
       channel: "radius",
       ticks: 4,

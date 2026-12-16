@@ -21,135 +21,141 @@ export default function Layout({ children }) {
 
 # Trend + Band
 
-<Lead>`trend` elicits a **parametric line** from one row `{ intercept, slope }`, drawn as `y = intercept + slope·x` across the plot. An intercept handle at `anchor` (`x = 0` by default) moves the line up and down. A slope grip at each end rotates it about the anchor. `trendBand` draws the uncertainty around it: a range on the intercept, a range on the slope, and every line between them.</Lead>
+<Lead>`trend` elicits a **parametric line** from one row `{ intercept, slope }`, drawn as `y = intercept + slope·x` across the plot. An intercept handle at `anchor`, which defaults to `x = 0`, moves the line up and down. A slope grip at each end turns the line about the anchor. `trendBand` draws the uncertainty around the line: a range on the intercept, a range on the slope, and every line between the two ranges.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="axes" title="Its channels name the axes, not the columns">
+<Section id="axes" title="Naming the axes with x and y">
 
-A trend's `x` and `y` channels name the plot's **axes**, not columns of its row. Declare their domains in the schema. Domains that span both sides of zero put the intercept in the middle of the frame.
+A trend's `x` and `y` channels name the plot's **axes**, not columns of the trend's row. Declare the domains of `x` and `y` in the schema. Domains that span both sides of zero put the intercept handle in the middle of the frame.
 
-When `axes` is unset, a chart with a trend crosses its axes at the origin. Set `axes: { origin: true | false }` to state the frame yourself. `origin: false` gives the ordinary left/bottom frame. See [Axis, Grid & Rule](/marks/axes#global).
-
-</Section>
-
-<Section id="not-creatable" title="Trend can't be created by a gesture">
-
-A trend line is **parametric**. Its position comes from `intercept` and `slope`, and a click has no `x`/`y` to invert into them, so a plane `create` can't add one. See the [create matrix](/editing/existence#what-can-create). Set a trend by editing its parameters.
+When `axes` is unset, a chart with a trend crosses its axes at the origin. Set `axes: { origin: true | false }` to choose the frame yourself. `origin: false` draws the ordinary frame on the left and bottom edges. See [Axis, Grid & Rule](/marks/axes#global).
 
 </Section>
 
-<Section id="inert" title="Inert until an edit names the column">
+<Section id="not-creatable" title="Setting a trend through its parameters">
 
-`trend()` with no edit draws the line without handles and writes nothing. Like every mark, it stays a view until an `edit` names the column a gesture sets: `edit.trend.intercept()` on the intercept channel, `edit.trend.slope()` on the slope channel. Set a stage on the edit, as elsewhere: `edit.trend.slope({ stage: 1 })`.
+A trend line is **parametric**: `intercept` and `slope` set the line's position. A click gives an `x` and a `y`, and neither converts into an intercept or a slope. A plane `create` on a trend still appends a row. The new row holds the pointer's position in columns named `x` and `y`, and holds `intercept` and `slope` only when `create`'s `defaults` sets them. A row without an `intercept` and a `slope` draws no line. See the [create matrix](/editing/existence#what-can-create). Set a trend by editing its parameters.
+
+</Section>
+
+<Section id="inert" title="Adding edits to a trend">
+
+`trend()` with no edit draws the line without handles and writes nothing. Like every mark, a trend writes only through an `edit` that names the column a gesture sets: `edit.trend.intercept()` on the `intercept` channel, and `edit.trend.slope()` on the `slope` channel. Set a stage on the edit, as on any other edit: `edit.trend.slope({ stage: 1 })`.
 
 <Example
   code={inertWithoutAnEdit}
-  title="No edit, no writes"
-  blurb="The line draws without handles, and the data never moves."
-  try={"drag the line. Nothing changes."}
+  title="A trend line drawn without edits"
+  blurb="The trend has no edit, so the line draws without handles and the row keeps its values."
+  try={<><b>Drag</b> the line. The row keeps its values.</>}
 />
 
 </Section>
 
-<Section id="twostep" title="Intercept, then slope">
+<Section id="twostep" title="Setting the intercept, then the slope">
 
-Stage 0: drag the intercept handle to set the level. Stage 1: drag either end grip to set the slope, rotating the line about the anchor.
+In stage 0, drag the intercept handle to set the line's level. In stage 1, drag either end grip to set the slope, which turns the line about the anchor.
 
-The parameters are channels. Rename a column with `channels: { slope: { field: "r" } }`, or pin it to a constant with `{ datum }`. They are unscaled: each stays in its own units and is projected through `x` and `y`.
+`intercept` and `slope` are channels, and they default to the columns `intercept` and `slope`. Rename a parameter's column with `channels: { slope: { field: "r" } }`, or pin a parameter to a constant with `{ datum }`. Elicit.js reads both parameters without a scale, in their own units, and draws the line through the `x` and `y` scales.
 
 <Example
   code={trendLine}
-  title="Trend line"
-  blurb="Axes cross at the origin automatically; the line runs edge-to-edge through the plot."
-  try={"drag the centre (intercept) dot; press Next; drag an end dot."}
+  title="A trend line set in two stages"
+  blurb="The axes cross at the origin because the chart leaves axes unset. The line runs from edge to edge of the plot."
+  try={<><b>Drag</b> the centre dot to set the intercept, press <b>Next</b>, then <b>drag</b> an end dot to set the slope.</>}
 />
 
 <Example
   code={bothHandlesAtOnce}
-  title="Both handles at once"
-  blurb="Omit the stages (default null) to leave both handles always active."
+  title="A trend line with both handles active at once"
+  blurb="The edits set no stage, so both handles stay active in every stage."
 />
 
-`axes` moves only the axis spines. The handles follow `anchor` and `probe`. `anchor` is 0 when 0 lies in the x domain, and the domain's start otherwise. Over a domain starting at 0 or above, that puts the intercept handle on a left/bottom y-axis. Pair it with `grip: "probe"` for a single slope handle at the domain's far end.
+`axes` moves only the axis lines. `anchor` and `probe` place the handles. `anchor` defaults to 0 when 0 lies in the x domain, and to the domain's start otherwise. On an x domain that starts at 0 or above, the intercept handle therefore sits on a y-axis drawn at the left edge. Add `grip: "probe"` for a single slope handle at the domain's far end.
 
 <Example
   code={leftBottomFrame}
-  title="Left/bottom frame"
-  blurb={'axes: { origin: false }, plus a domain starting at 0 and grip: "probe" — the intercept handle sits on the y-axis, the one slope handle on the right edge.'}
+  title="A trend in a frame on the left and bottom edges"
+  blurb='axes: { origin: false } draws the frame on the left and bottom edges, and the x domain starts at 0. The intercept handle sits on the y-axis, and grip: "probe" puts the single slope handle on the right edge.'
 />
 
 </Section>
 
 <Section id="grip" title="Rotating the line">
 
-The slope grips sit on the line’s ends. Dragging one passes the line through the pointer, so the line rotates a full turn: drag an end up and over the anchor, and the line swings past vertical and down the other side. Both ends carry the same edit, and each stays inside the plot at every angle. An end that would sit on the intercept handle is left out; the other end turns the line.
+The slope grips sit on the ends of the line. Dragging a grip turns the line through the pointer, so the line can rotate a full turn: drag an end up and over the anchor, and the line swings past vertical and down the other side. Both ends carry the same edit, and Elicit.js keeps each end inside the plot at every angle. When an end would sit on the intercept handle, Elicit.js leaves that grip out, and the other end turns the line.
 
-Every handle stays inside the plot. Where the line runs out of the plot before the anchor, the intercept handle sits on the line's nearest point inside it, and the line turns about that point. Dragging it puts the line under the pointer at that x.
+Elicit.js keeps every handle inside the plot. When the line leaves the plot before reaching the anchor, the intercept handle sits on the line's nearest point inside the plot, and the line turns about that point. Dragging that intercept handle puts the line under the pointer at the handle's x.
 
-A vertical line has no slope. The gesture holds while the pointer is in the anchor’s column, and `slope` grows without bound as you approach it. Bound it with a `clamp` on the column, as for any field.
+A vertical line has no finite slope. While the pointer is within 1 px of the intercept handle's column, the slope edit leaves the line unchanged, and `slope` grows without bound as the pointer nears that column. Bound `slope` with a `clamp` on its column, as for any field.
 
-`grip: "probe"` puts a single grip at `x = probe` instead. Where the line leaves the plot before that column, the grip sits where the line leaves. Dragging it passes the line through the pointer, as the end grips do, so it reaches any slope.
+`grip: "probe"` puts a single grip at `x = probe` instead. When the line leaves the plot before that column, the grip sits where the line leaves the plot. Dragging the probe grip turns the line through the pointer, as the end grips do, so the probe grip reaches any slope.
 
 <Example
   code={swingTheLine}
-  title="Swing it round"
-  blurb="Both parameters live, with slope clamped to ±20."
-  try={"drag an end dot up and across the middle of the plot — the line keeps turning."}
+  title="A trend line that swings past vertical"
+  blurb="Both edits are active, and a clamp keeps slope between −20 and 20."
+  try={<><b>Drag</b> an end dot up and across the middle of the plot. The line keeps turning past vertical.</>}
 />
 
 </Section>
 
 <Section id="band" title="The band around the line">
 
-`trendBand` takes the same two parameters plus a **spread** on each: `interceptSpread` and `slopeSpread`, half-widths in the field’s own units. It draws every line those ranges allow. The envelope is exact: piecewise linear, with one kink where `x` crosses zero and only the intercept range is left. On a log or pow axis the band and its sampled lines bend with the line.
+`trendBand` takes the same two parameters, plus a **spread** on each: `interceptSpread` and `slopeSpread`, as half-widths in the field’s own units. `trendBand` draws every line that the two ranges allow. The envelope is exact and piecewise linear, with one kink at `x = 0`, where only the intercept range sets the width. On a log or pow axis, the band and its sampled lines bend with the line.
 
-The two marks are views of one dataset. Put a plane or probe edit on the band or on the line, not both, or it runs twice per gesture. The band's spread channels take `edit.trend.interceptSpread()` and `edit.trend.slopeSpread()`, shown below.
+`trend` and `trendBand` draw the same row. Put a plane or probe edit on the band or on the line, but not on both, because an edit on both runs twice per gesture. The band's spread channels take `edit.trend.interceptSpread()` and `edit.trend.slopeSpread()`, as the second example below shows.
 
 <Example
   code={aBandAroundTheLine}
   title="A band around the line"
-  blurb="Every line whose intercept is within aSd and whose slope is within bSd."
+  blurb="The band draws every line whose intercept lies within aSd of intercept and whose slope lies within bSd of slope."
 />
 
-For an asymmetric band, name the ends instead: `intercept1`/`intercept2` and `slope1`/`slope2`, the same `1`/`2` spelling [`area`](/marks/area#band) and `rect` use. Where both forms are declared, the range form wins. Pair it with `ordering` to keep the ends in order.
+For an asymmetric band, name the ends instead: `intercept1`/`intercept2` and `slope1`/`slope2`, with the same `1`/`2` suffixes that [`area`](/marks/area#band) and `rect` use. When both forms are declared, the ends win over the spread. Pair the ends with an `ordering` constraint to keep each pair in order.
 
 <Example
   code={editingTheBand}
   title="Editing the band"
-  blurb="The spread edits put a grab on each spread: the intercept's at the anchor, the slope's on the ends of the band's upper edge."
-  try={"drag either band handle, then drag the line's own handles underneath."}
+  blurb="The spread edits draw a handle for each spread on the band's upper edge. The intercept spread's handle sits at the anchor, and the slope spread's handles sit on the ends of the edge."
+  try={<><b>Drag</b> a band handle to widen or narrow the band, then <b>drag</b> the line's own handles beneath the band.</>}
 />
 
 </Section>
 
-<Section id="render" title="Three readings of one band">
+<Section id="render" title="Drawing the band three ways">
 
-`render` sets how the family is drawn. `region` (the default) is one polygon: the exact envelope. `gradient` stacks `levels` nested envelopes, so the ink darkens toward the line. `samples` draws individual lines from the family. Its `distribution` is `normal` (the bounds are a `sigma`-wide envelope, so about 95% of draws land inside) or `uniform` (every line in the range equally likely).
+`render` sets how `trendBand` draws the family of lines:
 
-The filled forms use `fillOpacity` (default `0.18`). `samples` uses `strokeOpacity` (default `0.15`) for each line, so the fan gets denser as you raise `samples`. Lower `strokeOpacity` to thin it out.
+- `region`, the default, draws one polygon: the exact envelope.
+- `gradient` stacks `levels` nested envelopes, so the ink darkens toward the line.
+- `samples` draws individual lines sampled from the family.
+
+`distribution` sets how `samples` draws lines. With `normal`, the default, the band's bounds sit `sigma` standard deviations from the line, so about 95% of the sampled lines fall inside the band at the default `sigma: 1.96`. With `uniform`, every line in the range is equally likely.
+
+`region` and `gradient` take `fillOpacity`, which defaults to `0.18`. `samples` applies `strokeOpacity`, which defaults to `0.15`, to each line, so the fan darkens as you raise `samples`. Lower `strokeOpacity` to lighten the fan.
 
 <Example
   code={threeReadings}
-  title="region, gradient, samples"
-  blurb="One band, three renderings of the same answer."
+  title="One band drawn as a region, a gradient and samples"
+  blurb="Three charts draw the same row, and each chart sets a different render."
 />
 
 </Section>
 
-<Section id="correlation" title="A correlation is a pinned trend">
+<Section id="correlation" title="Eliciting a correlation with a pinned trend">
 
-To elicit a correlation, pin the intercept at the origin and limit the slope to `[-1, 1]`. Pin with a constant channel, `intercept: { datum: 0 }`, which names no column, so no edit writes it. Limit with a `clamp`.
+To elicit a correlation, pin the intercept at the origin and limit the slope to `[-1, 1]`. The constant channel `intercept: { datum: 0 }` pins the intercept: the channel names no column, so no edit writes the intercept. A `clamp` on the slope's column limits the slope.
 
-Stage 0 aims the line. Under [`probe`](/editing/probe) the line follows the pointer's `x`, and a click sets it and advances. Stage 1 opens the band: `slopeSpread` is how far the line through the pointer tilts from the committed one, so the fan's edge sits under the cursor.
+In stage 0, the reader aims the line. Under the [`probe`](/editing/probe) pick, the line turns about the origin to pass through the pointer, and a click commits the slope and advances to stage 1. In stage 1, the reader opens the band: `slopeSpread` takes the difference in slope between the line through the pointer and the committed line, so the edge of the fan sits under the pointer.
 
-Both axes span `[-1, 1]` over a square plot, so the line's screen angle reads as `r`. This interface ships as [`widgets.lineCone`](/widgets#linecone).
+Both axes span `[-1, 1]` over a square plot, so the line's angle on screen matches its slope: `r = 1` draws at 45°. [`widgets.lineCone`](/widgets#linecone) builds the same interface in one call.
 
 <Example
   code={aCorrelation}
-  title="Line + Cone, from the general marks"
-  blurb="Two clicks: aim the line, then open the cone."
-  try={"move the mouse, click, move again, click."}
+  title="A correlation line and cone built from trend and trendBand"
+  blurb="The first click commits the line's slope, and the second click commits the cone's spread."
+  try={<><b>Move</b> the pointer and <b>click</b> to set the line, then <b>move</b> and <b>click</b> again to set the cone.</>}
 />
 
 </Section>

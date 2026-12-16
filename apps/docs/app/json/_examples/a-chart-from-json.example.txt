@@ -1,5 +1,5 @@
-// The whole chart is data. Each factory call is an
-// object with a "type".
+// The whole chart is plain data: each factory call
+// becomes an object with a `type`.
 const json = {
   width: 420,
   height: 250,

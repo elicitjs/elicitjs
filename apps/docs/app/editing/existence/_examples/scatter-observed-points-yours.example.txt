@@ -16,9 +16,9 @@ const chart = Elicit({
       type: "quantitative",
       domain: [0, 10],
     },
-    // A schema `default` populates a field on a row an
-    // edit MINTS — so every point you add is tagged
-    // "yours" without create() saying a word about it.
+    // The schema `default` fills `source` on every row
+    // that an edit mints, so each point you add has
+    // `source: "yours"`.
     source: {
       type: "categorical",
       domain: ["observed", "yours"],
@@ -32,7 +32,8 @@ const chart = Elicit({
     { x: 4.1, y: 4.2, source: "observed" },
     { x: 5.3, y: 6.0, source: "observed" },
   ],
-  // The observed rows are given, not elicited.
+  // `lock: "seed"` locks the observed rows, the rows
+  // given in `data`.
   lock: "seed",
   axes: {
     x: { grid: true },
@@ -50,11 +51,11 @@ const chart = Elicit({
         },
       },
       edits: [
-        // click empty space -> add
+        // A click on empty space adds a point.
         create({ when: when.noAlt }),
-        // drag one of yours in 2D
+        // A drag moves one of your points on x and y.
         move({ channels: ["x", "y"] }),
-        // alt-click -> gone
+        // Alt+click removes one of your points.
         remove({ when: when.alt }),
       ],
     }),

@@ -1,5 +1,5 @@
-// A network: factors (nodes) and what causes what
-// (links).
+// The nodes table holds the factors, and the links
+// table holds which factor causes which.
 const ds = Elicit.dataset({
   schema: {
     structure: "network",
@@ -67,9 +67,10 @@ const ds = Elicit.dataset({
   },
 });
 
-// Draw the structure. Drag a factor to move it,
-// shift-drag from one to another to say it causes it,
-// click empty space to add a factor.
+// The network chart draws both tables. Drag a factor to
+// move the factor. Shift-drag from one factor to
+// another to add a cause. Click empty space to add a
+// factor.
 const graph = ds.chart({
   width: 440,
   height: 260,
@@ -111,7 +112,8 @@ const graph = ds.chart({
   ],
 });
 
-// Weigh each factor. The bars draw the nodes table.
+// The bar chart draws the nodes table. Drag a bar to
+// set a factor's importance.
 const weights = ds.chart({
   width: 440,
   height: 200,

@@ -1,5 +1,5 @@
-// theme: "surveyBlocks" draws options as soft blocks.
-// The chosen one turns solid.
+// `theme: "surveyBlocks"` draws the options as soft
+// blocks, and the chosen block turns solid.
 const chart = Elicit(
   widgets.likert({
     question: "This tool is easy to use",

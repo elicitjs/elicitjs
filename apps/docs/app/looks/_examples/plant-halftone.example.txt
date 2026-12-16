@@ -9,34 +9,36 @@ const chart = Elicit({
     bottom: 10,
     left: 10,
   },
-  // How is your week going? Three answers, one plant.
+  // The single row holds three answers about the
+  // reader's week, and the plant glyph draws all three.
   data: [{ energy: 0.5, joy: 0.4, support: 0.5 }],
   schema: {
-    // how tall it grows
+    // `energy` sets the height of the stem.
     energy: {
       type: "quantitative",
       domain: [0, 1],
     },
-    // how big it blooms
+    // `joy` sets the size of the flower.
     joy: {
       type: "quantitative",
       domain: [0, 1],
     },
-    // how full its leaves are
+    // `support` sets the size of the leaves.
     support: {
       type: "quantitative",
       domain: [0, 1],
     },
   },
   marks: [
-    // Every part is placed in the glyph's own units: x
-    // and y run from -1 to 1, y up.
+    // Each part takes positions in the glyph's own
+    // units: x and y run from -1 to 1, with y pointing
+    // up.
     composite({
       channels: { size: { value: 150 } },
       parts: [
-        // The stem's top is `energy`; the flower below
-        // sits on the same field and range, so the two
-        // always meet.
+        // `energy` sets the top of the stem. The flower
+        // below reads the same field over the same
+        // frame range, so the flower stays on the stem.
         ruleX({
           channels: {
             x: { frame: 0 },
@@ -49,9 +51,10 @@ const chart = Elicit({
             strokeWidth: { value: 6 },
           },
         }),
-        // Two leaves. A leaf's centre and its width
-        // both read `support`, so its inner edge stays
-        // on the stem as it grows.
+        // Each of the two leaves reads `support` for
+        // both its centre and its width, so the leaf's
+        // inner edge stays on the stem as the leaf
+        // grows.
         ellipse({
           channels: {
             x: {
@@ -92,7 +95,7 @@ const chart = Elicit({
             fill: { value: "#65a30d" },
           },
         }),
-        // The pot.
+        // The rect draws the pot.
         rect({
           channels: {
             x1: { frame: -0.3 },
@@ -102,8 +105,8 @@ const chart = Elicit({
             fill: { value: "#b45309" },
           },
         }),
-        // The flower: drag it up or down to set
-        // `energy`, sideways to set `joy`.
+        // Drag the flower up or down to set `energy`,
+        // or sideways to set `joy`.
         point({
           channels: {
             y: {

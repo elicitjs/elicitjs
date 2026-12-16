@@ -8,9 +8,8 @@ const chart = Elicit({
     left: 70,
   },
   axes: false,
-  // Let the long band labels ("VERY LIKELY D" …) spill
-  // into the margin instead of being clipped by the
-  // plot edge.
+  // `overflow: "visible"` draws the long band labels,
+  // such as "VERY LIKELY D", into the margin.
   overflow: "visible",
   data: [{ chance: "LEANING D" }],
   schema: {
@@ -40,8 +39,8 @@ const chart = Elicit({
           field: "chance",
           scale: { range: [180, 0] },
         },
-        // A 7-class diverging palette: D (left) blue, R
-        // (right) red.
+        // The 7-class diverging palette colours the D
+        // side blue and the R side red.
         fill: {
           field: "chance",
           scale: { scheme: "dddiverging" },

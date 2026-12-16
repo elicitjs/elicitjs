@@ -1,5 +1,5 @@
-// theme: "surveyLines" draws controls and hairlines,
-// with nothing boxed.
+// `theme: "surveyLines"` draws controls and hairlines,
+// and puts no box around an option.
 const chart = Elicit(
   widgets.matrix({
     question: "Rate each quality",

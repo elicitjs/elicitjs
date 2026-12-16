@@ -123,8 +123,8 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    // A group's size follows its contents; a note keeps
-    // its own.
+    // `fit: true` sizes each group to enclose its
+    // contents. A note keeps the size in its row.
     layout.hierarchy.contain({
       padding: 12,
       fit: true,
@@ -166,8 +166,8 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        // A group's name sits above its box, which is
-        // as tall as its `h` column.
+        // `dy` lifts a group's name above the group's
+        // box, which is `h` pixels tall.
         dy: {
           fn: (d) =>
             d.kind === "group" ? -d.h / 2 - 8 : 0,

@@ -27,23 +27,22 @@ const chart = Elicit({
     },
   },
   marks: [
-    // "How does value grow between the two ends?" — a
-    // straight line means steadily, a bow means front-
-    // or back-loaded. The chord is fixed (both ends are
-    // agreed); only the SHAPE between them is elicited,
-    // which is exactly one number.
+    // A straight curve means the value grows steadily
+    // between the two ends. A bow means the growth is
+    // front-loaded or back-loaded. The chord stays
+    // fixed, and `convexity` sets the bend.
     curveY({
       length: 110,
       channels: {
         x: { field: "option" },
-        // No y scale here, so the height is a visual
-        // constant: `{ value }` is in pixels, and skips
-        // the scale by definition.
+        // No field encodes y, so `{ value }` places
+        // every chord at a constant 150 px, without a
+        // scale.
         y: { value: 150 },
-        // Positive curvature bows to the LEFT of travel
-        // — up, for a chord that runs left to right. So
-        // an ascending range plus increase:"up" makes
-        // dragging up arch it and dragging down cup it.
+        // Positive curvature bows a left-to-right chord
+        // up. With an ascending range and `increase:
+        // "up"`, a drag up arches the curve and a drag
+        // down cups the curve.
         curvature: {
           field: "convexity",
           scale: { range: [-0.8, 0.8] },

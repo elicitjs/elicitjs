@@ -11,59 +11,59 @@ export default function Layout({ children }) {
 
 # Mobile & touch
 
-<Lead>Every chart works with a finger as well as a mouse. You turn nothing on: the same edits run, and a few things adapt so a finger can use them. This page lists what changes and what a phone can't do.</Lead>
+<Lead>Every chart takes touch input as well as mouse input, with no option to set. The same edits run under a finger, and Elicit.js adapts targets, taps, scrolling and hover for a finger. This page lists what changes on a touch screen, and which gestures a phone cannot reach.</Lead>
 
 <Example
   code={readyForAPhone}
-  title="Ready for a phone"
-  blurb={"responsive: \"scale\" fits the screen; small points with move() and a crosshair."}
+  title="A scatter plot that fits a phone screen"
+  blurb='responsive: "scale" fits the chart to the screen. The small points take move() on x and y, and guides.crosshair() reads out the position under the finger.'
   try={(
     <>
-      On a phone: <b>press</b> near a point to read it · <b>drag</b> it · <b>swipe</b> beside the chart to scroll.
+      On a phone, <b>press</b> near a point to read its position on the crosshair. <b>Drag</b> the point to move it. <b>Swipe</b> beside the chart to scroll the page.
     </>
   )}
 />
 
-<Section id="fit" title="Fit the screen">
+<Section id="fit" title="Fitting the screen">
 
-A phone is narrow. Set `responsive: "scale"` or `"reflow"` so the chart fits the screen instead of running off its edge. See [Responsive sizing](/sizing).
+Set `responsive: "scale"` or `responsive: "reflow"` so that the chart fits a narrow phone screen in place of running off its edge. See [Responsive sizing](/sizing).
 
 </Section>
 
 <Section id="grab" title="Grabbing small marks">
 
-On a touch screen, each small editable mark gets an invisible target about 44px across: points, handles, thin bars, lines and curves. The mark under your finger wins; otherwise the nearest one within reach does. Large marks and text keep their own size.
+On a touch screen, Elicit.js gives each small editable mark an invisible target about 44px across: points, handles, thin bars, lines and curves. A press takes the mark under the finger, or else the nearest mark whose target holds the finger. Large marks and text keep their own size as a target.
 
-A tap may wobble up to 10px and still count as a tap, so `cycle`, `toggle` and click-to-add work with a finger.
+A touch press that moves up to 10px still counts as a tap, so `cycle`, `toggle` and click-to-add edits take a finger's tap.
 
-In a dense chart, a tap near a mark takes that mark rather than the empty space beside it.
+In a dense chart, a tap near a mark takes the mark in place of the empty space beside the mark.
 
 </Section>
 
 <Section id="scroll" title="Scrolling past a chart">
 
-A drag that starts on an editable mark edits it, and the page holds still. So does a drag on the plot of a chart with a plane gesture (`draw`, `sweep`, `nearest`, `probe`). A swipe anywhere else scrolls the page.
+A drag that starts on an editable mark edits the mark, and the page stays still. A drag on the plot of a chart with a plane gesture (`draw`, `sweep`, `nearest`, `probe`) also runs the gesture and keeps the page still. A swipe anywhere else scrolls the page.
 
-A full-screen chart with a plane gesture leaves nowhere to scroll from. Keep it shorter than the screen, or leave a margin beside it.
-
-</Section>
-
-<Section id="hover" title="No hover">
-
-A finger has no hover. Tips and the crosshair show while your finger is on the chart and hide when you lift it, so press a mark to read it. Set `touch: false` on [`guides.tip`](/guides/tooltips#tips) or [`guides.crosshair`](/guides/tooltips#crosshair) to show it only for a mouse.
-
-A `probe` previews while you drag and settles when you lift. A tap settles at once.
-
-The [UI layer](/ui)'s icons and grips show on the selected row as well as the hovered one. Give the mark a `select()` edit, then tap a mark to show its controls and drag a grip with your finger.
+A chart with a plane gesture that fills the screen leaves no place to start a scroll. Keep such a chart shorter than the screen, or leave a margin beside the chart.
 
 </Section>
 
-<Section id="mouse-only" title="What a phone can't do">
+<Section id="hover" title="Pressing in place of hovering">
 
-- An edit gated on a key, such as `when: when.shift`, can't be reached. Don't gate an edit a phone user needs.
-- Wheel zoom (`edit.view.zoom`) needs a wheel. There is no pinch to zoom.
-- Arrow-key nudging needs a keyboard.
+A touch screen reports no hover. Tips and the crosshair show while your finger rests on the chart and hide when you lift the finger, so press a mark to read the mark's tip. Set `touch: false` on [`guides.tip`](/guides/tooltips#tips) or [`guides.crosshair`](/guides/tooltips#crosshair) to show the guide only for a mouse.
 
-A double tap counts as a double click, so `dblclick` edits still work.
+A `probe` edit draws the change as a ghost while you drag, and commits the change when you lift the finger. A tap commits the change at once. When the edit sets a `stage`, each commit also moves the chart to the next stage, unless the edit sets `advance: false`.
+
+The [UI layer](/ui) shows its icons and grips on the selected row as well as on the hovered row. Give the mark a `select()` edit, then tap a mark to show the mark's controls, and drag a grip with your finger.
+
+</Section>
+
+<Section id="mouse-only" title="Gestures that need a keyboard or a wheel">
+
+- A phone cannot reach an edit gated on a key, such as `when: when.shift`. Leave ungated every edit that a phone user needs.
+- `edit.view.zoom` zooms when a mouse wheel turns, which a phone cannot do. A pinch does not zoom the chart.
+- Arrow-key nudging requires a keyboard.
+
+A double tap counts as a double click, so `dblclick` edits run on a phone.
 
 </Section>

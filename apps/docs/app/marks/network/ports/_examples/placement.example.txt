@@ -47,7 +47,8 @@ const chart = Elicit({
             type: "categorical",
             domain: ["top", "right", "bottom", "left"],
           },
-          // Where along the side: -0.5 and 0.5 are its
+          // The offset sets where the end sits along
+          // its side. `-0.5` and `0.5` are the side's
           // corners.
           fromAt: {
             type: "quantitative",
@@ -102,7 +103,8 @@ const chart = Elicit({
       cornerRadius: 8,
       stroke: "#50AEB7",
       strokeWidth: 2,
-      // A side and a place along it, for each end.
+      // The link records a side and an offset for each
+      // end.
       channels: {
         sourceSide: { field: "fromSide" },
         targetSide: { field: "toSide" },

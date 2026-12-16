@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['constraints.clamp', 'constraints.maintainSum', 'constraints.count', 'constraints.unique', 'constraints.snap', 'constraints.ordering', 'constraints.monotonic', 'constraints.spacing', 'constraints.follow', 'constraints.symmetric', 'constraints.contain'],
     summary: (
       <>
-        Import <code className="inline">constraints</code> from <code className="inline">elicitjs</code> and pass on the <code className="inline">Elicit</code> spec’s <code className="inline">constraints: [...]</code>. That is the only place they go: a constraint gates every edit from every mark, so writing one inside a mark would say something the engine does not mean. All are pure data invariants — they run on every commit and never see pixels.
+        Import <code className="inline">constraints</code> from <code className="inline">elicitjs</code> and list them in <code className="inline">constraints: [...]</code> on the <code className="inline">Elicit</code> spec or on <code className="inline">Elicit.dataset</code>. A constraint there checks every edit from every mark and every <code className="inline">ds.set</code> write. An edit’s <code className="inline">constrain</code> option runs a constraint on that edit alone. Constraints read rows and declared domains, never pixels.
       </>
     ),
     signatures: [
@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         default: "the primary table",
         desc: (
           <>
-            Every constraint takes it: the table the rule is about, by name or by role. <code className="inline">contain</code> defaults to the <code className="inline">nesting</code> role. A name that matches no table warns, and the rule runs on the primary table.
+            The table the rule checks, by name or by role. Every constraint takes <code className="inline">table</code>. <code className="inline">contain</code> defaults to the schema’s one tree links table. A name that matches no table warns, and the rule runs on the primary table.
           </>
         ),
       },
@@ -37,25 +37,33 @@ export const api: ApiEntry[] = [
         name: "clamp.min / max",
         type: "number",
         default: "field domain",
-        desc: "Bounds every cell the edit changed to [min, max]. An omitted bound falls back to the field’s declared domain.",
+        desc: (
+          <>
+            Bounds every changed cell of <code className="inline">field</code> to <code className="inline">[min, max]</code>. An omitted bound defaults to the field’s declared domain.
+          </>
+        ),
       },
       {
         name: "clamp.field",
         type: "string | string[]",
         default: "the edited column",
-        desc: "The column(s) to bound. Every cell the proposal changed in them is clamped, including a neighbour another constraint pushed.",
+        desc: (
+          <>
+            The column or columns to bound. <code className="inline">clamp</code> bounds every cell the proposed change wrote in those columns, including a neighbour another constraint pushed.
+          </>
+        ),
       },
       {
         name: "maintainSum.total",
         type: "number",
         default: "—",
-        desc: "Target total for the field.",
+        desc: "The sum the field’s rows are held to.",
       },
       {
         name: "maintainSum.field",
         type: "string",
         default: "the edited column",
-        desc: "The column whose rows must sum to the total. Context rows are left out of the sum and never changed.",
+        desc: "The column summed. Context rows stay out of the sum and keep their values.",
       },
       {
         name: "maintainSum.strategy",
@@ -63,7 +71,7 @@ export const api: ApiEntry[] = [
         default: "'cap'",
         desc: (
           <>
-            <code className="inline">cap</code> bounds the touched datum (≤ sum); <code className="inline">normalize</code> scales all values to exact sum; <code className="inline">redistribute</code> holds the edited value and proportionally adjusts siblings.
+            <code className="inline">cap</code> stops the touched row where the sum reaches <code className="inline">total</code>, so the sum stays at or below <code className="inline">total</code>. <code className="inline">normalize</code> scales every row so the sum equals <code className="inline">total</code>. <code className="inline">redistribute</code> keeps the edited value and scales the other rows in proportion to fill the rest.
           </>
         ),
       },
@@ -71,37 +79,57 @@ export const api: ApiEntry[] = [
         name: "count.max",
         type: "number",
         default: "required",
-        desc: "Maximum number of data rows. Context rows are not counted. The rule judges an edit that adds rows. Without `max` it does nothing and warns.",
+        desc: (
+          <>
+            The most rows the table holds, context rows uncounted. <code className="inline">count</code> checks each edit that adds rows. Without <code className="inline">max</code>, <code className="inline">count</code> warns and accepts every edit.
+          </>
+        ),
       },
       {
         name: "count.strategy",
         type: "'replace' | 'reject'",
         default: "'replace'",
-        desc: "Over the limit: drop the oldest rows (keep the newest max, and every context row) or refuse the interaction.",
+        desc: (
+          <>
+            What an edit past <code className="inline">max</code> does. <code className="inline">replace</code> removes the oldest rows and keeps the newest <code className="inline">max</code>, every context row and every locked row. <code className="inline">reject</code> rejects the edit.
+          </>
+        ),
       },
       {
         name: "unique.field",
         type: "string | string[]",
         default: "the edited column",
-        desc: "Category key(s); an array makes a composite (per-cell) key.",
+        desc: "The key column. A list of columns makes a composite key, such as one key per (x, y) cell.",
       },
       {
         name: "unique.max / strategy",
         type: "number / string",
         default: "1 / 'reject'",
-        desc: "How many may share a key, and whether to reject or replace the resident.",
+        desc: (
+          <>
+            <code className="inline">max</code> sets how many rows share a key. <code className="inline">reject</code> rejects the edit. <code className="inline">replace</code> keeps the touched row and removes the row already at the key.
+          </>
+        ),
       },
       {
         name: "snap.step / origin",
         type: "number",
         default: "1 / 0",
-        desc: "Quantize the field to a grid (slider steps, waffle cells): the spacing, and the value the grid is anchored at.",
+        desc: (
+          <>
+            <code className="inline">step</code> sets the grid spacing, and <code className="inline">origin</code> the value the grid starts from. <code className="inline">snap</code> rounds the field to the nearest grid value, for slider steps or waffle cells.
+          </>
+        ),
       },
       {
         name: "snap.field",
         type: "string | string[]",
         default: "the edited column",
-        desc: "The column(s) to quantize. Every cell the proposal changed in them is snapped, so both rows of a stack edge stay on the grid. A temporal cell stays a Date, snapped in milliseconds.",
+        desc: (
+          <>
+            The column or columns to round. <code className="inline">snap</code> rounds every cell the proposed change wrote in those columns, so both rows of a stack edge land on the grid. A temporal cell stays a <code className="inline">Date</code>, and <code className="inline">step</code> counts milliseconds.
+          </>
+        ),
       },
       {
         name: "ordering.field",
@@ -109,7 +137,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Columns of one row that must stay in this order, as one ordered list — <code className="inline">["lo", "mean", "hi"]</code> means lo ≤ mean ≤ hi. At least two are needed.
+            The columns of one row, in the order they keep: <code className="inline">["lo", "mean", "hi"]</code> keeps lo ≤ mean ≤ hi. <code className="inline">ordering</code> requires at least two columns.
           </>
         ),
       },
@@ -119,7 +147,7 @@ export const api: ApiEntry[] = [
         default: "'push'",
         desc: (
           <>
-            <code className="inline">push</code> repairs — the field you dragged wins and its neighbours give way, so the interval <i>moves</i>. <code className="inline">reject</code> refuses the edit instead, for an elicitation where the bounds are given and only the estimate inside them moves.
+            <code className="inline">push</code> keeps the dragged field’s value and pushes each field it passes, so the interval moves. <code className="inline">reject</code> rejects the edit. Use <code className="inline">reject</code> when the bounds are given and only the estimate between them moves.
           </>
         ),
       },
@@ -129,7 +157,7 @@ export const api: ApiEntry[] = [
         default: "the edited column / row order",
         desc: (
           <>
-            The value that may never reverse, and the axis it runs along. Where <code className="inline">ordering</code> keeps <b>fields</b> of one row in order, this keeps <b>rows</b> in order along an axis. Rows are sorted by <code className="inline">along</code>, so an appended anchor lands in the right place. Without <code className="inline">along</code>, rows keep their order in the table.
+            <code className="inline">field</code> sets the column that runs one way, and <code className="inline">along</code> the column that orders the rows. <code className="inline">ordering</code> orders the fields of one row; <code className="inline">monotonic</code> orders one field across rows. A row appended to the table takes its place by its <code className="inline">along</code> value. Without <code className="inline">along</code>, <code className="inline">monotonic</code> reads rows in table order.
           </>
         ),
       },
@@ -139,7 +167,7 @@ export const api: ApiEntry[] = [
         default: "'up'",
         desc: (
           <>
-            <code className="inline">up</code> = non-decreasing (a CDF, a budget burning up); <code className="inline">down</code> = non-increasing (a survival curve).
+            <code className="inline">up</code> keeps the field non-decreasing, as in a CDF. <code className="inline">down</code> keeps the field non-increasing, as in a survival curve.
           </>
         ),
       },
@@ -149,7 +177,7 @@ export const api: ApiEntry[] = [
         default: "the edited column / 1",
         desc: (
           <>
-            Adjacent values of <code className="inline">field</code> stay at least <code className="inline">min</code> apart, in <b>data</b> units — never pixels. Implies an order too (pushing apart preserves the sort), so a field with <code className="inline">spacing</code> needs no <code className="inline">ordering</code>.
+            <code className="inline">spacing</code> keeps adjacent values of <code className="inline">field</code> at least <code className="inline">min</code> apart, in data units. The push keeps the values sorted, so a field with <code className="inline">spacing</code> needs no <code className="inline">ordering</code>.
           </>
         ),
       },
@@ -159,7 +187,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            When <code className="inline">lead</code> moves, each column in <code className="inline">field</code> moves by the same amount. A column the edit set itself is left alone, so dragging an end moves only that end. Both are required.
+            When <code className="inline">lead</code> moves, each column in <code className="inline">field</code> moves by the same amount. <code className="inline">follow</code> skips a column the edit wrote, so a drag on an end moves that end alone. <code className="inline">follow</code> requires both options.
           </>
         ),
       },
@@ -169,7 +197,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            When one column of the pair moves, the other is set to its mirror image about <code className="inline">about</code>. Declare after <code className="inline">follow</code> and before <code className="inline">ordering</code> and <code className="inline">clamp</code>.
+            When one column of the pair moves, <code className="inline">symmetric</code> sets the other column to the mirror value about the <code className="inline">about</code> column. List <code className="inline">symmetric</code> after <code className="inline">follow</code> and before <code className="inline">ordering</code> and <code className="inline">clamp</code>.
           </>
         ),
       },
@@ -177,7 +205,7 @@ export const api: ApiEntry[] = [
         name: "monotonic.series / spacing.series",
         type: "string | null",
         default: "null",
-        desc: "Group rows by this field first, so each line of a multi-series chart is judged on its own.",
+        desc: "Groups rows by this field and checks each group alone, such as each line of a multi-series chart.",
       },
       {
         name: "contain.parent / child",
@@ -186,7 +214,7 @@ export const api: ApiEntry[] = [
         desc: (
           <>
             Predicates over the <code className="inline">nodes</code> table of a{" "}
-            <a href="/marks/hierarchy">hierarchy</a>: which rows may hold others, and which may sit inside a container.
+            <a href="/marks/hierarchy">hierarchy</a>. <code className="inline">parent</code> selects the rows that hold others, and <code className="inline">child</code> the rows that nest inside a container.
           </>
         ),
       },
@@ -196,16 +224,15 @@ export const api: ApiEntry[] = [
         default: "∞",
         desc: (
           <>
-            Limits on nesting depth (root = 0) and on direct children per container. Targets the{" "}
-            <code className="inline">nesting</code> table automatically. Rows in <code className="inline">data</code> or{" "}
-            <code className="inline">setData()</code> that break the rule are kept, and one warning names them. An edit is refused only for a break it adds.
+            <code className="inline">maxDepth</code> caps the nesting depth, with a root at 0. <code className="inline">maxChildren</code> caps the direct children per container. Rows from <code className="inline">data</code> or{" "}
+            <code className="inline">setData()</code> that break the rule stay, and one warning names them. <code className="inline">contain</code> rejects an edit only for a break the edit adds.
           </>
         ),
       },
     ],
     returns: (
       <>
-        Each returns a <b>Constraint</b> — a reducer the engine runs on the proposed dataset after every edit.
+        A <b>Constraint</b>. Elicit.js runs the constraint on the proposed rows of every edit.
       </>
     ),
   },
@@ -214,7 +241,7 @@ export const api: ApiEntry[] = [
     json: ['constraints.custom'],
     summary: (
       <>
-        Author your own. One word for “author your own X” in every grammar namespace — cf. <code className="inline">edit.custom</code> and <code className="inline">guides.custom</code>. Every constraint is a descriptor — <code className="inline">{'{ type, field?, options, apply }'}</code> — and <code className="inline">field</code> left out means the column the dispatching edit writes, so a one-column instrument names nothing twice. The rule gets a pure-data context and returns the shape that’s natural.
+        Defines your own constraint, as <code className="inline">edit.custom</code> and <code className="inline">guides.custom</code> define an edit and a guide. Every constraint is a descriptor, <code className="inline">{'{ type, field?, options, apply }'}</code>. Without <code className="inline">field</code>, the rule reads the column the edit writes. <code className="inline">apply</code> takes a context of rows and domains and returns one of the shapes below.
       </>
     ),
     signatures: [
@@ -227,7 +254,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The constrained value for the active datum’s <code className="inline">field</code>.
+            Sets the active row’s <code className="inline">field</code> to the number.
           </>
         ),
       },
@@ -235,43 +262,47 @@ export const api: ApiEntry[] = [
         name: "return object",
         type: "—",
         default: "—",
-        desc: "Fields merged into the active datum.",
+        desc: "Merges the object’s fields into the active row.",
       },
       {
         name: "return array",
         type: "—",
         default: "—",
-        desc: "A full replacement dataset (cross-datum rules: sum, unique, count).",
+        desc: "Replaces the table’s rows, for a rule across rows such as a sum, a key or a row count.",
       },
       {
         name: "return false",
         type: "—",
         default: "—",
-        desc: "Reject the whole interaction.",
+        desc: "Rejects the proposed change.",
       },
       {
         name: "return true / undefined",
         type: "—",
         default: "—",
-        desc: "Accept unchanged.",
+        desc: "Accepts the proposed change unchanged.",
       },
       {
         name: "meta.field",
         type: "string | string[]",
         default: "the edited column",
-        desc: "The column the rule is about, or an ordered list of them. Left out, the rule reads the column the edit writes.",
+        desc: (
+          <>
+            The column the rule checks, or an ordered list of columns. Without <code className="inline">field</code>, the rule reads the column the edit writes.
+          </>
+        ),
       },
       {
         name: "meta.table",
         type: "string",
         default: "the primary table",
-        desc: "The table the rule is about, by role or name.",
+        desc: "The table the rule checks, by role or name.",
       },
       {
         name: "meta.type",
         type: "string",
         default: "'custom'",
-        desc: "The rule’s name, as its descriptor reports it.",
+        desc: "The rule’s name, reported as the descriptor’s type.",
       },
       {
         name: "meta.options",
@@ -279,7 +310,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            The rule&rsquo;s own settings, kept on the descriptor so a <code className="inline">guide</code> can read them.
+            The rule&rsquo;s settings, stored on the descriptor for a <code className="inline">guide</code> to read.
           </>
         ),
       },
@@ -289,14 +320,14 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Optional drawer so an edit with <code className="inline">guide:true</code> can show this constraint’s bounds.
+            A function that draws the constraint’s bounds when an edit sets <code className="inline">guide: true</code>.
           </>
         ),
       },
     ],
     returns: (
       <>
-        A <b>Constraint</b>. The <code className="inline">ctx.active</code> is the datum the gesture touched; <code className="inline">domain</code> is that field’s declared data range.
+        A <b>Constraint</b>. In the context, <code className="inline">active</code> holds the row the gesture touched and <code className="inline">domain</code> the declared domain of <code className="inline">field</code>.
       </>
     ),
   },

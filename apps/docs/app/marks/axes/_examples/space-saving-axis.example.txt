@@ -1,6 +1,7 @@
-// A space-saving y axis: no spine or ticks, labels
-// moved inside the plot above each bar, gridlines
-// between the bands, and a flat title at the top left.
+// The y axis drops its spine and ticks and moves its
+// labels inside the plot, above each bar. The gridlines
+// run between the bands, and a flat title sits at the
+// top left.
 const chart = Elicit({
   width: 420,
   height: 230,

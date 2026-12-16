@@ -132,8 +132,8 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    // Items gather where they are dropped; the set
-    // encloses them.
+    // Items pack together where they are dropped, and
+    // `fit: true` sizes each set to enclose its items.
     layout.hierarchy.contain({
       padding: 6,
       fit: true,

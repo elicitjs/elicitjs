@@ -1,5 +1,6 @@
-// `false` disables a state. Here hover and selection
-// are off, so only the drag reads back.
+// `false` turns a state off. Hover and selection are
+// off here, so only the `grabbed` filter shows, during
+// a drag.
 const chart = Elicit({
   width: 380,
   height: 240,

@@ -1,4 +1,5 @@
-// A minimal mark factory — same contract as point/bar.
+// A minimal mark factory. `square` follows the same
+// contract as `point` and `bar`.
 function square(options = {}) {
   const opts = authoring.normalizeMarkOptions(options, {
     mark: "square",
@@ -6,8 +7,9 @@ function square(options = {}) {
   });
   const { channels = {} } = opts;
   return {
-    // id / edits / table / tip / clip, passed through
-    // verbatim.
+    // `markCommon` passes `id`, `edits`, `table`,
+    // `tip`, `clip` and the other common options
+    // through unchanged.
     ...authoring.markCommon(opts),
     type: "square",
     channels,

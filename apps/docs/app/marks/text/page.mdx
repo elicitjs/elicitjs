@@ -19,45 +19,47 @@ export default function Layout({ children }) {
 
 # Text
 
-<Lead>`text` draws one **label** per row at (`x`, `y`). `format` sets how a number displays, as a d3-format string or a function, without changing the data. It takes the universal edits (`move()`, `cycle()`, `rotate()`), and `editText()` lets you retype a label.</Lead>
+<Lead>`text` draws one **label** per row at (`x`, `y`). `format` sets how a value displays, with a d3-format string or a function, and leaves the data unchanged. A label takes the universal edits, such as `move()`, `cycle()` and `rotate()`, and `editText()` lets you retype a label.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="basics" title="Labels from data">
 
-`x`/`y` position the label, and `text` is its string. An `x1`/`x2` pair (or `y1`/`y2`) puts it at the middle of the span, as a label over a bar's range or between two categories. `text`, `fontSize`, `textAnchor`, `lineAnchor`, `dx` and `dy` take a field or a constant and are used as-is. `angle` is in degrees. Offset and anchor keep a label clear of the mark it labels.
+`x` and `y` place the label, and the `text` channel sets the string. An `x1`/`x2` or `y1`/`y2` pair places the label at the middle of the span, such as over a bar's range or between two categories. A row with a missing `x` or `y` value draws no label.
+
+`text`, `fontSize`, `textAnchor`, `lineAnchor`, `dx` and `dy` take a field or a constant, and Elicit.js encodes their values directly, without a scale. `fontSize` defaults to 12, and `textAnchor` and `lineAnchor` default to `middle`. `angle` rotates the label, in degrees. Use `dx`, `dy` and the anchors to keep a label clear of the mark it labels.
 
 <Example
   code={aLabelledScatter}
   title="A labelled scatter"
-  blurb="point for the dots, text for the labels above them — dy + lineAnchor park the string above the point."
+  blurb={'A point mark draws the dots, and a text mark draws each name above its dot. dy: -10 and lineAnchor: "bottom" put the bottom of each label 10 px above its dot.'}
 />
 
 <Example
   code={formattedNumericLabels}
   title="Formatted numeric labels"
-  blurb="format is display-only (a d3-format string or a helper from format.*). The field stays the raw number, so a later drag still inverts correctly."
+  blurb={'format: format.percent(".0%") draws each value of n as a whole percentage. format changes only the label, so n keeps its raw number in the data.'}
 />
 
 <Example
   code={lineChartWithValueLabels}
   title="Line chart with value labels"
-  blurb="lineY draws the series; text sits on the same (x, y) with dy above each point."
+  blurb="lineY draws the line, and a text mark on the same x and y fields draws each value. dy: -10 lifts each label above its point."
 />
 
 </Section>
 
 <Section id="editing" title="Editing labels">
 
-A direct-pick edit makes a label interactive. Use the universal edits to drag, rotate or cycle a label, or `editText()` to retype its content.
+A label takes any edit with a direct pick. Use `move()`, `rotate()` or `cycle()` to drag, turn or cycle a label, and `editText()` to retype the label's string.
 
 <Example
   code={dragToReposition}
-  title="Drag to reposition"
-  blurb='A mark-level move({ channels: ["x", "y"] }) moves the label and writes x and y back through the scales. Attach an edit on a channel or in edits.'
+  title="Labels that you drag to new positions"
+  blurb={'move({ channels: ["x", "y"] }) in the mark\'s edits drags a label and writes both x and y through the scales. An edit goes on a channel or in the mark\'s edits.'}
   try={(
     <>
-      <b>Drag</b> a label to move it.
+      <b>Drag</b> a label to a new position.
     </>
   )}
 />
@@ -65,40 +67,40 @@ A direct-pick edit makes a label interactive. Use the universal edits to drag, r
 <Example
   code={draggableNumericReadout}
   title="Draggable numeric readout"
-  blurb="text and y read the same field, and move() on y rewrites it, so the number updates as you drag. format sets how it displays."
+  blurb={'The text and y channels both encode n, so move() on y changes the number as you drag. format: ".1f" draws n with one decimal.'}
   try={(
     <>
-      <b>Drag</b> the number up or down.
+      <b>Drag</b> a number up or down. The number changes as the label moves.
     </>
   )}
 />
 
 <Example
   code={typeToEditContent}
-  title="Type to edit content"
-  blurb="editText() wires double-click-to-retype: an editor opens over the label, Enter or a click away commits, Esc cancels."
+  title="Labels that you retype"
+  blurb="editText() on the text channel opens an editor over a label on double-click. Enter or a click away commits the new string, and Escape cancels."
   try={(
     <>
-      <b>Double-click</b> a label, type, and press Enter.
+      <b>Double-click</b> a label, type, and press Enter. The label shows the new string.
     </>
   )}
 />
 
 <Example
   code={dragAndRetypeTogether}
-  title="Drag and retype together"
-  blurb="Mark-level drag plus editText on the text channel: drag repositions, double-click retypes."
+  title="Labels that you drag and retype"
+  blurb="move() in the mark's edits drags a label, and editText() on the text channel retypes the label on double-click."
   try={(
     <>
-      <b>Drag</b> to move; <b>double-click</b> to rename.
+      <b>Drag</b> a label to move it, or <b>double-click</b> a label to rename it.
     </>
   )}
 />
 
 ### Typing
 
-The editor sits exactly over the label, in its font, size and colour. A label with `wrap` wraps at the same width while you type and grows down a line at a time. Without `wrap`, it grows along its line from its `textAnchor`.
+The editor opens over the label, in the label's font, size and colour. For a label with `wrap`, the editor wraps at the same width and grows down one line at a time. For a label without `wrap`, the editor grows along the line from the label's `textAnchor`.
 
-Enter commits; with `editText({ multiline: true })`, Enter inserts a newline and Cmd/Ctrl+Enter commits. Escape cancels. Clicking away commits, and that click does nothing else in the chart. While you type, the label is drawn as it will be committed, so anything that docks to it follows. Nothing is written until you commit.
+Enter commits. With `editText({ multiline: true })`, Enter inserts a newline and Cmd/Ctrl+Enter commits. Escape cancels. A click away from the editor commits, and the chart ignores that click otherwise. While you type, Elicit.js draws the label as it will look after the commit, so a mark docked to the label follows. The dataset changes only on commit.
 
 </Section>

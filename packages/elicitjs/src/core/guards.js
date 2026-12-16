@@ -532,8 +532,11 @@ export function warnMissingEditChannels(feature, edits) {
         warn(
             'edit-never-fires', `${markLabel(feature)}:nochannel:${e.type}`,
             `${e.type}() on ${markLabel(feature)} names no channel, so it has nothing to write. ` +
-            `Put it on the channel it edits (\`y: { field, edit: ${e.type}() }\`) or pass ` +
-            `\`channels: ['y']\`.`, { path: feature.specPath }
+            // moveSpan writes a pair of span ends, so it names two channels.
+            (e.type === 'moveSpan'
+                ? `Pass the span pair it moves: \`channels: ['y1', 'y2']\` or \`['x1', 'x2']\`.`
+                : `Put it on the channel it edits (\`y: { field, edit: ${e.type}() }\`) or pass ` +
+                  `\`channels: ['y']\`.`), { path: feature.specPath }
         );
     }
 }

@@ -1,9 +1,8 @@
-// Chance of winning, read as one continuous needle:
-// left is a sure Democratic win, right a sure
-// Republican one. `rep` is the chance the Republican
-// wins. The coloured arc is a pie over a second table
-// of thin, equal slices, each coloured by where it sits
-// on the same 0–1 span.
+// `rep` holds the chance that the Republican wins: the
+// needle points left for a sure Democratic win and
+// right for a sure Republican win. An arc over the
+// `bands` table draws the coloured band from thin,
+// equal slices.
 const SLICES = 180;
 const pct = (v) => Math.round(Math.max(v, 1 - v) * 100);
 

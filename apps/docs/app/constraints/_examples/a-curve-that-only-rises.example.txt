@@ -27,10 +27,9 @@ const chart = Elicit({
     { year: 2031, p: 0.72 },
     { year: 2032, p: 0.8 },
   ],
-  // "By when will it have happened?" — a cumulative
-  // probability cannot dip, because a dip is negative
-  // probability mass. The gesture has no idea; the
-  // dataset invariant does.
+  // A cumulative probability only rises with year.
+  // `monotonic` pushes the points a drag crosses, so
+  // the curve never dips.
   constraints: [
     monotonic({
       field: "p",

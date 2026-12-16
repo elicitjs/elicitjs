@@ -55,8 +55,8 @@ for (const render of [
           stroke: "#1B3F60",
           channels: spreads,
         }),
-        // Three renderings of the SAME belief, so all
-        // three share one edit set.
+        // The three charts draw the same row, so each
+        // chart takes the same edits.
         trend({
           stroke: "#1B3F60",
           channels: lineParams,

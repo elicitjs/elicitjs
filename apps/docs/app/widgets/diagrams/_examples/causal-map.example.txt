@@ -45,8 +45,9 @@ const chart = Elicit(
 );
 mount(chart.dom());
 
-// The causal map's own controls: + at a factor's side,
-// icons on a link, a menu.
+// `widgets.causalMap.ui` returns the causal map's own
+// controls: a + at each factor's side, icons on each
+// link and a right-click menu.
 ui.attach(chart, widgets.causalMap.ui(chart), {
   motion: true,
 });

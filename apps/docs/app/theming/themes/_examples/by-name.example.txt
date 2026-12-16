@@ -1,5 +1,5 @@
-// A built-in theme by NAME. `theme: themes.nyt` is the
-// same thing.
+// `theme` takes a named theme's name. `theme:
+// themes.nyt` draws the same chart.
 const chart = Elicit({
   width: 480,
   height: 300,
@@ -29,8 +29,9 @@ const chart = Elicit({
       domain: [0, 10],
     },
   },
-  // Ticks clear of the corner, where the two axes' end
-  // labels would meet.
+  // `tickValues` leaves out 2020, so the first year
+  // label stays clear of the lowest rate label in the
+  // corner.
   axes: {
     x: {
       tickFormat: "d",

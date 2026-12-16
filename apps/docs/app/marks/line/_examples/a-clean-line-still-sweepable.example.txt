@@ -18,7 +18,8 @@ const chart = Elicit({
     { x: 7, y: 50 },
   ],
   schema: {
-    // the series key; declared so create() mints it
+    // `s` is the series key. Declaring `s` lets an edit
+    // that adds a line mint a key for the new line.
     s: { type: "categorical" },
     x: {
       type: "quantitative",
@@ -34,7 +35,8 @@ const chart = Elicit({
       stroke: "#8A78C0",
       strokeWidth: 3,
       curve: "catmullRom",
-      // hide the anchor dots (still editable)
+      // `'hit'` hides the handles, and a sweep still
+      // finds them.
       handles: "hit",
       channels: {
         x: { field: "x" },

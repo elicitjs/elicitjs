@@ -33,9 +33,9 @@ const chart = Elicit({
       channels: {
         x: { field: "hour" },
         y: { field: "temp" },
-        // A quantitative fill resolves to a SEQUENTIAL
-        // colour scale, so the legend draws a gradient
-        // ramp with ticks instead of swatches.
+        // `temp` is quantitative, so `fill` takes a
+        // sequential scale and the legend draws a
+        // gradient ramp with ticks.
         fill: { field: "temp" },
       },
     }),

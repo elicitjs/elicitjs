@@ -33,8 +33,9 @@ const chart = Elicit({
     barX({
       fill: "#1B3F60",
       channels: {
-        // A band y axis puts domain[0] at the bottom;
-        // reverse lists it top-down.
+        // A band y axis puts `domain[0]` at the bottom.
+        // `reverse` lists the categories from the top
+        // down.
         y: {
           field: "activity",
           scale: { reverse: true },

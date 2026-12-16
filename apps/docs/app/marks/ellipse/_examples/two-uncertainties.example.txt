@@ -50,14 +50,9 @@ const chart = Elicit({
     },
   },
   marks: [
-    // One blob per region: the CENTRE is the estimate,
-    // the two RADII are two separate uncertainties. A
-    // circle could only say "how unsure overall"; two
-    // radii let a reader say they are confident about
-    // cost and vague about benefit. Both edits sit on
-    // one mark, so a single diagonal drag reshapes the
-    // blob — that is the point of rx and ry being
-    // independent channels.
+    // The centre places each region's estimate. `rx`
+    // and `ry` encode separate uncertainties on cost
+    // and on benefit, and one diagonal drag sets both.
     ellipse({
       channels: {
         x: { field: "cost" },

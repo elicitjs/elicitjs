@@ -32,7 +32,8 @@ const chart = Elicit({
           edit: edit.waffle.fill(),
         },
       },
-      // click sets the count to the clicked cell too
+      // A click also sets the count to the clicked
+      // cell.
       edits: [
         edit.waffle.fill({
           channels: ["count"],

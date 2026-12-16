@@ -64,22 +64,22 @@ const chart = Elicit({
       strokeWidth: 0.7,
     }),
 
-    // The connector: lon/lat channels -> one path
-    // across the rows, in `stop` order.
+    // With `lon` and `lat` channels, geoLine draws one
+    // path through the rows, in `stop` order.
     geoLine({
       stroke: "#EE7B5E",
       strokeWidth: 2,
       channels: {
         lon: { field: "lon" },
         lat: { field: "lat" },
-        // `order` is a channel: it names the column the
-        // trail is sorted by.
+        // The `order` channel names the column that
+        // sorts the trail.
         order: { field: "stop" },
       },
     }),
 
-    // The stops: their own feature, so a drag lands on
-    // one dot.
+    // geoPoint draws the stops as a separate mark, so a
+    // drag picks one dot.
     geoPoint({
       size: 6,
       fill: "#EE7B5E",

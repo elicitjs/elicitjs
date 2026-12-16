@@ -30,13 +30,15 @@ const chart = Elicit({
         y: { field: "y" },
       },
       edits: [
-        // default gesture: "drag" — pass { gesture:
-        // "click" } to change it
+        // `custom` fires on a drag by default. Pass `{
+        // gesture: "click" }` as the second argument to
+        // fire on a click.
         custom((ctx) => ({
           ...ctx.datum,
           y: ctx.scales.y.invertValue(ctx.pointer.y),
-          // becomes data; omit if you only want to
-          // rewrite y
+          // Elicit.js writes `touched` to the row as a
+          // new field. Leave `touched` out to write
+          // only `y`.
           touched: true,
         })),
       ],

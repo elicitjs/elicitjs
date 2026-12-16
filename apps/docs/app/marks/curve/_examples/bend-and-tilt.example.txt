@@ -37,14 +37,10 @@ const chart = Elicit({
     },
   },
   marks: [
-    // An explicit endpoint PAIR states the chord: x1 →
-    // x2 at height y. Both edits sit on one mark, so
-    // ONE drag drives both: its vertical component
-    // bends the curve, its horizontal one tilts it.
-    // Reading two components of a gesture is what lets
-    // two params share a mark without fighting — an
-    // angular edit here would fire off both, since you
-    // are standing on the pivot.
+    // `x1` and `x2` set the ends of the chord, and `y`
+    // places the chord. The vertical component of a
+    // drag bends the curve, and the horizontal
+    // component tilts the curve.
     curveY({
       channels: {
         x1: { field: "from" },

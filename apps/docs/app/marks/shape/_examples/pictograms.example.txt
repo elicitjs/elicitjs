@@ -1,6 +1,7 @@
-// Hand-written SVG paths, one per category. Any
-// coordinates work: each path is fitted to a box of
-// radius `size` around its row's x/y.
+// Each category takes one hand-written SVG path. A path
+// can use any coordinates, because Elicit.js fits each
+// path to a box of radius `size` around the row's x and
+// y.
 const house =
   "M0 10 L10 0 L20 10 L17 10 L17 20 L3 20 L3 10 Z";
 const car =

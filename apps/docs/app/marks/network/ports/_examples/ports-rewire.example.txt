@@ -75,7 +75,8 @@ const chart = Elicit({
         sourceSide: { field: "sourceSide" },
         targetSide: { field: "targetSide" },
       },
-      // Hover a connector for a handle at each end.
+      // `rewire` shows a handle at each end of a
+      // hovered link.
       edits: [edit.network.rewire()],
     }),
     node({

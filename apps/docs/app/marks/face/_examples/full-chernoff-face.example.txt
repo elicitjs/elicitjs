@@ -46,9 +46,10 @@ const chart = Elicit({
   marks: [
     face({
       channels: {
-        // The mouth is one part, so one drag drives
-        // both of its params: the vertical component
-        // bends it, the horizontal one tilts it into a
+        // The mouth is one part, so one drag sets both
+        // of the mouth's parameters. The drag's
+        // vertical component bends the mouth, and the
+        // horizontal component tilts the mouth into a
         // smirk.
         mouthCurve: {
           field: "curve",
@@ -64,9 +65,10 @@ const chart = Elicit({
             increase: "right",
           }),
         },
-        // Each eye is one ellipse: rx opens it, ry
-        // squints it. Horizontal and vertical drag, so
-        // one gesture on an eye reads as reshaping it.
+        // Each eye is one ellipse. A horizontal drag
+        // sets `rx`, which opens the eye, and a
+        // vertical drag sets `ry`, which squints the
+        // eye.
         eyeScale: {
           field: "aperture",
           edit: slide({
@@ -81,11 +83,11 @@ const chart = Elicit({
             increase: "down",
           }),
         },
-        // Each brow is one tick: height is where it
-        // SITS — a positional channel in the face's
-        // frame, so `move()` inverts straight back
-        // through it — and tilt is a magnitude, so it
-        // slides.
+        // Each brow is one tick. The brow's height is a
+        // positional channel in the face's box, so
+        // `move()` converts the pointer back through
+        // the height's scale. The tilt is an angle, so
+        // a `slide()` sets the tilt.
         browHeight: {
           field: "browH",
           edit: move({ channels: ["y"] }),

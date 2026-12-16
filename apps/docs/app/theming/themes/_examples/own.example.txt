@@ -1,11 +1,13 @@
-// One chart, drawn under each theme. Only `theme`
-// changes.
+// `chart` builds the same chart under each theme that
+// it is given, so only `theme` differs between the
+// charts.
 const chart = (name) =>
   Elicit({
     width: 320,
     height: 240,
-    // The dark surface needs light categories; the
-    // others keep the site palette.
+    // The dark chart takes two light category colours,
+    // which show on its dark surface. The dd and survey
+    // charts keep their own palettes.
     theme:
       name === "dark"
         ? {

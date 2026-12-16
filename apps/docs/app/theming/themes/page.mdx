@@ -18,122 +18,160 @@ export default function Layout({ children }) {
 
 # Named themes
 
-<Lead>A **named theme** restyles a whole chart from one word: `theme: "nyt"`. There are twenty. Fourteen are the house styles of [Flint](https://github.com/microsoft/flint-chart), Microsoft's chart grammar, transcribed from its presets. `default`, `survey`, `surveyBlocks`, `surveyLines`, `dark` and `dd` are Elicit.js's own. The three survey themes also set the [design](/widgets#designs) the widgets are drawn in. Each is a partial [theme](/theming), so a chart can start from one and change any token.</Lead>
+<Lead>A **named theme** restyles a whole chart by name: `theme: "nyt"`. Elicit.js ships twenty named themes. Fourteen transcribe the house styles of [Flint](https://github.com/microsoft/flint-chart), Microsoft's chart grammar, from Flint's presets. `default`, `survey`, `surveyBlocks`, `surveyLines`, `dark` and `dd` are Elicit.js's own. The three survey themes also set the [design](/widgets#designs) that the widgets are drawn in. Each named theme is a partial [theme](/theming), so a chart can start from a named theme and change any token.</Lead>
 
 <Section id="by-name" title="Using a named theme">
 
-Pass the name as `theme`, or the object from `themes`. `theme: "nyt"` and `theme: themes.nyt` are the same. `setTheme("nyt")` makes it the default for every chart built afterwards.
+Pass the name as `theme`, or pass the object from `themes`: `theme: "nyt"` and `theme: themes.nyt` draw the same chart. `setTheme("nyt")` makes `nyt` the default theme of every chart built afterwards.
 
-A named theme sets the surface, the ink and palettes, the fonts of the labels and the title, which axes draw a spine and ticks, which get gridlines, the zero line, the band padding, corner radii, line widths, point size, and the colour of the hover and selection outline. Anything you place yourself stays where you put it.
+A Flint theme sets the surface, the ink and the palettes, the fonts of the labels and the title, which axes draw a spine and ticks, which axes draw gridlines, the zero line, the band padding, and the colour of the hover and selection outline. Some Flint themes also set corner radii, line widths and the point size. A named theme changes style tokens only, so the marks, axes and guides stay where your spec places them.
 
 <Example
   code={byName}
-  title="theme: &quot;nyt&quot;"
-  blurb="A serif headline over sans-serif labels, no value-axis spine, a quiet grid and a rule at zero."
-  try={"drag a dot after 2024."}
+  title="A forecast line drawn with theme: &quot;nyt&quot;"
+  blurb="nyt sets the headline in Georgia over sans-serif labels. nyt also removes the value axis's spine, and draws a quiet grid and a rule at zero."
+  try={(
+    <>
+      <b>Drag</b> a dot after 2024 to set your forecast. The rows up to 2024 are context and stay fixed.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="newsroom" title="Newsroom">
 
-`nyt`, `economist`, `bbc` and `datawrapper` are editorial styles. They drop the value-axis spine and ticks, keep a light value grid, and draw a rule at zero. `nyt` sets its headline in Georgia. `economist` uses a blue-grey grid and tighter bars. `bbc` uses large type, a four-colour palette and a heavy zero rule. `datawrapper` uses Roboto and a light solid grid.
+`nyt`, `economist`, `bbc` and `datawrapper` transcribe newsroom styles. The four themes remove the spine and the ticks from the value axis, draw a light value grid, and draw a rule at zero. `nyt` sets its headline in Georgia. `economist` draws a blue-grey grid and sets `bandPadding` to `0.32`, up from the default `0.1`, so its bars draw narrower. `bbc` draws large type, a four-colour palette and a heavy rule at zero. `datawrapper` sets its text in Roboto over a light solid grid.
 
 <Example
   code={newsroom}
-  title="nyt · economist · bbc · datawrapper"
-  blurb="The same grouped bar chart under each newsroom theme."
-  try={"drag any bar — every theme keeps the same gesture."}
+  title="A grouped bar chart under the four newsroom themes"
+  blurb="The example draws the same grouped bar chart once under each newsroom theme."
+  try={(
+    <>
+      <b>Drag</b> any bar to set its chance. Every theme keeps the same drag.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="print" title="Print and science">
 
-`swiss` is the International Typographic Style: warm paper, black spines, short outward ticks on the value axis, one signal red. `nature` is the journal figure: black Arial, full spines with long ticks, no gridlines, and the Okabe–Ito colours. `deStijl` uses red, yellow and blue on off-white, heavy black value gridlines, and an italic Futura title.
+`swiss` draws the International Typographic Style: warm paper, black spines, short outward ticks on the value axis and one signal red. `nature` draws a journal figure in black Arial, with full spines, long ticks, no gridlines and the Okabe–Ito colours. `deStijl` draws red, yellow and blue on off-white, with heavy black gridlines on the value axis and an italic Futura title.
 
 <Example
   code={print}
-  title="swiss · nature · deStijl"
-  blurb="Typographic, scientific and Neo-Plastic."
-  try={"drag a bar."}
+  title="A grouped bar chart under the print and science themes"
+  blurb="The example draws the same grouped bar chart under swiss, nature and deStijl."
+  try={(
+    <>
+      <b>Drag</b> a bar to set its chance.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="business" title="Business">
 
-`mckinsey` draws no axes and no gridlines, a near-black primary over electric blues, and a baseline. `powerbiLight` and `powerbi` are the dashboard tile on a white and a near-black canvas: Segoe UI, a quiet grid, bars rounded by 3px. The dark tile's sequential ramp runs from dim to bright, so a higher value is brighter.
+`mckinsey` draws no axis lines, ticks or gridlines, and draws a baseline at zero. The `mckinsey` palette starts with a near-black and continues in electric blues. `powerbiLight` and `powerbi` draw a dashboard tile, on a white canvas and on a near-black canvas. Both set text in Segoe UI, draw a quiet grid and round the bars by 3px. The sequential ramp of `powerbi` runs from dim to bright, so a higher value draws brighter.
 
 <Example
   code={business}
-  title="mckinsey · powerbiLight · powerbi"
-  blurb="Consulting deck and dashboard tiles."
-  try={"drag a bar."}
+  title="A grouped bar chart under the business themes"
+  blurb="The example draws the same grouped bar chart under mckinsey, powerbiLight and powerbi."
+  try={(
+    <>
+      <b>Drag</b> a bar to set its chance.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="product" title="Product interfaces">
 
-`apple` uses the system colours, no spines or ticks, a hairline grid and bars rounded by 4px. `material` is Material Design 3: a purple-led tonal palette, Google Sans and Roboto, outline-variant gridlines, rounded bars and round legend chips.
+`apple` draws in the system colours, with a hairline grid, no spines or ticks, and bars rounded by 4px. `material` follows Material Design 3: a purple-led tonal palette, Google Sans for the title and Roboto for the labels, outline-variant gridlines, rounded bars and round legend chips.
 
 <Example
   code={product}
-  title="apple · material"
-  blurb="Quiet app-interface charts."
-  try={"drag a bar."}
+  title="A grouped bar chart under the product themes"
+  blurb="The example draws the same grouped bar chart under apple and material."
+  try={(
+    <>
+      <b>Drag</b> a bar to set its chance.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="playful" title="Playful">
 
-`pop` extends `swiss`: process colours on yellow, heavy black spines, thick outlines on every filled mark, oversized points and Arial Black. `cartoon` uses cream paper, a comic typeface, dark outlines, rounded bars, chunky lines and a dashed grid.
+`pop` extends `swiss` with process colours on yellow, heavy black spines, thick outlines on every filled mark, oversized points and Arial Black. `cartoon` draws on cream paper in a comic typeface, with dark outlines, rounded bars, thick lines and a dashed grid.
 
 <Example
   code={playful}
-  title="pop · cartoon"
-  blurb="Heavy outlines and loud colour."
-  try={"drag a bar."}
+  title="A grouped bar chart under the playful themes"
+  blurb="The example draws the same grouped bar chart under pop and cartoon. Both themes outline every bar in a dark ink."
+  try={(
+    <>
+      <b>Drag</b> a bar to set its chance.
+    </>
+  )}
 />
 
 </Section>
 
-<Section id="own" title="Elicit.js's own">
+<Section id="own" title="Elicit.js's own themes">
 
-`default` is the built-in look. `survey` restyles the [survey widgets](/widgets) with an indigo accent and Inter. `dark` paints its own slate surface, so it reads on a dark page with no host CSS. `dd` is the Data & Dialogue Lab theme: the lab's teal as the ink, its blue for handles and answers, then coral, gold, violet, leaf and rose for categories. Shapes carry no stroke, and a stroke that does appear is the same hue a step darker. Every chart on this site is drawn with it.
+`default` draws the built-in look. `survey` restyles the [survey widgets](/widgets) with an indigo accent and the Inter typeface. `dark` paints its own slate surface, so a `dark` chart stays legible on a dark page with no CSS from the host. `dd` draws in the Data & Dialogue Lab's colours: the lab's teal for the ink, the lab's blue for handles and answers, and coral, gold, violet, leaf, rose and slate after teal and blue in the category palette. `dd` rounds a bar's corners to 3 px and a rect's corners to 2 px, and sets `bandPadding` to `0.22`. Every chart on this site starts from `dd`.
 
-The palette is also available as colour schemes: `scheme: "dd"` for categories, `"ddramp"` for a sequential channel and `"dddiverging"` for a diverging one.
+A scale's `scheme` also takes the `dd` colours: `scheme: "dd"` for categories, `"ddramp"` for a sequential channel and `"dddiverging"` for a diverging channel.
 
 <Example
   code={own}
-  title="dd · survey · dark"
-  blurb="Elicit.js's own looks, side by side."
-  try={"drag a bar."}
+  title="A grouped bar chart under dd, survey and dark"
+  blurb="The example draws the same grouped bar chart under each of Elicit.js's own themes."
+  try={(
+    <>
+      <b>Drag</b> a bar to set its chance.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="extends" title="Extending a theme">
 
-`extends` starts a partial theme from a named one, and the rest of the object deep-merges over it. The name comes from Flint. Use it to keep a house style and change its colour, a radius or a font.
+`extends` starts a partial theme from a named theme, and Elicit.js deep-merges the rest of the object over the named theme. The key's name comes from Flint. Use `extends` to keep a house style and change its colour, a radius or a font.
 
 <Example
   code={extendsTheme}
-  title="{ extends: &quot;swiss&quot;, … }"
-  blurb="Swiss, with a blue ink, rounded bars and an italic title."
-  try={"drag a bar."}
+  title="The swiss theme extended with a blue ink"
+  blurb="The theme extends swiss, and sets a blue ink, rounded bar corners and an italic title."
+  try={(
+    <>
+      <b>Drag</b> a bar to set its share of the budget.
+    </>
+  )}
 />
 
 </Section>
 
 <Section id="flint" title="What carries over from Flint">
 
-Each preset keeps Flint's colours, font stacks, weights and proportions. Flint's `bandFraction` becomes `bandPadding` (one minus it), a point's area becomes a radius, and its presence words become tokens: `omit` turns a spine off or sets `tickSize: 0`, and a value-axis grid becomes `grid.show: "continuous"`. Flint names type sizes with tokens (`text.100` to `text.500`), which these themes set as 11 to 24 px.
+Each Flint theme keeps Flint's colours, font stacks, font weights and proportions. Elicit.js translates Flint's tokens into theme tokens:
 
-Some parts of a Flint theme are layout, which Elicit.js leaves to the spec: data labels on marks, series names at line ends, a value axis on the right, and furniture such as The Economist's red tab or the BBC's footer rule. Draw those with marks and [guides](/guides) where you need them.
+- `bandFraction` becomes `bandPadding`, set to one minus `bandFraction`.
+- A point's area becomes a radius.
+- The presence word `omit` turns a spine off or sets `tickSize: 0`.
+- A grid on the value axis becomes `grid.show: "value"`, and a grid on the category axis becomes `grid.show: "all"`.
+- The type-size tokens `text.100` to `text.500` become sizes from 11 to 24 px.
 
-Flint is MIT-licensed. Its theme specification is at [docs/theme-spec.md](https://github.com/microsoft/flint-chart/blob/main/docs/theme-spec.md), and its theme gallery at [microsoft.github.io/flint-chart](https://microsoft.github.io/flint-chart/#/themes).
+Some parts of a Flint theme place content rather than style it, and the Elicit.js themes leave those parts to your spec: data labels on marks, series names at line ends, a value axis on the right, and furniture such as The Economist's red tab or the BBC's footer rule. Draw those parts with marks and [guides](/guides) where you need them.
+
+Flint is MIT-licensed. Flint publishes its theme specification at [docs/theme-spec.md](https://github.com/microsoft/flint-chart/blob/main/docs/theme-spec.md), and its theme gallery at [microsoft.github.io/flint-chart](https://microsoft.github.io/flint-chart/#/themes).
 
 </Section>

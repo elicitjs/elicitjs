@@ -31,7 +31,8 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// A single Undo restores all four quarters.
+// `transaction` groups the four writes, so one Undo
+// restores all four quarters.
 const level = document.createElement("button");
 level.textContent = "Set all to 50";
 level.onclick = () =>
@@ -53,9 +54,9 @@ redo.textContent = "↷ Redo";
 undo.onclick = () => chart.undo();
 redo.onclick = () => chart.redo();
 
-// canUndo / canRedo drive the buttons. `change` fires
-// for edits AND for undo and redo themselves —
-// downstream, all three are just "the data changed".
+// `canUndo()` and `canRedo()` set whether each button
+// is enabled. `change` fires after an edit, an undo and
+// a redo, so `sync` runs after each one.
 const sync = () => {
   undo.disabled = !chart.canUndo();
   redo.disabled = !chart.canRedo();

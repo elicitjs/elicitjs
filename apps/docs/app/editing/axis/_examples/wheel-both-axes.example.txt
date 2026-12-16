@@ -44,8 +44,8 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// Buttons zoom both axes about the centre of the view,
-// clamped to the declared domains.
+// The buttons zoom both axes about the centre of the
+// view and clamp each domain to the declared domain.
 const DECLARED = {
   x: [0, 100],
   y: [0, 100],

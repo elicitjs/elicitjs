@@ -1,7 +1,6 @@
 // `chart.set(field, value, { index })` writes one cell
-// of the dataset. No edit is involved, so the bars need
-// none for the inputs to work; `move()` is here so you
-// can drag them too.
+// of the dataset and runs no edit. The `move()` edit on
+// `y` lets you drag the bars as well.
 const quarters = ["Q1", "Q2", "Q3", "Q4"];
 const chart = Elicit({
   width: 380,
@@ -23,8 +22,7 @@ const chart = Elicit({
     q,
     n: 40,
   })),
-  // The dataset's rules hold for a typed value as they
-  // do for a drag.
+  // The clamp checks a typed value as it checks a drag.
   constraints: [
     clamp({
       min: 0,
@@ -60,8 +58,8 @@ const inputs = quarters.map((q, i) => {
   input.min = 0;
   input.max = 100;
   input.style.width = "64px";
-  // The input's value is a string; `set` stores it as
-  // the field's type.
+  // `input.value` holds a string. `set` converts the
+  // string to the data type of `n`.
   input.onchange = () =>
     chart.set("n", input.value, { index: i });
   label.append(input);

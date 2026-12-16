@@ -1,13 +1,13 @@
-// A face is a row of fields; each facial PARAM is a
-// channel on one of the face's parts. Bind each to a
-// field with a named `set()` edit and an external
-// slider can write it. `.accepts()` reads the range off
-// the very scale the part encodes through — including a
-// group's per-datum FRAME scale — so the slider offers
-// exactly the values the channel accepts. Add a
-// `slide`/`rotate` alongside and the same field is
-// drivable by pointer too: one dataset, two input
-// sources.
+// Each facial parameter is a channel on one of the
+// face's parts. A named `set()` edit on each channel
+// lets a slider outside the chart write the channel's
+// field. `.accepts()` reads the range from the scale
+// that the part encodes through, including the face's
+// frame scale, so each slider offers only the values
+// that the channel accepts. To let the pointer write a
+// field too, replace `set()` with a `slide` or `rotate`
+// edit, and call `chart.set(field, value)` from the
+// slider.
 const PARAMS = [
   {
     param: "mouthCurve",
@@ -60,8 +60,8 @@ controls.style.cssText =
 
 const sliders = {};
 for (const { field, label } of PARAMS) {
-  // `.accepts()` tells the UI the field's range (from
-  // the scale/schema), so the slider offers only values
+  // `.accepts()` returns the field's range from the
+  // scale, so the slider offers only the values that
   // the channel accepts.
   const [lo, hi] = chart
     .control(field)
@@ -82,8 +82,8 @@ for (const { field, label } of PARAMS) {
 }
 mount(controls);
 
-// Dragging the face directly also fires `change` — keep
-// the sliders in step.
+// `change` fires on every commit, including undo and
+// redo, so the sliders follow the data.
 chart.on("change", () => {
   const d = chart.getData()[0];
   for (const { field } of PARAMS)

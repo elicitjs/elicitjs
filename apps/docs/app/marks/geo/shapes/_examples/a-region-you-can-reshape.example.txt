@@ -12,8 +12,8 @@ const chart = Elicit({
     domain: vancouver,
     inset: 6,
   },
-  // One row per vertex. `area` groups the rows into
-  // regions.
+  // Each row holds one vertex. `area` groups the rows
+  // into regions.
   data: [
     { area: "a", lon: -123.16, lat: 49.28 },
     { area: "a", lon: -123.105, lat: 49.286 },
@@ -52,11 +52,13 @@ const chart = Elicit({
         lat: { field: "lat" },
       },
       edits: [
-        // a vertex, by its handle
+        // `move` drags a vertex by the vertex's handle.
         edit.geo.move(),
-        // the whole region, by its inside
+        // `moveSeries` drags the whole region by its
+        // inside.
         edit.geo.moveSeries(),
-        // a new region, away from the others
+        // `draw` adds a region on a press away from the
+        // other regions.
         edit.geo.draw({ when: when.far }),
       ],
     }),

@@ -19,8 +19,9 @@ const chart = Elicit(
 );
 mount(chart.dom());
 
-// The card sort's own controls: a bin on a category, a
-// menu that adds one.
+// `widgets.cardSort.ui` returns the card sort's own
+// controls: a bin on each category and a menu that adds
+// a category.
 ui.attach(chart, widgets.cardSort.ui(chart), {
   motion: true,
 });

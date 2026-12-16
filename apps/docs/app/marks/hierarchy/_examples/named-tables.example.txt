@@ -11,8 +11,8 @@ const chart = Elicit({
   schema: {
     structure: "network",
     tables: {
-      // Named for the data; `role` says which table
-      // each one is.
+      // The tables take names from the data, and `role`
+      // marks `topics` as the nodes table.
       topics: {
         role: "nodes",
         fields: {
@@ -48,11 +48,13 @@ const chart = Elicit({
       memberships: {
         nesting: true,
         fields: {
-          // The column types say which end is which.
+          // The `child` and `parent` types mark the two
+          // ends of each membership.
           quote: { type: "child" },
           theme: { type: "parent" },
-          // A column of its own: every membership row
-          // carries one.
+          // `coder` records who made each membership. A
+          // row that a drop creates takes the
+          // `default`.
           coder: {
             type: "categorical",
             domain: ["seed", "participant"],

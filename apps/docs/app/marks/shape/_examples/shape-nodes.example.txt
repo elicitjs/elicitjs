@@ -86,8 +86,8 @@ const chart = Elicit({
             range: ["#7DB86B", "#50AEB7", "#EE7B5E"],
           },
         },
-        // Drag from a port to another station to link
-        // them.
+        // `edit.network.connect()` draws a link from a
+        // port to the station where the drag ends.
         ports: {
           value: true,
           edit: edit.network.connect(),

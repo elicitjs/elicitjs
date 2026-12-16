@@ -162,8 +162,8 @@ const chart = Elicit({
     rect({
       cornerRadius: 6,
       stroke: "#46596B",
-      // Shorthand on the mark: groups hold others and
-      // fit round their contents.
+      // `contains` on the mark lets groups hold other
+      // nodes, and fits each group round its contents.
       contains: {
         where: (d) => d.kind === "group",
         padding: 18,
@@ -203,8 +203,8 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        // Inside the top padding, so nested groups'
-        // names do not collide.
+        // The name sits inside the top padding, so the
+        // names of nested groups stay apart.
         dy: {
           fn: (d) =>
             d.kind === "group" ? -d.h / 2 + 10 : 0,

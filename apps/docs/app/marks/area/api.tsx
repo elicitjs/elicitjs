@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.area', 'plot.areaY', 'plot.areaX'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One filled path per series, with an optional draggable handle per datum. <code className="inline">areaY</code> fills to the y baseline, <code className="inline">areaX</code> to the x baseline; bare <code className="inline">area</code> infers the value axis.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">area</code> draws one filled path per series, and a draggable handle per row when handles are drawn. <code className="inline">areaY</code> fills to the y baseline, and <code className="inline">areaX</code> to the x baseline. <code className="inline">area</code> infers the value axis.
       </>
     ),
     signatures: [
@@ -21,7 +21,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Channel map — see <b>Channels</b>.
+            The channels. See <b>Channels</b>.
           </>
         ),
       },
@@ -31,7 +31,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The shape's background image: a URL painted inside each shape in place of the fill. Takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> as channel params, as in CSS. See <a href="/marks/image#settings">Image</a>.
+            A background image: Elicit.js paints the image at a URL inside each area in place of the fill. The channel takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> params, as in CSS. See <a href="/marks/image#settings">Image</a>.
           </>
         ),
       },
@@ -41,7 +41,7 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            Which axis the value runs along (<code className="inline">'vertical'</code> = y). Inferred from a band scale, an endpoint pair, or the lone bound channel; <code className="inline">areaY / areaX</code> pin it.
+            Sets the value axis: <code className="inline">'vertical'</code> puts the value on y, and <code className="inline">'horizontal'</code> on x. When <code className="inline">orientation</code> is unset, <code className="inline">area</code> infers the value axis from an endpoint pair, then from a band scale, then from the single bound channel. <code className="inline">areaY</code> and <code className="inline">areaX</code> set the orientation.
           </>
         ),
       },
@@ -51,7 +51,7 @@ export const api: ApiEntry[] = [
         default: "auto",
         desc: (
           <>
-            The column grouping points into separate areas. Defaults to <code className="inline">fill</code>&rsquo;s field, then <code className="inline">stroke</code>&rsquo;s.
+            Names the column that groups rows into separate areas. Defaults to the field of <code className="inline">fill</code>, then of <code className="inline">stroke</code>, then of <code className="inline">strokeDash</code>.
           </>
         ),
       },
@@ -59,13 +59,21 @@ export const api: ApiEntry[] = [
         name: "channels.order",
         type: "channel",
         default: "—",
-        desc: "The column each series is sorted by, when array order and the domain axis are both wrong.",
+        desc: (
+          <>
+            Names the column that orders the points of each series. Use <code className="inline">order</code> when neither the domain axis nor the row order gives the right sequence.
+          </>
+        ),
       },
       {
         name: "connect",
         type: "'domain' | 'sequence'",
         default: "'domain'",
-        desc: "How points join when no order channel is given: sorted by the domain axis, or as drawn.",
+        desc: (
+          <>
+            Sets how points join when no <code className="inline">order</code> channel is given. <code className="inline">'domain'</code> sorts the points by the domain axis, and <code className="inline">'sequence'</code> keeps the row order.
+          </>
+        ),
       },
       {
         name: "curve",
@@ -73,7 +81,7 @@ export const api: ApiEntry[] = [
         default: "'linear'",
         desc: (
           <>
-            Interpolation between handles (e.g. <code className="inline">"catmullRom"</code>, <code className="inline">"step"</code>).
+            Sets the interpolation between points, such as <code className="inline">"catmullRom"</code> or <code className="inline">"step"</code>.
           </>
         ),
       },
@@ -83,7 +91,7 @@ export const api: ApiEntry[] = [
         default: "true with an edit",
         desc: (
           <>
-            <code className="inline">true</code> draws a grabbable circle per datum. <code className="inline">'hit'</code> keeps the grab target but draws nothing. <code className="inline">false</code> is neither drawn nor grabbable, so a sweep or nearest pick has nothing to target. The default is <code className="inline">true</code> when the mark carries an edit and <code className="inline">false</code> otherwise.
+            <code className="inline">true</code> draws a grabbable circle on each row. <code className="inline">'hit'</code> keeps the grab target and draws nothing. <code className="inline">false</code> removes the handles, so a sweep or a nearest pick has no target. When <code className="inline">handles</code> is unset, Elicit.js draws handles on the edges that an edit reaches, and none when the mark carries no edit.
           </>
         ),
       },
@@ -91,7 +99,7 @@ export const api: ApiEntry[] = [
         name: "handleSize",
         type: "number",
         default: "5",
-        desc: "Pixel radius of each handle.",
+        desc: "Sets the radius of each handle in px.",
       },
       {
         name: "handleColor",
@@ -99,7 +107,7 @@ export const api: ApiEntry[] = [
         default: "theme",
         desc: (
           <>
-            Handle fill. Defaults to the area&rsquo;s own colour (its stroke, else its fill); the ring is the theme&rsquo;s <code className="inline">handleStroke</code>.
+            Sets the handle fill. Defaults to the area&rsquo;s own colour: the stroke, else the fill. The theme&rsquo;s <code className="inline">handleStroke</code> colours the ring.
           </>
         ),
       },
@@ -109,7 +117,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A linear-gradient fill over the area&rsquo;s own box, in place of a flat <code className="inline">fill</code>. <code className="inline">stops</code> is a list of <code className="inline">[offset, colour]</code> with offsets 0–1; <code className="inline">direction</code> is <code className="inline">'vertical'</code> (default, bottom to top) or <code className="inline">'horizontal'</code> (left to right).
+            Fills the area with a linear gradient over the area&rsquo;s own box, in place of a flat <code className="inline">fill</code>. <code className="inline">stops</code> lists <code className="inline">[offset, colour]</code> pairs, with offsets from 0 to 1. <code className="inline">direction</code> defaults to <code className="inline">'vertical'</code>, from bottom to top. <code className="inline">'horizontal'</code> runs from left to right.
           </>
         ),
       },
@@ -119,7 +127,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            As on every mark. Area authoring edits live under <code className="inline">edit.line.*</code>, which it shares with <code className="inline">line</code>.
+            As on every mark. The authoring edits for <code className="inline">area</code> come from <code className="inline">edit.line.*</code>, which <code className="inline">area</code> shares with <code className="inline">line</code>.
           </>
         ),
       },
@@ -128,32 +136,40 @@ export const api: ApiEntry[] = [
       {
         name: "x / y",
         type: "linear | point | time",
-        desc: "Domain and value axes (same as line).",
+        desc: (
+          <>
+            The domain axis and the value axis, as on <code className="inline">line</code>.
+          </>
+        ),
       },
       {
         name: "y1 / y2 · x1 / x2",
         type: "linear",
         desc: (
           <>
-            An endpoint <b>pair</b> on the value axis: fill between the two fields instead of down to the baseline (a confidence band, a fan chart). They share the value axis&rsquo;s scale, so they resolve exactly like <code className="inline">y</code>, and declaring a pair picks the value axis on its own. With one end given, the other is the baseline. Handles appear on each declared edge. Same span/baseline split <code className="inline">bar</code> and <code className="inline">rect</code> make, spelled the same way.
+            An endpoint <b>pair</b> on the value axis. The area fills between the two fields in place of the baseline, as in a confidence band or a fan chart. The pair draws through the value axis&rsquo;s scale, as <code className="inline">y</code> does, and the pair alone sets the value axis. With one end given, the other end sits at the baseline. When <code className="inline">handles</code> is unset, each edge that an edit reaches gets handles. <code className="inline">bar</code> and <code className="inline">rect</code> spell spans the same way.
           </>
         ),
       },
       {
         name: "fill / stroke",
         type: "const | field",
-        desc: "Area fill (default fillOpacity 0.35) and outline. A field here also becomes the default series grouping.",
+        desc: (
+          <>
+            The area&rsquo;s fill and outline. <code className="inline">fillOpacity</code> defaults to <code className="inline">0.35</code>. A field on <code className="inline">fill</code> or <code className="inline">stroke</code> also groups rows into series when no <code className="inline">series</code> channel is set.
+          </>
+        ),
       },
       {
         name: "strokeDash",
         type: "const | field",
         desc: (
           <>
-            Outline dash pattern: an SVG dash array (<code className="inline">'4 2'</code>), or a field mapped onto a dash vocabulary. Takes <code className="inline">legend: true</code>.
+            Sets the outline&rsquo;s dash pattern: an SVG dash array such as <code className="inline">'4 2'</code>, or a field converted to a set of dash patterns. Takes <code className="inline">legend: true</code>. A field on <code className="inline">strokeDash</code> also groups rows into series.
           </>
         ),
       },
     ],
-    returns: "A mark emitting one filled path per series plus optional handle circles.",
+    returns: "A mark that draws one filled path per series, and a handle circle per row when handles are drawn.",
   },
 ];

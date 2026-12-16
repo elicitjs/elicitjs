@@ -32,14 +32,11 @@ const chart = Elicit({
       strokeWidth: 4,
       channels: {
         x: { field: "x" },
-        // A 4px tick is a small target, so pick the
-        // nearest one within 12px instead of demanding
-        // a hit. The catchment is measured against the
-        // tick as DRAWN — along the arm it currently
-        // points down, not the vertical it would occupy
-        // at 0° — so the left tick (spun flat) is
-        // grabbable off either END, nowhere near the
-        // upright segment it started as.
+        // A 4 px tick is a small target, so `pick:
+        // "nearest"` grabs the nearest tick within 12
+        // px. Elicit.js measures the distance to the
+        // tick as drawn, so you grab the flat left tick
+        // off either end.
         y: {
           field: "y",
           edit: move({

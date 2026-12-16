@@ -16,23 +16,23 @@ export default function Layout({ children }) {
 
 # Shape
 
-<Lead>`shape()` draws one SVG path per row, centred at its `x`/`y` — a named shape, a pictogram, any path you write. The shape comes from the `symbol` channel. `size` is the radius of the box it fits, and `angle` turns it in place. It takes every universal edit, as `point` does.</Lead>
+<Lead>`shape()` draws one SVG path per row, centred at the row's `x` and `y`: a named shape, a pictogram or any path you write. The `symbol` channel sets the shape. `size` sets the radius of the box that the shape fits, and `angle` turns the shape about its centre. `shape` takes every universal edit, as `point` does.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="named" title="Named shapes by category">
 
-Put a categorical field on `symbol` and each category takes a named shape: `circle`, `square`, `triangle`, `diamond`, `star`, `cross`, `wye`, in that order. `legends: true` keys each category with its shape.
+With a categorical field on `symbol`, each category takes a named shape in domain order: `circle`, `square`, `triangle`, `diamond`, `star`, `cross`, then `wye`. `legends: true` draws a key that shows each category's shape.
 
-You can grab a shape anywhere inside its outline.
+A press anywhere inside a shape's outline grabs the shape.
 
 <Example
   code={namedShapes}
   title="Trees by species"
-  blurb="symbol on a categorical field maps each species to a named shape; the legend keys them."
+  blurb="symbol on the categorical field kind gives each species a named shape, and the legend shows each species' shape. cycle() on symbol changes a tree's species on click."
   try={(
     <>
-      <b>Drag</b> a shape to move it · <b>click</b> one to cycle its species.
+      <b>Drag</b> a shape to move it, or <b>click</b> a shape to change its species to the next one.
     </>
   )}
 />
@@ -41,14 +41,14 @@ You can grab a shape anywhere inside its outline.
 
 <Section id="pictograms" title="Pictograms from SVG paths">
 
-Give `symbol` a `scale: { range: [...] }` of SVG path strings, and each category draws its own pictogram. A path can use any coordinates. It is fitted to the box of radius `size` around its row's position.
+Give `symbol` a `scale: { range: [...] }` of SVG path strings, and each category draws its own pictogram. A path can use any coordinates, and Elicit.js fits the path to the box of radius `size` around the row's position.
 
-The elicited value is the category. The path encodes it, as a colour does on `fill`.
+The path encodes the category, as a colour does on `fill`. In this example, `move()` on `y` elicits a priority for each category.
 
 <Example
   code={pictograms}
-  title="Rank three needs"
-  blurb="A path per category on the symbol scale; move() on y sets each priority."
+  title="Three pictograms placed by priority"
+  blurb="The symbol scale gives each need its own path. move() on y sets each need's priority."
   try={(
     <>
       <b>Drag</b> a pictogram up or down to set its priority.
@@ -60,17 +60,17 @@ The elicited value is the category. The path encodes it, as a colour does on `fi
 
 <Section id="path" title="One path for every row">
 
-The `symbol` shorthand sets one shape for every row: a name, an SVG path, or `(d, i, data) => string` for a shape chosen per row. It defaults to `"circle"`. A string that is neither a name nor a readable path draws a circle and logs a warning.
+The `symbol` shorthand sets one shape for every row: a name, an SVG path, or `(d, i, data) => string` to choose a shape for each row. `symbol` defaults to `"circle"`. A string that is neither a shape name nor a readable path draws a circle and logs a warning.
 
-`angle` rotates the shape in degrees, counter-clockwise from east. `rotate()` on `angle` turns it about its centre, and `resize()` on `size` grows it. Both read the same drag, so `when` separates them: with `when.noShift` and `when.shift`, a plain drag turns an arrow and Shift-drag sets its speed.
+`angle` rotates the shape in degrees, counter-clockwise from east. `rotate()` on `angle` turns the shape about its centre, and `resize()` on `size` grows the shape. Both edits start on a drag, so `when` decides which edit runs. In this example, `when.noShift` gives a plain drag to `rotate()`, and `when.shift` gives a Shift-drag to `resize()`, which sets the arrow's speed.
 
 <Example
   code={rotateAndResize}
   title="Wind arrows"
-  blurb="symbol sets one arrow for every row; rotate() writes dir and resize() writes speed."
+  blurb="symbol sets one arrow path for every row. rotate() on angle writes dir, and resize() on size writes speed."
   try={(
     <>
-      <b>Drag</b> around an arrow to turn it · <b>Shift-drag</b> outward to make it longer.
+      <b>Drag</b> around an arrow to turn it, or <b>Shift-drag</b> outward to lengthen it.
     </>
   )}
 />
@@ -79,15 +79,15 @@ The `symbol` shorthand sets one shape for every row: a name, an SVG path, or `(d
 
 <Section id="network" title="Shapes as network nodes">
 
-A shape declares its box, so it can be the node mark of a [network](/marks/network). Links meet the box's edges, and a `ports` channel puts connection points on them. On a shape turned by `angle`, the edges and ports turn with it.
+A shape declares its outline, so `shape` can draw the nodes of a [network](/marks/network). Links meet the shape's outline, and a `ports` channel puts connection points on the outline. When `angle` turns a shape, the outline and the ports turn with the shape.
 
 <Example
   code={shapeNodes}
   title="A supply network"
-  blurb="Each station is a shape by kind. ports with edit.network.connect() draws new links."
+  blurb="Each station draws the shape of its kind. edit.network.connect() on ports draws a new link from a port, and edit.network.rewire() on the links moves a link's end."
   try={(
     <>
-      <b>Drag</b> a station to move it · <b>drag</b> from a port to another station to link them · <b>drag</b> a link's end to rewire it.
+      <b>Drag</b> a station to move it. <b>Drag</b> from a port to another station to link the two, or <b>drag</b> a link's end to rewire the link.
     </>
   )}
 />

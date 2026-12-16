@@ -8,9 +8,9 @@ const chart = Elicit({
     bottom: 28,
     left: 44,
   },
-  // The count axis is opt-in: it reserves layout space
-  // for a scale these marks already make countable by
-  // eye, so it sits with `legends`, not with x/y.
+  // The count axis is off by default because the cells
+  // already make the count readable. `axes: { count:
+  // true }` draws the axis and reserves space for it.
   axes: { count: true },
   data: [
     { cat: "apples", value: 210 },
@@ -34,11 +34,12 @@ const chart = Elicit({
       fill: "#50AEB7",
       channels: {
         x: { field: "cat" },
-        // The magnitude is `count`, on a count axis of
-        // its own — not `y`.
+        // `count` encodes the magnitude on its own
+        // count axis, separate from `y`.
         count: { field: "value" },
       },
-      // one cell is worth 10, so 320 spans 32 cells
+      // One cell stands for 10, so the domain of 320
+      // spans 32 cells.
       unit: 10,
     }),
   ],

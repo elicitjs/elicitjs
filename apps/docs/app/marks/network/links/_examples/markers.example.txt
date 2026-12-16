@@ -1,5 +1,5 @@
-// Every marker name, one link each: six arrowheads,
-// then the crow's foot ends.
+// The chart draws one link for each of twelve marker
+// names: six arrowheads, then six crow's foot ends.
 const names = [
   "triangle",
   "open",
@@ -55,8 +55,8 @@ const chart = Elicit({
       },
     },
   },
-  // Two columns of six. Each link runs left to right
-  // into a small block.
+  // The nodes sit in two columns of six. Each link runs
+  // left to right into a small block.
   data: {
     nodes: names.flatMap((name, i) => {
       const x = i < 6 ? 0 : 56;

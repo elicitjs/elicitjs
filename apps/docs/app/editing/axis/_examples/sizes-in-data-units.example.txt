@@ -1,7 +1,7 @@
-// A workaround, with no size scaling: each shape stores
-// its edges as data, x0–x1 and y0–y1. The four edges
-// are positions, so they move with the zoom and the
-// shape grows between them.
+// Each shape stores its edges as fields, `x0` to `x1`
+// and `y0` to `y1`. The edges are positions, so the
+// edges move with the zoom and the shape grows between
+// them.
 const data = [
   { kind: "box", x0: 10, x1: 40, y0: 60, y1: 85 },
   { kind: "box", x0: 52, x1: 70, y0: 30, y1: 52 },
@@ -12,9 +12,9 @@ const data = [
 ];
 
 const chart = Elicit({
-  // 360 × 300 px for 120 × 100 units: 3 px a unit on
-  // both axes, so a square in data units is square on
-  // screen.
+  // The plot spans 360 × 300 px for 120 × 100 units,
+  // which gives 3 px a unit on both axes. A square in
+  // data units draws square on screen.
   width: 400,
   height: 340,
   margins: {
@@ -71,8 +71,8 @@ const chart = Elicit({
       },
       stroke: "#5E6E7C",
       strokeWidth: 1,
-      // Relative: the shape keeps its offset from where
-      // you grabbed it.
+      // `mode: "relative"` keeps the shape's offset
+      // from the point you grabbed.
       edits: [
         move({
           channels: ["x1", "x2", "y1", "y2"],

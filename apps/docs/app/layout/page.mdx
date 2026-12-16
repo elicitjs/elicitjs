@@ -17,142 +17,164 @@ export default function Layout({ children }) {
 
 # Layout
 
-<Lead>A **layout** settles marks in pixel space after an edit commits, then writes the settled positions and sizes back into the dataset. Declare layouts in `layout: [...]` on the `Elicit` spec. The root layouts work on any table: `layout.dodge` keeps marks from overlapping, `layout.row`, `layout.column`, `layout.grid` and `layout.pack` arrange them into slots or clusters, `layout.tidy` lines a hand layout up, and `layout.custom` runs your own pass. A layout that needs a structure is scoped to it: `layout.network.layered`, `tree` and `force` place a network's nodes by its links (see [Network layouts](/marks/network/layouts)), and `layout.hierarchy.contain` sizes containers in a [hierarchy](/marks/hierarchy).</Lead>
+<Lead>A **layout** in the `Elicit` spec's `layout: [...]` moves and resizes marks in pixel space after each commit, then writes the new positions and sizes back to the rows. `layout.dodge`, `layout.row`, `layout.column`, `layout.grid`, `layout.pack`, `layout.tidy` and `layout.custom` work on any table. `layout.network.layered`, `tree` and `force` place a network's nodes by its links (see [Network layouts](/marks/network/layouts)), `layout.hierarchy.contain` sizes the containers of a [hierarchy](/marks/hierarchy), and `layout.sets.contain` and `layout.sets.arrange` place [sets](/marks/sets).</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="model" title="Layout vs constraints">
+<Section id="model" title="Layouts and constraints">
 
-[Constraints](/constraints) and layouts enforce two different kinds of rule:
+[Constraints](/constraints) and layouts both run when a change commits. Layouts also run when the chart receives rows from outside, such as from `setData`.
 
-- A **constraint** is a pure-data invariant (`maintainSum`, `clamp`, `ordering`, `constraints.contain`). It runs on committed data rows and applies across every chart sharing a dataset.
-- A **layout** works in **pixel space**. It measures each mark's drawn box (its width, height, radius or label extent), resolves overlaps, slots or container fits, and inverts the settled pixels back into the data columns within the same undo step.
+- A **constraint** checks each proposed change to the dataset's rows, and rejects the change or returns corrected rows. `maintainSum`, `clamp`, `ordering` and `constraints.contain` are constraints. A constraint applies in every chart that shares the dataset.
+- A **layout** reads each mark's drawn box in pixels: its width, height, radius or label extent. The layout moves or resizes marks to clear overlaps, fill slots or fit containers. Elicit.js converts the new pixel positions back into the rows' values, in the same undo step as the edit.
 
-While you drag, overlapping or slotted neighbours preview live and ease with `motion`; the settled positions commit once on release.
+During a drag, `dodge`, `row`, `column`, `grid` and `layout.custom` move the neighbouring marks as you drag, eased by `motion`. `pack`, `tidy` and the network layouts run when you release. The settled rows commit once, on release.
 
-The rows a layout settles then run through the dataset's constraints for that table, so a `clamp` still holds. If a constraint rejects them, the layout's rows are kept and a warning says so.
+Elicit.js then runs the settled rows through the table's constraints, so a `clamp` still holds. If a constraint rejects the settled rows, Elicit.js keeps the layout's rows and logs a `write-refused` warning.
+
+A layout moves a row through the scales of the mark's `x` and `y` channels. Bind `x` and `y` to quantitative fields. On a categorical scale, a moved row stays put or jumps a whole category, and Elicit.js logs a warning.
 
 </Section>
 
-<Section id="dodge" title="dodge — keep marks apart">
+<Section id="dodge" title="Dodge">
 
-`layout.dodge({ gap, where, in })` pushes overlapping marks apart by `gap` pixels (default `8`). It works on any table of positioned marks — cards, scatter points, or network nodes — with no hierarchy required.
+`layout.dodge({ gap, where, in })` pushes overlapping marks apart until `gap` pixels separate their boxes. `gap` defaults to `8`. `layout.dodge` works on any table of positioned marks: cards, scatter points or network nodes.
 
 ```js
 layout: [layout.dodge({ gap: 10 })],
 ```
 
-When you drop a mark on top of another, the dropped mark holds its place and the others move the shortest distance that clears it. Locked rows stay put.
+When you drop a mark onto another, the dropped mark holds its place. Each other mark moves the shortest distance that clears the dropped mark. A locked row stays put.
 
 <Example
   code={flatDodge}
-  title="Non-overlapping cards on a flat table"
-  blurb="layout.dodge({ gap: 10 }) keeps draggable cards apart without a hierarchy."
+  title="Cards spaced by dodge"
+  blurb="layout.dodge({ gap: 10 }) keeps 10 px between the draggable cards of a flat table."
   try={(
     <>
-      <b>Drag</b> any card onto another and release: the others make room.
+      <b>Drag</b> a card onto another and release. The other cards move aside to clear the dropped card.
     </>
   )}
 />
 
 </Section>
 
-<Section id="arrange" title="row, column, grid and pack">
+<Section id="arrange" title="Slots and packing">
 
-Arrangement rules place marks into slots or tight clusters:
+`layout.row`, `layout.column` and `layout.grid` place marks into slots, and `layout.pack` gathers marks into a cluster:
 
-- `layout.row({ gap, stretch, in, where })` arranges left to right, wrapping at the available width.
-- `layout.column({ gap, stretch, in, where })` arranges top to bottom, wrapping at the available height.
-- `layout.grid({ columns, gap, in, where })` places equal cells in reading order.
-- `layout.pack({ gap, keep, in, where })` draws marks together until they touch, edge to edge for boxes and circumference to circumference for circles.
+- `layout.row({ gap, stretch, in, where })` places marks left to right and starts a new line at the container's inner width.
+- `layout.column({ gap, stretch, in, where })` places marks top to bottom and starts a new column at the container's inner height.
+- `layout.grid({ columns, gap, in, where })` places marks in equal cells, each the size of the largest mark, in reading order.
+- `layout.pack({ gap, keep, in, where })` moves marks toward each other until `gap` pixels separate them. When every mark is round, the marks pack as circles. Otherwise they pack as boxes.
 
-On a flat table or a network, every row in the table takes part.
+At the top level, the plot's width and height set where a line wraps. In a container that fits its contents on an axis (`fit: true`, `"x"` or `"y"`), a row or column along that axis stays on one line. On a flat table or a network, the arrangement places every row of the table.
 
-`stretch: true` on a row or column sizes every item to the largest one across the line: the width in a column, the height in a row. It writes the `width` or `height` channel, or moves the far end of an `x1`/`x2` (`y1`/`y2`) pair. A stretched line never wraps. In a container with `fit`, the container fits its widest item first and the others stretch to it, in the same pass. See [Lists inside nodes](/marks/hierarchy/arrange#lists).
+`stretch: true` on a row or column sizes each mark to fill the line crosswise. In a `column`, each mark takes the container's inner width. In a `row`, each mark takes the container's inner height. At the top level, the plot's width or height sets the size. In a container that fits on that axis, the container fits its widest mark first, and the other marks stretch to that size in the same pass. A stretched line keeps every mark on one line.
+
+`stretch` writes the field of the mark's `width` or `height` channel, or moves the far end of an `x1`/`x2` or `y1`/`y2` pair. On a mark with neither, Elicit.js logs a warning and keeps the mark's size. See [Lists inside nodes](/marks/hierarchy/arrange#lists).
 
 <Example
   code={flatPack}
   title="Packed circles on a flat table"
-  blurb="layout.pack({ gap: 4 }) gathers dragged circles into a tight cluster."
+  blurb="layout.pack({ gap: 4 }) gathers the circles into a cluster with 4 px between neighbours."
   try={(
     <>
-      <b>Drag</b> any circle to the edge of the cluster and let go: it slides in to touch.
+      <b>Drag</b> a circle to the edge of the cluster and release. The circle slides in until it touches the cluster.
     </>
   )}
 />
 
 </Section>
 
-<Section id="composing" title="Composing levels in a hierarchy">
+<Section id="composing" title="Layouts inside a hierarchy">
 
-In a [hierarchy](/marks/hierarchy), `in` scopes each rule to a level of the tree. `dodge`, `tidy`, `row`, `column`, `grid` and `pack` all take the same values:
+In a [hierarchy](/marks/hierarchy), `in` selects which sibling groups the layout arranges. `dodge`, `tidy`, `row`, `column`, `grid` and `pack` take the same values:
 
-- `"containers"` — inside every container (the default for `row`, `column`, `grid` and `pack`).
-- `"roots"` — top-level nodes only.
-- `"all"` — both roots and containers (the default for `dodge` and `tidy`).
-- `(parent, i, rows) => boolean` — only inside containers matching the predicate.
+- `"containers"` works inside every container. `row`, `column`, `grid` and `pack` default to `"containers"`.
+- `"roots"` works on the top-level nodes only.
+- `"all"` works on the top-level nodes and inside every container. `dodge` and `tidy` default to `"all"`.
+- `(parent, i, rows) => boolean` works inside each container the predicate returns `true` for.
 
-A flat table's rows are all roots, and so are the rows of a chart that declares no containment. There, `"containers"` and a predicate match nothing, so the layout does nothing and logs a warning.
+A flat table's rows are all top-level rows, and so are the rows of a chart that declares no containment. On those rows, `"containers"` and a predicate select nothing, so the layout does nothing and logs a warning.
 
-Combine rules in `layout: [...]` to arrange roots one way and container contents another. `layout.hierarchy.contain({ padding, fit })` accepts `fit: true`, `"x"`, `"y"`, or `false` so containers can grow on a single axis while holding a fixed width.
+Combine layouts in `layout: [...]` to arrange the top-level nodes one way and each container's contents another. When several `row`, `column`, `grid` or `pack` layouts select the same sibling group, the last one in `layout: [...]` arranges the group.
+
+`layout.hierarchy.contain({ padding, fit })` sets each container's padding and the axes on which the container resizes to enclose its contents. `fit: true` resizes both axes, `"x"` the width only, `"y"` the height only, and `false` neither. `fit` defaults to `false`.
 
 <Example
   code={boardTwoLevel}
-  title="Lanes in a row, cards in a column"
-  blurb='layout.row({ in: "roots" }) aligns lanes side by side; layout.column stacks cards and fit: "y" grows each lane vertically.'
+  title="Lanes placed side by side, with cards stacked in each lane"
+  blurb='layout.row({ in: "roots" }) places the lanes side by side. layout.column stacks the cards in each lane, and fit: "y" sets the height of each lane to fit its cards.'
   tall
   try={(
     <>
-      <b>Drag</b> a lane left or right to reorder the columns. <b>Drag</b> a card within a lane
-      or into another lane: the lane grows or shrinks vertically while keeping its width.
+      <b>Drag</b> a lane left or right to reorder the lanes. <b>Drag</b> a card within a lane
+      or into another lane. The lane's height changes to fit its cards, and its width stays fixed.
     </>
   )}
 />
 
 </Section>
 
-<Section id="where" title="where — lay out some of the rows">
+<Section id="where" title="Selecting rows with where">
 
-Every layout takes `where: (d, i, rows) => boolean`. It picks the rows the layout acts on, and the others stay where they are. On `layout.dodge` the picked rows dodge, on `row`, `column`, `grid` and `pack` they take the slots, on `tidy` they line up, and a network layout places them, leaving links to other nodes out of the layout. On `layout.hierarchy.contain` it picks the containers its `padding` and `fit` apply to, and `layout.custom` can change only the rows it picks. Give two layouts different `where` rules to lay out two parts of one diagram differently.
+Every layout takes `where: (d, i, rows) => boolean`, which selects the rows the layout acts on. The other rows stay where they are.
 
-In a hierarchy, a container with `fit: true` grows round the nodes the layout places inside it. A node the layout moves carries its own contents.
+- On `layout.dodge`, the selected rows dodge.
+- On `row`, `column`, `grid` and `pack`, the selected rows take the slots.
+- On `tidy`, the selected rows line up.
+- On a network layout, the layout places the selected rows by the links between them.
+- On `layout.hierarchy.contain`, `where` selects the containers that take its `padding` and `fit`.
+- On `layout.custom`, `fn` changes only the selected rows.
 
-A network layout in a hierarchy places whole containers. A link from a row inside a container counts as a link from the nearest row the layout places, and a link between two rows of one placed container is left out. With no `where`, the layout places the top-level rows, so the links between fields of two tables place the tables.
+Give two layouts different `where` predicates to lay out two parts of one diagram differently.
+
+In a hierarchy, a layout that moves a row also moves every row nested inside the row. A container with `fit: true` grows around the rows that a layout places inside the container.
+
+A network layout in a hierarchy counts a link from a nested row as a link from the row's nearest ancestor that the layout places. The layout leaves out a link between two rows nested in the same placed row. With no `where`, a network layout places the top-level rows, so links between the contents of two containers place the two containers.
 
 <Example
   code={networkInHierarchy}
-  title="Two groups, each with its own layout"
-  blurb='layout.network.layered({ table: "links", where: (d) => d.kind === "step" }) places the sign-up steps, and layout.network.tree({ table: "links", where: (d) => d.kind === "topic" }) the help topics. The groups and the note are left where they are.'
+  title="Steps and topics placed by separate layouts"
+  blurb='layout.network.layered({ table: "links", where: (d) => d.kind === "step" }) places the sign-up steps, and layout.network.tree({ table: "links", where: (d) => d.kind === "topic" }) places the help topics. layout.dodge({ in: "roots" }) keeps the two groups and the note apart.'
   tall
   try={(
     <>
-      <b>Drag</b> a group: its nodes go with it. <b>Drag</b> a step away and let go: it goes back to its rank.
+      <b>Drag</b> a group. The group's nodes move with the group. <b>Drag</b> a step out and release. The step returns to its rank.
     </>
   )}
 />
 
 </Section>
 
-<Section id="tidy" title="tidy — line a hand layout up">
+<Section id="tidy" title="Tidy">
 
-`layout.tidy({ snap, gap, where, in })` keeps the arrangement you drew and straightens it. Centres within `snap` px of each other (default `16`) share a row or a column. Rows and columns that are nearly evenly spaced become exactly even. A mark that overlaps another and stands alone in its column moves to the nearest free cell in its row, keeping `gap` px clear (default `8`). It works on any table, and `in` scopes it in a hierarchy as it does `dodge`.
+`layout.tidy({ snap, gap, where, in })` keeps the arrangement you drew and aligns it:
+
+- Mark centres within `snap` pixels of each other share a row or a column. `snap` defaults to `16`.
+- Three or more rows, or columns, whose gaps nearly agree become evenly spaced.
+- A mark that overlaps another and stands alone in its column moves to the nearest free cell in its row. The move happens only if the mark keeps `gap` pixels clear of its neighbours there. `gap` defaults to `8`.
+- A locked mark stays put, and its row and column line up on the locked mark.
+
+`layout.tidy` works on any table. In a hierarchy, `in` selects which sibling groups `tidy` arranges, as for `dodge`.
 
 <Example
   code={tidyCards}
-  title="A rough sketch lined up"
-  blurb="layout.tidy({ snap: 20 }) snaps the cards into rows and columns and moves Docs off Ship."
+  title="Cards aligned into rows and columns by tidy"
+  blurb="layout.tidy({ snap: 20, gap: 10 }) aligns the cards into rows and columns and moves Docs off Ship."
   try={(
     <>
-      <b>Drag</b> a card near a row and let go: it lines up with it.
+      <b>Drag</b> a card near a row and release. The card lines up with the row.
     </>
   )}
 />
 
 </Section>
 
-<Section id="custom" title="Custom pixel-space layouts">
+<Section id="custom" title="Custom layouts">
 
-`layout.custom(fn, { table?, where? })` runs your own pass after the built-in layouts. `fn` reads each row's drawn box and moves the row in plot pixels. The move is written back to the row's columns through the channels' scales.
+`layout.custom(fn, { table?, where? })` runs `fn` after the built-in layouts, in declared order. `fn` reads each row's drawn box and moves the row in plot pixels. Elicit.js converts each move back into the row's values through the channels' scales.
 
 ```js
 layout: [
@@ -172,16 +194,17 @@ layout: [
 ],
 ```
 
-`fn` receives one context:
+`fn` receives one context object:
 
-- `rows` and `tables` are the rows as the earlier layouts left them.
-- `nodeBox(i)` is row `i`'s drawn box, `{ cx, cy, hw, hh }` in plot pixels, or `null` when no mark draws the row. `extentOf(i)` is the space the whole glyph takes, label included.
-- `shift(i, dx, dy)` moves a row by a pixel delta. `shiftTree(i, dx, dy)` also moves every row nested inside it.
-- `write(i, patch)` merges fields into a row.
-- `width`, `height` and `scales` describe the plot.
-- `tree` is the hierarchy's containment: `parentOf(i)`, `childrenOf(i)`.
-- `locked(row, i)` tells a locked row. `anchors` is the set of rows that hold their place, and `yields` the set the gesture moved. `preview` is `true` while a drag is still going.
+- `rows` holds the rows as the earlier layouts left them, and `tables` holds every table by name.
+- `nodeBox(i)` returns row `i`'s drawn box, `{ cx, cy, hw, hh }` in plot pixels, or `null` when no mark draws the row. `extentOf(i)` returns the box of the whole glyph, label included.
+- `shift(i, dx, dy)` moves row `i` by a pixel offset. `shiftTree(i, dx, dy)` also moves every row nested inside row `i`.
+- `write(i, patch)` merges the fields of `patch` into row `i`.
+- `width` and `height` give the plot's size in pixels, and `scales` holds the chart's scales.
+- `tree` holds the hierarchy's containment: `parentOf(i)` and `childrenOf(i)`.
+- `locked(row, i)` returns `true` for a locked row. `locked` is `null` when the table locks no rows.
+- `anchors` holds the rows that hold their place, and `yields` the rows the gesture moved. `preview` is `true` while a drag is in progress.
 
-`shift` and `write` leave a locked row as it is, and a row outside `where`. They are the only way `fn` changes a row. A layout places rows, so it cannot add or remove one, and what `fn` returns is not read. If it returns an array, the array is ignored with a `write-refused` warning.
+`shift`, `shiftTree` and `write` leave a locked row unchanged. With `where`, the three functions also leave unchanged every row for which `where` returns `false`. Elicit.js reads changes only from those three functions and ignores the value `fn` returns. A layout places rows and keeps the row count, so if `fn` returns an array, Elicit.js logs a `write-refused` warning. If `fn` throws, Elicit.js skips the pass, keeps the rows as they were and logs a warning.
 
 </Section>

@@ -8,13 +8,14 @@ const chart = Elicit({
     left: 30,
   },
   guides: [
-    // A literal: a fixed reference.
+    // A literal `y` draws a fixed reference line.
     guides.rule({
       y: 50,
       label: "target 50",
     }),
-    // A function of the context: recomputed from the
-    // live rows every render.
+    // `y` is a function of the guide context. Elicit.js
+    // calls the function on every render, so the band
+    // spans the current rows.
     guides.region({
       y: ({ data }) => [
         d3.min(data, (d) => d.y),

@@ -31,8 +31,9 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
       },
-      // move() inverts the pointer on both positional
-      // channels — a 2D translate.
+      // `move()` converts the pointer back into values
+      // on both positional channels, so the dot moves
+      // in 2D.
       edits: [move({ channels: ["x", "y"] })],
     }),
   ],

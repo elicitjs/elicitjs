@@ -1,5 +1,7 @@
-// What widgets.ranking expands to: one card per row, a
-// rank edit on its body, and motion: true on the glyph.
+// `widgets.ranking` expands to a spec like this one. A
+// composite draws one card per row, a `rank` edit sits
+// on the card's body, and `motion: true` on the
+// composite eases the card.
 const items = ["Cost", "Speed", "Quality", "Risk"];
 const chart = Elicit({
   width: 420,

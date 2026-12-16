@@ -41,8 +41,8 @@ const chart = Elicit({
     },
   },
   marks: [
-    // A lighter, less busy basemap than OSM standard.
-    // Any {z}/{x}/{y} server works.
+    // CARTO's light tiles show less detail than OSM
+    // standard. `url` takes any {z}/{x}/{y} server.
     geoTile({
       url: "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
       subdomains: ["a", "b", "c"],
@@ -50,7 +50,8 @@ const chart = Elicit({
       attribution: "© OpenStreetMap · © CARTO",
     }),
 
-    // Vector boundaries on top of the imagery.
+    // geoBasemap draws the vector boundaries over the
+    // tiles.
     geoBasemap({
       geojson: vancouver,
       fill: "none",

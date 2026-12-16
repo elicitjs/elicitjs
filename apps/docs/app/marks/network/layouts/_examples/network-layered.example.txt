@@ -43,7 +43,8 @@ const chart = Elicit({
       },
     },
   },
-  // No row has a position: the layout places them all.
+  // No row has a position, so the layout places every
+  // row.
   data: {
     factors: [
       { id: "rates", label: "Interest rates" },

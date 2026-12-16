@@ -23,8 +23,8 @@ const chart = Elicit({
             type: "categorical",
             open: true,
           },
-          // The kind of step sets its shape; its status
-          // sets its colour.
+          // `kind` sets a step's shape, and `status`
+          // sets the step's colour.
           kind: {
             type: "categorical",
             domain: [
@@ -177,8 +177,8 @@ const chart = Elicit({
             },
             symbol: {
               field: "kind",
-              // A parallelogram path for data, the
-              // named shapes for the rest.
+              // `data` takes a parallelogram path, and
+              // the other kinds take named shapes.
               scale: {
                 range: [
                   "circle",
@@ -214,7 +214,8 @@ const chart = Elicit({
       ],
     }),
   ],
-  // The keys sit below, so the chart keeps its width.
+  // The legends sit below the plot, so the chart keeps
+  // its width.
   legends: {
     symbol: { anchor: "bottom" },
     fill: { anchor: "bottom" },
@@ -223,25 +224,26 @@ const chart = Elicit({
 mount(chart.dom());
 
 ui.attach(chart, [
-  // Icons at ports and on links; the menu below
-  // replaces the preset's own.
+  // `ui.network` draws icons at ports and on links. The
+  // menu below replaces the preset's own menu.
   ui.network({ menu: false }),
   ui.contextMenu({
     items: [
-      // On empty space: add a step of the chosen kind,
-      // there.
+      // On empty space, this entry adds a step of the
+      // chosen kind at the pointer.
       {
         edit: "add",
         channel: "symbol",
         mark: "step",
         label: "Add a step",
       },
-      // On a step: its shape and its status, from two
-      // fields.
+      // On a step, these entries set the step's kind
+      // and status.
       { channel: "symbol", label: "Kind" },
       { channel: "fill", label: "Status" },
       { separator: true },
-      // On a link: turn it round or take it out.
+      // On a link, these entries reverse the link or
+      // remove the link.
       {
         edit: "reverse",
         label: "Reverse",

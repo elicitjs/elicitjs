@@ -14,13 +14,13 @@ export default function Layout({ children }) {
 
 # Structure
 
-<Lead>A dataset&rsquo;s `structure` says which tables it holds. A **network** is a table of nodes and one or more links tables. A **hierarchy** is a network whose links form a tree. The schema states facts about the links, and each chart says how it draws them, so one dataset can be drawn as a network and as a hierarchy.</Lead>
+<Lead>`structure: "network"` gives a dataset a **nodes** table and one or more **links** tables, each row of which joins two nodes. A **hierarchy** is a network with a links table declared `nesting: true` or `tree: true`. The schema declares facts about each links table, and each chart sets how the chart draws the links, so one dataset can draw as a network in one chart and as nested boxes in another.</Lead>
 
-For diagrams built on these tables, such as flowcharts, data models and statecharts, see [Diagrams](/diagrams).
+For flowcharts, data models, statecharts and other diagrams built on network tables, see [Diagrams](/diagrams).
 
 <Section id="tables" title="Tables">
 
-Leave `structure` out and the dataset is one table, whose columns are the schema itself. `structure: "network"` declares several tables under `tables`, each with its own columns:
+Without `structure`, a dataset holds one table, and the schema's keys declare the table's columns. `structure: "network"` declares named tables under `tables`, each with its own columns:
 
 ```js
 schema: {
@@ -48,129 +48,129 @@ schema: {
 },
 ```
 
-The nodes table has a `key: true` column that identifies each node. A links table has one row per link. A table that states a fact, such as `directed`, puts its columns under `fields`.
+The nodes table's `key: true` column identifies each node. A links table holds one row per link. A table that declares a fact, such as `directed`, lists its columns under `fields`.
 
-For a network, `getData()` and `onChange` report arrays keyed by table name. You can also pass this shape to `data` and `setData()`. A bare array supplies the primary table. Omitted tables start empty.
+For a network, `getData()` and `onChange` report an object of row arrays keyed by table name. `data` and `setData()` take the same object. A bare array seeds the primary table, the nodes table. A table left out of the object starts empty.
 
-A table called `nodes` needs no `role`. Give a table another name with one: `claims: { role: "nodes", fields: { … } }`. A table with end columns, or a fact, is a links table without the `role`.
-
-</Section>
-
-<Section id="ends" title="The ends of a link">
-
-A links table names its two ends by column type, so the column names and their order are yours:
-
-- `source` and `target` on any links table.
-- `parent` and `child` on a tree.
-- `set` and `member` on a sets table.
-
-Each end is a reference to the nodes table&rsquo;s key, so its values are node identities and its domain is the key column&rsquo;s values. A row that names a missing node is reported when you seed it. Delete a node and its links go with it.
+A table named `nodes` or `links` needs no `role`. To give the nodes table another name, set `role: "nodes"`: `claims: { role: "nodes", fields: { … } }`. Elicit.js also reads a table as a links table when the table has an end column or declares a fact.
 
 </Section>
 
-<Section id="facts" title="Facts about links">
+<Section id="ends" title="Link ends">
 
-A links table states facts about its links as keys beside `fields`:
+A links table names its two ends by column type, so you choose the column names and their order:
 
-| Fact | Says |
+- `source` and `target` name the ends on any links table.
+- `parent` and `child` name the ends on a tree table only.
+- `set` and `member` name the ends on a sets table only.
+
+Each end column refers to the nodes table&rsquo;s key column, so an end&rsquo;s values are node identities. Elicit.js warns about a seeded row that names a missing node. Deleting a node deletes every link that names the node.
+
+</Section>
+
+<Section id="facts" title="Link facts">
+
+A links table declares facts about its links as keys beside `fields`:
+
+| Fact | Effect |
 | --- | --- |
-| `directed` | A link runs from its source to its target. `false` treats a pair as unordered. Left out, neither applies. |
-| `multi` | A pair of nodes may hold more than one link. |
-| `selfLoops` | A link may join a node to itself. |
-| `tree` | Every node has at most one parent, and no node sits under itself. `nesting` is the same fact under its other name. |
-| `sets` | A member can belong to many sets, with no self-containment, duplicate pairs or cycles. See [Sets](/marks/sets). |
+| `directed` | `true` reads each link as running from source to target, and `link()` draws an arrowhead at the target by default. `false` reads a pair as unordered, so `edit.network.connect` refuses B&rarr;A once A&rarr;B exists. Left out, `link()` draws no arrowhead and A&rarr;B and B&rarr;A count as different pairs. |
+| `multi` | `true` lets `connect` and `rewire` add a second link between two nodes that already share one. Left out, the gestures refuse the second link. Parallel links in the seed always draw, and `multi: false` warns about them. |
+| `selfLoops` | `true` lets `connect` and `rewire` join a node to itself. Left out, the gestures refuse the loop. Loops in the seed always draw, and `selfLoops: false` warns about them. |
+| `tree` | Each node has at most one parent, and no node sits under itself. `nesting` declares the same fact under another name. Elicit.js drops, with a warning, rows in `data` or `setData()` that give a node a second parent or form a cycle. |
+| `sets` | A member can belong to many sets. Elicit.js drops, with a warning, rows in `data` or `setData()` that put a set inside itself, repeat a membership or form a cycle. See [Sets](/marks/sets). |
 
-A fact brings what it implies. A tree is directed, with one link between two nodes and no loops, so stating the opposite beside it (`directed: false`, `multi: true`, `selfLoops: true`) throws.
+`tree`, `nesting` and `sets` each bring `directed: true`, `multi: false` and `selfLoops: false`. Declaring the opposite beside one of them (`directed: false`, `multi: true`, `selfLoops: true`) throws an error. Declaring `tree` and `sets` on one table also throws an error.
 
-The facts hold for every edit: `edit.network.connect`, `rewire` and `edit.hierarchy.nest` add only the links a table&rsquo;s facts allow. [Network types](/marks/network/types) has an example of each kind.
+The network and hierarchy edits follow the facts: `edit.network.connect`, `edit.network.rewire` and `edit.hierarchy.nest` add only the links a table&rsquo;s facts allow. [Network types](/marks/network/types) shows an example of each kind of network.
 
 </Section>
 
 <Section id="network" title="A network">
 
-A nodes table and a links table. `link()` draws the links table and `node()` draws the nodes.
+The smallest network declares a nodes table and a links table. `link()` draws one connector per row of the links table, and `node()` draws one node per row of the nodes table.
 
 <Example
   code={network}
-  title="What makes you late"
-  blurb="A nodes table, and a directed links table whose ends are the columns from and to."
+  title="A directed network of causes"
+  blurb="The schema declares a nodes table and a links table. The links table sets directed: true and names its end columns from and to."
   try={(
     <>
-      <b>Shift-drag</b> from Missed alarm to Late to work to add a cause. <b>Drag</b> a factor to move it.
+      <b>Shift-drag</b> from Missed alarm to Late to work to add a cause. <b>Drag</b> a factor to move the factor.
     </>
   )}
 />
 
-See [Network](/marks/network) for the marks, ports, edits and layouts.
+[Network](/marks/network) covers the network marks, ports, edits and layouts.
 
 </Section>
 
 <Section id="hierarchy" title="A hierarchy">
 
-A nodes table and a links table declared `nesting: true`, with one row per containment. This chart draws the tree as boxes inside boxes: `layout.hierarchy.contain` keeps a node&rsquo;s contents inside it, and `edit.hierarchy.nest` drops a node into a box or out of one.
+A hierarchy declares a nodes table and a links table with `nesting: true`, which holds a row for each parent and child pair. The chart below draws the tree as boxes inside boxes. `layout.hierarchy.contain` keeps each node&rsquo;s children inside the node&rsquo;s box. `edit.hierarchy.nest` moves a dropped node into the box under the pointer, or out to the top level over empty space.
 
 <Example
   code={hierarchy}
-  title="Cities in regions"
-  blurb="nesting: true on the links table makes it a tree. layout.hierarchy.contain draws it as boxes."
+  title="Cities nested inside regions"
+  blurb="nesting: true on the links table declares a tree. layout.hierarchy.contain places each city inside its region's box."
   try={(
     <>
-      <b>Drag</b> Montréal into East. <b>Drag</b> Vancouver out of West and watch its{" "}
-      <code className="inline">nesting</code> row go.
+      <b>Drag</b> Montréal into East. <b>Drag</b> Vancouver out of West, and the{" "}
+      <code className="inline">nesting</code> row for Vancouver disappears.
     </>
   )}
 />
 
-See [Hierarchy](/marks/hierarchy) for containers, arrangements, folding and its UI.
+[Hierarchy](/marks/hierarchy) covers containers, arrangements, folding and the hierarchy UI.
 
 </Section>
 
-<Section id="drawing" title="Each chart draws its own way">
+<Section id="drawing" title="How each chart draws the links">
 
-The schema says only what the links are. Each chart declares how it draws them:
+The schema declares what the links mean, and each chart declares how to draw the links:
 
-- `layout.hierarchy.contain()`, or a mark&rsquo;s `contains`, draws a tree as containers: a node&rsquo;s contents stay inside it and move with it.
-- `link()` draws any links table as connectors, a tree included.
-- A chart with neither leaves every node where its columns put it.
+- `layout.hierarchy.contain()`, or a mark&rsquo;s `contains`, draws a tree as containers. A node&rsquo;s children stay inside the node and move with the node.
+- `link()` draws any links table as connectors, a tree table included.
+- A chart with neither places each node at the values of the node&rsquo;s position fields.
 
-Several charts can share one [dataset](/dataset), so the same rows can be drawn both ways at once. Give each chart its own position columns when the drawings should differ.
+Several charts can share one [dataset](/dataset) and draw the same rows both ways at once. Give each chart its own position columns when the charts place nodes differently.
 
 </Section>
 
-<Section id="nested" title="Nested and linked">
+<Section id="nested" title="Nested nodes with links between them">
 
-A dataset can hold a tree and a plain links table together, so nodes sit inside each other and link across. It then has two links tables, so name the one you mean: `link({ table: "links" })` draws the links and meets a container at its edge. A `ports` channel and `edit.network.connect({ table: "links" })` work on the node mark.
+A dataset can declare a tree table and a plain links table together, so nodes nest inside each other and link across containers. With two links tables, name the one each feature uses with `table`. `link({ table: "links" })` draws the plain links and meets each container at the container&rsquo;s edge. On the node mark, a `ports` channel with `edit.network.connect({ table: "links" })` adds a row to the plain links table.
 
 <Example
   code={linked}
-  title="Systems and their parts"
-  blurb="A hierarchy with a links table: parts link across group borders."
+  title="Parts that nest in systems and link across them"
+  blurb="A nesting table places parts inside systems, and a links table links parts across system borders."
   tall
   try={(
     <>
-      <b>Hover</b> a box and <b>drag</b> from a dot to another box to link them.{" "}
-      <b>Drag</b> Cache into Backend. <b>Alt-click</b> a link to delete it.
+      <b>Hover</b> a box and <b>drag</b> from a dot to another box to link the two boxes.{" "}
+      <b>Drag</b> Cache into Backend. <b>Alt-click</b> a link to delete the link.
     </>
   )}
 />
 
 </Section>
 
-<Section id="two-drawings" title="One tree, two drawings">
+<Section id="two-drawings" title="A tree drawn as boxes and as connectors">
 
-The first chart below declares `layout.hierarchy.contain()` and draws boxes inside boxes. The second declares no containment, so each node stays where its columns put it, and `link()` draws the same nesting table from each container to what it holds. Each chart has its own position columns.
+The first chart below declares `layout.hierarchy.contain()` and draws boxes inside boxes. The second chart declares no containment, so each node stays at its `nx` and `ny` values, and `link()` draws the same nesting table as connectors from each system to its parts. Each chart reads its own position columns.
 
-Both charts have a [`fold`](/marks/hierarchy/fold) channel. The fold is a column, so folding a node in one chart folds it in the other, and the network hides the links below it.
+Both charts encode the `folded` column on a [`fold`](/marks/hierarchy/fold) channel. Folding a node in one chart writes `folded`, so the other chart folds the node too, and the network chart hides the links below the folded node.
 
 <Example
   code={foldLinked}
-  title="Fold in two charts"
-  blurb='One nesting table drawn two ways: layout.hierarchy.contain() in the first chart, link() in the second. Each has fold: { field: "folded", edit: edit.hierarchy.fold() }.'
+  title="Folding a node in two charts at once"
+  blurb='The first chart draws the nesting table as boxes with layout.hierarchy.contain(). The second chart draws the same table as connectors with link(). Both charts set fold: { field: "folded", edit: edit.hierarchy.fold() }.'
   tall
   try={(
     <>
-      <b>Click</b> the <b>−</b> on Backend in either chart: both fold it. <b>Drag</b> a
-      part in the network: the boxes stay where they are.
+      <b>Click</b> the <b>−</b> on Backend in either chart, and both charts fold Backend. <b>Drag</b> a
+      part in the network chart, and the boxes in the first chart stay in place.
     </>
   )}
 />
@@ -179,7 +179,7 @@ Both charts have a [`fold`](/marks/hierarchy/fold) channel. The fold is a column
 
 <Section id="several" title="Several links tables">
 
-A dataset can declare several links tables, one tree among them, and tables with no role. A mark, edit or layout that works from a links table takes the only one. With several, name it with `table`:
+A dataset can declare several links tables and tables with no role. A mark, edit or layout that reads a links table takes the only one. With several links tables, name one with `table`:
 
 ```js
 link({ table: "links" });
@@ -187,6 +187,6 @@ edit.network.connect({ table: "links" });
 layout.network.layered({ table: "links" });
 ```
 
-`layout.network.tree()` and the hierarchy features find the tree by its fact, so they need no `table`. A dataset holds one tree table.
+`layout.network.tree()` and the hierarchy features take the tree table when `table` is left out, so they need no `table` beside other links tables. A dataset declares at most one tree table, and a second one throws an error.
 
 </Section>

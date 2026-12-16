@@ -35,11 +35,11 @@ const chart = Elicit({
       id: "pip",
       channels: {
         x: { field: "town" },
-        // `size` is the box's HALF-SIZE, so resizing
-        // the glyph resizes everything placed in it.
-        // The edit lives here, on the glyph itself: the
-        // box is a real grab target covering the whole
-        // pip, so this picks it up bodily.
+        // `size` sets the box's half-size, so resizing
+        // the box resizes every part inside the box.
+        // `resize()` sits on the composite's channel,
+        // so the box takes a drag anywhere on the
+        // glyph.
         size: {
           field: "weight",
           scale: { range: [18, 54] },
@@ -47,10 +47,9 @@ const chart = Elicit({
         },
       },
       parts: [
-        // The outer disc IS the box — full half-size,
-        // at the origin. It carries no edit of its own,
-        // so it is pointer-transparent and a drag on it
-        // reaches the box underneath.
+        // The outer disc fills the box. The outer disc
+        // carries no edit, so a drag on the disc
+        // reaches the box beneath.
         point({
           channels: {
             size: { frame: 1 },
@@ -58,10 +57,10 @@ const chart = Elicit({
             stroke: { value: "#6F8294" },
           },
         }),
-        // The inner disc is 0..0.8 of the half-size — a
-        // FRACTION, so it grows with the glyph and its
-        // edit still writes `share` on the same [0, 1]
-        // domain.
+        // The inner disc's radius runs from 0 to 0.8 of
+        // the half-size, so the inner disc grows with
+        // the glyph. The disc's `slide()` still writes
+        // `share` within the domain [0, 1].
         point({
           channels: {
             size: {

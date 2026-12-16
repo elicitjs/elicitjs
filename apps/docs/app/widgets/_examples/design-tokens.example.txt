@@ -1,5 +1,6 @@
-// Start from a design and change its tokens: the
-// accent, the corner, the row height.
+// `extends: "survey"` starts from the survey theme, and
+// `widget` changes four of its tokens: `accent`,
+// `tint`, `corner` and `rowHeight`.
 const chart = Elicit(
   widgets.ranking({
     question: "Rank these priorities",

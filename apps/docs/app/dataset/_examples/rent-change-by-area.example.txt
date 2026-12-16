@@ -1,5 +1,5 @@
-// One row per Vancouver local area: its outline and
-// your estimate.
+// Each row holds a Vancouver local area's outline and
+// your estimate of the area's rent change.
 const guess = {
   Kitsilano: -3,
   "West Point Grey": -4,
@@ -52,7 +52,7 @@ const colour = {
   },
 };
 
-// Set each estimate here.
+// Drag a bar to set the area's estimate.
 const bars = ds.chart({
   width: 440,
   height: 400,
@@ -80,7 +80,8 @@ const bars = ds.chart({
   ],
 });
 
-// The map has no edits. It recolours on every change.
+// The map has no edits and recolours after every
+// change.
 const map = ds.chart({
   width: 440,
   height: 300,

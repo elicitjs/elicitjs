@@ -1,5 +1,6 @@
-// Four outcomes for 100 patients. The counts always sum
-// to 100.
+// Each row holds one of four outcomes and the number of
+// the 100 patients who have the outcome. `maintainSum`
+// keeps the counts summing to 100.
 const outcomes = [
   "Recovers",
   "Improves",
@@ -56,8 +57,9 @@ const ds = Elicit.dataset({
   ],
 });
 
-// One bar of 100. Drag the edge between two outcomes to
-// trade one for the other.
+// A stacked bar of the 100 patients. Drag the edge
+// between two outcomes to move patients from one
+// outcome to the other.
 const split = ds.chart({
   width: 440,
   height: 140,
@@ -82,8 +84,8 @@ const split = ds.chart({
   ],
 });
 
-// The same counts as people. Paint a block to set how
-// many land in it.
+// A waffle draws the same counts as people. Paint a
+// block to set how many patients have that outcome.
 const people = ds.chart({
   width: 440,
   height: 170,

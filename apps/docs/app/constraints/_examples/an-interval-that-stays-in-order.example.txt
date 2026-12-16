@@ -30,15 +30,14 @@ const chart = Elicit({
     },
   },
   data: [{ q: "2027 GDP", lo: 2, mean: 4, hi: 6 }],
-  // Declared ONCE, on the dataset — so it holds
-  // whichever of the three handles you grab, and would
-  // hold for a create or a keyboard nudge too.
+  // `ordering` keeps lo ≤ mean ≤ hi, whichever handle
+  // you drag.
   constraints: [
     ordering({ field: ["lo", "mean", "hi"] }),
   ],
   marks: [
-    // An interval glyph is three marks over three
-    // FIELDS of one row.
+    // The rule, the two ticks and the point draw the
+    // fields of one row.
     ruleY({
       channels: {
         x: { field: "q" },

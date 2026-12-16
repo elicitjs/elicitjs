@@ -55,8 +55,9 @@ const chart = Elicit({
             type: "categorical",
             open: true,
           },
-          // The side each end leaves or meets, or null
-          // to face the other step.
+          // `fromSide` and `toSide` name the side where
+          // each end of a link leaves or meets its
+          // step. `null` faces the other step.
           fromSide: {
             type: "categorical",
             domain: ["top", "right", "bottom", "left"],
@@ -195,7 +196,8 @@ const chart = Elicit({
     ],
   },
   marks: [
-    // Right angles round the steps, a label on each
+    // The link mark routes each link at right angles
+    // around the steps and draws a label on each
     // branch.
     link({
       id: "flow",
@@ -217,8 +219,8 @@ const chart = Elicit({
       edits: [
         edit.network.rewire({ name: "rewire" }),
         editText(),
-        // gesture: "commit" is a gesture no pointer
-        // makes: only the UI fires these.
+        // `gesture: "commit"` responds to no pointer
+        // gesture, so only the UI fires these edits.
         edit.network.reverse({
           name: "reverse",
           gesture: "commit",
@@ -229,7 +231,8 @@ const chart = Elicit({
         }),
       ],
     }),
-    // Start and end: a pill.
+    // This sticker draws the start and the end as
+    // pills.
     sticker({
       where: terminal,
       fill: "#CCFBF1",
@@ -255,7 +258,8 @@ const chart = Elicit({
         },
       },
     }),
-    // A step: a box you type in.
+    // This sticker draws each step as a box that you
+    // type in.
     sticker({
       id: "step",
       where: step,
@@ -297,8 +301,9 @@ const chart = Elicit({
         },
       },
     }),
-    // A decision: a diamond with its question inside.
-    // Links meet its points.
+    // The composite draws each decision as a diamond
+    // with the question inside. Links meet the
+    // diamond's points.
     composite({
       id: "decision",
       where: decision,
@@ -313,8 +318,9 @@ const chart = Elicit({
           fill: "#FEF3C7",
           stroke: "#B45309",
           strokeWidth: 1.5,
-          // Its question is typed on the diamond, so a
-          // drag on the text still moves it.
+          // The diamond carries `editText()` and the
+          // other edits, so a drag that starts on the
+          // question still moves the decision.
           edits: [
             editText(),
             create({
@@ -359,9 +365,9 @@ mount(chart.dom());
 ui.attach(
   chart,
   [
-    // + at a step's port adds a linked step; the icons
-    // on a link reverse it, put a step on it or remove
-    // it.
+    // The + at a step's port adds a linked step. The
+    // icons on a link reverse the link, put a step on
+    // the link or remove the link.
     ui.network({
       edits: {
         connect: "link",

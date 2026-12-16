@@ -21,11 +21,10 @@ const chart = Elicit({
   marks: [
     face({
       channels: {
-        // `size` is the head's radius AND the frame's
-        // half-size, so resizing it scales every
-        // feature with it. Give it a radius range — the
-        // default size range is the small [3, 18] a dot
-        // uses.
+        // `size` sets the head's radius and the box's
+        // half-size, so resizing the head scales every
+        // feature. Give `size` a range in px, because
+        // the default size range, [3, 18], suits a dot.
         size: {
           field: "mag",
           scale: { range: [30, 92] },

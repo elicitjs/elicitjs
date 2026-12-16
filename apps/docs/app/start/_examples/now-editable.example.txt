@@ -22,8 +22,7 @@ const chart = Elicit({
       fill: "#50AEB7",
       channels: {
         x: "cat",
-        // `move()` inverts the y scale, so a drag
-        // writes `n`.
+        // `move()` turns a drag on y into a new `n`.
         y: {
           field: "n",
           edit: move(),

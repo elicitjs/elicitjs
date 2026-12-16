@@ -32,8 +32,9 @@ const chart = Elicit({
       channels: {
         x: { field: "name" },
         y: { field: "value" },
-        // Shift-click adds a bar to the selection; a
-        // plain click replaces it.
+        // With `multi: true`, a shift-click adds a bar
+        // to the selection and a plain click replaces
+        // the selection.
         fill: {
           field: "group",
           edit: edit.legend.category(),

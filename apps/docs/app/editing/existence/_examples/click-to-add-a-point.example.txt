@@ -9,9 +9,8 @@ const chart = Elicit({
   },
   data: [{ x: 30, y: 30, group: "a" }],
   schema: {
-    // Declared so create() mints it on a new row — an
-    // undeclared column would be missing from every
-    // point the click adds.
+    // The schema declares `group`, so every row that
+    // `create()` mints has a `group` field.
     group: { type: "categorical" },
     x: {
       type: "quantitative",
@@ -22,7 +21,7 @@ const chart = Elicit({
       domain: [0, 100],
     },
   },
-  // dataset invariant: at most 8
+  // `count` keeps at most 8 rows.
   constraints: [count({ max: 8 })],
   marks: [
     point({

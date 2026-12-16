@@ -31,8 +31,8 @@ const chart = Elicit({
     composite({
       id: "plus",
       discreteScale: "point",
-      // Glyph-wide: every part inherits these (unless
-      // it overrides).
+      // Every part takes these channels unless the part
+      // sets its own.
       channels: {
         x: { field: "x" },
         y: { field: "y" },
@@ -47,15 +47,17 @@ const chart = Elicit({
         },
       },
       parts: [
-        // Horizontal arm — own stroke/length; inherits
-        // x/y/angle (edit stripped).
+        // The horizontal arm sets its own stroke and
+        // length. The arm takes x, y and angle from the
+        // composite, without the edit.
         tickY({
           length: 28,
           stroke: "#B7DEE1",
           strokeWidth: 5,
         }),
-        // Vertical arm — own stroke; last part keeps
-        // the inherited rotate().
+        // The vertical arm is the last part, so the
+        // vertical arm keeps the composite's
+        // `rotate()`.
         tickX({
           length: 28,
           stroke: "#50AEB7",

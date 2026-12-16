@@ -1,4 +1,4 @@
-// Six districts: what people pay, and what they earn.
+// Each of the six districts has a rent and an income.
 const ds = Elicit.dataset({
   schema: {
     district: {
@@ -31,8 +31,9 @@ const ds = Elicit.dataset({
   ],
 });
 
-// Two charts on one dataset link their hover. Both mute
-// the other rows, so both fade in and out by default.
+// Two charts on one dataset link their hover. Both
+// charts mute the other rows, so both charts fade in
+// and out by default.
 const bars = ds.chart({
   width: 440,
   height: 200,

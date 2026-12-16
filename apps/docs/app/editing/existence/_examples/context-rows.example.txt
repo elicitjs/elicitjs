@@ -18,8 +18,8 @@ const chart = Elicit({
       domain: [0, 10],
     },
   },
-  // 2010–2020 is the record; 2022–2030 is your
-  // forecast.
+  // The rows from 2010 to 2020 hold the record. The
+  // rows from 2022 to 2030 hold your forecast.
   data: [
     { year: 2010, rate: 4.2 },
     { year: 2012, rate: 4.8 },
@@ -32,8 +32,8 @@ const chart = Elicit({
     { year: 2028, rate: 6.1 },
     { year: 2030, rate: 6.1 },
   ],
-  // The record is context: drawn and read-only, but not
-  // part of your answer.
+  // `context` makes the record rows context rows. The
+  // line draws them, and `getData()` leaves them out.
   context: (d) => d.year <= 2020,
   guides: [
     guides.region({

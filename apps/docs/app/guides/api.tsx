@@ -6,30 +6,52 @@ export const api: ApiEntry[] = [
     json: ['guides.custom'],
     summary: (
       <>
-        Draw your own non-interactive nodes from the live render context. One word for &ldquo;author your own&rdquo; in every namespace — cf. <code className="inline">edit.custom</code> and <code className="inline">constraints.custom</code>.
+        <code className="inline">guides.custom</code> calls <code className="inline">build</code> with the guide context on each render and draws the nodes that <code className="inline">build</code> returns. Each namespace names its author-built form <code className="inline">custom</code>: <code className="inline">edit.custom</code>, <code className="inline">constraints.custom</code> and <code className="inline">guides.custom</code>.
       </>
     ),
     signatures: [
-      "guides.custom((ctx) => FeatureNode[]) → Guide",
+      "guides.custom((ctx) => FeatureNode[], { tracksPointer }) → Guide",
     ],
     options: [
       {
         name: "ctx",
         type: "object",
         default: "—",
-        desc: "The guide context: { scales, state, features, featureNodes, ui, effects, width, height, stage }.",
+        desc: (
+          <>
+            The guide context: <code className="inline">{'{'} data, scales, constraints, features, featureNodes, ui, effects, theme, width, height, margins, stage {'}'}</code>.
+          </>
+        ),
       },
       {
         name: "return",
         type: "FeatureNode[]",
         default: "—",
-        desc: "Nodes to draw. Every one is tagged pointerEvents: 'none', so a custom guide can never capture a gesture.",
+        desc: (
+          <>
+            The nodes to draw. Elicit.js draws every node with <code className="inline">pointerEvents: 'none'</code>, so gestures pass through a custom guide.
+          </>
+        ),
+      },
+      {
+        name: "tracksPointer",
+        type: "boolean",
+        default: "false",
+        desc: (
+          <>
+            With <code className="inline">true</code>, Elicit.js draws the guide again each time the pointer moves over the chart, so <code className="inline">build</code> can read <code className="inline">ctx.ui.pointer</code> and <code className="inline">ctx.ui.hit</code>.
+          </>
+        ),
       },
       {
         name: "node.background",
         type: "boolean",
         default: "false",
-        desc: "Draw this node behind the marks — a track, a cell grid — rather than in front.",
+        desc: (
+          <>
+            With <code className="inline">true</code>, Elicit.js draws the node behind the gridlines and marks, as for a track or a cell grid.
+          </>
+        ),
       },
     ],
   },
@@ -38,7 +60,7 @@ export const api: ApiEntry[] = [
     json: ['guides.prompt', 'guides.options', 'guides.cellGrid', 'guides.sliderTrack', 'guides.quadrants'],
     summary: (
       <>
-        The chrome a survey instrument draws itself with. Guides like any other — pass them in <code className="inline">guides: [...]</code>. The built-in <a href="/widgets">widgets</a> are assembled from these, so a hand-built instrument gets the same look.
+        Guides that draw the chrome of a survey instrument. Pass these guides in <code className="inline">guides: [...]</code> like any other guide. The built-in <a href="/widgets">widgets</a> draw with these guides, so an instrument that you build by hand takes the same look.
       </>
     ),
     signatures: [
@@ -52,20 +74,32 @@ export const api: ApiEntry[] = [
       {
         name: "prompt.y",
         type: "number",
-        default: "—",
-        desc: "Lift the prompt clear of whatever sits below it — column headers, an axis title.",
+        default: "-18",
+        desc: (
+          <>
+            The prompt&rsquo;s position in px, relative to the top of the plot. <code className="inline">y</code> defaults to <code className="inline">-18</code>. A lower value lifts the prompt clear of column headers or an axis title.
+          </>
+        ),
       },
       {
         name: "options.size / labelOffset",
         type: "number",
         default: "design / 30",
-        desc: "Ring radius in px, and the label's distance below it.",
+        desc: (
+          <>
+            <code className="inline">size</code> sets the ring&rsquo;s radius in px. <code className="inline">labelOffset</code> sets the distance from the ring&rsquo;s centre down to the label, in px.
+          </>
+        ),
       },
       {
         name: "options.control",
         type: '"radio" | "check"',
         default: '"radio"',
-        desc: "One answer or several: which control a box design draws in each option.",
+        desc: (
+          <>
+            The control that a box design draws in each option: <code className="inline">"radio"</code> for one answer, <code className="inline">"check"</code> for several.
+          </>
+        ),
       },
       {
         name: "cellGrid.padding",
@@ -77,13 +111,13 @@ export const api: ApiEntry[] = [
         name: "sliderTrack.format",
         type: "fn",
         default: "String",
-        desc: "How the two end labels read.",
+        desc: "Formats the two end labels.",
       },
       {
         name: "quadrants.xTitle / yTitle",
         type: "string",
         default: "—",
-        desc: "The variable name to label each axis's high and low ends with.",
+        desc: "The variable name that labels the high and low ends of each axis.",
       },
     ],
   },

@@ -43,8 +43,8 @@ const chart = Elicit({
           edit: move(),
         },
         series: { field: "kind" },
-        // A field picks a dash pattern per category:
-        // solid, then dashed.
+        // A field assigns each category a dash pattern
+        // in domain order: solid, then dashed.
         strokeDash: { field: "kind" },
       },
     }),

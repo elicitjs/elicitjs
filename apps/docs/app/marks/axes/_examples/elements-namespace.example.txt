@@ -1,5 +1,6 @@
-// Chart elements via elicit.elements +
-// ElicitSpec.elements (also still work in marks).
+// The spec's `elements` list takes chart elements from
+// the `elements` namespace. A chart element also draws
+// when listed in `marks`.
 const chart = Elicit({
   width: 420,
   height: 220,

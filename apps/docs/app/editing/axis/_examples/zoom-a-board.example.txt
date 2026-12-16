@@ -1,5 +1,5 @@
-// Steps of a process. The layout places them; the links
-// follow.
+// The nodes are the steps of a process. The layout
+// places the steps, and the links follow the steps.
 const chart = Elicit({
   width: 520,
   height: 380,
@@ -77,7 +77,7 @@ const chart = Elicit({
       { source: "revise", target: "save" },
     ],
   },
-  // "magnify" scales boxes, text, strokes and the
+  // `"magnify"` scales boxes, text, strokes and the
   // layout's gaps with the view. `max: 6` stops at six
   // times the declared size.
   view: {
@@ -111,8 +111,8 @@ const chart = Elicit({
           }),
         },
         y: { field: "y" },
-        // The width is data. A grip writes the same
-        // value at any zoom.
+        // The `w` field sets the width, so a grip
+        // writes the same value at any zoom.
         width: {
           field: "w",
           scale: { range: [70, 220] },
@@ -135,8 +135,8 @@ ui.attach(chart, [
   ui.handles({ on: { mark: "step" } }),
 ]);
 
-// A readout of the zoom level: the declared span over
-// the current one.
+// The readout shows the zoom level: the declared span
+// divided by the current span.
 const readout = document.createElement("div");
 readout.style.cssText =
   "margin-top:8px;font:12px system-ui;color:#6F8294";

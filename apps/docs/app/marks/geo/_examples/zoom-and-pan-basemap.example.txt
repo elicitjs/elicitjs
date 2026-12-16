@@ -2,8 +2,8 @@ const W = 520,
   H = 360,
   PAD = 12;
 
-// The home view: a projection fitted to the GeoJSON.
-// Zoom and pan never change it.
+// The home view comes from a projection fitted to the
+// GeoJSON. Zoom and pan leave the projection unchanged.
 const proj = d3.geoMercator().fitExtent(
   [
     [PAD, PAD],
@@ -37,9 +37,9 @@ const chart = Elicit({
     lat: { type: "quantitative" },
     place: { type: "categorical" },
   },
-  // The same view edits as any chart. On a map they
-  // write the lon and lat domains, and the projection
-  // moves to show that window.
+  // A map takes the same view edits as any chart. On a
+  // map, the view edits write the lon and lat domains,
+  // and the projection moves to show that window.
   view: {
     edits: [
       edit.view.zoom({
@@ -76,8 +76,9 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// The window on show: the lon and lat domains, or the
-// home view before any zoom.
+// `windowNow` returns the window that the map shows:
+// the lon and lat domains, or the home view before any
+// zoom.
 const edge = (x, y) => proj.invert([x, y]);
 const HOME = {
   lon: [edge(0, H / 2)[0], edge(W, H / 2)[0]],
@@ -124,8 +125,9 @@ const addButton = (label, onclick) => {
 };
 addButton("Zoom in", () => zoomBy(1.5));
 addButton("Zoom out", () => zoomBy(1 / 1.5));
-// null takes the written domain away: the map draws as
-// the projection framed it.
+// setDomain(field, null) clears the written domain, and
+// the map returns to the view that the projection
+// framed.
 addButton("Reset", () => {
   chart.setDomain("lon", null);
   chart.setDomain("lat", null);

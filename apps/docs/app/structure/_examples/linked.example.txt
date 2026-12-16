@@ -177,8 +177,9 @@ const chart = Elicit({
           fn: (d) =>
             d.kind === "system" ? "#EDF7F8" : "#B2CEE6",
         },
-        // A dot on each edge while you hover: drag from
-        // one to another node.
+        // `ports` draws dots on the node's edges while
+        // you hover. Drag from a dot to another node to
+        // link the two nodes.
         ports: {
           value: true,
           edit: edit.network.connect({

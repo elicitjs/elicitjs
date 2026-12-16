@@ -91,10 +91,10 @@ const chart = Elicit({
       inset: 4,
       stroke: "#50AEB7",
       strokeWidth: 2,
-      // Every flow leaves the right of its stage and
-      // enters the left of the next, wherever the two
-      // boxes end up. Drop the two sides to let
-      // position choose.
+      // Every flow leaves the right side of its stage
+      // and enters the left side of the next stage,
+      // wherever the two boxes sit. Remove the two
+      // options to let the positions choose the sides.
       sourceSide: "right",
       targetSide: "left",
     }),

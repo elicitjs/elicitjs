@@ -30,9 +30,10 @@ const chart = Elicit({
       channels: {
         x: { field: "h" },
         y: { field: "weight" },
-        // number -> sequential ramp
+        // `weight` is quantitative, so `fill` takes a
+        // sequential scale and `size` a radius in px.
         fill: { field: "weight" },
-        size: { field: "weight" }, // number -> radius
+        size: { field: "weight" },
       },
     }),
   ],

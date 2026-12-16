@@ -14,7 +14,8 @@ const chart = Elicit({
   },
   data: [],
   schema: {
-    // the series key: one per stroke
+    // `route` is the series key, and each stroke takes
+    // a new key.
     route: { type: "categorical" },
     lon: {
       type: "quantitative",
@@ -41,8 +42,8 @@ const chart = Elicit({
         lon: { field: "lon" },
         lat: { field: "lat" },
       },
-      // Press a vertex to move it; drag anywhere else
-      // to draw.
+      // A press on a vertex moves the vertex, and a
+      // drag anywhere else draws a new route.
       edits: [edit.geo.draw(), edit.geo.move()],
     }),
   ],

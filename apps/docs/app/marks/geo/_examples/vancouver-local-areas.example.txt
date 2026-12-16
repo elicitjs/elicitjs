@@ -1,5 +1,5 @@
-// docs inject `vancouver`; your app loads GeoJSON then
-// passes it in: const vancouver = await
+// The docs provide `vancouver`. Your app loads the
+// GeoJSON first: const vancouver = await
 // fetch("data/vancouver-neighborhoods.json").then(r =>
 // r.json());
 

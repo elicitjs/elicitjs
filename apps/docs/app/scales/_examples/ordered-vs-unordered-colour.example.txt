@@ -18,8 +18,8 @@ const chart = Elicit({
       type: "categorical",
       domain: ["Q1", "Q2", "Q3", "Q4"],
     },
-    // ORDERED: the values run low -> high, so colour
-    // should too.
+    // `agree` is ordinal, so its colours run light to
+    // dark in domain order.
     agree: {
       type: "ordinal",
       domain: [
@@ -29,7 +29,8 @@ const chart = Elicit({
         "strongly agree",
       ],
     },
-    // UNORDERED: three labels with no sequence.
+    // `team` is categorical, so each team takes a
+    // distinct hue.
     team: {
       type: "categorical",
       domain: ["north", "south", "east"],

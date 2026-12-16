@@ -44,8 +44,8 @@ const chart = Elicit({
           default: 70,
         },
       },
-      // The fact that makes this a hierarchy: the links
-      // form a tree.
+      // `nesting: true` declares the links a tree, so
+      // the dataset is a hierarchy.
       nesting: {
         nesting: true,
         fields: {
@@ -113,7 +113,7 @@ const chart = Elicit({
       parent: (d) => d.kind === "region",
     }),
   ],
-  // This chart draws the tree as boxes inside boxes.
+  // Draw the tree as boxes inside boxes.
   layout: [
     layout.hierarchy.contain({
       padding: 12,

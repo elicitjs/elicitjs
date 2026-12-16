@@ -6,9 +6,10 @@ export const api: ApiEntry[] = [
     json: ['plot.sticker'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A rounded box with text
-        inside, sized by the text. A preset over{" "}
-        <code className="inline">composite</code>, so it desugars into an ordinary{" "}
+        Draws a rounded box with text inside and sizes the box to the text. Import{" "}
+        <code className="inline">plot</code> from <code className="inline">elicitjs</code>.{" "}
+        <code className="inline">sticker()</code> returns a{" "}
+        <code className="inline">composite</code> of an ordinary{" "}
         <code className="inline">rect</code> and <code className="inline">text</code>.
       </>
     ),
@@ -22,20 +23,23 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            <code className="inline">x</code>/<code className="inline">y</code> place the
-            box and are shared by both parts. <code className="inline">text</code> is the
-            string it holds. Label channels (<code className="inline">fontSize</code>,{" "}
-            <code className="inline">textAnchor</code>, <code className="inline">dx</code>,{" "}
-            <code className="inline">dy</code>) go to the text; every other channel (
-            <code className="inline">fill</code>, <code className="inline">stroke</code>,{" "}
-            <code className="inline">opacity</code>, <code className="inline">angle</code>)
+            <code className="inline">x</code>, <code className="inline">y</code> and{" "}
+            <code className="inline">angle</code> go to both parts, so the label stays centred
+            on the box and turns with the box. <code className="inline">text</code> sets the
+            string that the note shows. The label channels (<code className="inline">text</code>,{" "}
+            <code className="inline">fontSize</code>, <code className="inline">fontWeight</code>,{" "}
+            <code className="inline">fontStyle</code>, <code className="inline">fontFamily</code>,{" "}
+            <code className="inline">textAnchor</code>, <code className="inline">lineAnchor</code>,{" "}
+            <code className="inline">dx</code>, <code className="inline">dy</code>) go to the
+            label. Every other channel, such as <code className="inline">fill</code>,{" "}
+            <code className="inline">stroke</code> or <code className="inline">opacity</code>,
             goes to the box. <code className="inline">width</code> and{" "}
-            <code className="inline">height</code> pin a dimension and turn auto-sizing off
-            for that axis; a pinned <code className="inline">width</code> is also the width
-            the text wraps at, so a note resized narrower re-flows and grows taller. A pinned{" "}
-            <code className="inline">height</code> is the shortest the box gets, so the text
-            fits; with <code className="inline">editText({"{"} overflow: "scroll" {"}"})</code> it
-            stays as pinned and the text is clipped to it.
+            <code className="inline">height</code> pin a dimension and turn auto-sizing off on
+            that axis. A pinned <code className="inline">width</code> also sets the wrap width,
+            so a note resized narrower re-wraps and grows taller. A pinned{" "}
+            <code className="inline">height</code> sets the box&rsquo;s minimum height, so the
+            text fits. With <code className="inline">editText({"{"} overflow: "scroll" {"}"})</code>,
+            the box keeps the pinned height and clips the text.
           </>
         ),
       },
@@ -57,9 +61,9 @@ export const api: ApiEntry[] = [
         default: "160",
         desc: (
           <>
-            The box stops growing here and the text wraps instead. Also the wrap width, so
-            a long note gets taller rather than wider. A <code className="inline">width</code>{" "}
-            channel replaces it on both counts.
+            The widest the box grows, in px, and the width at which the text wraps, so a long
+            note grows taller in place of wider. A <code className="inline">width</code>{" "}
+            channel replaces <code className="inline">maxWidth</code> for both.
           </>
         ),
       },
@@ -67,7 +71,7 @@ export const api: ApiEntry[] = [
         name: "minWidth",
         type: "number",
         default: "60",
-        desc: <>Keeps an empty or one-word note from collapsing to nothing.</>,
+        desc: <>The narrowest the box gets, in px, so an empty or one-word note keeps a usable width.</>,
       },
       {
         name: "minHeight",
@@ -87,9 +91,10 @@ export const api: ApiEntry[] = [
         default: "13",
         desc: (
           <>
-            Used to measure as well as to draw, so the box matches what is painted. A{" "}
-            <code className="inline">fontSize</code> channel still reaches the label, but
-            the box is measured at this value.
+            Elicit.js draws the label and measures the box at this size, so the box matches
+            the painted text. A <code className="inline">fontSize</code> channel with a{" "}
+            <code className="inline">field</code> still sizes each label, but Elicit.js
+            measures every box at <code className="inline">13</code>.
           </>
         ),
       },
@@ -97,7 +102,7 @@ export const api: ApiEntry[] = [
         name: "fontFamily",
         type: "string",
         default: "the theme’s font",
-        desc: <>Measured with, when your page font differs from the theme’s.</>,
+        desc: <>Elicit.js draws the label and measures the box in this font. Set <code className="inline">fontFamily</code> when your page font differs from the theme’s font.</>,
       },
       {
         name: "format",
@@ -105,9 +110,9 @@ export const api: ApiEntry[] = [
         default: "String",
         desc: (
           <>
-            Display formatter for the <code className="inline">text</code> channel: a
-            d3-format string, or <code className="inline">(v) ={'>'} string</code>.
-            Display-only — the column stays raw, so{" "}
+            Formats the <code className="inline">text</code> channel&rsquo;s value for display:
+            a d3-format string, or <code className="inline">(v) ={'>'} string</code>. Elicit.js
+            measures the box from the formatted string. The column keeps the raw value, so{" "}
             <code className="inline">editText</code> still writes the real value.
           </>
         ),
@@ -115,14 +120,16 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        Carries no edits of its own, like every mark. Put{" "}
+        An array of two marks: the box, a <code className="inline">rect</code>, then the
+        label, a <code className="inline">text</code>. A sticker carries no edits until you
+        add them. Put{" "}
         <code className="inline">move({'{ channels: ["x", "y"], mode: "relative" }'})</code> on{" "}
         <code className="inline">x</code> and{" "}
         <code className="inline">editText({"{ multiline: true }"})</code> in{" "}
-        <code className="inline">edits</code>. Both land on the box: you drag and
-        double-click the note, not its letters. Prefer{" "}
-        <code className="inline">mode: &quot;relative&quot;</code> — an absolute move puts the
-        box&rsquo;s centre at the pointer, which snaps a note you grabbed by its corner.
+        <code className="inline">edits</code>. Both edits go on the box, so a drag or a
+        double-click anywhere on the note reaches the edits. Prefer{" "}
+        <code className="inline">mode: &quot;relative&quot;</code>: an absolute move puts the
+        box&rsquo;s centre at the pointer, so a note grabbed by its corner jumps.
       </>
     ),
   },
@@ -131,9 +138,9 @@ export const api: ApiEntry[] = [
     json: ['edit.editText'],
     summary: (
       <>
-        Write a typed string back into the <code className="inline">text</code> channel’s
-        field. Double-click opens an editor over the mark; Enter or clicking away commits,
-        Escape cancels. The click away does nothing else.
+        Writes a typed string into the field of the <code className="inline">text</code>{" "}
+        channel. A double-click opens an editor over the mark. Enter or a click away commits,
+        and Escape cancels. The chart ignores the click that commits.
       </>
     ),
     signatures: ["editText({ multiline, overflow, channels, when, stage }) → Edit"],
@@ -144,8 +151,9 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Enter inserts a newline and Cmd/Ctrl+Enter commits. Without it, Enter commits.
-            Text in a box wraps either way.
+            With <code className="inline">multiline: true</code>, Enter inserts a newline and
+            Cmd/Ctrl+Enter commits. Without <code className="inline">multiline</code>, Enter
+            commits. Text in a box wraps in both cases.
           </>
         ),
       },
@@ -155,10 +163,11 @@ export const api: ApiEntry[] = [
         default: '"grow"',
         desc: (
           <>
-            When the text outgrows its box. <code className="inline">"grow"</code> makes the
-            box taller; a pinned <code className="inline">height</code> is the least it gets.{" "}
-            <code className="inline">"scroll"</code> keeps the box&rsquo;s size: the text scrolls
-            while you type, and at rest it is clipped to the box with an ellipsis.
+            What typing does when the text outgrows its box. <code className="inline">"grow"</code>{" "}
+            makes the box taller, and a pinned <code className="inline">height</code> sets the
+            minimum height. <code className="inline">"scroll"</code> keeps the box&rsquo;s size:
+            the text scrolls while you type, and at rest the box clips the text and ends the
+            last line with an ellipsis.
           </>
         ),
       },
@@ -166,7 +175,7 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "string[]",
         default: '["text"]',
-        desc: <>Which channel’s field to write. The default is right almost always.</>,
+        desc: <>The channel whose field receives the typed string.</>,
       },
     ],
   },

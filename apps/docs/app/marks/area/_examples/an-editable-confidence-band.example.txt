@@ -27,19 +27,18 @@ const chart = Elicit({
       domain: [0, 100],
     },
   },
-  // A dataset invariant: it holds whichever edge you
-  // grab.
+  // `ordering` keeps `lo` at or below `hi`, whichever
+  // edge you drag.
   constraints: [ordering({ field: ["lo", "hi"] })],
   marks: [
     areaY({
       fill: "#50AEB7",
       channels: {
         x: { field: "year" },
-        // An endpoint PAIR instead of a single value:
-        // fill BETWEEN the two fields rather than down
-        // to the baseline. Declaring the pair is what
-        // picks the value axis, and both edges get
-        // handles.
+        // The `y1` and `y2` pair makes y the value
+        // axis, so the area fills between `lo` and `hi`
+        // in place of the baseline. Each edge carries
+        // its own `move()`, so each edge gets handles.
         y1: {
           field: "lo",
           edit: move({ channels: ["y1"] }),

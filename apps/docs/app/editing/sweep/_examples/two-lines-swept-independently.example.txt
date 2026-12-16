@@ -26,7 +26,8 @@ const chart = Elicit({
       type: "quantitative",
       domain: [0, 100],
     },
-    // a group identifier, not an ordered scale
+    // `g` names each line's group, so the schema
+    // declares `g` categorical.
     g: { type: "categorical" },
   },
   marks: [

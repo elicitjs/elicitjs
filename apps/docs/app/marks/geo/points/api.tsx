@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.geoPoint', 'plot.geoText'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">geoPoint</code> draws a dot and <code className="inline">geoText</code> a label at each row&rsquo;s <code className="inline">lon</code> and <code className="inline">lat</code>. <code className="inline">geoText</code> is <code className="inline">text</code> placed by the projection, so <code className="inline">editText</code>, <code className="inline">cycle</code> and <code className="inline">rotate</code> work on it unchanged.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">geoPoint</code> draws a dot, and <code className="inline">geoText</code> draws a label, at each row&rsquo;s <code className="inline">lon</code> and <code className="inline">lat</code>. <code className="inline">geoText</code> draws a <code className="inline">text</code> mark that the projection places, so <code className="inline">editText</code>, <code className="inline">cycle</code> and <code className="inline">rotate</code> apply to <code className="inline">geoText</code> unchanged.
       </>
     ),
     signatures: [
@@ -20,8 +20,8 @@ export const api: ApiEntry[] = [
         default: "String",
         desc: (
           <>
-            <code className="inline">geoText</code> display formatter for the{" "}
-            <code className="inline">text</code> channel. Display-only.
+            Formats the <code className="inline">text</code> channel&rsquo;s value for display on{" "}
+            <code className="inline">geoText</code>. The row keeps the unformatted value.
           </>
         ),
       },
@@ -30,14 +30,14 @@ export const api: ApiEntry[] = [
       {
         name: "lon / lat",
         type: "quantitative",
-        desc: "Position in degrees. One dot per row on geoPoint, the anchor on geoText; on geoLine, connects the rows into one path; on geoPolygon, into one closed region.",
+        desc: "The position in degrees. geoPoint draws a dot at each row's position, and geoText anchors a label there. geoLine joins the rows into one path, and geoPolygon joins the rows into one closed region.",
       },
       {
         name: "text",
         type: "string",
         desc: (
           <>
-            geoText label content (raw, unscaled). Retype it with <code className="inline">editText()</code>.
+            The label&rsquo;s text on geoText, drawn without a scale. <code className="inline">editText()</code> retypes the text.
           </>
         ),
       },
@@ -46,29 +46,29 @@ export const api: ApiEntry[] = [
         type: "literal",
         desc: (
           <>
-            geoText glyph channels — same as the <code className="inline">text</code> mark.
+            Set the glyphs of geoText, as on the <code className="inline">text</code> mark.
           </>
         ),
       },
       {
         name: "dx / dy",
         type: "px",
-        desc: "geoText visual nudge off the anchor (does not move the lon/lat a drag writes).",
+        desc: "Offsets the label from the anchor in px on geoText. A drag still writes the anchor's lon and lat.",
       },
       {
         name: "fill / stroke / size",
         type: "style",
-        desc: "Ordinary style scales (not projected).",
+        desc: "Style channels on ordinary scales. The projection places only lon and lat.",
       },
     ],
-    returns: "Marks emitting circle / text nodes in projected pixel space.",
+    returns: "Marks that draw circle and text nodes at projected pixel positions.",
   },
   {
     name: "edit.geo.move() · edit.geo.create()",
     json: ['edit.geo.move', 'edit.geo.create'],
     summary: (
       <>
-        Geo-scoped edits (<code className="inline">scope: "geo"</code>). They write <code className="inline">lon</code>/<code className="inline">lat</code> through the chart projection, and a declared domain on those fields limits them. Delete a pin with <code className="inline">remove</code>.
+        Edits with <code className="inline">scope: "geo"</code>. The edits convert the pointer through the chart&rsquo;s projection and write <code className="inline">lon</code> and <code className="inline">lat</code>. A declared domain on <code className="inline">lon</code> or <code className="inline">lat</code> limits where the edits write. Delete a pin with <code className="inline">remove</code>.
       </>
     ),
     signatures: [

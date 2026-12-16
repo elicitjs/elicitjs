@@ -35,13 +35,12 @@ const chart = Elicit({
       size: 46,
       channels: {
         x: { field: "who" },
-        // Declared, not implied: these are the two
-        // columns a drag on this face writes. (The
-        // emotion preset would DRAW the same binding,
-        // but a mark is inert until an edit names the
-        // column it touches.) Every face's parts are
-        // separate features, so a drag on Ana's mouth
-        // cannot reach Ben's.
+        // The emotion preset draws the same two fields
+        // without edits. Declaring the channels with an
+        // edit makes `valence` and `arousal` the fields
+        // that a drag writes. Each face draws its own
+        // row, so a drag on Ana's mouth writes only
+        // Ana's row.
         mouthCurve: {
           field: "valence",
           edit: slide({

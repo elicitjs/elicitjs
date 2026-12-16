@@ -51,15 +51,16 @@ const mean = () =>
 ui.attach(chart, [
   ui.contextMenu({
     items: [
-      // A continuous channel lists no values of its
-      // own: give them.
+      // A continuous channel lists no values, so the
+      // entry gives `values`.
       {
         channel: "y",
         values: [0, 5, 10, 15, 20],
         label: "Hours",
       },
       { separator: true },
-      // A row of your own. `on` keeps it to the bars.
+      // This row runs your own code, and `on` shows the
+      // row on bars only.
       {
         on: { mark: "bar" },
         label: "Match the average",
@@ -68,8 +69,8 @@ ui.attach(chart, [
             index: view.index,
           }),
       },
-      // On empty space only: several writes, one undo
-      // step.
+      // On empty space, this row sets every bar to the
+      // average in one undo step.
       {
         on: "plane",
         label: "Even them all out",

@@ -17,8 +17,7 @@ const chart = Elicit({
     x: c,
     y: 25,
   })),
-  // Invariants on the DATA — they gate every edit, from
-  // every mark.
+  // Constraints check every edit, from any mark.
   constraints: [
     clamp({
       field: "y",

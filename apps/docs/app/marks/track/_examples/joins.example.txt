@@ -1,6 +1,6 @@
-// One value, drawn three ways. Each chart takes the
-// same route, three lanes with one `M` each, and a
-// different `join` for what connects them.
+// Each chart draws the same value along the same route:
+// three lanes, each started by an `M`. Each chart sets
+// a different `join`.
 const route =
   "M110,20L410,20 M410,42L110,42 M110,64L410,64";
 

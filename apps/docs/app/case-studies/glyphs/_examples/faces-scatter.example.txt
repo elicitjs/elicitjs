@@ -5,9 +5,9 @@ const chart = Elicit({
     x: { title: "Hours slept" },
     y: { title: "Hours worked" },
   },
-  // How does each person feel? Where each face sits is
-  // data you already have: hours slept against hours
-  // worked. The face is the answer.
+  // Each face asks how a person feels. Hours slept and
+  // hours worked place the face, and the face's
+  // channels hold the answer.
   data: [
     {
       name: "Ana",
@@ -67,10 +67,10 @@ const chart = Elicit({
   marks: [
     face({
       channels: {
-        // Placed like a point: x and y are positions on
-        // the chart's scales. Shift-drag moves the
-        // nearest face; a plain drag answers with its
-        // parts.
+        // `x` and `y` place the face on the chart's
+        // scales, as on a point. A Shift-drag moves the
+        // nearest face, and a plain drag answers with
+        // the part you grab.
         x: {
           field: "slept",
           edit: move({

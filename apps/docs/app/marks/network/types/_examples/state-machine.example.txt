@@ -35,9 +35,10 @@ const chart = Elicit({
       },
       transitions: {
         role: "links",
-        // A multidigraph with loops: two events may
-        // join the same pair of states, and an event
-        // may leave a state where it was.
+        // The three facts make a multidigraph with
+        // loops. Two events may join the same pair of
+        // states, and an event may lead from a state
+        // back to the same state.
         directed: true,
         multi: true,
         selfLoops: true,

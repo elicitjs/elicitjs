@@ -32,9 +32,10 @@ const chart = Elicit({
       channels: {
         x: { field: "name" },
         y: { field: "value" },
-        // The edit sits on the channel whose column it
-        // writes. There is no legendColor() in this
-        // spec — the legend is minted for `fill`.
+        // The legend edit goes on the channel whose
+        // field the edit writes. Elicit.js builds the
+        // `fill` legend from this channel, so the spec
+        // composes no `legendColor()`.
         fill: {
           field: "group",
           edit: edit.legend.category(),

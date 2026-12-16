@@ -14,48 +14,48 @@ export default function Layout({ children }) {
 
 # Editing
 
-<Lead>An edit writes a gesture back to the data, through the same scale that encodes it. It sets a `gesture` (`drag`, `click`, `dblclick`, `commit` or `wheel`), a `pick` such as `direct`, `nearest`, `plane`, `probe` or `sweep`, and optionally `when`, `constrain` and `guide`; its `apply` performs the inversion. Declare it on a channel (`channels.y.edit`), at mark level (`edits: [...]`), or on a [legend](/editing/legend) or [axis](/editing/axis).</Lead>
+<Lead>An **edit** converts a gesture into a new value through the channel's scale and writes the value to the row. Each edit sets a `gesture` (`drag`, `click`, `dblclick`, `commit` or `wheel`), a `pick` such as `direct`, `nearest`, `plane`, `probe` or `sweep`, and an `apply` function that computes the new row. `when`, `constrain` and `guide` are optional. Declare an edit on a channel (`channels.y.edit`), at mark level (`edits: [...]`), or on a [legend](/editing/legend) or [axis](/editing/axis).</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="move" title="Move a value">
+<Section id="move" title="Moving a value">
 
-At mark level, `edits: [move("y")]` moves along y. Use `edits: [move(["x", "y"])]` to move along both axes. These names refer to channels. To give the edit a name or set other options, write `move({ channel: "y", name: "drag" })`.
+At mark level, `edits: [move("y")]` moves a mark along y, and `edits: [move(["x", "y"])]` moves a mark along both axes. The strings name channels. To name the edit or set other options, pass an object: `move({ channel: "y", name: "drag" })`.
 
-`move()` inverts the pointer on each positional channel it governs. On a bar's `y`, a drag rewrites the value.
+`move()` converts the pointer position back into a data value on each positional channel that the edit writes. On a bar's `y`, a drag writes a new value of the bar's `y` field.
 
 <Example
   code={dragAValueBars}
-  title="Drag a value (bars)"
-  blurb="y carries edit: move(). The gesture → data path mirrors the data → height encoding."
+  title="Dragging bars to set their values"
+  blurb="The y channel carries edit: move(). A drag converts the pointer's height back into a value of y through the linear scale that sets each bar's height."
   try={(
     <>
-      <b>Drag</b> a bar up or down.
+      <b>Drag</b> a bar up or down. The bar's y value follows the pointer.
     </>
   )}
 />
 
 </Section>
 
-<Section id="pick" title="Pick — how an edit finds its target">
+<Section id="pick" title="Picking an edit's target">
 
-`pick: "direct"` uses the mark under the pointer. `pick: "nearest"` takes the closest mark within a pixel threshold, so you can grab small marks from nearby empty space. `guide: true` draws the snap ring.
+`pick` sets how an edit finds the mark that the edit writes. `pick: "direct"` takes the mark under the pointer. `pick: "nearest"` takes the closest mark within `threshold` pixels, so you can grab a small mark from the empty space around the mark. A `nearest` pick draws a snap ring of radius `threshold` around the pointer. `guide: true` also draws the constraint bounds, and `guide: false` hides the ring.
 
-An edit acts on the same part of a mark whichever way it finds it: `edit.stack.edge()` drags a boundary handle, not the segment, under `direct` and `nearest` alike. Each edit takes the picks that fit what it writes:
+An edit acts on the same part of a mark under every pick. For example, `edit.stack.edge()` drags the boundary handle between two segments under both `direct` and `nearest`. The picks that an edit accepts depend on what the edit writes:
 
-- An edit that writes a row (`move`, `cycle`, `remove`, `edit.stack.*`, …) takes `direct`, `nearest` or `probe`. A drag that paints values (`move`, `slide`, `resize`) also takes `sweep`.
+- An edit that writes an existing row (`move`, `cycle`, `remove`, `edit.stack.*` and others) takes `direct`, `nearest` or `probe`. A drag that paints values (`move`, `slide`, `resize`) also takes `sweep`.
 - An edit that places a new row (`create`, `toggle`, `edit.line.anchor()`) takes `plane` or `probe`.
-- An edit served by one driver (`edit.line.draw()`, the brushes, `edit.network.connect()`, `edit.axis.*`, the legend edits) takes only its own pick.
+- An edit that one driver serves (`edit.line.draw()`, the brushes, `edit.network.connect()`, `edit.axis.*` and the legend edits) takes only that driver's pick.
 
-Any other pick logs a warning, and the edit keeps its default. So does a drag `gesture` on a click edit such as `remove` or `cycle`.
+For any other pick, Elicit.js logs a warning, and the edit keeps its default pick. A drag `gesture` on a click edit, such as `remove` or `cycle`, also logs a warning, and the edit keeps its default gesture.
 
 <Example
   code={nearestPickFromEmptySpace}
-  title="Nearest pick from empty space"
-  blurb="A 2D nearest drag: move near a dot to select it, drag from empty space to grab the closest."
+  title="Grabbing the nearest dot from empty space"
+  blurb="The move edit on x and y sets pick: nearest with a threshold of 45 pixels, so a drag that starts in empty space takes the closest dot within 45 pixels. The snap ring follows the pointer with a radius of 45 pixels, and the dot nearest the pointer takes the hover style."
   try={(
     <>
-      <b>Drag</b> from anywhere near a dot to grab it.
+      <b>Drag</b> from empty space near a dot. The nearest dot follows the pointer.
     </>
   )}
 />
@@ -64,7 +64,7 @@ Any other pick logs a warning, and the edit keeps its default. So does a drag `g
 
 <Section id="cursors" title="Cursors">
 
-The cursor shows what a press does, read from the edits. Over a mark it comes from the mark's edits. Over empty space it comes from the plane edits, such as `create`.
+Elicit.js sets the cursor from the edits, so the cursor shows what a press does. Over a mark, the mark's edits set the cursor. Over empty space, the plane edits, such as `create`, set the cursor.
 
 | What the press does | Cursor |
 | --- | --- |
@@ -75,11 +75,11 @@ The cursor shows what a press does, read from the edits. Over a mark it comes fr
 | Add a row at the pointer (`create`, `toggle`, `edit.line.anchor()`) | `crosshair` |
 | Copy the mark (`duplicate`) | `copy` |
 | Draw a link from the mark (`edit.network.connect()`) | `alias` |
-| Turn on the plot (`rotate` with `pick: "plane"`), pan | `grab` |
-| Hold a `grab` handle | `grabbing` |
+| Drag on the plot to turn (`rotate` with `pick: "plane"`) or to pan (`edit.view.pan()`) | `grab` |
+| Press and drag a mark that shows `grab`, or pan the plot | `grabbing` |
 
-An edit with `when` shows its cursor only while `when` accepts. Hold <kbd>Alt</kbd> over a mark with `move()` and `duplicate()`, and the cursor turns from `move` to `copy`. A modifier key changes it without moving the pointer.
+An edit with `when` shows its cursor only while `when` returns `true`. Hold <kbd>Alt</kbd> over a mark with `move()` and `duplicate()`, and the cursor changes from `move` to `copy`. Pressing or releasing a modifier key changes the cursor without a pointer move.
 
-Set `cursor` on an edit to choose your own.
+Set `cursor` on an edit to choose the cursor yourself.
 
 </Section>

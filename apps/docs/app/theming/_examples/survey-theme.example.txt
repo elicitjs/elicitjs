@@ -1,6 +1,5 @@
-// One object restyles the whole instrument: answer ink,
-// chrome, and the affordance rings/track/labels all
-// follow themes.survey.
+// `themes.survey` restyles the answer ink, the chrome,
+// and the widget's boxes, rings and labels.
 const chart = Elicit(
   widgets.likert({
     question: "How satisfied are you with the result?",

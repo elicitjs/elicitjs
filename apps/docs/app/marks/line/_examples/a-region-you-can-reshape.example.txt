@@ -7,7 +7,8 @@ const chart = Elicit({
     bottom: 26,
     left: 30,
   },
-  // One row per vertex, joined in row order.
+  // Each row holds one vertex. `polygon` joins the
+  // vertices in row order.
   data: [
     { x: 25, y: 30 },
     { x: 70, y: 22 },
@@ -34,9 +35,10 @@ const chart = Elicit({
         y: { field: "y" },
       },
       edits: [
-        // a vertex, by its handle
+        // `move` drags one vertex by its handle.
         move({ channels: ["x", "y"] }),
-        // the whole region, by its inside
+        // `moveSeries` drags the whole region by its
+        // inside.
         edit.line.moveSeries(),
       ],
     }),

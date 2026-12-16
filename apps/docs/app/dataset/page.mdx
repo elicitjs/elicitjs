@@ -19,13 +19,13 @@ export default function Layout({ children }) {
 
 # Datasets & linked charts
 
-<Lead>`Elicit.dataset(spec)` makes a dataset: the rows, the schema, the constraints and the undo history. `ds.chart(spec)` draws it, and any number of charts can read and write one dataset: an edit in one chart redraws every other. `Elicit(spec)` is the one-call form, a dataset and one chart from one spec.</Lead>
+<Lead>`Elicit.dataset(spec)` creates a dataset, which holds the rows, the schema, the constraints and the undo history. `ds.chart(spec)` creates a chart that draws the dataset. Several charts can draw one dataset, and an edit in one chart redraws every chart. `Elicit(spec)` builds a dataset and one chart from a single spec.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="linked" title="Two charts, one dataset">
+<Section id="linked" title="Several charts drawing one dataset">
 
-Split the spec in two. `Elicit.dataset` takes `schema`, `data`, `constraints`, `lock`, `context` and `onChange`. `ds.chart` takes everything else: `marks`, size, `axes`, `theme`, `guides`. A chart is a plain object, so append `chart.dom()` to the page.
+To draw one dataset in several charts, split the spec in two. `Elicit.dataset` takes `schema`, `data`, `constraints`, `lock`, `context` and `onChange`. `ds.chart` takes the other keys, such as `marks`, the size, `axes`, `theme` and `guides`. Append each chart's `chart.dom()` to the page.
 
 ```js
 const ds = Elicit.dataset({ schema, data, constraints });
@@ -34,138 +34,148 @@ const people = ds.chart({ marks: [waffleY({ … })] });
 document.body.append(split.dom(), people.dom());
 ```
 
-Give each chart the gesture it is best at. Here one bar of 100 patients takes `edit.stack.edge()`: drag the edge between two outcomes to trade one for the other. A waffle of the same counts takes `edit.waffle.fill()`: paint a block to say how many people land in it. An edit in either chart commits to the dataset, and both charts redraw from the new rows. `maintainSum` keeps the total at 100 in both, because it is the dataset's.
+Give each chart the gesture that suits its mark. In this example, a stacked bar of 100 patients takes `edit.stack.edge()`: drag the edge between two outcomes to move patients from one outcome to the other. A waffle chart of the same counts takes `edit.waffle.fill()`: paint a block to set how many patients have that outcome. An edit in either chart commits to the dataset, and both charts redraw from the new rows. The dataset declares `maintainSum`, so the total stays at 100 in both charts.
 
 <Example
   code={outOf100Patients}
-  title="Out of 100 patients"
-  blurb="The bar trades one outcome for its neighbour. The waffle sets one outcome's count, and maintainSum takes the difference from the others."
+  title="Outcomes for 100 patients, set on a bar and on a waffle"
+  blurb='The bar moves patients between neighbouring outcomes. The waffle sets the count of one outcome, and maintainSum with strategy: "redistribute" rescales the other counts.'
   try={(
     <>
-      <b>Drag</b> an edge in the bar, or <b>paint</b> a block of people. The other chart follows.
+      <b>Drag</b> an edge in the bar, or <b>paint</b> a block of people. The other chart redraws with the new counts.
     </>
   )}
 />
 
 </Section>
 
-<Section id="share-a-column" title="Three charts, two columns">
+<Section id="share-a-column" title="Charts that write the same fields">
 
-A chart writes the columns its channels encode. Two line charts each draw one column over `year`, and `move({ pick: "sweep" })` writes it as you sweep. A third chart plots `unemployment` against `inflation`, one dot per year, joined by `path` in year order. `move({ channels: ["x", "y"] })` writes both columns of the dot you drag.
+A chart writes the fields its channels encode, so two charts that encode one field both write that field. In this example, two line charts each draw one field over `year`: `unemployment` in the first chart and `inflation` in the second. `move({ pick: "sweep" })` writes the field as you sweep across the chart. A third chart plots `unemployment` against `inflation` with a dot for each year, and `path` joins the dots in year order. `move({ channels: ["x", "y"] })` on the dots writes both fields of the dragged year.
 
-Draw the two lines over time and the third chart shows the trade-off they imply. Drag a year in the trade-off and both lines bend at that year.
+Draw the two lines over time, and the scatter shows the trade-off that the lines imply. Drag a year in the scatter, and both lines change at that year.
 
 <Example
   code={drawAnEconomy}
-  title="Unemployment, inflation and the trade-off"
-  blurb="The lines write one column each. The scatter writes both."
+  title="Two line charts and a scatter that write unemployment and inflation"
+  blurb="Each line chart writes one field. The scatter writes both fields of the year you drag."
   try={(
     <>
-      <b>Sweep</b> across a line chart, or <b>drag</b> a year in the scatter.
+      <b>Sweep</b> across a line chart to draw its line, or <b>drag</b> a year in the scatter.
     </>
   )}
 />
 
 </Section>
 
-<Section id="tables" title="One chart per table">
+<Section id="tables" title="Charts that draw different tables">
 
-A dataset with `structure: "network"` holds two tables, `nodes` and `links`. Each mark draws one table, and `table:` names it. Here a network chart draws both tables, and a bar chart draws `nodes` alone. Add a factor in the graph and it gets a bar. Its circle grows with the weight you give it.
+A dataset with `structure: "network"` holds a `nodes` table and a `links` table. Each mark draws one table, which the mark's `table` option names. In this example, the network chart draws both tables, and a bar chart draws the `nodes` table alone. When you add a factor in the network chart, the bar chart draws a bar for the new factor. The factor's circle grows with the importance you set on the factor's bar.
 
-`create()` gives a new node the key `"Item 1"`, `"Item 2"` and so on, and each new node starts at the `default` you declare for `importance`.
+`create()` gives each new node a key: `"Item 1"`, then `"Item 2"`, and so on. A new node starts with the `default` that the schema declares for `importance`.
 
 <Example
   code={aCausalMapWithWeights}
-  title="A causal map with weights"
-  blurb="The graph writes nodes and links. The bars write each node's importance."
+  title="A causal map with a bar for each factor's importance"
+  blurb="The network chart writes the nodes and links tables. The bar chart writes the importance of each node."
   try={(
     <>
-      <b>Shift-drag</b> from one factor to another to add a cause. <b>Click</b> empty space to add a factor. <b>Drag</b> a bar to weigh it.
+      <b>Shift-drag</b> from one factor to another to add a cause. <b>Click</b> empty space to add a factor. <b>Drag</b> a bar to set the factor's importance.
     </>
   )}
 />
 
 </Section>
 
-<Section id="view" title="A chart that only shows">
+<Section id="view" title="Charts without edits">
 
-A chart with no edits is a view. It redraws on every commit like any other chart. Here you set a rent estimate for each Vancouver local area on the bars, and the map shows where your estimates rise and fall. Both charts colour by `change` on a diverging scale, so a bar and its area share a colour.
+A chart with no edits draws the dataset and redraws after every commit, like any other chart. In this example, you set a rent change for each Vancouver local area on the bars, and the map colours each area by your estimate. Both charts colour by `change` on a diverging scale, so each bar takes the colour of its area on the map.
 
 <Example
   code={rentChangeByArea}
-  title="Rent change by local area"
-  blurb="The bars take move(). The map takes no edits."
+  title="A bar chart that sets rent changes and a map that shows the changes"
+  blurb="The bars carry a move() edit. The map has no edits."
   try={(
     <>
-      <b>Drag</b> a bar left or right. Its area on the map recolours.
+      <b>Drag</b> a bar left or right. The bar's area on the map changes colour.
     </>
   )}
 />
 
 </Section>
 
-<Section id="set" title="Write from outside a chart">
+<Section id="set" title="Writing from outside a chart">
 
-`ds.set(field, value, { index, table })` writes one cell from your own code: a slider, an input or a script. `index` counts the rows `getData()` reports, from 0, and defaults to 0. `table` defaults to the primary table. The value is stored as the field's type, so a slider's `"40"` becomes the number `40`. A write to a locked row is refused: `set` returns `false` and logs a warning.
+`ds.set(field, value, { index, table })` writes one cell from your own code, such as a slider, an input or a script. `index` counts rows from 0, in the order `getData()` reports them, and defaults to 0. `table` defaults to the primary table. Elicit.js stores the value as the field's type, so a slider's `"40"` becomes the number `40`.
 
-A value outside the field's declared domain follows one rule, for `ds.set` and for the `set()` and `editText()` edits. A closed categorical or ordinal domain refuses it and logs a warning. A numeric or temporal domain clamps it to its ends, as a drag does. A zoom leaves those ends where they were declared; a domain set wider than the declared one moves them out. An end written as `null` has no limit, so `[0, null]` clamps only below 0. An `open` domain takes it, and the value gets its own place on the scale while a row holds it.
+`ds.set` and the `set()` and `editText()` edits treat a value outside the field's declared domain the same way:
 
-The write runs the dataset's constraints and then the lock, as an edit does. An edit's own `constrain` doesn't run, because no edit is involved. Each `set` is one undo step, fires `change` once and redraws every chart.
+- A closed categorical or ordinal domain rejects the value and logs a warning.
+- A quantitative or temporal domain clamps the value to the domain's ends, as a drag does. A zoom keeps the declared ends. A domain set wider than the declared domain moves the ends out. An end written as `null` sets no limit, so `[0, null]` clamps only below 0.
+- An `open` domain accepts the value, and the scale gives the value its own place while a row holds the value.
 
-`set` returns `true` when it commits. It returns `false` when a constraint rejects the value, the row is locked or the value is unchanged. An undeclared field, an index out of range or a value the field's type can't hold also logs a warning.
+`ds.set` runs the dataset's constraints and then the lock, as an edit does. An edit's own `constrain` option does not run, because no edit takes part. Each `set` call is one undo step, fires `change` once and redraws every chart.
 
-`set` writes rows that exist. To add rows from code, call `setData`, or replay a `create` gesture with `chart.emit`. To drive a named edit through a chart's scales, use [`chart.control`](/editing/external-controls).
+`set` returns `true` when the write commits. `set` returns `false` when a constraint rejects the value or the value is unchanged. `set` also returns `false`, and logs a warning, when the row is locked, the field is undeclared, the index is out of range or the field's type cannot hold the value.
+
+`set` changes rows that already exist. To add rows from code, call `setData`, or replay a `create` gesture with `chart.emit`. To run a named edit through a chart's scales, use [`chart.control`](/editing/external-controls).
 
 <Example
   code={aSliderBesideTwoCharts}
   title="A slider beside two charts"
-  blurb={"The slider calls ds.set(\"share\", value, { index: 0 }). maintainSum repairs the other shares."}
+  blurb={'The slider calls ds.set("share", value, { index: 0 }), and maintainSum rescales the other shares.'}
   try={(
     <>
-      <b>Move</b> the slider, or <b>drag</b> a bar. The pie, the bars and the slider stay in step.
+      <b>Move</b> the slider, or <b>drag</b> a bar. The pie, the bars and the slider show the same shares.
     </>
   )}
 />
 
 </Section>
 
-<Section id="history" title="One history, one selection">
+<Section id="history" title="Shared undo history and selection">
 
-The undo history belongs to the dataset. A gesture in any chart is one step, and `ds.undo()` steps back the last gesture, whichever chart it happened in. `setData` clears the history.
+The dataset keeps the undo history. A gesture in any chart adds one step, and `ds.undo()` reverts the last gesture, whichever chart it happened in. `setData` clears the history.
 
-Here you click the map to add a place you expect to flood, and its bar appears below. Drag the bar to set the depth, and the place's circle grows on the map. Undo steps back the depth, then the place, in both charts. `count({ max: 8 })` caps the number of places.
+In this example, click the map to add a place you expect to flood, and the bar chart adds a bar for the place. Drag the bar to set the flood depth, and the place's circle on the map grows. Undo reverts the depth first, then the new place, in both charts. `count({ max: 8 })` caps the number of places at 8.
 
 <Example
   code={floodPins}
-  title="Where it floods, and how deep"
-  blurb="The map writes lon and lat. The bars write depth. ds.undo() steps back either."
+  title="Places added on a map, with depths set on bars"
+  blurb="The map writes lon and lat, and the bars write depth. ds.undo() reverts the last edit from either chart."
   try={(
     <>
-      <b>Click</b> the map to add a place, <b>drag</b> its bar, then press <b>Undo</b> twice.
+      <b>Click</b> the map to add a place, <b>drag</b> the place's bar, then press <b>Undo</b> twice.
     </>
   )}
 />
 
-The selection belongs to the dataset too. Select a row in one chart and every chart outlines it. `ds.on("select")` fires once per change. See [Selection](/editing/selection).
+The dataset also keeps the selection. Select a row in one chart, and every chart outlines the row. `ds.on("select")` fires once per change of selection. See [Selection](/editing/selection).
 
 </Section>
 
 <Section id="hover" title="Linked hover">
 
-Charts on one dataset link their hover. Point at a row in one chart and every chart outlines that row and fades the others. A chart with no edits takes part: every mark that draws rows answers the pointer. Hover writes no data and adds no undo step.
+Charts that draw one dataset link their hover. Point at a row in one chart, and every chart outlines that row and fades the other rows. A chart with no edits takes part, because every mark that draws rows responds to the pointer. Hover writes no data and adds no undo step.
 
 <Example
   code={hoverAcrossCharts}
-  title="Rent and income, by district"
-  blurb="Two charts, no effects in either spec. The bars are draggable and the dots are view-only."
+  title="Rent and income by district, hovered across two charts"
+  blurb="Neither chart sets effects: the hover links by default. The bars carry a move() edit, and the dots have no edit."
   try={(
     <>
-      <b>Hover</b> a bar or a dot. The same district lights up in the other chart.
+      <b>Hover</b> a bar or a dot. The other chart outlines the same district.
     </>
   )}
 />
 
-`effects.hovered.link` sets a chart's part in it. `true` sends the chart's hover and shows the others'. `"receive"` shows the others' hover and sends none. `false` keeps hover inside the chart. The default is `true` when two or more charts draw the dataset.
+`effects.hovered.link` sets how a chart takes part in the linked hover:
+
+- `true` sends the chart's hover to the other charts and shows their hover.
+- `"receive"` shows the other charts' hover and sends none.
+- `false` keeps the hover inside the chart.
+
+`link` defaults to `true` when two or more charts draw the dataset.
 
 ```js
 ds.chart({
@@ -174,37 +184,42 @@ ds.chart({
 });
 ```
 
-`effects.hovered.others` styles the faded rows, and `others: false` keeps the outline alone. See [Highlight and mute](/effects#mute).
+`effects.hovered.others` styles the faded rows, and `others: false` draws the outline alone. See [Highlight and mute](/effects#mute).
 
-`ds.getHover()` returns the hovered row, and `ds.on("hover", cb)` fires when it changes. A row of the primary table is its index; a row of another table is `{ table, index }`, as in the selection. `ds.hover(row)` sets it from outside a chart, such as a table row beside the charts, in either form, and `ds.hover(null)` clears it.
+`ds.getHover()` returns the hovered row, and `ds.on("hover", cb)` fires when the hovered row changes. A row of the primary table is named by its index, and a row of another table by `{ table, index }`, as in the selection. `ds.hover(row)` sets the hovered row from outside a chart, such as from a table beside the charts. `ds.hover(null)` clears the hover.
 
-For a highlight that stays, use the selection: `edit.select()` on the mark and `effects: { selected: { others: { opacity: 0.25 } } }`.
+For a highlight that stays after the pointer leaves, use the selection: put `edit.select()` on the mark and set `effects: { selected: { others: { opacity: 0.25 } } }`.
 
 </Section>
 
 <Section id="shared" title="What each chart keeps">
 
-Every chart on a dataset shares:
+Every chart that draws a dataset shares:
 
-- the rows, the schema and its domains, so a zoom in one chart zooms every chart;
+- the rows, the schema and the schema's domains, so a zoom in one chart zooms every chart;
 - `constraints`, `lock` and `context`;
 - the undo history, the selection and the [linked hover](#hover);
-- `onChange` and `on("change")`, which fire once per commit, whichever chart made it.
+- `onChange` and `on("change")`, which fire once per commit from any chart.
 
-Each chart keeps its own marks, size, `theme`, `guides`, `effects` and stages. `chart.on("stage")` and the stage methods are the chart's own. `chart.control` and `chart.emit` replay a gesture on that chart, through its edits and its scales.
+Each chart keeps its own marks, size, `theme`, `guides`, `effects` and stages. `chart.on("stage")` and the stage methods belong to the chart. `chart.control` and `chart.emit` replay a gesture on the chart, through the chart's edits and scales.
 
-A chart also carries the dataset's methods, so `chart.getData()` and `chart.undo()` work on a chart from `Elicit(spec)`. `chart.dataset` is the dataset itself. A dataset key passed to `ds.chart()`, such as `constraints`, is ignored with a warning that points to `Elicit.dataset`.
+A chart also carries the dataset's methods, so `chart.getData()` and `chart.undo()` work on a chart from `Elicit(spec)`. `chart.dataset` returns the dataset. If you pass a dataset key such as `constraints` to `ds.chart()`, Elicit.js ignores the key and logs a warning that points to `Elicit.dataset`.
 
-TypeScript uses your schema to infer the shape of `getData()` and the argument to a `change` listener. A bare field map or a single table named `data` gives you an array. A network or a renamed table gives you rows keyed by table name. For a dynamic schema, use `Array.isArray(rows)` to tell the two apart.
+TypeScript infers the type of `getData()`, and of a `change` listener's argument, from your schema. A bare field map, or a single table named `data`, gives an array. A network, or a renamed table, gives rows keyed by table name. For a schema built at run time, call `Array.isArray(rows)` to tell the two shapes apart.
 
-A `select` listener receives the first selected row reference or `null`, then the array of all selected references. A `hover` listener receives one reference or `null`. A `stage` listener receives the stage index and its label or `null`. The `render` and `destroy` events take no arguments.
+Each event passes these arguments to its listener:
 
-`chart.destroy()` fires `destroy` once, removes subscriptions made through `chart.on()` and stops the chart from drawing. Later calls to `chart.on()` do nothing. Subscriptions made through `ds.on()` stay active.
+- `select` passes the first selected row reference or `null`, then the array of all selected references.
+- `hover` passes one row reference or `null`.
+- `stage` passes the stage index, then the stage's label or `null`.
+- `render` and `destroy` pass no arguments.
 
-The other charts keep working. Even after teardown, dataset methods on the old chart still reach the shared rows, domains, history, selection and hover. For example, `chart.undo()` can change a chart still on screen. Keep `ds` for work that outlives the view.
+`chart.destroy()` fires `destroy` once, removes the listeners added through `chart.on()` and stops the chart from drawing. Later calls to `chart.on()` do nothing. Listeners added through `ds.on()` stay active.
 
-A chart draws the dataset's rows as they are. A [view](#view) shows the same rows another way. To show a summary of them, such as a histogram of another chart's points, compute it in a `change` listener and give it a dataset of its own.
+The other charts keep working after one chart is destroyed. The destroyed chart's dataset methods still reach the shared rows, domains, history, selection and hover, so `chart.undo()` on a destroyed chart changes the charts still on screen. Keep a reference to `ds` for work that outlasts one chart.
 
-A [hierarchy](/marks/hierarchy) fits its node boxes in one chart's pixels: the chart where the last gesture happened, or, for seed data, `setData` and `set`, the first chart that draws the boxes. Other charts draw the stored boxes as they are.
+A chart draws the dataset's rows as they are, and a [chart without edits](#view) draws the same rows another way. To draw a summary of the rows, such as a histogram of another chart's points, compute the summary in a `change` listener and give the summary its own dataset.
+
+A [hierarchy](/marks/hierarchy) fits its node boxes to one chart's pixels: the chart where the last gesture happened. After seed data, `setData` or `set`, the boxes fit the first chart that draws them. The other charts draw the stored boxes unchanged.
 
 </Section>

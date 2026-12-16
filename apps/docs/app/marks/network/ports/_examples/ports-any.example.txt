@@ -97,8 +97,8 @@ const chart = Elicit({
         fromSide: "right",
         toSide: "bottom",
       },
-      // Unpinned: each end meets the port facing the
-      // other note.
+      // These two links have no side, so each end meets
+      // the port that faces the other note.
       {
         source: "trust",
         target: "range",
@@ -147,7 +147,8 @@ const chart = Elicit({
         },
         y: { field: "y" },
         text: { field: "label" },
-        // Every edge, either way.
+        // `true` puts a port on every side, for links
+        // in either direction.
         ports: {
           value: true,
           edit: edit.network.connect(),

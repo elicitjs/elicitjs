@@ -68,8 +68,8 @@ const chart = Elicit({
           scale: { scheme: "ddramp" },
         },
       },
-      // A handle at each link's source end, shown when
-      // you hover the link.
+      // `rewire` shows a handle at each link's source
+      // end when you hover the link.
       edits: [
         edit.network.rewire({ channels: ["source"] }),
       ],

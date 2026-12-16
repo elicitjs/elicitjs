@@ -23,8 +23,7 @@ const chart = Elicit({
       domain: [0, 60],
     },
   },
-  // Dataset invariant — holds for every edit from every
-  // mark.
+  // Constraints check every edit, from any mark.
   constraints: [
     clamp({
       field: "n",

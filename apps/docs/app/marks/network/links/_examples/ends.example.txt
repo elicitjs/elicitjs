@@ -60,9 +60,9 @@ const chart = Elicit({
       // Each end sits on the side that faces the other
       // node.
       dock: "side",
-      // Ends sharing a side sit 14px apart.
+      // Ends that share a side sit 14 px apart.
       gap: 14,
-      // Stop 3px short of the outline.
+      // Each link stops 3 px short of the outline.
       inset: 3,
       stroke: "#7A8B99",
       strokeWidth: 1.5,

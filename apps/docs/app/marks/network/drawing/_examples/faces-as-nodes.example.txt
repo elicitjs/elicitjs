@@ -39,7 +39,8 @@ const chart = Elicit({
       },
       sways: {
         role: "links",
-        // Whose mood rubs off on whom.
+        // Each link runs from a person to someone whose
+        // mood that person affects.
         directed: true,
         fields: {
           source: { type: "source" },

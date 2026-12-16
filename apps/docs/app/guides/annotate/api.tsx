@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['guides.annotate'],
     summary: (
       <>
-        A short annotation about the chart, outside the plot on one side or inside it, with a line to what it is about. An annotation beside the plot keeps a band of the margin for itself. An edit's <code className="inline">guide: {'{'} annotate {'}'}</code> makes one pointed at the edit's mark.
+        Writes a short annotation about the chart, outside the plot on one side or inside the plot, with a line to the piece that the annotation points at. An annotation beside the plot reserves a band of the margin. An edit&rsquo;s <code className="inline">guide: {'{'} annotate {'}'}</code> draws an annotation that points at the edit&rsquo;s mark.
       </>
     ),
     signatures: [
@@ -20,31 +20,47 @@ export const api: ApiEntry[] = [
         name: "at",
         type: "{ mark, index } | { x, y } | (ctx) => …",
         default: "the plot (an edit's annotation: its mark)",
-        desc: "What the annotation points at. { mark, index } is that row's piece; { mark } alone the piece nearest the annotation's side. { x, y } is a point in data values, and an omitted one is the middle of the plot.",
+        desc: (
+          <>
+            What the annotation points at. <code className="inline">{'{'} mark, index {'}'}</code> points at the piece that draws that row. <code className="inline">{'{'} mark {'}'}</code> alone points at the mark&rsquo;s piece nearest the annotation&rsquo;s side, or at the whole mark with <code className="inline">side: 'inside'</code>. <code className="inline">{'{'} x, y {'}'}</code> points at a point in data values, and an omitted <code className="inline">x</code> or <code className="inline">y</code> takes the middle of the plot.
+          </>
+        ),
       },
       {
         name: "side",
         type: "'top' | 'right' | 'bottom' | 'left' | 'inside'",
         default: "'right'",
-        desc: "Where the annotation sits. Outside the plot it keeps a band of the margin on that side, past the axes and legends. 'inside' puts it beside its point, on a backing.",
+        desc: (
+          <>
+            Where the annotation sits. On a side outside the plot, the annotation reserves a band of the margin on that side, outside the axes and legends. <code className="inline">'inside'</code> puts the annotation inside the plot beside its point, on a backing.
+          </>
+        ),
       },
       {
         name: "line",
         type: "'elbow' | 'straight' | false",
         default: "'elbow'",
-        desc: "The line from the annotation to what it points at, with a dot at its end.",
+        desc: "The shape of the line from the annotation to the piece it points at. The line ends in a dot.",
       },
       {
         name: "show",
         type: "'always' | 'until-used' | 'hover'",
         default: "'always'",
-        desc: "'until-used' removes it once an edit of what it points at has changed the data (an edit's annotation: that edit). 'hover' draws it only while the pointer is on the chart.",
+        desc: (
+          <>
+            <code className="inline">'until-used'</code> removes the annotation once an edit of its mark has changed the data. An annotation at no mark waits for any edit, and an edit&rsquo;s annotation waits for that edit. <code className="inline">'hover'</code> draws the annotation only while the pointer is on the chart.
+          </>
+        ),
       },
       {
         name: "yield",
         type: "boolean",
         default: "true",
-        desc: "Fade out of the way while the pointer is on something it can act on, or pressing.",
+        desc: (
+          <>
+            With <code className="inline">true</code>, the annotation fades out while the pointer is on an editable piece or a press is held.
+          </>
+        ),
       },
       {
         name: "width",
@@ -56,7 +72,11 @@ export const api: ApiEntry[] = [
         name: "fill / stroke",
         type: "string | (ctx) => string",
         default: "theme.guide.annotate, else the axis colours",
-        desc: "The text's colour and the line's.",
+        desc: (
+          <>
+            <code className="inline">fill</code> sets the text&rsquo;s colour and <code className="inline">stroke</code> the line&rsquo;s colour.
+          </>
+        ),
       },
       {
         name: "fontSize",
@@ -68,7 +88,11 @@ export const api: ApiEntry[] = [
         name: "text",
         type: "string",
         default: "the gesture",
-        desc: "On an edit's annotation, the text. annotate: true writes the edit's gesture: Drag, Click, Double-click or Scroll.",
+        desc: (
+          <>
+            The text of an edit&rsquo;s annotation. With <code className="inline">annotate: true</code>, the text is the edit&rsquo;s gesture: Drag, Click, Double-click or Scroll.
+          </>
+        ),
       },
     ],
   },

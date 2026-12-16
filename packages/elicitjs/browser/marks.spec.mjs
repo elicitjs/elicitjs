@@ -153,7 +153,7 @@ test('Text: typing over a label', async ({ page }) => {
     // the label hidden beneath it. It used to open a fixed-size form field
     // about half a line above the text, with the label still showing through.
     await open('/marks/text', '#editing .chart svg text.mark');
-    const chart = page.locator('#editing .chart').nth(2); // "Type to edit content"
+    const chart = page.locator('#editing .chart').nth(2); // "Labels that you retype"
     await chart.scrollIntoViewIfNeeded();
     await settled();
     const labels = () => chart.evaluate((el) =>

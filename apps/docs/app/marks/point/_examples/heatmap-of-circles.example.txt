@@ -36,13 +36,9 @@ const chart = Elicit({
     },
   },
   marks: [
-    // A category on both axes centres one dot per (day,
-    // slot). `size` ramps the radius and `fill` the
-    // colour off the same field, so magnitude reads
-    // twice. `size` is invertible, so resize() drags a
-    // dot's radius back to a value — its colour
-    // re-derives from the same field on the next
-    // render.
+    // `size` and `fill` both encode `load`. `resize()`
+    // converts the dragged radius back into `load`, and
+    // the colour re-derives from the new value.
     point({
       channels: {
         x: { field: "day" },

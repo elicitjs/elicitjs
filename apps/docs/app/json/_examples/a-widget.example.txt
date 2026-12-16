@@ -1,5 +1,6 @@
-// A widget is a whole spec, so it sits under "widget".
-// Chart keys go beside it.
+// A widget returns a whole spec, so its descriptor sits
+// under `widget`. Chart keys such as `caption` sit
+// beside `widget`.
 const json = {
   widget: {
     type: "slider",

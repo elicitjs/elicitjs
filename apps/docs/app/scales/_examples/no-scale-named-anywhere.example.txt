@@ -27,9 +27,11 @@ const chart = Elicit({
     bar({
       fill: "#50AEB7",
       channels: {
-        // categorical + bar -> band
+        // `cat` is categorical and the mark is a bar,
+        // so x takes a band scale.
         x: { field: "cat" },
-        // quantitative -> linear
+        // `n` is quantitative, so y takes a linear
+        // scale.
         y: {
           field: "n",
           edit: move(),

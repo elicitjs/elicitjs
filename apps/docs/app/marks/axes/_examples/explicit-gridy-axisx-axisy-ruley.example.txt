@@ -7,7 +7,7 @@ const chart = Elicit({
     bottom: 42,
     left: 50,
   },
-  axes: false, // no auto axes; we place our own
+  axes: false, // The marks list composes the axes.
   data: [
     { x: 15, y: 30 },
     { x: 40, y: 62 },
@@ -26,9 +26,9 @@ const chart = Elicit({
   },
   marks: [
     gridY({ ticks: 5 }),
-    // `datum` is a DATA-space constant: it goes through
-    // the y scale, so the line lands where y = 50 is.
-    // (`value` would mean 50 pixels.)
+    // `datum` takes data units and converts them
+    // through the y scale, so the rule draws at y = 50.
+    // `{ value: 50 }` would draw at 50 px.
     ruleY({
       channels: { y: { datum: 50 } },
       stroke: "#EE7B5E",

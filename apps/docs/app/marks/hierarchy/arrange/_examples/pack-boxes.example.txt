@@ -8,7 +8,8 @@ const chart = Elicit({
     left: 16,
   },
   axes: false,
-  // The board is the question, so it stays where it is.
+  // The board belongs to the question, so `lock` keeps
+  // the board from moving.
   lock: (d, i, table) =>
     table === "nodes" && d.kind === "board",
   schema: {
@@ -133,8 +134,8 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    // Each card slides in to touch, keeping its
-    // direction from Price.
+    // A dropped card moves in until it touches another
+    // card, and keeps its direction from Price.
     layout.hierarchy.contain(),
     layout.pack({
       keep: "angle",

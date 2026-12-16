@@ -27,12 +27,10 @@ const chart = Elicit({
     },
   },
   marks: [
-    // Two edits that both read a raw drag can't share
-    // one mark — one gesture would fire both. Give them
-    // one mark each: the blob resizes, the dot at its
-    // centre moves. Direct-pick routes a gesture to the
-    // mark you touched, so there is nothing to
-    // arbitrate.
+    // A `move()` and a `slide` on one mark would both
+    // fire on one drag. The composite gives each edit
+    // its own mark, and a drag goes to the topmost mark
+    // under the pointer.
     composite({
       id: "blob",
       parts: [

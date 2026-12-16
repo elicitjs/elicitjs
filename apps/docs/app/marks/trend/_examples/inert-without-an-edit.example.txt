@@ -21,11 +21,8 @@ const chart = Elicit({
   },
   data: [{ intercept: 2, slope: 0.5 }],
   marks: [
-    // No edit anywhere: the line draws without handles,
-    // and nothing you do to it changes the data. A mark
-    // is a VIEW until an edit names the column a
-    // gesture writes — trend is no exception, and used
-    // to be.
+    // The trend has no edit, so the line draws without
+    // handles and no gesture changes the row.
     trend({
       channels: {
         intercept: { field: "intercept" },

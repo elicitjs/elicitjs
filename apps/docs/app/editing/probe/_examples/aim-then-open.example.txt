@@ -44,10 +44,10 @@ const chart = Elicit({
       strokeWidth: 3,
       channels: {
         intercept: { datum: 0 },
-        // Stage 0: no handle to grab, so the gesture
-        // takes the pointer's own x and the line simply
-        // follows the cursor. A click sets it and
-        // advances.
+        // In stage 0, `handles: false` leaves no handle
+        // to grab, so the line follows the pointer. A
+        // click sets the slope and moves the chart to
+        // stage 1.
         slope: {
           field: "r",
           edit: edit.trend.slope({
@@ -55,9 +55,9 @@ const chart = Elicit({
             stage: 0,
           }),
         },
-        // Stage 1: how far the line through the pointer
-        // tilts away from the committed one is the
-        // envelope half-width.
+        // In stage 1, `slopeSpread` sets the cone's
+        // half-width in slope units, so the cone's edge
+        // passes under the pointer.
         slopeSpread: {
           field: "spread",
           edit: edit.trend.slopeSpread({

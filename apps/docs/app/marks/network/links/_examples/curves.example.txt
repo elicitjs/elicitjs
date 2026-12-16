@@ -75,10 +75,10 @@ const chart = Elicit({
       inset: 4,
       stroke: "#50AEB7",
       strokeWidth: 2,
-      // A fixed bow. These links share no pair of
-      // nodes, so "auto" would leave every one of them
-      // flat — including the arc, whose only parameter
-      // this is.
+      // Each link joins its own pair of nodes, so
+      // `"auto"` would give every link a bow of 0 and
+      // draw the arc straight. `curvature: 0.1` bows
+      // every link by the same amount.
       curvature: 0.1,
       fontSize: 11,
       channels: {

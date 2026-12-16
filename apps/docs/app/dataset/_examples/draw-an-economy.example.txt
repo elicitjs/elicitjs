@@ -1,4 +1,6 @@
-// Seven years, two columns to forecast.
+// Each row holds a year, from 2026 to 2032, with the
+// unemployment and inflation you forecast for that
+// year.
 const ds = Elicit.dataset({
   schema: {
     year: {
@@ -25,7 +27,8 @@ const ds = Elicit.dataset({
   ],
 });
 
-// Sweep across a chart to draw one column over time.
+// Each line chart draws one field over time. Sweep
+// across the chart to draw the line.
 const overTime = (field, title, stroke) =>
   ds.chart({
     width: 440,
@@ -55,9 +58,9 @@ const overTime = (field, title, stroke) =>
     ],
   });
 
-// Both columns at once, one dot per year, joined in
-// year order. Drag a dot to set that year's
-// unemployment and inflation together.
+// The scatter draws a dot for each year, with a path
+// that joins the dots in year order. Drag a dot to set
+// the year's unemployment and inflation together.
 const tradeOff = ds.chart({
   width: 440,
   height: 260,

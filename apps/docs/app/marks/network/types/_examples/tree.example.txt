@@ -30,8 +30,8 @@ const chart = Elicit({
           domain: [0, 100],
         },
       },
-      // A tree: each person reports to one manager, and
-      // nobody to themselves.
+      // `tree: true` gives each person at most one
+      // manager, and nobody reports to themselves.
       reports: {
         tree: true,
         fields: {

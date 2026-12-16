@@ -15,38 +15,38 @@ export default function Layout({ children }) {
 
 # Tooltips & crosshair
 
-<Lead>`guides.tip` shows the row under the pointer, and `guides.crosshair` reads both axes under it. `tip: true` on any mark is the short form of a tip. Both follow the pointer and let every gesture pass through, so you can drag a mark while reading it.</Lead>
+<Lead>`guides.tip` shows the values of the row under the pointer, and `guides.crosshair` shows the value on each axis at the pointer. `tip: true` on a mark adds a tip for that mark. Both guides follow the pointer and pass every gesture through to the marks, so you can drag a mark while the mark's tip is showing.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="tips" title="Tooltips">
 
-`tip: true` on any mark shows a tooltip of the row under the pointer: one `column: value` line per column. Pass a list of columns (`tip: ["city", "rain"]`) to show only those, or a function of the row (`tip: (d) => string`) for your own wording.
+`tip: true` on a mark shows a tooltip for the row under the pointer, with one `column: value` line for each column that holds a number, a string, a boolean or a date. Pass a list of columns, `tip: ["city", "rain"]`, to show only those columns. Pass a function of the row, `tip: (d) => string`, to write your own text.
 
-A tip is a guide, so gestures pass through it: drag a bar while its tooltip is showing. It also shows on read-only rows, such as a locked seed or a [context row](/editing/existence#context).
+A tip is a guide, so gestures pass through the tooltip to the bar beneath. A tip also shows on read-only rows, such as a locked seed or a [context row](/editing/existence#context).
 
 <Example
   code={aTipOnEveryBar}
   title="A tip on every bar"
-  blurb="tip: true on a barY with move(). The tooltip follows the pointer; the drag works underneath."
+  blurb="The barY sets tip: true and a move() edit on rain. The tooltip follows the pointer, and a drag on the bar beneath the tooltip changes rain."
   try={(
     <>
-      <b>Hover</b> a bar to read it · <b>drag</b> it while the tip is showing.
+      <b>Hover</b> a bar to read its values. <b>Drag</b> the bar while the tip is showing.
     </>
   )}
 />
 
-`guides.tip()` is the long form. `text` takes the columns or a function of the row returning a string or an array of lines. `anchor: "mark"` pins the box beside the mark's centre instead of the pointer, and `mark` limits it to the mark with that `id`. `format` sets how numbers print, as a d3 format specifier or a function.
+`guides.tip()` declares a tip in `guides: [...]` and takes every tip option. `text` takes a list of columns, or a function of the row that returns a string or an array of lines. `anchor: "mark"` places the box beside the mark's centre in place of the pointer. `mark` limits the tip to the mark with that `id`. `format` sets how numbers print, as a d3 format specifier or a function. Without `format`, numbers round to three decimals.
 
-On a touch screen the tip shows while your finger is on the chart. Set `touch: false` to show it only for a mouse. See [Mobile & touch](/mobile#hover).
+On a touch screen, the tip shows while your finger is on the chart. Set `touch: false` to show the tip only for a mouse. See [Mobile & touch](/mobile#hover).
 
 <Example
   code={aTipInYourOwnWords}
   title="A tip in your own words"
-  blurb={"guides.tip({ anchor: \"mark\", text: (d) => [...] }) writes two lines beside the point."}
+  blurb={'guides.tip({ anchor: "mark", text: (d) => [...] }) writes two lines beside the point: the party and its share of the vote.'}
   try={(
     <>
-      <b>Hover</b> a point to read its share · <b>drag</b> it up or down.
+      <b>Hover</b> a point to read the party's share. <b>Drag</b> the point up or down to change the share.
     </>
   )}
 />
@@ -55,17 +55,17 @@ On a touch screen the tip shows while your finger is on the chart. Set `touch: f
 
 <Section id="crosshair" title="Crosshair">
 
-`guides.crosshair()` draws dashed rules through the pointer across the plot. Each rule reads the value under the pointer off its axis, at the plot's bottom and left edges. Set `x: false` or `y: false` to draw one rule, and `readout: false` to drop the labels. `format` sets how the readouts print.
+`guides.crosshair()` draws a dashed vertical rule and a dashed horizontal rule through the pointer, across the plot. Each rule is labelled with its axis value at the pointer: the x value at the plot's bottom edge, and the y value at the plot's left edge. Set `x: false` or `y: false` to draw one rule. Set `readout: false` to draw the rules without labels. `format` sets how the labels print. Without `format`, numbers round to two decimals.
 
-The rules hide when the pointer leaves the plot. Gestures pass through them. On a touch screen they follow your finger while it is down; `touch: false` turns that off.
+The rules are drawn only while the pointer is inside the plot. Gestures pass through the rules to the marks. On a touch screen, the rules follow your finger while the finger is down. Set `touch: false` to draw the rules only for a mouse.
 
 <Example
   code={aCrosshairWithReadouts}
   title="A crosshair with readouts"
-  blurb={"guides.crosshair({ format: \".1f\" }) reads hours and score under the pointer."}
+  blurb={'guides.crosshair({ format: ".1f" }) labels the hours and the score at the pointer, to one decimal.'}
   try={(
     <>
-      <b>Move</b> over the plot to read both axes · <b>drag</b> a point to an exact value.
+      <b>Move</b> the pointer over the plot to read both axes. <b>Drag</b> a point and read the labels to set the point to an exact value.
     </>
   )}
 />

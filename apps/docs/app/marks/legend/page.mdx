@@ -26,65 +26,65 @@ export default function Layout({ children }) {
 
 # Legend
 
-<Lead>A legend is a key for one **encoding**: a field on a non-positional channel such as `fill`, `size` or `symbol`. Declare it on the channel (`fill: { field, legend: true }`), or compose `legendColor()` / `legendSize()`. It reserves space on its side, so the plot shrinks and the legend never overlaps the marks. With an edit it becomes a picker: click a swatch to set a category, or drag a ramp handle to set a value.</Lead>
+<Lead>A **legend** draws a key for one **encoding**, the pairing of a non-positional channel such as `fill`, `size` or `symbol` with a field. Declare the legend on the channel with `fill: { field, legend: true }`, or compose `legendColor()`, `legendSize()` or `legendSymbol()`. The legend reserves space on its side and shrinks the plot, so the legend never overlaps the marks. With an edit, the legend becomes a picker: click a swatch to set a category, or drag the ramp handle to set a value.</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="legends-key" title="The legends key">
+<Section id="legends-key" title="Requesting a legend">
 
-An encoding is a (channel, field) pair. A scale belongs to an encoding, and a legend belongs to a scale.
+Elicit.js builds one scale per encoding, and a legend draws the key for one scale.
 
-There are three ways to ask for one, most specific first:
+Three requests make a legend, from most to least specific:
 
-1. **an element you compose** — `legendColor({ field: "group" })`
-2. **the channel** — `fill: { field: "group", legend: { anchor: "bottom" } }`
-3. **the spec** — `legends: true`
+1. `legendColor({ field: "group" })` composes the legend as an element.
+2. `fill: { field: "group", legend: { anchor: "bottom" } }` requests the legend on the channel.
+3. `legends: true` requests a legend for every encoding on a legendable channel.
 
-Each wins over the ones below it. `legends: { fill: false }` suppresses a channel; `legend: false` on a channel suppresses that one encoding.
+A request higher in the list overrides the requests below it. In the object form, `legends: { fill: { anchor: "top" }, size: false }`, Elicit.js draws legends only for the channels set to an object, here `fill`, and skips each channel set to `false`. `legend: false` on a channel suppresses the legend for that one encoding, also under `legends: true`.
 
-`legends` defaults to off, unlike `axes`. A legend reserves layout space, so adding one shrinks the plot.
+Unlike `axes`, `legends` defaults to off, because each legend reserves layout space and shrinks the plot.
 
-Two marks stating the same encoding share one scale and get one legend. Two marks with different fields on one channel are two encodings. They get two scales and two keys, in different colour families.
+When two marks encode the same field on the same channel, the two marks share one scale and one legend. When two marks encode different fields on one channel, Elicit.js builds two scales and draws two legends. On a colour channel, the two legends take different colour families.
 
 <Example
   code={theLegendsKey}
-  title="legends: true"
-  blurb="One key per encoding, with no legend composed by hand."
+  title="A legend for each encoding, requested with legends: true"
+  blurb="legends: true requests a legend for each encoding on a legendable channel. The bars encode team on fill, so the chart draws one colour legend."
 />
 
 </Section>
 
 <Section id="discrete" title="A discrete colour legend">
 
-`legendColor()` draws a swatch per category. Here it names no field: `fill` carries one encoding, so the legend binds to that scale. `anchor` sets which side it's on. The plot shrinks to leave room, so the legend never overlaps the marks.
+On a discrete scale, `legendColor()` draws a swatch for each category. In this example the legend names no `field`, and `fill` carries one encoding, so the legend draws that encoding's scale. `anchor` sets the side the legend is drawn on. The plot shrinks to make room for the legend.
 
-The title defaults to the encoded field's name.
+`title` defaults to the encoded field's name.
 
 <Example
   code={discreteColorLegend}
-  title="Swatches, reserving space"
-  blurb="A categorical fill; the legend claims the right band and the bars shrink to fit."
+  title="Colour swatches in a band beside the plot"
+  blurb="fill encodes the categorical field group, so the legend draws a swatch per category. The legend reserves a band on the right, and the bars shrink to fit the narrower plot."
 />
 
 </Section>
 
 <Section id="ramp" title="A continuous colour ramp">
 
-A quantitative `fill` resolves to a sequential colour scale, so the same `legendColor()` draws a gradient ramp with ticks.
+A quantitative `fill` takes a `sequential` colour scale, so `legendColor()` draws a gradient ramp with ticks.
 
 <Example
   code={continuousColorRamp}
   title="Gradient ramp"
-  blurb="fill: { field: 'temp' } over a quantitative field becomes a ramp."
+  blurb="fill encodes the quantitative field temp, so the legend draws a gradient ramp."
 />
 
 </Section>
 
 <Section id="size" title="A size legend">
 
-`legendSize()` over a quantitative field draws graduated circles at tick values.
+On a quantitative `size` field, `legendSize()` draws a circle at each tick value, from smallest to largest.
 
-The radii come from the channel's scale. `size` defaults to a **linear radius**, so the same pointer movement makes the same change in value anywhere on the scale. Pass `scale: "sqrt"` on the channel for linear area instead, the convention for a static read. The legend follows either way.
+The legend takes each radius from the channel's scale. `size` defaults to a linear scale on the **radius**, so a drag of one length changes the value by the same amount anywhere on the scale. Set `scale: "sqrt"` on the channel to make a circle's area grow linearly with the value, the convention for a chart that people only read. The legend draws through whichever scale the channel takes.
 
 ```js
 size: {
@@ -96,50 +96,50 @@ size: {
 <Example
   code={graduatedSize}
   title="Graduated circles"
-  blurb="Nested circles at tick values, sized by the same scale as the dots."
+  blurb="The legend draws a circle at each tick value of people, sized by the scale that sizes the dots."
 />
 
-A categorical `size` field gets swatches instead — one dot per category, at that category's radius.
+On a categorical `size` field, the legend draws one dot per category, at the category's radius.
 
 </Section>
 
 <Section id="angle-width" title="Theta and stroke width">
 
-Every legendable channel gets a key shaped like the channel. `theta` draws a fan of spokes at their encoded bearings. `strokeWidth` draws a stack of segments at their encoded thicknesses. Both read the scale, so the key matches the marks.
+Each legendable channel draws a key in the channel's own form. A `theta` legend draws a fan of spokes, one at the bearing of each tick value. A `strokeWidth` legend draws a stack of segments, one at the thickness of each tick value. Both legends convert the tick values through the channel's scale, so the key matches the marks.
 
 <Example
   code={angleAndWidth}
-  title="A fan and a weight stack"
-  blurb="One needle mark encoding two channels; a key for each."
+  title="A fan of bearings and a stack of widths for one needle mark"
+  blurb="The needle encodes bearing on theta and flow on strokeWidth. Each channel declares its own legend."
 />
 
-Legendable channels are `fill`, `stroke`, `size`, `symbol`, `opacity`, `theta`, `strokeWidth` and `strokeDash`. A legend on any other channel draws nothing and logs a warning. For `x` and `y`, the axis is the key. `angle`, a mark's rotation in place, has no key.
+The legendable channels are `fill`, `stroke`, `size`, `symbol`, `opacity`, `theta`, `strokeWidth` and `strokeDash`. When a channel's `legend` requests a legend on any other channel, Elicit.js draws no legend and warns. `legends: true` skips those channels without a warning. The axis draws the key for `x` and `y`. `angle` rotates a mark in place and takes no legend.
 
 </Section>
 
-<Section id="bottom" title="Any side">
+<Section id="bottom" title="Placing the legend on any side">
 
-`anchor: 'bottom'` (or `'top'`) lays the swatches out in a row and reserves space on that side. The row sits past the axis, clear of the x-axis labels.
+With `anchor: 'bottom'` or `anchor: 'top'`, the legend lays the swatches out in a row and reserves space on that side. The legend starts past the chart's margin on that side, so the row clears the x-axis labels. A row wider than the plot wraps onto the next line.
 
 <Example
   code={legendOnTheBottom}
   title="Legend on the bottom"
-  blurb="A horizontal row below the x-axis; the plot height shrinks to fit."
+  blurb="anchor: 'bottom' lays the swatches out in a row below the x axis, and the plot's height shrinks to make room."
 />
 
 </Section>
 
 <Section id="picker" title="A category picker">
 
-Pass `edit: edit.legend.category()` to make each swatch a click target that sets the channel's field on the target row. The target is the legend's `row`, else the selection, else the sole row of a one-row table.
+With `edit: edit.legend.category()`, a click on a swatch writes the swatch's category to the channel's field in the target row. The target row is the legend's `row` when set, else each selected row, else the only row of a one-row table.
 
 <Example
   code={categoryPicker}
-  title="Click a swatch to pick"
-  blurb="A one-row dataset whose category is set by clicking the legend."
+  title="A legend that sets the category of a one-row dataset"
+  blurb="The dataset holds one row, so a click on a swatch writes group in that row."
   try={(
     <>
-      <b>Click</b> a swatch to set the group; the dot recolours.
+      <b>Click</b> a swatch. The legend writes the swatch's category to group, and the dot takes the swatch's colour.
     </>
   )}
 />
@@ -148,42 +148,42 @@ Pass `edit: edit.legend.category()` to make each swatch a click target that sets
 
 <Section id="two-encodings" title="Two encodings on one channel">
 
-A scale belongs to one encoding, so two marks colouring by different fields get two scales. Each has its own domain, colour family and key, and each legend takes its column from the channel.
+Elicit.js builds one scale per encoding, so two marks that colour by different fields get two scales. Each scale has its own domain, colour family and legend. Each legend's picker writes the field of the legend's own encoding.
 
 <Example
   code={pinTheColumn}
-  title="Two encodings on fill"
-  blurb="Two scales, two keys, two colour families — and each picker writes its own column."
+  title="Pickers for two fields encoded on fill"
+  blurb="now and goal both encode fill, so the chart builds two scales in two colour families and draws two legends. Each legend's picker writes its own field."
   try={(
     <>
-      <b>Click</b> a swatch in either legend — each writes only its own column.
+      <b>Click</b> a swatch in either legend. The now legend writes only now, and the goal legend writes only goal.
     </>
   )}
 />
 
-When you compose a legend **by hand** for a channel that carries two encodings, say which with `field`:
+When you compose a legend for a channel that carries two encodings, name the encoding's field with `field`:
 
 ```js
 legendColor({ field: "goal" });
 ```
 
-With one encoding on the channel, leave `field` out. With two and no `field`, the legend takes the first and logs a warning naming both.
+With one encoding on the channel, leave `field` out. When the channel carries two encodings and the legend sets no `field`, the legend draws the first encoding and warns, naming both fields.
 
-In a multi-table schema, `table` names which table the column is in. A hand-composed legend needs it when the encoding doesn't settle the table.
+In a multi-table schema, `table` names the table that holds the field. A composed legend without `field` takes the field and the table from the channel's encoding. A composed legend with `field` reads the primary table, so set `table` when the field lives in another table.
 
 </Section>
 
-<Section id="declare-on-the-mark" title="Declaring it on the channel">
+<Section id="declare-on-the-mark" title="Declaring the legend on the channel">
 
-Putting `legend:` on the channel is the shortest way to a correct legend. The channel already names the field and the mark names the table, so the legend restates neither.
+`legend` on a channel requests a legend with the least code. The channel names the field and the mark names the table, so the legend repeats neither.
 
 ```js
 fill: { field: "group", legend: true }
 fill: { field: "group", legend: { anchor: "bottom", title: "region" } }
-fill: { field: "group", legend: false }   // suppress under legends: true
+fill: { field: "group", legend: false }   // no legend, even under legends: true
 ```
 
-A picker goes in the same place. The gesture happens on the legend, and the bars stay inert.
+Put a picker on the channel too, as `legend: { edit }` or as the channel's own `edit`. Elicit.js moves a legend edit from the channel onto the legend, so only a click on a swatch fires the picker.
 
 ```js
 fill: {
@@ -194,16 +194,16 @@ fill: {
 
 <Example
   code={declareOnTheMark}
-  title="The picker on the fill channel"
-  blurb="No legendColor() in the spec — the legend is built from the encoding."
+  title="A picker declared on the fill channel"
+  blurb="The spec composes no legendColor(). Elicit.js builds the legend from the fill encoding, and edit.legend.category() on the channel makes the legend a picker."
   try={(
     <>
-      <b>Click</b> a bar to select it, then <b>click</b> a swatch to change its group.
+      <b>Click</b> a bar to select it, then <b>click</b> a swatch to change the bar's group.
     </>
   )}
 />
 
-Compose a `legendColor()` for the same encoding and it takes over that legend, edit included. The channel says what is edited, and the element sets how it looks:
+When you also compose a `legendColor()` for the same encoding, the composed element draws that legend and takes the channel's edit. The channel sets the field that the edit writes, and the element sets how the legend looks:
 
 ```js
 barY({ channels: { fill: { field: "group", legend: { edit: edit.legend.category() } } } }),
@@ -214,19 +214,19 @@ legendColor({ anchor: "bottom" }),
 
 <Section id="dynamic-target" title="Editing a selected item">
 
-Selection is interface state, kept outside the data. Give the bars an `edit.select()` and a click selects one, drawing a highlight outline. The legend's `row` defaults to the selection, so the swatch you click edits the bar you picked. See [Selection](/editing/selection).
+Elicit.js keeps the selection outside the data, so selecting a row writes no field. With `edit.select()` on the bars, a click selects a bar and draws a highlight outline around the bar. The legend's `row` defaults to the selection, so a swatch click edits the selected bar. See [Selection](/editing/selection).
 
-The swatch holding the target row's current value is ringed, so the legend shows what a click would replace. With nothing selected, a picker has no target and shows no ring. A one-row table is always the target.
+The legend draws a ring around the swatch of the target row's current value, the value that a click would replace. With no row selected, the picker has no target row, so the swatches take no click and the legend draws no ring. In a one-row table, the one row is the target when nothing is selected.
 
-Pin `row` to a number, an array of indices, or a `(data, { selection }) => index` function to override.
+To choose the target row yourself, set `row` to a row index, an array of indices, or a function `(data, { selection }) => index`.
 
 <Example
   code={pickAndEdit}
-  title="Pick a bar, then edit its group"
-  blurb="The bars carry edit.select(); the legend edits the selected bar. Nothing about selection touches the data."
+  title="A legend that edits the selected bar"
+  blurb="edit.select() on the bars selects a bar on a click, and the legend's picker writes group in the selected bar. Selecting a bar changes no field in the data."
   try={(
     <>
-      <b>Click</b> a bar to select it, then <b>click</b> a legend swatch to change its group.
+      <b>Click</b> a bar to select it, then <b>click</b> a legend swatch to change the bar's group.
     </>
   )}
 />
@@ -235,14 +235,14 @@ Pin `row` to a number, an array of indices, or a `(data, { selection }) => index
 
 <Section id="multi-select" title="Editing several rows at once">
 
-`edit.select({ multi: true })` makes shift-click (or meta-click) add a row to the selection. Shift-click a selected row to take it back out. A plain click still replaces the selection.
+With `edit.select({ multi: true })`, a shift-click or a meta-click adds a row to the selection. A shift-click on a selected row removes the row from the selection. A plain click replaces the selection.
 
-A picker writes every selected row, so one swatch click recategorises the whole selection. Where the selected rows hold different values, each of those swatches is ringed.
+A picker writes every selected row, so one swatch click sets the category of every selected row. When the selected rows hold different values, the legend rings the swatch of each of those values.
 
 <Example
   code={multiSelectPicker}
-  title="Shift-click to select several bars"
-  blurb="One swatch click sets the group on every selected bar."
+  title="A picker that writes several selected bars"
+  blurb="edit.select({ multi: true }) lets a shift-click add a bar to the selection. One swatch click then sets group on every selected bar."
   try={(
     <>
       <b>Click</b> a bar, <b>shift-click</b> another, then <b>click</b> a swatch.
@@ -250,38 +250,38 @@ A picker writes every selected row, so one swatch click recategorises the whole 
   )}
 />
 
-From your page code, `chart.select([0, 2])` replaces the selection with those rows, `chart.toggleSelection(i)` adds or removes one, `chart.selectAll()` takes every row, and `chart.selectWhere('group', 'North', { all: true })` takes a whole category. `chart.getSelectionAll()` reads them back.
+From your page code, `chart.select([0, 2])` replaces the selection with those rows, `chart.toggleSelection(i)` adds or removes one row, `chart.selectAll()` selects every row, and `chart.selectWhere('group', 'North', { all: true })` selects every row of a category. `chart.getSelectionAll()` returns the selected rows.
 
 </Section>
 
 <Section id="categories" title="Editing the category list">
 
-The pickers above write a row. `edit.scale.categories()` writes the **domain**: the list of categories on the scale the legend draws. It needs no target row.
+`edit.legend.category()` and `edit.legend.value()` write a row. `edit.scale.categories()` writes the **domain**, the list of categories on the scale that the legend draws, so the edit needs no target row.
 
-Double-click a swatch to rename its category, click the × to drop it, and double-click the + to add one. Renaming relabels every row carrying the old value, and removing deletes those rows, so the schema and the data stay in step.
+Double-click a swatch to rename the swatch's category. Click a × to remove a category, and double-click the + to add a category. A rename relabels every row that holds the old category. A removal deletes every row that holds the category, so the schema's domain and the rows always agree.
 
 <Example
   code={editTheCategories}
-  title="Rename, remove, add"
-  blurb="The domain and the rows move together."
+  title="Renaming, removing and adding categories in the legend"
+  blurb="edit.scale.categories() on the legend writes the group domain. A rename relabels the bars of the category, and a removal deletes the bars of the category."
   try={(
     <>
-      <b>Double-click</b> a swatch to rename · <b>click</b> a × to remove · <b>double-click</b> the ＋ to add.
+      <b>Double-click</b> a swatch to rename the category, <b>click</b> a × to remove the category, or <b>double-click</b> the ＋ to add a category.
     </>
   )}
 />
 
-The same edit works on an axis — `axisX({ edit: edit.scale.categories() })` — because both draw a scale.
+An axis takes the same edit, `axisX({ edit: edit.scale.categories() })`, because an axis also draws a scale.
 
-Where one scale spans several columns, the edit writes all of them, including columns in different tables. A rename applies to every column that shares the category.
+When one scale spans several fields, the edit writes every one of those fields, in every table. A rename relabels the category in each of the fields.
 
 <Example
   code={oneVocabularyTwoTables}
-  title="One vocabulary across two tables"
-  blurb="`team` is declared on both nodes and links; renaming writes both schemas and both row sets."
+  title="A category list shared by two tables"
+  blurb="The schema declares team on both the people table and the ties table, and one stroke scale spans both fields. A rename writes both domains and the rows of both tables."
   try={(
     <>
-      <b>Double-click</b> a swatch and rename it — the nodes and the ties move together.
+      <b>Double-click</b> a swatch and type a new name. The nodes and the links both take the new category.
     </>
   )}
 />
@@ -290,12 +290,12 @@ Where one scale spans several columns, the edit writes all of them, including co
 
 <Section id="value" title="A continuous value picker">
 
-Pass `edit: edit.legend.value()` to add a handle you drag along the ramp. The handle's position maps to a value in the field's domain, and the edit writes that value.
+With `edit: edit.legend.value()`, the ramp draws a handle at the target row's value. Dragging the handle converts the handle's position along the ramp into a value in the field's domain, and the edit writes that value to the target row.
 
 <Example
   code={valuePicker}
-  title="Drag the ramp to pick a value"
-  blurb="Dragging the handle sets temp; the dot's colour tracks it."
+  title="A colour ramp with a handle that sets temp"
+  blurb="Dragging the handle sets temp in the one row, and the dot's fill follows the new value."
   try={(
     <>
       <b>Drag</b> the handle up and down the ramp to set the value.

@@ -19,7 +19,8 @@ const chart = Elicit({
   },
   marks: [
     bar({
-      // Offset 0 is the bottom of each bar, 1 the top.
+      // Offset 0 sits at the bottom of each bar and
+      // offset 1 at the top.
       gradient: {
         stops: [
           [0, "#EDF7F8"],

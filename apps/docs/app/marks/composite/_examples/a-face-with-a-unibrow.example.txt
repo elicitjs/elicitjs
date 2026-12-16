@@ -31,21 +31,22 @@ const chart = Elicit({
     },
   },
   marks: [
-    // A face is nothing but a composite in box mode —
-    // so if you want a face with ONE brow, you just use
-    // one part. Two `curveY`s do all the expression
-    // here: a unibrow across both eyes and a mouth
-    // under them.
+    // `face()` returns a composite in box mode, so a
+    // face with one brow takes one brow part. Two
+    // `curveY` parts set the expression: a brow across
+    // both eyes and a mouth below the eyes.
     composite({
       id: "unibrow",
-      // Where the glyph goes and how big it is. Nothing
-      // inside restates this.
+      // `x` places each face, and `size` sets the
+      // face's half-size in px. The parts take neither
+      // channel.
       channels: {
         x: { field: "who" },
         size: { value: 56 },
       },
       parts: [
-        // Head: the box itself, at the origin.
+        // The head fills the box: radius 1 in box
+        // units, at the centre.
         point({
           channels: {
             size: { frame: 1 },
@@ -53,8 +54,9 @@ const chart = Elicit({
             stroke: { value: "#C99128" },
           },
         }),
-        // Eyes: pinned local positions, radius a
-        // fraction of the half-size.
+        // Each eye sits at a fixed point in the box.
+        // The eye's radius is a fraction of the
+        // half-size.
         point({
           channels: {
             x: { frame: -0.34 },
@@ -71,11 +73,12 @@ const chart = Elicit({
             fill: { value: "#20555A" },
           },
         }),
-        // THE UNIBROW. `curvature` is the apex's offset
-        // from the chord as a fraction of the
-        // half-chord, and positive bows to the LEFT of
-        // travel — so on this rightward chord positive
-        // arches UP. The descending range turns a
+        // The brow spans both eyes. `curvature` sets
+        // the apex's offset from the chord as a
+        // fraction of the half-chord. Positive
+        // curvature bows to the left of the direction
+        // from `x1` to `x2`, so this left-to-right
+        // chord arches up. The descending range turns a
         // rising `grump` into a brow that dips toward
         // the nose.
         curveY({
@@ -95,8 +98,9 @@ const chart = Elicit({
             strokeWidth: { frame: 0.1 },
           },
         }),
-        // The mouth, same mark and the same trick with
-        // the sign reversed.
+        // The mouth also takes a descending range, so a
+        // rising `mood` bows the mouth down into a
+        // smile.
         curveY({
           channels: {
             x1: { frame: -0.34 },

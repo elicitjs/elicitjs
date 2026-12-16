@@ -17,8 +17,8 @@ const chart = Elicit({
     { day: "Sat", mood: 0.9 },
   ],
   schema: {
-    // Ordinal x: the week runs Mon → Sun in this order
-    // (a band axis).
+    // `day` is ordinal, so x lists the days from Mon to
+    // Sun on a band scale.
     day: {
       type: "ordinal",
       domain: [
@@ -31,8 +31,8 @@ const chart = Elicit({
         "Sun",
       ],
     },
-    // Numeric y in [0, 1]: how good the day felt. It
-    // also drives the smile.
+    // `mood` records how good the day felt, from 0 to
+    // 1. `mood` sets both y and the smile.
     mood: {
       type: "quantitative",
       domain: [0, 1],
@@ -45,13 +45,12 @@ const chart = Elicit({
       channels: {
         x: { field: "day" },
         y: { field: "mood" },
-        // Bind the smile to the SAME field as y: click
-        // higher → happier face, and a created face's
-        // expression derives from the mood create mints
-        // — no extra field to seed. The edit makes
-        // pulling the mouth write `mood` too, so the
-        // smile and the y position stay two views of
-        // one column.
+        // The smile encodes `mood`, the field on y, so
+        // a click higher up creates a happier face with
+        // no extra field to seed. The `slide()` makes a
+        // drag on the mouth write `mood` too, so the
+        // smile and the y position always show the same
+        // value.
         mouthCurve: {
           field: "mood",
           edit: slide({
@@ -60,14 +59,13 @@ const chart = Elicit({
           }),
         },
       },
-      // A click on an empty day's column inverts the
-      // pointer to (day, mood) and mints one face
-      // there. Mark-level edits ride on the HEAD part,
-      // so the create fires once per click, not once
-      // per facial feature. A click that lands ON a
-      // face carries a node, so it never fires the
-      // plane create — and a click in a day that's
-      // already taken is rejected by `unique`.
+      // A click on an empty day converts the pointer
+      // into a `day` and a `mood` and mints one face
+      // there. `face()` puts mark-level edits on the
+      // face's box, so `create` fires once per click. A
+      // click on an existing face goes to that face and
+      // creates no row. `unique` rejects a click in a
+      // day that already has a face.
       edits: [create({ channels: ["x", "y"] })],
     }),
   ],

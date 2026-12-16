@@ -25,8 +25,8 @@ const chart = Elicit({
     { intercept: 1, slope: 0.4, aSd: 2, bSd: 0.3 },
   ],
   marks: [
-    // The band is a VIEW. It draws the spreads; the
-    // handles below write them.
+    // The spread edits sit on the band's channels, so
+    // the band draws a handle for each spread.
     trendBand({
       fill: "#8A78C0",
       channels: {

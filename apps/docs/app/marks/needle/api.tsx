@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.needle'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. One needle per datum: a round hub at the pivot that tapers to the tip.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">needle</code> draws one needle per row: a round hub at the pivot that tapers to the tip.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Must include <code className="inline">theta</code> — the polar angular position. (<code className="inline">angle</code> is a mark&rsquo;s rotation in place and is not read here.) Optional <code className="inline">x</code>/<code className="inline">y</code> place the pivot (default: plot centre).
+            Requires <code className="inline">theta</code>, the polar angular position. <code className="inline">needle</code> ignores <code className="inline">angle</code>, which rotates other marks in place, and warns when <code className="inline">angle</code> is set without <code className="inline">theta</code>. Optional <code className="inline">x</code> and <code className="inline">y</code> place the pivot, which defaults to the plot&rsquo;s centre.
           </>
         ),
       },
@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         default: "40% of min(w,h)",
         desc: (
           <>
-            Needle length in px. Or drive via the <code className="inline">size</code> channel.
+            Sets the needle&rsquo;s length in px. Without <code className="inline">length</code>, the <code className="inline">size</code> channel sets the length.
           </>
         ),
       },
@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
         default: "5",
         desc: (
           <>
-            Radius of the hub in px. The hub is part of the needle&rsquo;s one shape and takes its <code className="inline">fill</code> and <code className="inline">stroke</code>. <code className="inline">0</code> draws the bare taper.
+            Sets the radius of the hub in px. The hub belongs to the needle&rsquo;s single shape and takes the needle&rsquo;s <code className="inline">fill</code> and <code className="inline">stroke</code>. <code className="inline">0</code> draws the taper without a hub.
           </>
         ),
       },
@@ -47,7 +47,7 @@ export const api: ApiEntry[] = [
         name: "baseWidth",
         type: "number",
         default: "10",
-        desc: "Width of the needle base in px.",
+        desc: "Sets the width of the needle's base in px.",
       },
       {
         name: "tipWidth",
@@ -55,7 +55,7 @@ export const api: ApiEntry[] = [
         default: "0",
         desc: (
           <>
-            Width of the needle tip in px. <code className="inline">0</code> tapers to a point. Set it equal to <code className="inline">baseWidth</code> for a bar of even width, such as a limb you grab far from its pivot.
+            Sets the width of the needle&rsquo;s tip in px. <code className="inline">0</code> tapers the needle to a point. Set <code className="inline">tipWidth</code> equal to <code className="inline">baseWidth</code> for a bar of even width, such as a limb that the reader grabs far from its pivot.
           </>
         ),
       },
@@ -66,24 +66,24 @@ export const api: ApiEntry[] = [
         type: "linear | point (deg)",
         desc: (
           <>
-            The elicited value, mapped to degrees by its scale. Default range <code className="inline">[180, 0]</code>.
+            Encodes the elicited value. The <code className="inline">theta</code> scale converts the value to degrees, and the range defaults to <code className="inline">[180, 0]</code>.
           </>
         ),
       },
       {
         name: "x / y",
         type: "linear | point",
-        desc: "Optional pivot position — categorical or quantitative.",
+        desc: "Optional. Place the pivot, from a categorical or a quantitative field.",
       },
       {
         name: "fill / stroke",
         type: "style",
-        desc: "Needle colour.",
+        desc: "Set the needle's colour.",
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one filled <code className="inline">path</code> per datum, hub and body together.
+        A <b>mark</b> that draws one filled <code className="inline">path</code> per row, with the hub and the body in one shape.
       </>
     ),
   },

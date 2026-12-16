@@ -17,8 +17,7 @@ const chart = Elicit({
     cat: ["A", "B", "C", "D"],
     n: [0, 100],
   },
-  // A rule about the DATA, not about any one mark. It
-  // holds for every edit.
+  // Constraints check every edit, from any mark.
   constraints: [
     clamp({ min: 0 }),
     maintainSum({

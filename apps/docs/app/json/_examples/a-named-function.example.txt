@@ -1,5 +1,6 @@
-// Code a spec cannot hold is named in it, and supplied
-// where it is compiled.
+// A spec cannot hold `snapToTens`, so the spec names
+// the function and `compile()` receives the function in
+// `functions`.
 const snapToTens = (ctx) => ({
   ...ctx.datum,
   y:
@@ -40,8 +41,8 @@ const json = {
         x: { field: "x" },
         y: { field: "y" },
       },
-      // `edit.custom(fn)`: the function is the
-      // descriptor's "fn".
+      // `edit.custom(fn)` becomes a descriptor whose
+      // `fn` names the function.
       edits: [{ type: "custom", fn: "snapToTens" }],
     },
   ],

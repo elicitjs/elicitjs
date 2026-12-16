@@ -328,7 +328,7 @@ test('Playground: spec editor', async ({ page }) => {
 
     // Type helpers must edit the field inside the table, leaving schema.tables intact.
     await page.locator('.sp-select').click();
-    await page.locator('.sp-picker input').fill('A bar of link weights');
+    await page.locator('.sp-picker input').fill('Bars drawn from the links table');
     await page.keyboard.press('Enter');
     await reveal('"strength"');
     await page.locator('.sp-editor .cm-content').getByText('"strength"', { exact: true }).first().click();
@@ -341,7 +341,7 @@ test('Playground: spec editor', async ({ page }) => {
         JSON.stringify(tables.links.strength.domain) === '[0,1]' && !!tables.nodes && !tables.type);
 
     await page.locator('.sp-select').click();
-    await page.locator('.sp-picker input').fill('Weighted links');
+    await page.locator('.sp-picker input').fill('Links whose width and colour encode strength');
     await page.keyboard.press('Enter');
     // Both stroke and strokeWidth bind strength. Either offers the link fields.
     await reveal('"field":\\s*"strength"');

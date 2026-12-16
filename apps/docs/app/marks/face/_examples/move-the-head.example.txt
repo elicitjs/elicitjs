@@ -32,11 +32,12 @@ const chart = Elicit({
     face({
       size: 62,
       channels: {
-        // The head is an ordinary `point`, so it takes
-        // an ordinary `move()`. The eyes, brows and
-        // mouth are separate features drawn on top of
-        // it, so grabbing one of them edits the
-        // expression instead — no arbitration.
+        // `x` and `y` place the face's box, which lies
+        // under the head. The `move()` on `x` goes to
+        // the box, so a drag on the head moves the
+        // face. The eyes, brows and mouth draw above
+        // the box, so a drag on one of them edits the
+        // expression.
         x: {
           field: "px",
           edit: move({ channels: ["x", "y"] }),

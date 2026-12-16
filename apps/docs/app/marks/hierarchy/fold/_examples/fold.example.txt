@@ -33,8 +33,8 @@ const chart = Elicit({
           type: "quantitative",
           domain: [0, 100],
         },
-        // A folded system takes these: the size it has
-        // when empty.
+        // A folded system takes the `default` of `w`
+        // and `h`, the size the system has when empty.
         w: {
           type: "quantitative",
           domain: [0, 600],
@@ -198,9 +198,11 @@ const chart = Elicit({
           fn: (d) =>
             d.kind === "system" ? "#EDF7F8" : "#B2CEE6",
         },
-        // A button on each system folds it and opens it
-        // again. Opening pushes its neighbours aside; a
-        // node dropped in opens it.
+        // `edit.hierarchy.fold()` draws a button that
+        // folds and opens each system. `room: "push"`
+        // moves the neighbours aside when a system
+        // opens. `drop: "open"` opens a system when a
+        // node is dropped into the system.
         fold: {
           field: "folded",
           edit: edit.hierarchy.fold(),
@@ -221,8 +223,8 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        // An open system's name sits above it; a folded
-        // one's inside.
+        // An open system's name sits above the box, and
+        // a folded system's name sits inside the box.
         dy: {
           fn: (d) =>
             d.kind === "system" && !d.folded

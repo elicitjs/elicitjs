@@ -17,30 +17,30 @@ export default function Layout({ children }) {
 
 # Data schema
 
-<Lead>A `schema` declares the output dataset: each field's **type**, **domain**, and creation default. It is the source of truth for a field's scale, so an elicitation interface resolves scales, draws axes, and mints data with **zero starter data**. `structure` says which tables that dataset has: one by default, or a network of nodes and the links between them (see [Structure](/structure)).</Lead>
+<Lead>A `schema` declares the dataset a chart elicits: each field's data **type**, its **domain** and the value a new row starts with. Elicit.js builds scales, draws axes and mints rows from the schema, so a chart works with no starter data. `structure` declares which tables the dataset holds. A dataset holds one table by default, and a network holds a nodes table and tables of links between the nodes (see [Structure](/structure)).</Lead>
 
 <ApiReference entries={api} />
 
-<Section id="empty" title="An empty chart that knows its axes">
+<Section id="empty" title="Charts that start with no rows">
 
-With no data, the axes come from the schema. Every created point carries all declared fields, from the pointer or the field's default, so it is editable at once.
+With no rows, Elicit.js draws the axes from the schema's domains. A created row holds every declared field: positional fields take the pointer's value, and the other fields take their `default`, or `null` when the field declares none. Every edit on the mark applies to the new row at once.
 
 <Example
   code={elicitFromNothing}
-  title="Elicit from nothing"
-  blurb="schema declares age / belief / class; create mints fully-formed data."
+  title="Points created on an empty chart"
+  blurb="The schema declares age, belief and class, and data is empty. create mints each row with all three fields."
   try={(
     <>
-      <b>Double-click</b> to create · <b>drag</b> to move · <b>click</b> to cycle the class colour.
+      <b>Double-click</b> to create a point. <b>Drag</b> a point to move it. <b>Click</b> a point to cycle its class colour.
     </>
   )}
 />
 
 </Section>
 
-<Section id="short-forms" title="Short forms for fields">
+<Section id="short-forms" title="Field short forms and domains">
 
-You can mix short forms and full field definitions in the same schema, even in a named table.
+A schema can mix short forms and full field objects, in the bare field map and in a named table.
 
 ```js
 const schema = {
@@ -54,19 +54,25 @@ const schema = {
 };
 ```
 
-- A measurement name such as `"categorical"` means `{ type: "categorical" }`.
-- Two numbers give a quantitative domain. Use `[0, null]` to leave the upper end open or `[100, 0]` to reverse the axis.
-- A non-empty list of strings gives a categorical domain, even if the strings look like dates.
+- A data type name such as `"categorical"` expands to `{ type: "categorical" }`.
+- A pair of numbers expands to a quantitative field with that domain. `[0, null]` leaves the upper end open, and `[100, 0]` reverses the axis.
+- A non-empty list of strings expands to a categorical field with that domain, including strings that look like dates.
 
-Use the full object for numeric categories, ordered categories, date ranges and options such as `key`, `open` or `default`. An empty list or a mix of numbers and strings has no short form. `getSchema()` returns expanded field objects.
+Use the full object for numeric categories, ordinal categories, date ranges and the options `key`, `open` and `default`. An empty list, or a list that mixes numbers and strings, throws an error. `getSchema()` returns every field as a full object.
 
-The name `fields` identifies a table’s columns. To use it as a column name, put it inside the table’s field map, as in `tables: { data: { fields: { fields: [0, 100] } } }`.
+In a table's short form, the name `fields` holds the table's columns. To name a column `fields`, use the long form: `tables: { data: { fields: { fields: [0, 100] } } }`.
+
+`null` at one end of a quantitative or temporal domain removes the limit on that side: `domain: [0, null]` accepts any value at or above 0. JSON has no `Infinity`, so `null` marks the open end in both JavaScript and JSON. On the open side, the axis extends to the furthest row.
+
+A quantitative or temporal domain written high to low, `domain: [10, 0]`, reverses the axis. The fields on one axis share one scale, and the axis spans all their domains in the direction they are written. If the fields' directions disagree, the first field's direction applies and Elicit.js warns with the field names.
+
+A declared quantitative or temporal domain limits the field's values: an edit clamps a value to the domain. A [zoom](/editing/axis#wheel) changes the drawn domain and keeps the limit.
 
 </Section>
 
-<Section id="structure" title="How many tables">
+<Section id="structure" title="Tables">
 
-`structure` says which tables the dataset has. Leave it out and you get one, whose columns are the schema itself:
+`structure` declares which tables the dataset holds. When the schema has no `structure`, the dataset holds one table, and the schema's field map declares its columns:
 
 ```js
 schema: {
@@ -81,13 +87,7 @@ schema: {
 },
 ```
 
-Leave one end of a numeric or temporal domain open with `null`: `domain: [0, null]` keeps a value at or above 0, with no ceiling. JSON has no `Infinity`, so `null` is the spelling in both JavaScript and JSON. The axis reaches the furthest row on the open side.
-
-Write a numeric or temporal domain high to low, `domain: [10, 0]`, to reverse its axis. Fields on one axis share it, and the axis spans all their domains. It runs the way they are written. When they disagree, the first field's direction wins and a warning names the fields.
-
-A declared numeric or temporal domain is the limit on the field's values. A [zoom](/editing/axis#wheel) changes what is drawn and leaves that limit.
-
-`structure: "network"` gives a `nodes` table and a `links` table under `tables`. Each has its own columns, so a node and a link both carry their own attributes. The column types `source` and `target` name the two ends of a link. Each is a reference to a node.
+`structure: "network"` declares a `nodes` table and a `links` table under `tables`, each with its own columns. A column of type `source` or `target` names one end of a link by the key of a node.
 
 ```js
 schema: {
@@ -116,45 +116,45 @@ schema: {
 },
 ```
 
-For a network, `getData()` and `onChange` report arrays keyed by table name. You can also pass this shape to `data` and `setData()`. A bare array supplies the primary table. Omitted tables start empty.
+For a network, `getData()` and `onChange` report one array of rows per table, keyed by table name. `data` and `setData()` take the same shape. A bare array seeds the primary table, and an omitted table starts empty.
 
-Give a table a `role` to name it for your data: `claims: { role: "nodes", fields: { … } }`. A links table can also state facts about its links, such as `directed` or `tree`, and several links tables can share a dataset. See [Structure](/structure) for networks and hierarchies.
+`role` sets the part a table plays when its name differs from the role: `claims: { role: "nodes", fields: { … } }`. A links table can also state facts about its links, such as `directed` or `tree`, and a dataset can hold several links tables. See [Structure](/structure) for networks and hierarchies.
 
 </Section>
 
 <Section id="ref" title="Keys and references">
 
-Two field declarations join one table to another. `key: true` marks the column that identifies a row. `type: "ref"` marks a column that names one. `source`, `target`, `parent` and `child` are references that also say which end of a link the column is.
+Two field options join one table to another. `key: true` marks the column whose value identifies each row. `type: "ref"` marks a column whose value names a row of another table by that key. The types `source`, `target`, `parent` and `child` declare a reference that is also one end of a link.
 
-A reference reads its `domain` from the key column, so you list identities once. It names the nodes' key unless `to: "table.column"` names another. A value that names no row is reported when you seed it, and dropped when it becomes dangling: delete a node and its links go with it.
+A reference takes its `domain` from the key column, so the identities are listed once. A reference reads the nodes table's key column, or the column that `to: "table.column"` names. Elicit.js warns about a seeded value that names no row. After each edit, Elicit.js drops every row whose reference names a row that no longer exists: deleting a node deletes its links.
 
-Pair `key` with `open: true` so a creating edit can mint a fresh identity automatically. Naming is a separate act: put `editText()` on a `text` mark and write the label in place.
+`create` writes a new identity into the key of each row it mints: the first unused value of the key's `domain`, then a placeholder such as `Item 3`. Pair `key` with `open: true` so the key's scale and the seed check accept identities beyond the declared `domain`. To write a name in place, put `editText()` on a `text` mark.
 
-A closed `domain` on a key is a fixed roster. `create` hands out the declared values one at a time and stops when they run out, which caps the number of rows.
+`open: false` on a key with a `domain` limits `create` to the declared values. `create` hands out the declared values one at a time and mints no row once the values run out, which caps the number of rows.
 
-None of this needs a network. A single table can declare a `key` too, and every row you create gets an identity:
+A single table can declare a `key` too, and every row `create` mints gets an identity:
 
 <Example
   code={aKeyedTable}
-  title="A keyed table"
-  blurb="One table, a `key` column, and `create`. New rows arrive already identified."
+  title="New rows that each get an id"
+  blurb="The table declares id as its key column, and a create edit mints a row with a new id on each click. The text channel draws each row's id."
   try={(
     <>
-      <b>Click</b> empty space to add a row and watch its <code>id</code>.{" "}
-      <b>Drag</b> a dot to move it, <b>Alt-click</b> to remove it.
+      <b>Click</b> empty space to add a row. The new dot shows its minted <code>id</code>.{" "}
+      <b>Drag</b> a dot to move it. <b>Alt-click</b> a dot to remove it.
     </>
   )}
 />
 
 </Section>
 
-<Section id="table" title="Which table a mark draws">
+<Section id="table" title="Choosing which table a mark draws">
 
-Every mark draws exactly one table, named by its `table` option. A single-table interface needs no `table`.
+Each mark draws the rows of one table, named by the mark's `table` option. A single-table chart needs no `table`.
 
-With no `table`, a mark draws the **primary** table: the only one on a `structure: "table"` interface, and the nodes on a network. `link()` draws the links table instead.
+When a mark has no `table`, the mark draws the **primary** table: the only table of a `structure: "table"` dataset, or the nodes table of a network. `link()` draws the links table instead. With several links tables, give `link()` a `table`.
 
-Use `table` when you want an ordinary mark over another table:
+Set `table` to draw another table with any mark:
 
 ```js
 barY({
@@ -166,17 +166,17 @@ barY({
 });
 ```
 
-An edit on that mark writes rows of that table, and `getData()` shows the change there. A name the schema does not declare is reported, and the mark falls back to the primary table.
+An edit on the mark writes rows of the mark's table, and `getData()` reports the change under that table's name. If `table` names a table the schema does not declare, Elicit.js warns and the mark draws its default table.
 
-Positional scales are shared across the interface. Two tables that encode different kinds of field on the same axis disagree about its type, and this is reported. Give the second mark its own chart instead.
+Each positional channel has one scale across the chart. If fields of different data types share an axis, Elicit.js warns and uses the first field's type. Draw the second table in its own chart instead.
 
 <Example
   code={barOfLinkWeights}
-  title="A bar of link weights"
-  blurb="An ordinary barY over the links table. Same channels, same edits — only `table` differs."
+  title="Bars drawn from the links table"
+  blurb='barY with table: "links" draws a bar for each link, with source on x and strength on y. move() on y edits strength.'
   try={(
     <>
-      <b>Drag</b> a bar. The change lands in the <code>links</code> table.
+      <b>Drag</b> a bar up or down. The link's <code>strength</code> changes in the <code>links</code> table.
     </>
   )}
 />
@@ -184,34 +184,34 @@ Positional scales are shared across the interface. Two tables that encode differ
 </Section>
 
 
-<Section id="temporal" title="A temporal axis">
+<Section id="temporal" title="Temporal fields">
 
-`type: "temporal"` on a field. Dates place, drag, and invert like any continuous axis. A temporal column holds `Date`s: an ISO string or epoch number in `data` or `setData()` is stored as a `Date`, so `getData()` returns `Date`s. The field's `domain` takes `Date`s or ISO strings. JSON has no dates, so a JSON spec writes `["2020-01-01", "2021-01-01"]`. A string that is not a date is reported, and the domain is ignored.
+`type: "temporal"` declares a field of dates. A temporal field takes a `time` scale, and edits convert a pixel back into a date as on any continuous axis. Elicit.js stores an ISO string or epoch number from `data` or `setData()` as a `Date`, so `getData()` returns `Date`s. The field's `domain` takes `Date`s or ISO strings. JSON has no dates, so a JSON spec writes `["2020-01-01", "2021-01-01"]`. If the domain holds a string that is not a date, Elicit.js warns and ignores the domain.
 
 <Example
   code={beliefsOverTime}
-  title="Beliefs over time"
-  blurb="A temporal domain drives a time scale; created points carry real Dates."
+  title="Beliefs placed on a time axis"
+  blurb="The temporal field when takes a time scale over its domain. Each created point holds a Date."
   try={(
     <>
-      <b>Double-click</b> to record a belief at a point in time · <b>drag</b> to adjust.
+      <b>Double-click</b> to record a belief at a date. <b>Drag</b> a point to adjust it.
     </>
   )}
 />
 
 </Section>
 
-<Section id="boolean" title="A yes-or-no field">
+<Section id="boolean" title="Boolean fields">
 
-`type: "boolean"` on a field whose values are `true` and `false`. Its domain is always `[false, true]`, so you declare none. Declare `[true, false]` to put `true` first in a legend and its colours. A created row gets `false` unless you set a `default`. It draws like a category, and `cycle()` flips it.
+`type: "boolean"` declares a field whose values are `true` and `false`. The domain defaults to `[false, true]`. Elicit.js warns about any domain with other values, and about `open`, and ignores both. Declare `[true, false]` to list `true` first in the legend and the colours. A created row gets `false` when the field has no `default`. Elicit.js scales a boolean field as a category, and `cycle()` flips the value.
 
 <Example
   code={aYesNoField}
-  title="A yes-or-no field"
-  blurb='sure: { type: "boolean" }, coloured by fill and flipped by cycle().'
+  title="A boolean field that a click flips"
+  blurb='sure: { type: "boolean" } sets the fill. cycle() on fill flips the value.'
   try={(
     <>
-      <b>Click</b> a point to flip <code>sure</code> · <b>double-click</b> to add a point, which starts unsure.
+      <b>Click</b> a point to flip <code>sure</code>. <b>Double-click</b> to add a point, which starts with <code>sure</code> set to <code>false</code>.
     </>
   )}
 />

@@ -28,8 +28,8 @@ const chart = Elicit({
           field: "value",
           edit: edit.waffle.fill(),
         },
-        // Each filled cell shows the picture; empty
-        // cells stay the track.
+        // Each filled cell shows the picture, and empty
+        // cells keep the track colour.
         image: {
           value: "/images/person.svg",
           fit: "contain",

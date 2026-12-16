@@ -54,8 +54,8 @@ const chart = Elicit({
           type: "quantitative",
           domain: [0, 100],
         },
-        // A table with no fields is 28px tall: its
-        // name.
+        // A table with no fields defaults to 28 px
+        // tall, which leaves room for the table's name.
         w: {
           type: "quantitative",
           domain: [0, 600],
@@ -67,7 +67,8 @@ const chart = Elicit({
           default: 28,
         },
       },
-      // Each field row sits inside its table.
+      // The nesting table puts each field row inside
+      // its table.
       nesting: {
         nesting: true,
         fields: {
@@ -75,9 +76,10 @@ const chart = Elicit({
           parent: { type: "parent" },
         },
       },
-      // A relationship joins two field rows. Each end
-      // says how many rows it stands for, as a marker
-      // name.
+      // A relationship joins two field rows. The
+      // `sourceEnd` and `targetEnd` columns each hold a
+      // marker name that says how many rows the end
+      // stands for.
       links: {
         directed: true,
         fields: {
@@ -99,8 +101,9 @@ const chart = Elicit({
       },
     },
   },
-  // No table has a position: the layered layout places
-  // them. Each field row finds its place in its table.
+  // The rows have no `x` or `y`, so
+  // `layout.network.layered` places the tables, and
+  // `layout.column` places each field row in its table.
   data: {
     nodes: [
       {
@@ -274,8 +277,8 @@ const chart = Elicit({
       },
     ],
   },
-  // Only a table holds rows, and only a field goes in
-  // one.
+  // `constraints.contain` lets only a table hold rows,
+  // and only a field go in a table.
   constraints: [
     constraints.contain({
       parent: entity,
@@ -283,8 +286,8 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    // A table fits its rows, with room at the top for
-    // its name.
+    // `fit: true` sizes each table to its rows, and
+    // `padding.top` leaves 28 px for the table's name.
     layout.hierarchy.contain({
       where: entity,
       padding: {
@@ -295,14 +298,15 @@ const chart = Elicit({
       },
       fit: true,
     }),
-    // Its rows stack with no gap, each as wide as the
-    // table.
+    // `stretch: true` makes each row as wide as the
+    // table, and `gap: 0` stacks the rows with no space
+    // between them.
     layout.column({
       gap: 0,
       stretch: true,
     }),
-    // The tables are placed by the links between their
-    // fields.
+    // `layout.network.layered` places the tables by the
+    // links between their fields.
     layout.network.layered({
       table: "links",
       where: entity,
@@ -310,7 +314,8 @@ const chart = Elicit({
       gap: 32,
       rankGap: 40,
     }),
-    // A table that grows pushes the one below it away.
+    // When a table grows, `layout.dodge` pushes the
+    // table below it away.
     layout.dodge({
       gap: 24,
       where: entity,
@@ -318,8 +323,9 @@ const chart = Elicit({
     }),
   ],
   marks: [
-    // The table: a box you drag by its name. Its rows
-    // come with it.
+    // The rect mark draws each table as a box that you
+    // drag by its name. The table's rows move with the
+    // table.
     rect({
       id: "table",
       where: entity,
@@ -328,8 +334,8 @@ const chart = Elicit({
       stroke: "#46596B",
       edits: [
         drag,
-        // gesture: "commit" is a gesture no pointer
-        // makes: only the UI fires these.
+        // `gesture: "commit"` responds to no pointer
+        // gesture, so only the UI fires these edits.
         create({
           name: "addTable",
           gesture: "commit",
@@ -338,8 +344,8 @@ const chart = Elicit({
             name: "table",
           },
         }),
-        // Removing a table removes its fields, and
-        // their relationships.
+        // Removing a table also removes the table's
+        // fields and their relationships.
         remove({
           name: "removeTable",
           gesture: "commit",
@@ -358,8 +364,9 @@ const chart = Elicit({
         },
       },
     }),
-    // Its name: drag the table by it, or double-click
-    // it to rename the table.
+    // This text mark draws the table's name. Drag the
+    // name to move the table, or double-click the name
+    // to rename the table.
     text({
       where: entity,
       fontSize: 12,
@@ -373,10 +380,11 @@ const chart = Elicit({
         text: { field: "name" },
       },
     }),
-    // A field row: a key badge, its name and its type.
-    // Links meet it on its left or right side, which is
-    // its table's wall. Drag from a side to another
-    // field to add a relationship.
+    // Each field row draws a key badge, the field's
+    // name and the field's type. Links meet a field row
+    // on its left or right side, which lies on the
+    // table's wall. Drag from a side to another field
+    // to add a relationship.
     composite({
       id: "field",
       where: field,
@@ -400,12 +408,13 @@ const chart = Elicit({
           id: "field/row",
           fill: "#F7F9FB",
           stroke: "#E2E8F0",
-          // Drag a field to reorder it, or into another
-          // table.
+          // Drag a field to reorder the field, or drag
+          // the field into another table.
           edits: [
             drag,
             edit.hierarchy.nest(),
-            // A field made inside a table joins it.
+            // A field made at a point inside a table
+            // joins that table.
             create({
               name: "addField",
               gesture: "commit",
@@ -459,9 +468,9 @@ const chart = Elicit({
         }),
       ],
     }),
-    // A relationship: right angles between the two
-    // fields. Each end draws the crow's foot its column
-    // names.
+    // The link mark draws each relationship at right
+    // angles between two fields. Each end draws the
+    // crow's foot that its column names.
     link({
       id: "relationship",
       table: "links",
@@ -492,8 +501,9 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// A new field, made just inside the foot of the table:
-// it joins the table as its last row.
+// `addField` fires the `create` at a point 4 px inside
+// the foot of the table, so the new field joins the
+// table as its last row.
 const addField = (table) =>
   chart.control("addField").emit({
     type: "commit",
@@ -504,8 +514,8 @@ const addField = (table) =>
 ui.attach(
   chart,
   [
-    // Beside a table: + at its foot adds a field; the
-    // bin removes the table.
+    // Beside each table, the + at the table's foot adds
+    // a field, and the bin removes the table.
     ui.actions({
       on: { mark: "table" },
       placement: "bottom",
@@ -528,7 +538,8 @@ ui.attach(
         },
       ],
     }),
-    // Beside a relationship: remove it.
+    // A bin beside each relationship removes the
+    // relationship.
     ui.actions({
       on: { mark: "relationship" },
       items: [
@@ -542,8 +553,8 @@ ui.attach(
     ui.contextMenu({
       items: [
         { edit: "addTable", label: "Add a table" },
-        // A marker channel has no scale, so the entry
-        // lists its values.
+        // A marker channel has no scale, so this menu
+        // row lists the marker names in `values`.
         {
           channel: "sourceArrow",
           mark: "relationship",

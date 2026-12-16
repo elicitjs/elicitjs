@@ -26,8 +26,8 @@ const chart = Elicit({
       domain: [0, 100],
     },
   },
-  // A rough sketch: nearly in rows and columns, one
-  // card on top of another.
+  // The cards sit nearly in rows and columns, and one
+  // card overlaps another.
   data: [
     { id: "a", label: "Idea", x: 14, y: 78 },
     { id: "b", label: "Research", x: 47, y: 82 },

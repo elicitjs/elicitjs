@@ -24,8 +24,9 @@ const chart = Elicit({
     { year: "2025", share: 50 },
   ],
   guides: [
-    // What to do, beside the plot. It goes once the
-    // reader has dragged a bar.
+    // This annotation says what to do, beside the plot.
+    // `show: "until-used"` removes the annotation once
+    // a bar is dragged.
     guides.annotate("Drag 2025 to your guess", {
       at: {
         mark: "bars",
@@ -34,7 +35,8 @@ const chart = Elicit({
       side: "right",
       show: "until-used",
     }),
-    // What a piece means, above the plot.
+    // This annotation says what a bar means, above the
+    // plot.
     guides.annotate(
       "Last year: the most recent count",
       {

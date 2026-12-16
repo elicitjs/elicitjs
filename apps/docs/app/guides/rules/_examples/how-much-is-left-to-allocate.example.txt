@@ -7,9 +7,8 @@ const chart = Elicit({
     bottom: 26,
     left: 34,
   },
-  // No `total` here: the guide reads the target off the
-  // maintainSum constraint, so the budget is written
-  // once.
+  // `guides.remaining` sets no `total`, so the guide
+  // reads the target from the `maintainSum` constraint.
   guides: [
     guides.remaining({
       field: "y",

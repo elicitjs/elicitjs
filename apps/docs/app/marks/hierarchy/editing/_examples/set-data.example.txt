@@ -154,8 +154,9 @@ const el = Elicit({
 });
 mount(el.dom());
 
-// What a program (or a model) does: read the tables,
-// write them back.
+// A program or a model edits the chart this way: it
+// reads the tables with `getData()` and writes them
+// back with `setData`.
 const button = (label, run) => {
   const b = document.createElement("button");
   b.textContent = label;
@@ -167,8 +168,9 @@ const button = (label, run) => {
 const toolbar = document.createElement("div");
 let minted = 0;
 toolbar.append(
-  // Re-parent by rewriting the nesting rows. No sizes
-  // or positions are sent.
+  // This button moves every note to Group B by
+  // rewriting the nesting rows. The button sends no
+  // sizes or positions.
   button("Move everything to Group B", () => {
     const data = el.getData();
     el.setData({
@@ -181,8 +183,8 @@ toolbar.append(
         })),
     });
   }),
-  // A new node with no x/y: it is placed inside the
-  // group it joins.
+  // The new node has no `x` or `y`, so Elicit.js places
+  // the node inside the group that it joins.
   button("Add a note to Group A", () => {
     const data = el.getData();
     const id = "new" + ++minted;

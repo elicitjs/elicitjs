@@ -26,8 +26,9 @@ const chart = Elicit({
   marks: [
     barY({
       fill: "#50AEB7",
-      // A tooltip of the row's columns. The bars stay
-      // draggable under it.
+      // `tip: true` shows a tooltip of the row's
+      // columns. A drag on the bar beneath the tooltip
+      // still changes `rain`.
       tip: true,
       channels: {
         x: { field: "city" },

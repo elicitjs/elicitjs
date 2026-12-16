@@ -30,8 +30,8 @@ const chart = Elicit({
           domain: [0, 100],
         },
       },
-      // A graph: a tie has no direction, and a pair
-      // holds one tie.
+      // `directed: false` makes a graph: a tie has no
+      // direction, and a pair of people holds one tie.
       ties: {
         directed: false,
         fields: {

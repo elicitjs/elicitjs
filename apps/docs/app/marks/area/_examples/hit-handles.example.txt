@@ -1,5 +1,5 @@
-// handles: 'hit' — invisible but grabbable (shared
-// contract with line/arc).
+// `handles: 'hit'` keeps the handles grabbable and
+// draws nothing, as on `line` and `arc`.
 const chart = Elicit({
   width: 400,
   height: 260,

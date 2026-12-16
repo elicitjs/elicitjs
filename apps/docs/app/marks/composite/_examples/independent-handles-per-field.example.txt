@@ -12,9 +12,9 @@ const chart = Elicit({
     { g: "B", mean: 62, lo: 55, hi: 72 },
     { g: "C", mean: 44, lo: 28, hi: 58 },
   ],
-  // lo, mean and hi all land on the y axis. The axis
-  // spans the UNION of their declared domains, so no
-  // chart-level y scale is needed.
+  // `lo`, `mean` and `hi` all draw on y, so the y
+  // domain spans the schema domains of all three
+  // fields.
   schema: {
     g: {
       type: "categorical",
@@ -37,8 +37,8 @@ const chart = Elicit({
     composite({
       id: "errorbar",
       parts: [
-        // Inert visual: no edit, so the engine makes it
-        // pointer-transparent.
+        // The whisker carries no edit, so the pointer
+        // passes through the whisker.
         ruleX({
           stroke: "#6F8294",
           strokeWidth: 1.5,

@@ -16,18 +16,18 @@ export default function Layout({ children }) {
 
 # Area
 
-<Lead>`area` fills the region under a series. It groups and orders rows as [`line`](/marks/line) does, and takes the same handles, drags and sweeps. `areaY` fills to the `y` baseline, `areaX` to the `x` baseline. Give the value axis an endpoint pair (`y1` + `y2`) and it fills between them instead, as an **uncertainty band** you edit by both edges.</Lead>
+<Lead>`area` fills the region between a series and the baseline. `area` groups and orders rows as [`line`](/marks/line) does, and takes the same handles, drags and sweeps. `areaY` fills down to the `y` baseline, and `areaX` fills across to the `x` baseline. With an endpoint pair on the value axis, such as `y1` and `y2`, the area fills between the two fields as an **uncertainty band** that you edit by both edges.</Lead>
 
 <ApiReference entries={api} />
 
 <Section id="basics" title="Filled series">
 
-Drag a handle to reshape the curve. Each handle takes the area's colour. By default, handles draw only when the area carries an edit; `handles: true` draws them without one.
+Drag a handle to reshape the area. Each handle takes the area's colour: the stroke, else the fill. When `handles` is unset, Elicit.js draws handles only on the edges that an edit reaches. `handles: true` draws a handle on every row, with or without an edit.
 
 <Example
   code={editableArea}
   title="Editable area"
-  blurb="areaY with drag on y handles."
+  blurb="areaY fills the region under n, and move() on y draws a handle on each row."
   try={(
     <>
       <b>Drag</b> a handle to reshape the area.
@@ -39,15 +39,15 @@ Drag a handle to reshape the curve. Each handle takes the area's colour. By defa
 
 <Section id="hit" title="Invisible handles">
 
-`handles: 'hit'` keeps the handles grabbable but invisible, as on `line` and `arc`. `handles: false` removes them entirely; a sweep or nearest pick then has nothing to target and logs a warning.
+`handles: 'hit'` keeps the handles grabbable and draws nothing, as on `line` and `arc`. `handles: false` removes the handles. A sweep or a nearest pick finds its target among the handles, so with `handles: false` the edit has nothing to grab, and Elicit.js logs a warning.
 
 <Example
   code={hitHandles}
-  title="handles: 'hit'"
-  blurb="Same area as above; the handles are invisible but still draggable."
+  title="An area with invisible handles"
+  blurb="The area matches the editable area above. handles: 'hit' hides the handles and keeps them grabbable."
   try={(
     <>
-      <b>Drag</b> along the upper edge where a handle would sit.
+      <b>Drag</b> the upper edge at a data point, where a hidden handle sits. The area reshapes as the handle moves.
     </>
   )}
 />
@@ -56,15 +56,15 @@ Drag a handle to reshape the curve. Each handle takes the area's colour. By defa
 
 <Section id="gradient" title="Gradient fill">
 
-`gradient: { stops, direction }` fills the area with a linear gradient instead of a flat `fill`. Each stop is `[offset, colour]`, with `offset` from 0 to 1 across the area's own box. `direction: 'vertical'` (the default) runs from bottom (0) to top (1); `'horizontal'` runs left to right. `bar` and `rect` take the same option.
+`gradient: { stops, direction }` fills the area with a linear gradient in place of a flat `fill`. `stops` lists `[offset, colour]` pairs, with `offset` from 0 to 1 across the area's own box. `direction` defaults to `'vertical'`, which runs from offset 0 at the bottom to 1 at the top. `'horizontal'` runs from left to right. `bar` and `rect` take the same option.
 
 <Example
   code={aGradientFill}
-  title="A gradient fill"
-  blurb={"gradient: { stops: [[0, pale], [1, blue]] } fades the area toward its baseline."}
+  title="An area filled with a vertical gradient"
+  blurb="The stops run from a pale colour at offset 0 to teal at offset 1, so the area fades toward its baseline."
   try={(
     <>
-      <b>Drag</b> a handle — the gradient stretches over the new shape.
+      <b>Drag</b> a handle. The gradient stretches over the area's new box.
     </>
   )}
 />
@@ -73,19 +73,19 @@ Drag a handle to reshape the curve. Each handle takes the area's colour. By defa
 
 <Section id="band" title="Uncertainty band">
 
-Give the value axis an endpoint pair and the area fills between them, as in a confidence interval or a fan chart. Both edges get handles, so you set the interval by dragging its ends. Add the [ordering](/constraints#ordering) constraint to keep the band the right way up: drag the low edge above the high one and the high edge moves with it, since the edge you grabbed is the one you meant.
+With an endpoint pair on the value axis, the area fills between the two fields, as in a confidence interval or a fan chart. Each edge that carries an edit gets handles, so you set the interval by dragging the band's ends. Add the [ordering](/constraints#ordering) constraint to keep the low edge below the high edge. When you drag the low edge above the high edge, `ordering` pushes the high edge up ahead of the low edge, so the edge you grab follows the pointer.
 
 <Example
   code={anEditableConfidenceBand}
   title="An editable confidence band"
-  blurb="areaY with a y1/y2 pair; ordering keeps lo ≤ hi."
+  blurb="areaY fills between lo on y1 and hi on y2. ordering keeps lo at or below hi."
   try={(
     <>
-      <b>Drag</b> either edge — push the low edge past the high one and the band moves rather than turning inside-out.
+      <b>Drag</b> either edge. Push the low edge past the high edge, and the high edge moves up ahead of the pointer.
     </>
   )}
 />
 
-A row whose value is `null`, `undefined` or `NaN` breaks the area or band there, as on a [line](/marks/line#gaps), and has no handle. To repaint one edge in a single drag, put `edit.line.sweep()` on `y1` and `y2`; see [Sweeping a band](/editing/sweep#band).
+A row whose value is `null`, `undefined` or `NaN` breaks the area or band at that row, as on a [line](/marks/line#gaps), and draws no handle. With `edit.line.sweep()` on `y1` and `y2`, one drag repaints the edge whose handle lies nearest the press, and the other edge keeps its values. See [Sweeping a band](/editing/sweep#band).
 
 </Section>

@@ -7,11 +7,11 @@ const chart = Elicit({
     bottom: 26,
     left: 30,
   },
-  // EFFECTS are interaction STATE. Each state takes the
-  // same vocabulary: element props (filter / opacity /
-  // fill / stroke / strokeWidth / cursor) that ride as
-  // CSS over the mark's own paint, plus an `outline`
-  // overlay.
+  // Effects restyle a mark by interaction state. Each
+  // state takes element props (`filter`, `opacity`,
+  // `fill`, `stroke`, `strokeWidth`, `cursor`), which
+  // Elicit.js applies as CSS over the mark's own paint,
+  // and an `outline` overlay.
   effects: {
     hovered: {
       outline: {
@@ -54,9 +54,9 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
       },
-      // The snap ring is a GUIDE — it shows the pick's
-      // reach, a rule about what a gesture will grab —
-      // so it is styled on the edit, not in `effects`.
+      // The catchment ring is a guide that shows the
+      // pick's reach, so the ring is styled in the
+      // edit's `guide`, not in `effects`.
       edits: [
         move({
           channels: ["x", "y"],

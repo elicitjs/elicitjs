@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['plot.point'],
     summary: (
       <>
-        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. A circle or square per datum; every channel — positional or not — resolves through the global scales.
+        Import <code className="inline">plot</code> from <code className="inline">elicitjs</code>. <code className="inline">point</code> draws a circle or a square for each row. Each channel converts its field through the chart&rsquo;s scale for that channel, as on any mark.
       </>
     ),
     signatures: [
@@ -19,7 +19,7 @@ export const api: ApiEntry[] = [
         default: "{}",
         desc: (
           <>
-            Channel map — see <b>Channels</b>.
+            The channels. See <b>Channels</b>.
           </>
         ),
       },
@@ -29,7 +29,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The shape's background image: a URL painted inside each shape in place of the fill. Takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> as channel params, as in CSS. See <a href="/marks/image#settings">Image</a>.
+            A background image: Elicit.js paints the image at a URL inside each dot in place of the fill. The channel takes <code className="inline">fit</code>, <code className="inline">position</code> and <code className="inline">repeat</code> params, as in CSS. See <a href="/marks/image#settings">Image</a>.
           </>
         ),
       },
@@ -39,7 +39,7 @@ export const api: ApiEntry[] = [
         default: "'circle'",
         desc: (
           <>
-            Glyph shape. A square is a centred rect with side <code className="inline">2 × size</code>, so an <code className="inline">angle</code> channel can spin it.
+            Sets the dot&rsquo;s shape. <code className="inline">'square'</code> draws a centred square of side <code className="inline">2 × size</code>, which an <code className="inline">angle</code> channel rotates. Any other value logs a warning and draws a circle.
           </>
         ),
       },
@@ -47,7 +47,11 @@ export const api: ApiEntry[] = [
         name: "edits",
         type: "Edit[]",
         default: "—",
-        desc: "Mark-level edits; per-channel edits live in the channels map.",
+        desc: (
+          <>
+            The edits that act on the whole mark. An edit on one channel goes in <code className="inline">channels</code>.
+          </>
+        ),
       },
       {
         name: "tip",
@@ -55,7 +59,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            A tooltip of the row under the pointer, as on every mark: all columns, the listed ones, or your own text. See <a href="/guides/tooltips#tips">Tooltips</a>.
+            Shows a tooltip for the row under the pointer, as on every mark. <code className="inline">true</code> lists every column, an array lists the named columns, and a function returns your own text. See <a href="/guides/tooltips#tips">Tooltips</a>.
           </>
         ),
       },
@@ -65,7 +69,7 @@ export const api: ApiEntry[] = [
         default: "false",
         desc: (
           <>
-            Eased drawing, as on every mark. When the rows change, the mark&apos;s shapes travel to their new places. A grabbed row is drawn at the pointer along a channel whose scale is a band or a point scale, and eases into its slot on release. The data is never eased. See <a href="/widgets#ranking">Ranking</a>.
+            Eases the drawing, as on every mark. When the rows change, the mark&apos;s shapes travel to their new places. On a channel with a band or point scale, a grabbed row follows the pointer and eases into the row&apos;s slot on release. Elicit.js eases only the drawing: the rows take their new values at once. See <a href="/widgets#ranking">Ranking</a>.
           </>
         ),
       },
@@ -75,7 +79,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The rows this mark draws, as on every mark. A row it leaves out is not drawn, hit or measured. See <a href="/concepts#one-dataset">Marks are views over one dataset</a>.
+            Selects the rows that the mark draws, as on every mark. The mark draws, hit-tests and measures only the rows for which <code className="inline">where</code> returns <code className="inline">true</code>. See <a href="/concepts#one-dataset">Several marks drawing one dataset</a>.
           </>
         ),
       },
@@ -83,26 +87,38 @@ export const api: ApiEntry[] = [
         name: "fill, stroke, size, angle, …",
         type: "style",
         default: "fill: 'steelblue'",
-        desc: "Shorthands / channels.",
+        desc: (
+          <>
+            Constant styles for every dot, set on the mark. <code className="inline">size</code> and <code className="inline">angle</code> take constants the same way.
+          </>
+        ),
       },
     ],
     channels: [
       {
         name: "x",
         type: "linear | band",
-        desc: "Horizontal position; omitted parks the dot at the centre of x.",
+        desc: (
+          <>
+            The horizontal position. Without an <code className="inline">x</code> channel, the dot sits at the horizontal centre of the plot.
+          </>
+        ),
       },
       {
         name: "y",
         type: "linear | band",
-        desc: "Vertical position; omitted parks the dot at the centre of y.",
+        desc: (
+          <>
+            The vertical position. Without a <code className="inline">y</code> channel, the dot sits at the vertical centre of the plot.
+          </>
+        ),
       },
       {
         name: "size",
         type: "linear",
         desc: (
           <>
-            The circle radius / half square side (default 5). Pair with <code className="inline">edit: resize()</code> to drag the radius.
+            The circle&rsquo;s radius, or half the square&rsquo;s side, in px. Defaults to <code className="inline">5</code>. A theme&rsquo;s <code className="inline">marks.point.size</code> replaces the default, and each house theme, such as <code className="inline">nyt</code>, sets one. Put <code className="inline">edit: resize()</code> on <code className="inline">size</code> to drag the radius.
           </>
         ),
       },
@@ -111,7 +127,7 @@ export const api: ApiEntry[] = [
         type: "linear",
         desc: (
           <>
-            Orientation in math degrees (0° = +x, CCW). Pair with <code className="inline">edit: rotate({'{'} pivot: 'mark', fold: false, pick: 'direct' {'}'})</code>. Circles are rotation-invariant; squares and symbols rotate.
+            The rotation in math degrees: 0° points along +x, and angles increase counter-clockwise. Put <code className="inline">edit: rotate({'{'} pivot: 'mark', fold: false, pick: 'direct' {'}'})</code> on <code className="inline">angle</code> to spin each dot. Squares and symbols rotate, and a circle looks the same at every angle.
           </>
         ),
       },
@@ -120,28 +136,28 @@ export const api: ApiEntry[] = [
         type: "const | field",
         desc: (
           <>
-            Fill; a field tints through the ordinal palette.
+            The fill colour. A categorical field takes an <code className="inline">ordinal</code> scale, and a quantitative field a <code className="inline">sequential</code> scale.
           </>
         ),
       },
       {
         name: "stroke, strokeWidth, opacity",
         type: "const | field",
-        desc: "Standard style surface.",
+        desc: "A constant, or a field converted through the channel’s scale.",
       },
       {
         name: "symbol",
         type: "const | field",
         desc: (
           <>
-            Draws the point as a glyph (emoji or unicode shape), drawn as text and sized by <code className="inline">size</code>. An SVG path warns; use <a href="/marks/shape"><code className="inline">plot.shape()</code></a> for path shapes.
+            Draws the point as a text glyph, such as an emoji or a unicode shape, sized by <code className="inline">size</code>. Elicit.js logs a warning for an SVG path. Use <a href="/marks/shape"><code className="inline">plot.shape()</code></a> for path shapes.
           </>
         ),
       },
     ],
     returns: (
       <>
-        A <b>mark</b> emitting one <code className="inline">circle</code> or <code className="inline">rect</code> per datum.
+        A <b>mark</b> that draws one <code className="inline">circle</code> or <code className="inline">rect</code> per row, or one text glyph per row when a <code className="inline">symbol</code> channel is set.
       </>
     ),
   },

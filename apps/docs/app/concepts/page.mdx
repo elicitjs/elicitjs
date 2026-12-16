@@ -22,53 +22,55 @@ export default function Layout({ children }) {
 # Core concepts
 
 <Lead>
-  The model behind every elicitation interface: a dataset, marks that encode
-  it, and edits that write it back.
+  An Elicit.js chart draws one dataset. The `schema` declares each field's data
+  type and domain, and each mark encodes fields on channels. An `edit` on a
+  channel converts a gesture into a new value through the channel's scale and
+  writes the value to the row.
 </Lead>
 
 {/* <ApiReference entries={api} /> */}
 
-<Section id="one-dataset" title="Marks are views over one dataset">
+<Section id="one-dataset" title="Several marks drawing one dataset">
 
-A chart draws one dataset. Each mark is a _view_ over that dataset: it encodes some fields onto visual channels, and where a channel carries an `edit`, it writes them back. Two marks over the same rows stay in sync — an edit on one commits to the shared data, and the other re-renders from it. Several charts can share one dataset in the same way; see [Datasets & linked charts](/dataset).
+A chart draws one dataset. Each mark draws rows of the dataset and encodes some of their fields on visual channels. A channel with an `edit` writes its field back to the row. When two marks draw the same rows, an edit on one mark commits to the dataset, and both marks redraw from the committed rows. Several charts can share one dataset the same way: see [Datasets & linked charts](/dataset).
 
 <Example
   code={twoMarksOneDataset}
-  title="Two marks, one dataset"
-  blurb="Bars and points share the dataset and schema. The point mark carries the drag edit and writes the 'n' field over the y channel, the bar mark updates when the data commits."
+  title="A bar mark and a point mark drawing the same rows"
+  blurb="A bar mark and a point mark draw the same rows of cat and n. The point mark's y channel carries move(), which writes n."
   try={
     <>
-      <b>Drag</b> a point — both marks update from the same rows.
+      <b>Drag</b> a point. The bar and the point both redraw from the new value of n.
     </>
   }
 />
 
-A mark draws every row of its table unless it says otherwise. `where: (d, i, rows) => boolean` takes some of them: the mark draws, hits and measures only the rows it takes, and a node's `index` is still the row's index in the dataset. Every mark takes `where`, and a composite hands it to each part that states none. A mark that joins its rows into one path (`line`, `area`) warns and draws them all: split those with the `series` channel. On a stacked mark the rows left out still take their room in the stack.
+A mark draws every row of its table unless you set `where: (d, i, rows) => boolean`. The mark draws, sizes and answers gestures for only the rows for which `where` returns `true`. Each node keeps its row's `index` in the dataset. Every mark accepts `where`, and a composite passes its `where` to each part that sets none. `line` and `area` join their rows into one path, so `where` on them warns and the mark draws every row. Split a line's rows into separate paths with the `series` channel instead. On a stacked mark, rows that `where` leaves out still take their place in the stack.
 
 <Example
   code={marksTakeRows}
-  title="Two marks over parts of the rows"
-  blurb="One point mark takes the years already measured and draws them grey. The other takes the years still to come and carries the drag."
+  title="Two point marks that split the rows by kind"
+  blurb="The first point mark selects the rows whose kind is known and draws them grey. The second selects the rows whose kind is guess and carries move() on y."
   try={
     <>
-      <b>Drag</b> a teal point. The grey ones have no edit.
+      <b>Drag</b> a teal point to change n for 2024 or 2025. The grey points have no edit.
     </>
   }
 />
 
 </Section>
 
-<Section id="schema" title="The schema owns type and domain">
+<Section id="schema" title="Data types and domains">
 
-Elicitation often starts from an empty chart, so the data can't tell you what a field is or how wide its axis runs. The `schema` states this once: each field's **type** (`quantitative`, `categorical`, `ordinal`, `boolean` or `temporal`) and its **domain**. A mark may name the scale a field encodes through; when it doesn't, the scale is inferred from the type. See [Data schema](/schema) and [Scales & channels](/scales).
+The `schema` declares each field's **data type** (`quantitative`, `temporal`, `categorical`, `ordinal` or `boolean`) and its **domain**, the input values the field's scales accept. Elicit.js builds scales from the schema, so a chart with no rows still draws its axes, and a `create` edit can mint rows into the chart. When a channel has no `scale` option, Elicit.js infers the scale type from the data type and the mark. See [Data schema](/schema) and [Scales & channels](/scales).
 
 <Example
   code={schemaOwnsTheDomain}
-  title="Schema owns the domain"
-  blurb="Nothing names a scale. Schema says cat is categorical and n is quantitative; the bar needs an interval for discrete data — band and linear fall out."
+  title="Scale types inferred from the schema"
+  blurb="The schema declares cat categorical and n quantitative, and no channel sets scale. The bar draws cat on a band scale and n on a linear scale."
   try={
     <>
-      <b>Drag</b> a bar — the edit inverts through the derived scale.
+      <b>Drag</b> a bar. The linear scale converts the pixel into a new value of n.
     </>
   }
 />
@@ -77,89 +79,88 @@ Elicitation often starts from an empty chart, so the data can't tell you what a 
 
 <Section id="channels" title="Channels">
 
-A mark encodes data onto channels — `x`, `y`, `fill`, `stroke`, `size`, and so on. Every mark exposes the same channel set, plus top-level style shorthands.
+A mark's `channels` option assigns a field or a constant to each channel, such as `x`, `y`, `fill`, `stroke` or `size`. Inside `channels`, a string names a field: `channels: { fill: "kind" }` colours each row by its kind. A style option on the mark itself, such as `fill: "teal"`, draws the same value for every row.
 
-Inside `channels`, a string always names a column. For example, `channels: { fill: "kind" }` colours rows by category. On the mark itself, `fill: "teal"` gives every row the same colour.
-
-- `"n"` or `{ field: "n" }` — a field, mapped through its scale.
-- `{ value: 25 }` — a visual-space constant; on `y` it is pixel 25, skipping the scale.
-- `{ datum: 25 }` — a data-space constant, mapped through the scale; on `y` it lands where the value 25 sits.
-- `{ field: "n", scale: null }` — a raw field, used as-is with no scale.
+- `"n"` or `{ field: "n" }` encodes the field n through the channel's scale.
+- `{ value: 25 }` draws the same visual value for every row, without the scale. On `y`, the value is pixel 25.
+- `{ datum: 25 }` converts the data value 25 through the scale. On `y`, the mark draws at the position of 25 on the axis.
+- `{ field: "n", scale: null }` draws the value of n as-is, as a pixel or a colour.
+- `{ fn }` computes a visual value from each row. See [Derived channels](#derived).
 
 <Example
   code={fieldDrivenColourOrdinalPalette}
-  title="Field-driven colour (ordinal palette)"
+  title="Colour by a categorical field"
   blurb={
-    'channels: { fill: "kind" } — a category drives fill through the ordinal palette.'
+    'channels: { fill: "kind" } encodes kind through an ordinal scale, which assigns each category its own hue.'
   }
 />
 
 <Example
   code={constantStyleShorthands}
-  title="Constant style shorthands"
-  blurb="stroke, strokeWidth, opacity as top-level shorthands on a point — a constant channel needs no scale."
+  title="Style options on the mark"
+  blurb="fill, opacity and size on the point mark draw the same value for every row, without a scale."
 />
 
 <Example
   code={valueVsDatum}
-  title="value vs datum"
-  blurb="Solid teal rule: y: { datum: 40 } (data units, through the scale). Dashed gold: y: { value: 28 } (pixel 28, skips the scale)."
+  title="Rules placed by value and by datum"
+  blurb="The solid teal rule sets y: { datum: 40 } and draws at n = 40 through the y scale. The dashed gold rule sets y: { value: 28 } and draws 28 pixels below the top of the plot."
 />
 
 </Section>
 
 <Section id="derived" title="Derived channels">
 
-A fifth form computes the channel from a function, one datum at a time: `fill: { fn: d => d.x > 50 ? "red" : "blue" }` (the shorthand `fill: d => …` desugars to it). The function runs in **visual space** — its return value is used as-is (on `y`, a pixel), never through a scale.
+A **derived channel** computes a visual value from each row with a function: `fill: { fn: d => d.x > 50 ? "red" : "blue" }`. On a mark, the style option `fill: d => …` expands to `{ fn }`. Elicit.js uses the function's return value as-is, without a scale. On `y`, the return value is a pixel.
 
-A derived channel is **read-only**. It is opaque to the edit layer, so it can't carry an `edit`; put the edit on the source field instead (here `x`). Every mark re-derives from the committed rows on each render, so the colour recomputes live during the drag. On a line or area, a paint function (`fill`/`stroke`) runs once per **series**, against that series' first row.
+A derived channel takes no `edit`. Elicit.js warns about an `edit` on a `{ fn }` channel and drops the edit. Put the edit on the channel of the field the function reads, here `x`. Each mark re-derives its derived channels from the committed rows on every render, so the colour changes as the drag moves x. On a `line` or `area` mark, a `fill` or `stroke` function runs once per **series**, on the series' first row.
 
 <Example
   code={thresholdFillFn}
-  title="Threshold fill (derived)"
+  title="A fill derived from x"
   blurb={
-    'fill: { fn: d => d.x > 50 ? "#dc2626" : "#2563eb" } — the drag writes x; the colour re-derives on every render.'
+    'fill: { fn } colours a point coral when x is above 50 and teal otherwise. The move() edit sits on the x channel.'
   }
   try={
     <>
-      <b>Drag</b> a point across the dashed line — its colour flips.
+      <b>Drag</b> a point across the dashed line at x = 50. The point changes colour.
     </>
   }
 />
 
 </Section>
 
-<Section id="feature-kinds" title="Marks, elements, and guides">
+<Section id="feature-kinds" title="Marks, elements and guides">
 
-Three kinds of thing draw on an interface, and each **views** something different.
+Three kinds of feature draw on a chart: marks, elements and guides.
 
-| Kind | Namespace | Spec key | One node per | Writes |
+| Kind | Namespace | Spec key | Draws a node for each | Writes |
 | --- | --- | --- | --- | --- |
 | **mark** | `plot.*` | `marks` | a row | rows |
 | **element** | `elements.*` | `elements` | a tick or swatch | the schema's domain |
-| **guide** | `guides.*` | `guides` | a derived statement | nothing |
+| **guide** | `guides.*` | `guides` | a value computed from the chart | nothing |
 
-A mark draws the data. An element — `axisX`, `gridY`, `legendColor` — draws a scale, so it takes a singular `channel` rather than a `channels` map, and an edit on it reshapes that field's domain. A guide draws the rule and the state: a target line, the range you should stay inside, how much of a budget is left.
+A mark draws rows. An element, such as `axisX`, `gridY` or `legendColor`, draws a scale. An element takes a singular `channel` in place of a `channels` map, and an edit on an element changes the field's domain. A guide draws chart state: a target line, a range to stay inside, or the part of a budget still unallocated.
 
-A guide is **read-only**. Every guide option takes a literal or a function of the chart context, so `guides.rule({ y: ({ data }) => d3.mean(data, d => d.y) })` follows the rows — but a guide has no `table`, no channels and no `edit`. A guide differs from a [derived channel](#derived): a derived channel is per-row and its mark can still be edited, while a guide's expressions run once per render and never write.
+A guide writes nothing. A guide has no `table`, no `channels` and no `edit`. Most guide options take a literal or a function of the chart context, and Elicit.js calls the function on each render. `guides.rule({ y: ({ data }) => d3.mean(data, d => d.y) })` draws the mean of y and moves with the rows. A [derived channel](#derived) computes one value per row on a mark that can carry edits. A guide's functions compute one value for the whole chart.
 
-`guides.remaining({ field: "y" })` reads its target from a `maintainSum` constraint when you don't pass one, so the total you enforce and the total you show stay the same number.
+`guides.remaining({ field: "y" })` reads its total from the chart's `maintainSum` constraint when you pass no `total`. The guide then shows the same total the constraint enforces.
 
 </Section>
 
 <Section id="edits" title="Edits">
 
-An edit is the inverse of an encoding. Encoding maps data → visual; an edit maps a gesture → data, back through the same scale. Put it on a channel (`y: { field, edit: move() }`) to write one field, or at mark level (`edits: [...]`) for a gesture that writes several at once. Full catalogue on [Editing](/editing).
+An **edit** converts a gesture into a new value through the channel's scale and writes the value to the row. An encoding converts a data value into a visual value, and an edit converts in the other direction through the same scale. Put an edit on a channel, `y: { field: "n", edit: move() }`, to write one field. Put edits in the mark's `edits: [...]` for a gesture that writes several fields at once. [Editing](/editing) lists every edit.
 
 <Example
   code={markLevelDrag}
-  title="Mark-level drag (x and y together)"
+  title="A drag that writes both x and y"
   blurb={
-    'edits: [move(["x", "y"])] — one gesture writes both fields.'
+    'edits: [move(["x", "y"])] on the point mark writes both fields from one drag.'
   }
   try={
     <>
-      <b>Drag</b> a point in two dimensions.
+      <b>Drag</b> a point in any direction. The drag writes x and y together.
     </>
   }
 />
@@ -168,15 +169,15 @@ An edit is the inverse of an encoding. Encoding maps data → visual; an edit ma
 
 <Section id="constraints" title="Constraints">
 
-A constraint is a pure rule over **the dataset**. It holds no matter which edit fired it or which mark it was aimed at, which is why it is declared once on the spec rather than inside a mark. A constraint can reject a proposed edit or repair it by returning corrected rows. Catalogue on [Constraints](/constraints).
+A **constraint** checks each proposed change to the dataset. The constraint rejects the change or returns corrected rows. You declare constraints once, in `constraints: [...]` on the spec, so each constraint applies to every edit from every mark. [Constraints](/constraints) lists every constraint.
 
 <Example
   code={clampedDrag}
-  title="Clamped drag"
-  blurb="clamp keeps n in [10, 50]. guide: true draws the live bound while you drag."
+  title="A drag bounded by clamp"
+  blurb="clamp keeps n between 10 and 50. move({ guide: true }) draws the bounds during the drag."
   try={
     <>
-      <b>Drag</b> a bar — it stops at 10 and 50.
+      <b>Drag</b> a bar. The bar stops at 10 and at 50.
     </>
   }
 />
@@ -185,10 +186,10 @@ A constraint is a pure rule over **the dataset**. It holds no matter which edit 
 
 <Section id="where-next" title="Where next">
 
-- **[Marks](/marks/bar)** — every mark factory, from bars and points to glyphs and geo.
-- **[Editing](/editing)** — drag, create/remove, pick modes, stages, history; drive named edits from outside the chart with [`control()`](/editing/external-controls).
-- **[Scales & data](/scales)** — derived scales, schema, and constraints in depth.
-- **[Widgets](/widgets)** — survey instruments built on the same API.
-- **[Authoring SDK](/authoring)** — custom marks, edits, and drivers when the built-ins aren’t enough.
+- **[Marks](/marks/bar)**: every mark factory, from bars and points to glyphs and maps.
+- **[Editing](/editing)**: drag, create and remove, pick modes, stages and history. [`control()`](/editing/external-controls) runs named edits from outside the chart.
+- **[Scales & channels](/scales)**: inferred scale types, the `scale` option and colour scales.
+- **[Widgets](/widgets)**: survey instruments built from the same marks and edits.
+- **[Authoring SDK](/authoring)**: custom marks, edits and drivers.
 
 </Section>

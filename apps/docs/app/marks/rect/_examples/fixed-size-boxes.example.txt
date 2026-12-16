@@ -28,13 +28,10 @@ const chart = Elicit({
     },
   },
   marks: [
-    // `width` / `height` are pixel extents, so each
-    // rect is a fixed 28x28 box centred on its (x, y)
-    // anchor — the SVG-native form, alongside x1/x2
-    // spans and band cells. The anchor stays a
-    // positional channel: a drag on x and y inverts the
-    // pointer through both scales, so the whole box
-    // moves.
+    // `width` and `height` are in px, so each rect
+    // draws as a 28 x 28 box centred on its `x` and
+    // `y`. `move()` on `x` and `y` converts the pointer
+    // through both scales, so the whole box moves.
     rect({
       fill: "#50AEB7",
       fillOpacity: 0.8,

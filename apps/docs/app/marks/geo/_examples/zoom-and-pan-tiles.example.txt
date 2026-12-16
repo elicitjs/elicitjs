@@ -3,16 +3,16 @@ const W = 520,
 const scaleForZoom = (z) =>
   (256 * 2 ** z) / (2 * Math.PI);
 
-// The home view: Tokyo at slippy-map zoom 11. Zoom and
-// pan never change it.
+// The home view centres on Tokyo at slippy-map zoom
+// 11. Zoom and pan leave the projection unchanged.
 const HOME_ZOOM = 11;
 const proj = d3
   .geoMercator()
   .center([139.6917, 35.6895])
   .scale(scaleForZoom(HOME_ZOOM))
   .translate([W / 2, H / 2]);
-// Zoom levels are multiples of the home view: out to
-// z2, in to z18.
+// `min` and `max` are multiples of the home view, so
+// the map zooms out to z2 and in to z18.
 const [MIN, MAX] = [
   2 ** (2 - HOME_ZOOM),
   2 ** (18 - HOME_ZOOM),
@@ -46,8 +46,9 @@ const chart = Elicit({
     lat: { type: "quantitative" },
     place: { type: "categorical" },
   },
-  // The same view edits as any chart. Tiles load at the
-  // zoom level on show.
+  // A map takes the same view edits as any chart.
+  // geoTile() loads the tiles for the zoom level that
+  // the map shows.
   view: {
     edits: [
       edit.view.zoom({
@@ -59,8 +60,8 @@ const chart = Elicit({
   },
   marks: [
     geoTile(),
-    // A drag on a pin still moves the pin; a drag on
-    // open map pans.
+    // A drag on a pin moves the pin, and a drag on open
+    // map pans the view.
     geoPoint({
       size: 7,
       fill: "#EE7B5E",
@@ -81,8 +82,9 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// The window on show: the lon and lat domains, or the
-// home view before any zoom.
+// `windowNow` returns the window that the map shows:
+// the lon and lat domains, or the home view before any
+// zoom.
 const edge = (x, y) => proj.invert([x, y]);
 const HOME = {
   lon: [edge(0, H / 2)[0], edge(W, H / 2)[0]],
@@ -129,8 +131,9 @@ const addButton = (label, onclick) => {
 };
 addButton("Zoom in", () => zoomBy(1.5));
 addButton("Zoom out", () => zoomBy(1 / 1.5));
-// null takes the written domain away: the map draws as
-// the projection framed it.
+// setDomain(field, null) clears the written domain, and
+// the map returns to the view that the projection
+// framed.
 addButton("Reset", () => {
   chart.setDomain("lon", null);
   chart.setDomain("lat", null);

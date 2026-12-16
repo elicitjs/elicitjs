@@ -1,8 +1,7 @@
-// One dataset, two charts, one nesting table. The first
-// chart draws it as boxes inside boxes, the second as
-// links. Each draws the nodes at its own position
-// columns: the boxes at x and y, the network at nx and
-// ny.
+// Two charts draw one dataset that holds a nesting
+// table. The first chart draws boxes inside boxes at
+// `x` and `y`. The second chart draws a network at `nx`
+// and `ny`.
 const ds = Elicit.dataset({
   schema: {
     structure: "network",
@@ -159,7 +158,8 @@ const ds = Elicit.dataset({
   ],
 });
 
-// The hierarchy as boxes inside boxes.
+// The first chart draws the hierarchy as boxes inside
+// boxes.
 const boxes = ds.chart({
   width: 560,
   height: 300,
@@ -227,11 +227,10 @@ const boxes = ds.chart({
   ],
 });
 
-// The same nesting table as a network. This chart
-// declares no containment, so each node stays where nx
-// and ny put it. `link()` draws the dataset's only
-// links table, the nesting, from each system to its
-// parts.
+// The second chart draws the same nesting table as a
+// network. The chart has no containment layout, so each
+// node sits at `nx` and `ny`. `link()` draws a
+// connector from each system to each of its parts.
 const network = ds.chart({
   width: 560,
   height: 260,
@@ -249,8 +248,8 @@ const network = ds.chart({
       arrow: "none",
     }),
     node({
-      // The label below the dot, clear of the fold
-      // button.
+      // Place the label 26 px below the dot, clear of
+      // the fold button.
       dy: 26,
       fill: (d) =>
         d.kind === "system" ? "#EDF7F8" : "#B2CEE6",

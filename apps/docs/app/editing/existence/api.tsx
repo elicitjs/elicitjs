@@ -4,7 +4,7 @@ export const api: ApiEntry[] = [
   {
     name: "create(options)",
     json: ['edit.create'],
-    summary: "A plane gesture that mints a datum — inverts pointer pixels through positional channels, populating defaults for the rest.",
+    summary: "Mints a new row on a click on the plot. create converts the pointer through each positional channel and fills the other fields from defaults and the schema.",
     signatures: [
       "create({ channels, defaults, gesture }) → Edit",
     ],
@@ -13,26 +13,26 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "string[]",
         default: "['x','y','xOffset','yOffset']",
-        desc: "Positional channels to place from the pointer. The mark's own channels decide which of them apply.",
+        desc: "The positional channels that the pointer sets. create uses only the channels that the mark encodes.",
       },
       {
         name: "defaults",
         type: "object",
         default: "{}",
-        desc: "Seed values for non-positional fields on newly minted rows.",
+        desc: "Values for the non-positional fields of each new row.",
       },
       {
         name: "gesture",
         type: "'click' | 'dblclick'",
         default: "'click'",
-        desc: "The plane gesture that triggers creation.",
+        desc: "The gesture on the plot that creates the row. With \"commit\", create runs only when a control or the UI layer fires the edit.",
       },
     ],
   },
   {
     name: "duplicate(options)",
     json: ['edit.duplicate'],
-    summary: "Alt+drag (by default) clones a mark with its data and drags the copy to a new position, leaving the original row untouched. Dragging part of a multi-selection duplicates every selected row together.",
+    summary: "Alt+drag copies the row of a mark and drags the copy to a new position. The original row stays unchanged. Dragging a mark in a multi-row selection copies every selected row.",
     signatures: [
       "duplicate({ channels, defaults, mode, when }) → Edit",
     ],
@@ -41,32 +41,32 @@ export const api: ApiEntry[] = [
         name: "channels",
         type: "string[]",
         default: "positional channels",
-        desc: "Positional channels moved on the copy during the drag. Defaults to every positional channel the mark encodes (x, y, x1/x2, y1/y2, lon/lat, offsets).",
+        desc: "The positional channels that the drag moves on the copy. channels defaults to every positional channel that the mark encodes: x, y, x1/x2, y1/y2, lon/lat and the offsets.",
       },
       {
         name: "defaults",
         type: "object",
         default: "{}",
-        desc: "Field overrides applied on top of the cloned datum's values.",
+        desc: "Field values that replace the copied row's values.",
       },
       {
         name: "mode",
         type: "'relative' | 'absolute'",
         default: "'relative'",
-        desc: "'relative' shifts the copy by drag travel from the press, preserving grab offsets and spans. 'absolute' jumps a single-row copy to the pointer.",
+        desc: "'relative' moves the copy by the pointer's travel since the press, so the copy keeps the grab offset and its spans. 'absolute' puts the copy of a single row at the pointer.",
       },
       {
         name: "when",
         type: "(ctx) => boolean | null",
         default: "when.alt",
-        desc: "Arbitration predicate. Defaults to Alt+drag so it pairs directly with edit.move(); pass another predicate or null for plain drag.",
+        desc: "The predicate that decides when the edit runs. when.alt lets duplicate share a mark with edit.move(). Pass another predicate, or null for a plain drag.",
       },
     ],
   },
   {
     name: "remove(options)",
     json: ['edit.remove'],
-    summary: "Deletes the targeted datum from the dataset.",
+    summary: "Deletes the targeted row from the dataset. When the clicked mark belongs to a multi-row selection, remove deletes every selected row that is not locked.",
     signatures: [
       "remove({ pick, threshold, when, gesture, children }) → Edit",
     ],
@@ -75,7 +75,7 @@ export const api: ApiEntry[] = [
         name: "when",
         type: "(ctx) => boolean",
         default: "—",
-        desc: "Arbitration predicate (e.g. when.alt so Alt-click deletes while click recolours).",
+        desc: "The predicate that decides when the edit runs, such as when.alt, so that Alt+click deletes while a plain click recolours.",
       },
       {
         name: "gesture",
@@ -89,7 +89,7 @@ export const api: ApiEntry[] = [
         default: "'remove'",
         desc: (
           <>
-            On a node of a tree, what becomes of the nodes inside it. <code className="inline">&apos;remove&apos;</code> removes them with it. <code className="inline">&apos;keep&apos;</code> moves them up to its parent, in its place, or makes them top-level nodes when it has none. See <a href="/marks/hierarchy/editing#add-remove">Adding and removing nodes</a>.
+            What happens to the nodes inside a removed tree node. <code className="inline">&apos;remove&apos;</code> removes the inner nodes with the node. <code className="inline">&apos;keep&apos;</code> moves the inner nodes up to the removed node&rsquo;s parent, in the removed node&rsquo;s place, or makes them top-level nodes when the removed node has no parent. See <a href="/marks/hierarchy/editing#add-remove">Adding and removing nodes</a>.
           </>
         ),
       },
@@ -100,7 +100,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        Which rows of the dataset are read-only. A lock is a property of the <b>data</b> — not of a mark or an edit — so it lives on the dataset spec beside <code className="inline">data</code> and <code className="inline">schema</code>, and holds for every edit from every mark in every chart.
+        Sets which rows of the dataset are read-only. A lock belongs to the <b>data</b>, not to a mark or an edit, so <code className="inline">lock</code> sits on the dataset spec beside <code className="inline">data</code> and <code className="inline">schema</code>. The lock holds for every edit from every mark in every chart.
       </>
     ),
     signatures: [
@@ -113,7 +113,7 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            The rows the chart was <b>seeded</b> with (its <code className="inline">data</code>) are fixed; anything an edit creates is free. <code className="inline">setData</code> re-seeds the chart, so it also re-takes the lock.
+            Locks the rows that the chart was <b>seeded</b> with, its <code className="inline">data</code>. Rows that an edit creates stay editable. <code className="inline">setData</code> re-seeds the chart, so <code className="inline">setData</code> also moves the lock to the new rows.
           </>
         ),
       },
@@ -123,21 +123,21 @@ export const api: ApiEntry[] = [
         default: "—",
         desc: (
           <>
-            Lock rows by what they <b>are</b> — <code className="inline">d ={'>'} d.kind === "actual"</code>, <code className="inline">d ={'>'} d.year {'<'}= 1990</code>. Re-evaluated every render, so a row can be locked by a field an edit writes.
+            Locks rows by their fields, such as <code className="inline">d ={'>'} d.kind === "actual"</code> or <code className="inline">d ={'>'} d.year {'<'}= 1990</code>. Elicit.js calls the predicate again on every render, so an edit that writes a field can lock a row.
           </>
         ),
       },
     ],
     returns: (
       <>
-        Two things follow, and both are automatic. <b>Data:</b> a dataset invariant runs on every commit, <i>last</i>, so a lock outranks every other repair — a proposal that touched a locked row keeps its changes to the free rows and snaps the locked ones back (deleting one is rejected outright). <b>Pointer:</b> a locked row’s marks are not grabbable, show no editable cursor, and are skipped by proximity picking — so <code className="inline">nearest</code> / <code className="inline">sweep</code> / <code className="inline">draw</code> never even target one.
+        A lock acts on the data and on the pointer. <b>Data:</b> Elicit.js runs the lock as a dataset invariant on every commit, after every other constraint, so the lock overrides every other repair. A proposal that changes a locked row commits its changes to the free rows and restores the locked row. A proposal that deletes a locked row is rejected. <b>Pointer:</b> a locked row&rsquo;s marks take no grab and show no edit cursor. Proximity picks skip a locked row, so <code className="inline">nearest</code>, <code className="inline">sweep</code> and <code className="inline">draw</code> never target one.
       </>
     ),
   },
   {
     name: "context",
     json: ['spec'],
-    summary: "Marks seeded rows as reference: drawn and read-only, and left out of getData(), onChange, and the selection and control indices.",
+    summary: "Declares seeded rows as reference rows. Elicit.js draws context rows read-only, and leaves them out of getData(), onChange and the indices that the selection and control() count.",
     signatures: [
       "context: true | ((datum, index, table) => boolean)",
     ],
@@ -145,12 +145,12 @@ export const api: ApiEntry[] = [
       {
         name: "context: true",
         type: "true",
-        desc: "Every row in data is context; rows you add are your answer.",
+        desc: "Makes every row in data a context row. Rows you add belong to your answer.",
       },
       {
         name: "context: (d) => boolean",
         type: "Function",
-        desc: "The seeded rows the predicate accepts are context. It runs once, over the rows in data.",
+        desc: "Makes context rows of the seeded rows that the predicate accepts. The predicate runs once, over the rows in data.",
       },
     ],
   },
