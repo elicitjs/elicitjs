@@ -1,23 +1,59 @@
-const chart = Elicit(widgets.swimlanes({
-  question: "Who does each step when a customer reports a bug?",
-  lanes: ["Customer", "Support", { name: "Engineering", color: "blue" }],
-  steps: [
-    { id: "report", label: "Report a bug", lane: "Customer", kind: "terminal" },
-    { id: "triage", label: "Triage the report", lane: "Support" },
-    { id: "known", label: "Known issue?", lane: "Support", kind: "decision" },
-    { id: "fix", label: "Fix and test", lane: "Engineering" },
-    { id: "tell", label: "Tell the customer", lane: "Support" },
-    { id: "done", label: "Confirm the fix", lane: "Customer", kind: "terminal" },
-  ],
-  links: [
-    { source: "report", target: "triage" },
-    { source: "triage", target: "known" },
-    { source: "known", target: "tell", label: "yes" },
-    { source: "known", target: "fix", label: "no" },
-    { source: "fix", target: "tell" },
-    { source: "tell", target: "done" },
-  ],
-}));
+const chart = Elicit(
+  widgets.swimlanes({
+    question:
+      "Who does each step when a customer reports a bug?",
+    lanes: [
+      "Customer",
+      "Support",
+      { name: "Engineering", color: "blue" },
+    ],
+    steps: [
+      {
+        id: "report",
+        label: "Report a bug",
+        lane: "Customer",
+        kind: "terminal",
+      },
+      {
+        id: "triage",
+        label: "Triage the report",
+        lane: "Support",
+      },
+      {
+        id: "known",
+        label: "Known issue?",
+        lane: "Support",
+        kind: "decision",
+      },
+      {
+        id: "fix",
+        label: "Fix and test",
+        lane: "Engineering",
+      },
+      {
+        id: "tell",
+        label: "Tell the customer",
+        lane: "Support",
+      },
+      {
+        id: "done",
+        label: "Confirm the fix",
+        lane: "Customer",
+        kind: "terminal",
+      },
+    ],
+    links: [
+      { source: "report", target: "triage" },
+      { source: "triage", target: "known" },
+      { source: "known", target: "tell", label: "yes" },
+      { source: "known", target: "fix", label: "no" },
+      { source: "fix", target: "tell" },
+      { source: "tell", target: "done" },
+    ],
+  }),
+);
 mount(chart.dom());
 
-ui.attach(chart, widgets.swimlanes.ui(chart), { motion: true });
+ui.attach(chart, widgets.swimlanes.ui(chart), {
+  motion: true,
+});

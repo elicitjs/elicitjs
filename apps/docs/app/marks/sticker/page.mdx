@@ -30,7 +30,12 @@ The box is measured from the `text` channel string, at the `fontSize` and `fontF
 State a `width` or `height` channel to pin that dimension instead:
 
 ```js
-sticker({ channels: { width: { value: 120 }, text: { field: "note" } } })
+sticker({
+  channels: {
+    width: { value: 120 },
+    text: { field: "note" },
+  },
+});
 ```
 
 Auto-sizing stops for that axis only, so a pinned width still lets height follow the wrapped text. Size from the row with `{ fn }`, or read a column of pixel widths with `{ field: "w", scale: null }`.
@@ -47,8 +52,13 @@ Bind `width` to a field and give it an edit to make a resize handle. The channel
 width: {
   field: "w",
   scale: { range: [70, 260] },
-  edit: slide({ axis: "x", increase: "right", extent: 95, when: when.shift }),
-}
+  edit: slide({
+    axis: "x",
+    increase: "right",
+    extent: 95,
+    when: when.shift,
+  }),
+},
 ```
 
 `slide` changes the value by how far you drag, so the box stays put when you press it. `extent` is the drag distance that sweeps the whole domain. The box grows about its centre, so an `extent` of half the domain's span (`95` for a 190-wide domain) keeps the dragged edge under the pointer.
@@ -81,8 +91,12 @@ Pin `height` the same way for a fixed-size card. Leave it off and height keeps f
 ```js
 sticker({
   edits: [editText({ multiline: true })],
-  channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "note" } },
-})
+  channels: {
+    x: { field: "x" },
+    y: { field: "y" },
+    text: { field: "note" },
+  },
+});
 ```
 
 Double-click a note to type into it. The text stays where it was drawn, in the same font, wrap and colour, and a ring marks the box. Drag or double-click anywhere on the box, including the gaps between words.

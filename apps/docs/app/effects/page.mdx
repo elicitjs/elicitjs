@@ -44,10 +44,15 @@ By default, hover lights only the editable mark under the pointer. Set `others` 
 
 ```js
 effects: {
-  hovered: { neighbours: true, others: { opacity: 0.2 } },  // light the row and what it links to, fade the rest
+  // light the row and what it links to, fade the rest
+  hovered: {
+    neighbours: true,
+    others: { opacity: 0.2 },
+  },
   selected: { outline: { width: 4 } },
-  motion: true,                                              // fade every state, plain hover too
-}
+  // fade every state, plain hover too
+  motion: true,
+},
 ```
 
 </Section>

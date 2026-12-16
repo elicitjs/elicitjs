@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 300, height: 280,
-  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  width: 300,
+  height: 280,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 20,
+    left: 20,
+  },
   axes: false,
   data: [
     { cat: "A", v: 20 },
@@ -10,16 +16,23 @@ const chart = Elicit({
   ],
   schema: {
     cat: { type: "categorical" },
-    v: { type: "quantitative", domain: [0, 100] },
+    v: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
   marks: [
     donut({
-      outerRadius: 100, innerRadius: 50,
+      outerRadius: 100,
+      innerRadius: 50,
       edits: [edit.stack.edge()],
       handleSize: 6,
       channels: {
         theta: { field: "v" },
-        fill: { field: "cat", scale: { scheme: "dd" } },
+        fill: {
+          field: "cat",
+          scale: { scheme: "dd" },
+        },
       },
     }),
   ],

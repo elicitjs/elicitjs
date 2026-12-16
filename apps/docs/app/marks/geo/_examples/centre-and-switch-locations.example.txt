@@ -1,64 +1,153 @@
-const W = 520, H = 360;
+const W = 520,
+  H = 360;
 
-// Web Mercator slippy-map zoom level z → d3.geoMercator scale.
-// Roughly: z = 4 continent, z = 11 city, z = 15 neighbourhood or campus.
-const scaleForZoom = (z) => (256 * 2 ** z) / (2 * Math.PI);
+// Web Mercator slippy-map zoom level z → d3.geoMercator
+// scale. Roughly: z = 4 continent, z = 11 city, z = 15
+// neighbourhood or campus.
+const scaleForZoom = (z) =>
+  (256 * 2 ** z) / (2 * Math.PI);
 
 const PLACES = {
-  Tokyo:     { center: [139.6917, 35.6895], zoom: 11, pins: [{ lon: 139.7006, lat: 35.6896, place: "Shinjuku" }, { lon: 139.7671, lat: 35.6812, place: "Tokyo Station" }] },
-  London:    { center: [-0.1276, 51.5072],  zoom: 11, pins: [{ lon: -0.1276, lat: 51.5072, place: "Westminster" }, { lon: -0.0759, lat: 51.5055, place: "Tower Bridge" }] },
-  "New York":{ center: [-73.9857, 40.7484], zoom: 11, pins: [{ lon: -73.9857, lat: 40.7484, place: "Midtown" }, { lon: -73.9654, lat: 40.7829, place: "Central Park" }] },
-  Vancouver: { center: [-123.1207, 49.268], zoom: 12, pins: [{ lon: -123.1207, lat: 49.2827, place: "Downtown" }, { lon: -123.1560, lat: 49.2680, place: "Kitsilano" }] },
+  Tokyo: {
+    center: [139.6917, 35.6895],
+    zoom: 11,
+    pins: [
+      {
+        lon: 139.7006,
+        lat: 35.6896,
+        place: "Shinjuku",
+      },
+      {
+        lon: 139.7671,
+        lat: 35.6812,
+        place: "Tokyo Station",
+      },
+    ],
+  },
+  London: {
+    center: [-0.1276, 51.5072],
+    zoom: 11,
+    pins: [
+      {
+        lon: -0.1276,
+        lat: 51.5072,
+        place: "Westminster",
+      },
+      {
+        lon: -0.0759,
+        lat: 51.5055,
+        place: "Tower Bridge",
+      },
+    ],
+  },
+  "New York": {
+    center: [-73.9857, 40.7484],
+    zoom: 11,
+    pins: [
+      { lon: -73.9857, lat: 40.7484, place: "Midtown" },
+      {
+        lon: -73.9654,
+        lat: 40.7829,
+        place: "Central Park",
+      },
+    ],
+  },
+  Vancouver: {
+    center: [-123.1207, 49.268],
+    zoom: 12,
+    pins: [
+      {
+        lon: -123.1207,
+        lat: 49.2827,
+        place: "Downtown",
+      },
+      {
+        lon: -123.156,
+        lat: 49.268,
+        place: "Kitsilano",
+      },
+    ],
+  },
 };
 
-// A projection centred on [lon, lat] at slippy-map zoom z.
-const projectionAt = (center, zoom) => d3.geoMercator()
-  .center(center)
-  .scale(scaleForZoom(zoom))
-  .translate([W / 2, H / 2]);
+// A projection centred on [lon, lat] at slippy-map zoom
+// z.
+const projectionAt = (center, zoom) =>
+  d3
+    .geoMercator()
+    .center(center)
+    .scale(scaleForZoom(zoom))
+    .translate([W / 2, H / 2]);
 
-// Pass a live d3.geoMercator() instance to frame the first view.
-const proj = projectionAt(PLACES.Tokyo.center, PLACES.Tokyo.zoom);
+// Pass a live d3.geoMercator() instance to frame the
+// first view.
+const proj = projectionAt(
+  PLACES.Tokyo.center,
+  PLACES.Tokyo.zoom,
+);
 
 const chart = Elicit({
-  width: W, height: H,
-  margins: { top: 0, right: 0, bottom: 0, left: 0 },
+  width: W,
+  height: H,
+  margins: {
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   projection: proj,
   data: PLACES.Tokyo.pins,
   schema: {
-    lon:   { type: "quantitative" },
-    lat:   { type: "quantitative" },
+    lon: { type: "quantitative" },
+    lat: { type: "quantitative" },
     place: { type: "categorical" },
   },
   marks: [
     geoTile(),
     geoPoint({
-      size: 7, fill: "#EE7B5E", stroke: "#fff", strokeWidth: 2,
+      size: 7,
+      fill: "#EE7B5E",
+      stroke: "#fff",
+      strokeWidth: 2,
       channels: {
         lon: { field: "lon" },
         lat: { field: "lat" },
       },
-      edits: [edit.geo.move(), edit.geo.create({ defaults: { place: "new pin" } })],
+      edits: [
+        edit.geo.move(),
+        edit.geo.create({
+          defaults: { place: "new pin" },
+        }),
+      ],
     }),
   ],
 });
 mount(chart.dom());
 
 const controls = document.createElement("div");
-controls.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font:12px system-ui";
+controls.style.cssText =
+  "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font:12px system-ui";
 const readout = document.createElement("span");
 readout.style.color = "#6F8294";
 
-// The lon and lat window a centre and a zoom level show.
+// The lon and lat window a centre and a zoom level
+// show.
 const windowAt = (center, zoom) => {
   const p = projectionAt(center, zoom);
   return {
-    lon: [p.invert([0, H / 2])[0], p.invert([W, H / 2])[0]],
-    lat: [p.invert([W / 2, H])[1], p.invert([W / 2, 0])[1]],
+    lon: [
+      p.invert([0, H / 2])[0],
+      p.invert([W, H / 2])[0],
+    ],
+    lat: [
+      p.invert([W / 2, H])[1],
+      p.invert([W / 2, 0])[1],
+    ],
   };
 };
 
-// The lon and lat domains are the map's view, so setDomain() moves it.
+// The lon and lat domains are the map's view, so
+// setDomain() moves it.
 const goTo = (name) => {
   const { center, zoom, pins } = PLACES[name];
   const { lon, lat } = windowAt(center, zoom);
@@ -72,7 +161,8 @@ for (const name of Object.keys(PLACES)) {
   const b = document.createElement("button");
   b.textContent = name;
   b.onclick = () => goTo(name);
-  b.style.cssText = "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
+  b.style.cssText =
+    "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
   controls.append(b);
 }
 controls.append(readout);

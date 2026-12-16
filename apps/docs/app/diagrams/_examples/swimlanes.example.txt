@@ -3,47 +3,161 @@ const header = (d) => d.kind === "header";
 const step = (d) => d.kind === "step";
 
 const chart = Elicit({
-  width: 600, height: 300,
-  margins: { top: 12, right: 12, bottom: 12, left: 12 },
+  width: 600,
+  height: 300,
+  margins: {
+    top: 12,
+    right: 12,
+    bottom: 12,
+    left: 12,
+  },
   axes: false,
-  // The lanes and their headers are the frame: only the steps move.
-  lock: (d, i, table) => table === "nodes" && d.kind !== "step",
+  // The lanes and their headers are the frame: only the
+  // steps move.
+  lock: (d, i, table) =>
+    table === "nodes" && d.kind !== "step",
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        kind: { type: "categorical", domain: ["header", "lane", "step"] },
-        label: { type: "categorical", open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
-        w: { type: "quantitative", domain: [0, 600] },
-        h: { type: "quantitative", domain: [0, 400] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        kind: {
+          type: "categorical",
+          domain: ["header", "lane", "step"],
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        w: {
+          type: "quantitative",
+          domain: [0, 600],
+        },
+        h: {
+          type: "quantitative",
+          domain: [0, 400],
+        },
       },
       // Which lane each step is in: who does it.
       nesting: {
         nesting: true,
-        fields: { child: { type: "child" }, parent: { type: "parent" } },
+        fields: {
+          child: { type: "child" },
+          parent: { type: "parent" },
+        },
       },
       flows: {
         directed: true,
-        fields: { source: { type: "source" }, target: { type: "target" } },
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
       },
     },
   },
   data: {
     nodes: [
-      { id: "h1", kind: "header", label: "Customer", x: 8.33, y: 83.33, w: 96, h: 92 },
-      { id: "h2", kind: "header", label: "Support", x: 8.33, y: 50, w: 96, h: 92 },
-      { id: "h3", kind: "header", label: "Engineering", x: 8.33, y: 16.67, w: 96, h: 92 },
-      { id: "customer", kind: "lane", label: "", x: 58.33, y: 83.33, w: 480, h: 92 },
-      { id: "support", kind: "lane", label: "", x: 58.33, y: 50, w: 480, h: 92 },
-      { id: "eng", kind: "lane", label: "", x: 58.33, y: 16.67, w: 480, h: 92 },
-      { id: "report", kind: "step", label: "Report a bug", x: 25, y: 83.33 },
-      { id: "triage", kind: "step", label: "Triage", x: 41.67, y: 50 },
-      { id: "fix", kind: "step", label: "Fix and test", x: 58.33, y: 16.67 },
-      { id: "tell", kind: "step", label: "Tell the customer", x: 75, y: 50 },
-      { id: "confirm", kind: "step", label: "Confirm the fix", x: 91.67, y: 83.33 },
+      {
+        id: "h1",
+        kind: "header",
+        label: "Customer",
+        x: 8.33,
+        y: 83.33,
+        w: 96,
+        h: 92,
+      },
+      {
+        id: "h2",
+        kind: "header",
+        label: "Support",
+        x: 8.33,
+        y: 50,
+        w: 96,
+        h: 92,
+      },
+      {
+        id: "h3",
+        kind: "header",
+        label: "Engineering",
+        x: 8.33,
+        y: 16.67,
+        w: 96,
+        h: 92,
+      },
+      {
+        id: "customer",
+        kind: "lane",
+        label: "",
+        x: 58.33,
+        y: 83.33,
+        w: 480,
+        h: 92,
+      },
+      {
+        id: "support",
+        kind: "lane",
+        label: "",
+        x: 58.33,
+        y: 50,
+        w: 480,
+        h: 92,
+      },
+      {
+        id: "eng",
+        kind: "lane",
+        label: "",
+        x: 58.33,
+        y: 16.67,
+        w: 480,
+        h: 92,
+      },
+      {
+        id: "report",
+        kind: "step",
+        label: "Report a bug",
+        x: 25,
+        y: 83.33,
+      },
+      {
+        id: "triage",
+        kind: "step",
+        label: "Triage",
+        x: 41.67,
+        y: 50,
+      },
+      {
+        id: "fix",
+        kind: "step",
+        label: "Fix and test",
+        x: 58.33,
+        y: 16.67,
+      },
+      {
+        id: "tell",
+        kind: "step",
+        label: "Tell the customer",
+        x: 75,
+        y: 50,
+      },
+      {
+        id: "confirm",
+        kind: "step",
+        label: "Confirm the fix",
+        x: 91.67,
+        y: 83.33,
+      },
     ],
     nesting: [
       { child: "report", parent: "customer" },
@@ -61,13 +175,21 @@ const chart = Elicit({
   },
   constraints: [
     // A step goes in a lane.
-    constraints.contain({ parent: lane, child: step }),
+    constraints.contain({
+      parent: lane,
+      child: step,
+    }),
   ],
   layout: [
-    // No `fit`: each lane keeps its size, and its steps stay inside it.
+    // No `fit`: each lane keeps its size, and its steps
+    // stay inside it.
     layout.hierarchy.contain({ padding: 8 }),
-    // Steps in a lane keep apart. The lanes tile the plot, so they take no part.
-    layout.dodge({ gap: 12, in: "containers" }),
+    // Steps in a lane keep apart. The lanes tile the
+    // plot, so they take no part.
+    layout.dodge({
+      gap: 12,
+      in: "containers",
+    }),
   ],
   marks: [
     rect({
@@ -78,8 +200,14 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
       },
     }),
     // A lane's header: who does the steps in it.
@@ -90,8 +218,14 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
       },
     }),
     text({
@@ -101,9 +235,14 @@ const chart = Elicit({
       fill: "#334155",
       // Above the middle, clear of the + beside it.
       dy: -18,
-      channels: { x: { field: "x" }, y: { field: "y" }, text: { field: "label" } },
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        text: { field: "label" },
+      },
     }),
-    // A step: drag it to another lane to hand it to someone else.
+    // A step: drag it to another lane to hand it to
+    // someone else.
     sticker({
       where: step,
       fill: "#ECFDF5",
@@ -115,19 +254,38 @@ const chart = Elicit({
       maxWidth: 84,
       minHeight: 44,
       edits: [
-        move({ channels: ["x", "y"], mode: "relative" }),
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
         edit.hierarchy.nest(),
         editText({ multiline: true }),
-        // gesture: "commit" is a gesture no pointer makes: only the UI fires these.
-        // A step made inside a lane joins it.
-        create({ name: "addStep", gesture: "commit", defaults: { kind: "step", label: "New step" } }),
-        remove({ name: "removeStep", gesture: "commit" }),
+        // gesture: "commit" is a gesture no pointer
+        // makes: only the UI fires these. A step made
+        // inside a lane joins it.
+        create({
+          name: "addStep",
+          gesture: "commit",
+          defaults: {
+            kind: "step",
+            label: "New step",
+          },
+        }),
+        remove({
+          name: "removeStep",
+          gesture: "commit",
+        }),
       ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        ports: { value: true, edit: edit.network.connect({ table: "flows" }) },
+        ports: {
+          value: true,
+          edit: edit.network.connect({
+            table: "flows",
+          }),
+        },
       },
     }),
     link({
@@ -137,29 +295,68 @@ const chart = Elicit({
       cornerRadius: 6,
       stroke: "#64748B",
       strokeWidth: 1.5,
-      edits: [edit.network.rewire(), remove({ name: "unlink", gesture: "commit" })],
+      edits: [
+        edit.network.rewire(),
+        remove({
+          name: "unlink",
+          gesture: "commit",
+        }),
+      ],
     }),
   ],
 });
 mount(chart.dom());
 
 // A new step at a point in a lane: it joins the lane.
-const addStep = (at) => chart.control("addStep").emit({ type: "commit", ...at });
+const addStep = (at) =>
+  chart.control("addStep").emit({
+    type: "commit",
+    ...at,
+  });
 
-ui.attach(chart, [
-  // Beside a lane's header: + adds a step at the start of the lane.
-  ui.actions({
-    on: { mark: "lane" },
-    placement: "left",
-    items: [{ icon: "plus", label: "Add a step", onClick: (lane) => addStep({ x: lane.box.x + 60, y: lane.center.y }) }],
-  }),
-  // Beside a flow: remove it.
-  ui.actions({ on: { mark: "flow" }, items: [{ edit: "unlink", icon: "trash", label: "Remove flow" }] }),
-  ui.contextMenu({
-    items: [
-      { label: "Add a step here", icon: "plus", on: { mark: "lane" }, onSelect: ({ point }) => addStep(point) },
-      { edit: "removeStep", label: "Remove step" },
-      { edit: "unlink", label: "Remove flow" },
-    ],
-  }),
-], { motion: true });
+ui.attach(
+  chart,
+  [
+    // Beside a lane's header: + adds a step at the
+    // start of the lane.
+    ui.actions({
+      on: { mark: "lane" },
+      placement: "left",
+      items: [
+        {
+          icon: "plus",
+          label: "Add a step",
+          onClick: (lane) =>
+            addStep({
+              x: lane.box.x + 60,
+              y: lane.center.y,
+            }),
+        },
+      ],
+    }),
+    // Beside a flow: remove it.
+    ui.actions({
+      on: { mark: "flow" },
+      items: [
+        {
+          edit: "unlink",
+          icon: "trash",
+          label: "Remove flow",
+        },
+      ],
+    }),
+    ui.contextMenu({
+      items: [
+        {
+          label: "Add a step here",
+          icon: "plus",
+          on: { mark: "lane" },
+          onSelect: ({ point }) => addStep(point),
+        },
+        { edit: "removeStep", label: "Remove step" },
+        { edit: "unlink", label: "Remove flow" },
+      ],
+    }),
+  ],
+  { motion: true },
+);

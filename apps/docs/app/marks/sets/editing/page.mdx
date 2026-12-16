@@ -24,11 +24,14 @@ Pair `edit.move({ channels: ["x", "y"], mode: "relative" })` on the item mark wi
 
 ```js
 edits: [
-  edit.move({ channels: ["x", "y"], mode: "relative" }),
+  edit.move({
+    channels: ["x", "y"],
+    mode: "relative",
+  }),
   edit.sets.assign({ when: edit.when.plain }),
-  edit.sets.join({   when: edit.when.shift }),
-  edit.sets.leave({  when: edit.when.alt   }),
-]
+  edit.sets.join({ when: edit.when.shift }),
+  edit.sets.leave({ when: edit.when.alt }),
+],
 ```
 
 - `edit.sets.assign()` replaces the item&rsquo;s memberships with every container enclosing the drop point, or clears all memberships over empty space.

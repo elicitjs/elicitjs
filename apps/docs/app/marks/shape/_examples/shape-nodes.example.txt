@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 460, height: 280,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 460,
+  height: 280,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,16 +14,32 @@ const chart = Elicit({
       stations: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          kind: { type: "categorical", domain: ["source", "relay", "sink"] },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          kind: {
+            type: "categorical",
+            domain: ["source", "relay", "sink"],
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       feeds: {
         role: "links",
         directed: true,
-        fields: { source: { type: "source" }, target: { type: "target" } },
+        fields: {
+          source: { type: "source" },
+          target: { type: "target" },
+        },
       },
     },
   },
@@ -36,16 +58,40 @@ const chart = Elicit({
     ],
   },
   marks: [
-    link({ stroke: "#94A5B3", strokeWidth: 1.5, edits: [edit.network.rewire()] }),
+    link({
+      stroke: "#94A5B3",
+      strokeWidth: 1.5,
+      edits: [edit.network.rewire()],
+    }),
     shape({
       size: 14,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
-        symbol: { field: "kind", scale: { range: ["triangle", "circle", "square"] } },
-        fill: { field: "kind", scale: { range: ["#7DB86B", "#50AEB7", "#EE7B5E"] } },
-        // Drag from a port to another station to link them.
-        ports: { value: true, edit: edit.network.connect() },
+        symbol: {
+          field: "kind",
+          scale: {
+            range: ["triangle", "circle", "square"],
+          },
+        },
+        fill: {
+          field: "kind",
+          scale: {
+            range: ["#7DB86B", "#50AEB7", "#EE7B5E"],
+          },
+        },
+        // Drag from a port to another station to link
+        // them.
+        ports: {
+          value: true,
+          edit: edit.network.connect(),
+        },
       },
     }),
   ],

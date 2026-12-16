@@ -59,7 +59,8 @@ TypeScript distinguishes a view with just chart options from a dataset with a `s
 
 ```ts
 const spec = compile(json); // json is a JsonSpec
-if (spec.schema) Elicit({ ...spec, schema: spec.schema });
+if (spec.schema)
+  Elicit({ ...spec, schema: spec.schema });
 else ds.chart(spec);
 ```
 
@@ -225,8 +226,11 @@ Validate a spec with any draft 2020-12 validator, such as Ajv:
 import Ajv2020 from "ajv/dist/2020.js";
 import schema from "elicitjs/spec.schema.json" with { type: "json" };
 
-const validate = new Ajv2020({ strict: false }).compile(schema);
-if (!validate(json)) console.log(validate.errors); // e.g. /marks/0 must NOT have additional properties
+const validate = new Ajv2020({ strict: false }).compile(
+  schema,
+);
+// e.g. /marks/0 must NOT have additional properties
+if (!validate(json)) console.log(validate.errors);
 ```
 
 To have a language model write specs, give it the schema as a tool's input schema, so the tool's input is the spec. Each descriptor closes its key set with `additionalProperties: false`, so a decoder that enforces the schema cannot invent an option. The schema is about 128 KB, around 35,000 tokens. Providers limit the size and the keywords they accept for constrained decoding, so check yours before turning it on.

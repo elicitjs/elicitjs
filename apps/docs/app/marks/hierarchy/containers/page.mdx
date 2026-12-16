@@ -30,10 +30,15 @@ Containment splits cleanly into two pieces: **eligibility** (a pure-data invaria
 
 ```js
 constraints: [
-  constraints.contain({ parent: (d) => d.kind === "group" }),
+  constraints.contain({
+    parent: (d) => d.kind === "group",
+  }),
 ],
 layout: [
-  layout.hierarchy.contain({ padding: 12, fit: true }),
+  layout.hierarchy.contain({
+    padding: 12,
+    fit: true,
+  }),
 ],
 ```
 
@@ -41,14 +46,24 @@ When a chart draws different kinds of node with separate marks, or when one mark
 
 ```js
 rect({
-  contains: { where: (d) => d.kind === "group", padding: 12, fit: true },
+  contains: {
+    where: (d) => d.kind === "group",
+    padding: 12,
+    fit: true,
+  },
   channels: {
     x: { field: "x" },
     y: { field: "y" },
-    width: { field: "w", scale: null },
-    height: { field: "h", scale: null },
+    width: {
+      field: "w",
+      scale: null,
+    },
+    height: {
+      field: "h",
+      scale: null,
+    },
   },
-})
+});
 ```
 
 `contains: true` lets every row drawn by that mark hold others, and `contains: (d) => …` picks rows with default padding. `scale: null` reads `w` and `h` as pixels.
@@ -58,7 +73,11 @@ A container paints beneath its contents, in whatever order their marks come. A `
 A fitted container writes its size back to the mark's size fields (`width`/`height`, `size`, `rx`/`ry`, or `x1`/`x2`/`y1`/`y2`), so a resize edit leaves those fitted columns alone while an empty container stays editable. When a container loses its last child, it returns to each fitted column's schema `default` and keeps its top-left corner. Declare a `default` for every fitted column; without one, the container shrinks to its padding and logs a warning.
 
 ```js
-w: { type: "quantitative", domain: [0, 600], default: 130 },
+w: {
+  type: "quantitative",
+  domain: [0, 600],
+  default: 130,
+},
 ```
 
 The fitted size is in the data, so other channels can read it. The examples here place a group's name from its `h` column.
@@ -96,9 +115,17 @@ Every container keeps `padding` between its edge and its contents. The default i
 
 ```js
 layout: [
-  layout.hierarchy.contain({ padding: { top: 30, right: 12, bottom: 12, left: 12 }, fit: true }),
+  layout.hierarchy.contain({
+    padding: {
+      top: 30,
+      right: 12,
+      bottom: 12,
+      left: 12,
+    },
+    fit: true,
+  }),
   layout.dodge({ gap: 10 }),
-]
+],
 ```
 
 A fitted container is sized to leave that room. A container with a size of its own moves its contents inside it.

@@ -25,10 +25,24 @@ An annotation sits outside the plot on its `side` (`'right'` by default, or `'to
 `at` says what the annotation points at:
 
 ```js
-guides.annotate("Drag 2025", { at: { mark: "bars", index: 3 } })   // that row's piece
-guides.annotate("Drag a bar", { at: { mark: "bars" } })            // the piece nearest the annotation's side
-guides.annotate("Break-even", { at: { x: 100, y: 50 } })           // a point in data values
-guides.annotate("Your forecast")                                   // the plot
+// that row's piece
+guides.annotate("Drag 2025", {
+  at: {
+    mark: "bars",
+    index: 3,
+  },
+});
+// the piece nearest the annotation's side
+guides.annotate("Drag a bar", { at: { mark: "bars" } });
+// a point in data values
+guides.annotate("Break-even", {
+  at: {
+    x: 100,
+    y: 50,
+  },
+});
+// the plot
+guides.annotate("Your forecast");
 ```
 
 `line` is `'elbow'` (default), `'straight'` or `false`. The text wraps at `width` px: 140 beside the plot, 240 above or below it. `fill`, `stroke` and `fontSize` style the text and the line; the theme's tokens are at `theme.guide.annotate`.

@@ -53,9 +53,19 @@ Bring the pointer to a link and its icons appear beside it, where the pointer me
 `links: { items }` adds icons of your own after these, in the shape of [`ui.actions`](/ui#actions) items. An item with `edit` fires that edit on the link. One with `onClick` gets the link's view, so it can write the link's row:
 
 ```js
-ui.network({ links: { items: [
-  { icon: "minus", label: "Make it −", show: (v) => v.datum?.sign !== "-", onClick: (v) => chart.control("sign", v.index).set("-") },
-] } })
+ui.network({
+  links: {
+    items: [
+      {
+        icon: "minus",
+        label: "Make it −",
+        show: (v) => v.datum?.sign !== "-",
+        onClick: (v) =>
+          chart.control("sign", v.index).set("-"),
+      },
+    ],
+  },
+});
 ```
 
 </Section>

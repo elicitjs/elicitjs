@@ -22,18 +22,26 @@ The Du Bois wrapped bar chart (Karduni et al., CHI 2020) turns his fold into a r
 **1. Declare the answer.** One row per bar. The `schema` gives `value` its type and domain.
 
 ```js
-data: [{ name: "A", value: 3000 }, { name: "B", value: 1750 }, /* … */],
+data: [
+  { name: "A", value: 3000 },
+  { name: "B", value: 1750 } /* … */,
+],
 schema: {
-  name:  { type: "categorical" },
-  value: { type: "quantitative", domain: [0, MAX] },
+  name: { type: "categorical" },
+  value: {
+    type: "quantitative",
+    domain: [0, MAX],
+  },
 },
 ```
 
 **2. Choose the threshold and the wrap.** The first lane holds `THRESH`. Each lane after it runs back to `WRAP * THRESH`, so it holds `LANE`. With `WRAP = 0` a lane runs back to zero and holds `THRESH`. A wrap steps down `STEP` of a row.
 
 ```js
-const THRESH = 1500, WRAP = 0, MAX = 6000;
-const LANE = (1 - WRAP) * THRESH;   // 1,500
+const THRESH = 1500,
+  WRAP = 0,
+  MAX = 6000;
+const LANE = (1 - WRAP) * THRESH; // 1,500
 const STEP = 0.3;
 ```
 
@@ -47,20 +55,34 @@ const y = (level) => TOP + level * ROW;
 **4. Give each row its level.** A row starts below the rows before it, plus the steps their wraps take. The level reads the live rows, so when a bar wraps into another lane, the rows below it move down.
 
 ```js
-const wraps = (v) => (v > THRESH ? Math.ceil((v - THRESH) / LANE - 1e-9) : 0);
+const wraps = (v) =>
+  v > THRESH
+    ? Math.ceil((v - THRESH) / LANE - 1e-9)
+    : 0;
 const levelOf = (i, rows) =>
-  rows.slice(0, i).reduce((level, d) => level + 1 + STEP * wraps(d.value), 0);
+  rows
+    .slice(0, i)
+    .reduce(
+      (level, d) => level + 1 + STEP * wraps(d.value),
+      0,
+    );
 ```
 
 **5. Write the route.** The **route** is the longest bar a row allows, as an SVG path. Each `M` starts a lane. The route runs right to `THRESH`, steps down, runs back to `WRAP * THRESH`, and repeats until it holds `MAX`. Only lanes hold value, so the steps between them count for nothing.
 
 ```js
 function routeOf(i, rows) {
-  let level = levelOf(i, rows), from = 0, to = THRESH, held = THRESH;
+  let level = levelOf(i, rows),
+    from = 0,
+    to = THRESH,
+    held = THRESH;
   let d = `M${x(from)},${y(level)}L${x(to)},${y(level)}`;
   while (held < MAX) {
     level += STEP;
-    [from, to] = [to, to === THRESH ? WRAP * THRESH : THRESH];
+    [from, to] = [
+      to,
+      to === THRESH ? WRAP * THRESH : THRESH,
+    ];
     d += `M${x(from)},${y(level)}L${x(to)},${y(level)}`;
     held += LANE;
   }

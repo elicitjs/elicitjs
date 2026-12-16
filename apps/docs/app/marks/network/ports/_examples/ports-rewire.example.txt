@@ -1,21 +1,46 @@
 const chart = Elicit({
-  width: 460, height: 280,
-  margins: { top: 28, right: 24, bottom: 24, left: 24 },
+  width: 460,
+  height: 280,
+  margins: {
+    top: 28,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        name: { type: "categorical", open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        name: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
       },
       links: {
         source: { type: "source" },
         target: { type: "target" },
-        sourceSide: { type: "categorical", domain: ["left", "right"] },
-        targetSide: { type: "categorical", domain: ["left", "right"] },
+        sourceSide: {
+          type: "categorical",
+          domain: ["left", "right"],
+        },
+        targetSide: {
+          type: "categorical",
+          domain: ["left", "right"],
+        },
       },
     },
   },
@@ -26,8 +51,18 @@ const chart = Elicit({
       { id: "c", name: "Cleo", x: 50, y: 20 },
     ],
     links: [
-      { source: "a", target: "c", sourceSide: "right", targetSide: "left" },
-      { source: "c", target: "b", sourceSide: "right", targetSide: "left" },
+      {
+        source: "a",
+        target: "c",
+        sourceSide: "right",
+        targetSide: "left",
+      },
+      {
+        source: "c",
+        target: "b",
+        sourceSide: "right",
+        targetSide: "left",
+      },
     ],
   },
   marks: [
@@ -47,10 +82,16 @@ const chart = Elicit({
       size: 10,
       fill: "#50AEB7",
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"] }) },
+        x: {
+          field: "x",
+          edit: move({ channels: ["x", "y"] }),
+        },
         y: { field: "y" },
         text: { field: "name" },
-        ports: { value: ["left", "right"], edit: edit.network.connect() },
+        ports: {
+          value: ["left", "right"],
+          edit: edit.network.connect(),
+        },
       },
     }),
   ],

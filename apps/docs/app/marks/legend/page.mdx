@@ -87,7 +87,10 @@ A quantitative `fill` resolves to a sequential colour scale, so the same `legend
 The radii come from the channel's scale. `size` defaults to a **linear radius**, so the same pointer movement makes the same change in value anywhere on the scale. Pass `scale: "sqrt"` on the channel for linear area instead, the convention for a static read. The legend follows either way.
 
 ```js
-size: { field: "people", scale: "sqrt" }
+size: {
+  field: "people",
+  scale: "sqrt",
+},
 ```
 
 <Example
@@ -161,7 +164,7 @@ A scale belongs to one encoding, so two marks colouring by different fields get 
 When you compose a legend **by hand** for a channel that carries two encodings, say which with `field`:
 
 ```js
-legendColor({ field: "goal" })
+legendColor({ field: "goal" });
 ```
 
 With one encoding on the channel, leave `field` out. With two and no `field`, the legend takes the first and logs a warning naming both.
@@ -183,7 +186,10 @@ fill: { field: "group", legend: false }   // suppress under legends: true
 A picker goes in the same place. The gesture happens on the legend, and the bars stay inert.
 
 ```js
-fill: { field: "group", legend: { edit: edit.legend.category() } }
+fill: {
+  field: "group",
+  legend: { edit: edit.legend.category() },
+},
 ```
 
 <Example

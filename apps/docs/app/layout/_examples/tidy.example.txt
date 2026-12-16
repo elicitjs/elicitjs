@@ -1,14 +1,33 @@
 const chart = Elicit({
-  width: 520, height: 300,
-  margins: { top: 16, right: 16, bottom: 16, left: 16 },
+  width: 520,
+  height: 300,
+  margins: {
+    top: 16,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
-    id: { type: "categorical", key: true },
-    label: { type: "categorical", open: true },
-    x: { type: "quantitative", domain: [0, 100] },
-    y: { type: "quantitative", domain: [0, 100] },
+    id: {
+      type: "categorical",
+      key: true,
+    },
+    label: {
+      type: "categorical",
+      open: true,
+    },
+    x: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    y: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
-  // A rough sketch: nearly in rows and columns, one card on top of another.
+  // A rough sketch: nearly in rows and columns, one
+  // card on top of another.
   data: [
     { id: "a", label: "Idea", x: 14, y: 78 },
     { id: "b", label: "Research", x: 47, y: 82 },
@@ -20,7 +39,10 @@ const chart = Elicit({
     { id: "h", label: "Docs", x: 24, y: 17 },
   ],
   layout: [
-    layout.tidy({ snap: 20, gap: 10 }),
+    layout.tidy({
+      snap: 20,
+      gap: 10,
+    }),
   ],
   marks: [
     sticker({
@@ -28,7 +50,13 @@ const chart = Elicit({
       stroke: "#6B4A1D",
       cornerRadius: 6,
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
         y: { field: "y" },
         text: { field: "label" },
       },

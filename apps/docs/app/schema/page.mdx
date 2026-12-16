@@ -47,8 +47,11 @@ const schema = {
   party: "categorical",
   share: [0, 100],
   region: ["North", "South"],
-  year: { type: "temporal", domain: ["2020-01-01", "2025-01-01"] }
-}
+  year: {
+    type: "temporal",
+    domain: ["2020-01-01", "2025-01-01"],
+  },
+};
 ```
 
 - A measurement name such as `"categorical"` means `{ type: "categorical" }`.
@@ -67,9 +70,15 @@ The name `fields` identifies a table’s columns. To use it as a column name, pu
 
 ```js
 schema: {
-  age: { type: "quantitative", domain: [18, 80] },
-  belief: { type: "quantitative", domain: [0, 1] },
-}
+  age: {
+    type: "quantitative",
+    domain: [18, 80],
+  },
+  belief: {
+    type: "quantitative",
+    domain: [0, 1],
+  },
+},
 ```
 
 Leave one end of a numeric or temporal domain open with `null`: `domain: [0, null]` keeps a value at or above 0, with no ceiling. JSON has no `Infinity`, so `null` is the spelling in both JavaScript and JSON. The axis reaches the furthest row on the open side.
@@ -85,16 +94,26 @@ schema: {
   structure: "network",
   tables: {
     nodes: {
-      id: { type: "categorical", key: true, open: true },
-      x: { type: "quantitative", domain: [0, 100] },
-      y: { type: "quantitative", domain: [0, 100] },
+      id: {
+        type: "categorical",
+        key: true,
+        open: true,
+      },
+      x: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
+      y: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
     },
     links: {
       source: { type: "source" },
       target: { type: "target" },
     },
   },
-}
+},
 ```
 
 For a network, `getData()` and `onChange` report arrays keyed by table name. You can also pass this shape to `data` and `setData()`. A bare array supplies the primary table. Omitted tables start empty.
@@ -138,7 +157,13 @@ With no `table`, a mark draws the **primary** table: the only one on a `structur
 Use `table` when you want an ordinary mark over another table:
 
 ```js
-barY({ table: "links", channels: { x: "source", y: "strength" } })
+barY({
+  table: "links",
+  channels: {
+    x: "source",
+    y: "strength",
+  },
+});
 ```
 
 An edit on that mark writes rows of that table, and `getData()` shows the change there. A name the schema does not declare is reported, and the mark falls back to the primary table.

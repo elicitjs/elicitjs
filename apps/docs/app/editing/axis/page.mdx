@@ -236,7 +236,10 @@ It writes the domain as given. Clamp to the declared domain yourself when zoomin
 const zoomBy = (k) => {
   const [lo, hi] = chart.getSchema().week.domain;
   const half = Math.min((hi - lo) * k, 52) / 2;
-  const mid = Math.min(Math.max((lo + hi) / 2, half), 52 - half);
+  const mid = Math.min(
+    Math.max((lo + hi) / 2, half),
+    52 - half,
+  );
   chart.setDomain("week", [mid - half, mid + half]);
 };
 ```

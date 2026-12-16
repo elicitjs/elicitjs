@@ -29,9 +29,13 @@ Make the chart, then attach the parts you want. `ui.contextMenu`, `ui.actions` a
 
 ```js
 const chart = Elicit(spec);
-const layer = ui.attach(chart, [ui.contextMenu(), ui.handles()]);
+const layer = ui.attach(chart, [
+  ui.contextMenu(),
+  ui.handles(),
+]);
 
-layer.detach();   // take the parts down; chart.destroy() does it too
+// take the parts down; chart.destroy() does it too
+layer.detach();
 ```
 
 The layer has no JSON form. A chart built with `compile(json)` takes the same `ui.attach` call.
@@ -43,7 +47,9 @@ The layer has no JSON form. A chart built with `compile(json)` takes the same `u
 Pass `{ motion: true }` to fade the parts in as they appear. Icons and handles fade out as they go, and menus fade in. `{ motion: { duration } }` sets the time in milliseconds (150 by default). With reduced motion turned on in the reader's system, they appear at once.
 
 ```js
-ui.attach(chart, [ui.actions(), ui.handles()], { motion: true });
+ui.attach(chart, [ui.actions(), ui.handles()], {
+  motion: true,
+});
 ```
 
 The chart's own feedback fades with `effects.motion`. See [Fade in and out](/effects#motion).
@@ -64,9 +70,16 @@ An edit placed on a mark also answers the pointer. For an edit only the UI shoul
 
 ```js
 edits: [
-  create({ name: "add", gesture: "commit" }),      // from a menu, never from a click
-  remove({ name: "delete", gesture: "commit" }),
-]
+  // from a menu, never from a click
+  create({
+    name: "add",
+    gesture: "commit",
+  }),
+  remove({
+    name: "delete",
+    gesture: "commit",
+  }),
+],
 ```
 
 A part names its edit, so the edit's `when` is not asked. `when` chooses between pointer gestures.
@@ -225,7 +238,15 @@ The built-in parts use only this context and the chart's public methods.
 The layer takes its colours and sizes from `theme.ui`: `surface`, `ink`, `muted`, `border`, `accent`, `danger`, `shadow`, `radius`, `size`, `gap` and `fontSize`. Set them in [`spec.theme`](/theming) like any other token.
 
 ```js
-Elicit({ ...spec, theme: { ui: { accent: "#7c3aed", size: 26 } } });
+Elicit({
+  ...spec,
+  theme: {
+    ui: {
+      accent: "#7c3aed",
+      size: 26,
+    },
+  },
+});
 ```
 
 The tokens reach the page as CSS variables on the layer (`--elicit-ui-accent`, `--elicit-ui-size`, …), and every control has a class: `elicit-ui-button`, `elicit-ui-menu`, `elicit-ui-item`, `elicit-ui-handle`. Override either from your own stylesheet.

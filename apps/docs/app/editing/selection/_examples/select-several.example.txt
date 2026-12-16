@@ -1,14 +1,20 @@
 const chart = Elicit({
-  width: 380, height: 210,
-  margins: { top: 20, right: 16, bottom: 30, left: 40 },
+  width: 380,
+  height: 210,
+  margins: {
+    top: 20,
+    right: 16,
+    bottom: 30,
+    left: 40,
+  },
   data: [
     { name: "A", value: 12, group: "North" },
-    { name: "B", value: 8,  group: "South" },
-    { name: "C", value: 15, group: "East"  },
-    { name: "D", value: 6,  group: "West"  },
+    { name: "B", value: 8, group: "South" },
+    { name: "C", value: 15, group: "East" },
+    { name: "D", value: 6, group: "West" },
   ],
   schema: {
-    name:  ["A", "B", "C", "D"],
+    name: ["A", "B", "C", "D"],
     group: ["North", "South", "East", "West"],
     value: [0, 16],
   },
@@ -17,9 +23,12 @@ const chart = Elicit({
       channels: {
         x: "name",
         y: "value",
-        fill: { field: "group", edit: edit.legend.category() },
+        fill: {
+          field: "group",
+          edit: edit.legend.category(),
+        },
       },
-      edits: [ edit.select({ multi: true }) ]
+      edits: [edit.select({ multi: true })],
     }),
   ],
 });
@@ -27,5 +36,8 @@ mount(chart.dom());
 
 const high = document.createElement("button");
 high.textContent = "Select values above 10";
-high.onclick = () => chart.selectWhere(row => row.value > 10, { all: true });
+high.onclick = () =>
+  chart.selectWhere((row) => row.value > 10, {
+    all: true,
+  });
 mount(high);

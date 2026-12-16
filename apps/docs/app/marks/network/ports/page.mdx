@@ -122,15 +122,24 @@ A **port** is a dot at the middle of a node's side, on its outline, where a link
 ```js
 sticker({
   channels: {
-    x: { field: "x", edit: move({ channels: ["x", "y"], mode: "relative" }) },
+    x: {
+      field: "x",
+      edit: move({
+        channels: ["x", "y"],
+        mode: "relative",
+      }),
+    },
     y: { field: "y" },
     text: { field: "label" },
     ports: {
-      value: { out: ["right"], in: ["left"] },
+      value: {
+        out: ["right"],
+        in: ["left"],
+      },
       edit: edit.network.connect(),
     },
   },
-})
+});
 ```
 
 The value sets which edges a link may use. Use `fn` or `field` instead of `value` to vary it per node.
@@ -192,7 +201,7 @@ link({
     sourceSide: { field: "fromSide" },
     targetSide: { field: "toSide" },
   },
-})
+});
 ```
 
 The gestures write those columns, and write the links table's `source` and `target` columns:

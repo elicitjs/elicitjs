@@ -1,6 +1,12 @@
-const chart = Elicit(widgets.interval({
-  question: "Your estimate, ± the same either way",
-  value: { mean: 50, lo: 35, hi: 65 },
-  symmetric: true,
-}));
+const chart = Elicit(
+  widgets.interval({
+    question: "Your estimate, ± the same either way",
+    value: {
+      mean: 50,
+      lo: 35,
+      hi: 65,
+    },
+    symmetric: true,
+  }),
+);
 mount(chart.dom());

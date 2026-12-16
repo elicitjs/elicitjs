@@ -1,7 +1,14 @@
 const chart = Elicit({
-  width: 520, height: 360,
-  margins: { top: 0, right: 0, bottom: 0, left: 0 },
-  // No GeoJSON needed: fit the projection to a two-corner lon/lat box.
+  width: 520,
+  height: 360,
+  margins: {
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  // No GeoJSON needed: fit the projection to a
+  // two-corner lon/lat box.
   projection: {
     type: "mercator",
     domain: {
@@ -14,23 +21,32 @@ const chart = Elicit({
   },
   data: [
     { lon: -123.1207, lat: 49.2827, place: "Downtown" },
-    { lon: -123.1560, lat: 49.2680, place: "Kitsilano" },
+    { lon: -123.156, lat: 49.268, place: "Kitsilano" },
   ],
   schema: {
-    lon:   { type: "quantitative" },
-    lat:   { type: "quantitative" },
+    lon: { type: "quantitative" },
+    lat: { type: "quantitative" },
     place: { type: "categorical" },
   },
   marks: [
-    geoTile(),   // defaults to OSM standard + its attribution
+    // defaults to OSM standard + its attribution
+    geoTile(),
 
     geoPoint({
-      size: 7, fill: "#EE7B5E", stroke: "#fff", strokeWidth: 2,
+      size: 7,
+      fill: "#EE7B5E",
+      stroke: "#fff",
+      strokeWidth: 2,
       channels: {
         lon: { field: "lon" },
         lat: { field: "lat" },
       },
-      edits: [edit.geo.move(), edit.geo.create({ defaults: { place: "new pin" } })],
+      edits: [
+        edit.geo.move(),
+        edit.geo.create({
+          defaults: { place: "new pin" },
+        }),
+      ],
     }),
   ],
 });

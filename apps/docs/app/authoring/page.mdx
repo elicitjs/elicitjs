@@ -131,11 +131,23 @@ Put a whole-dataset plane gesture (`create`, `rotate`, …) on exactly one mark.
 Import helpers by name from `elicitjs/authoring` or use the `authoring` namespace from `elicitjs`.
 
 ```js
-import { categorySlot, positionalKeys } from "elicitjs/authoring";
+import {
+  categorySlot,
+  positionalKeys,
+} from "elicitjs/authoring";
 
-// In build(data, scales), place a bar inside its category.
+// In build(data, scales), place a bar inside its
+// category.
 const { xKey } = positionalKeys(channels);
-const { start, width } = categorySlot(scales, channels, "x", d, xKey, i, data);
+const { start, width } = categorySlot(
+  scales,
+  channels,
+  "x",
+  d,
+  xKey,
+  i,
+  data,
+);
 ```
 
 ### Position and scale

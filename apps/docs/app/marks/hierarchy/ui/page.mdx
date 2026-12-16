@@ -19,7 +19,12 @@ export default function Layout({ children }) {
 To fold from your own controls, put `fold: { field }` on the node mark with no edit, so no button is drawn. Name `edit.hierarchy.fold()` and give it `gesture: "commit"`, which no pointer makes. `ui.actions` then shows it as icons beside a container, and `chart.control("fold", index).fire()` runs it from your code. It runs only on a node that holds others.
 
 ```js
-edits: [edit.hierarchy.fold({ name: "fold", gesture: "commit" })],
+edits: [
+  edit.hierarchy.fold({
+    name: "fold",
+    gesture: "commit",
+  }),
+],
 ```
 
 On a `composite`, `fold` goes on the glyph&rsquo;s main shape, as `ports` does.

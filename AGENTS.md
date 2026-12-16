@@ -50,6 +50,9 @@ npm run check:warnings && npm run verify:browser
 - `npm run dev` — docs dev server on port 3000.
 - `npm run build:site` — the static export, `apps/docs/out/`. It ends with `apps/docs/scripts/gen-llms.mjs`,
   which writes `llms.txt`, `llms-full.txt` and a `<route>.md` per page from `lib/nav.ts` and each `page.mdx`.
+- `npm run format:examples -w elicitjs-docs` formats every docs example and js/json fence in a
+  `page.mdx` to the 56-character code pane (Prettier, one key per line in an object of options).
+  Run it after writing an example; `check:changed` fails on an unformatted one.
 - `npm run test:mcp` — the MCP's tests. `npm run build:mcp` rebuilds its docs index and `show`
   card; run it after a docs or library change the MCP should see. `test:mcp` fails, in CI too,
   when a docs page or example changed and the index was not rebuilt.

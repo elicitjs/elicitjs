@@ -37,7 +37,9 @@ Make the chart, then pass the preset to [`ui.attach`](/ui). The preset returns t
 ```js
 const chart = Elicit(widgets.kanban({ columns }));
 mount(chart.dom());
-ui.attach(chart, widgets.kanban.ui(chart), { motion: true });
+ui.attach(chart, widgets.kanban.ui(chart), {
+  motion: true,
+});
 ```
 
 A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Attach its preset in code the same way. The card that the [MCP server](/start) draws attaches it from the widget's `type`.

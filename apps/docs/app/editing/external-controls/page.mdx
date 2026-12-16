@@ -108,8 +108,13 @@ Each facial parameter is a channel. Bind it to a field with a named `set()` edit
 `control(name, index)` names its row, so it also drives an edit whose pick only chooses a row: `nearest` and `sweep`. `.set(v)` writes row `index`, whichever row the pointer would have found. An edit that needs a pointer path or position, such as `edit.line.draw()`, a brush or `create()`, logs a warning on `.set()` and writes nothing. Drive those with `control(name).emit({ type, x, y })` in plot pixels, which runs that edit alone at the point. The control supplies the edit name and target. Use `chart.emit()` to supply your own `node` or `editName`.
 
 ```js
-// create({ name: "add", gesture: "commit" }) on a mark: add a row at a plot pixel.
-chart.control("add").emit({ type: "commit", x: 120, y: 80 });
+// create({ name: "add", gesture: "commit" }) on a mark:
+// add a row at a plot pixel.
+chart.control("add").emit({
+  type: "commit",
+  x: 120,
+  y: 80,
+});
 ```
 
 <Example
@@ -132,14 +137,26 @@ A row can draw several handles: a node's four ports, a link's two ends, an area'
 An edit that commits on release, such as `edit.network.connect()`, takes a whole stroke. `begin()` presses on the handle, `emit({ type: "drag", x, y })` moves the pointer, and `end()` releases where the pointer last was. `cancel()` abandons the stroke, so a connect or a rewire writes nothing. `begin({ x, y })` presses at a plot pixel of your choosing: use it when the stroke follows a pointer that went down somewhere else, such as on an icon beside the mark, so a relative `move` travels as far as the pointer does.
 
 ```js
-// A new link from the right port of node 0, dropped on a plot pixel.
-const link = chart.control("link", { index: 0, channel: "port", side: "right" });
+// A new link from the right port of node 0, dropped on
+// a plot pixel.
+const link = chart.control("link", {
+  index: 0,
+  channel: "port",
+  side: "right",
+});
 link.begin();
-link.emit({ type: "drag", x: 300, y: 140 });
-link.end();          // or link.cancel()
+link.emit({
+  type: "drag",
+  x: 300,
+  y: 140,
+});
+link.end(); // or link.cancel()
 
 // Re-point the target end of link 2.
-chart.control("rewire", { index: 2, channel: "target" });
+chart.control("rewire", {
+  index: 2,
+  channel: "target",
+});
 ```
 
 A view from [`chart.scene()`](#reading) carries `index`, `channel` and `side`, so it can be passed as the target.
@@ -151,7 +168,8 @@ A view from [`chart.scene()`](#reading) carries `index`, `channel` and `side`, s
 Use `chart.transaction(run)` to undo several writes in one step. Every chart on the dataset shares that step. Each commit still fires `change`. Charts draw once at the end unless you read the scene or use a control along the way.
 
 ```js
-// Widen a box by 20 and keep its left edge still: two cells, one step.
+// Widen a box by 20 and keep its left edge still: two
+// cells, one step.
 chart.transaction(() => {
   chart.set("w", row.w + 20, { index: i });
   chart.set("x", row.x + 10, { index: i });
@@ -214,8 +232,9 @@ Pass an array to `chart.select` for several rows at once. Use `chart.selectWhere
 `chart.setDomain(field, domain)` writes a field's domain from outside the chart, for a zoom button or a "reset view" control. It commits like [`edit.view.zoom()`](/editing/axis#wheel) and `edit.view.pan()`: one undo step, a `change` notification, and every scale updates. Pass `null` to restore the domain declared in the schema.
 
 ```js
-chart.setDomain("x", [20, 40]);   // zoom to 20–40
-chart.setDomain("x", null);       // back to the declared domain
+chart.setDomain("x", [20, 40]); // zoom to 20–40
+// back to the declared domain
+chart.setDomain("x", null);
 ```
 
 See [Zoom & pan](/editing/axis#wheel) for buttons that zoom in, zoom out and reset.

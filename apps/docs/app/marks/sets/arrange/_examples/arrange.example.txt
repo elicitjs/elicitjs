@@ -1,18 +1,48 @@
 const chart = Elicit({
-  width: 560, height: 340,
-  margins: { top: 24, right: 16, bottom: 16, left: 16 },
+  width: 560,
+  height: 340,
+  margins: {
+    top: 24,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        label: { type: "categorical", open: true },
-        kind: { type: "categorical", domain: ["set", "item"] },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
-        w: { type: "quantitative", domain: [0, 600], default: 130 },
-        h: { type: "quantitative", domain: [0, 400], default: 76 },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        label: {
+          type: "categorical",
+          open: true,
+        },
+        kind: {
+          type: "categorical",
+          domain: ["set", "item"],
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        w: {
+          type: "quantitative",
+          domain: [0, 600],
+          default: 130,
+        },
+        h: {
+          type: "quantitative",
+          domain: [0, 400],
+          default: 76,
+        },
       },
       memberships: {
         sets: true,
@@ -25,16 +55,89 @@ const chart = Elicit({
   },
   data: {
     nodes: [
-      { id: "s1", label: "Frontend", kind: "set", x: 26, y: 60, w: 150, h: 100 },
-      { id: "s2", label: "Backend", kind: "set", x: 74, y: 60, w: 150, h: 100 },
-      { id: "s3", label: "Security", kind: "set", x: 50, y: 24, w: 150, h: 90 },
-      { id: "n1", label: "UI Kit", kind: "item", x: 20, y: 64, w: 74, h: 26 },
-      { id: "n2", label: "Routing", kind: "item", x: 32, y: 50, w: 74, h: 26 },
-      { id: "n3", label: "API", kind: "item", x: 68, y: 64, w: 74, h: 26 },
-      { id: "n4", label: "Auth", kind: "item", x: 50, y: 38, w: 74, h: 26 },
-      { id: "n5", label: "Audit", kind: "item", x: 50, y: 18, w: 74, h: 26 },
-      // Seeded between Frontend and Backend, but belongs to neither — arrange pushes it clear.
-      { id: "n6", label: "Docs", kind: "item", x: 50, y: 60, w: 74, h: 26 },
+      {
+        id: "s1",
+        label: "Frontend",
+        kind: "set",
+        x: 26,
+        y: 60,
+        w: 150,
+        h: 100,
+      },
+      {
+        id: "s2",
+        label: "Backend",
+        kind: "set",
+        x: 74,
+        y: 60,
+        w: 150,
+        h: 100,
+      },
+      {
+        id: "s3",
+        label: "Security",
+        kind: "set",
+        x: 50,
+        y: 24,
+        w: 150,
+        h: 90,
+      },
+      {
+        id: "n1",
+        label: "UI Kit",
+        kind: "item",
+        x: 20,
+        y: 64,
+        w: 74,
+        h: 26,
+      },
+      {
+        id: "n2",
+        label: "Routing",
+        kind: "item",
+        x: 32,
+        y: 50,
+        w: 74,
+        h: 26,
+      },
+      {
+        id: "n3",
+        label: "API",
+        kind: "item",
+        x: 68,
+        y: 64,
+        w: 74,
+        h: 26,
+      },
+      {
+        id: "n4",
+        label: "Auth",
+        kind: "item",
+        x: 50,
+        y: 38,
+        w: 74,
+        h: 26,
+      },
+      {
+        id: "n5",
+        label: "Audit",
+        kind: "item",
+        x: 50,
+        y: 18,
+        w: 74,
+        h: 26,
+      },
+      // Seeded between Frontend and Backend, but
+      // belongs to neither — arrange pushes it clear.
+      {
+        id: "n6",
+        label: "Docs",
+        kind: "item",
+        x: 50,
+        y: 60,
+        w: 74,
+        h: 26,
+      },
     ],
     memberships: [
       { set: "s1", member: "n1" },
@@ -54,8 +157,19 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    layout.sets.contain({ padding: { top: 28, right: 14, bottom: 14, left: 14 }, fit: true }),
-    layout.sets.arrange({ gap: 10, margin: 14 }),
+    layout.sets.contain({
+      padding: {
+        top: 28,
+        right: 14,
+        bottom: 14,
+        left: 14,
+      },
+      fit: true,
+    }),
+    layout.sets.arrange({
+      gap: 10,
+      margin: 14,
+    }),
   ],
   marks: [
     rect({
@@ -64,12 +178,23 @@ const chart = Elicit({
       cornerRadius: 10,
       fillOpacity: 0.13,
       strokeWidth: 1.8,
-      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      edits: [
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
+      ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
         fill: { field: "label" },
         stroke: { field: "label" },
       },
@@ -81,7 +206,10 @@ const chart = Elicit({
       fill: "#FFFFFF",
       stroke: "#46596B",
       edits: [
-        move({ channels: ["x", "y"], mode: "relative" }),
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
         edit.sets.assign({ when: edit.when.plain }),
         edit.sets.join({ when: edit.when.shift }),
         edit.sets.leave({ when: edit.when.alt }),
@@ -89,8 +217,14 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
       },
     }),
     text({
@@ -101,7 +235,10 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },
-        dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0) },
+        dy: {
+          fn: (d) =>
+            d.kind === "set" ? -d.h / 2 + 14 : 0,
+        },
       },
     }),
   ],

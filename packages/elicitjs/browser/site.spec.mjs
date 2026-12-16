@@ -427,6 +427,8 @@ test('Example code: typing through Enter and empty lines (/marks/point)', async 
     await press(['a', 'b', 'Enter', 'c', 'd', 'Enter', 'Enter']);
     // Into the empty line that the second Enter left, as a reader would.
     const line = await pre.evaluate((el) => {
+        // The panel may have scrolled with the caret; bring the line into view first.
+        el.children[2].scrollIntoView({ block: 'center' });
         const r = el.children[2].getBoundingClientRect();
         return { x: el.getBoundingClientRect().left + 14, y: r.top + r.height / 2 };
     });

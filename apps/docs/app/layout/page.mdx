@@ -39,9 +39,7 @@ The rows a layout settles then run through the dataset's constraints for that ta
 `layout.dodge({ gap, where, in })` pushes overlapping marks apart by `gap` pixels (default `8`). It works on any table of positioned marks — cards, scatter points, or network nodes — with no hierarchy required.
 
 ```js
-layout: [
-  layout.dodge({ gap: 10 }),
-]
+layout: [layout.dodge({ gap: 10 })],
 ```
 
 When you drop a mark on top of another, the dropped mark holds its place and the others move the shortest distance that clears it. Locked rows stay put.
@@ -158,16 +156,20 @@ A network layout in a hierarchy places whole containers. A link from a row insid
 
 ```js
 layout: [
-  // Keep every box inside the plot's left and right edges.
+  // Keep every box inside the plot's left and right
+  // edges.
   layout.custom(({ rows, nodeBox, shift, width }) => {
     rows.forEach((row, i) => {
       const box = nodeBox(i);
       if (!box) return;
-      const cx = Math.max(box.hw, Math.min(width - box.hw, box.cx));
+      const cx = Math.max(
+        box.hw,
+        Math.min(width - box.hw, box.cx),
+      );
       shift(i, cx - box.cx, 0);
     });
   }),
-]
+],
 ```
 
 `fn` receives one context:

@@ -1,9 +1,17 @@
 const chart = Elicit({
-  width: 380, height: 260,
-  margins: { top: 14, right: 14, bottom: 26, left: 30 },
+  width: 380,
+  height: 260,
+  margins: {
+    top: 14,
+    right: 14,
+    bottom: 26,
+    left: 30,
+  },
   data: [
-    { x: "A", y: 20 }, { x: "B", y: 45 },
-    { x: "C", y: 30 }, { x: "D", y: 60 },
+    { x: "A", y: 20 },
+    { x: "B", y: 45 },
+    { x: "C", y: 30 },
+    { x: "D", y: 60 },
   ],
   schema: {
     x: ["A", "B", "C", "D"],
@@ -14,7 +22,10 @@ const chart = Elicit({
       fill: "#50AEB7",
       channels: {
         x: "x",
-        y: { field: "y", edit: move() },
+        y: {
+          field: "y",
+          edit: move(),
+        },
       },
     }),
   ],

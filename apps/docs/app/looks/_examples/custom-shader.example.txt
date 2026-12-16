@@ -1,4 +1,5 @@
-// `look` returns the pixel at uv. This one shifts each row sideways and tints it.
+// `look` returns the pixel at uv. This one shifts each
+// row sideways and tints it.
 const wave = `
 vec4 look(vec2 uv) {
   vec2 p = chartPx(uv);
@@ -7,23 +8,47 @@ vec4 look(vec2 uv) {
   return vec4(mix(c.rgb, tint * c.a, 0.3), c.a);
 }`;
 const chart = Elicit({
-  width: 380, height: 260,
+  width: 380,
+  height: 260,
   renderer: "canvas",
-  margins: { top: 14, right: 14, bottom: 26, left: 30 },
-  looks: [looks.custom(wave, { uniforms: { strength: 2.5, tint: [1, 0.3, 0.6] } })],
+  margins: {
+    top: 14,
+    right: 14,
+    bottom: 26,
+    left: 30,
+  },
+  looks: [
+    looks.custom(wave, {
+      uniforms: {
+        strength: 2.5,
+        tint: [1, 0.3, 0.6],
+      },
+    }),
+  ],
   data: [
-    { x: "A", y: 20 }, { x: "B", y: 45 },
-    { x: "C", y: 30 }, { x: "D", y: 60 },
+    { x: "A", y: 20 },
+    { x: "B", y: 45 },
+    { x: "C", y: 30 },
+    { x: "D", y: 60 },
   ],
   schema: {
-    x: { type: "categorical", domain: ["A", "B", "C", "D"] },
-    y: { type: "quantitative", domain: [0, 100] },
+    x: {
+      type: "categorical",
+      domain: ["A", "B", "C", "D"],
+    },
+    y: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
   marks: [
     barY({
       channels: {
         x: { field: "x" },
-        y: { field: "y", edit: move() },
+        y: {
+          field: "y",
+          edit: move(),
+        },
         fill: { field: "x" },
       },
     }),

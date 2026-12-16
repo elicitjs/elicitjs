@@ -168,7 +168,10 @@ Charts on one dataset link their hover. Point at a row in one chart and every ch
 `effects.hovered.link` sets a chart's part in it. `true` sends the chart's hover and shows the others'. `"receive"` shows the others' hover and sends none. `false` keeps hover inside the chart. The default is `true` when two or more charts draw the dataset.
 
 ```js
-ds.chart({ marks, effects: { hovered: { link: "receive" } } });
+ds.chart({
+  marks,
+  effects: { hovered: { link: "receive" } },
+});
 ```
 
 `effects.hovered.others` styles the faded rows, and `others: false` keeps the outline alone. See [Highlight and mute](/effects#mute).

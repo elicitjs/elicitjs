@@ -75,7 +75,7 @@ html { scroll-padding-top: var(--site-header); }
     .site-sidebar-inner { transition: none !important; }
   }
 
-  /* "On this page", beside the content from 1440px (components/DocShell.tsx); narrower, examples need the width. */
+  /* "On this page", beside the content from 1280px (components/DocShell.tsx). */
   .page-toc {
     position: sticky;
     top: calc(var(--site-header) + 1.5rem);

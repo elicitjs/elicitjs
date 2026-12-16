@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 420, height: 260,
-  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  width: 420,
+  height: 260,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 20,
+    left: 20,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,11 +14,25 @@ const chart = Elicit({
       people: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
-          // The SAME vocabulary is declared on both tables.
-          team: { type: "categorical", domain: ["#EE7B5E", "#50AEB7"] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          // The SAME vocabulary is declared on both
+          // tables.
+          team: {
+            type: "categorical",
+            domain: ["#EE7B5E", "#50AEB7"],
+          },
         },
       },
       ties: {
@@ -20,29 +40,46 @@ const chart = Elicit({
         fields: {
           source: { type: "source" },
           target: { type: "target" },
-          team: { type: "categorical", domain: ["#EE7B5E", "#50AEB7"] },
+          team: {
+            type: "categorical",
+            domain: ["#EE7B5E", "#50AEB7"],
+          },
         },
       },
     },
   },
   data: {
     people: [
-      { id: "a", x: 20, y: 75, team: "#EE7B5E"  },
+      { id: "a", x: 20, y: 75, team: "#EE7B5E" },
       { id: "b", x: 75, y: 78, team: "#50AEB7" },
-      { id: "c", x: 48, y: 22, team: "#EE7B5E"  },
+      { id: "c", x: 48, y: 22, team: "#EE7B5E" },
     ],
     ties: [
-      { source: "a", target: "c", team: "#EE7B5E"  },
+      { source: "a", target: "c", team: "#EE7B5E" },
       { source: "b", target: "c", team: "#50AEB7" },
     ],
   },
   marks: [
-    // One `stroke` scale spans BOTH tables' `team` columns.
-    link({ strokeWidth: 3, channels: { stroke: { field: "team" } } }),
-    point({ size: 12, fill: "#fff", channels: {
-      x: { field: "x" }, y: { field: "y" }, stroke: { field: "team" },
-    } }),
-    legendColor({ channel: "stroke", anchor: "right", edit: edit.scale.categories() }),
+    // One `stroke` scale spans BOTH tables' `team`
+    // columns.
+    link({
+      strokeWidth: 3,
+      channels: { stroke: { field: "team" } },
+    }),
+    point({
+      size: 12,
+      fill: "#fff",
+      channels: {
+        x: { field: "x" },
+        y: { field: "y" },
+        stroke: { field: "team" },
+      },
+    }),
+    legendColor({
+      channel: "stroke",
+      anchor: "right",
+      edit: edit.scale.categories(),
+    }),
   ],
 });
 mount(chart.dom());

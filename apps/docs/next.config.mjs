@@ -62,13 +62,14 @@ const nextConfig = {
   transpilePackages: [],
 };
 
-// No remark/rehype plugins, deliberately. Turbopack needs plugins as serializable
-// strings (the config crosses into Rust), so a local plugin cannot be passed. It is
-// also load-bearing for the regression gate: packages/elicitjs/browser roots its
-// assertions at section ids with DESCENDANT selectors (`#band .chart > div`), so an
-// id must sit on an ancestor that CONTAINS the charts. rehype-slug would move ids
-// onto the <h2>, silently breaking ~20 checks. Section ids come from <Section>.
-const withMDX = createMDX({});
+// One plugin, remark-gfm, for the pages' Markdown tables. Turbopack needs plugins
+// as serializable strings (the config crosses into Rust), so a plugin is named by
+// its package, and a local plugin cannot be passed. Add no plugin that moves ids:
+// packages/elicitjs/browser roots its assertions at section ids with DESCENDANT
+// selectors (`#band .chart > div`), so an id must sit on an ancestor that CONTAINS
+// the charts. rehype-slug would move ids onto the <h2>, silently breaking ~20
+// checks. Section ids come from <Section>.
+const withMDX = createMDX({ options: { remarkPlugins: [['remark-gfm']] } });
 
 const config = withMDX(nextConfig);
 

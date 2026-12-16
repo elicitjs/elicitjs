@@ -44,7 +44,14 @@ The selection stays out of `getData()`, fires no `change` and takes no undo step
 Selected rows get the `selected` [effect](/effects). By default it traces each mark's edge in a deep shade of its own colour. It applies to every mark over that row, so selecting a bar also outlines its label. Restyle it on the spec:
 
 ```js
-effects: { selected: { outline: { color: "#2563eb", width: 3 } } }
+effects: {
+  selected: {
+    outline: {
+      color: "#2563eb",
+      width: 3,
+    },
+  },
+},
 ```
 
 `selected` outranks `hovered`, and `grabbed` outranks `selected`, so a row you are dragging shows as grabbed.

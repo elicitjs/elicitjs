@@ -1,14 +1,29 @@
 const chart = Elicit({
-  width: 300, height: 300,
-  margins: { top: 20, right: 20, bottom: 20, left: 20 },
+  width: 300,
+  height: 300,
+  margins: {
+    top: 20,
+    right: 20,
+    bottom: 20,
+    left: 20,
+  },
   axes: false,
   data: [{ category: "housing", share: 100 }],
   schema: {
     category: {
       type: "categorical",
-      domain: ["housing", "food", "transport", "savings", "other"],
+      domain: [
+        "housing",
+        "food",
+        "transport",
+        "savings",
+        "other",
+      ],
     },
-    share: { type: "quantitative", domain: [0, 100] },
+    share: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
   },
   legends: true,
   marks: [

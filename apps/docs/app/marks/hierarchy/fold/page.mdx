@@ -25,7 +25,10 @@ A `fold` channel on the node mark folds a container: its contents are hidden and
 The channel names a column that holds `true` for a folded node: declare it `type: "boolean"`, whose values are `true` and `false` and whose new rows start `false`. Give it `edit.hierarchy.fold()` and every node that holds others gets a button: `−` folds it, `+` opens it, and the number beside `+` is how many nodes it holds.
 
 ```js
-fold: { field: "folded", edit: edit.hierarchy.fold() },
+fold: {
+  field: "folded",
+  edit: edit.hierarchy.fold(),
+},
 ```
 
 Folding writes that column and nothing else. Every other column keeps the value it has when the node is open, so `getData()` reports the same sizes and positions either way. Drag a folded container and its contents move with it, so they open where you left them.

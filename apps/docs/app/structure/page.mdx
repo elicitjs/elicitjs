@@ -27,15 +27,25 @@ schema: {
   structure: "network",
   tables: {
     nodes: {
-      id: { type: "categorical", key: true, open: true },
-      label: { type: "categorical", open: true },
+      id: {
+        type: "categorical",
+        key: true,
+        open: true,
+      },
+      label: {
+        type: "categorical",
+        open: true,
+      },
     },
     links: {
       directed: true,
-      fields: { from: { type: "source" }, to: { type: "target" } },
+      fields: {
+        from: { type: "source" },
+        to: { type: "target" },
+      },
     },
   },
-}
+},
 ```
 
 The nodes table has a `key: true` column that identifies each node. A links table has one row per link. A table that states a fact, such as `directed`, puts its columns under `fields`.
@@ -172,9 +182,9 @@ Both charts have a [`fold`](/marks/hierarchy/fold) channel. The fold is a column
 A dataset can declare several links tables, one tree among them, and tables with no role. A mark, edit or layout that works from a links table takes the only one. With several, name it with `table`:
 
 ```js
-link({ table: "links" })
-edit.network.connect({ table: "links" })
-layout.network.layered({ table: "links" })
+link({ table: "links" });
+edit.network.connect({ table: "links" });
+layout.network.layered({ table: "links" });
 ```
 
 `layout.network.tree()` and the hierarchy features find the tree by its fact, so they need no `table`. A dataset holds one tree table.

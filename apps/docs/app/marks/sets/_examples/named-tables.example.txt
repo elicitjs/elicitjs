@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 520, height: 320,
-  margins: { top: 24, right: 16, bottom: 16, left: 16 },
+  width: 520,
+  height: 320,
+  margins: {
+    top: 24,
+    right: 16,
+    bottom: 16,
+    left: 16,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,12 +14,33 @@ const chart = Elicit({
       topics: {
         role: "nodes",
         fields: {
-          name: { type: "categorical", key: true, open: true },
-          kind: { type: "categorical", domain: ["theme", "quote"] },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
-          w: { type: "quantitative", domain: [0, 600], default: 140 },
-          h: { type: "quantitative", domain: [0, 400], default: 80 },
+          name: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          kind: {
+            type: "categorical",
+            domain: ["theme", "quote"],
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          w: {
+            type: "quantitative",
+            domain: [0, 600],
+            default: 140,
+          },
+          h: {
+            type: "quantitative",
+            domain: [0, 400],
+            default: 80,
+          },
         },
       },
       belongings: {
@@ -21,25 +48,87 @@ const chart = Elicit({
         fields: {
           theme: { type: "set" },
           quote: { type: "member" },
-          source: { type: "categorical", domain: ["seed", "participant"], default: "participant" },
+          source: {
+            type: "categorical",
+            domain: ["seed", "participant"],
+            default: "participant",
+          },
         },
       },
     },
   },
   data: {
     topics: [
-      { name: "Trust", kind: "theme", x: 30, y: 58, w: 150, h: 90 },
-      { name: "Cost", kind: "theme", x: 70, y: 58, w: 150, h: 90 },
-      { name: "Clear pricing", kind: "quote", x: 50, y: 58, w: 98, h: 26 },
-      { name: "Open roadmap", kind: "quote", x: 22, y: 58, w: 102, h: 26 },
-      { name: "Free tier", kind: "quote", x: 78, y: 58, w: 84, h: 26 },
-      { name: "No lock-in", kind: "quote", x: 50, y: 14, w: 88, h: 26 },
+      {
+        name: "Trust",
+        kind: "theme",
+        x: 30,
+        y: 58,
+        w: 150,
+        h: 90,
+      },
+      {
+        name: "Cost",
+        kind: "theme",
+        x: 70,
+        y: 58,
+        w: 150,
+        h: 90,
+      },
+      {
+        name: "Clear pricing",
+        kind: "quote",
+        x: 50,
+        y: 58,
+        w: 98,
+        h: 26,
+      },
+      {
+        name: "Open roadmap",
+        kind: "quote",
+        x: 22,
+        y: 58,
+        w: 102,
+        h: 26,
+      },
+      {
+        name: "Free tier",
+        kind: "quote",
+        x: 78,
+        y: 58,
+        w: 84,
+        h: 26,
+      },
+      {
+        name: "No lock-in",
+        kind: "quote",
+        x: 50,
+        y: 14,
+        w: 88,
+        h: 26,
+      },
     ],
     belongings: [
-      { theme: "Trust", quote: "Open roadmap", source: "seed" },
-      { theme: "Trust", quote: "Clear pricing", source: "seed" },
-      { theme: "Cost", quote: "Clear pricing", source: "seed" },
-      { theme: "Cost", quote: "Free tier", source: "seed" },
+      {
+        theme: "Trust",
+        quote: "Open roadmap",
+        source: "seed",
+      },
+      {
+        theme: "Trust",
+        quote: "Clear pricing",
+        source: "seed",
+      },
+      {
+        theme: "Cost",
+        quote: "Clear pricing",
+        source: "seed",
+      },
+      {
+        theme: "Cost",
+        quote: "Free tier",
+        source: "seed",
+      },
     ],
   },
   constraints: [
@@ -50,8 +139,19 @@ const chart = Elicit({
     }),
   ],
   layout: [
-    layout.sets.contain({ padding: { top: 28, right: 14, bottom: 14, left: 14 }, fit: true }),
-    layout.sets.arrange({ gap: 10, margin: 14 }),
+    layout.sets.contain({
+      padding: {
+        top: 28,
+        right: 14,
+        bottom: 14,
+        left: 14,
+      },
+      fit: true,
+    }),
+    layout.sets.arrange({
+      gap: 10,
+      margin: 14,
+    }),
   ],
   marks: [
     rect({
@@ -60,12 +160,23 @@ const chart = Elicit({
       cornerRadius: 8,
       fillOpacity: 0.14,
       strokeWidth: 1.6,
-      edits: [move({ channels: ["x", "y"], mode: "relative" })],
+      edits: [
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
+      ],
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
         fill: { field: "name" },
         stroke: { field: "name" },
       },
@@ -77,7 +188,10 @@ const chart = Elicit({
       fill: "#FFFFFF",
       stroke: "#46596B",
       edits: [
-        move({ channels: ["x", "y"], mode: "relative" }),
+        move({
+          channels: ["x", "y"],
+          mode: "relative",
+        }),
         edit.sets.assign({ when: edit.when.plain }),
         edit.sets.join({ when: edit.when.shift }),
         edit.sets.leave({ when: edit.when.alt }),
@@ -85,8 +199,14 @@ const chart = Elicit({
       channels: {
         x: { field: "x" },
         y: { field: "y" },
-        width: { field: "w", scale: null },
-        height: { field: "h", scale: null },
+        width: {
+          field: "w",
+          scale: null,
+        },
+        height: {
+          field: "h",
+          scale: null,
+        },
       },
     }),
     text({
@@ -97,7 +217,10 @@ const chart = Elicit({
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "name" },
-        dy: { fn: (d) => (d.kind === "theme" ? -d.h / 2 + 14 : 0) },
+        dy: {
+          fn: (d) =>
+            d.kind === "theme" ? -d.h / 2 + 14 : 0,
+        },
       },
     }),
   ],

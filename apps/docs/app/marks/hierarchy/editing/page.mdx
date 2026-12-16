@@ -66,7 +66,13 @@ Containment is stored as rows, so your code reads and writes it like any other d
 
 ```js
 const data = chart.getData();
-chart.setData({ ...data, nesting: [...data.nesting, { child: "n4", parent: "g2" }] });
+chart.setData({
+  ...data,
+  nesting: [
+    ...data.nesting,
+    { child: "n4", parent: "g2" },
+  ],
+});
 ```
 
 <Example

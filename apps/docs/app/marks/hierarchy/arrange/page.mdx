@@ -49,9 +49,17 @@ Use `"angle"` when where a node sits around the middle is the answer.
 
 ```js
 layout: [
-  layout.hierarchy.contain({ padding: { top: 30, right: 10, bottom: 10, left: 10 }, fit: true }),
+  layout.hierarchy.contain({
+    padding: {
+      top: 30,
+      right: 10,
+      bottom: 10,
+      left: 10,
+    },
+    fit: true,
+  }),
   layout.column({ gap: 6 }),
-]
+],
 ```
 
 The order is read from the `x` and `y` columns, which hold each node's slot. A fitted container keeps its top-left corner and grows right and down, or shrinks up and left. A node that joins or leaves it, or moves inside it, changes only its size, never where it sits. A pack is fitted round its contents.
@@ -127,10 +135,26 @@ A row inside a node is a node. A data-model table is a container row, and each o
 
 ```js
 layout: [
-  layout.hierarchy.contain({ where: entity, padding: { top: 28, right: 0, bottom: 0, left: 0 }, fit: true }),
-  layout.column({ gap: 0, stretch: true }),
-  layout.network.layered({ table: "links", where: entity, direction: "down" }),
-]
+  layout.hierarchy.contain({
+    where: entity,
+    padding: {
+      top: 28,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    },
+    fit: true,
+  }),
+  layout.column({
+    gap: 0,
+    stretch: true,
+  }),
+  layout.network.layered({
+    table: "links",
+    where: entity,
+    direction: "down",
+  }),
+],
 ```
 
 Each field has ports on its left and right sides, so a relationship leaves a field at its table's wall, level with the row. `curve: "orthogonal"` routes it round the other tables. Two tables stacked one above the other are joined on the same side, so the link loops round beside them. The `sourceArrow` and `targetArrow` channels read each end's crow's foot from a column of [marker names](/marks/network/links#markers).

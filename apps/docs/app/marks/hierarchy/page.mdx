@@ -29,12 +29,33 @@ schema: {
   structure: "network",
   tables: {
     nodes: {
-      id: { type: "categorical", key: true, open: true },
-      kind: { type: "categorical", domain: ["group", "note"] },
-      x: { type: "quantitative", domain: [0, 100] },
-      y: { type: "quantitative", domain: [0, 100] },
-      w: { type: "quantitative", domain: [0, 600], default: 130 },
-      h: { type: "quantitative", domain: [0, 400], default: 80 },
+      id: {
+        type: "categorical",
+        key: true,
+        open: true,
+      },
+      kind: {
+        type: "categorical",
+        domain: ["group", "note"],
+      },
+      x: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
+      y: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
+      w: {
+        type: "quantitative",
+        domain: [0, 600],
+        default: 130,
+      },
+      h: {
+        type: "quantitative",
+        domain: [0, 400],
+        default: 80,
+      },
     },
     nesting: {
       nesting: true,
@@ -44,7 +65,7 @@ schema: {
       },
     },
   },
-}
+},
 ```
 
 `getData()`, `onChange` and `setData` use one array per table. A table you leave out of `data` starts empty.
@@ -76,10 +97,10 @@ It needs one column of type `child`, the contained node, and one of type `parent
 nesting: {
   nesting: true,
   fields: {
-    child: { type: "child" },    // the contained node
-    parent: { type: "parent" },   // its container
+    child: { type: "child" }, // the contained node
+    parent: { type: "parent" }, // its container
   },
-}
+},
 ```
 
 One row is one membership. A node with no row is at the top level. `nesting: true` states that a node has at most one container, and cannot contain itself or any node inside it. A row from `data` or `setData` that breaks either rule is dropped with a warning, and so is a row that names a missing node.
@@ -92,9 +113,13 @@ nesting: {
   fields: {
     child: { type: "child" },
     parent: { type: "parent" },
-    coder: { type: "categorical", domain: ["seed", "participant"], default: "participant" },
+    coder: {
+      type: "categorical",
+      domain: ["seed", "participant"],
+      default: "participant",
+    },
   },
-}
+},
 ```
 
 Deleting a node deletes everything inside it, at every depth, with the nesting rows and links that name them. `remove({ children: "keep" })` moves what it holds up to its parent instead. See [Adding and removing nodes](/marks/hierarchy/editing#add-remove).

@@ -33,7 +33,12 @@ npm install elicitjs
 `d3` v7 is a peer dependency. npm 7+ and pnpm 8+ install it for you; on Yarn, add it yourself with `yarn add elicitjs d3`.
 
 ```javascript
-import { Elicit, plot, edit, constraints } from "elicitjs";
+import {
+  Elicit,
+  plot,
+  edit,
+  constraints,
+} from "elicitjs";
 ```
 
 Types ship with the package, so TypeScript needs no separate `@types` install. `elicitjs/dist` is a prebuilt single-file bundle if you would rather not bundle the source.
@@ -81,7 +86,13 @@ A mark names its columns in `channels`. `x: "cat"` means `x: { field: "cat" }`. 
 The examples on this site name each mark, element, constraint and universal edit bare: `barY(...)`, `axisX(...)`, `clamp(...)`, `move()`. In your code they are members of the namespaces you import. Destructure them to write the same short form:
 
 ```javascript
-import { Elicit, plot, elements, edit, constraints } from "elicitjs";
+import {
+  Elicit,
+  plot,
+  elements,
+  edit,
+  constraints,
+} from "elicitjs";
 
 const { barY } = plot;
 const { axisX } = elements;
@@ -153,10 +164,18 @@ Common survey instruments are one call each. Each returns a spec you pass to `El
 ```javascript
 import { Elicit, widgets } from "elicitjs";
 
-const chart = Elicit(widgets.likert({
-  question: "How confident are you?",
-  options: ["Not at all", "Slightly", "Moderately", "Very", "Extremely"],
-}));
+const chart = Elicit(
+  widgets.likert({
+    question: "How confident are you?",
+    options: [
+      "Not at all",
+      "Slightly",
+      "Moderately",
+      "Very",
+      "Extremely",
+    ],
+  }),
+);
 document.body.append(chart.dom());
 ```
 

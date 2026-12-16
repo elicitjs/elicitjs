@@ -13,7 +13,7 @@ type Props = {
 };
 
 /**
- * The page column of a docs route: the page itself and, from 1440px, an "On this
+ * The page column of a docs route: the page itself and, from 1280px, an "On this
  * page" rail beside it. The navbar and the sidebar are the site shell's
  * (components/site/site-shell.tsx, in the root layout), so they stay put from
  * page to page.
@@ -53,11 +53,11 @@ export function DocShell({ children, chromeless }: Props) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[1480px] justify-center gap-10 px-4 sm:px-6 lg:px-10">
-      <main className="docs-content w-full max-w-[1200px] min-w-0 pt-6 pb-24 sm:pt-8 lg:pt-10">
+    <div className="mx-auto flex w-full max-w-[1320px] justify-center gap-8 px-4 sm:px-6 lg:px-8">
+      <main className="docs-content w-full max-w-[64rem] min-w-0 pt-6 pb-24 sm:pt-8 lg:pt-10">
         {children}
       </main>
-      <aside className="hidden w-52 shrink-0 min-[1440px]:block">
+      <aside className="hidden w-44 shrink-0 min-[1280px]:block">
         <PageToc anchors={anchors} current={current} />
       </aside>
     </div>

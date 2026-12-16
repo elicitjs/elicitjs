@@ -25,18 +25,34 @@ schema: {
   structure: "network",
   tables: {
     nodes: {
-      id: { type: "categorical", key: true, open: true },
-      label: { type: "categorical", open: true },
-      x: { type: "quantitative", domain: [0, 100] },
-      y: { type: "quantitative", domain: [0, 100] },
+      id: {
+        type: "categorical",
+        key: true,
+        open: true,
+      },
+      label: {
+        type: "categorical",
+        open: true,
+      },
+      x: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
+      y: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
     },
     links: {
       source: { type: "source" },
       target: { type: "target" },
-      weight: { type: "quantitative", domain: [0, 1] },
+      weight: {
+        type: "quantitative",
+        domain: [0, 1],
+      },
     },
   },
-}
+},
 ```
 
 `key: true` marks the column that identifies a node. The column types `source` and `target` name the two ends of a link. Each is a reference to a node, so its domain is the key column's values. The types name the ends, so the column names and their order are yours. Pair `key` with `open: true` so a gesture that mints a node can give it a new identity.
@@ -47,7 +63,7 @@ schema: {
 data: {
   nodes: [{ id: "a", label: "Ana", x: 20, y: 70 }],
   links: [],
-}
+},
 ```
 
 `getData()`, `onChange` and `setData` use the same shape.

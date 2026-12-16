@@ -1,6 +1,12 @@
 const chart = Elicit({
-  width: 460, height: 300,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 460,
+  height: 300,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
@@ -8,10 +14,23 @@ const chart = Elicit({
       claims: {
         role: "nodes",
         fields: {
-          id: { type: "categorical", key: true, open: true },
-          text: { type: "categorical", open: true },
-          x: { type: "quantitative", domain: [0, 100] },
-          y: { type: "quantitative", domain: [0, 100] },
+          id: {
+            type: "categorical",
+            key: true,
+            open: true,
+          },
+          text: {
+            type: "categorical",
+            open: true,
+          },
+          x: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
+          y: {
+            type: "quantitative",
+            domain: [0, 100],
+          },
         },
       },
       supports: {
@@ -25,8 +44,18 @@ const chart = Elicit({
   },
   data: {
     claims: [
-      { id: "c1", text: "Ban cars downtown", x: 50, y: 78 },
-      { id: "c2", text: "Cuts emissions", x: 20, y: 28 },
+      {
+        id: "c1",
+        text: "Ban cars downtown",
+        x: 50,
+        y: 78,
+      },
+      {
+        id: "c2",
+        text: "Cuts emissions",
+        x: 20,
+        y: 28,
+      },
       { id: "c3", text: "Hurts shops", x: 80, y: 28 },
     ],
     supports: [
@@ -35,7 +64,11 @@ const chart = Elicit({
     ],
   },
   marks: [
-    link({ arrow: true, inset: 3, stroke: "#94A5B3" }),
+    link({
+      arrow: true,
+      inset: 3,
+      stroke: "#94A5B3",
+    }),
     node({
       size: 11,
       fill: "#50AEB7",
@@ -45,9 +78,18 @@ const chart = Elicit({
         remove({ when: when.alt }),
       ],
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"], when: when.noShift }) },
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            when: when.noShift,
+          }),
+        },
         y: { field: "y" },
-        text: { field: "text", edit: editText() },
+        text: {
+          field: "text",
+          edit: editText(),
+        },
       },
     }),
   ],

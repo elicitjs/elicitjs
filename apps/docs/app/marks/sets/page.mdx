@@ -27,13 +27,37 @@ schema: {
   structure: "network",
   tables: {
     nodes: {
-      id: { type: "categorical", key: true, open: true },
-      label: { type: "categorical", open: true },
-      kind: { type: "categorical", domain: ["set", "item"] },
-      x: { type: "quantitative", domain: [0, 100] },
-      y: { type: "quantitative", domain: [0, 100] },
-      w: { type: "quantitative", domain: [0, 600], default: 130 },
-      h: { type: "quantitative", domain: [0, 400], default: 76 },
+      id: {
+        type: "categorical",
+        key: true,
+        open: true,
+      },
+      label: {
+        type: "categorical",
+        open: true,
+      },
+      kind: {
+        type: "categorical",
+        domain: ["set", "item"],
+      },
+      x: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
+      y: {
+        type: "quantitative",
+        domain: [0, 100],
+      },
+      w: {
+        type: "quantitative",
+        domain: [0, 600],
+        default: 130,
+      },
+      h: {
+        type: "quantitative",
+        domain: [0, 400],
+        default: 76,
+      },
     },
     memberships: {
       sets: true,
@@ -43,7 +67,7 @@ schema: {
       },
     },
   },
-}
+},
 ```
 
 `getData()`, `onChange` and `setData` use one array per table. A table you leave out of `data` starts empty.
@@ -76,7 +100,7 @@ memberships: {
     set: { type: "set" },
     member: { type: "member" },
   },
-}
+},
 ```
 
 One row records one membership. A node with no row belongs to no set. `sets: true` implies `directed: true`, `multi: false` and `selfLoops: false`, and forbids cycles. Unlike `nesting: true`, a node can appear in any number of sets. Seed rows that self-contain, duplicate a pair or close a cycle are dropped with a warning; edits that would create one are refused.
@@ -89,9 +113,13 @@ memberships: {
   fields: {
     set: { type: "set" },
     member: { type: "member" },
-    source: { type: "categorical", domain: ["seed", "participant"], default: "participant" },
+    source: {
+      type: "categorical",
+      domain: ["seed", "participant"],
+      default: "participant",
+    },
   },
-}
+},
 ```
 
 Deleting a set node with `edit.remove()` dissolves the set: its membership rows are dropped while its members stay in `nodes` and keep all other memberships.

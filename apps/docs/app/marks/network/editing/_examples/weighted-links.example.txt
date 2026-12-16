@@ -1,20 +1,43 @@
 const chart = Elicit({
-  width: 440, height: 280,
-  margins: { top: 24, right: 24, bottom: 24, left: 24 },
+  width: 440,
+  height: 280,
+  margins: {
+    top: 24,
+    right: 24,
+    bottom: 24,
+    left: 24,
+  },
   axes: false,
   schema: {
     structure: "network",
     tables: {
       nodes: {
-        id: { type: "categorical", key: true, open: true },
-        name: { type: "categorical", open: true },
-        x: { type: "quantitative", domain: [0, 100] },
-        y: { type: "quantitative", domain: [0, 100] },
+        id: {
+          type: "categorical",
+          key: true,
+          open: true,
+        },
+        name: {
+          type: "categorical",
+          open: true,
+        },
+        x: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
+        y: {
+          type: "quantitative",
+          domain: [0, 100],
+        },
       },
       links: {
         source: { type: "source" },
         target: { type: "target" },
-        strength: { type: "quantitative", domain: [0, 1], default: 0.5 },
+        strength: {
+          type: "quantitative",
+          domain: [0, 1],
+          default: 0.5,
+        },
       },
     },
   },
@@ -36,17 +59,29 @@ const chart = Elicit({
     link({
       inset: 3,
       channels: {
-        strokeWidth: { field: "strength", scale: { range: [1, 7] } },
-        stroke: { field: "strength", scale: { scheme: "ddramp" } },
+        strokeWidth: {
+          field: "strength",
+          scale: { range: [1, 7] },
+        },
+        stroke: {
+          field: "strength",
+          scale: { scheme: "ddramp" },
+        },
       },
-      // A handle at each link's source end, shown when you hover the link.
-      edits: [edit.network.rewire({ channels: ["source"] })],
+      // A handle at each link's source end, shown when
+      // you hover the link.
+      edits: [
+        edit.network.rewire({ channels: ["source"] }),
+      ],
     }),
     node({
       size: 10,
       fill: "#20555A",
       channels: {
-        x: { field: "x", edit: move({ channels: ["x", "y"] }) },
+        x: {
+          field: "x",
+          edit: move({ channels: ["x", "y"] }),
+        },
         y: { field: "y" },
         text: { field: "name" },
       },

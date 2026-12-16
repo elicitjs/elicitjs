@@ -131,10 +131,12 @@ Call `setTheme(partial)` once at startup to theme a whole application. Every cha
 ```js
 import { setTheme, themes } from "elicit-js";
 
-setTheme(themes.survey);          // app-wide default
-// …every Elicit(...) after this inherits it
-setTheme("economist");            // or a named theme by name
-setTheme({ ink: "#4f46e5" });     // or just a token or two
+setTheme(themes.survey); // app-wide default
+// …every Elicit(...) after this inherits it or a named
+// theme by name
+setTheme("economist");
+// or just a token or two
+setTheme({ ink: "#4f46e5" });
 ```
 
 </Section>

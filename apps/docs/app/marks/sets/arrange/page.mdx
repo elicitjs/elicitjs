@@ -57,9 +57,11 @@ plot.text({
     x: { field: "x" },
     y: { field: "y" },
     text: { field: "label" },
-    dy: { fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0) },
+    dy: {
+      fn: (d) => (d.kind === "set" ? -d.h / 2 + 14 : 0),
+    },
   },
-})
+});
 ```
 
 Labels centred inside their own node stay pinned on the item. Perimeter titles — labels offset with `dx` or `dy` to a container&rsquo;s edge — choose the clearest corner (for rects) or perimeter arc (for circles) and dodge any remaining collisions. See [Text](/marks/text) for all label options.
