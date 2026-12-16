@@ -4,6 +4,7 @@
 export { CURVES, resolveCurve, lineGenerator, areaGenerator, definedPoint } from '../core/curves.js';
 import { warn, warningsEnabled } from '../core/dev.js';
 import { requestFrame } from '../core/util.js';
+import { hitTestTouch, clipVisible } from '../edit/pick.js';
 
 // Style channels every mark may set, with their SVG attribute. The canvas
 // renderer maps `field` to a 2D-context property. A new style channel is one row here.
@@ -315,4 +316,22 @@ export function hasTouch() {
 export function wheelDelta(event) {
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
     return { deltaX: (event.deltaX || 0) * unit, deltaY: (event.deltaY || 0) * unit };
+}
+
+/**
+ * The cursor over a node that only answers hover (a label lit by a row-wide
+ * hover). A press there reaches the editable node beneath it, else the plane
+ * (dispatch routes it so), and the cursor shows what the press reaches.
+ * @param {any[]} children the scene's nodes
+ * @param {{ x: number, y: number, width: number, height: number } | null} clip
+ * @param {number} x scene px
+ * @param {number} y scene px
+ * @param {string | null} [planeCursor]
+ * @returns {string}
+ */
+export function cursorBeneath(children, clip, x, y, planeCursor = null) {
+    const node = hitTestTouch(clipVisible(children, x, y, clip || null), x, y, 0, false);
+    if (!node) return planeCursor || 'default';
+    if (node.effectStyle && node.effectStyle.cursor != null) return node.effectStyle.cursor;
+    return node.cursor || 'move';
 }

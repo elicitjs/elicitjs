@@ -8,7 +8,7 @@
 // Nothing here is canvas-specific, so another single-element renderer can bind it.
 // Keyboard nudge and the text-edit `commit` are not wired here.
 import { hitTestTouch, clipVisible, TOUCH_REACH } from '../edit/pick.js';
-import { frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, tapDistance, wheelDelta } from './shared.js';
+import { frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, tapDistance, wheelDelta, cursorBeneath } from './shared.js';
 
 /**
  * The cursor a node asks for: an effect's, else its own when editable.
@@ -135,6 +135,11 @@ export function bindPointerEvents(surface, getCtx) {
         }
         if (!at) return;
         const node = pick(ctx, at.x, at.y, true);
+        // A node that only answers hover shows what a press through it reaches.
+        if (node && !node.editable && !(node.effectStyle && node.effectStyle.cursor != null)) {
+            surface.style.cursor = cursorBeneath(ctx.scene.children, ctx.clip, at.x, at.y, ctx.planeCursor);
+            return;
+        }
         // Empty space shows what a click there does (create → crosshair).
         surface.style.cursor = node ? cursorOf(node) : (ctx.planeCursor || 'default');
     };

@@ -397,7 +397,8 @@ export function stateEffectNodes(marks, indices, state) {
     const out = [];
     for (const index of indices) {
         if (index == null) continue;
-        const mark = (marks || []).find((m) => m && m.index === index) || (marks || [])[index];
+        // A mark that draws no node for the row (`where` left it out) outlines nothing.
+        const mark = (marks || []).find((m) => m && m.index === index);
         if (!mark || mark.ghost) continue;
         out.push(...outlineNodes(mark, state));
     }

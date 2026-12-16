@@ -246,6 +246,55 @@ test('Landing page and site shell (/)', async ({ page }) => {
     check('shell: the sidebar opens on the docs', (await sidebarWidth()) > 250, String(await sidebarWidth()));
 });
 
+test('Landing showcase: a label shows the cursor beneath it, and a hover lights only its rows (/)', async ({ page }) => {
+    // The large interface and its small copy draw one dataset, so the hover is
+    // row-wide and every label answers it. A label takes no press: the cursor over
+    // it is the one of the bubble a press there drags.
+    await open('/', '.landing-feature[data-ready] svg');
+    const pick = async (word) => {
+        await page.click(`.landing-thumb[aria-label="${word}"]`);
+        await page.waitForSelector(`.landing-feature[data-ready]`);
+        await settled();
+    };
+    await pick('sets');
+    const label = await page.evaluate(() => {
+        const t = [...document.querySelectorAll('.landing-feature svg text.mark')].find((e) => e.textContent === 'your team');
+        const r = t.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await page.mouse.move(label.x - 2, label.y);
+    await page.mouse.move(label.x, label.y);
+    await settled();
+    const over = await page.evaluate(({ x, y }) => {
+        const e = document.elementFromPoint(x, y);
+        return { tag: e.tagName.toLowerCase(), cursor: getComputedStyle(e).cursor };
+    }, label);
+    check('landing: a bubble\'s label shows the bubble\'s drag cursor', over.tag === 'text' && over.cursor !== 'default', JSON.stringify(over));
+
+    // -- A card sort draws its pile, categories and cards as marks filtered by
+    // `where`. Hovering the pile outlines the pile and its cards, and no other box.
+    await pick('card sorts');
+    const pile = await page.evaluate(() => {
+        const c = document.querySelector('.landing-feature-chart > *').__chart;
+        const b = c.scene().find((n) => n.mark === 'pile/box').box;
+        return c.toClient({ x: b.x + b.width - 20, y: b.y + b.height - 8 });
+    });
+    await page.mouse.move(pile.x, pile.y);
+    await settled();
+    const lit = await page.evaluate(() => {
+        const svg = document.querySelector('.landing-feature-chart svg');
+        const sr = svg.getBoundingClientRect();
+        const c = document.querySelector('.landing-feature-chart > *').__chart;
+        const cats = c.scene().filter((n) => n.mark === 'category/box').map((n) => c.toClient({ x: n.box.x, y: n.box.y }));
+        // An outline overlay whose left edge sits on a category box.
+        return [...svg.querySelectorAll('rect.effect')].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return cats.some((p) => Math.abs(r.x - p.x) < 12 && Math.abs(r.y - p.y) < 12);
+        }).length;
+    });
+    check('landing: hovering the pile outlines no category', lit === 0, String(lit));
+});
+
 test('Playground: spec editor', async ({ page }) => {
     // The playground builds a chart from the JSON in its editor. Its
     // helpers write JSON into the editor, so this checks the path from a

@@ -51,7 +51,7 @@ export default function Layout({ children }) {
 
 <Section id="create" title="Adding a row with a click">
 
-`create()` converts a click on empty space into a new row and appends the row to the table. The cursor turns to `crosshair` over empty space. A constraint such as `count({ max })` limits the number of rows.
+`create()` converts a click on empty space into a new row and appends the row to the table. Over empty space the cursor turns to `crosshair`, or to `pointer` when the click only picks a band or point slot. A constraint such as `count({ max })` limits the number of rows.
 
 Put a `create` on one mark only, because each mark on the table that carries a `create` appends a row on the same click. A `create` with `gesture: "commit"` runs only when a control or the [UI layer](/ui) fires the edit, so several marks may each carry one.
 

@@ -22,6 +22,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - A `shape`'s node box follows its outline's width and height, not a square of its size, so links meet a wide shape on the side that faces them.
 - A link with `arrow` read per row no longer warns that `sourceArrow` or `targetArrow` is unused.
 - On a vertical axis, a category's × sits past the end of its label.
+- An edit that adds a row by picking a band or point slot (a Likert scale, a grid of cells) shows `pointer` on the plot, not `crosshair`. `crosshair` stays for adding a row at a position on a continuous scale.
 
 **Fixed**
 - `layout.network.tree` keeps sibling order when two extents differ by under a pixel.
@@ -34,6 +35,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - A link to a node that no node mark draws (because of `where`) meets the node's centre, where it stopped on a guessed 24 px box. A self-loop there draws as on a node with no box.
 - A `link` mark with no mark drawing its nodes table warns `missing-option` once, with a hint to add a node mark, in place of a `degraded-drawing` warning for every link.
 - The reversed-ring warning on maps says to rewind exterior rings clockwise, as d3-geo reads them.
+- A hover outlines a row only in the marks that draw it. A mark whose `where` leaves the row out outlined its first node instead, so hovering a card sort's pile also outlined a category.
+- A label lit by a row-wide hover (linked charts, `others`, `neighbours`) shows the cursor of the mark beneath it that a press there drags, where it showed the default arrow. Both renderers.
 
 ## 0.7.0-alpha.1
 

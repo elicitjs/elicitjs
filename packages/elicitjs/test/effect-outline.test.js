@@ -130,3 +130,16 @@ describe('outline padding', () => {
         expect(seen.some((m) => m.includes('outline.pad'))).toBe(true);
     });
 });
+
+describe('outline of a row a mark does not draw', () => {
+    it('outlines nothing in a mark whose `where` left the row out', async () => {
+        const { stateEffectNodes } = await import('../src/core/effects.js');
+        // A mark drawing rows 1 and 2 only: its first node is row 1, not row 0.
+        const marks = [
+            { type: 'rect', index: 1, x: 0, y: 0, width: 10, height: 10, fill: '#50AEB7' },
+            { type: 'rect', index: 2, x: 20, y: 0, width: 10, height: 10, fill: '#50AEB7' },
+        ];
+        expect(stateEffectNodes(marks, [0], hovered)).toEqual([]);
+        expect(stateEffectNodes(marks, [2], hovered).length).toBeGreaterThan(0);
+    });
+});

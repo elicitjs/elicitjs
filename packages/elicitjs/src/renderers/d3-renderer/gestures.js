@@ -7,9 +7,9 @@ import { markCenter } from "../../edit/shared.js";
 import { TOUCH_REACH } from "../../edit/pick.js";
 import {
   frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD,
-  TOUCH_TAP_DISTANCE, tapDistance, hasTouch, wheelDelta,
+  TOUCH_TAP_DISTANCE, tapDistance, hasTouch, wheelDelta, cursorBeneath,
 } from "../shared.js";
-import { putAttr, putStyle } from "./dom.js";
+import { putAttr, putStyle, writeStyle } from "./dom.js";
 
 export class SvgGestures {
   constructor() {
@@ -49,6 +49,8 @@ export class SvgGestures {
     // The mark listeners, made once and bound to a node when it is first drawn
     // (see _wire). What changes by frame is read when one fires.
     this._hoverOn = true;
+    /** The last frame's scene, for a hover-only node's cursor (set by render). @type {{ children: any[], clip: any, planeCursor: string | null } | null} */
+    this._cursorScene = null;
     this._focusOutline = false;
     this._handlers = this._makeHandlers(this._emit);
     // One pointer-tracking throttle for the renderer's life: a `pointerleave`
@@ -79,7 +81,7 @@ export class SvgGestures {
         .on("pointerdown", null).on("pointermove", null).on("pointerleave", null);
       g.selectAll(".mark, .mark-hit, path.mark-line")
         .on("click", null).on("dblclick", null).on("keydown", null)
-        .on("pointerenter", null).on("pointerleave", null).on(".drag", null)
+        .on("pointerenter", null).on("pointermove", null).on("pointerleave", null).on(".drag", null)
         .property("__wired", null)
         .attr("tabindex", null);
     }
@@ -536,6 +538,16 @@ export class SvgGestures {
         if (d.gated) this._watchMarkModifiers(d, onEvent);
         onEvent({ type: "pointerover", node: d, rawEvent: event });
       },
+      // Over a node that only answers hover, the cursor shows what a press reaches.
+      move: (/** @type {any} */ event, /** @type {any} */ d) => {
+        const scene = this._cursorScene;
+        if (!d || d.editable || !d.hoverable || !scene || !this._sceneG) return;
+        if (d.effectStyle && d.effectStyle.cursor != null) return;
+        const [x, y] = pointer(event);
+        const el = event.currentTarget;
+        el.__beneath = cursorBeneath(scene.children, scene.clip, x, y, scene.planeCursor);
+        writeStyle(el, "cursor", el.__beneath);
+      },
       leave: (/** @type {any} */ event, /** @type {any} */ d) => {
         this._unwatchMarkModifiers();
         if (hovers(d)) onEvent({ type: "pointerout", node: d, rawEvent: event });
@@ -562,6 +574,7 @@ export class SvgGestures {
         .on("click", h.click)
         .on("dblclick", h.dblclick)
         .on("pointerenter", h.enter)
+        .on("pointermove", h.move)
         .on("pointerleave", h.leave)
         .call(this._drag);
       if (keys) fresh.on("keydown", h.keydown);
