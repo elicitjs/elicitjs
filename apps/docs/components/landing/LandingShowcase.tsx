@@ -18,6 +18,17 @@ import { SHOWCASE, type Note, type Page, type Showcase } from './showcase';
 type Entry = { ds: any; seed: unknown };
 type Spec = Record<string, any>;
 
+/**
+ * The large chart and its small copy draw one dataset, so their hover is linked.
+ * The copy shows the same rows, so the hover keeps its highlight and drops the
+ * mute that linked charts give the other rows.
+ */
+const unmuted = (chart: Spec): Spec => {
+  const hovered = chart.effects?.hovered;
+  if (hovered === false) return chart;
+  return { ...chart, effects: { ...chart.effects, hovered: { ...hovered, others: false } } };
+};
+
 /** A CSS colour token, resolved to a colour the library can paint. */
 function cssColor(token: string): string {
   const probe = document.createElement('span');
@@ -218,7 +229,7 @@ export function LandingShowcase({ featured, onPick, onAnswer, sizes = {}, grid =
     const made = SHOWCASE.map((tile, i) => {
       const spec = tile.spec(colours) as Spec;
       const { ds } = entryOf(tile, spec);
-      const chart = ds.chart({ ...splitSpec(spec).chart, responsive: 'scale' });
+      const chart = ds.chart({ ...unmuted(splitSpec(spec).chart), responsive: 'scale' });
       (chart.dom() as HTMLElement & { __chart?: unknown }).__chart = chart; // for the browser gate, as ExampleLive does
       thumbBoxes.current[i]!.replaceChildren(chart.dom());
       keepShape(chart);
@@ -245,7 +256,7 @@ export function LandingShowcase({ featured, onPick, onAnswer, sizes = {}, grid =
     const notes = box.clientWidth < 35 * rem ? tile.notes.slice(0, 1).map((n) => ({ ...n, side: 'bottom' as const })) : tile.notes;
     const beside = notes.filter((n) => n.side === 'left' || n.side === 'right');
     const gutters = [...new Set(beside.map((n) => n.side))].reduce((w, side) => w + parseFloat(GUTTER[side]) * rem, 0);
-    const chart = ds.chart({ ...chartSpec, ...(tile.widget ? { width: Math.max(WIDGET_MIN, box.clientWidth - gutters) } : {}), responsive: 'scale', theme });
+    const chart = ds.chart({ ...unmuted(chartSpec), ...(tile.widget ? { width: Math.max(WIDGET_MIN, box.clientWidth - gutters) } : {}), responsive: 'scale', theme });
     (chart.dom() as HTMLElement & { __chart?: unknown }).__chart = chart;
     box.replaceChildren(chart.dom());
     keepShape(chart);
