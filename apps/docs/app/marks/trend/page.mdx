@@ -35,7 +35,7 @@ When `axes` is unset, a chart with a trend crosses its axes at the origin. Set `
 
 <Section id="not-creatable" title="Setting a trend through its parameters">
 
-A trend line is **parametric**: `intercept` and `slope` set the line's position. A click gives an `x` and a `y`, and neither converts into an intercept or a slope. A plane `create` on a trend still appends a row. The new row holds the pointer's position in columns named `x` and `y`, and holds `intercept` and `slope` only when `create`'s `defaults` sets them. A row without an `intercept` and a `slope` draws no line. See the [create matrix](/editing/existence#what-can-create). Set a trend by editing its parameters.
+A trend line is **parametric**: `intercept` and `slope` set the line's position. A click gives an `x` and a `y`, and neither converts into an intercept or a slope. A plane `create` on a trend mints a row only when `create`'s `defaults` or a schema `default` sets both the `intercept` field and the `slope` field. The new row draws a second line from those values. The new row also holds the pointer's position in columns named `x` and `y`. When either field has no seeded value, Elicit.js warns with `edit-never-fires`, and a click mints no row. See the [create matrix](/editing/existence#what-can-create). Set a trend by editing its parameters.
 
 </Section>
 

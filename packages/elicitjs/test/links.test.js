@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // plot.link: its shapes and curve names, the node key it reads, and a tip found on a curved body.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings, onWarning } from '../src/index.js';
 import { normalizeSchema } from '../src/core/schema.js';
 import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
 import { tick, attach, mount, captureWarnings } from './helpers.js';
@@ -103,6 +103,46 @@ describe('link shapes', () => {
             expect(loops).toHaveLength(4);
             expect(new Set(loops).size).toBe(4);
         }
+    });
+});
+
+describe('a link with no mark drawing the nodes', () => {
+    it('says no mark draws the nodes, once per link mark, and not that the nodes share a centre', async () => {
+        const nodes = [{ id: 'a', x: 50, y: 50 }, { id: 'b', x: 250, y: 150 }, { id: 'c', x: 150, y: 250 }];
+        const seen = await captureWarnings(async () => {
+            const el = mount(network(nodes, pairs([['a', 'b'], ['b', 'c'], ['a', 'c']]), [], {
+                marks: [plot.link(), plot.link({ curve: 'arc' })],
+            }));
+            await tick();
+            el.setData({ nodes, links: pairs([['a', 'b'], ['c', 'a']]) });
+            await tick();
+        });
+        const missing = seen.filter((m) => m.includes('missing-option') && m.includes('no mark draws'));
+        expect(missing).toHaveLength(2);
+        expect(missing[0]).toContain('"nodes"');
+        expect(seen.some((m) => m.includes('same centre'))).toBe(false);
+    });
+
+    it('hints at a mark that draws the nodes table', async () => {
+        const records = [];
+        const off = onWarning((w) => { records.push(w); });
+        await captureWarnings(async () => {
+            mount(network([{ id: 'a', x: 50, y: 50 }, { id: 'b', x: 250, y: 150 }], pairs([['a', 'b']]), [], { marks: [plot.link({ id: 'links' })] }));
+            await tick();
+        });
+        off();
+        const record = records.find((w) => w.code === 'missing-option');
+        expect(record).toBeTruthy();
+        expect(record.hint).toMatch(/mark that draws the "nodes" table/);
+        expect(record.path).toBe('marks[0]');
+    });
+
+    it('says nothing when a node mark places the nodes', async () => {
+        const seen = await captureWarnings(async () => {
+            mount(network([{ id: 'a', x: 50, y: 50 }, { id: 'b', x: 250, y: 150 }], pairs([['a', 'b']]), []));
+            await tick();
+        });
+        expect(seen.some((m) => m.includes('no mark draws'))).toBe(false);
     });
 });
 

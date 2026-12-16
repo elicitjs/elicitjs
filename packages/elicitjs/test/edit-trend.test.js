@@ -2,7 +2,7 @@
 // edit.trend.slope(): turns a trend about its anchor, writing the columns it declares.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -302,5 +302,68 @@ describe('trendBand spread grips follow the pointer', () => {
         // Pulled in along the edge by its size, so it moves along it a hair as the edge turns.
         expect(Math.abs(after.cy - (g.cy - 20))).toBeLessThan(0.5);
         expect(el.getData()[0].aSd).toBe(2);
+    });
+});
+
+describe('create on a trend', () => {
+    // Inner plot 400x400 over [-10, 10] on both axes.
+    const spec = (create, schema = {}) => ({
+        width: 400, height: 400, axes: false, margins: { top: 0, right: 0, bottom: 0, left: 0 },
+        schema: {
+            x: { type: 'quantitative', domain: [-10, 10] },
+            y: { type: 'quantitative', domain: [-10, 10] },
+            a: { type: 'quantitative' },
+            b: { type: 'quantitative' },
+            ...schema,
+        },
+        data: [{ a: 2, b: 0 }],
+        marks: [plot.trend({
+            channels: { intercept: { field: 'a', edit: edit.trend.intercept() }, slope: { field: 'b' } },
+            edits: [create],
+        })],
+    });
+    const mountSpec = (s) => { const el = Elicit(s); attach(el); return el; };
+
+    it('warns and mints nothing when no default seeds the intercept and slope', async () => {
+        let el;
+        const lines = await captureWarnings(async () => { el = mountSpec(spec(edit.create())); await tick(); });
+        const line = lines.find((l) => l.includes('edit-never-fires'));
+        expect(line).toBeDefined();
+        expect(line).toContain('a, b');
+        el.emit({ type: 'click', x: 300, y: 100, rawEvent: {} });
+        expect(el.getData()).toEqual([{ a: 2, b: 0 }]);
+    });
+
+    it('warns when defaults seed only one of the two', async () => {
+        let el;
+        const lines = await captureWarnings(async () => { el = mountSpec(spec(edit.create({ defaults: { a: 1 } }))); await tick(); });
+        expect(lines.some((l) => l.includes('edit-never-fires') && l.includes('trend'))).toBe(true);
+        el.emit({ type: 'click', x: 300, y: 100, rawEvent: {} });
+        expect(el.getData()).toHaveLength(1);
+    });
+
+    it('mints a second line when defaults seed the intercept and slope', async () => {
+        let el;
+        const lines = await captureWarnings(async () => { el = mountSpec(spec(edit.create({ defaults: { a: -3, b: 1 } }))); await tick(); });
+        expect(lines).toEqual([]);
+        const lines0 = el.dom().querySelectorAll('line, path').length;
+        el.emit({ type: 'click', x: 300, y: 100, rawEvent: {} });
+        await tick();
+        const rows = el.getData();
+        expect(rows).toHaveLength(2);
+        expect(rows[1]).toMatchObject({ a: -3, b: 1 });
+        // The new row draws a line of its own.
+        expect(el.dom().querySelectorAll('line, path').length).toBeGreaterThan(lines0);
+    });
+
+    it('counts a schema default as a seed', async () => {
+        let el;
+        const lines = await captureWarnings(async () => {
+            el = mountSpec(spec(edit.create({ defaults: { a: 4 } }), { b: { type: 'quantitative', default: 0.5 } }));
+            await tick();
+        });
+        expect(lines).toEqual([]);
+        el.emit({ type: 'click', x: 300, y: 100, rawEvent: {} });
+        expect(el.getData()[1]).toMatchObject({ a: 4, b: 0.5 });
     });
 });

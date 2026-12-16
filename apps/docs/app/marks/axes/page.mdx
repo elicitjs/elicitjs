@@ -34,7 +34,7 @@ A data mark encodes the dataset's fields through a `channels` map. A chart eleme
 
 An element takes `stroke`, `fill` and `fontSize` as plain options, which paint the element's spine and labels.
 
-An edit on a data mark writes a row. An `edit.axis.*` edit on an axis writes the scale's domain. Elicit.js warns with `edit-never-fires` when a `create` sits on a chart element, so put `create` on a data mark. An element's edit writes the element's `field` option when set, else the first field that the element's scale encodes. A legend picker writes that field in the legend's target row.
+An edit on a data mark writes a row. An `edit.axis.*` edit on an axis writes the scale's domain. When a `create` sits on a chart element, Elicit.js warns with `edit-never-fires`, and a click mints no row. Put `create` on a data mark. An element's edit writes the element's `field` option when set, else the first field that the element's scale encodes. A legend picker writes that field in the legend's target row.
 
 A legend reserves space on its side of the chart. An axis reserves space for its tick labels and its title, including turned or multi-line labels, and the plot shrinks to fit.
 

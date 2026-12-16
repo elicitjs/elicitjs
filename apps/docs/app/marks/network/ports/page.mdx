@@ -26,7 +26,7 @@ export default function Layout({ children }) {
 
 <Section id="routing" title="Where a link meets a node">
 
-A link ends on the **outline** that the node mark draws: a dot's circle, an ellipse, a rect's edges and rounded corners, a sticker's box, a shape's triangle or star, a face's head. Port dots sit on the same outline, and a link dropped on a node's body connects only inside the outline. A link needs a mark that draws the nodes, because the `x` and `y` scales of that mark place each end. With no node mark, Elicit.js draws no links and logs a warning.
+A link ends on the **outline** that the node mark draws: a dot's circle, an ellipse, a rect's edges and rounded corners, a sticker's box, a shape's triangle or star, a face's head. Port dots sit on the same outline, and a link dropped on a node's body connects only inside the outline. A link needs a mark that draws the nodes, because the `x` and `y` scales of that mark place each end. With no node mark, every end sits at one point, so Elicit.js draws no links and logs a `missing-option` warning that asks for a mark that draws the nodes table.
 
 Elicit.js places each end of a link by the first of these rules that applies:
 

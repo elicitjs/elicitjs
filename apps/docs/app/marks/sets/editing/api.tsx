@@ -43,7 +43,7 @@ export const api: ApiEntry[] = [
       { name: "name", type: "string", default: "—", desc: <>The name that <code className="inline">chart.control(name, index)</code> and <code className="inline">ui.sets()</code> call the edit by.</> },
       { name: "gesture", type: "string", default: '"commit"', desc: <>Defaults to <code className="inline">"commit"</code>, so the edit runs only from <code className="inline">chart.control()</code> or <code className="inline">ui.sets()</code>.</> },
       { name: "defaults", type: "object", default: "{}", desc: <>Values for the membership rows that <code className="inline">toggle</code> mints, or for the set node that <code className="inline">intersect</code> mints.</> },
-      { name: "table", type: "string", default: '"sets"', desc: <>The sets table to write. <code className="inline">"sets"</code> stands for the schema&rsquo;s only sets table. When you pass <code className="inline">table</code> to <code className="inline">union</code> or <code className="inline">intersect</code>, give the table&rsquo;s own name.</> },
+      { name: "table", type: "string", default: '"sets"', desc: <>The sets table to write. <code className="inline">"sets"</code> stands for the schema&rsquo;s only sets table. If <code className="inline">table</code> names no table, Elicit.js logs an <code className="inline">unknown-table</code> warning and the edit changes nothing.</> },
     ],
   },
 ];

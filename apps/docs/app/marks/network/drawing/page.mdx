@@ -41,6 +41,8 @@ Each link meets the outline that the node mark draws. A [`ports`](/marks/network
   </table>
 </div>
 
+Several marks can draw the nodes, each picking its rows with `where`. A link end meets the outline of a mark whose `where` returns `true` for the node's row. When a shape mark and a `text` mark both draw the row, the link meets the shape. A link meets a node that no mark draws at the node's centre, unless the link sets `curve: "orthogonal"` or pins a side at that end.
+
 A glyph puts `ports` on its main shape: the glyph's first shape part, else the circle of the glyph's box. When a glyph draws a shape and a label, links meet the shape, so the links of a `node()` meet the dot. A mark that you write yourself returns its outline with its box from `nodeBox`: an `outline` polygon, `round` for an ellipse, or a `cornerRadius`.
 
 <Example

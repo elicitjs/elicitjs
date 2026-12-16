@@ -123,6 +123,40 @@ describe('where on node marks', async () => {
         expect(Math.max(...xs)).toBeGreaterThan(290);
     });
 
+    it('gives a row no mark takes no box, so the link meets its centre', async () => {
+        for (const curve of ['line', 'bezier']) {
+            const el = await show({
+                ...net([plot.point({ id: 'dot', size: 15, where: (d) => d.kind === 'a', channels: at })]),
+                marks: [plot.link({ id: 'link', inset: 0, arrow: false, curve }), plot.point({ id: 'dot', size: 15, where: (d) => d.kind === 'a', channels: at })],
+            });
+            const [route] = el.scene({ mark: 'link' }).filter((v) => v.route).map((v) => v.route);
+            // A's end on the dot's edge; B, which no mark draws, at its centre.
+            expect(route[0][0]).toBeCloseTo(115, 0);
+            expect(route[route.length - 1][0]).toBeCloseTo(300, 0);
+        }
+    });
+
+    it('draws a loop on a row no mark takes as on a node with no box', async () => {
+        const loopOn = async (where) => {
+            const el = await show({
+                ...net([]),
+                schema: { ...schema, tables: { ...schema.tables, links: { ...schema.tables.links, selfLoops: true } } },
+                data: { nodes: [{ id: 'A', kind: 'a', x: 100, y: 100 }, { id: 'B', kind: 'b', x: 300, y: 100 }], links: [{ source: 'B', target: 'B' }] },
+                marks: [plot.link({ id: 'link', inset: 0, arrow: false }), plot.point({ id: 'dot', size: 15, where, channels: at })],
+            });
+            return el.scene({ mark: 'link' }).filter((v) => v.route).map((v) => v.route)[0];
+        };
+        // B is drawn by no mark: its loop is the one a node with no box gets, not one
+        // docked on a stand-in box.
+        const none = await loopOn((d) => d.kind === 'a');
+        const boxed = await loopOn(() => true);
+        expect(none).toBeTruthy();
+        expect(none).not.toEqual(boxed);
+        // The loop starts at B's centre.
+        expect(none[0][0]).toBeCloseTo(300, 0);
+        expect(none[0][1]).toBeCloseTo(100, 0);
+    });
+
     it('puts each mark\'s ports on its own rows, with no overlap warning', async () => {
         let el;
         const lines = await captureWarnings(async () => {

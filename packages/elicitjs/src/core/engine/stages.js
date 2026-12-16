@@ -1,15 +1,17 @@
 // @ts-check
-import { collectEdits } from '../../edit/route.js';
+import { collectEdits, creatorNeverFires, isDatasetCreator } from '../../edit/route.js';
 import { warn } from '../dev.js';
 
 /**
  * Multi-stage elicitation: an edit with a numeric `stage` is active only in that
- * stage (null = always). `activeEdits` is the one gate every edit path uses.
+ * stage (null = always). `activeEdits` is the one gate every edit path uses. It also
+ * leaves out a creator that can never mint a row its mark draws (`creatorNeverFires`).
  * "Done" is one past the last stage any edit declares; `nextStage` stops there.
  *
  * @param {{
  *   spec: import('../../types').ChartSpec,
  *   features: any[],
+ *   fieldsFor: (feature: any) => Record<string, any>,
  *   ui: any,
  *   listeners: { stage: Set<Function> },
  *   clearSelection: () => void,
@@ -31,7 +33,8 @@ export function createStages(deps) {
      * @returns {import('../../types').Edit[]}
      */
     const activeEdits = (feature) =>
-        collectEdits(feature).filter(e => e.stage == null || e.stage === currentStage);
+        collectEdits(feature).filter(e => (e.stage == null || e.stage === currentStage)
+            && !(isDatasetCreator(e) && creatorNeverFires(feature, e, deps.fieldsFor(feature))));
 
     // Move the stage without rendering: drop every transient so a half-finished
     // gesture can't resume, then notify. The caller renders. No row moved, so a

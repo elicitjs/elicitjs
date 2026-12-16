@@ -26,7 +26,7 @@ export default function Layout({ children }) {
 
 <Section id="what-can-create" title="Marks that take a create edit">
 
-`create()` writes a new **row** to the dataset, so `create()` goes on a data mark with a positional axis whose scale converts a pixel back into a value. A chart element or a guide writes no rows. `trend` draws one line from a row’s `intercept` and `slope`, and a click converts the pointer into `x` and `y` only.
+`create()` writes a new **row** to the dataset, so `create()` goes on a data mark with a positional axis whose scale converts a pixel back into a value. A chart element or a guide writes no rows. `trend` draws one line from a row’s `intercept` and `slope`. A click converts the pointer into `x` and `y` only, so a `create` on a trend takes both parameters from `defaults` or the schema.
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -37,12 +37,12 @@ export default function Layout({ children }) {
       <tr><td><code>point</code> · <code>shape</code></td><td>✓</td><td>Converts the pointer to x and y values.</td></tr>
       <tr><td><code>tick</code> · <code>bar</code></td><td>✓</td><td>Converts one axis to a band slot and the other to a value.</td></tr>
       <tr><td><code>rule</code></td><td>✓</td><td>Converts the pointer on the rule’s value axis.</td></tr>
-      <tr><td><code>rect</code></td><td>✓</td><td>Takes the extents (<code>x1</code>/<code>x2</code> or <code>y1</code>/<code>y2</code>) from <code>defaults</code> or the schema.</td></tr>
+      <tr><td><code>rect</code></td><td>✓</td><td>Takes the extents (<code>x1</code>/<code>x2</code> or <code>y1</code>/<code>y2</code>) from <code>defaults</code> or the schema. On a rect drawn only from spans, <code>channels</code> names the span channels that the click places.</td></tr>
       <tr><td><code>composite</code> (glyph)</td><td>✓</td><td>Put the create on one component mark. Every component draws the new row.</td></tr>
       <tr><td><code>line</code> · <code>path</code></td><td>✓</td><td><code>edit.line.anchor()</code> and <code>edit.line.draw()</code> add points to a series.</td></tr>
-      <tr><td>Elements: <code>axisX</code> · <code>gridY</code> · <code>legendColor</code></td><td>✗</td><td>An element’s edit writes the scale’s domain.</td></tr>
+      <tr><td>Elements: <code>axisX</code> · <code>gridY</code> · <code>legendColor</code></td><td>✗</td><td>An element’s edit writes the scale’s domain. Elicit.js warns with <code>edit-never-fires</code>, and a click mints no row.</td></tr>
       <tr><td>Guides: <code>guides.*</code></td><td>✗</td><td>A guide writes no data.</td></tr>
-      <tr><td><code>trend</code></td><td>✗</td><td>A click mints a row with <code>x</code> and <code>y</code> and no <code>intercept</code> or <code>slope</code>, so the trend draws no line for the new row.</td></tr>
+      <tr><td><code>trend</code></td><td>With <code>defaults</code></td><td>A click mints a row only when <code>defaults</code> or the schema sets <code>intercept</code> and <code>slope</code>. The new row draws a second line. Otherwise Elicit.js warns with <code>edit-never-fires</code>, and the click mints no row.</td></tr>
     </tbody>
   </table>
 </div>

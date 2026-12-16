@@ -255,10 +255,10 @@ export const api: ApiEntry[] = [
       {
         name: "channels",
         type: "string[]",
-        default: "['x', 'xOffset']",
+        default: "the mark's category channels",
         desc: (
           <>
-            The channels whose values, read from the pointer, name a slot. <code className="inline">toggle</code> keeps this default on a channel too, so pass <code className="inline">channels</code> to read another axis. With one channel (<code className="inline">["x"]</code>), a click toggles an option on a scale. With two channels (<code className="inline">["x", "y"]</code>), a click toggles a cell of a grid.
+            The channels whose values, read from the pointer, name a slot. A <code className="inline">toggle</code> on a channel reads that channel. A <code className="inline">toggle</code> in a mark&rsquo;s <code className="inline">edits</code> reads every position channel among <code className="inline">x</code>, <code className="inline">y</code>, <code className="inline">xOffset</code> and <code className="inline">yOffset</code> that the mark encodes on a band or point scale, so a click on a grouped <code className="inline">barY</code> or <code className="inline">barX</code> writes the category and the group. When the mark encodes no position channel on a band or point scale, the slot takes every position channel that the mark encodes. With one channel (<code className="inline">["x"]</code>), a click toggles an option on a scale. With two channels (<code className="inline">["x", "y"]</code>), a click toggles a cell of a grid.
           </>
         ),
       },

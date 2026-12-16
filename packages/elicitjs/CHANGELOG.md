@@ -25,6 +25,15 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 
 **Fixed**
 - `layout.network.tree` keeps sibling order when two extents differ by under a pixel.
+- `edit.toggle()` with no `channels` reads the mark's category positions on either axis: a click on a grouped `barX` writes the category and the group, where it wrote `null`. A toggle placed on a channel reads that channel. An explicit `channels` still wins.
+- `edit.create()` on a chart element mints no row; it warns `edit-never-fires`, as it did before, and the click now does nothing.
+- `edit.create()` on `trend` or `trendBand` mints a row only when `defaults` or a schema default sets the intercept and slope fields; otherwise it warns `edit-never-fires` and mints nothing.
+- `edit.create()` on a mark that encodes none of its channels with a field, such as a rect drawn only from spans, warns `edit-never-fires` and names the span channels to use. The extent warning (`schema-incomplete`) counts the span channels a `create` names as seeded.
+- A set that loses its last member returns its fitted size columns to their schema `default`, or shrinks to its padding and warns `schema-incomplete` when none is declared. Before, it kept its last fitted size.
+- `edit.sets.union` and `edit.sets.intersect` read `table` like the other sets edits: a name, a role, or `"sets"` for the only sets table (the default). An unknown table warns `unknown-table`.
+- A link to a node that no node mark draws (because of `where`) meets the node's centre, where it stopped on a guessed 24 px box. A self-loop there draws as on a node with no box.
+- A `link` mark with no mark drawing its nodes table warns `missing-option` once, with a hint to add a node mark, in place of a `degraded-drawing` warning for every link.
+- The reversed-ring warning on maps says to rewind exterior rings clockwise, as d3-geo reads them.
 
 ## 0.7.0-alpha.1
 

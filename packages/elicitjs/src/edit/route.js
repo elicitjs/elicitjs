@@ -39,9 +39,63 @@ export function collectEdits(feature) {
             edits.push(pair ? { ...e, channels: pair } : e);
             continue;
         }
+        // A `slot` edit with no channels takes the position channels the mark
+        // encodes; the edit narrows them to the category ones when it runs.
+        if (!e.channels && /** @type {any} */ (e).slot) {
+            const named = SLOT_CHANNELS.filter((c) => channels[c] && channels[c].field != null);
+            edits.push(named.length ? { ...e, channels: named, slotted: true } : e);
+            continue;
+        }
         edits.push(e);
     }
     return edits;
+}
+
+/** The position channels a `slot` edit can read. */
+const SLOT_CHANNELS = ['x', 'y', 'xOffset', 'yOffset'];
+
+// A creator declares `cardinality`; read as a capability, never a list of type names.
+const CREATES = new Set(['append', 'appendMany', 'toggle']);
+
+/**
+ * Does this edit mint rows in the dataset?
+ * @param {import('../types').Edit} e
+ * @returns {boolean}
+ */
+export function isDatasetCreator(e) {
+    return e.target !== 'domain' && CREATES.has(/** @type {string} */ (e.cardinality));
+}
+
+/**
+ * The trend fields a click-minted row would lack. A trend draws a row only when its
+ * intercept and slope columns hold values, and the pointer converts into neither, so
+ * only the creator's `defaults` or a schema default can fill them.
+ * @param {any} feature
+ * @param {import('../types').Edit} edit
+ * @param {Record<string, any> | undefined} fields the written table's schema fields
+ * @returns {string[]}
+ */
+export function trendUnseeded(feature, edit, fields) {
+    if (!feature.supportsTrend || !isDatasetCreator(edit) || edit.pick === 'direct' || edit.table != null) return [];
+    const channels = feature.channels || {};
+    const defaults = /** @type {any} */ (edit).defaults || {};
+    return ['intercept', 'slope']
+        .map((name) => channels[name] && channels[name].field)
+        .filter((f) => f != null && defaults[f] == null && !(fields && fields[f] && fields[f].default != null));
+}
+
+/**
+ * A creator that can never mint a row its mark draws: on a chart element, which
+ * edits a domain, or on a trend whose intercept and slope nothing seeds. The engine
+ * leaves it out of `activeEdits`, and `warnCreateOnNonMark` reports it.
+ * @param {any} feature
+ * @param {import('../types').Edit} edit
+ * @param {Record<string, any> | undefined} fields the written table's schema fields
+ * @returns {boolean}
+ */
+export function creatorNeverFires(feature, edit, fields) {
+    if (!isDatasetCreator(edit)) return false;
+    return feature.views === 'scale' || trendUnseeded(feature, edit, fields).length > 0;
 }
 
 /**

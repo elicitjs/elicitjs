@@ -96,7 +96,7 @@ An offset channel's `padding` defaults to `0`, so the sub-bands touch. The paddi
   try={<><b>Drag</b> any bar up or down to set its sales.</>}
 />
 
-Elicit.js draws a bar for a row only when the row holds both a category and a group. With both `xOffset` and `stack`, each sub-band holds its own stack. `create()` reads the category and the group from the click position. `toggle()` reads `x` and `xOffset` unless you name its channels, so on a grouped `barX`, use `toggle({ channels: ["y", "yOffset"] })`. `move({ channels: ["x", "xOffset"] })` drags a bar into another category and group.
+Elicit.js draws a bar for a row only when the row holds both a category and a group. With both `xOffset` and `stack`, each sub-band holds its own stack. `create()` and `toggle()` read the category and the group from the click position, on a grouped `barY` and on a grouped `barX`. `move({ channels: ["x", "xOffset"] })` drags a bar into another category and group.
 
 <Example
   code={fillInOneGroup}

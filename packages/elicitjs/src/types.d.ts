@@ -692,6 +692,12 @@ export interface Edit {
   // Does this edit read a positional SPAN PAIR (x1/x2 or y1/y2)? Then, placed at
   // mark level with no `channels`, collectEdits supplies the mark's own pair.
   spans?: boolean;
+  // Does this edit name a SLOT, the tuple of a row's category positions (toggle)?
+  // Then, placed at mark level with no `channels`, collectEdits supplies the
+  // position channels the mark encodes with a field (x, y, xOffset, yOffset) and
+  // marks the copy `slotted`; the edit keeps the ones on a band or point scale.
+  slot?: boolean;
+  slotted?: boolean;
   // This edit is completed by TYPING, so a node its feature draws should open the
   // renderer's inline editor on double-click. A declared CAPABILITY, read by the
   // engine's tagging pass into `FeatureNode.editText` — which is why the engine
@@ -739,7 +745,7 @@ export interface EditOptions {
   gesture?: string;
   // Single-channel spelling of `channels` — every factory accepts either; the
   // singular wins when both are given (it also overrides a factory's default
-  // `channels`, e.g. toggle's ['x']).
+  // `channels`, e.g. create's ['x', 'y', 'xOffset', 'yOffset']).
   channel?: string;
   channels?: string[];
   when?: (ctx: EditContext) => boolean;
@@ -789,6 +795,10 @@ export interface DuplicateOptions extends EditOptions {
   mode?: 'absolute' | 'relative';
 }
 
+// With no `channels`, a toggle placed on a channel reads that channel, and one in
+// `edits` reads the position channels the mark draws on a band or point scale
+// (x, y, xOffset, yOffset: a bar's category and group on either axis), or every
+// position channel it encodes when none is.
 export interface ToggleOptions extends CreateOptions {}
 
 export interface RemoveOptions extends EditOptions {
