@@ -185,6 +185,13 @@ const ICONS: Record<string, ReactNode> = {
       <circle cx="12.5" cy="12" r="1.9" {...F} />
     </>
   ),
+  sets: (
+    <>
+      <path d="M8 4.66A4 4 0 0 1 8 11.34 4 4 0 0 1 8 4.66Z" {...F} opacity=".5" />
+      <circle cx="5.8" cy="8" r="4" />
+      <circle cx="10.2" cy="8" r="4" />
+    </>
+  ),
   hierarchy: (
     <>
       <path d="M8 5v3M4 11V8h8v3" opacity=".6" />
@@ -413,7 +420,7 @@ const ICONS: Record<string, ReactNode> = {
   ),
 };
 
-// ── Network, Hierarchy and Geo groups ────────────────────────────────────
+// ── Network, Hierarchy, Sets and Geo groups ──────────────────────────────
 // Each overview takes its mark's glyph by slug; the pages under it are keyed by route.
 Object.assign(ICONS, {
   '/structure': (
@@ -521,11 +528,11 @@ Object.assign(ICONS, {
   ),
   '/marks/sets/arrange': (
     <>
-      <path d="M5.5 2h5" strokeWidth="1.8" />
-      <circle cx="8" cy="9.5" r="4.9" />
-      <circle cx="6.3" cy="8.4" r="1.2" {...F} />
-      <circle cx="9.7" cy="8.4" r="1.2" {...F} />
-      <circle cx="8" cy="11.3" r="1.2" {...F} opacity=".5" />
+      <rect x="1.8" y="1.8" width="9.6" height="9.6" rx="1.4" />
+      <path d="M4 4.4h3.6" />
+      <circle cx="4.6" cy="8.2" r="1.2" {...F} />
+      <circle cx="8.4" cy="8.2" r="1.2" {...F} />
+      <circle cx="13.2" cy="13.2" r="1.3" {...F} opacity=".5" />
     </>
   ),
   '/marks/sets/editing': (
