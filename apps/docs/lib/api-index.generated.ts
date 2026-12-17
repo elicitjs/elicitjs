@@ -15,8 +15,8 @@ export type ApiIndexEntry = {
 
 export type ApiNamespace = { namespace: string; blurb: string; count: number };
 
-export const API_LIBRARY_VERSION = "0.7.0-alpha.1";
-export const API_GENERATED_AT = "2026-12-17T14:56:18.773Z";
+export const API_LIBRARY_VERSION = "0.7.0-alpha.2";
+export const API_GENERATED_AT = "2026-12-17T18:30:45.687Z";
 export const API_NAMESPACES: ApiNamespace[] = [
   {
     "namespace": "plot",
@@ -84,6 +84,11 @@ export const API_TOP_LEVEL = [
     "name": "Elicit",
     "kind": "function",
     "docs": "/start"
+  },
+  {
+    "name": "Elicit.charts",
+    "kind": "function",
+    "docs": "/dataset"
   },
   {
     "name": "Elicit.dataset",

@@ -1,12 +1,12 @@
 # ElicitJS for json-render
 
-This private workspace pairs json-render 0.24 with React. From the repository
-root, run `npm install`, `npx playwright install chromium` and
-`npm test -w elicitjs-json-render`.
+Draw interactive Elicit.js charts in json-render 0.24. See the [integration guide and live demo](https://elicitjs.github.io/agents/co-authoring/json-render/) for state binding, submission and troubleshooting.
 
-## Bind a chart to a store
+Use React 18 or 19 with the matching version of React DOM. Run this command in your app directory.
 
-Create the store once. Pass the same store to the provider on each render.
+```bash
+npm install elicitjs@alpha elicitjs-json-render@alpha d3@7 @json-render/core@0.24 @json-render/react@0.24 zod@4
+```
 
 ```jsx
 import { createStateStore } from '@json-render/core';

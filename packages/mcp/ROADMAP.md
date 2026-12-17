@@ -34,7 +34,7 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 
 ## Phase 5 — Ecosystem Adapters & Progressive Streaming
 
-- [x] **5.1 [`json-render` adapter](../json-render/README.md)** — private React workspace with a `defineCatalog` component and renderer binding ElicitJS rows to `$bindState` / `StateStore`.
+- [x] **5.1 [`json-render` adapter](../json-render/README.md)** — React workspace with a `defineCatalog` component and renderer binding ElicitJS rows to `$bindState` / `StateStore`.
 - [x] **5.2 [A2UI adapter](../a2ui/README.md)** — React catalog component for A2UI 1.0 with `@path` bindings and change and submit events. The [live demos](../../apps/docs/app/agents/co-authoring/Live.jsx) compare the host toolbar, json-render and A2UI.
 - [x] **5.3a [OpenUI adapter](../openui/README.md)** — register named chart specs with `defineComponent`, bind rows to a reactive variable and submit through `onAction`. [Live guide](../../apps/docs/app/agents/co-authoring/openui/page.mdx).
 - [ ] **5.3b AG-UI / React** — stream `exchange(chart)` deltas over AG-UI / Vercel AI SDK with a `useElicitAgent` hook.

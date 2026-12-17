@@ -1,10 +1,12 @@
 # Elicit.js for OpenUI Lang
 
-This private workspace supplies a React 19 component for OpenUI Lang 1.3.
-The [integration guide](../../apps/docs/app/agents/co-authoring/openui/page.mdx)
-includes installation instructions, a complete React example, prompt generation,
-restoration and troubleshooting. The [demo](../../apps/docs/app/agents/co-authoring/openui/Demo.jsx)
-shows the program beside the live rows and the latest submission.
+Draw interactive Elicit.js charts in OpenUI Lang 1.3. See the [integration guide and live demo](https://elicitjs.github.io/agents/co-authoring/openui/) for state binding, submission and troubleshooting.
+
+Use React 19 with the matching version of React DOM. Run this command in your app directory.
+
+```bash
+npm install elicitjs@alpha elicitjs-openui@alpha d3@7 @openuidev/react-lang@1.3 zod@4
+```
 
 ```jsx
 import { createLibrary, Renderer } from '@openuidev/react-lang';

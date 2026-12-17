@@ -23,12 +23,10 @@ The `elicitjs-a2ui` workspace registers `ElicitChart` in an A2UI 1.0 catalog. Bi
 
 <Section id="install" title="Connect the chart">
 
-Use React 18 or 19 with the matching version of React DOM. The adapter lives in the [Elicit.js repository](https://github.com/elicitjs/elicitjs/tree/main/packages/a2ui). The package is private. In the checkout, run `npm ci` at the root. The [SDK install guide](/agents/sdk#install) explains which checkout to use.
-
-For another app, run the install command in the app directory. Replace `../elicitjs` with the path to your checkout. With `--install-links`, npm copies the local packages into the app.
+Use React 18 or 19 with the matching version of React DOM. Run this command in your app directory.
 
 ```bash
-npm install --install-links ../elicitjs/packages/elicitjs ../elicitjs/packages/a2ui d3@7
+npm install elicitjs@alpha elicitjs-a2ui@alpha d3@7
 ```
 
 Create the surface before sending `updateComponents`. Both messages use the same `surfaceId`. Set the root component to `ElicitChart` and give `rows` and the event context the same JSON Pointer.

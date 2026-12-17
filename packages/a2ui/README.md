@@ -1,8 +1,12 @@
 # ElicitJS for A2UI 1.0
 
-This private React workspace exports a single-component `catalog` and the
-`ElicitChart` implementation for use in a larger catalog. The docs use
-the same processor and renderer as this example.
+Draw interactive Elicit.js charts in A2UI 1.0. See the [integration guide and live demo](https://elicitjs.github.io/agents/co-authoring/a2ui/) for state binding, submission and troubleshooting.
+
+Use React 18 or 19 with the matching version of React DOM. Run this command in your app directory.
+
+```bash
+npm install elicitjs@alpha elicitjs-a2ui@alpha d3@7
+```
 
 ```jsx
 import { A2uiSurface, MessageProcessor, catalog } from 'elicitjs-a2ui';

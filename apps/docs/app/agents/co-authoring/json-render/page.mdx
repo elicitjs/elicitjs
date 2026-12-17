@@ -27,12 +27,10 @@ Each edit writes the rows after constraints run. Replacing the rows in the store
 
 <Section id="install" title="Connect the chart">
 
-Use React 18 or 19 with the matching version of React DOM. The adapter lives in the [Elicit.js repository](https://github.com/elicitjs/elicitjs/tree/main/packages/json-render). The package is private. In the checkout, run `npm ci` at the root. The [SDK install guide](/agents/sdk#install) explains which checkout to use.
-
-For another app, run the install command in the app directory. Replace `../elicitjs` with the path to your checkout. With `--install-links`, npm copies the local packages into the app.
+Use React 18 or 19 with the matching version of React DOM. Run this command in your app directory.
 
 ```bash
-npm install --install-links ../elicitjs/packages/elicitjs ../elicitjs/packages/json-render d3@7 @json-render/core@0.24 @json-render/react@0.24 zod@4
+npm install elicitjs@alpha elicitjs-json-render@alpha d3@7 @json-render/core@0.24 @json-render/react@0.24 zod@4
 ```
 
 Create the store once per mounted question. Give each independent answer a separate path. Pass the same `registry` to `JSONUIProvider` and `Renderer`.

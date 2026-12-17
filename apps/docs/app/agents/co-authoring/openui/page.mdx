@@ -21,10 +21,10 @@ Drag the face toward **Tense** and watch `$answer` change. Click **Submit**, the
 
 <Section id="install" title="Connect the chart">
 
-Use React 19 and React DOM 19. The private `elicitjs-openui` workspace uses OpenUI Lang 1.3 and Zod 4. In the [Elicit.js checkout](/agents/sdk#install), run `npm ci` at the root. For another React app, run the following command in the app directory. Replace `../elicitjs` with your checkout path.
+Use React 19 with the matching version of React DOM. Run this command in your app directory.
 
 ```bash
-npm install --install-links ../elicitjs/packages/elicitjs ../elicitjs/packages/openui d3@7 @openuidev/react-lang@1.3 zod@4
+npm install elicitjs@alpha elicitjs-openui@alpha d3@7 @openuidev/react-lang@1.3 zod@4
 ```
 
 Call `createElicitChart({ mood: spec })` once outside the React component. The returned component registers the name `ElicitChart`. Pass the component to `createLibrary` and set `root` to `"ElicitChart"` for a single chart.

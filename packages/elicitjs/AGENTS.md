@@ -2,6 +2,8 @@
 
 This is the library package of the monorepo; run commands from the repo root (see the root `AGENTS.md`).
 
+Run `npm run check:release` from the root before publishing the library or a React adapter. The command tests the packed Agent SDK and the co-authoring guides outside the workspace.
+
 Keep A2UI in `packages/a2ui` and OpenUI in `packages/openui`. Run `npm test -w elicitjs-openui` for OpenUI state and submission tests. Test the live adapters with `npm run verify:browser -- --only=/agents`.
 
 Keep the React and json-render integration in the separate `packages/json-render` workspace. Test it from the root with `npm test -w elicitjs-json-render`.

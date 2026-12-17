@@ -12,9 +12,9 @@ One repository, npm workspaces:
 elicitjs/
 ├── packages/
 │   ├── elicitjs/    the library, published to npm as `elicitjs`
-│   ├── a2ui/        private A2UI adapter (npm run verify:browser -- --only=/agents)
-│   ├── json-render/ private React adapter (npm test -w elicitjs-json-render with Playwright Chromium)
-│   ├── openui/      private OpenUI Lang adapter (npm test -w elicitjs-openui)
+│   ├── a2ui/        A2UI adapter (npm run verify:browser -- --only=/agents)
+│   ├── json-render/ React adapter (npm test -w elicitjs-json-render with Playwright Chromium)
+│   ├── openui/      OpenUI Lang adapter (npm test -w elicitjs-openui)
 │   └── mcp/         the MCP server, `elicitjs-mcp` (published on its own)
 ├── apps/
 │   └── docs/        the documentation site (Next.js), and the regression surface
@@ -317,6 +317,20 @@ Two things that shipped as real mistakes and are worth guarding against:
 - **npm only refreshes the package page on publish.** A README fix does not reach
   npmjs.com until the next version goes out.
 
+### Publishing the library and React adapters together
+
+Update the versions, adapter peer ranges, changelog and lockfile first. Run
+`npm run check:release` at the repository root with Chromium installed and access
+to the npm registry. It runs the library prepublish checks, packs all four
+packages and runs the co-authoring examples in isolated React apps. OpenUI uses
+React 19. The other examples run on React 18 and 19.
+
+The last line gives the directory of verified tarballs. From the root, run
+`npm publish /absolute/path/to/package.tgz --tag alpha --access public` for the
+library first, then for each adapter being released. Use the exact tarball
+paths from that directory. Check each version with `npm view <name>@alpha version`.
+The MCP server has a separate release.
+
 ## Publishing the MCP server
 
 ```bash
@@ -326,7 +340,7 @@ npm publish --tag alpha
 ```
 
 `prepublishOnly` rebuilds the card, the docs index and the recorded demos from the monorepo, so publish from
-here. Its `elicitjs` dependency is a range (`^0.7.0-alpha.1`): when the library's minor
+here. Its `elicitjs` dependency is a range (`^0.7.0-alpha.2`): when the library's minor
 version moves, raise the range in the same commit, or npm stops linking the workspace and
 installs the published library instead. Publish the library first when the server needs
 its new version.

@@ -7,9 +7,9 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   agent skill, `packages/elicitjs/skills/elicit/`, the one copy every route serves.
 - `apps/docs` — the documentation site (Next.js) and the library's regression surface. Follow
   `apps/docs/STYLE.md` for any docs prose.
-- `packages/openui` — private OpenUI Lang adapter for React 19. Run `npm test -w elicitjs-openui` and `npm run verify:browser -- --only=/agents/co-authoring/openui`.
-- `packages/a2ui` — private A2UI 1.0 React adapter. Test all live adapters with `npm run verify:browser -- --only=/agents`.
-- `packages/json-render` — private React adapter for json-render. Run `npm test -w elicitjs-json-render` with Playwright Chromium installed.
+- `packages/openui` — OpenUI Lang adapter for React 19. Run `npm test -w elicitjs-openui` and `npm run verify:browser -- --only=/agents/co-authoring/openui`.
+- `packages/a2ui` — A2UI 1.0 React adapter. Test all live adapters with `npm run verify:browser -- --only=/agents`.
+- `packages/json-render` — React adapter for json-render. Run `npm test -w elicitjs-json-render` with Playwright Chromium installed.
 - `packages/mcp` — `elicitjs-mcp`, the MCP server, published to npm on its own. It depends on the
   library as the `elicitjs` workspace package (a semver range npm links in the workspace), serves
   the library's skill, and reads `apps/docs` to build its docs index. It also records the docs'
@@ -34,6 +34,7 @@ npm run check:warnings && npm run verify:browser
 ```
 
 - `npm run gen:source -w elicitjs` emits the checked-in JavaScript for `src/core/format.ts` and the option keys and choices for `point`, `move` and `count` from `src/types.d.ts`. Typecheck and the library build reject stale output.
+- `npm run check:release` packs the library and three React adapters, tests the co-authoring guides in isolated apps with Chromium and prints the directory containing the verified tarballs. It requires npm registry access.
 - `npm run check:bundle` checks the built bundle and typechecks imports from the packed library under strict NodeNext and Bundler resolution (including `elicitjs/authoring` and `elicitjs/agent`).
 - `npm run check:changed` — runs only the checks that cover the diff against `main`; `-- --dry` prints
   the plan. Use it for everyday changes instead of the full chain. On `main` it compares with what is

@@ -14,10 +14,10 @@ export default function Layout({ children }) {
 
 <Section id="install" title="Install the SDK">
 
-The npm release `elicitjs@0.7.0-alpha.1` lacks the `elicitjs/agent` export. Use a [checkout of Elicit.js](https://github.com/elicitjs/elicitjs) that includes `packages/elicitjs/src/agent`. In your app directory, replace `../elicitjs` with the checkout path.
+Install the alpha release of `elicitjs` in your app. The package includes the `elicitjs/agent` entry point from version `0.7.0-alpha.2`.
 
 ```bash
-npm install --install-links ../elicitjs/packages/elicitjs d3@7
+npm install elicitjs@alpha d3@7
 node -e "import('elicitjs/agent').then(m => console.log(typeof m.createCatalog))"
 ```
 

@@ -21,6 +21,7 @@
     "check:bundle": "npm run check:bundle -w elicitjs",
     "check:warnings": "npm run check:warnings -w elicitjs --",
     "verify:browser": "npm run verify:browser -w elicitjs --",
-    "check:changed": "node scripts/check-changed.mjs"
+    "check:changed": "node scripts/check-changed.mjs",
+    "check:release": "node scripts/check-release.mjs"
   }
 }

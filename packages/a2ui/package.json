@@ -1,7 +1,6 @@
 {
   "name": "elicitjs-a2ui",
   "version": "0.1.0-alpha.0",
-  "private": true,
   "type": "module",
   "exports": "./index.js",
   "dependencies": {
@@ -10,8 +9,29 @@
     "zod": "^3.25.76"
   },
   "peerDependencies": {
-    "elicitjs": "^0.7.0-alpha.1",
+    "elicitjs": "^0.7.0-alpha.2",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "description": "React adapter for interactive Elicit.js charts in A2UI 1.0.",
+  "license": "MIT",
+  "author": "Alireza Karduni",
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "tag": "alpha"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elicitjs/elicitjs.git",
+    "directory": "packages/a2ui"
+  },
+  "homepage": "https://elicitjs.github.io/agents/co-authoring/a2ui/",
+  "bugs": {
+    "url": "https://github.com/elicitjs/elicitjs/issues"
   }
 }

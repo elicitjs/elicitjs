@@ -2,9 +2,12 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.7.0-alpha.2
 
 **Added**
+- The `elicitjs/agent` entry point exports scoped catalogs, validation, repair, patching, audit, answer readback and `exchange` for live chart edits and host actions.
+- `Elicit.charts` mounts linked charts on one dataset. Dataset changes track the actor and touched cells.
+- Three optional React adapters ship separately as `elicitjs-json-render`, `elicitjs-a2ui` and `elicitjs-openui`.
 - Six diagram widgets, each with a UI preset:
   - `widgets.stateMachine({ states, transitions, initial, direction })`: states, composite states that hold others, a start dot, final states and choices, with transitions labelled by event.
   - `widgets.architecture({ nodes, relationships, direction })`: a structured software architecture diagram. People, systems, containers, components, databases and queues as cards with optional groups and labelled relationships.

@@ -5,8 +5,10 @@ A declarative JavaScript library for interactive visual **belief elicitation**. 
 ### 📖 [Documentation and live examples → elicitjs.github.io](https://elicitjs.github.io/)
 
 ```bash
-npm install elicitjs
+npm install elicitjs@alpha
 ```
+
+Import the [Agent SDK](https://elicitjs.github.io/agents/sdk/) from `elicitjs/agent` to validate a generated spec or connect a live chart to an agent. React integrations ship separately for [json-render](https://elicitjs.github.io/agents/co-authoring/json-render/), [A2UI](https://elicitjs.github.io/agents/co-authoring/a2ui/) and [OpenUI](https://elicitjs.github.io/agents/co-authoring/openui/).
 
 ```javascript
 import { Elicit, plot, edit, constraints } from "elicitjs";
