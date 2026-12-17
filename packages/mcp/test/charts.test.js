@@ -124,4 +124,46 @@ describe('read_chart and update_chart', () => {
         expect(again.result._meta['elicitjs/spec'].width).toBe(500);
         expect((await call(client, 'ask_with_visual', { chartId: 'c999' })).text).toMatch(/No chart "c999"/);
     });
+
+    it('applies delta ops (control and add/set/remove) through update_chart with constraints and rev checks', async () => {
+        const { result } = await call(client, 'ask_with_visual', { spec: SHARES });
+        const { chartId } = result.structuredContent;
+        // Control op updates row 0 and maintainSum redistributes the rest automatically.
+        const viaControl = await call(client, 'update_chart', {
+            chartId,
+            rev: 0,
+            ops: [{ control: 'm0.y.move', index: 0, set: 55 }],
+        });
+        expect(viaControl.result.isError).toBeFalsy();
+        expect(viaControl.result.structuredContent.rev).toBe(1);
+        const rows1 = viaControl.result.structuredContent.data;
+        expect(rows1[0].n).toBeCloseTo(55, 0);
+        expect(rows1.reduce((s, r) => s + r.n, 0)).toBeCloseTo(100, 6);
+
+        // Stale rev is refused.
+        const stale = await call(client, 'update_chart', {
+            chartId,
+            rev: 0,
+            ops: [{ op: 'set', index: 0, values: { n: 40 } }],
+        });
+        expect(stale.result.isError).toBe(true);
+        expect(stale.text).toMatch(/chart changed since rev 0/);
+
+        // Row op on a network chart adds a node and link without resending the whole dataset.
+        const net = await call(client, 'ask_with_visual', {
+            spec: { widget: { type: 'causalMap', question: 'Causes', factors: ['Rain', 'Traffic'], links: [] } },
+        });
+        const netId = net.result.structuredContent.chartId;
+        const added = await call(client, 'update_chart', {
+            chartId: netId,
+            rev: 0,
+            ops: [
+                { op: 'add', table: 'factors', row: { id: 'delay', label: 'Delay', x: 50, y: 50 } },
+                { op: 'add', table: 'links', row: { source: 'rain', target: 'delay', sign: '+' } },
+            ],
+        });
+        expect(added.result.isError).toBeFalsy();
+        expect(added.result.structuredContent.data.factors.some((f) => f.id === 'delay')).toBe(true);
+        expect(added.result.structuredContent.data.links).toHaveLength(1);
+    });
 });

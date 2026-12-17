@@ -27,4 +27,5 @@ export {
     answerText,
     readback,
 } from './readback.js';
+export { exchange } from './exchange.js';
 export { levenshtein, closestKeywords, formatSuggestions } from '../json/fuzzy.js';

@@ -78,6 +78,10 @@ describe('createCatalog()', () => {
         const validate = ajv.compile(qSchema);
         expect(validate({ widget: { type: 'slider', question: 'How likely?', domain: [0, 100], value: 40 } })).toBe(true);
         expect(validate({ widget: { type: 'kanban', question: 'Tasks' } })).toBe(false);
+        // Compiling a second distinct catalog on the same Ajv instance must not collide on $id.
+        const bSchema = createCatalog({ preset: 'boards' }).schema({ target: 'json-schema' });
+        const validateBoard = ajv.compile(bSchema);
+        expect(validateBoard({ widget: { type: 'kanban', question: 'Tasks' } })).toBe(true);
     });
 
     it('narrows mark variant enums in pruned schemas (e.g. barY only)', () => {

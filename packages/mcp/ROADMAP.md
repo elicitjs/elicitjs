@@ -19,11 +19,11 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 
 ## Phase 3 — Core Co-Authoring & Exchange Protocol (`exchange(chart)`)
 
-- [ ] **3.1 Actor-attributed changes & history** — pass `{ actor, ops, step }` to dataset `change` listeners and history steps (`'person' | 'agent' | 'seed'`).
-- [ ] **3.2 Actor-aware lock predicates** — expose `actor` in `lock` `{ "expr": "datum.by != actor" }`.
-- [ ] **3.3 True dirty/touched cell tracking** — track explicitly edited cells/rows instead of inferring solely from value equality with seeds.
-- [ ] **3.4 `exchange(chart)` & delta/op-based writes** — `snapshot()`, `apply(ops, { actor, baseRev })` supporting `{ control, index, set }` and row-level `{ op: 'add' | 'update' | 'remove', table, key, ... }` while preserving undo and constraints; upgrade `update_chart` to accept delta ops.
-- [ ] **3.5 Declarative completion/readiness predicates** — card/spec submission readiness checks (`requireTouched`, `minRows`, `{ expr }`).
+- [x] **3.1 Actor-attributed changes & history** — pass `{ actor, ops, step }` to dataset `change` listeners and history steps (`'person' | 'agent' | 'seed'`).
+- [x] **3.2 Actor-aware lock predicates** — expose `actor` in `lock` `{ "expr": "datum.by != actor" }`.
+- [x] **3.3 True dirty/touched cell tracking** — track explicitly edited cells/rows instead of inferring solely from value equality with seeds.
+- [x] **3.4 `exchange(chart)` & delta/op-based writes** — `snapshot()`, `apply(ops, { actor, baseRev })` supporting `{ control, index, set }` and row-level `{ op: 'add' | 'set' | 'remove', table, key, ... }` while preserving undo and constraints; upgrade `update_chart` to accept delta ops.
+- [x] **3.5 Declarative completion/readiness predicates** — card/spec submission readiness checks (`requireTouched`, `minRows`, `{ expr }`).
 
 ## Phase 4 — Composable & Diverse Input Surfaces
 

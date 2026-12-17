@@ -82,6 +82,17 @@ describe('validateSpec()', () => {
         expect(warnPaths).toContain('marks[1].channels.x.domain');
     });
 
+    it('accepts fold channel options (room, drop)', () => {
+        const spec = {
+            schema: { structure: 'network', tables: { nodes: { id: { type: 'categorical', key: true }, x: [0, 100], y: [0, 100], folded: 'boolean' }, nesting: { tree: true, fields: { parent: 'parent', child: 'child' } } } },
+            data: { nodes: [{ id: 'a', x: 10, y: 10, folded: false }], nesting: [] },
+            marks: [{ type: 'node', channels: { x: 'x', y: 'y', fold: { field: 'folded', room: 20, drop: true } } }],
+        };
+        const res = validateSpec(spec);
+        expect(res.errors).toEqual([]);
+        expect(res.warnings).toEqual([]);
+    });
+
     it('enforces catalog restrictions with disallowed-by-catalog errors', () => {
         const cat = createCatalog({ preset: 'questions' });
         const res = validateSpec({ widget: { type: 'kanban', question: 'Tasks' } }, { catalog: cat });

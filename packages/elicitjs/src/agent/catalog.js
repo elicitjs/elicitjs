@@ -301,6 +301,9 @@ function buildCatalogSchema(allow, options = {}) {
     const defs = /** @type {Record<string, any>} */ (root.$defs || {});
 
     if (options.title) root.title = options.title;
+    // Pruned schemas are distinct from the full spec schema: drop `$id` so multiple
+    // catalogs can be compiled on one Ajv instance without ID collisions.
+    delete root.$id;
 
     // 1. Prune `widget` top-level union.
     if (root.properties && root.properties.widget && Array.isArray(root.properties.widget.anyOf)) {

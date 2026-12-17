@@ -121,24 +121,43 @@ const UNCHANGED_LIMIT = 12;
 /**
  * The rows of a one-table dataset that still hold their starting values: the
  * values the person has not moved, which are a seed, not an answer. Rows are
- * matched by key, or by position while none came or went. Several tables (a
- * diagram) report nothing: an untouched node is not a missing answer.
+ * matched by key, or by position while none came or went. When `touched` (from
+ * `chart.getTouched()`) is supplied, any row explicitly modified by the person
+ * is excluded even if its final value equals the seed.
+ * Several tables (a diagram) report nothing: an untouched node is not a missing answer.
  * @param {any} start
  * @param {any} now
  * @param {Record<string, string>} [keys]
+ * @param {Array<{ table: string, index: number, key?: any, actor?: string }>} [touched]
  * @returns {string[] | null} row names, or null when this can't be told
  */
-export function unchanged(start, now, keys = {}) {
+export function unchanged(start, now, keys = {}, touched) {
     if (!Array.isArray(start) || !Array.isArray(now)) return null;
     const key = keys.data;
     /** @param {any} a @param {any} b */
     const same = (a, b) => !cellChanges(a, b).length;
+    /** @type {Set<string>} */
+    const touchedKeys = new Set();
+    /** @type {Set<number>} */
+    const touchedIndices = new Set();
+    if (Array.isArray(touched)) {
+        for (const t of touched) {
+            if (!t || (t.actor && t.actor !== 'person')) continue;
+            if (t.key !== undefined) touchedKeys.add(fmt(t.key));
+            if (typeof t.index === 'number') touchedIndices.add(t.index);
+        }
+    }
     if (key) {
         const old = new Map(start.map((r) => [fmt(r[key]), r]));
-        return now.filter((r) => old.has(fmt(r[key])) && same(old.get(fmt(r[key])), r)).map((r) => `row ${fmt(r[key])}`);
+        return now
+            .filter((r) => {
+                const k = fmt(r[key]);
+                return !touchedKeys.has(k) && old.has(k) && same(old.get(k), r);
+            })
+            .map((r) => `row ${fmt(r[key])}`);
     }
     if (start.length !== now.length) return null;
-    return now.flatMap((r, i) => (same(start[i], r) ? [`row ${i}`] : []));
+    return now.flatMap((r, i) => (!touchedIndices.has(i) && same(start[i], r) ? [`row ${i}`] : []));
 }
 
 /** The most rows the Submit message names one by one. */
@@ -192,6 +211,7 @@ export function answerText({ now, keys = {}, fields = [], title, chartId = null 
  *   start: any,
  *   now: any,
  *   keys?: Record<string, string>,
+ *   touched?: Array<{ table: string, index: number, key?: any, fields?: string[], actor?: string }>,
  *   stage?: number | null,
  *   stageLabel?: string | null,
  *   title?: string | null,
@@ -213,7 +233,7 @@ export function answerText({ now, keys = {}, fields = [], title, chartId = null 
  * @param {ReadbackOptions} s
  * @returns {ReadbackPayload}
  */
-export function readback({ start, now, keys, stage, stageLabel, title, specId, chartId = null, synced = true, library, submitted = false }) {
+export function readback({ start, now, keys, touched, stage, stageLabel, title, specId, chartId = null, synced = true, library, submitted = false }) {
     const list = changes(start, now, keys);
     const ids = [chartId && `chart ${chartId}`, specId && `specId ${specId}`].filter(Boolean).join(', ');
     const card = `${title ? `"${title}"` : 'the ElicitJS card'}${ids ? ` (${ids})` : ''}`;
@@ -223,7 +243,7 @@ export function readback({ start, now, keys, stage, stageLabel, title, specId, c
         ...list.slice(0, 40).map((c) => `- ${c}`),
     ];
     if (list.length > 40) lines.push(`- … and ${list.length - 40} more.`);
-    const still = list.length ? unchanged(start, now, keys) : null;
+    const still = (list.length || (Array.isArray(touched) && touched.length)) ? unchanged(start, now, keys, touched) : null;
     if (still && still.length) {
         const named = still.length <= UNCHANGED_LIMIT ? `: ${still.join(', ')}` : '';
         lines.push(`Still at their starting values (${still.length} of ${now.length} rows)${named}. ${submitted ? 'They submitted these as your seed had them.' : 'A value they have not moved is your seed, not their answer.'}`);

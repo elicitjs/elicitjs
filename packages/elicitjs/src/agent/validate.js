@@ -76,6 +76,7 @@ const CHANNEL_KEYS = new Set([
     'field', 'value', 'datum', 'fn', 'expr', 'type', 'scale', 'frame', 'edit', 'legend',
     'fit', 'position', 'repeat',
 ]);
+const FOLD_CHANNEL_KEYS = new Set([...CHANNEL_KEYS, 'room', 'drop']);
 
 /** Namespace -> catalog allow bucket name. @type {Record<string, string>} */
 const CATALOG_BUCKET = {
@@ -433,9 +434,10 @@ export function validateSpec(json, options = {}) {
                         : 'Move "domain" onto the field in spec.schema.',
                 });
             }
+            const validKeys = ch === 'fold' ? FOLD_CHANNEL_KEYS : CHANNEL_KEYS;
             for (const k of Object.keys(cspec)) {
-                if (k === 'domain' || CHANNEL_KEYS.has(k)) continue;
-                const near = closestKeywords(k, CHANNEL_KEYS);
+                if (k === 'domain' || validKeys.has(k)) continue;
+                const near = closestKeywords(k, validKeys);
                 push(warnings, 'unknown-option', `${chPath}.${k}`, `Channel "${ch}" does not read "${k}".`, {
                     suggestions: near,
                 });

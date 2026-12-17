@@ -85,7 +85,7 @@ try {
         const subpathKit: typeof authoring = kit;
         const distKit: typeof kit = bundledKit;
         import { encodeChannel, resolveFormat } from 'elicitjs/authoring';
-        import { createCatalog, validateSpec, repairSpec, patchSpec, readback, type AgentCatalog } from 'elicitjs/agent';
+        import { createCatalog, validateSpec, repairSpec, patchSpec, readback, exchange, type AgentCatalog } from 'elicitjs/agent';
         import { Elicit as bundled } from 'elicitjs/dist';
         const chart = Elicit({
             schema: { x: [0, 10], y: 'quantitative', g: ['A', 'B', 'C'] },
@@ -166,7 +166,11 @@ try {
         const rep = repairSpec({ width: 400 });
         const patched = patchSpec(rep.spec, [{ op: 'replace', path: '/width', value: 500 }]);
         const rb = readback({ start: [], now: [] });
-        void promptText; void schemaObj; void valOk; void patched; void rb;
+        const ex = exchange(chart, { readiness: { requireTouched: true } });
+        const snap = ex.snapshot();
+        const exRes = ex.apply({ op: 'set', index: 0, values: { x: 4 } }, { actor: 'agent', baseRev: snap.rev });
+        ex.destroy();
+        void promptText; void schemaObj; void valOk; void patched; void rb; void exRes;
         chart.destroy();
     `);
     for (const resolution of ['NodeNext', 'Bundler']) {

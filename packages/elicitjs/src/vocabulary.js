@@ -339,6 +339,7 @@ export function baseElement(keyword) {
 //   'fn'     a registered function only, no `expr`
 const ROW = ['datum', 'index', 'data'];
 const ROW_IN_TABLE = ['datum', 'index', 'table'];
+const LOCK_ARGS = ['datum', 'index', 'table', 'actor'];
 const TICK = ['value', 'index'];
 const VALUE = ['value'];
 const TIP = ['datum', 'ctx'];
@@ -369,7 +370,7 @@ export const SPEC_SLOTS = {
  *  A function reference anywhere else is an error.
  *  @type {Record<string, Record<string, string[] | string>>} */
 export const SPEC_FUNCTIONS = {
-    spec: { lock: ROW_IN_TABLE, context: ROW_IN_TABLE, onChange: 'fn', projection: 'fn' },
+    spec: { lock: LOCK_ARGS, context: ROW_IN_TABLE, onChange: 'fn', projection: 'fn' },
     scales: { '*': 'fn' },
     channel: { fn: ROW, scale: 'fn' },
     mark: { ...Object.fromEntries(MARK_SHORTHANDS.map((k) => [k, ROW])), tip: TIP, contains: ROW, where: ROW },

@@ -8,7 +8,7 @@
  * into any agent framework (MCP, Vercel AI SDK, LangGraph, json-render, A2UI,
  * OpenUI, AG-UI) without bloating core chart bundles.
  */
-import type { ElicitSpec, JsonSpec } from '../index.js';
+import type { Actor, Chart, ChangeSource, ElicitSpec, JsonSpec, TouchedEntry } from '../index.js';
 
 // ── Validation ───────────────────────────────────────────────────────────────
 
@@ -174,6 +174,7 @@ export interface ReadbackOptions {
   start: unknown;
   now: unknown;
   keys?: Record<string, string>;
+  touched?: TouchedEntry[];
   stage?: number | null;
   stageLabel?: string | null;
   title?: string | null;
@@ -191,9 +192,123 @@ export interface ReadbackPayload {
 
 export function keyFields(schema: unknown): Record<string, string>;
 export function changes(start: unknown, now: unknown, keys?: Record<string, string>): string[];
-export function unchanged(start: unknown, now: unknown, keys?: Record<string, string>): string[] | null;
+export function unchanged(start: unknown, now: unknown, keys?: Record<string, string>, touched?: TouchedEntry[]): string[] | null;
 export function answerText(options: AnswerTextOptions): string;
 export function readback(options: ReadbackOptions): ReadbackPayload;
+
+// ── Co-authoring exchange protocol ───────────────────────────────────────────
+
+export interface ReadinessSpec {
+  requireTouched?: boolean | number | string[];
+  includeAgent?: boolean;
+  minRows?: number | Record<string, number>;
+  maxRows?: number | Record<string, number>;
+  expr?: string;
+  check?: (ctx: {
+    data: unknown;
+    tables: Record<string, unknown[]>;
+    touched: TouchedEntry[];
+    stage: number;
+  }) => boolean | string | string[];
+}
+
+export interface ReadinessResult {
+  ready: boolean;
+  reasons: string[];
+}
+
+export interface ExchangeOp {
+  control?: string;
+  index?: number | string;
+  set?: unknown;
+  fire?: boolean | string;
+  op?: 'add' | 'set' | 'remove' | 'setStage' | 'setDomain';
+  table?: string;
+  key?: unknown;
+  row?: Record<string, unknown>;
+  values?: Record<string, unknown>;
+  field?: string;
+  value?: unknown;
+  stage?: number;
+  domain?: unknown[] | null;
+}
+
+export interface ExchangeOptions {
+  title?: string | null;
+  specId?: string | null;
+  chartId?: string | null;
+  library?: string | null;
+  readiness?: ReadinessSpec;
+}
+
+export interface ExchangeApplyOptions {
+  actor?: Actor;
+  baseRev?: number;
+}
+
+export interface ExchangeWarning {
+  code: string;
+  message: string;
+  path?: string;
+  hint?: string;
+}
+
+export interface ExchangeApplyResult {
+  ok: boolean;
+  stale: boolean;
+  rev: number;
+  applied: number;
+  errors: string[];
+  warnings: ExchangeWarning[];
+  data: unknown;
+  touched: TouchedEntry[];
+}
+
+export interface ExchangeSnapshot {
+  rev: number;
+  by: Actor;
+  data: unknown;
+  schema: unknown;
+  stage: number;
+  stageLabel: string | null;
+  touched: TouchedEntry[];
+  readiness: ReadinessResult;
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+export interface ExchangeChangeEvent {
+  rev: number;
+  actor: Actor;
+  source: ChangeSource;
+  data: unknown;
+  changes: string[];
+  touched: TouchedEntry[];
+  readiness: ReadinessResult;
+  stage: number;
+  stageLabel: string | null;
+}
+
+export interface ExchangeHandle {
+  readonly rev: number;
+  readonly lastActor: Actor;
+  snapshot(): ExchangeSnapshot;
+  apply(ops: ExchangeOp | ExchangeOp[], options?: ExchangeApplyOptions): ExchangeApplyResult;
+  readback(extra?: Partial<ReadbackOptions>): ReadbackPayload;
+  describe(): {
+    edits: unknown[];
+    actions: Array<{ name: string; type: string; table?: string; fields: string[] }>;
+    tables: string[];
+    stage: number;
+    stageLabel: string | null;
+  };
+  readiness(): ReadinessResult;
+  warnings(): ExchangeWarning[];
+  on(event: 'change', cb: (event: ExchangeChangeEvent) => void): () => boolean;
+  destroy(): void;
+}
+
+export function exchange(chart: Chart<any>, options?: ExchangeOptions): ExchangeHandle;
 
 // ── Fuzzy matching ───────────────────────────────────────────────────────────
 

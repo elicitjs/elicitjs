@@ -30,15 +30,16 @@ function rowKey(row) {
  *   'seed' / true  -> the rows this table was seeded with. They stay at the head,
  *                     so indices are stable; `seedCount` is read live because
  *                     setData re-seeds.
- *   (datum, index, table) -> an arbitrary predicate.
+ *   (datum, index, table, actor) -> an arbitrary predicate.
  * @param {import('../types').LockSpec | undefined} lock
  * @param {() => number} seedCount how many rows of this table are currently seeded
  * @param {string} [table] the table's name, passed on to a predicate lock
+ * @param {import('../types').Actor} [actor] who is attempting the write (default `'person'`)
  * @returns {((datum: any, index: number) => boolean) | null} null = nothing locked
  */
-export function resolveLock(lock, seedCount, table) {
+export function resolveLock(lock, seedCount, table, actor = 'person') {
     if (lock == null || lock === false) return null;
-    if (typeof lock === 'function') return (d, i) => !!lock(structuredClone(d), i, table);
+    if (typeof lock === 'function') return (d, i) => !!lock(structuredClone(d), i, table, actor);
     if (lock === true || lock === 'seed') return (_d, i) => i < seedCount();
     warn(
         'invalid-value', 'spec:lock',
