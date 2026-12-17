@@ -16,6 +16,7 @@ import { normalizeSchema } from '../core/schema.js';
 import { compileExpr } from './expr.js';
 import { lookupFunction } from './functions.js';
 import { keywordTables } from './keywords.js';
+import { formatSuggestions } from './fuzzy.js';
 import { warnScope } from '../core/dev.js';
 
 /** @param {any} v @returns {v is Record<string, any>} */
@@ -144,7 +145,7 @@ export function createCompiler(namespaces) {
                 if (ns === 'format') return value;
                 if (ns === 'when') {
                     const member = keywords().when.get(value);
-                    if (!member) fail(path, `unknown predicate "${value}". Predicates are: ${[...keywords().when.keys()].join(', ')}.`);
+                    if (!member) fail(path, `unknown predicate "${value}". ${formatSuggestions(value, [...keywords().when.keys()].sort())}`);
                     if (SPEC_POSITIONAL[`when.${value}`]) {
                         fail(path, `"${value}" takes ${SPEC_POSITIONAL[`when.${value}`].join(', ')}: write { "type": "${value}", … }.`);
                     }
@@ -175,7 +176,7 @@ export function createCompiler(namespaces) {
             const ns = spaces.find((space) => keywords()[space].has(type));
             if (!ns) {
                 const known = spaces.flatMap((space) => [...keywords()[space].keys()]).sort();
-                fail(path, `unknown ${spaces.join(' / ')} keyword "${type}". Keywords are: ${known.join(', ')}.`);
+                fail(path, `unknown ${spaces.join(' / ')} keyword "${type}". ${formatSuggestions(type, known)}`);
             }
             const space = /** @type {string} */ (ns);
             const factory = /** @type {Function} */ (keywords()[space].get(type));

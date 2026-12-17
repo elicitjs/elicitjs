@@ -7,64 +7,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as A from 'elicitjs/authoring';
+import { WIDGET_PURPOSE, BOARD_DATA, WIDGET_JSON_COMMON } from 'elicitjs/agent';
 import { widgets } from 'elicitjs';
 import { LIB_DIR } from './config.js';
 import { extractType } from './catalog.js';
 
-/**
- * What each widget asks, in the words a person uses. The one hand-written part:
- * test/server.test.js fails when a widget has no line here.
- */
-export const WIDGET_PURPOSE = {
-    likert: 'agreement or a rating on a labelled scale',
-    multipleChoice: 'pick one option, or up to maxChoices',
-    slider: 'one number: how likely, how much',
-    matrix: 'rate several items on the same scale',
-    lineCone: 'a trend and how unsure they are',
-    ranking: 'put a list in order',
-    allocation: 'split a total: a budget, points, time',
-    probabilityTokens: 'how likely each outcome is, with tokens',
-    interval: 'a best guess with a range around it',
-    histogram: 'how values spread across bins',
-    region: 'an x range and a y range',
-    thermometer: 'one number on a vertical scale',
-    labeledValue: 'type a number or a short answer',
-    kanban: 'cards in columns',
-    dataModel: 'database tables and keys',
-    flowchart: 'steps and decisions',
-    conceptMap: 'concepts and links',
-    causalMap: 'causes and effects',
-    decisionTree: 'decisions, chances, outcomes',
-    stateMachine: 'states and transitions',
-    architecture: 'system architecture',
-    swimlanes: 'steps in lanes',
-    classDiagram: 'UML classes',
-    sequence: 'messages in order',
-    phases: 'plan in phases',
-    cardSort: 'cards into categories',
-    whiteboard: 'stickies and arrows',
-};
-
-/**
- * The board widgets: what the person builds. The instructions name them by purpose;
- * elicitjs_docs "<name>" gives this shape and the answer's rows (`boardDetail`).
- */
-export const BOARD_DATA = {
-    kanban: '{ columns: [{ name, cards: [string] }] }',
-    dataModel: '{ tables: [{ name, fields: [{ name, type, key: "PK"|"FK" }] }], relationships: [{ source: "table.field", target, label }] }',
-    flowchart: '{ steps: [{ id, label, kind: "terminal"|"step"|"decision" }], links: [{ source, target, label }] }',
-    conceptMap: '{ concepts: [string], links: [{ source, target, label }] }',
-    causalMap: '{ factors: [string], links: [{ source, target, sign: "+"|"-" }] }',
-    decisionTree: '{ tree: { label, kind: "decision"|"chance"|"outcome", branch, children } }',
-    stateMachine: '{ states: [string | { id, label, kind: "state"|"final"|"choice", states }], transitions: [{ source, target, event }] }',
-    architecture: '{ nodes: [{ id, label, kind: "person"|"system"|"container"|"component"|"database"|"queue", technology, description, external, nodes }], relationships: [{ source, target, label }] }',
-    swimlanes: '{ lanes: [string], steps: [{ id, label, lane, kind: "step"|"decision"|"terminal" }], links: [{ source, target, label }] }',
-    classDiagram: '{ classes: [{ id, label, stereotype: ""|"interface"|"abstract"|"enum", attributes: [string], methods: [string] }], relations: [{ source, target, kind: "association"|"inheritance"|"realization"|"composition"|"aggregation"|"dependency", sourceMultiplicity, targetMultiplicity }] }',
-    sequence: '{ participants: [string | { name, kind: "participant"|"actor"|"database"|"queue" }], messages: [{ source, target, label, kind: "sync"|"async"|"reply" }], autonumber, showActivations }',
-    phases: '{ phases: [string | { name, color }], tasks: [{ id, label, phase, section, after: [id], status: "todo"|"doing"|"done", color }], links: [{ source, target }] }',
-    cardSort: '{ cards: [string], categories: [string], open: boolean }',
-    whiteboard: '{ notes: [{ id, label, kind: "sticky"|"box"|"text", color: "yellow"|"pink"|"blue"|… }], links: [{ source, target }] }',
-};
+export { WIDGET_PURPOSE, BOARD_DATA };
 
 /** Top-level members of an interface body: name -> type text. */
 function members(text) {
@@ -161,4 +109,4 @@ export function boardDetail(name) {
 }
 
 /** The options every widget takes, minus the ones JSON can't carry. */
-export const WIDGET_COMMON = A.WIDGET_UNIVERSAL_OPTIONS.filter((o) => o !== 'onChange');
+export const WIDGET_COMMON = WIDGET_JSON_COMMON;

@@ -30,7 +30,7 @@ npm run check:warnings && npm run verify:browser
 ```
 
 - `npm run gen:source -w elicitjs` emits the checked-in JavaScript for `src/core/format.ts` and the option keys and choices for `point`, `move` and `count` from `src/types.d.ts`. Typecheck and the library build reject stale output.
-- `npm run check:bundle` checks the built bundle and typechecks imports from the packed library under strict NodeNext and Bundler resolution.
+- `npm run check:bundle` checks the built bundle and typechecks imports from the packed library under strict NodeNext and Bundler resolution (including `elicitjs/authoring` and `elicitjs/agent`).
 - `npm run check:changed` — runs only the checks that cover the diff against `main`; `-- --dry` prints
   the plan. Use it for everyday changes instead of the full chain. On `main` it compares with what is
   pushed, and a library change runs every unit test.

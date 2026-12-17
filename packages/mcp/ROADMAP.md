@@ -1,0 +1,44 @@
+# Agent UI Generation Roadmap
+
+Living roadmap for making ElicitJS a robust, embeddable interactive input generation system across MCP hosts and general generative UI ecosystems (`json-render`, A2UI, OpenUI, AG-UI, custom apps).
+
+## Phase 1 — Agent-Proof Validation, Batched Diagnostics & Lossless Repair
+
+- [x] **1.1 Fuzzy keyword suggestions in `compile()`** — replace full keyword dumps in `packages/elicitjs/src/json/compile.js` with top-N closest matches ("Did you mean…").
+- [x] **1.2 Collect-all `validateSpec(json, options?)`** — non-throwing static validator walking slots, keywords, options, channels, `expr` syntax/variables, schema/data consistency, and catalog restrictions in one pass with `{ code, path, message, hint, suggestions }`.
+- [x] **1.3 Deterministic lossless `repairSpec(json, options?)`** — opt-in agent-boundary normalizer returning `{ spec, repairs, unfixed }` (hoist misplaced `constraints` / `domain`, wrap bare objects in array slots, normalize singular root keys, string edit/widget shorthands, case-only keyword slips, standard Vega/D3 `color`/`r` aliases; optional `lossy: true` for seed clamping / `maintainSum` scaling / `maxWidth`).
+- [x] **1.4 Pre-flight elicitation audit (`auditSpec`)** — promote and expand `packages/mcp/src/design.js` into `elicitjs/agent`: check seed values against `schema` domains, `clamp`, `ordering`, `monotonic`, `snap`, and `maintainSum`; detect missing choice lists, missing `title`/`caption`, card width limits, dead marks, colliding drag edits, and overlapping initial point handles.
+- [x] **1.5 Wire Phase 1 into `packages/mcp`** — use `validateSpec`, `repairSpec`, and `auditSpec` in `ask_with_visual`, `check_spec`, and `update_chart` (`ask_with_visual` auto-applies lossless repairs with a note; `check_spec` reports batched diagnostics and repair suggestions).
+
+## Phase 2 — Library-Level Agent SDK (`elicitjs/agent`) & Scoped Catalogs
+
+- [x] **2.1 `elicitjs/agent` subpath export** — zero Node-only dependencies (works in browsers, Edge runtimes, and Node), full `.d.ts` typings, strict `NodeNext` / `Bundler` verification in `check:bundle`.
+- [x] **2.2 `createCatalog(options?)` with scoped prompt & schema compilers** — curate subsets by preset (`questions`, `boards`, `quantitative`, `spatial`, `diagrams`, `glyphs`, `full`) or explicit allowlists; `catalog.prompt()` compiles token-budgeted instructions from live vocabulary and schema metadata; `catalog.schema({ target: 'json-schema' | 'structured' })` prunes `spec.schema.json` to reachable `$defs` and lowers for LLM structured outputs.
+- [x] **2.3 Promote `patchSpec` & semantic `readback` into `elicitjs/agent`** — single source of truth shared by `packages/mcp` (`specs.js`, `ui/src/readback.js`) and non-MCP apps.
+- [x] **2.4 Tests, docs & verification** — unit tests for `elicitjs/agent`, `check:exports`, `check:bundle`, `typecheck`, `npm test`, `test:mcp`, and docs/AGENTS updates.
+
+## Phase 3 — Core Co-Authoring & Exchange Protocol (`exchange(chart)`)
+
+- [ ] **3.1 Actor-attributed changes & history** — pass `{ actor, ops, step }` to dataset `change` listeners and history steps (`'person' | 'agent' | 'seed'`).
+- [ ] **3.2 Actor-aware lock predicates** — expose `actor` in `lock` `{ "expr": "datum.by != actor" }`.
+- [ ] **3.3 True dirty/touched cell tracking** — track explicitly edited cells/rows instead of inferring solely from value equality with seeds.
+- [ ] **3.4 `exchange(chart)` & delta/op-based writes** — `snapshot()`, `apply(ops, { actor, baseRev })` supporting `{ control, index, set }` and row-level `{ op: 'add' | 'update' | 'remove', table, key, ... }` while preserving undo and constraints; upgrade `update_chart` to accept delta ops.
+- [ ] **3.5 Declarative completion/readiness predicates** — card/spec submission readiness checks (`requireTouched`, `minRows`, `{ expr }`).
+
+## Phase 4 — Composable & Diverse Input Surfaces
+
+- [ ] **4.1 Declarative multi-view / shared-dataset JSON container** — `{ dataset, layout: 'stack' | 'grid' | 'tabs' | 'stages', views: [...] }` with conditional `when` visibility.
+- [ ] **4.2 Host-rendered action affordances for custom mark specs** — expose `commit` / `create` / `remove` / `stage` actions via `exchange(chart).describe()` so MCP cards and custom hosts auto-render toolbar buttons for agent-invented diagrams and glyphs.
+- [ ] **4.3 Hybrid elicitation inputs** — seamlessly pair spatial/visual marks with lightweight structured fields (short rationale, toggles, dates) on one shared dataset.
+- [ ] **4.4 Evaluate compact authoring shorthand** — gated on Phase 6 benchmark error rates for complex multi-mark/glyph specs.
+
+## Phase 5 — Ecosystem Adapters & Progressive Streaming
+
+- [ ] **5.1 `json-render` adapter** — `defineCatalog` component + renderer binding ElicitJS rows to `$bindState` / `StateStore`.
+- [ ] **5.2 `A2UI` adapter** — custom A2UI catalog component binding ElicitJS rows to `dataModel` JSON Pointers and emitting `userAction`.
+- [ ] **5.3 `OpenUI` & `AG-UI` / React adapters** — `defineComponent` wrapper for OpenUI and `useElicitAgent` hook streaming `exchange(chart)` deltas over AG-UI / Vercel AI SDK.
+- [ ] **5.4 Progressive streaming in MCP card** — handle `app.ontoolinputpartial` in `packages/mcp/ui/src/main.js` for immediate skeleton/preview rendering.
+
+## Phase 6 — Multi-Model Agent Elicitation Benchmark
+
+- [ ] **6.1 Automated multi-model eval harness** — evaluate frontier + fast/small models across widgets, custom marks+constraints, novel glyphs, multi-view inputs, and co-editing; track 1st-shot validity (raw vs. repaired), gesture-coverage pass rate, tokens/turns to clean card, and co-edit preservation.

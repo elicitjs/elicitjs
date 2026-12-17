@@ -47,7 +47,12 @@ try {
         import assert from 'node:assert/strict';
         import { authoring } from 'elicitjs';
         import * as kit from 'elicitjs/authoring';
+        import * as agent from 'elicitjs/agent';
         import { authoring as bundled } from 'elicitjs/dist';
+        const cat = agent.createCatalog({ preset: 'questions' });
+        assert.equal(typeof cat.prompt(), 'string');
+        assert.equal(cat.validate({ widget: { type: 'slider', question: 'Q', domain: [0, 10] } }).valid, true);
+        assert.equal(agent.repairSpec({ mark: { type: 'bary', color: 'teal' } }).spec.marks[0].type, 'barY');
         const { resolveFormat } = kit;
         for (const key of ['LINK_SHAPES', 'hitTest', 'stackLayout', 'tileCover']) {
             assert.equal(key in kit, false, key);
@@ -80,6 +85,7 @@ try {
         const subpathKit: typeof authoring = kit;
         const distKit: typeof kit = bundledKit;
         import { encodeChannel, resolveFormat } from 'elicitjs/authoring';
+        import { createCatalog, validateSpec, repairSpec, patchSpec, readback, type AgentCatalog } from 'elicitjs/agent';
         import { Elicit as bundled } from 'elicitjs/dist';
         const chart = Elicit({
             schema: { x: [0, 10], y: 'quantitative', g: ['A', 'B', 'C'] },
@@ -153,6 +159,14 @@ try {
         // @ts-expect-error A format is a specifier or a callback.
         resolveFormat(2);
         void encodeChannel;
+        const cat: AgentCatalog = createCatalog({ preset: 'questions' });
+        const promptText: string = cat.prompt();
+        const schemaObj: Record<string, unknown> = cat.schema({ target: 'structured' });
+        const valOk: boolean = validateSpec({ widget: { type: 'slider' } }).valid;
+        const rep = repairSpec({ width: 400 });
+        const patched = patchSpec(rep.spec, [{ op: 'replace', path: '/width', value: 500 }]);
+        const rb = readback({ start: [], now: [] });
+        void promptText; void schemaObj; void valOk; void patched; void rb;
         chart.destroy();
     `);
     for (const resolution of ['NodeNext', 'Bundler']) {

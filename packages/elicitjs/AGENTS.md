@@ -29,6 +29,7 @@ constraints, guides/effects/rendering, elements/legends, public API, the UI laye
 - `src/ui/index.js` — the UI layer: `ui.attach(chart, parts)`, HTML laid over a chart after it is made. Not grammar. `src/core/engine/view.js` is the chart's read surface it is built on.
 - `src/vocabulary.js` — every factory's option list, and the JSON grammar tables (`SPEC_*`). Imports nothing.
 - `src/json/index.js` — the JSON spec layer: `compile`, `registerFunction`, `recorder`.
+- `src/agent/index.js` — the `elicitjs/agent` subpath export: `validateSpec`, `repairSpec`, `auditSpec`, `patchSpec`, `createCatalog`, `readback` (and `changes`/`unchanged`/`answerText`/`keyFields`). Pure JS, zero Node-only dependencies, kept outside the core grammar and `dist/elicit.js`.
 
 ## Commands
 
