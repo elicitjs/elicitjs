@@ -34,7 +34,7 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 
 ## Phase 5 — Ecosystem Adapters & Progressive Streaming
 
-- [ ] **5.1 `json-render` adapter** — `defineCatalog` component + renderer binding ElicitJS rows to `$bindState` / `StateStore`.
+- [x] **5.1 [`json-render` adapter](../json-render/README.md)** — private React workspace with a `defineCatalog` component and renderer binding ElicitJS rows to `$bindState` / `StateStore`.
 - [ ] **5.2 `A2UI` adapter** — custom A2UI catalog component binding ElicitJS rows to `dataModel` JSON Pointers and emitting `userAction`.
 - [ ] **5.3 `OpenUI` & `AG-UI` / React adapters** — `defineComponent` wrapper for OpenUI and `useElicitAgent` hook streaming `exchange(chart)` deltas over AG-UI / Vercel AI SDK.
 - [ ] **5.4 Progressive streaming in MCP card** — handle `app.ontoolinputpartial` in `packages/mcp/ui/src/main.js` for immediate skeleton/preview rendering.

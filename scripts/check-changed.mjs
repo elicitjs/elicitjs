@@ -191,6 +191,9 @@ if (!BROWSER && (mcpFiles.length || deps || schemaChanged)) {
     const why = deps ? 'dependencies changed' : mcpFiles.length ? 'MCP changed' : 'spec.schema.json changed';
     steps.push({ why: `${why}: the MCP's unit tests`, cmd: ['npm', 'test'], cwd: mcpDir });
 }
+if (!BROWSER && (FULL || deps || libSrc.length || changed.some(f => f.startsWith('packages/json-render/')))) {
+    steps.push({ why: 'json-render chart bindings in Chromium', cmd: ['npm', 'test', '-w', 'elicitjs-json-render'], cwd: root });
+}
 if (shell) everyRoute = true;
 // check:warnings visits the changed pages and every route the area's spec files open.
 const warnRoutes = [...new Set([...pickRoutes, ...browserTests().filter((t) => pickSpecs.has(t.spec)).flatMap((t) => t.routes)])].sort();

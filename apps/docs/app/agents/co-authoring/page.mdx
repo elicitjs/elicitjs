@@ -102,6 +102,16 @@ Pass `readiness` to `exchange(chart, { readiness })` to check whether a person's
 
 </Section>
 
+<Section id="json-render" title="Bind rows in json-render">
+
+The private workspace `elicitjs-json-render` exports a React `registry` and a `catalog` for json-render. Pass an Elicit.js JSON spec to `ElicitChart` as `props.spec`. Set `props.rows` to `{ $bindState: "/answer" }` to share the chart’s rows with the host.
+
+The chart writes its seed rows to an empty path. An existing array, including `[]`, takes precedence over the seed. For named tables, bind the object that holds all the tables.
+
+Each edit writes the rows after constraints run. Replacing the rows in the store calls [`setData`](/dataset) and clears undo history. Use [`exchange`](#exchange) for agent edits that need locks and undo.
+
+</Section>
+
 <Section id="where-next" title="Where next">
 
 - **[Agent SDK](/agents/sdk)** covers scoped catalogs, structured schemas, validation, repair, patching and standalone `readback`.
