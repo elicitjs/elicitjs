@@ -11,9 +11,11 @@
 // model's context, for hosts that deliver it.
 import { App, PostMessageTransport, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 import { Elicit, compile, setTheme, ui, widgets } from 'elicitjs';
+import { exchange } from 'elicitjs/agent';
 import { readback, keyFields, answerText } from './readback.js';
 
 const root = document.getElementById('chart');
+const actionsBar = document.getElementById('actions');
 const status = document.getElementById('status');
 const buttons = {
     undo: document.getElementById('undo'),
@@ -168,6 +170,7 @@ function apply(out) {
     if (staged(spec) && out.stage != null) chart.setStage(out.stage);
     rev = out.rev;
     buttonsFor(chart);
+    renderActions();
     edited();
     say(out.by === 'model' ? 'The assistant changed the chart. Undo takes it back.' : 'Updated from another copy of this chart.');
     context();
@@ -188,7 +191,7 @@ let fields = [];       // the fields the card's edits write, from the result's _
 const titleOf = (spec) => spec.title
     || (Array.isArray(spec.charts) && (spec.charts.find((c) => c && c.title) || {}).title)
     || (spec.widget && spec.widget.question);
-const staged = (spec) => !!(spec.stageLabels || spec.stages);
+const staged = (spec) => !!(spec.stageLabels || spec.stages || (drawn && drawn.ex && drawn.ex.describe().stages));
 
 /** The readback, for hosts that deliver context with the next message. `submitted`: they pressed Submit. */
 function context(submitted = false) {
@@ -278,11 +281,134 @@ buttons.reset.onclick = () => {
 };
 buttons.submit.onclick = submit;
 
+// ── Host action toolbar (4.2) ────────────────────────────────────────────────
+
+/** Count rows in a chart table (array data or named table map). */
+function tableRowsOf(data, table) {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === 'object') {
+        if (table && Array.isArray(data[table])) return data[table];
+        const first = Object.values(data).find((v) => Array.isArray(v));
+        return Array.isArray(first) ? first : [];
+    }
+    return [];
+}
+
+/** Render `exchange(chart).describe()` actions for custom mark specs and staged charts. */
+function renderActions() {
+    if (!actionsBar) return;
+    if (!drawn || !drawn.ex) {
+        actionsBar.hidden = true;
+        actionsBar.replaceChildren();
+        return;
+    }
+    const { ex, group, hasWidgetUi } = drawn;
+    const desc = ex.describe();
+    const visible = (desc.actions || []).filter((a) => {
+        // Built-in widgets with their own `ui` overlay already draw add/remove controls;
+        // still render stage navigation if the spec is staged.
+        if (hasWidgetUi && a.kind !== 'stage') return false;
+        // Only render `set` controls when the channel exposes discrete choices.
+        if (a.kind === 'set' && (!Array.isArray(a.choices) || !a.choices.length)) return false;
+        return true;
+    });
+
+    if (!visible.length && !desc.stages) {
+        actionsBar.hidden = true;
+        actionsBar.replaceChildren();
+        return;
+    }
+
+    actionsBar.hidden = false;
+    actionsBar.replaceChildren();
+
+    if (desc.stages) {
+        const s = desc.stages;
+        const label = s.labels[s.current];
+        const badge = document.createElement('span');
+        badge.className = 'stage-status';
+        badge.textContent = `Step ${s.current + 1} of ${s.count}${label ? ` · ${label}` : ''}`;
+        actionsBar.append(badge);
+    }
+
+    // Render edit actions first, stage navigation last so Back/Next sit together.
+    const ordered = [
+        ...visible.filter((a) => a.kind !== 'stage'),
+        ...visible.filter((a) => a.kind === 'stage'),
+    ];
+
+    for (const a of ordered) {
+        if (a.kind === 'set' && Array.isArray(a.choices) && a.choices.length) {
+            const wrap = document.createElement('label');
+            wrap.className = 'action-group';
+            const span = document.createElement('span');
+            span.textContent = a.label;
+            const sel = document.createElement('select');
+            sel.dataset.action = a.id;
+            sel.dataset.kind = a.kind;
+            sel.setAttribute('aria-label', a.label);
+            sel.disabled = !a.enabled;
+            if (a.reason) sel.title = a.reason;
+            if (!a.enabled) {
+                const ph = document.createElement('option');
+                ph.value = '';
+                ph.textContent = '—';
+                sel.append(ph);
+            }
+            for (const choice of a.choices) {
+                const opt = document.createElement('option');
+                opt.value = String(choice);
+                opt.textContent = String(choice);
+                if (a.enabled && String(a.value) === String(choice)) opt.selected = true;
+                sel.append(opt);
+            }
+            sel.onchange = () => {
+                if (!a.enabled || !a.op) return;
+                const matched = a.choices.find((c) => String(c) === sel.value);
+                ex.apply({ ...a.op, set: matched !== undefined ? matched : sel.value }, { actor: 'person' });
+            };
+            wrap.append(span, sel);
+            actionsBar.append(wrap);
+            continue;
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.action = a.id;
+        btn.dataset.kind = a.kind;
+        btn.textContent = a.kind === 'create' && !a.label.startsWith('+') ? `+ ${a.label}` : a.label;
+        if (a.tone === 'primary') btn.classList.add('primary');
+        if (a.tone === 'danger') btn.classList.add('danger');
+        btn.disabled = !a.enabled;
+        btn.title = a.reason || a.label;
+        btn.onclick = () => {
+            if (!a.enabled || !a.op) return;
+            if (a.kind === 'create') {
+                const beforeData = group.dataset.getData();
+                const beforeLen = tableRowsOf(beforeData, a.table).length;
+                ex.apply(a.op, { actor: 'person' });
+                const afterData = group.dataset.getData();
+                const afterLen = tableRowsOf(afterData, a.table).length;
+                // Select the newly created row so follow-up remove/set actions activate immediately.
+                if (afterLen === beforeLen + 1 && typeof group.dataset.select === 'function') {
+                    const idx = afterLen - 1;
+                    const ref = !Array.isArray(afterData) && a.table ? { table: a.table, index: idx } : idx;
+                    group.dataset.select(ref);
+                }
+                return;
+            }
+            ex.apply(a.op, { actor: 'person' });
+        };
+        actionsBar.append(btn);
+    }
+}
+
 // ── Drawing ──────────────────────────────────────────────────────────────────
 
 function changed() {
     if (!drawn) return;
     buttonsFor(drawn.chart);
+    renderActions();
     edited();
     report();
 }
@@ -292,7 +418,11 @@ function changed() {
  * spec's; `keep.start` the rows the readback counts changes from.
  */
 function draw(spec, keep = null) {
-    if (drawn) { drawn.destroy(); root.replaceChildren(); }
+    if (drawn) {
+        if (drawn.ex) drawn.ex.destroy();
+        drawn.destroy();
+        root.replaceChildren();
+    }
     mode = modeNow();
     setTheme(mode === 'dark' ? DARK : null);
     let group;
@@ -303,11 +433,15 @@ function draw(spec, keep = null) {
         return;
     }
     const list = Object.values(group.charts);
+    let hasWidgetUi = false;
     if (list.length === 1) {
         root.append(list[0].dom());
         // A widget that needs controls (a kanban's +, a flowchart's menu) brings them.
         const preset = spec.widget && widgets[spec.widget.type] && widgets[spec.widget.type].ui;
-        if (preset) ui.attach(list[0], preset(list[0]), { motion: true });
+        if (preset) {
+            ui.attach(list[0], preset(list[0]), { motion: true });
+            hasWidgetUi = true;
+        }
     } else {
         const wrap = document.createElement('div');
         wrap.className = 'elicit-multi-charts';
@@ -319,11 +453,14 @@ function draw(spec, keep = null) {
     const seed = clone(group.dataset.getData());
     if (keep && keep.now !== undefined) group.dataset.setData(keep.now);
     if (keep && keep.stage != null && typeof chart.setStage === 'function') chart.setStage(keep.stage);
-    drawn = { chart, destroy: group.destroy, spec, start: keep && keep.start ? keep.start : seed, initial: spec };
+    const ex = exchange(group, { spec, title: titleOf(spec), specId, chartId, library });
+    drawn = { chart, group, ex, hasWidgetUi, destroy: group.destroy, spec, start: keep && keep.start ? keep.start : seed, initial: spec };
     theirs = [];
     group.dataset.on('change', changed);
+    ex.on('select', renderActions);
     for (const c of list) c.on('stage', changed);
     buttonsFor(chart);
+    renderActions();
     edited();
 }
 

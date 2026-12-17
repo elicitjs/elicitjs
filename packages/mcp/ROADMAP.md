@@ -28,9 +28,9 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 ## Phase 4 — Composable & Diverse Input Surfaces
 
 - [x] **4.1 Declarative layout-free multi-chart specs (`Elicit.charts`)** — `Elicit.charts(spec)` returns `{ dataset, charts, destroy }` uniformly for single-chart or multi-chart (`charts: ChartSpec[]`) specs in JS & JSON, with per-chart `id` (`data-elicit-chart`), pure `Dataset`, `exchange(group)` support, MCP card rendering, and unified `Elicit.charts(compile(json))` docs/index recording — keeping layout strictly in the host's own DOM/CSS.
-- [ ] **4.2 Host-rendered action affordances for custom mark specs** — expose `commit` / `create` / `remove` / `stage` actions via `exchange(chart).describe()` so MCP cards and custom hosts auto-render toolbar buttons for agent-invented diagrams and glyphs.
-- [ ] **4.3 Hybrid elicitation inputs** — seamlessly pair spatial/visual marks with lightweight structured fields (short rationale, toggles, dates) on one shared dataset.
-- [ ] **4.4 Evaluate compact authoring shorthand** — gated on Phase 6 benchmark error rates for complex multi-mark/glyph specs.
+- [x] **4.2 Host-rendered action affordances for custom mark specs** — expose `commit` / `create` / `remove` / `stage` actions via `exchange(chart).describe()` so MCP cards and custom hosts auto-render toolbar buttons for agent-invented diagrams and glyphs.
+- [ ] **4.3 Hybrid elicitation inputs** *(deferred to [ACCESSIBILITY_ROADMAP.md](../../ACCESSIBILITY_ROADMAP.md))* — seamlessly pair spatial/visual marks with lightweight structured fields (short rationale, toggles, dates) on one shared dataset once the dual-view native HTML control architecture is settled.
+- [ ] **4.4 Evaluate compact authoring shorthand** *(deferred to accessibility + Phase 6)* — gated on the accessibility HTML-view work and Phase 6 benchmark error rates for complex multi-mark/glyph specs.
 
 ## Phase 5 — Ecosystem Adapters & Progressive Streaming
 

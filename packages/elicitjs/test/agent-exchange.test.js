@@ -318,4 +318,162 @@ describe('exchange(chart): co-authoring, delta ops, readback and readiness', () 
         ex.destroy();
         group.destroy();
     });
+
+    it('describes and runs create, remove, discrete set, and lock-gated selection actions on a custom mark spec', async () => {
+        setWarnings(false);
+        const spec = {
+            width: 480,
+            height: 300,
+            title: 'Project risks',
+            schema: {
+                id: { type: 'categorical', key: true, open: true },
+                label: { type: 'categorical', open: true },
+                likelihood: [0, 100],
+                impact: [0, 100],
+                severity: { type: 'categorical', domain: ['low', 'medium', 'high'] },
+                by: ['person', 'agent'],
+            },
+            data: [
+                { id: 'r1', label: 'Locked risk', likelihood: 30, impact: 40, severity: 'low', by: 'agent' },
+            ],
+            lock: { expr: 'datum.by != actor' },
+            marks: [{
+                type: 'point',
+                channels: {
+                    x: { field: 'likelihood', edit: { type: 'move' } },
+                    y: { field: 'impact', edit: { type: 'move' } },
+                    fill: { field: 'severity', edit: { type: 'set', name: 'setSeverity', gesture: 'commit' } },
+                },
+                edits: [
+                    { type: 'select' },
+                    { type: 'editText', name: 'inlineLabel' },
+                    {
+                        type: 'create',
+                        name: 'addRisk',
+                        gesture: 'commit',
+                        defaults: { label: 'New risk', severity: 'medium', by: 'person' },
+                    },
+                    { type: 'remove', name: 'removeRisk', gesture: 'commit' },
+                ],
+            }],
+        };
+
+        const chart = Elicit(compile(spec));
+        attach(chart);
+        await tick();
+
+        const ex = exchange(chart, { spec });
+        const initial = ex.describe();
+
+        // editText is excluded from host toolbar actions.
+        expect(initial.actions.some((a) => a.name === 'inlineLabel')).toBe(false);
+
+        const addAct = initial.actions.find((a) => a.name === 'addRisk');
+        const remAct = initial.actions.find((a) => a.name === 'removeRisk');
+        const setAct = initial.actions.find((a) => a.name === 'setSeverity');
+        expect(addAct).toMatchObject({ kind: 'create', label: 'Add risk', scope: 'chart', enabled: true, tone: 'default' });
+        expect(remAct).toMatchObject({ kind: 'remove', label: 'Remove risk', scope: 'selection', enabled: false, tone: 'danger', op: null });
+        expect(setAct).toMatchObject({ kind: 'set', label: 'Severity', scope: 'selection', enabled: false, choices: ['low', 'medium', 'high'], op: null });
+
+        // Firing the plane create action via apply() places a new row at a free spot without manual x/y.
+        const added = ex.apply(addAct.op, { actor: 'person' });
+        expect(added.ok).toBe(true);
+        expect(chart.getData()).toHaveLength(2);
+        expect(chart.getData()[1].label).toBe('New risk');
+        expect(chart.getData()[1].severity).toBe('medium');
+
+        // Subscribing to select receives updated action availability.
+        const selectEvents = [];
+        ex.on('select', (ev) => selectEvents.push(ev));
+
+        // Selecting row 0 (locked by agent) keeps remove & set disabled for the person.
+        chart.select(0);
+        expect(selectEvents).toHaveLength(1);
+        expect(ex.describe().actions.find((a) => a.name === 'removeRisk').enabled).toBe(false);
+        expect(ex.describe().actions.find((a) => a.name === 'setSeverity').enabled).toBe(false);
+
+        // Selecting row 1 (owned by person) enables both remove & set with current value and choices.
+        chart.select(1);
+        const afterSelect = ex.describe();
+        const setEnabled = afterSelect.actions.find((a) => a.name === 'setSeverity');
+        const remEnabled = afterSelect.actions.find((a) => a.name === 'removeRisk');
+        expect(setEnabled).toMatchObject({ enabled: true, selected: 1, value: 'medium', choices: ['low', 'medium', 'high'] });
+        expect(remEnabled).toMatchObject({ enabled: true, selected: 1, op: { control: 'removeRisk', index: 1, fire: true } });
+
+        // Applying set updates the cell as person; applying remove deletes row 1; undo reverts cleanly.
+        const setRes = ex.apply({ ...setEnabled.op, set: 'high' }, { actor: 'person' });
+        expect(setRes.ok).toBe(true);
+        expect(chart.getData()[1].severity).toBe('high');
+
+        const remRes = ex.apply(remEnabled.op, { actor: 'person' });
+        expect(remRes.ok).toBe(true);
+        expect(chart.getData()).toHaveLength(1);
+
+        expect(chart.undo()).toBe(true);
+        expect(chart.getData()).toHaveLength(2);
+        expect(chart.getData()[1].severity).toBe('high');
+
+        ex.destroy();
+        chart.destroy();
+        setWarnings(true);
+    });
+
+    it('describes stage navigation actions and preserves actor attribution on setStage', async () => {
+        const spec = {
+            width: 420,
+            height: 240,
+            stageLabels: ['Draw forecast', 'Refine', 'Done'],
+            schema: {
+                q: { type: 'categorical', domain: ['Q1', 'Q2'], key: true },
+                v: [0, 100],
+            },
+            data: [
+                { q: 'Q1', v: 40 },
+                { q: 'Q2', v: 60 },
+            ],
+            marks: [{
+                type: 'barY',
+                channels: {
+                    x: 'q',
+                    y: { field: 'v', edit: { type: 'move', stage: 0 } },
+                },
+                edits: [{ type: 'move', channels: ['y'], stage: 1 }],
+            }],
+        };
+
+        const chart = Elicit(compile(spec));
+        attach(chart);
+        await tick();
+
+        const ex = exchange(chart, { spec });
+        const actors = [];
+        ex.on('change', (ev) => actors.push({ actor: ev.actor, stage: ev.stage }));
+
+        const d0 = ex.describe();
+        expect(d0.stages).toEqual({
+            current: 0,
+            count: 3,
+            labels: ['Draw forecast', 'Refine', 'Done'],
+            canPrev: false,
+            canNext: true,
+        });
+        const prev0 = d0.actions.find((a) => a.id === 'stage:prev');
+        const next0 = d0.actions.find((a) => a.id === 'stage:next');
+        expect(prev0).toMatchObject({ kind: 'stage', enabled: false, op: null });
+        expect(next0).toMatchObject({ kind: 'stage', label: 'Next: Refine', enabled: true, tone: 'primary', op: { op: 'setStage', stage: 1 } });
+
+        const step1 = ex.apply(next0.op, { actor: 'person' });
+        expect(step1.ok).toBe(true);
+        expect(actors.at(-1)).toEqual({ actor: 'person', stage: 1 });
+        expect(ex.describe().stages).toMatchObject({ current: 1, canPrev: true, canNext: true });
+
+        const next1 = ex.describe().actions.find((a) => a.id === 'stage:next');
+        expect(next1.label).toBe('Next: Done');
+        ex.apply(next1.op, { actor: 'agent' });
+        expect(actors.at(-1)).toEqual({ actor: 'agent', stage: 2 });
+        expect(ex.describe().stages).toMatchObject({ current: 2, canPrev: true, canNext: false });
+
+        ex.destroy();
+        chart.destroy();
+    });
 });

@@ -27,6 +27,8 @@ import { keyFields, changes, readback as buildReadback } from './readback.js';
  *   index?: number | string,
  *   set?: any,
  *   fire?: boolean | string,
+ *   x?: number,
+ *   y?: number,
  *   op?: 'add' | 'set' | 'remove' | 'setStage' | 'setDomain',
  *   table?: string,
  *   key?: any,
@@ -39,11 +41,40 @@ import { keyFields, changes, readback as buildReadback } from './readback.js';
  * }} ExchangeOp
  *
  * @typedef {{
+ *   id: string,
+ *   name: string,
+ *   kind: 'create' | 'remove' | 'set' | 'commit' | 'stage',
+ *   type: string,
+ *   label: string,
+ *   scope: 'chart' | 'selection',
+ *   enabled: boolean,
+ *   tone: 'default' | 'primary' | 'danger',
+ *   table?: string | null,
+ *   fields: string[],
+ *   chart?: string | null,
+ *   selected?: number | null,
+ *   reason?: string,
+ *   value?: any,
+ *   choices?: any[],
+ *   op: ExchangeOp | null,
+ * }} ExchangeAction
+ *
+ * @typedef {{
+ *   current: number,
+ *   count: number,
+ *   labels: Array<string | null>,
+ *   canPrev: boolean,
+ *   canNext: boolean,
+ * }} ExchangeStagesInfo
+ *
+ * @typedef {{
  *   title?: string | null,
  *   specId?: string | null,
  *   chartId?: string | null,
  *   library?: string | null,
  *   readiness?: ReadinessSpec,
+ *   spec?: any,
+ *   stageLabels?: string[],
  * }} ExchangeOptions
  *
  * @typedef {{
@@ -71,6 +102,157 @@ function clone(v) {
 /** @param {any} data @returns {Record<string, any[]>} */
 function asTables(data) {
     return Array.isArray(data) ? { data } : (data && typeof data === 'object' ? data : {});
+}
+
+/**
+ * Turn an edit name (`addMilestone`, `remove_node`, `setStrength`) into a
+ * short sentence-case label for a host toolbar button.
+ * @param {string} name
+ * @param {'create' | 'remove' | 'set' | 'commit' | 'stage'} kind
+ * @returns {string}
+ */
+function labelFromName(name, kind) {
+    const raw = String(name || '').trim();
+    if (!raw) return 'Action';
+    const trimmed = kind === 'set' && /^set[A-Z_-]/.test(raw) ? raw.slice(3) : raw;
+    const words = trimmed
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_\-.:/]+/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (!words.length) return raw;
+    return words.map((w, i) => (i === 0 ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w.toLowerCase())).join(' ');
+}
+
+/**
+ * Find an unoccupied point inside the plot (inner pixels) for a plane `create`
+ * edit fired without explicit coordinates, using only `chart.metrics()` and
+ * `chart.scene()`. Mirrors `freeSpot` in the board widgets.
+ * @param {any} chart
+ * @param {string | null} table
+ * @returns {{ x: number, y: number }}
+ */
+function freeSpot(chart, table) {
+    const m = typeof chart.metrics === 'function' ? chart.metrics() : null;
+    const w = (m && m.innerWidth > 0) ? m.innerWidth : 200;
+    const h = (m && m.innerHeight > 0) ? m.innerHeight : 150;
+    const mid = { x: w / 2, y: h / 2 };
+    if (typeof chart.scene !== 'function') return mid;
+
+    /** @type {Map<number, { x: number, y: number, width: number, height: number }>} */
+    const byRow = new Map();
+    const views = chart.scene(table ? { table } : {});
+    for (const v of views) {
+        if (v.index == null || v.channel != null || !v.box) continue;
+        const prev = byRow.get(v.index);
+        const area = v.box.width * v.box.height;
+        if (!prev || area > prev.width * prev.height) byRow.set(v.index, v.box);
+    }
+    const boxes = [...byRow.values()];
+    if (!boxes.length) return mid;
+
+    const maxW = Math.max(...boxes.map((b) => b.width));
+    const maxH = Math.max(...boxes.map((b) => b.height));
+    const bw = Math.min(Math.max(maxW, 24), Math.max(24, Math.min(160, w * 0.4)));
+    const bh = Math.min(Math.max(maxH, 24), Math.max(24, Math.min(80, h * 0.4)));
+    const hw = bw / 2;
+    const hh = bh / 2;
+    const clearPad = 12;
+    const isClear = (/** @type {{ x: number, y: number }} */ p) => boxes.every((b) =>
+        p.x + hw + clearPad <= b.x || b.x + b.width + clearPad <= p.x - hw
+        || p.y + hh + clearPad <= b.y || b.y + b.height + clearPad <= p.y - hh);
+
+    /** @type {Array<{ x: number, y: number }>} */
+    const spots = [];
+    for (let x = hw; x <= w - hw; x += 16) {
+        for (let y = hh; y <= h - hh; y += 16) spots.push({ x, y });
+    }
+    spots.sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y));
+    return spots.find(isClear) || mid;
+}
+
+/**
+ * Collect stage labels and the highest declared edit stage from an optional
+ * `spec` / `stageLabels` option so `describe()` can expose Prev / Next actions
+ * without modifying the core `Chart` surface.
+ * @param {any} spec
+ * @param {string[] | undefined} explicitLabels
+ * @returns {{ labels: Array<string | null>, maxDeclaredStage: number }}
+ */
+function extractStageMeta(spec, explicitLabels) {
+    /** @type {Array<string | null>} */
+    let labels = [];
+    if (Array.isArray(explicitLabels)) {
+        labels = explicitLabels.map((l) => (l != null ? String(l) : null));
+    } else if (spec && Array.isArray(spec.stageLabels)) {
+        labels = spec.stageLabels.map((/** @type {any} */ l) => (l != null ? String(l) : null));
+    } else if (spec && Array.isArray(spec.charts)) {
+        const first = spec.charts.find((/** @type {any} */ c) => c && Array.isArray(c.stageLabels));
+        if (first) labels = first.stageLabels.map((/** @type {any} */ l) => (l != null ? String(l) : null));
+    }
+
+    let maxDeclaredStage = -1;
+    /** @param {any} node */
+    const scan = (node) => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) {
+            for (const item of node) scan(item);
+            return;
+        }
+        // Only treat numeric `stage` on edit objects (has `edit` or `type` or `apply`).
+        if (Number.isInteger(node.stage) && node.stage >= 0
+            && (typeof node.edit === 'string' || typeof node.type === 'string' || typeof node.apply === 'function')) {
+            if (node.stage > maxDeclaredStage) maxDeclaredStage = node.stage;
+        }
+        for (const [k, v] of Object.entries(node)) {
+            if (k === 'data' || k === 'schema') continue;
+            if (v && typeof v === 'object') scan(v);
+        }
+    };
+    if (spec) scan(spec);
+    return { labels, maxDeclaredStage };
+}
+
+/**
+ * Resolve the primary selected row index for a given table from `getSelectionAll()`.
+ * Bare numeric refs belong to the primary table; `{ table, index }` refs belong
+ * to their named table.
+ * @param {any} chart
+ * @param {string | null} table
+ * @param {string} primaryTable
+ * @returns {number | null}
+ */
+function selectedIndexFor(chart, table, primaryTable) {
+    const refs = typeof chart.getSelectionAll === 'function'
+        ? chart.getSelectionAll()
+        : (typeof chart.getSelection === 'function' && chart.getSelection() != null ? [chart.getSelection()] : []);
+    if (!Array.isArray(refs) || !refs.length) return null;
+    const want = table || primaryTable;
+    for (const ref of refs) {
+        if (typeof ref === 'number' && want === primaryTable) return ref;
+        if (ref && typeof ref === 'object' && ref.table === want && typeof ref.index === 'number') return ref.index;
+    }
+    return null;
+}
+
+/**
+ * Classify a named `gesture: 'commit'` edit into a host-renderable action kind.
+ * Uses edit capabilities (`cardinality`, `action`) before `type`.
+ * @param {any} edit
+ * @returns {'create' | 'remove' | 'set' | 'commit'}
+ */
+function actionKindOf(edit) {
+    if (edit.cardinality === 'append' || edit.cardinality === 'appendMany' || edit.cardinality === 'toggle' || edit.action === 'add') {
+        return 'create';
+    }
+    if (edit.cardinality === 'delete' || edit.action === 'remove') {
+        return 'remove';
+    }
+    if (edit.type === 'set') {
+        return 'set';
+    }
+    return 'commit';
 }
 
 /**
@@ -203,6 +385,12 @@ export function exchange(target, options = {}) {
     const capturedWarnings = [];
     /** @type {Set<(ev: any) => void>} */
     const changeListeners = new Set();
+    /** @type {Set<(ev: any) => void>} */
+    const selectListeners = new Set();
+
+    const stageMeta = extractStageMeta(options.spec, options.stageLabels);
+    /** @type {import('../types').Actor | null} */
+    let activeActor = null;
 
     let compiledReadiness = null;
     if (options.readiness && typeof options.readiness.expr === 'string') {
@@ -251,10 +439,18 @@ export function exchange(target, options = {}) {
     };
 
     const offChange = chart.on('change', emitChange);
+    const offSelect = typeof chart.on === 'function'
+        ? chart.on('select', () => {
+            if (!selectListeners.size) return;
+            const selection = typeof chart.getSelectionAll === 'function' ? chart.getSelectionAll() : [];
+            const ev = { selection, actions: describe().actions };
+            for (const cb of [...selectListeners]) cb(ev);
+        })
+        : () => {};
     const offStages = allCharts()
         .filter((/** @type {any} */ c) => c && typeof c.on === 'function')
         .map((/** @type {any} */ c) => c.on('stage', () => {
-            emitChange(chart.getData(), { actor: 'person', source: 'edit' });
+            emitChange(chart.getData(), { actor: activeActor || 'person', source: 'edit' });
         }));
 
     const snapshot = () => ({
@@ -310,6 +506,7 @@ export function exchange(target, options = {}) {
             return false;
         });
 
+        activeActor = actor;
         try {
             chart.transaction(() => {
                 for (const op of ops) {
@@ -326,6 +523,16 @@ export function exchange(target, options = {}) {
                         const edits = typeof targetChart.edits === 'function' ? targetChart.edits() : [];
                         const info = edits.find((/** @type {any} */ e) => e.name === op.control);
                         const table = info ? info.table : null;
+                        const isPlane = !!(info && info.pick === 'plane');
+                        if ('fire' in op && isPlane) {
+                            const pt = (typeof op.x === 'number' && typeof op.y === 'number')
+                                ? { x: op.x, y: op.y }
+                                : freeSpot(targetChart, table);
+                            const gesture = typeof op.fire === 'string' ? op.fire : (info.gesture || 'commit');
+                            targetChart.control(op.control).emit({ type: gesture, x: pt.x, y: pt.y });
+                            applied += 1;
+                            continue;
+                        }
                         const idx = op.index !== undefined ? resolveRowIndex(chart, table, op.index, keys) : 0;
                         if (idx < 0) {
                             errors.push(`control "${op.control}": no row matching ${JSON.stringify(op.index)}.`);
@@ -352,6 +559,17 @@ export function exchange(target, options = {}) {
                             errors.push('setStage op requires numeric "stage".');
                             continue;
                         }
+                        if (isGroup && op.chart == null) {
+                            let moved = 0;
+                            for (const c of allCharts()) {
+                                if (c && typeof c.setStage === 'function') {
+                                    c.setStage(op.stage);
+                                    moved += 1;
+                                }
+                            }
+                            if (moved) applied += 1;
+                            continue;
+                        }
                         const targetChart = chartFor(op.chart, undefined);
                         if (!targetChart || typeof targetChart.setStage !== 'function') {
                             errors.push(`setStage: no chart named ${JSON.stringify(op.chart)}.`);
@@ -375,6 +593,7 @@ export function exchange(target, options = {}) {
         } catch (err) {
             errors.push(err instanceof Error ? err.message : String(err));
         } finally {
+            activeActor = null;
             offStepWarn();
         }
 
@@ -390,30 +609,218 @@ export function exchange(target, options = {}) {
         };
     };
 
-    /** Describe the chart's editable controls, host-renderable commit actions and tables. */
+    /** Describe the chart's editable controls, host-renderable actions, stages and tables. */
     const describe = () => {
         const list = allCharts();
+        const data = chart.getData();
+        const tableMap = asTables(data);
+        const tables = Object.keys(tableMap);
+        const primaryTable = Array.isArray(data) ? 'data' : (tables[0] || 'data');
+
         const edits = list.flatMap((/** @type {any} */ c) => {
             const own = typeof c.edits === 'function' ? c.edits() : [];
             return isGroup ? own.map((/** @type {any} */ e) => ({ ...e, chart: c.id })) : own;
         });
-        const actions = edits
-            .filter((/** @type {any} */ e) => e && e.gesture === 'commit' && e.name)
-            .map((/** @type {any} */ e) => ({
+
+        /** @type {ExchangeAction[]} */
+        const actions = [];
+        /** @type {Set<string>} */
+        const seenAction = new Set();
+
+        for (const e of edits) {
+            if (!e || e.gesture !== 'commit' || !e.name || e.type === 'editText') continue;
+            const dedupKey = `${e.chart || ''}:${e.name}`;
+            if (seenAction.has(dedupKey)) continue;
+            seenAction.add(dedupKey);
+
+            const kind = actionKindOf(e);
+            const scope = (kind === 'create' || e.pick === 'plane' || e.table == null) ? 'chart' : 'selection';
+            const tone = kind === 'remove' ? 'danger' : 'default';
+            const label = labelFromName(e.name, kind);
+            const targetChart = chartFor(e.chart, e.name);
+            const multi = isGroup && list.length > 1;
+            const chartTag = multi && e.chart ? { chart: e.chart } : {};
+            const id = multi && e.chart ? `${e.chart}:${e.name}` : e.name;
+
+            if (scope === 'chart') {
+                const enabled = !!e.available;
+                actions.push({
+                    id,
+                    name: e.name,
+                    kind,
+                    type: e.type,
+                    label,
+                    scope,
+                    enabled,
+                    tone,
+                    table: e.table ?? null,
+                    fields: e.fields || [],
+                    ...chartTag,
+                    ...(!enabled ? { reason: 'Not available in this stage.' } : {}),
+                    op: enabled ? { control: e.name, ...chartTag, fire: true } : null,
+                });
+                continue;
+            }
+
+            const choices = kind === 'set' && targetChart && typeof targetChart.control === 'function'
+                ? (() => {
+                    const acc = targetChart.control(e.name, 0).accepts();
+                    return acc && Array.isArray(acc.domain) && acc.domain.length
+                        && acc.measure !== 'quantitative' && acc.measure !== 'temporal'
+                        ? [...acc.domain]
+                        : undefined;
+                })()
+                : undefined;
+
+            const selIdx = selectedIndexFor(chart, e.table, primaryTable);
+            if (selIdx == null) {
+                actions.push({
+                    id,
+                    name: e.name,
+                    kind,
+                    type: e.type,
+                    label,
+                    scope,
+                    enabled: false,
+                    tone,
+                    table: e.table ?? null,
+                    fields: e.fields || [],
+                    ...chartTag,
+                    selected: null,
+                    ...(choices ? { choices } : {}),
+                    reason: 'Select an item first.',
+                    op: null,
+                });
+                continue;
+            }
+
+            // Re-check row-level availability (stage, locks, where filter, stepFires) on the selected row.
+            const hasRowCheck = !!(targetChart && typeof targetChart.edits === 'function');
+            const rowEdits = hasRowCheck ? targetChart.edits({ mark: e.mark, index: selIdx }) : [];
+            const rowEdit = rowEdits.find((/** @type {any} */ r) => r && r.name === e.name);
+            const enabled = hasRowCheck ? !!(rowEdit && rowEdit.available) : !!e.available;
+
+            if (!enabled) {
+                actions.push({
+                    id,
+                    name: e.name,
+                    kind,
+                    type: e.type,
+                    label,
+                    scope,
+                    enabled: false,
+                    tone,
+                    table: e.table ?? null,
+                    fields: e.fields || [],
+                    ...chartTag,
+                    selected: selIdx,
+                    ...(choices ? { choices } : {}),
+                    reason: 'Not available for the selected item.',
+                    op: null,
+                });
+                continue;
+            }
+
+            if (kind === 'set') {
+                const tableName = e.table || primaryTable;
+                const rows = tableMap[tableName];
+                const row = Array.isArray(rows) ? rows[selIdx] : null;
+                const field = e.fields && e.fields.length === 1 ? e.fields[0] : null;
+                const value = row && field ? row[field] : undefined;
+                actions.push({
+                    id,
+                    name: e.name,
+                    kind,
+                    type: e.type,
+                    label,
+                    scope,
+                    enabled: true,
+                    tone,
+                    table: e.table ?? null,
+                    fields: e.fields || [],
+                    ...chartTag,
+                    selected: selIdx,
+                    ...(value !== undefined ? { value } : {}),
+                    ...(choices ? { choices } : {}),
+                    op: { control: e.name, ...chartTag, index: selIdx, set: value },
+                });
+                continue;
+            }
+
+            actions.push({
+                id,
                 name: e.name,
+                kind,
                 type: e.type,
-                table: e.table,
+                label,
+                scope,
+                enabled: true,
+                tone,
+                table: e.table ?? null,
                 fields: e.fields || [],
-                ...(e.chart ? { chart: e.chart } : {}),
-            }));
-        const tables = Object.keys(asTables(chart.getData()));
+                ...chartTag,
+                selected: selIdx,
+                op: { control: e.name, ...chartTag, index: selIdx, fire: true },
+            });
+        }
+
+        const stage = currentStage();
+        const stageLabel = currentStageLabel();
+        const hasStages = stageMeta.labels.length > 0 || stageMeta.maxDeclaredStage >= 0 || stage > 0 || stageLabel != null;
+        /** @type {ExchangeStagesInfo | null} */
+        let stages = null;
+        if (hasStages) {
+            const count = Math.max(
+                stageMeta.labels.length,
+                stageMeta.maxDeclaredStage >= 0 ? stageMeta.maxDeclaredStage + 2 : 0,
+                stage + 1,
+            );
+            /** @type {Array<string | null>} */
+            const labels = [];
+            for (let i = 0; i < count; i++) {
+                labels.push(stageMeta.labels[i] ?? (i === stage ? stageLabel : null));
+            }
+            const canPrev = stage > 0;
+            const canNext = stage < count - 1;
+            stages = { current: stage, count, labels, canPrev, canNext };
+            const prevLabel = canPrev ? labels[stage - 1] : null;
+            const nextLabel = canNext ? labels[stage + 1] : null;
+            actions.push({
+                id: 'stage:prev',
+                name: 'stage:prev',
+                kind: 'stage',
+                type: 'stage',
+                label: prevLabel ? `Back: ${prevLabel}` : 'Back',
+                scope: 'chart',
+                enabled: canPrev,
+                tone: 'default',
+                table: null,
+                fields: [],
+                op: canPrev ? { op: 'setStage', stage: stage - 1 } : null,
+            });
+            actions.push({
+                id: 'stage:next',
+                name: 'stage:next',
+                kind: 'stage',
+                type: 'stage',
+                label: nextLabel ? `Next: ${nextLabel}` : 'Next',
+                scope: 'chart',
+                enabled: canNext,
+                tone: 'primary',
+                table: null,
+                fields: [],
+                op: canNext ? { op: 'setStage', stage: stage + 1 } : null,
+            });
+        }
+
         return {
             edits,
             actions,
             tables,
             ...(isGroup ? { charts: Object.keys(target.charts) } : {}),
-            stage: currentStage(),
-            stageLabel: currentStageLabel(),
+            stage,
+            stageLabel,
+            stages,
         };
     };
 
@@ -433,21 +840,30 @@ export function exchange(target, options = {}) {
         ...extra,
     });
 
-    /** Subscribe to normalized exchange events (`'change'`).
-     *  @param {'change'} event @param {(ev: any) => void} cb */
+    /** Subscribe to normalized exchange events (`'change'` or `'select'`).
+     *  @param {'change' | 'select'} event @param {(ev: any) => void} cb */
     const on = (event, cb) => {
-        if (destroyed || event !== 'change') return () => false;
-        changeListeners.add(cb);
-        return () => changeListeners.delete(cb);
+        if (destroyed) return () => false;
+        if (event === 'change') {
+            changeListeners.add(cb);
+            return () => changeListeners.delete(cb);
+        }
+        if (event === 'select') {
+            selectListeners.add(cb);
+            return () => selectListeners.delete(cb);
+        }
+        return () => false;
     };
 
     const destroy = () => {
         if (destroyed) return;
         destroyed = true;
         offChange();
+        offSelect();
         for (const off of offStages) off();
         offWarn();
         changeListeners.clear();
+        selectListeners.clear();
     };
 
     return {

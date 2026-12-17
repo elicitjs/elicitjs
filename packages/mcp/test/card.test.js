@@ -354,4 +354,101 @@ describe('the show card', () => {
         await expect.poll(async () => (await call(client, 'read_chart', { chartId })).result.structuredContent.rev, { timeout: 5000 }).toBeGreaterThan(0);
         await page.context().close();
     });
+
+    it('renders host action toolbar buttons for custom mark specs (create, set choice, remove)', async (ctx) => {
+        if (!browser) ctx.skip();
+        const customSpec = {
+            width: 480,
+            height: 280,
+            title: 'Project risks',
+            caption: 'Add or select risks and set severity.',
+            schema: {
+                id: { type: 'categorical', key: true, open: true },
+                label: { type: 'categorical', open: true },
+                likelihood: [0, 100],
+                impact: [0, 100],
+                severity: { type: 'categorical', domain: ['low', 'medium', 'high'] },
+            },
+            data: [
+                { id: 'r1', label: 'Vendor delay', likelihood: 40, impact: 60, severity: 'low' },
+            ],
+            marks: [{
+                type: 'point',
+                channels: {
+                    x: { field: 'likelihood', edit: { type: 'move' } },
+                    y: { field: 'impact', edit: { type: 'move' } },
+                    fill: { field: 'severity', edit: { type: 'set', name: 'setSeverity', gesture: 'commit' } },
+                },
+                edits: [
+                    { type: 'select' },
+                    { type: 'create', name: 'addRisk', gesture: 'commit', defaults: { label: 'New risk', severity: 'medium' } },
+                    { type: 'remove', name: 'removeRisk', gesture: 'commit' },
+                ],
+            }],
+        };
+
+        const { page, frame, result } = await open(customSpec);
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+
+        expect(await frame.isVisible('#actions')).toBe(true);
+        expect(await frame.textContent('#actions [data-action="addRisk"]')).toBe('+ Add risk');
+        expect(await frame.isDisabled('#actions [data-action="addRisk"]')).toBe(false);
+        expect(await frame.isDisabled('#actions [data-action="removeRisk"]')).toBe(true);
+        expect(await frame.isDisabled('#actions [data-action="setSeverity"]')).toBe(true);
+
+        // Clicking + Add risk appends a row and selects it, enabling setSeverity and removeRisk.
+        await frame.click('#actions [data-action="addRisk"]');
+        await frame.waitForFunction(() => !document.querySelector('#actions [data-action="removeRisk"]').disabled, null, { timeout: 5000 });
+        expect(await frame.isDisabled('#actions [data-action="setSeverity"]')).toBe(false);
+
+        // Change severity via the rendered select control.
+        await frame.selectOption('#actions [data-action="setSeverity"]', 'high');
+        await expect.poll(async () => {
+            const read = await call(client, 'read_chart', { chartId });
+            const rows = read.result.structuredContent.data;
+            return Array.isArray(rows) && rows.length === 2 ? rows[1].severity : null;
+        }, { timeout: 5000 }).toBe('high');
+
+        // Remove the selected row via the host toolbar button.
+        await frame.click('#actions [data-action="removeRisk"]');
+        await expect.poll(async () => {
+            const read = await call(client, 'read_chart', { chartId });
+            const rows = read.result.structuredContent.data;
+            return Array.isArray(rows) ? rows.length : null;
+        }, { timeout: 5000 }).toBe(1);
+
+        await page.context().close();
+    });
+
+    it('renders stage navigation in the host toolbar and skips duplicate buttons for widgets with .ui', async (ctx) => {
+        if (!browser) ctx.skip();
+        const stagedSpec = {
+            ...SHARES,
+            title: 'Two-step shares',
+            caption: 'Step through stages.',
+            stageLabels: ['Draft split', 'Final review'],
+        };
+        const { page, frame, result } = await open(stagedSpec);
+        const { chartId } = result.structuredContent;
+        await frame.waitForSelector('#chart svg');
+
+        expect(await frame.isVisible('#actions')).toBe(true);
+        expect(await frame.textContent('#actions .stage-status')).toBe('Step 1 of 2 · Draft split');
+        expect(await frame.isDisabled('#actions [data-action="stage:prev"]')).toBe(true);
+        expect(await frame.isDisabled('#actions [data-action="stage:next"]')).toBe(false);
+
+        await frame.click('#actions [data-action="stage:next"]');
+        await frame.waitForFunction(() => /Step 2 of 2/.test(document.querySelector('#actions .stage-status').textContent), null, { timeout: 5000 });
+        expect(await frame.isDisabled('#actions [data-action="stage:prev"]')).toBe(false);
+        expect(await frame.isDisabled('#actions [data-action="stage:next"]')).toBe(true);
+        await expect.poll(async () => (await call(client, 'read_chart', { chartId })).result.structuredContent.stage, { timeout: 5000 }).toBe(1);
+        await page.context().close();
+
+        // A widget with its own ui preset (causalMap) keeps #actions hidden so buttons are not duplicated.
+        const widgetOpen = await open({ widget: { type: 'causalMap', question: 'Causes', factors: ['A', 'B'], links: [] } });
+        await widgetOpen.frame.waitForSelector('#chart svg');
+        expect(await widgetOpen.frame.isHidden('#actions')).toBe(true);
+        await widgetOpen.page.context().close();
+    });
 });

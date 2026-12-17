@@ -223,6 +223,8 @@ export interface ExchangeOp {
   index?: number | string;
   set?: unknown;
   fire?: boolean | string;
+  x?: number;
+  y?: number;
   op?: 'add' | 'set' | 'remove' | 'setStage' | 'setDomain';
   table?: string;
   key?: unknown;
@@ -234,12 +236,48 @@ export interface ExchangeOp {
   domain?: unknown[] | null;
 }
 
+export type ExchangeActionKind = 'create' | 'remove' | 'set' | 'commit' | 'stage';
+
+export interface ExchangeAction {
+  id: string;
+  name: string;
+  kind: ExchangeActionKind;
+  type: string;
+  label: string;
+  scope: 'chart' | 'selection';
+  enabled: boolean;
+  tone: 'default' | 'primary' | 'danger';
+  table?: string | null;
+  fields: string[];
+  chart?: string | null;
+  selected?: number | null;
+  reason?: string;
+  value?: unknown;
+  choices?: unknown[];
+  op: ExchangeOp | null;
+}
+
+export interface ExchangeStagesInfo {
+  current: number;
+  count: number;
+  labels: Array<string | null>;
+  canPrev: boolean;
+  canNext: boolean;
+}
+
+export interface ExchangeSelectEvent {
+  selection: Array<number | { table: string; index: number }>;
+  actions: ExchangeAction[];
+}
+
 export interface ExchangeOptions {
   title?: string | null;
   specId?: string | null;
   chartId?: string | null;
   library?: string | null;
   readiness?: ReadinessSpec;
+  spec?: unknown;
+  stageLabels?: string[];
 }
 
 export interface ExchangeApplyOptions {
@@ -290,23 +328,27 @@ export interface ExchangeChangeEvent {
   stageLabel: string | null;
 }
 
+export interface ExchangeDescription {
+  edits: unknown[];
+  actions: ExchangeAction[];
+  tables: string[];
+  charts?: Array<string | null>;
+  stage: number;
+  stageLabel: string | null;
+  stages: ExchangeStagesInfo | null;
+}
+
 export interface ExchangeHandle {
   readonly rev: number;
   readonly lastActor: Actor;
   snapshot(): ExchangeSnapshot;
   apply(ops: ExchangeOp | ExchangeOp[], options?: ExchangeApplyOptions): ExchangeApplyResult;
   readback(extra?: Partial<ReadbackOptions>): ReadbackPayload;
-  describe(): {
-    edits: unknown[];
-    actions: Array<{ name: string; type: string; table?: string; fields: string[]; chart?: string | null }>;
-    tables: string[];
-    charts?: Array<string | null>;
-    stage: number;
-    stageLabel: string | null;
-  };
+  describe(): ExchangeDescription;
   readiness(): ReadinessResult;
   warnings(): ExchangeWarning[];
   on(event: 'change', cb: (event: ExchangeChangeEvent) => void): () => boolean;
+  on(event: 'select', cb: (event: ExchangeSelectEvent) => void): () => boolean;
   destroy(): void;
 }
 

@@ -10,14 +10,14 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      'exchange(chart, { title?, specId?, chartId?, library?, readiness? }) → ExchangeHandle',
+      'exchange(chart, { title?, specId?, chartId?, library?, readiness?, spec?, stageLabels? }) → ExchangeHandle',
       'ex.snapshot() → ExchangeSnapshot',
       'ex.apply(ops, { actor?, baseRev? }) → ExchangeApplyResult',
       'ex.readback(extra?) → ReadbackPayload',
-      'ex.describe() → { edits, actions, tables, stage, stageLabel }',
+      'ex.describe() → ExchangeDescription',
       'ex.readiness() → { ready, reasons }',
       'ex.warnings() → ExchangeWarning[]',
-      'ex.on("change", (ev) => void) → () => boolean',
+      'ex.on("change" | "select", cb) → () => boolean',
       'ex.destroy() → void',
     ],
     options: [
@@ -42,12 +42,22 @@ export const api: ApiEntry[] = [
         ),
       },
       {
+        name: 'spec / stageLabels',
+        type: 'unknown / string[]',
+        default: '—',
+        desc: (
+          <>
+            Supplies the chart spec or stage label list so <code className="inline">ex.describe()</code> computes stage counts and <code className="inline">stage:prev</code> / <code className="inline">stage:next</code> actions.
+          </>
+        ),
+      },
+      {
         name: 'ex.apply(ops, { actor, baseRev })',
         type: 'ExchangeOp | ExchangeOp[]',
         default: '{ actor: "agent" }',
         desc: (
           <>
-            Runs one or more operations in a single undoable transaction: <code className="inline">control</code> (<code className="inline">set</code> or <code className="inline">fire</code>), row ops (<code className="inline">add</code>, <code className="inline">set</code>, <code className="inline">remove</code>), <code className="inline">setStage</code> and <code className="inline">setDomain</code>. When <code className="inline">baseRev</code> differs from <code className="inline">ex.rev</code>, <code className="inline">apply</code> writes nothing and returns <code className="inline">stale: true</code> with the current rows.
+            Runs one or more operations in a single undoable transaction: <code className="inline">control</code> (<code className="inline">set</code> or <code className="inline">fire</code>, placing plane <code className="inline">create</code> controls at an open point when <code className="inline">x</code> and <code className="inline">y</code> are omitted), row ops (<code className="inline">add</code>, <code className="inline">set</code>, <code className="inline">remove</code>), <code className="inline">setStage</code> and <code className="inline">setDomain</code>. When <code className="inline">baseRev</code> differs from <code className="inline">ex.rev</code>, <code className="inline">apply</code> writes nothing and returns <code className="inline">stale: true</code> with the current rows.
           </>
         ),
       },
@@ -57,7 +67,7 @@ export const api: ApiEntry[] = [
         default: '—',
         desc: (
           <>
-            Lists every edit on the chart, the chart&rsquo;s named commit actions (<code className="inline">gesture: &quot;commit&quot;</code>) that a host can render as buttons, the table names and the current stage.
+            Returns the chart&rsquo;s edits, host-renderable <code className="inline">actions</code> (<code className="inline">create</code>, <code className="inline">remove</code>, discrete <code className="inline">set</code>, <code className="inline">commit</code> and <code className="inline">stage</code>) with live <code className="inline">enabled</code> state, <code className="inline">choices</code> and executable <code className="inline">op</code> objects, plus <code className="inline">tables</code> and <code className="inline">stages</code>.
           </>
         ),
       },

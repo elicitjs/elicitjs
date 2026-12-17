@@ -59,7 +59,21 @@ Each operation in `ops` takes one of these forms:
 - `{ op: "setStage", stage }` moves the chart to a stage.
 - `{ op: "setDomain", table?, field, domain }` updates a field's schema domain.
 
-`ex.snapshot()` returns `{ rev, by, data, schema, stage, stageLabel, touched, readiness, canUndo, canRedo }`. `ex.describe()` lists every edit on the chart, every named commit action (`gesture: "commit"`) that a host can render as a button, the table names and the active stage. `ex.readback(extra?)` builds a model-ready diff payload using `chart.getTouched()`. Call `ex.destroy()` when the chart unmounts to detach the handle's chart and warning listeners.
+`ex.snapshot()` returns `{ rev, by, data, schema, stage, stageLabel, touched, readiness, canUndo, canRedo }`. `ex.describe()` returns the chart's edits, host-renderable `actions`, table names, active stage and `stages` summary. `ex.readback(extra?)` builds a model-ready diff payload using `chart.getTouched()`. Call `ex.destroy()` when the chart unmounts to detach the handle's chart and warning listeners.
+
+</Section>
+
+<Section id="actions" title="Rendering host actions for custom specs">
+
+`ex.describe()` turns named `gesture: "commit"` edits and `stageLabels` into an `actions` array so a host can render toolbar buttons for custom mark specs and composite glyphs without widget presets.
+
+- `kind` classifies each action as `"create"`, `"remove"`, `"set"`, `"commit"` or `"stage"`.
+- `scope` marks chart-wide actions (`"chart"`, such as adding a row or changing stages) apart from selection-gated actions (`"selection"`, such as removing a row or changing a discrete field on the selected mark).
+- `enabled` reflects live selection, row locks, stage gating and whether the edit changes data on the selected row.
+- `choices` lists the discrete domain values for a `"set"` action read from `chart.control(name).accepts()`.
+- `op` holds the `ExchangeOp` to pass to `ex.apply(action.op, { actor: "person" })` when the person clicks the button or picks a choice.
+
+Pass `spec` or `stageLabels` to `exchange(chart, { spec })` so `ex.describe()` populates `stages` (`{ current, count, labels, canPrev, canNext }`) and appends `stage:prev` and `stage:next` actions. Subscribe to `ex.on("select", cb)` alongside `ex.on("change", cb)` to re-render selection-gated toolbar controls when the person selects or clears a mark. When `ex.apply` fires a plane `create` control without `x` and `y`, `exchange` chooses an unoccupied inner plot point from `chart.scene()` and `chart.metrics()`.
 
 </Section>
 
