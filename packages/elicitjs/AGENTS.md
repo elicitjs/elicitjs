@@ -2,7 +2,7 @@
 
 This is the library package of the monorepo; run commands from the repo root (see the root `AGENTS.md`).
 
-Keep A2UI in `packages/a2ui`. Test the live adapters with `npm run verify:browser -- --only=/agents/co-authoring`.
+Keep A2UI in `packages/a2ui` and OpenUI in `packages/openui`. Run `npm test -w elicitjs-openui` for OpenUI state and submission tests. Test the live adapters with `npm run verify:browser -- --only=/agents`.
 
 Keep the React and json-render integration in the separate `packages/json-render` workspace. Test it from the root with `npm test -w elicitjs-json-render`.
 

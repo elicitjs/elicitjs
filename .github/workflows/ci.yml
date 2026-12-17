@@ -31,6 +31,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
       - run: npm test -w elicitjs-json-render
+      - run: npm test -w elicitjs-openui
       # check:warnings and verify:browser on every docs route, against a production
       # build of the docs with [elicit] warnings kept on.
       - run: npm run check:changed -- --browser

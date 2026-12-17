@@ -688,40 +688,79 @@ test('Cursors show what a press does (/editing/existence)', async ({ page }) => 
         rest === 'move' && held === 'copy' && released === 'move', `${rest} -> ${held} -> ${released}`);
 });
 
-test('host actions and bound rows (/agents/co-authoring)', async ({ page }) => {
-    await open('/agents/co-authoring', '#actions svg circle.mark');
-    const points = page.locator('#actions svg circle.mark');
-    const remove = page.getByRole('button', { name: 'Remove risk', exact: true });
-    check('remove needs a selection', await remove.isDisabled());
-    await page.getByRole('button', { name: 'Add risk', exact: true }).click();
-    check('add selects the new risk', await points.count() === 3 && await remove.isEnabled());
-    await remove.click();
-    check('remove deletes the selected risk', await points.count() === 2);
-    const demo = page.locator('#json-render');
-    await demo.locator('svg').getByText('Low', { exact: true }).click({ force: true });
-    await demo.locator('output').filter({ hasText: 'Low' }).waitFor({ timeout: 3000 });
-    const choice = demo.locator('svg circle.mark');
-    const low = Number(await choice.getAttribute('cx'));
-    await demo.getByRole('button', { name: 'Set High from the store' }).click();
+async function dragMood(page, demo) {
+    const head = demo.locator('circle[data-hit]').first();
+    await head.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await head.boundingBox();
+    const cx = x + width / 2, cy = y + height / 2;
+    const eye = demo.locator('ellipse.mark').first();
+    const radius = () => eye.evaluate(el => el.rx.baseVal.value);
+    const mouth = () => demo.locator('path.mark-line').first().evaluate(path => {
+        const d = path.getAttribute('d').split(' ');
+        return Number(d[5]) - Number(d[2]);
+    });
+    const before = await radius();
+    check('calm starts with a smile', await mouth() > 0);
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx - 130, cy, { steps: 6 });
+    check('moving left turns the smile into a frown', await mouth() < 0);
+    await page.mouse.move(cx - 130, cy - 110, { steps: 6 });
+    await page.mouse.up();
     await settled();
-    check('the host moves the selection to the right', Number(await choice.getAttribute('cx')) > low);
-    check('the store writes High', (await demo.locator('output').innerText()).includes('High'));
+    check('moving up widens the eyes', await radius() > before && await mouth() < 0);
+    return mouth;
+}
+
+test('host actions (/agents/co-authoring/actions)', async ({ page }) => {
+    await open('/agents/co-authoring/actions', '#actions svg circle[data-hit]');
+    const faces = page.locator('#actions circle[data-hit]');
+    const remove = page.getByRole('button', { name: 'Remove face', exact: true });
+    check('remove needs a selection', await remove.isDisabled());
+    await page.getByRole('button', { name: 'Add face', exact: true }).click();
+    check('add selects the new face', await faces.count() === 2 && await remove.isEnabled());
+    await remove.click();
+    check('remove deletes the selected face', await faces.count() === 1);
+    await dragMood(page, page.locator('#actions'));
 });
 
-test('A2UI model and action context (/agents/co-authoring)', async ({ page }) => {
-    await open('/agents/co-authoring', '#a2ui svg');
+test('bound rows (/agents/co-authoring/json-render)', async ({ page }) => {
+    await open('/agents/co-authoring/json-render', '#json-render svg');
+    const demo = page.locator('#json-render');
+    const mouth = await dragMood(page, demo);
+    check('the store receives negative valence', (await demo.locator('output').innerText()).includes('"valence":-'));
+    await demo.getByRole('button', { name: 'Set Excited from the store' }).click();
+    await settled();
+    check('the store restores a smile', await mouth() > 0);
+});
+
+test('A2UI model and action context (/agents/co-authoring/a2ui)', async ({ page }) => {
+    await open('/agents/co-authoring/a2ui', '#a2ui svg');
     const demo = page.locator('#a2ui');
     const answer = demo.locator('output').first();
     const event = demo.locator('output').last();
-    await answer.filter({ hasText: 'Medium' }).waitFor({ timeout: 3000 });
-    await demo.locator('svg').getByText('Low', { exact: true }).click({ force: true });
-    await event.filter({ hasText: /changed.*Low/ }).waitFor({ timeout: 3000 });
-    const choice = demo.locator('svg circle.mark');
-    const low = Number(await choice.getAttribute('cx'));
-    await demo.getByRole('button', { name: 'Set High from the model' }).click();
+    const mouth = await dragMood(page, demo);
+    await event.filter({ hasText: /changed.*"valence":-/ }).waitFor({ timeout: 3000 });
+    const previous = await event.innerText();
+    await demo.getByRole('button', { name: 'Set Excited from the model' }).click();
     await settled();
-    check('the host moves the selection to the right', Number(await choice.getAttribute('cx')) > low);
-    check('model changes do not send actions', (await answer.innerText()).includes('High') && (await event.innerText()).includes('Low'));
+    check('the model restores a smile without sending an event', await mouth() > 0 &&
+        (await answer.innerText()).includes('"valence":0.7') && await event.innerText() === previous);
     await demo.getByRole('button', { name: 'Submit', exact: true }).click();
-    await event.filter({ hasText: /submitted.*High/ }).waitFor({ timeout: 3000 });
+    await event.filter({ hasText: /submitted.*"valence":0.7/ }).waitFor({ timeout: 3000 });
+});
+
+test('OpenUI rows and submission (/agents/co-authoring/openui)', async ({ page }) => {
+    await open('/agents/co-authoring/openui', '#openui svg');
+    const demo = page.locator('#openui');
+    const mouth = await dragMood(page, demo);
+    const answer = demo.locator('output').first();
+    const saved = demo.locator('output').last();
+    check('the OpenUI variable receives negative valence', (await answer.innerText()).includes('"valence":-'));
+    await demo.getByRole('button', { name: 'Submit', exact: true }).click();
+    await saved.filter({ hasText: /"valence":-/ }).waitFor({ timeout: 3000 });
+    const previous = await saved.innerText();
+    await demo.getByRole('button', { name: 'Restore Excited' }).click();
+    await settled();
+    check('restoring the variable moves the face and keeps the submitted rows', await mouth() > 0 && await saved.innerText() === previous);
 });

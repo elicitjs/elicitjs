@@ -9,34 +9,71 @@ import { registry } from 'elicitjs-json-render';
 import { A2uiSurface, MessageProcessor, catalog } from 'elicitjs-a2ui';
 import styles from './live.module.css';
 
-const risks = {
-  width: 360, height: 220,
-  schema: {
-    likelihood: { type: 'quantitative', domain: [0, 100] },
-    impact: { type: 'quantitative', domain: [0, 100] },
-  },
-  data: [{ likelihood: 25, impact: 65 }, { likelihood: 70, impact: 40 }],
-  marks: [{
-    type: 'point', size: 8,
-    channels: {
-      x: { field: 'likelihood', edit: { type: 'move' } },
-      y: { field: 'impact', edit: { type: 'move' } },
+const calm = { valence: 0.52, arousal: -0.48 };
+const excited = { valence: 0.7, arousal: 0.7 };
+
+function emotionSpec(edits = []) {
+  return {
+    width: 320, height: 320, axes: false,
+    margins: { top: 44, right: 32, bottom: 44, left: 32 },
+    schema: {
+      valence: { type: 'quantitative', domain: [-1, 1] },
+      arousal: { type: 'quantitative', domain: [-1, 1] },
     },
-    edits: [
-      { type: 'select' },
-      { type: 'create', name: 'addRisk', gesture: 'commit' },
-      { type: 'remove', name: 'removeRisk', gesture: 'commit' },
-    ],
-  }],
-};
+    data: [calm],
+    marks: [{
+      type: 'face', size: 27,
+      channels: {
+        x: { field: 'valence', edit: { type: 'move', channels: ['x', 'y'] } },
+        y: { field: 'arousal' },
+        mouthCurve: { field: 'valence' },
+        eyeScale: { field: 'arousal' },
+        browHeight: { field: 'arousal' },
+      },
+      edits,
+    }],
+  };
+}
+
+export const spec = emotionSpec();
+const editable = emotionSpec([
+  { type: 'select' },
+  { type: 'create', name: 'addFace', gesture: 'commit', channels: ['x', 'y'] },
+]);
+// The composite's hit box is internal. Give the row action a scene mark
+// underneath the face so edits({ index }) can check the selected row.
+editable.marks.unshift({
+  type: 'point', size: 1,
+  channels: { x: { field: 'valence' }, y: { field: 'arousal' }, fill: { value: 'transparent' } },
+  edits: [{ type: 'remove', name: 'removeFace', gesture: 'commit' }],
+});
+
+export function MoodMap({ children }) {
+  return <div className={styles.plot}>
+    <div className={styles.frame}>
+      <div className={styles.quadrants}>
+        <span>Tense</span><span>Excited</span>
+        <span>Sad</span><span>Calm</span>
+      </div>
+      <div className={styles.energy}>High energy</div>
+      {children}
+      <div className={styles.energy}>Low energy</div>
+      <div className={styles.pleasure}><span>Unpleasant</span><span>Pleasant</span></div>
+    </div>
+  </div>;
+}
+
+export function display(value) {
+  return JSON.stringify(value, (_, v) => typeof v === 'number' ? Number(v.toFixed(2)) : v);
+}
 
 export function ActionsDemo() {
   const host = useRef(null);
   const [view, setView] = useState(null);
   useEffect(() => {
-    const group = Elicit.charts(compile(risks));
+    const group = Elicit.charts(compile(editable));
     const data = group.dataset;
-    const ex = exchange(group, { spec: risks });
+    const ex = exchange(group, { spec: editable });
     const node = host.current;
     node.replaceChildren(Object.values(group.charts)[0].dom());
     function run(action) {
@@ -58,17 +95,12 @@ export function ActionsDemo() {
     <div className={styles.controls}>{view?.actions.map(a =>
       <button key={a.id} disabled={!a.enabled} title={a.reason} onClick={() => view.run(a)}>{a.label}</button>
     )}</div>
-    <div className={styles.plot} ref={host} />
-    <output>{view?.rows.length} {view?.rows.length === 1 ? 'risk' : 'risks'} · {view?.actions.find(a => a.kind === 'remove')?.enabled
-      ? 'One risk selected' : 'Select a point to remove a risk'}</output>
+    <MoodMap><div ref={host} /></MoodMap>
+    <output>{view?.rows.length ? display(view.rows) : 'Add a face to start again.'}</output>
   </div>;
 }
 
-const spec = { widget: {
-  type: 'likert', width: 360, question: 'How confident are you?',
-  options: ['Low', 'Medium', 'High'], value: 'Medium',
-} };
-const tree = { root: 'rating', elements: { rating: {
+const tree = { root: 'mood', elements: { mood: {
   type: 'ElicitChart', props: { spec, rows: { $bindState: '/answer' } }, children: [],
 } } };
 
@@ -76,17 +108,15 @@ export function JsonDemo() {
   const [store] = useState(() => createStateStore({}));
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
   return <div className={styles.demo}>
-    <div className={styles.plot}>
+    <MoodMap>
       <JSONUIProvider registry={registry} store={store}>
         <Renderer registry={registry} spec={tree} />
       </JSONUIProvider>
-    </div>
-    <output>/answer · {JSON.stringify(state.answer)}</output>
+    </MoodMap>
+    <output>/answer · {display(state.answer)}</output>
     <div className={styles.controls}>
-      {['High', 'Medium'].map(choice =>
-        <button key={choice} onClick={() => store.set('/answer', [{ choice }])}>
-          {choice === 'High' ? 'Set High from the store' : 'Reset'}
-        </button>)}
+      <button onClick={() => store.set('/answer', [excited])}>Set Excited from the store</button>
+      <button onClick={() => store.set('/answer', [calm])}>Reset</button>
     </div>
   </div>;
 }
@@ -97,7 +127,7 @@ export function A2uiDemo() {
   const [rows, setRows] = useState(null);
   useEffect(() => {
     const processor = new MessageProcessor([catalog]);
-    const surfaceId = 'confidence';
+    const surfaceId = 'mood';
     const rows = { '@path': '/answer' };
     const event = name => ({ event: { name, context: { rows } } });
     processor.processMessages([
@@ -118,12 +148,12 @@ export function A2uiDemo() {
     };
   }, []);
   return <div className={styles.demo}>
-    <div className={styles.plot}>{surface && <A2uiSurface surface={surface} />}</div>
-    <output>/answer · {JSON.stringify(rows)}</output>
-    <output>Last event · {action ? JSON.stringify({ name: action.name, context: action.context }) : 'No event yet'}</output>
+    <MoodMap>{surface && <A2uiSurface surface={surface} />}</MoodMap>
+    <output>/answer · {display(rows)}</output>
+    <output>Last event · {action ? display({ name: action.name, context: action.context }) : 'No event yet'}</output>
     <div className={styles.controls}>
-      <button disabled={!surface} onClick={() => surface.dataModel.set('/answer', [{ choice: 'High' }])}>
-        Set High from the model
+      <button disabled={!surface} onClick={() => surface.dataModel.set('/answer', [excited])}>
+        Set Excited from the model
       </button>
     </div>
   </div>;

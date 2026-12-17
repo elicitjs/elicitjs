@@ -1,0 +1,53 @@
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { ApiReference } from "../../../../components/ApiReference";
+import { api } from "../api";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Validate and repair a spec
+
+<Lead>Check the JSON that the model returns before you draw a chart. Send any remaining errors back to the model with their paths.</Lead>
+
+[Install the SDK](/agents/sdk#install) before running the example.
+
+<Section id="validate-repair" title="Validating, repairing and patching a spec">
+
+`validateSpec(json, options)` walks a whole JSON spec without throwing on the first error and runs without a DOM. The return object holds `valid`, `errors`, `warnings` and `notes`. Each issue names a JSON path, a machine-readable `code`, a message, an optional `hint` and fuzzy `suggestions` for mistyped keywords or options.
+
+```js
+import {
+  repairSpec,
+  validateSpec,
+} from "elicitjs/agent";
+
+const { spec, repairs } = repairSpec(modelOutput);
+const check = validateSpec(spec, { card: true });
+if (!check.valid) {
+  // Return every error to the model in one turn.
+  const feedback = check.errors.map(
+    (e) => `${e.path}: ${e.message}`,
+  );
+}
+```
+
+`repairSpec(input, options)` returns `{ spec, repairs, unfixed }` without mutating `input`. In default mode (`lossy: false`), `repairSpec` fixes only unambiguous structural slips:
+
+- singular root keys such as `mark` or `constraint` renamed to `marks` or `constraints`;
+- a bare descriptor object in `marks`, `constraints`, `guides`, `elements`, `looks`, `layout` or `view.edits` wrapped in an array;
+- misplaced `constraints` inside a mark hoisted to the root, and misplaced `domain` inside a channel hoisted into `schema`;
+- string shorthands such as `edit: "move"` or `widget: "slider"` expanded to `{ type: "move" }`, and keyword casing normalised;
+- Vega-Lite and D3 channel aliases (`color` renamed to `fill` or `stroke`, and `r` renamed to `size`).
+
+Pass `{ lossy: true, maxWidth }` to also rescale seed values for `maintainSum`, clamp seed values to declared domains and shrink `width` to `maxWidth`. `catalog.compile(json, { repair: true })` runs repair, catalog validation and `compile()` in one call, returning `{ spec, json, repairs, validation }`.
+
+`auditSpec(input)` runs the pre-flight elicitation quality checks directly, either statically on a JSON spec or on a mounted chart. The checks catch missing `options` or `questions` on choice widgets, missing `title` and `caption`, seed values that break `maintainSum`, `clamp`, `ordering`, `monotonic`, `snap` or schema domains, overlapping starting `point` handles without a layout, and charts wider than `CARD_WIDTH` (600 px) when `card: true`.
+
+When a model revises a spec after feedback, `patchSpec(spec, ops)` applies an RFC 6902 JSON Patch and returns a new copy. Each path segment can address an array item by index, `id`, `name` or unique `type`, such as `/marks/barY/channels/y` or `/constraints/maintainSum/total`.
+
+</Section>
+
+<ApiReference entries={api.slice(1, 3)} />

@@ -1,0 +1,42 @@
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { McpTool } from "../../../../components/McpReference";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Build tools
+
+<Lead>Look up examples, check a chart and export a standalone page. See [chat tools](/agents/mcp/tools) for cards and answers.</Lead>
+
+<Section id="elicitjs_docs" title="elicitjs_docs">
+
+`elicitjs_docs` looks up the skill, a keyword, a docs page or an example. [Looking up the docs](/agents/mcp/export#docs) lists the queries.
+
+<McpTool
+  name="elicitjs_docs"
+  inputs={{ q: "`guide`, a reference's name, a namespace, a keyword or type, a docs id, or words to search." }}
+/>
+
+</Section>
+
+<Section id="check_spec" title="check_spec">
+
+`check_spec` builds a spec headlessly, answers the spec with steps and renders the chart. [Building with an agent](/agents/mcp/build) steps through a check.
+
+<McpTool name="check_spec" />
+
+</Section>
+
+<Section id="export_html" title="export_html">
+
+`export_html` writes an HTML page that runs the chart. [Exporting a page](/agents/mcp/export#export) describes the page.
+
+<McpTool
+  name="export_html"
+  inputs={{ title: "The page's title. Without a `file`, `export_html` also names the file after the title." }}
+/>
+
+</Section>

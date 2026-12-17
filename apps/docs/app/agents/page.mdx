@@ -20,13 +20,17 @@ Each integration builds on the same declarative [JSON spec](/json) format and co
 | Let a coding agent check, simulate and render charts in your repo | `elicitjs-mcp` in `build` mode | [Building with an agent](/agents/mcp/build) |
 | Embed Elicit.js inside your own chat UI, Vercel AI SDK or LangGraph loop | `elicitjs/agent` subpath | [Agent SDK](/agents/sdk) |
 | Drive a live chart from both a person and an agent with revision checks | `exchange(chart)` from `elicitjs/agent` | [Co-authoring & exchange](/agents/co-authoring) |
+| Create buttons from a chart’s edits | `exchange(chart).describe()` | [Host actions](/agents/co-authoring/actions) |
+| Share chart rows with React | `$bindState` | [json-render](/agents/co-authoring/json-render) |
+| Send edits and submissions from an A2UI surface | `@path` and actions | [A2UI](/agents/co-authoring/a2ui) |
+| Let a model choose a registered chart in OpenUI Lang | `ElicitChart("mood", $answer)` | [OpenUI](/agents/co-authoring/openui) |
 | Teach a coding agent Elicit.js conventions in a repository | `elicit` skill and Markdown docs | [Coding agents](/start/agents) |
 
 </Section>
 
 <Section id="sdk-summary" title="Generating and repairing specs with the Agent SDK">
 
-The `elicitjs/agent` subpath runs in browsers, Edge runtimes and Node without a DOM. The subpath stays outside the core `elicitjs` bundle so browser charts carry no schemas or validators unless your app imports them.
+The Agent SDK validates JSON in browsers, Edge runtimes and Node without a DOM. The subpath stays outside the core `elicitjs` bundle so browser charts carry no schemas or validators unless your app imports them.
 
 - `createCatalog(options)` restricts an agent to a curated preset (`questions`, `boards`, `quantitative`, `spatial`, `diagrams`, `glyphs` or `full`), compiles a compact system prompt and builds a pruned JSON Schema for structured outputs.
 - `validateSpec(json, options)` collects every compile error, warning and pre-flight audit note in one pass, with fuzzy keyword suggestions.
@@ -49,7 +53,7 @@ Underneath `exchange(chart)`, the core Elicit.js dataset tracks who initiated ea
 
 `elicitjs-mcp` wires `elicitjs/agent` into a ready-to-run Model Context Protocol server with six tools, two prompts and an interactive card UI. In `chat` mode, `ask_with_visual` shows a card, `read_chart` reads the person's rows and `update_chart` writes whole rows or delta operations back to the card. In `build` mode, `check_spec` tests a spec headlessly with simulated gestures and renders PNG or SVG previews.
 
-[MCP server](/agents/mcp) includes live example chats and recorded tool-call walkthroughs, and [Setup](/agents/mcp/setup) covers client configuration.
+[Setup](/agents/mcp/setup) covers client configuration. Try the [example chats](/agents/mcp/examples) or step through the [recorded tool calls](/agents/mcp).
 
 </Section>
 

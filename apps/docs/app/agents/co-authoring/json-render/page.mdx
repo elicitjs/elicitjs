@@ -1,0 +1,209 @@
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { JsonDemo } from "../Live";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Use json-render with React
+
+<Lead>Bind a chart to one path in a json-render store. Other components can read the answer or replace the rows at that path.</Lead>
+
+<Section id="json-render" title="Try the store">
+
+Drag the face toward **Sad** and watch both coordinates in `/answer` change. The horizontal axis measures pleasantness (`valence`). The vertical axis measures energy (`arousal`). Click **Set Excited from the store** to move the face to the upper right.
+
+<JsonDemo />
+
+The `elicitjs-json-render` workspace exports a React `registry` and a `catalog` for json-render. Pass an Elicit.js JSON spec to `ElicitChart` as `props.spec`. Set `props.rows` to `{ $bindState: "/answer" }` to share the chart’s rows with the host.
+
+The chart writes its seed rows to an empty path. An existing array, including `[]`, takes precedence over the seed. For named tables, bind the object that holds all the tables.
+
+Each edit writes the rows after constraints run. Replacing the rows in the store calls [`setData`](/dataset) and clears undo history. Use [`exchange`](/agents/co-authoring#exchange) for agent edits that need locks and undo.
+
+</Section>
+
+<Section id="install" title="Connect the chart">
+
+Use React 18 or 19 with the matching version of React DOM. The adapter lives in the [Elicit.js repository](https://github.com/elicitjs/elicitjs/tree/main/packages/json-render). The package is private. In the checkout, run `npm ci` at the root. The [SDK install guide](/agents/sdk#install) explains which checkout to use.
+
+For another app, run the install command in the app directory. Replace `../elicitjs` with the path to your checkout. With `--install-links`, npm copies the local packages into the app.
+
+```bash
+npm install --install-links ../elicitjs/packages/elicitjs ../elicitjs/packages/json-render d3@7 @json-render/core@0.24 @json-render/react@0.24 zod@4
+```
+
+Create the store once per mounted question. Give each independent answer a separate path. Pass the same `registry` to `JSONUIProvider` and `Renderer`.
+
+<details>
+<summary>Copy the complete React component</summary>
+
+```jsx
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { createStateStore } from "@json-render/core";
+import {
+  JSONUIProvider,
+  Renderer,
+} from "@json-render/react";
+import { registry } from "elicitjs-json-render";
+
+const calm = { valence: 0.52, arousal: -0.48 };
+const excited = { valence: 0.7, arousal: 0.7 };
+
+function emotionSpec() {
+  return {
+    width: 320,
+    height: 320,
+    axes: false,
+    margins: {
+      top: 44,
+      right: 32,
+      bottom: 44,
+      left: 32,
+    },
+    schema: {
+      valence: {
+        type: "quantitative",
+        domain: [-1, 1],
+      },
+      arousal: {
+        type: "quantitative",
+        domain: [-1, 1],
+      },
+    },
+    data: [calm],
+    marks: [
+      {
+        type: "face",
+        size: 27,
+        channels: {
+          x: {
+            field: "valence",
+            edit: {
+              type: "move",
+              channels: ["x", "y"],
+            },
+          },
+          y: { field: "arousal" },
+          mouthCurve: { field: "valence" },
+          eyeScale: { field: "arousal" },
+          browHeight: { field: "arousal" },
+        },
+      },
+    ],
+  };
+}
+
+const spec = emotionSpec();
+const tree = {
+  root: "mood",
+  elements: {
+    mood: {
+      type: "ElicitChart",
+      props: { spec, rows: { $bindState: "/answer" } },
+      children: [],
+    },
+  },
+};
+
+export default function Mood() {
+  const [store] = useState(() => createStateStore({}));
+  const state = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getSnapshot,
+  );
+  return (
+    <div>
+      <JSONUIProvider registry={registry} store={store}>
+        <Renderer registry={registry} spec={tree} />
+      </JSONUIProvider>
+
+      <output>
+        /answer · {JSON.stringify(state.answer)}
+      </output>
+      <div>
+        <button
+          onClick={() =>
+            store.set("/answer", [excited])
+          }
+        >
+          Set Excited from the store
+        </button>
+        <button
+          onClick={() => store.set("/answer", [calm])}
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+  );
+}
+```
+
+</details>
+
+Save the component as `Mood.jsx`. Import the default export and render `Mood` in your app. The component draws the draggable face. The demo adds quadrant labels and colours with CSS. For a spec from a model, [validate the JSON](/agents/sdk/validation) before mounting the chart.
+
+</Section>
+
+<Section id="events" title="Handle edits">
+
+Read the latest rows with `store.get("/answer")` when the person submits the form. Call `store.subscribe(callback)` for each update and call the returned function on unmount. The example uses `useSyncExternalStore` to handle that subscription.
+
+For an existing catalog, register `elicitChart` as `ElicitChart` in the catalog and `ElicitChart` in the renderer. Import both from `elicitjs-json-render`.
+
+</Section>
+
+<Section id="model" title="Check a tree from a model">
+
+The `catalog` export describes the components that the model can use. The `registry` export maps each component name to its React renderer. Use the same names in both places.
+
+Pass `catalog.prompt()` to the model as system instructions. Include the [Elicit.js catalog](/agents/sdk#catalog) for the charts you accept. For a fixed question, supply the spec yourself and let the model place the component.
+
+The following check expects a parsed tree with one chart at the root. Run the check before handing a completed tree to `Renderer`. The outer catalog checks the tree and binding. The inner check validates the Elicit.js spec.
+
+```js
+import { catalog } from "elicitjs-json-render";
+import { validateSpec } from "elicitjs/agent";
+
+function checkQuestion(tree) {
+  const result = catalog.validate(tree);
+  if (!result.success) return result.error.issues;
+  const chart = tree.elements[tree.root];
+  if (chart?.type !== "ElicitChart") {
+    return [{ message: "Expected ElicitChart" }];
+  }
+  return validateSpec(chart.props.spec).errors;
+}
+```
+
+For a larger tree, check each `ElicitChart` in `tree.elements`. Return the errors to the model for revision. Use [catalog validation](/agents/sdk/validation) to restrict which Elicit.js marks and edits the model may choose.
+
+</Section>
+
+<Section id="binding" title="Choose where to keep the rows">
+
+| `props.rows` | Behaviour |
+| --- | --- |
+| Omitted | The chart keeps edits locally. |
+| An array or an object of named tables | The chart starts with the supplied rows. Edits stay local. |
+| `{ $bindState: "/answer" }` | The chart reads and writes the store at `/answer`. A missing or null value takes the seed. |
+
+To restore an answer before mounting, pass `{ answer: savedRows }` to `createStateStore`. To change a mounted chart, call `store.set("/answer", savedRows)`. Keep the store instance across renders. The component removes the dataset listener and destroys the chart on unmount.
+
+The host supplies the submit button. In its click handler, read `store.get("/answer")` and send the rows to your agent. For the face demo, the initial answer is `[{ valence: 0.52, arousal: -0.48 }]`.
+
+</Section>
+
+<Section id="problems" title="Check a missing chart or answer">
+
+- **The renderer cannot find the component.** Check the case of `ElicitChart` and pass the same registry to the provider and renderer.
+- **The chart moves but the store stays empty.** Check that `props.rows` uses `$bindState` with a path beginning with `/`. A literal array supplies data without a write binding.
+- **Two answers change together.** Bind each question to a different path, such as `/before` and `/after`.
+
+</Section>

@@ -1,0 +1,76 @@
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { AgentChat } from "../../../../components/AgentChat";
+import { budget, forecast, feeling, gauge, diagram, ranking, rankingCode } from "../_chats";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Example chats
+
+<Lead>Try six live cards and read the answer that each card sends to the agent.</Lead>
+
+<Section id="examples" title="Example chats">
+
+Each chat below holds a live card. In some chats you ask for a visual, and in others the agent decides to ask with one. As you answer on a card, the line under the card shows your answer as the agent reads it. **Submit** sends that answer as your next message.
+
+### Splitting a budget
+
+<AgentChat
+  prompt="We have $100k for next quarter across hiring, marketing, tools and travel. Help me plan the split."
+  reply="A split is quicker to show than to type. Drag each bar to where you'd start; the four always add up to 100."
+  spec={budget}
+  after="Thanks. I'll plan the quarter around this split: {answer}."
+/>
+
+### Drawing a forecast
+
+<AgentChat
+  prompt="I have a hunch about our sign-ups for the next ten weeks. Let me draw it instead of typing numbers."
+  reply="Draw your forecast on the card. I'll compare it with the real numbers as they come in."
+  spec={forecast}
+  after="Got your line: {answer}. I'll check it against the real numbers each week."
+/>
+
+### Showing a feeling on a face
+
+<AgentChat
+  prompt="The launch is next week, and I keep going back and forth about it."
+  reply="Before we dig in, shape the face until it looks the way you feel."
+  spec={feeling}
+  after="Thanks. I read that as {answer}, each on a scale from -1 to 1."
+/>
+
+### Setting a likelihood on a gauge
+
+<AgentChat
+  prompt="Should we promise the client a March ship date?"
+  reply="That depends on how likely you think March is. Point the needle at your best guess."
+  spec={gauge}
+  after="Recorded: {answer}. I'll list what would move it either way."
+/>
+
+### Building a diagram together
+
+<AgentChat
+  prompt="Help me map what drives churn. Start a diagram and I'll add to it."
+  reply="Here's a start with three ideas. Add yours, link what causes what, and rename anything."
+  spec={diagram}
+  after="Your map has {answer}. I'll look for data on each link."
+/>
+
+### Writing a card into your app
+
+In `build` mode, the agent checks the spec with `check_spec`, then writes the card into your code. [Building with an agent](/agents/mcp/build) steps through that loop.
+
+<AgentChat
+  prompt="Add a question to our onboarding survey where people rank five features."
+  reply="I've added it to the survey. Here's the code, and the card it draws:"
+  code={rankingCode}
+  spec={ranking}
+  after="Each response now saves the order: {answer}."
+/>
+
+</Section>

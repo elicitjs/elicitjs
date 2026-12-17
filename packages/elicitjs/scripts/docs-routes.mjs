@@ -2,7 +2,7 @@
 // when one has finished building. Shared by `check:warnings` and `verify:browser`.
 
 export const routes = [
-    '/', '/intro', '/start', '/start/agents', '/agents', '/agents/sdk', '/agents/co-authoring', '/agents/mcp', '/agents/mcp/setup', '/agents/mcp/chat', '/agents/mcp/build', '/agents/mcp/tools', '/api', '/concepts', '/concepts/contracts', '/sizing', '/mobile', '/renderers', '/authoring',
+    '/', '/intro', '/start', '/start/agents', '/agents', '/agents/sdk', '/agents/sdk/validation', '/agents/sdk/readback', '/agents/co-authoring/actions', '/agents/co-authoring/json-render', '/agents/co-authoring/a2ui', '/agents/co-authoring/openui', '/agents/mcp/examples', '/agents/mcp/configuration', '/agents/mcp/build-tools', '/agents/co-authoring', '/agents/mcp', '/agents/mcp/setup', '/agents/mcp/chat', '/agents/mcp/updates', '/agents/mcp/export', '/agents/mcp/build', '/agents/mcp/tools', '/api', '/concepts', '/concepts/contracts', '/sizing', '/mobile', '/renderers', '/authoring',
     '/json',
     '/marks/bar', '/marks/rect', '/marks/area', '/marks/tick', '/marks/point',
     '/marks/ellipse', '/marks/curve',

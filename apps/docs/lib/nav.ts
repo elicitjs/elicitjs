@@ -186,7 +186,18 @@ export const AGENTS: NavGroup[] = [
     pages: [
       { href: "/agents", title: "Overview" },
       { href: "/agents/sdk", title: "Agent SDK (elicitjs/agent)" },
+      { href: "/agents/sdk/validation", title: "Validation and repair" },
+      { href: "/agents/sdk/readback", title: "Reading answers" },
+    ],
+  },
+  {
+    group: "Chart integrations",
+    pages: [
       { href: "/agents/co-authoring", title: "Co-authoring & exchange" },
+      { href: "/agents/co-authoring/actions", title: "Host actions" },
+      { href: "/agents/co-authoring/json-render", title: "json-render" },
+      { href: "/agents/co-authoring/a2ui", title: "A2UI" },
+      { href: "/agents/co-authoring/openui", title: "OpenUI" },
     ],
   },
   {
@@ -194,9 +205,19 @@ export const AGENTS: NavGroup[] = [
     pages: [
       { href: "/agents/mcp", title: "Overview" },
       { href: "/agents/mcp/setup", title: "Setup" },
+      { href: "/agents/mcp/examples", title: "Example chats" },
+      { href: "/agents/mcp/configuration", title: "Configuration and troubleshooting" },
       { href: "/agents/mcp/chat", title: "Asking in a chat" },
+      { href: "/agents/mcp/updates", title: "Update a card" },
       { href: "/agents/mcp/build", title: "Building with an agent" },
-      { href: "/agents/mcp/tools", title: "Tools reference" },
+      { href: "/agents/mcp/export", title: "Render and export" },
+    ],
+  },
+  {
+    group: "MCP reference",
+    pages: [
+      { href: "/agents/mcp/tools", title: "Chat tools and prompts" },
+      { href: "/agents/mcp/build-tools", title: "Build tools" },
     ],
   },
 ];

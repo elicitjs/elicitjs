@@ -191,11 +191,13 @@ if (!BROWSER && (mcpFiles.length || deps || schemaChanged)) {
     const why = deps ? 'dependencies changed' : mcpFiles.length ? 'MCP changed' : 'spec.schema.json changed';
     steps.push({ why: `${why}: the MCP's unit tests`, cmd: ['npm', 'test'], cwd: mcpDir });
 }
-if (!BROWSER && (FULL || deps || libSrc.length || changed.some(f => f.startsWith('packages/json-render/')))) {
-    steps.push({ why: 'json-render chart bindings in Chromium', cmd: ['npm', 'test', '-w', 'elicitjs-json-render'], cwd: root });
+for (const adapter of ['json-render', 'openui']) {
+    if (!BROWSER && (FULL || deps || libSrc.length || changed.some(f => f.startsWith(`packages/${adapter}/`)))) {
+        steps.push({ why: `${adapter} chart bindings in Chromium`, cmd: ['npm', 'test', '-w', `elicitjs-${adapter}`], cwd: root });
+    }
 }
-if (changed.some(f => f.startsWith('packages/a2ui/') || f.startsWith('packages/json-render/'))) {
-    pickRoutes.add('/agents/co-authoring');
+for (const adapter of ['a2ui', 'json-render', 'openui']) {
+    if (changed.some(f => f.startsWith(`packages/${adapter}/`))) pickRoutes.add(`/agents/co-authoring/${adapter}`);
 }
 if (shell) everyRoute = true;
 // check:warnings visits the changed pages and every route the area's spec files open.

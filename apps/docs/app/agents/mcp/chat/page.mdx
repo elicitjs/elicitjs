@@ -1,7 +1,6 @@
 import { DocShell } from "../../../../components/DocShell";
 import { Section } from "../../../../components/Section";
 import { Lead } from "../../../../components/Lead";
-import { McpDemo } from "../../../../components/McpDemo";
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -39,36 +38,11 @@ The [overview's demos](/agents/mcp#how-it-works) step through a board that you a
 
 </Section>
 
-<Section id="update" title="Changing the chart from the agent">
+<Section id="updates" title="Follow an agent update">
 
-`update_chart` accepts either whole rows in `data` (in the shape that `read_chart` returns) or delta operations in `ops` (such as `{ op: "set", key: "A", values: { share: 40 } }`, `{ op: "add", row }`, `{ op: "remove", key }` or `{ control, index, set }`), paired with the `rev` that `read_chart` gave. The server checks the rows the way the library does: the server refuses a value that contradicts the schema's type, a write against a locked row, and rows that break a `maintainSum` total. Every 2 seconds while the card is visible, the card asks the server for newer rows, so the agent's rows appear on the card within a poll.
-
-In this demo, the server refuses the agent's first write, accepts the second, and the person takes the change back with **Undo**.
-
-<McpDemo id="agent-writes" />
-
-</Section>
-
-<Section id="rev" title="Changes from you and the agent at the same time">
-
-Every write adds one to the chart's `rev`. `update_chart` requires the `rev` that the agent read. When you changed the chart after that read, the server writes nothing and returns your rows with the current `rev`, and the agent makes its change on your rows. A change you make on the card always lands, because the card shows what you did. When your change replaces an agent write that your card hadn't drawn yet, the next `read_chart` tells the agent.
-
-<McpDemo id="both-change" />
-
-</Section>
-
-<Section id="checks" title="Fixing a spec before the card draws">
-
-`ask_with_visual` runs the same checks as `check_spec` before the host draws anything. Before checking, `ask_with_visual` applies unambiguous structural repairs from `repairSpec` (such as singular root keys, bare objects in array slots, misplaced channel domains or `color`/`r` aliases) and notes each repair in the response. When a check still fails, the result batches every compile error and warning in one list, the card says that the agent is revising the chart, and the server draws nothing. Besides errors and `[elicit]` warnings, the server checks how the card asks:
-
-- Seed values that break a `maintainSum` total need a fix, because the first drag would jump the other values.
-- A chart wider than 600 px needs a fix, because a chat card is often 400 to 700 px wide and a wider chart scrolls sideways under a drag.
-- A `likert` or `multipleChoice` widget with no `options`, or a `matrix` widget with no `options` or no `questions`, needs a fix. The lists default to empty, so the widget would draw only its question.
-- A spec with edits and no `title` or `caption` draws, with a note to put the question and the gestures on the card.
-
-The server keeps every spec under a `specId` (`s1`, `s2`, …), including a spec that fails a check. The agent then sends the `specId` and a [JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902) in place of the whole spec, and the patched spec gets a new `specId`. A patch path names an array item by its index, its `id` or its `name`, or by its `type` when one item has that type: `/marks/barY/channels/y` or `/constraints/maintainSum/total`. The server keeps the last 100 specs in memory and forgets them when the server restarts.
-
-<McpDemo id="fix-then-draw" />
+- <a id="update" href="/agents/mcp/updates#update">Changing the chart from the agent</a>
+- <a id="rev" href="/agents/mcp/updates#rev">Changes from you and the agent at the same time</a>
+- <a id="checks" href="/agents/mcp/updates#checks">Fixing a spec before the card draws</a>
 
 </Section>
 

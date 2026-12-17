@@ -27,3 +27,47 @@
   font: .82rem/1.5 var(--font-geist-mono), monospace;
   overflow-wrap: anywhere;
 }
+
+.plot { container-type: inline-size; }
+.frame {
+  position: relative;
+  width: 320px;
+  isolation: isolate;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  zoom: min(1, calc(100cqw / 320px));
+}
+.quadrants {
+  position: absolute;
+  inset: 24px 0 auto;
+  height: 320px;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  border-radius: 16px;
+  overflow: hidden;
+  color: #243147;
+}
+.quadrants span { padding: 10px 14px; text-align: left; background: #fbe1da; }
+.quadrants span:nth-child(2) { background: #fff0c4; }
+.quadrants span:nth-child(3) { background: #e0e6f8; }
+.quadrants span:nth-child(4) { background: #d6f1e6; }
+.quadrants span:nth-child(even) { text-align: right; }
+.quadrants span:nth-child(n+3) { align-content: end; }
+.energy { line-height: 24px; }
+.pleasure {
+  position: absolute;
+  inset: 184px 0 auto;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: -1;
+  color: #334155;
+  font-size: 11px;
+}
+.pleasure span { background: #ffffffd9; padding: 2px 6px; border-radius: 5px; }
+.frame [data-elicit-chart] { margin-bottom: 24px; }
+.energy:nth-last-child(2) { position: absolute; top: 344px; width: 100%; }

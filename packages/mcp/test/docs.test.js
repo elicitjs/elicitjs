@@ -24,6 +24,13 @@ describe('the docs index', () => {
         expect(getCorpus().index.sourceHash).toBe(docsHash(path.join(DOCS, 'app')));
     });
 
+    it('keeps React imports and JSX in the integration guides', () => {
+        const guide = getCorpus().pages.find(page => page.id === 'agents/co-authoring/json-render');
+        expect(guide.text).toContain('from "@json-render/react"');
+        expect(guide.text).toContain('<Renderer');
+        expect(guide.text).not.toContain('import { DocShell }');
+    });
+
     it('runs every docs example without an error', async () => {
         const failed = [];
         for (const ex of getCorpus().examples.values()) {

@@ -1,0 +1,224 @@
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { ActionsDemo } from "../Live";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Host actions
+
+<Lead>Build a toolbar from the named edits in a chart. The host draws the buttons and Elicit.js checks which actions can run.</Lead>
+
+<Section id="actions" title="Try the toolbar">
+
+Drag the [face](/marks/face) to the right to turn a frown into a smile. Drag up to widen the eyes and raise the eyebrows. **Add face** selects the new face. **Remove face** deletes the selected face.
+
+<ActionsDemo />
+
+</Section>
+
+<Section id="install" title="Connect the chart">
+
+[Install the SDK](/agents/sdk#install) in your React app. Declare a `create` edit and a `remove` edit with `gesture: "commit"`. Give each edit a name. The example uses `addFace` and `removeFace`.
+
+The face draws several parts for one row. A transparent point under each face gives the remove action a row to check. The host selects the new row after creation.
+
+<details>
+<summary>Copy the complete React component</summary>
+
+```jsx
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Elicit, compile } from "elicitjs";
+import { exchange } from "elicitjs/agent";
+
+const calm = { valence: 0.52, arousal: -0.48 };
+
+function emotionSpec(edits = []) {
+  return {
+    width: 320,
+    height: 320,
+    axes: false,
+    margins: {
+      top: 44,
+      right: 32,
+      bottom: 44,
+      left: 32,
+    },
+    schema: {
+      valence: {
+        type: "quantitative",
+        domain: [-1, 1],
+      },
+      arousal: {
+        type: "quantitative",
+        domain: [-1, 1],
+      },
+    },
+    data: [calm],
+    marks: [
+      {
+        type: "face",
+        size: 27,
+        channels: {
+          x: {
+            field: "valence",
+            edit: {
+              type: "move",
+              channels: ["x", "y"],
+            },
+          },
+          y: { field: "arousal" },
+          mouthCurve: { field: "valence" },
+          eyeScale: { field: "arousal" },
+          browHeight: { field: "arousal" },
+        },
+        edits,
+      },
+    ],
+  };
+}
+
+const editable = emotionSpec([
+  { type: "select" },
+  {
+    type: "create",
+    name: "addFace",
+    gesture: "commit",
+    channels: ["x", "y"],
+  },
+]);
+editable.marks.unshift({
+  type: "point",
+  size: 1,
+  channels: {
+    x: { field: "valence" },
+    y: { field: "arousal" },
+    fill: { value: "transparent" },
+  },
+  edits: [
+    {
+      type: "remove",
+      name: "removeFace",
+      gesture: "commit",
+    },
+  ],
+});
+
+export default function Mood() {
+  const host = useRef(null);
+  const [view, setView] = useState(null);
+  useEffect(() => {
+    const group = Elicit.charts(compile(editable));
+    const data = group.dataset;
+    const ex = exchange(group, { spec: editable });
+    const node = host.current;
+    node.replaceChildren(
+      Object.values(group.charts)[0].dom(),
+    );
+    function run(action) {
+      const count = data.getData().length;
+      ex.apply(action.op, { actor: "person" });
+      if (
+        action.kind === "create" &&
+        data.getData().length > count
+      )
+        data.select(count);
+    }
+    const refresh = () =>
+      setView({
+        actions: ex.describe().actions,
+        rows: data.getData(),
+        run,
+      });
+    ex.on("change", refresh);
+    ex.on("select", refresh);
+    refresh();
+    return () => {
+      ex.destroy();
+      group.destroy();
+      node.replaceChildren();
+    };
+  }, []);
+  return (
+    <div>
+      <div>
+        {view?.actions.map((a) => (
+          <button
+            key={a.id}
+            disabled={!a.enabled}
+            title={a.reason}
+            onClick={() => view.run(a)}
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
+      <div ref={host} />
+      <output>
+        {view?.rows.length
+          ? JSON.stringify(view.rows)
+          : "Add a face to start again."}
+      </output>
+    </div>
+  );
+}
+```
+
+</details>
+
+Save the component as `Mood.jsx`. Import the default export and render `Mood` in your app. The component draws the draggable face. The demo adds quadrant labels and colours with CSS. For a spec from a model, [validate the JSON](/agents/sdk/validation) before mounting the chart.
+
+</Section>
+
+<Section id="events" title="Handle edits">
+
+Call `ex.apply` with `actor: "person"` for button clicks. Refresh the buttons on both `change` and `select`. The cleanup function releases the exchange listeners and destroys the charts.
+
+</Section>
+
+<Section id="descriptors" title="Read the available actions">
+
+`ex.describe()` turns named `gesture: "commit"` edits and `stageLabels` into an `actions` array so a host can render toolbar buttons for custom mark specs and composite glyphs without widget presets.
+
+- `kind` classifies each action as `"create"`, `"remove"`, `"set"`, `"commit"` or `"stage"`.
+- `scope` marks chart-wide actions (`"chart"`, such as adding a row or changing stages) apart from selection-gated actions (`"selection"`, such as removing a row or changing a discrete field on the selected mark).
+- `enabled` reflects live selection, row locks, stage gating and whether the edit changes data on the selected row.
+- `choices` lists the discrete domain values for a `"set"` action read from `chart.control(name).accepts()`.
+- `op` holds the `ExchangeOp` to pass to `ex.apply(action.op, { actor: "person" })` when the person clicks the button or picks a choice.
+
+Pass `spec` or `stageLabels` to `exchange(chart, { spec })` so `ex.describe()` populates `stages` (`{ current, count, labels, canPrev, canNext }`) and appends `stage:prev` and `stage:next` actions. Subscribe to `ex.on("select", cb)` alongside `ex.on("change", cb)` to re-render selection-gated toolbar controls when the person selects or clears a mark. When `ex.apply` fires a plane `create` control without `x` and `y`, `exchange` chooses an unoccupied inner plot point from `chart.scene()` and `chart.metrics()`.
+
+</Section>
+
+<Section id="controls" title="Choose a control for each action">
+
+| Action | What to render |
+| --- | --- |
+| `create` | A button that fires the supplied operation. Select the appended row if the next action needs a selection. |
+| `remove` or `commit` | A button with `label` as its text and `reason` as the explanation when disabled. |
+| `set` with `choices` | A picker that shows `value` and passes the chosen value in `set`. Preserve the type of each choice. |
+| `stage` | Back and Next buttons beside the current stage label. |
+
+For a group from `Elicit.charts`, pass the group to `exchange` and keep the `chart` property in each operation. Use `action.id` for the React key. The host can group controls by `action.chart`.
+
+```js
+function choose(ex, action, index) {
+  if (!action.enabled || !action.op) return;
+  const set = action.choices[index];
+  return ex.apply(
+    {
+      ...action.op,
+      set,
+    },
+    { actor: "person" },
+  );
+}
+```
+
+If a button stays disabled, read `action.reason` after the latest selection. Check that the selected row belongs to the action’s table. A lock or an inactive stage can also disable an edit. If a button never appears, check the edit’s `name` and `gesture`. The host handles inline text editing separately.
+
+</Section>

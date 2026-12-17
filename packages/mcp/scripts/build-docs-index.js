@@ -84,7 +84,10 @@ function replaceTags(text, name, fn) {
 
 /** Strip MDX scaffolding to readable markdown, turning <Example> tags into references. */
 function cleanMdx(text, exampleIdsByVar, exampleMeta) {
-    let s = text;
+    // Keep imports and JSX inside code fences when stripping page markup.
+    const fences = [];
+    let s = text.replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm,
+        block => `\u0000${fences.push(block) - 1}\u0000`);
     s = s.replace(/^import .*$/gm, '');
     s = s.replace(/export default function Layout[\s\S]*?\n\}\n/, '');
     s = replaceTags(s, 'Example', (tag) => {
@@ -109,7 +112,7 @@ function cleanMdx(text, exampleIdsByVar, exampleMeta) {
     s = s.replace(/<\/?[A-Z]\w*[^>]*>/g, '');
     s = s.replace(/\\([{}])/g, '$1');
     s = s.replace(/\n{3,}/g, '\n\n');
-    return s.trim();
+    return s.trim().replace(/\u0000(\d+)\u0000/g, (_, index) => fences[index]);
 }
 
 // ---- The MCP pages' recordings ----------------------------------------------

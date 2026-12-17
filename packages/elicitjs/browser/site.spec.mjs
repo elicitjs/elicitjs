@@ -504,7 +504,7 @@ test('Example code: typing through Enter and empty lines (/marks/point)', async 
         fast.includes(`ef${word}\nElicit(`), JSON.stringify(fast.slice(0, 60)));
 });
 
-test('MCP demos: stepping through recorded conversations (/agents/mcp, /agents/mcp/chat, /agents/mcp/build)', async ({ page }) => {
+test('MCP demos: stepping through recorded conversations (/agents/mcp, /agents/mcp/updates, /agents/mcp/build)', async ({ page }) => {
     // The MCP pages step through conversations recorded from the server
     // (apps/docs/app/agents/mcp/_demos). Next reveals one step at a time, and the
     // card beside the log redraws the rows that the step left.
@@ -538,7 +538,7 @@ test('MCP demos: stepping through recorded conversations (/agents/mcp, /agents/m
     check('mcp: the agent\'s notes are on the board after the poll', (await board.locator('.mcp-card').innerText()).includes('Writing sample'));
 
     // A write from the agent moves the server ahead of the card until the card polls.
-    await open('/agents/mcp/chat', '[data-demo="agent-writes"]');
+    await open('/agents/mcp/updates', '[data-demo="agent-writes"]');
     const writes = page.locator('[data-demo="agent-writes"]');
     await writes.locator('[data-next]').click();
     check('mcp: a refused write shows an error result', (await writes.locator('.mcp-event-error').count()) === 1);

@@ -90,7 +90,7 @@ function linkUrl(href) {
 // ---- Tree -> Markdown ------------------------------------------------------
 const BLOCK = new Set([
   "h1", "h2", "h3", "h4", "h5", "h6", "p", "pre", "ul", "ol", "li", "blockquote", "table",
-  "hr", "div", "section", "thead", "tbody", "tr", "figure",
+  "hr", "div", "section", "details", "summary", "thead", "tbody", "tr", "figure",
 ]);
 const kids = (n) => {
   const c = n?.props?.children;
@@ -380,7 +380,9 @@ async function renderMdx(route) {
   let src = fs.readFileSync(file, "utf8");
   const imports = /^import\s+([\s\S]*?)\s+from\s+["']([^"']+)["'];?[ \t]*$/gm;
   const replaced = [];
-  for (const m of src.matchAll(imports)) replaced.push(m);
+  // Imports in fenced examples belong to the reader's program.
+  const header = src.split(/^```/m, 1)[0];
+  for (const m of header.matchAll(imports)) replaced.push(m);
   for (const m of replaced.reverse()) {
     const [whole, clause, spec] = m;
     const resolved = path.resolve(dir, spec);

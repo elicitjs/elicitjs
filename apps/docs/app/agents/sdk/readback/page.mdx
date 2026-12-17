@@ -1,0 +1,49 @@
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { ApiReference } from "../../../../components/ApiReference";
+import { api } from "../api";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Read an answer
+
+<Lead>Save the initial rows with `const seed = chart.getData()` before the first edit. Compare the current rows with that snapshot when the person submits the chart.</Lead>
+
+[Install the SDK](/agents/sdk#install) before running the example.
+
+<Section id="readback" title="Reading answers back to a model">
+
+`readback(options)` turns the current rows into a compact summary for an LLM context window: changed cells, added or removed rows, untouched seed rows, the active stage, and the full rows while the total count stays at or below `ROWS_LIMIT` (50).
+
+```js
+import {
+  answerText,
+  changes,
+  keyFields,
+  readback,
+} from "elicitjs/agent";
+
+const keys = keyFields(chart.getSchema());
+const diffLines = changes(seed, chart.getData(), keys);
+const payload = readback({
+  start: seed,
+  now: chart.getData(),
+  keys,
+  touched: chart.getTouched(),
+  title: "Split the budget",
+});
+const message = answerText({
+  now: chart.getData(),
+  keys,
+  title: "Split the budget",
+});
+```
+
+`keyFields(schema)` reads each table's `key: true` column so `changes` and `unchanged` match rows by identity rather than array index. `unchanged(start, now, keys, touched)` lists rows that still sit at their seed values and have no entry in `touched`. `answerText` formats a short single-line message suitable for a Submit button.
+
+</Section>
+
+<ApiReference entries={api.slice(3)} />

@@ -2,7 +2,6 @@ import { DocShell } from "../../../components/DocShell";
 import { ApiReference } from "../../../components/ApiReference";
 import { Section } from "../../../components/Section";
 import { Lead } from "../../../components/Lead";
-import { ActionsDemo, JsonDemo, A2uiDemo } from "./Live";
 import { api } from "./api";
 
 export default function Layout({ children }) {
@@ -11,11 +10,28 @@ export default function Layout({ children }) {
 
 # Co-authoring & exchange
 
-<Lead>`exchange(chart, options)` from `elicitjs/agent` wraps any mounted chart in a transport-agnostic protocol for two-party editing between a person and an agent. The handle tracks monotonic revisions, attributes each write to its actor, applies delta operations inside a single undo step and evaluates declarative readiness rules before submission.</Lead>
+<Lead>Use `exchange(chart)` when a person and an agent edit the same chart. Each write records the actor and advances the revision. The host can reject stale replies and check whether the person has finished.</Lead>
 
-<ApiReference entries={api} />
+[Install the SDK](/agents/sdk#install) to use `elicitjs/agent` in your app.
+
+<Section id="hosts" title="Choose a host">
+
+- <a id="actions" href="/agents/co-authoring/actions">Host actions</a> shows how to create buttons from the edits in a JSON spec.
+- <a id="json-render" href="/agents/co-authoring/json-render">json-render</a> shares rows with a React state store.
+- <a id="a2ui" href="/agents/co-authoring/a2ui">A2UI</a> sends a change or submission to a surface listener.
+- [OpenUI](/agents/co-authoring/openui) lets a model choose a chart by name and bind rows to a variable.
+
+The three React adapters use full snapshots. Each chart writes an array of rows or an object of named tables after constraints run. Use a distinct binding for each question. Two charts that share a binding must agree on the fields and tables.
+
+Each guide includes a complete component. Run the examples in the browser with a bundler that supports JSX. The demos keep answers in memory. To save an answer, send the rows and a question identifier to your app when the person submits. Restore the rows before the next mount.
+
+For a model that writes individual cells, use `exchange` below. Replacing the entire dataset with `setData` resets undo history and touched cells. A snapshot carries no actor or revision.
+
+</Section>
 
 <Section id="exchange" title="Driving a live chart with exchange(chart)">
+
+Use a chart with a key column that contains `Engineering` and a numeric `share` field. Save the revision when you send the rows to the agent. Use that revision when the reply arrives.
 
 Pass a mounted chart to `exchange(chart, options)` to get a handle that connects your UI to an agent over MCP, WebSockets, Server-Sent Events or an in-process React hook.
 
@@ -29,6 +45,7 @@ const ex = exchange(chart, {
   readiness: { requireTouched: 2 },
 });
 
+const { rev } = ex.snapshot();
 const stop = ex.on("change", (ev) => {
   sendToAgent(ev.rev, ev.actor, ev.readiness);
 });
@@ -44,7 +61,7 @@ const result = ex.apply(
   ],
   {
     actor: "agent",
-    baseRev: ex.rev,
+    baseRev: rev,
   },
 );
 ```
@@ -61,24 +78,6 @@ Each operation in `ops` takes one of these forms:
 - `{ op: "setDomain", table?, field, domain }` updates a field's schema domain.
 
 `ex.snapshot()` returns `{ rev, by, data, schema, stage, stageLabel, touched, readiness, canUndo, canRedo }`. `ex.describe()` returns the chart's edits, host-renderable `actions`, table names, active stage and `stages` summary. `ex.readback(extra?)` builds a model-ready diff payload using `chart.getTouched()`. Call `ex.destroy()` when the chart unmounts to detach the handle's chart and warning listeners.
-
-</Section>
-
-<Section id="actions" title="Rendering host actions for custom specs">
-
-Click **Add risk** to place a point and select it. Drag the point to change its likelihood and impact. Click **Remove risk** to delete the selected point.
-
-<ActionsDemo />
-
-`ex.describe()` turns named `gesture: "commit"` edits and `stageLabels` into an `actions` array so a host can render toolbar buttons for custom mark specs and composite glyphs without widget presets.
-
-- `kind` classifies each action as `"create"`, `"remove"`, `"set"`, `"commit"` or `"stage"`.
-- `scope` marks chart-wide actions (`"chart"`, such as adding a row or changing stages) apart from selection-gated actions (`"selection"`, such as removing a row or changing a discrete field on the selected mark).
-- `enabled` reflects live selection, row locks, stage gating and whether the edit changes data on the selected row.
-- `choices` lists the discrete domain values for a `"set"` action read from `chart.control(name).accepts()`.
-- `op` holds the `ExchangeOp` to pass to `ex.apply(action.op, { actor: "person" })` when the person clicks the button or picks a choice.
-
-Pass `spec` or `stageLabels` to `exchange(chart, { spec })` so `ex.describe()` populates `stages` (`{ current, count, labels, canPrev, canNext }`) and appends `stage:prev` and `stage:next` actions. Subscribe to `ex.on("select", cb)` alongside `ex.on("change", cb)` to re-render selection-gated toolbar controls when the person selects or clears a mark. When `ex.apply` fires a plane `create` control without `x` and `y`, `exchange` chooses an unoccupied inner plot point from `chart.scene()` and `chart.metrics()`.
 
 </Section>
 
@@ -107,34 +106,12 @@ Pass `readiness` to `exchange(chart, { readiness })` to check whether a person's
 
 </Section>
 
-<Section id="json-render" title="Bind rows in json-render">
-
-Choose **Low** and watch `/answer` change. Click **Set High from the store** to move the selection from the host.
-
-<JsonDemo />
-
-The private workspace `elicitjs-json-render` exports a React `registry` and a `catalog` for json-render. Pass an Elicit.js JSON spec to `ElicitChart` as `props.spec`. Set `props.rows` to `{ $bindState: "/answer" }` to share the chart’s rows with the host.
-
-The chart writes its seed rows to an empty path. An existing array, including `[]`, takes precedence over the seed. For named tables, bind the object that holds all the tables.
-
-Each edit writes the rows after constraints run. Replacing the rows in the store calls [`setData`](/dataset) and clears undo history. Use [`exchange`](#exchange) for agent edits that need locks and undo.
-
-</Section>
-
-<Section id="a2ui" title="Bind rows in A2UI">
-
-Choose **Low** to send a `changed` event. Click **Set High from the model** to update the chart without sending an event. Click **Submit** to see the rows in the `submitted` event.
-
-<A2uiDemo />
-
-The private workspace `elicitjs-a2ui` registers `ElicitChart` in an A2UI 1.0 catalog. Bind `rows` to `{ "@path": "/answer" }`. The chart writes each edit to the surface’s data model before calling `onChange`. Add `onSubmit` to show the **Submit** button. Both actions in the example read `context.rows` from `/answer`. The example keeps the events in the browser.
-
-</Section>
+<ApiReference entries={api} />
 
 <Section id="where-next" title="Where next">
 
 - **[Agent SDK](/agents/sdk)** covers scoped catalogs, structured schemas, validation, repair, patching and standalone `readback`.
-- **[Asking in a chat](/agents/mcp/chat#update)** shows how `elicitjs-mcp` uses `exchange(chart)` to apply delta `ops` in `update_chart`.
+- **[Update a card](/agents/mcp/updates#update)** shows how `elicitjs-mcp` uses `exchange(chart)` to apply delta `ops` in `update_chart`.
 - **[Datasets & linked charts](/dataset)** documents `ds.apply`, `ds.getTouched` and `ChangeInfo` in full.
 - **[Adding, removing & locking rows](/editing/existence#predicate)** documents `lock` predicates and context rows.
 

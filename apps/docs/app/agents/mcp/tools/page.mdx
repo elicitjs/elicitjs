@@ -7,9 +7,9 @@ export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
 }
 
-# Tools reference
+# Chat tools and prompts
 
-<Lead>Each section below lists one of the server's six tools with the description that the agent reads, the modes that offer the tool, and the tool's inputs. The docs record the tables from the server's own tool list, so the tables show what the server sends an agent.</Lead>
+<Lead>Ask a question, read the answer and update the card. The server supplies the input tables for the chat tools and the [build tools](/agents/mcp/build-tools).</Lead>
 
 <Section id="ask_with_visual" title="ask_with_visual">
 
@@ -32,7 +32,7 @@ export default function Layout({ children }) {
 
 <Section id="update_chart" title="update_chart">
 
-`update_chart` writes a chart's rows, or asks the card for a display mode. [Changing the chart from the agent](/agents/mcp/chat#update) steps through a write.
+`update_chart` writes a chart's rows, or asks the card for a display mode. [Changing the chart from the agent](/agents/mcp/updates#update) steps through a write.
 
 <McpTool
   name="update_chart"
@@ -47,35 +47,9 @@ export default function Layout({ children }) {
 
 </Section>
 
-<Section id="elicitjs_docs" title="elicitjs_docs">
-
-`elicitjs_docs` looks up the skill, a keyword, a docs page or an example. [Looking up the docs](/agents/mcp/build#docs) lists the queries.
-
-<McpTool
-  name="elicitjs_docs"
-  inputs={{ q: "`guide`, a reference's name, a namespace, a keyword or type, a docs id, or words to search." }}
-/>
-
-</Section>
-
-<Section id="check_spec" title="check_spec">
-
-`check_spec` builds a spec headlessly, answers the spec with steps and renders the chart. [Building with an agent](/agents/mcp/build) steps through a check.
-
-<McpTool name="check_spec" />
-
-</Section>
-
-<Section id="export_html" title="export_html">
-
-`export_html` writes an HTML page that runs the chart. [Exporting a page](/agents/mcp/build#export) describes the page.
-
-<McpTool
-  name="export_html"
-  inputs={{ title: "The page's title. Without a `file`, `export_html` also names the file after the title." }}
-/>
-
-</Section>
+- <a id="elicitjs_docs" href="/agents/mcp/build-tools#elicitjs_docs">elicitjs_docs</a>
+- <a id="check_spec" href="/agents/mcp/build-tools#check_spec">check_spec</a>
+- <a id="export_html" href="/agents/mcp/build-tools#export_html">export_html</a>
 
 <Section id="prompts" title="Prompts">
 

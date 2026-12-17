@@ -41,4 +41,4 @@ replaces the chart data and resets undo history without firing an edit event.
 Omit `onSubmit` to hide the button. Validate generated specs with
 `validateSpec` from `elicitjs/agent` before sending them to the renderer.
 
-Run `npm run verify:browser -- --only=/agents/co-authoring` from the root.
+Run `npm run verify:browser -- --only=/agents/co-authoring/a2ui` from the root.

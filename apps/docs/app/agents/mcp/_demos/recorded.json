@@ -299,7 +299,7 @@
     "skill": [
       "skill://elicitjs/elicit/SKILL.md"
     ],
-    "docs": 98,
+    "docs": 109,
     "card": [
       "ui://elicitjs/view.html"
     ]

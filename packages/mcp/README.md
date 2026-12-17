@@ -46,11 +46,11 @@ The server speaks MCP 2026-07-28 and answers 2025-era clients too (`serveStdio` 
 
 The docs site has a section for the server, with demos that step through conversations recorded from it:
 
-- [Overview](https://elicitjs.github.io/agents/mcp): a setup prompt to paste, a question from `ask_with_visual` to `read_chart`, and example chats.
-- [Setup](https://elicitjs.github.io/agents/mcp/setup): each client's configuration, the modes, the environment variables and troubleshooting.
-- [Asking in a chat](https://elicitjs.github.io/agents/mcp/chat): the card, the Submit message and context readback, `update_chart` and `rev`, the card checks, display modes and where charts are kept.
-- [Building with an agent](https://elicitjs.github.io/agents/mcp/build): the `check_spec` loop, `specId` patches, steps, rendering, `export_html`, the code dialect and its security.
-- [Tools reference](https://elicitjs.github.io/agents/mcp/tools): every tool's inputs, the prompts and the resources.
+- [Overview](https://elicitjs.github.io/agents/mcp) and [example chats](https://elicitjs.github.io/agents/mcp/examples) show how to ask a question and read the answer.
+- [Setup](https://elicitjs.github.io/agents/mcp/setup) and [configuration](https://elicitjs.github.io/agents/mcp/configuration) cover each client's configuration, the modes, the environment variables and troubleshooting.
+- [Asking in a chat](https://elicitjs.github.io/agents/mcp/chat) and [updating a card](https://elicitjs.github.io/agents/mcp/updates) cover the card, the Submit message and context readback, `update_chart` and `rev`, the card checks, display modes and where charts are kept.
+- [Building with an agent](https://elicitjs.github.io/agents/mcp/build) and [exporting a chart](https://elicitjs.github.io/agents/mcp/export) cover the `check_spec` loop, `specId` patches, steps, rendering, `export_html`, the code dialect and its security.
+- [Chat tools](https://elicitjs.github.io/agents/mcp/tools) and [build tools](https://elicitjs.github.io/agents/mcp/build-tools) list every tool's inputs, the prompts and the resources.
 
 ## Install
 

@@ -12,8 +12,9 @@ One repository, npm workspaces:
 elicitjs/
 ├── packages/
 │   ├── elicitjs/    the library, published to npm as `elicitjs`
-│   ├── a2ui/        private A2UI adapter (npm run verify:browser -- --only=/agents/co-authoring)
+│   ├── a2ui/        private A2UI adapter (npm run verify:browser -- --only=/agents)
 │   ├── json-render/ private React adapter (npm test -w elicitjs-json-render with Playwright Chromium)
+│   ├── openui/      private OpenUI Lang adapter (npm test -w elicitjs-openui)
 │   └── mcp/         the MCP server, `elicitjs-mcp` (published on its own)
 ├── apps/
 │   └── docs/        the documentation site (Next.js), and the regression surface
