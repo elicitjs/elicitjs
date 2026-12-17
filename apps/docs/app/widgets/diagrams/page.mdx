@@ -26,7 +26,7 @@ export default function Layout({ children }) {
 
 # Diagrams
 
-<Lead>The board and diagram widgets build a kanban, a flowchart, a data model, a concept map, a causal map, a decision tree, a state machine, an architecture diagram, swimlanes, a class diagram, a sequence diagram, a phases plan, a card sort or a whiteboard from a list of cards, steps, tables or notes. Each widget places the items that you give it, so positions are optional. Like every [widget](/widgets), each one returns an `ElicitSpec`. Each widget also has a **UI preset**, `widgets.<name>.ui(chart)`, that returns the controls the widget needs, such as a **+** that adds a card, a bin that removes a card and a right-click menu.</Lead>
+<Lead>The board and diagram widgets build a kanban, a flowchart, a data model, a concept map, a causal map, a decision tree, a state machine, an architecture diagram, swimlanes, a class diagram, a sequence diagram, a phases plan, a card sort or a whiteboard from a list of cards, steps, tables or notes. Each widget places the items that you give it, so positions are optional. Like every [widget](/widgets), each one returns an `ElicitSpec`. Each widget also has a **UI preset**, `widgets.<name>.ui(chart)`, that returns the controls the widget needs, such as a **+** that adds a card, a bin that removes a card and a right-click menu. The flowchart, concept map and causal map presets also draw buttons under the board that add a node by click or by tap.</Lead>
 
 <ApiReference entries={api} />
 
@@ -75,7 +75,7 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
   tall
   try={(
     <>
-      <b>Hover</b> a step&rsquo;s edge and click <b>+</b> to add a linked step. <b>Drag</b> from a port to link two steps. <b>Double-click</b> a step or a link to type. <b>Right-click</b> the board to add a step, a decision or an end.
+      <b>Hover</b> a step&rsquo;s edge and click <b>+</b> to add a linked step. <b>Drag</b> from a port to link two steps. <b>Double-click</b> a step or a link to type. <b>Click</b> <b>Add a step</b>, <b>Add a decision</b> or <b>Add an end</b> under the chart to add one in a free spot, then type its name. <b>Right-click</b> the board to add a step, a decision or an end where you clicked.
     </>
   )}
 />
@@ -111,7 +111,7 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
   tall
   try={(
     <>
-      <b>Hover</b> a concept&rsquo;s edge and click <b>+</b> to add a linked concept. <b>Drag</b> from a port to link two concepts. <b>Double-click</b> a concept or a link to type. <b>Right-click</b> the board to add a concept.
+      <b>Hover</b> a concept&rsquo;s edge and click <b>+</b> to add a linked concept. <b>Drag</b> from a port to link two concepts. <b>Double-click</b> a concept or a link to type. <b>Click</b> <b>Add a concept</b> under the map to add a concept in a free spot, then type its name. <b>Right-click</b> the board to add a concept where you clicked.
     </>
   )}
 />
@@ -129,7 +129,7 @@ A JSON spec writes the widget as `{ "widget": { "type": "kanban", … } }`. Atta
   tall
   try={(
     <>
-      <b>Hover</b> a link and click its sign icon to flip the sign, or click <b>+</b> to put a factor in between. <b>Drag</b> from a factor&rsquo;s port to another factor to link the two. <b>Right-click</b> a link to pick its sign, reverse it or remove it.
+      <b>Hover</b> a link and click its sign icon to flip the sign, or click <b>+</b> to put a factor in between. <b>Drag</b> from a factor&rsquo;s port to another factor to link the two. <b>Double-click</b> a factor or a link to type. <b>Click</b> <b>Add a factor</b> under the map to add a factor in a free spot, then type its name. <b>Right-click</b> a link to pick its sign, reverse the link or remove the link. <b>Right-click</b> a factor to remove the factor.
     </>
   )}
 />

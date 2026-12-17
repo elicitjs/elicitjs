@@ -84,7 +84,12 @@ const SHAPES = {
         render: check(oneOf('samples', 'region', 'gradient'), '"region"', 'region'),
     },
     ranking: { options: check(LIST, '["A", "B", "C", "D"]') },
-    allocation: { options: check(LIST, '["A", "B", "C", "D"]'), total: check(POSITIVE, '100'), value: check(LIST, 'an equal share each') },
+    allocation: {
+        options: check(LIST, '["A", "B", "C", "D"]'), total: check(POSITIVE, '100'),
+        strategy: check(oneOf('redistribute', 'cap'), '"redistribute"'), step: check(POSITIVE, 'no step'),
+        labels: check({ ok: (v) => typeof v === 'boolean', takes: 'true or false' }, 'false'),
+        value: check(LIST, 'an equal share each, or 0 each with strategy "cap"'),
+    },
     probabilityTokens: { bins: check(LIST, '["Low", "Med", "High"]'), maxTokens: check(WHOLE, '20') },
     interval: { domain: check(RANGE, '[0, 100]'), value: check(OBJECT, '{}') },
     histogram: { bins: check(LIST, '["0-1", "1-2", "2-3", "3-4", "4+"]'), domain: check(RANGE, '[0, 40]'), value: check(LIST, 'the domain\'s low end in each bin') },

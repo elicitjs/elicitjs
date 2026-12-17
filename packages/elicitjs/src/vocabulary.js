@@ -137,7 +137,7 @@ export const WIDGET_OPTIONS = {
     matrix: ['questions', 'options', 'value', 'stage'],
     lineCone: ['xTitle', 'yTitle', 'value', 'samples', 'seed', 'render'],
     ranking: ['options', 'stage'],
-    allocation: ['options', 'total', 'value', 'stage'],
+    allocation: ['options', 'total', 'strategy', 'step', 'labels', 'value', 'stage'],
     probabilityTokens: ['bins', 'maxTokens', 'stage'],
     interval: ['category', 'value', 'domain', 'symmetric', 'stage'],
     histogram: ['bins', 'domain', 'value', 'stage'],

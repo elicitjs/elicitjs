@@ -5,6 +5,7 @@
 // "Tidy up" lets the layout place every note again. Private to the whiteboard.
 
 import * as ui from '../ui/index.js';
+import { freeSpot as spotFor } from './addBar.js';
 
 /** Icons on the 16 x 16 grid the `ui` layer draws in. */
 const ICONS = {
@@ -16,8 +17,6 @@ const ICONS = {
 const svg = (/** @type {string} */ d) => `<svg viewBox="0 0 16 16"><path d="${d}"/></svg>`;
 /** The ink on a swatch's check, dark on every pastel. */
 const INK = '#1f2937';
-/** The least space between a new note and any other, in px. */
-const CLEAR = 12;
 /** Room under the plot the bar sits in, from its foot, in px. */
 const FOOT = 6;
 
@@ -50,21 +49,8 @@ export function toolbar(chart, o) {
 
     // The free spot nearest the middle of the board for a note this size.
     /** @param {{ width: number, height: number }} size @returns {import('../types').Point} */
-    const freeSpot = (size) => {
-        const m = chart.metrics();
-        const hw = size.width / 2, hh = size.height / 2;
-        const boxes = chart.scene({ mark: body }).filter((v) => v.box && v.index != null).map((v) => /** @type {import('../types').Box} */ (v.box));
-        const clear = (/** @type {import('../types').Point} */ p) => boxes.every((b) => p.x + hw + CLEAR <= b.x || b.x + b.width + CLEAR <= p.x - hw
-            || p.y + hh + CLEAR <= b.y || b.y + b.height + CLEAR <= p.y - hh);
-        const mid = { x: m.innerWidth / 2, y: m.innerHeight / 2 };
-        /** @type {import('../types').Point[]} */
-        const spots = [];
-        for (let x = hw; x <= m.innerWidth - hw; x += 16) {
-            for (let y = hh; y <= m.innerHeight - hh; y += 16) spots.push({ x, y });
-        }
-        spots.sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y));
-        return spots.find(clear) || mid;
-    };
+    const freeSpot = (size) => spotFor(chart,
+        chart.scene({ mark: body }).filter((v) => v.box && v.index != null).map((v) => /** @type {import('../types').Box} */ (v.box)), size);
 
     /**
      * Add a note of `kind` at `at` (inner pixels), else at a free spot, in the

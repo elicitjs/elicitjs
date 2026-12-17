@@ -115,6 +115,36 @@ describe('widgets.causalMap', () => {
     });
 });
 
+describe('widgets.causalMap: the Add a factor button', () => {
+    it('adds a factor clear of the others, selects it, and works on an empty map', async () => {
+        for (const given of [{ factors, links }, {}]) {
+            const chart = mount(widgets.causalMap(given));
+            await tick();
+            ui.attach(chart, widgets.causalMap.ui(chart));
+            await tick();
+            const button = chart.dom().querySelector('[data-add-bar] [data-add="addFactor"]');
+            expect(button.textContent).toBe('Add a factor');
+            const before = chart.getData().factors.length;
+            button.click();
+            await tick();
+            const rows = chart.getData().factors;
+            expect(rows).toHaveLength(before + 1);
+            expect(rows[before].label).toBe('New factor');
+            expect(chart.getSelection()).toBe(before);
+            // Its box overlaps no other factor's box.
+            const boxes = rows.map((_, i) => chart.scene({ mark: 'factor', index: i }).find((v) => v.type === 'rect').box);
+            const fresh = boxes[before];
+            for (const b of boxes.slice(0, before)) {
+                const apart = fresh.x >= b.x + b.width || b.x >= fresh.x + fresh.width || fresh.y >= b.y + b.height || b.y >= fresh.y + fresh.height;
+                expect(apart).toBe(true);
+            }
+            // One undo takes it back.
+            chart.undo();
+            expect(chart.getData().factors).toHaveLength(before);
+        }
+    });
+});
+
 describe('widgets.causalMap: the icons on a link', () => {
     // The UI's linger and frame throttle run on timers: fake them.
     beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'Date'] }); });
@@ -132,7 +162,8 @@ describe('widgets.causalMap: the icons on a link', () => {
         chart.dom().dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: c.x, clientY: c.y }));
         await wait(40);
     };
-    const shown = (chart) => [...chart.dom().querySelectorAll('.elicit-ui-group:not([hidden]) .elicit-ui-button')];
+    // The link's icons: the Add bar under the map always shows, so it is left out.
+    const shown = (chart) => [...chart.dom().querySelectorAll('.elicit-ui-group:not([hidden]):not([data-add-bar]) .elicit-ui-button')];
     const names = (chart) => shown(chart).map((b) => b.getAttribute('aria-label'));
 
     it('offers reverse, a factor in between, remove and the sign flip', async () => {

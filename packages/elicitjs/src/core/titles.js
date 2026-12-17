@@ -34,11 +34,12 @@ function tokens(theme, part) {
  * @param {{ title?: string, subtitle?: string, caption?: string }} spec
  * @param {any} theme
  * @param {number} [maxWidth] the width the text may use; 0 for one line
+ * @param {string | null} [hostFamily] the font family the chart inherits from the page
  * @returns {{ top: number, bottom: number }}
  */
-export function reserveTitles(spec, theme, maxWidth = 0) {
+export function reserveTitles(spec, theme, maxWidth = 0, hostFamily = null) {
     /** @param {'title' | 'subtitle' | 'caption'} part */
-    const lineCount = (part) => linesOf(spec[part], tokens(theme, part), maxWidth).length;
+    const lineCount = (part) => linesOf(spec[part], tokens(theme, part), maxWidth, theme, hostFamily).length;
     let top = 0;
     if (spec.title) top += tokens(theme, 'title').fontSize * 1.3 * lineCount('title');
     if (spec.subtitle) top += tokens(theme, 'subtitle').fontSize * 1.4 * lineCount('subtitle');
@@ -50,13 +51,17 @@ export function reserveTitles(spec, theme, maxWidth = 0) {
 
 /**
  * A title part's lines, wrapped to the width it may use (the chart's width
- * from the plot's left edge); one line when no width is known.
+ * from the plot's left edge); one line when no width is known. The text is
+ * measured in the font it is drawn in: its own, else the theme's `font.family`,
+ * else the font the chart inherits from the page (`hostFamily`).
  * @param {any} text @param {{ fontSize: number, fontWeight: any, fontFamily?: string | null }} t @param {number} maxWidth
+ * @param {any} theme @param {string | null} [hostFamily]
  * @returns {string[]}
  */
-function linesOf(text, t, maxWidth) {
+function linesOf(text, t, maxWidth, theme, hostFamily) {
     if (text == null || text === '') return [];
-    return wrapText(String(text), { maxWidth: maxWidth > 0 ? maxWidth : 0, fontSize: t.fontSize, fontWeight: t.fontWeight, fontFamily: t.fontFamily || undefined });
+    const family = t.fontFamily || (theme && theme.font && theme.font.family) || hostFamily || undefined;
+    return wrapText(String(text), { maxWidth: maxWidth > 0 ? maxWidth : 0, fontSize: t.fontSize, fontWeight: t.fontWeight, fontFamily: family });
 }
 
 /**
@@ -65,10 +70,10 @@ function linesOf(text, t, maxWidth) {
  * caption sits at its bottom edge.
  * @param {{ title?: string, subtitle?: string, caption?: string }} spec
  * @param {any} theme
- * @param {{ outerHeight: number, effectiveMargins: { top: number, bottom: number, left: number, right: number }, maxWidth?: number }} layout
+ * @param {{ outerHeight: number, effectiveMargins: { top: number, bottom: number, left: number, right: number }, maxWidth?: number, hostFamily?: string | null }} layout
  * @returns {import('../types').FeatureNode[]}
  */
-export function titleNodes(spec, theme, { outerHeight, effectiveMargins, maxWidth = 0 }) {
+export function titleNodes(spec, theme, { outerHeight, effectiveMargins, maxWidth = 0, hostFamily = null }) {
     /** @type {import('../types').FeatureNode[]} */
     const nodes = [];
     const chrome = { background: true, pointerEvents: 'none', textAnchor: 'start', lineAnchor: 'top' };
@@ -76,7 +81,7 @@ export function titleNodes(spec, theme, { outerHeight, effectiveMargins, maxWidt
     /** @param {'title' | 'subtitle' | 'caption'} part @param {number} top @param {number} step */
     const block = (part, top, step) => {
         const t = tokens(theme, part);
-        const lines = linesOf(spec[part], t, maxWidth);
+        const lines = linesOf(spec[part], t, maxWidth, theme, hostFamily);
         nodes.push({
             type: 'text', x: 0, y: top + t.fontSize * 0.8, text: String(spec[part]),
             ...(lines.length > 1 ? { lines, lineHeight: Math.round(t.fontSize * step) } : {}),
@@ -91,7 +96,7 @@ export function titleNodes(spec, theme, { outerHeight, effectiveMargins, maxWidt
     if (spec.subtitle) y += block('subtitle', y, 1.4);
     if (spec.caption) {
         const t = tokens(theme, 'caption');
-        const h = linesOf(spec.caption, t, maxWidth).length * t.fontSize * 1.4;
+        const h = linesOf(spec.caption, t, maxWidth, theme, hostFamily).length * t.fontSize * 1.4;
         block('caption', outerHeight - effectiveMargins.top - h - 2, 1.4);
     }
     return nodes;

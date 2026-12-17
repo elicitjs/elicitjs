@@ -242,7 +242,7 @@ export function buildPass(ctx) {
     paintOrder(built).forEach((/** @type {any} */ node) => scene.add(node));
     // The chart's title block and caption, as background chrome.
     if (spec.title || spec.subtitle || spec.caption) {
-        titleNodes(spec, theme, { outerHeight: chart.curH, effectiveMargins: chart.effectiveMargins, maxWidth: titleWidth(chart) })
+        titleNodes(spec, theme, { outerHeight: chart.curH, effectiveMargins: chart.effectiveMargins, maxWidth: titleWidth(chart), hostFamily: chart.hostFamily })
             .forEach((/** @type {any} */ node) => scene.add(node));
     }
 }

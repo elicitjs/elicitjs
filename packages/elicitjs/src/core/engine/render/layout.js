@@ -96,7 +96,7 @@ export function layoutPass(ctx) {
     }
     chart.annotationBands = annotationBands;
     // Reserved once the left margin is known, at the width the titles are drawn at.
-    const titleBands = reserveTitles(spec, theme, titleWidth(chart));
+    const titleBands = reserveTitles(spec, theme, titleWidth(chart), chart.hostFamily);
     chart.effectiveMargins.top += titleBands.top;
     chart.effectiveMargins.bottom += titleBands.bottom;
     recomputeInner(chart, dims);

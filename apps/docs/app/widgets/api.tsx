@@ -16,7 +16,7 @@ export const api: ApiEntry[] = [
       "thermometer({ question, domain, step, value, onChange }) → ElicitSpec",
       "matrix({ question, questions, options, value, onChange }) → ElicitSpec",
       "ranking({ question, options, onChange }) → ElicitSpec",
-      "allocation({ question, options, total, value, onChange }) → ElicitSpec",
+      "allocation({ question, options, total, strategy, step, labels, value, onChange }) → ElicitSpec",
       "histogram({ question, bins, domain, value, onChange }) → ElicitSpec",
       "probabilityTokens({ question, bins, maxTokens, onChange }) → ElicitSpec",
       "interval({ question, category, value: { mean, lo, hi }, domain, symmetric, onChange }) → ElicitSpec",
@@ -83,7 +83,7 @@ export const api: ApiEntry[] = [
         default: "[0, 100] / —",
         desc: (
           <>
-            The value range, on every widget that has one: <code className="inline">slider</code>, <code className="inline">thermometer</code>, <code className="inline">labeledValue</code>, <code className="inline">interval</code>, and <code className="inline">histogram</code>&rsquo;s count axis (default <code className="inline">[0, 40]</code>). <code className="inline">region</code> takes one per axis, <code className="inline">{"{ x, y }"}</code> (default <code className="inline">[0, 10]</code> each). <code className="inline">step</code> sets the increment that a <code className="inline">slider</code> or <code className="inline">thermometer</code> answer snaps to.
+            The value range, on every widget that has one: <code className="inline">slider</code>, <code className="inline">thermometer</code>, <code className="inline">labeledValue</code>, <code className="inline">interval</code>, and <code className="inline">histogram</code>&rsquo;s count axis (default <code className="inline">[0, 40]</code>). <code className="inline">region</code> takes one per axis, <code className="inline">{"{ x, y }"}</code> (default <code className="inline">[0, 10]</code> each). <code className="inline">step</code> sets the increment that a <code className="inline">slider</code>, <code className="inline">thermometer</code> or <code className="inline">allocation</code> answer snaps to. An <code className="inline">allocation</code> with a <code className="inline">step</code> that divides <code className="inline">total</code> keeps the sum exact: every share lands on a step.
           </>
         ),
       },
@@ -113,7 +113,27 @@ export const api: ApiEntry[] = [
         default: "100",
         desc: (
           <>
-            <code className="inline">allocation</code>: the amount to split between the <code className="inline">options</code>. When you drag one bar, <code className="inline">maintainSum</code> adjusts the other bars to keep the total.
+            <code className="inline">allocation</code>: the amount to split between the <code className="inline">options</code>. A <code className="inline">maintainSum</code> constraint holds the bars to the total in the way that <code className="inline">strategy</code> sets.
+          </>
+        ),
+      },
+      {
+        name: "strategy",
+        type: "'redistribute' | 'cap'",
+        default: "'redistribute'",
+        desc: (
+          <>
+            <code className="inline">allocation</code>: how the bars keep to <code className="inline">total</code>, named as on <code className="inline">maintainSum</code>. With <code className="inline">'redistribute'</code>, the bars start equal and always sum to <code className="inline">total</code>, so a drag on one bar adjusts the other bars. With <code className="inline">'cap'</code>, the bars start at 0 unless <code className="inline">value</code> sets them, the sum stays at or under <code className="inline">total</code>, and a drag stops at the amount left. A <code className="inline">'cap'</code> allocation also draws <code className="inline">guides.remaining</code>, which shows the amount left.
+          </>
+        ),
+      },
+      {
+        name: "labels",
+        type: "boolean",
+        default: "false",
+        desc: (
+          <>
+            <code className="inline">allocation</code>: <code className="inline">true</code> writes each bar&rsquo;s value above the bar. The value follows the bar during a drag. The value shows as many decimals as <code className="inline">step</code> has, so a whole <code className="inline">step</code> shows whole numbers. With no <code className="inline">step</code>, the value shows up to two decimals.
           </>
         ),
       },

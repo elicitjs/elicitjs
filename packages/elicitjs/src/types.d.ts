@@ -4529,7 +4529,19 @@ export interface LineConeOptions extends Omit<WidgetOptions, 'stage'> {
 }
 export interface RankingOptions extends WidgetOptions { options?: string[] }
 /** `value`: one share per option, in order. A missing one starts at an equal share. */
-export interface AllocationOptions extends WidgetOptions { options?: string[]; total?: number; value?: number[] }
+export interface AllocationOptions extends WidgetOptions {
+  options?: string[];
+  /** The budget the bars split. Default 100. */
+  total?: number;
+  /** `'redistribute'` (default): the bars always sum to `total`, and a drag takes from or gives to the others. `'cap'`: the bars start at 0, the sum stays at or below `total`, a drag stops at what is left, and the chart says how much is left. */
+  strategy?: 'redistribute' | 'cap';
+  /** The shares snap to multiples of `step`. Default: no step. */
+  step?: number;
+  /** Write each bar's value above the bar. Default `false`. */
+  labels?: boolean;
+  /** One starting share per option. Default: an equal share each, or 0 each with `strategy: 'cap'`. */
+  value?: number[];
+}
 export interface ProbabilityTokensOptions extends WidgetOptions { bins?: string[]; maxTokens?: number }
 export interface IntervalOptions extends WidgetOptions {
   category?: string;

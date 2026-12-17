@@ -93,6 +93,16 @@ import { statePass } from './render/state.js';
  */
 
 /**
+ * The font family an attached element inherits from the page, or null.
+ * @param {HTMLElement} el
+ * @returns {string | null}
+ */
+function hostFamilyOf(el) {
+    if (!el.isConnected || typeof getComputedStyle !== 'function') return null;
+    return getComputedStyle(el).fontFamily || null;
+}
+
+/**
  * Rendering: the chart's container and size, and `update()`, which rebuilds the
  * scene graph from current state in named passes and hands it to the renderer.
  * The passes are in `render/`: layout and resolve (`layout.js`), the plane
@@ -192,6 +202,9 @@ export function createRender(chart, deps) {
     // Rebuild the scene graph from current state, pass by pass, and render.
     const update = () => {
         measure(); // reflow: pick up the container's current width before drawing
+        // A title with no font of its own is drawn in the font the chart inherits,
+        // so it is measured in that font too.
+        if (spec.title || spec.subtitle || spec.caption) chart.hostFamily = hostFamilyOf(container);
         if (motion) motion.begin();
         scene.clear();
         layoutPass(ctx);

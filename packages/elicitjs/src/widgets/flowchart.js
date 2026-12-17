@@ -12,6 +12,7 @@ import * as ui from '../ui/index.js';
 import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
+import { addBar, ADD_BAR } from './addBar.js';
 import { DIAGRAM } from './palette.js';
 
 const KINDS = ['terminal', 'step', 'decision'];
@@ -59,7 +60,8 @@ const build = defineWidget('flowchart', (opts, look) => {
     }));
     const flows = links.map((l) => ({ source: String(l.source), target: String(l.target), label: l.label ?? '' }));
 
-    const margins = boardMargins();
+    // The bottom margin holds the preset's Add buttons.
+    const margins = { ...boardMargins(), bottom: ADD_BAR };
     const H = height ?? Math.max(360, Math.min(1100, 48 + depth(ids, flows) * 92)) + margins.top + margins.bottom;
 
     return {
@@ -199,7 +201,8 @@ const build = defineWidget('flowchart', (opts, look) => {
 });
 
 /**
- * The flowchart's controls: + at a step's side adds a linked step, icons on a
+ * The flowchart's controls: buttons under the chart add a step, a decision or an
+ * end, + at a step's side adds a linked step, icons on a
  * link reverse or remove it, and a right-click menu adds a step, a decision or
  * an end.
  * @param {import('../types').Chart} chart
@@ -207,6 +210,10 @@ const build = defineWidget('flowchart', (opts, look) => {
  */
 function flowchartUi(chart) {
     return [
+        addBar(chart, {
+            table: 'steps', label: 'Add', size: { width: 120, height: 40 },
+            items: [{ label: 'Add a step', edit: 'addStep' }, { label: 'Add a decision', edit: 'addDecision' }, { label: 'Add an end', edit: 'addTerminal' }],
+        }),
         ui.network({ edits: { connect: 'link', create: 'addStep', remove: 'removeStep' }, menu: false }),
         ui.contextMenu({
             items: [

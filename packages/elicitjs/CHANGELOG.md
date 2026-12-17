@@ -16,6 +16,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - `text` takes an `x1`/`x2` (or `y1`/`y2`) pair and sits at the middle of the span.
 - A context menu row takes `swatch` (a colour beside its label) and `checked` (a tick).
 - `guides.annotate(text, { at, side, line, show, yield, width, fill, stroke, fontSize })`: an annotation about the chart beside the plot (it keeps a band of the margin) or inside it, with a line to a mark's piece or a point in data values. `show: 'until-used'` removes it once the data has changed; it fades while the pointer is on something to act on. An edit takes one as `guide: { annotate }`, where `annotate: true` writes the gesture. Theme tokens at `theme.guide.annotate`.
+- `widgets.allocation` takes `strategy`, `step` and `labels`. With `strategy: 'cap'` the bars start at 0, the sum stays at or below `total`, a drag stops at what is left, and the chart says how much is left. `step` snaps each share to a multiple. `labels: true` writes each bar's value above the bar.
+- The `flowchart`, `conceptMap` and `causalMap` UI presets draw Add buttons under the board. A click or a tap adds a node in a free spot and opens its name for typing.
 
 **Changed**
 - An axis draws each category control only when one of its edits takes it: no ＋ without an add edit, no × without a remove edit, and plain labels without a rename edit.
@@ -37,6 +39,8 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - The reversed-ring warning on maps says to rewind exterior rings clockwise, as d3-geo reads them.
 - A hover outlines a row only in the marks that draw it. A mark whose `where` leaves the row out outlined its first node instead, so hovering a card sort's pile also outlined a category.
 - A label lit by a row-wide hover (linked charts, `others`, `neighbours`) shows the cursor of the mark beneath it that a press there drags, where it showed the default arrow. Both renderers.
+- A locked row that arrives with no position is placed by the chart's layout, like any other row. Before, the row had no place and no box was drawn for it. A locked row with a position still never moves.
+- A title, subtitle or caption wraps at the width of the font it is drawn in: its own, else the theme's `font.family`, else the font the chart inherits from the page. Before, the text was measured in the default font, so a title could run past the chart's edge.
 
 ## 0.7.0-alpha.1
 

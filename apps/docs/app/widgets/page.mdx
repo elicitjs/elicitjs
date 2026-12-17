@@ -20,6 +20,7 @@ import designLines from './_examples/design-lines.example.txt';
 import designTokens from './_examples/design-tokens.example.txt';
 import registerDesign from './_examples/register-design.example.txt';
 import allocation from './_examples/allocation.example.txt';
+import allocationCap from './_examples/allocation-cap.example.txt';
 import region from './_examples/region.example.txt';
 import intervalCi from './_examples/interval-ci.example.txt';
 import intervalSymmetric from './_examples/interval-symmetric.example.txt';
@@ -285,6 +286,17 @@ This section shows seven more widgets: allocation, probability tokens, intervals
   try={(
     <>
       <b>Drag</b> a bar. The other bars rebalance so that the total stays at 100.
+    </>
+  )}
+/>
+
+<Example
+  code={allocationCap}
+  title="Allocation that counts the points left"
+  blurb='With strategy: "cap", each bar starts at 0 and the bars sum to at most the total. step: 1 snaps each share to a whole point, and labels: true writes each value above its bar.'
+  try={(
+    <>
+      <b>Drag</b> up anywhere in a bar's column. The value above the bar follows the drag, and the count of points left at the top right drops. A bar stops when no points are left.
     </>
   )}
 />
