@@ -96,16 +96,20 @@ function staticEdits(spec) {
             for (const p of m.parts) walk(p, idx);
         }
     };
-    flattenMarks(spec.marks).forEach((m, i) => walk(m, i));
-    for (const el of Array.isArray(spec.elements) ? spec.elements : []) {
-        if (!el || typeof el !== 'object') continue;
-        for (const e of [el.edit, ...(Array.isArray(el.edits) ? el.edits : [])].filter(Boolean)) {
-            out.push({
-                field: typeof el.field === 'string' ? el.field : undefined,
-                type: typeof e === 'string' ? e : e.type,
-                when: typeof e === 'object' ? e.when : undefined,
-                gesture: typeof e === 'object' ? e.gesture : undefined,
-            });
+    const chartSources = Array.isArray(spec.charts) ? spec.charts : [spec];
+    for (const cs of chartSources) {
+        if (!cs || typeof cs !== 'object') continue;
+        flattenMarks(cs.marks).forEach((m, i) => walk(m, i));
+        for (const el of Array.isArray(cs.elements) ? cs.elements : []) {
+            if (!el || typeof el !== 'object') continue;
+            for (const e of [el.edit, ...(Array.isArray(el.edits) ? el.edits : [])].filter(Boolean)) {
+                out.push({
+                    field: typeof el.field === 'string' ? el.field : undefined,
+                    type: typeof e === 'string' ? e : e.type,
+                    when: typeof e === 'object' ? e.when : undefined,
+                    gesture: typeof e === 'object' ? e.gesture : undefined,
+                });
+            }
         }
     }
     return out;
@@ -214,9 +218,11 @@ export function auditSpec({ json, spec, chart, data, controls, card = false, max
 
     // 2. Words on the card: what is asked, and how to answer it.
     if (json && typeof json === 'object' && !widget) {
+        const hasTitle = json.title || (Array.isArray(json.charts) && json.charts.some((/** @type {any} */ c) => c && c.title));
+        const hasCaption = json.caption || (Array.isArray(json.charts) && json.charts.some((/** @type {any} */ c) => c && c.caption));
         const missing = [
-            !json.title && '`title` (the question)',
-            !json.caption && '`caption` (what to do: drag, click, draw)',
+            !hasTitle && '`title` (the question)',
+            !hasCaption && '`caption` (what to do: drag, click, draw)',
         ].filter(Boolean);
         if (missing.length) {
             notes.push(`The card has no ${missing.join(' or ')}. The person sees the card on its own after the chat scrolls: put the words on it.`);
@@ -394,37 +400,52 @@ export function auditSpec({ json, spec, chart, data, controls, card = false, max
     }
 
     // 6. Overlapping initial handles for draggable point marks with no layout.
-    if (!widget && source && typeof source === 'object' && (!Array.isArray(source.layout) || !source.layout.length)) {
-        const marks = flattenMarks(source.marks);
+    if (!widget && source && typeof source === 'object') {
+        const chartList = Array.isArray(source.charts) ? source.charts : [source];
         const pointMarks = new Set(['point']);
-        for (const m of marks) {
-            if (!m || !pointMarks.has(m.type) || !m.channels) continue;
-            const xCh = m.channels.x;
-            const yCh = m.channels.y;
-            const xf = typeof xCh === 'string' ? xCh : xCh && xCh.field;
-            const yf = typeof yCh === 'string' ? yCh : yCh && yCh.field;
-            if (typeof xf !== 'string' || typeof yf !== 'string') continue;
-            const tableRows = rowsForTable(rows, m.table, primaryTable);
-            if (!Array.isArray(tableRows) || tableRows.length < 2) continue;
-            /** @type {Set<string>} */
-            const coords = new Set();
-            let dupes = 0;
-            for (const r of tableRows) {
-                if (!r || r[xf] == null || r[yf] == null) continue;
-                const key = `${r[xf]}\0${r[yf]}`;
-                if (coords.has(key)) dupes += 1;
-                else coords.add(key);
-            }
-            if (dupes > 0) {
-                notes.push(`${dupes} point row${dupes > 1 ? 's share' : ' shares'} identical starting (${xf}, ${yf}) coordinates, so handles stack on top of each other. Spread the seeds or add a layout (such as dodge).`);
+        for (const cs of chartList) {
+            if (!cs || typeof cs !== 'object' || (Array.isArray(cs.layout) && cs.layout.length)) continue;
+            const marks = flattenMarks(cs.marks);
+            for (const m of marks) {
+                if (!m || !pointMarks.has(m.type) || !m.channels) continue;
+                const xCh = m.channels.x;
+                const yCh = m.channels.y;
+                const xf = typeof xCh === 'string' ? xCh : xCh && xCh.field;
+                const yf = typeof yCh === 'string' ? yCh : yCh && yCh.field;
+                if (typeof xf !== 'string' || typeof yf !== 'string') continue;
+                const tableRows = rowsForTable(rows, m.table, primaryTable);
+                if (!Array.isArray(tableRows) || tableRows.length < 2) continue;
+                /** @type {Set<string>} */
+                const coords = new Set();
+                let dupes = 0;
+                for (const r of tableRows) {
+                    if (!r || r[xf] == null || r[yf] == null) continue;
+                    const key = `${r[xf]}\0${r[yf]}`;
+                    if (coords.has(key)) dupes += 1;
+                    else coords.add(key);
+                }
+                if (dupes > 0) {
+                    notes.push(`${dupes} point row${dupes > 1 ? 's share' : ' shares'} identical starting (${xf}, ${yf}) coordinates, so handles stack on top of each other. Spread the seeds or add a layout (such as dodge).`);
+                }
             }
         }
     }
 
     // 7. Chat card width check.
-    const width = Number(source && source.width);
-    if (card && Number.isFinite(width) && width > maxWidth) {
-        fix.push(`The card is ${width} px wide. A chat card is often 400 to 700 px wide, and a wider chart scrolls sideways under a drag. Keep "width" at ${maxWidth} or less.`);
+    if (card && source && typeof source === 'object') {
+        const checkWidth = (/** @type {any} */ w, /** @type {string} */ label) => {
+            const width = Number(w);
+            if (Number.isFinite(width) && width > maxWidth) {
+                fix.push(`${label} is ${width} px wide. A chat card is often 400 to 700 px wide, and a wider chart scrolls sideways under a drag. Keep "width" at ${maxWidth} or less.`);
+            }
+        };
+        if (Array.isArray(source.charts)) {
+            source.charts.forEach((/** @type {any} */ c, /** @type {number} */ i) => {
+                if (c && typeof c === 'object') checkWidth(c.width, c.id ? `Chart "${c.id}"` : `Chart charts[${i}]`);
+            });
+        } else {
+            checkWidth(source.width, 'The card');
+        }
     }
 
     return { fix, notes };

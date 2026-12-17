@@ -331,6 +331,20 @@ function applyLossyRepairs(spec, options, repairs) {
             lossy: true,
         });
     }
+    if (typeof maxWidth === 'number' && Array.isArray(spec.charts)) {
+        spec.charts.forEach((c, ci) => {
+            if (isPlain(c) && typeof c.width === 'number' && c.width > maxWidth) {
+                const old = c.width;
+                c.width = maxWidth;
+                repairs.push({
+                    path: `charts[${ci}].width`,
+                    action: 'clamp-width',
+                    message: `Clamped width in charts[${ci}] from ${old} to ${maxWidth}.`,
+                    lossy: true,
+                });
+            }
+        });
+    }
 
     if (!Array.isArray(spec.data) || !spec.data.length) return;
 
@@ -439,11 +453,15 @@ function applyLossyRepairs(spec, options, repairs) {
 function inferSingleEditableField(spec) {
     /** @type {Set<string>} */
     const fields = new Set();
-    const marks = Array.isArray(spec.marks) ? spec.marks.flat(Infinity) : [];
-    for (const m of marks) {
-        if (!isPlain(m) || !isPlain(m.channels)) continue;
-        for (const c of Object.values(m.channels)) {
-            if (isPlain(c) && typeof c.field === 'string' && c.edit) fields.add(c.field);
+    const chartList = Array.isArray(spec.charts) ? spec.charts : [spec];
+    for (const c of chartList) {
+        if (!isPlain(c)) continue;
+        const marks = Array.isArray(c.marks) ? c.marks.flat(Infinity) : [];
+        for (const m of marks) {
+            if (!isPlain(m) || !isPlain(m.channels)) continue;
+            for (const ch of Object.values(m.channels)) {
+                if (isPlain(ch) && typeof ch.field === 'string' && ch.edit) fields.add(ch.field);
+            }
         }
     }
     return fields.size === 1 ? [...fields][0] : null;
@@ -540,6 +558,95 @@ export function repairSpec(input, options = {}) {
             action: 'wrap-array',
             message: 'Wrapped single object in "view.edits" into an array.',
             lossy: false,
+        });
+    }
+
+    // 3b. Repair multi-chart `spec.charts` entries (hoisting misplaced constraints/domains to root).
+    if (isPlain(spec.charts)) {
+        spec.charts = [spec.charts];
+        repairs.push({
+            path: 'charts',
+            action: 'wrap-array',
+            message: 'Wrapped single object in "charts" into an array.',
+            lossy: false,
+        });
+    }
+    if (Array.isArray(spec.charts)) {
+        const CHART_ARRAY_SLOTS = ['marks', 'guides', 'elements', 'looks', 'layout'];
+        const CHART_PLURAL = { mark: 'marks', guide: 'guides', element: 'elements', look: 'looks' };
+        spec.charts.forEach((entry, ci) => {
+            if (!isPlain(entry)) return;
+            const cPath = `charts[${ci}]`;
+            for (const [singular, plural] of Object.entries(CHART_PLURAL)) {
+                if (singular in entry && !(plural in entry)) {
+                    entry[plural] = entry[singular];
+                    delete entry[singular];
+                    repairs.push({
+                        path: `${cPath}.${singular}`,
+                        action: 'pluralize-key',
+                        message: `Renamed "${singular}" to "${plural}" in ${cPath}.`,
+                        lossy: false,
+                    });
+                }
+            }
+            if ('scale' in entry && !('scales' in entry) && isPlain(entry.scale)) {
+                entry.scales = entry.scale;
+                delete entry.scale;
+                repairs.push({
+                    path: `${cPath}.scale`,
+                    action: 'pluralize-key',
+                    message: `Renamed "scale" to "scales" in ${cPath}.`,
+                    lossy: false,
+                });
+            }
+            if ('constraints' in entry || 'constraint' in entry) {
+                const raw = 'constraints' in entry ? entry.constraints : entry.constraint;
+                const list = Array.isArray(raw) ? raw : isPlain(raw) ? [raw] : [];
+                if (list.length) {
+                    if (!Array.isArray(spec.constraints)) spec.constraints = spec.constraints ? [spec.constraints] : [];
+                    spec.constraints.push(...list);
+                    repairs.push({
+                        path: `${cPath}.${'constraints' in entry ? 'constraints' : 'constraint'}`,
+                        action: 'hoist-constraints',
+                        message: `Hoisted ${list.length} constraint(s) from ${cPath} to root spec.constraints.`,
+                        lossy: false,
+                    });
+                }
+                delete entry.constraints;
+                delete entry.constraint;
+            }
+            for (const key of CHART_ARRAY_SLOTS) {
+                if (isPlain(entry[key])) {
+                    entry[key] = [entry[key]];
+                    repairs.push({
+                        path: `${cPath}.${key}`,
+                        action: 'wrap-array',
+                        message: `Wrapped single object in "${cPath}.${key}" into an array.`,
+                        lossy: false,
+                    });
+                }
+                const slot = SPEC_SLOTS[key];
+                if (!slot || !Array.isArray(entry[key])) continue;
+                entry[key].forEach((item, i) => {
+                    if (Array.isArray(item)) {
+                        item.forEach((sub, j) => repairDescriptor(sub, slot.ns, `${cPath}.${key}[${i}][${j}]`, spec, repairs));
+                    } else {
+                        repairDescriptor(item, slot.ns, `${cPath}.${key}[${i}]`, spec, repairs);
+                    }
+                });
+            }
+            if (isPlain(entry.view) && isPlain(entry.view.edits)) {
+                entry.view.edits = [entry.view.edits];
+                repairs.push({
+                    path: `${cPath}.view.edits`,
+                    action: 'wrap-array',
+                    message: `Wrapped single object in "${cPath}.view.edits" into an array.`,
+                    lossy: false,
+                });
+            }
+            if (isPlain(entry.view) && Array.isArray(entry.view.edits)) {
+                entry.view.edits.forEach((e, i) => repairDescriptor(e, ['edit'], `${cPath}.view.edits[${i}]`, spec, repairs));
+            }
         });
     }
 

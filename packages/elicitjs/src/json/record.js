@@ -258,34 +258,35 @@ export function createRecorder(namespaces) {
                 return out;
             }
 
-            /** @param {string} key @param {any} value @returns {any} */
-            function specValue(key, value) {
+            /** @param {string} key @param {any} value @param {string} [prefix] @returns {any} */
+            function specValue(key, value, prefix = '') {
+                const p = prefix ? `${prefix}.${key}` : key;
                 if (key === 'theme') {
                     const builtIn = Object.keys(themes).find((name) => /** @type {Record<string, any>} */ (themes)[name] === value);
-                    return builtIn || plain(value, key);
+                    return builtIn || plain(value, p);
                 }
-                if (SPEC_OPAQUE.includes(key)) return plain(value, key);
-                if (own(SPEC_SLOTS, key)) return slot(value, key, key);
-                if (typeof value === 'function') return ref(value, signatureOf(['spec'], key), key, key);
-                if (key === 'projection') return plain(value, key);
+                if (SPEC_OPAQUE.includes(key)) return plain(value, p);
+                if (own(SPEC_SLOTS, key)) return slot(value, key, p);
+                if (typeof value === 'function') return ref(value, signatureOf(['spec'], key), p, key);
+                if (key === 'projection') return plain(value, p);
                 if (key === 'renderer' && value && typeof value === 'object') {
                     const name = Object.keys(namespaces.renderers).find((n) => value.constructor === namespaces.renderers[n]);
-                    return name || fail(key, 'a custom renderer has no JSON form.');
+                    return name || fail(p, 'a custom renderer has no JSON form.');
                 }
                 const owner = own(KEYED_OWNERS, key);
                 if (owner && isPlain(value)) {
                     return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) =>
-                        [k, isPlain(v) ? options(v, [owner], `${key}.${k}`) : plain(v, `${key}.${k}`)]));
+                        [k, isPlain(v) ? options(v, [owner], `${p}.${k}`) : plain(v, `${p}.${k}`)]));
                 }
                 if (key === 'view' && isPlain(value)) {
                     return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined).map(([k, v]) =>
-                        [k, own(SPEC_SLOTS, k) ? slot(v, k, `view.${k}`) : plain(v, `view.${k}`)]));
+                        [k, own(SPEC_SLOTS, k) ? slot(v, k, `${p}.${k}`) : plain(v, `${p}.${k}`)]));
                 }
                 if (key === 'scales' && isPlain(value)) {
                     return Object.fromEntries(Object.entries(value).map(([k, v]) =>
-                        [k, typeof v === 'function' ? ref(v, signatureOf(['scales'], k), `scales.${k}`, `${k}Scale`) : plain(v, `scales.${k}`)]));
+                        [k, typeof v === 'function' ? ref(v, signatureOf(['scales'], k), `${p}.${k}`, `${k}Scale`) : plain(v, `${p}.${k}`)]));
                 }
-                return option(key, value, [], key);
+                return option(key, value, [], p);
             }
 
             if (!isPlain(spec)) fail('', 'a spec is an object.');
@@ -296,6 +297,18 @@ export function createRecorder(namespaces) {
                 if (key === 'widget') {
                     if (!value || value[NAMESPACE] !== 'widgets') fail(key, 'expected a widget.');
                     json.widget = descriptor(value, 'widgets', key);
+                } else if (key === 'charts') {
+                    if (!Array.isArray(value)) fail(key, 'expected an array of chart specs.');
+                    json.charts = value.map((entry, i) => {
+                        const p = `charts[${i}]`;
+                        if (!isPlain(entry)) fail(p, 'each item in `charts` must be a chart spec object.');
+                        /** @type {Record<string, any>} */
+                        const out = {};
+                        for (const [k, v] of Object.entries(entry)) {
+                            if (v !== undefined) out[k] = specValue(k, v, p);
+                        }
+                        return out;
+                    });
                 } else {
                     json[key] = specValue(key, value);
                 }

@@ -119,6 +119,29 @@ describe('ask_with_visual', () => {
         expect(text).toMatch(/barZ.*Did you mean:.*barY/);
         expect(text).toMatch(/moov.*Did you mean:.*move/);
     });
+
+    it('validates and draws a multi-chart JSON spec (`charts` array) in ask_with_visual', async () => {
+        const multi = {
+            schema: {
+                cat: { type: 'categorical', key: true, domain: ['A', 'B'] },
+                cost: { type: 'quantitative', domain: [0, 100] },
+                impact: { type: 'quantitative', domain: [0, 100] },
+            },
+            data: [
+                { cat: 'A', cost: 40, impact: 60 },
+                { cat: 'B', cost: 60, impact: 30 },
+            ],
+            constraints: [{ type: 'maintainSum', total: 100, field: 'cost', strategy: 'redistribute' }],
+            charts: [
+                { id: 'cost', title: 'Cost vs impact', caption: 'Drag bars or dots.', width: 280, height: 200, marks: [{ type: 'bar', channels: { x: 'cat', y: { field: 'cost', edit: { type: 'move' } } } }] },
+                { id: 'impact', width: 280, height: 200, marks: [{ type: 'point', channels: { x: 'cost', y: { field: 'impact', edit: { type: 'move' } } } }] },
+            ],
+        };
+        const { result, text } = await call(client, 'ask_with_visual', { spec: multi });
+        expect(result.isError).toBeFalsy();
+        expect(text).toMatch(/^Nothing to fix: the card is on screen/);
+        expect(result._meta['elicitjs/spec'].charts).toHaveLength(2);
+    });
 });
 
 describe('the readback', () => {

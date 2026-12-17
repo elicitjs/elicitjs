@@ -3125,8 +3125,19 @@ export interface DatasetSpec {
   // NO index signature: the key set is CLOSED (see ChartSpec).
 }
 
+// What `Elicit.charts(spec)` reads when declaring several linked charts in one spec:
+// the shared dataset keys at the root plus an array of chart specs.
+export interface MultiChartSpec extends DatasetSpec {
+  // Charts wired directly onto this dataset. Each entry is a normal `ChartSpec`
+  // with an optional `id`; mount each from `group.charts[id].dom()`.
+  charts: ChartSpec[];
+}
+
 // What `dataset.chart(spec)` reads: how one chart draws and edits the dataset.
 export interface ChartSpec {
+  // Optional stable identifier for this chart (used as the key in `Elicit.charts().charts`
+  // and stamped as `data-elicit-chart` on `chart.dom()`).
+  id?: string;
   width?: number;
   height?: number;
   margins?: { top?: number; right?: number; bottom?: number; left?: number };
@@ -3414,10 +3425,26 @@ export interface Dataset<D extends DatasetData = DatasetData> {
   clearSelection(): boolean;
 }
 
+// What `Elicit.charts(spec)` returns: one shared dataset and a keyed map of
+// linked charts built over it. Works uniformly for single-chart and multi-chart specs.
+export interface ChartGroup<D extends DatasetData = DatasetData> {
+  // The shared dataset (pure data, constraints, undo history, selection, hover).
+  readonly dataset: Dataset<D>;
+  // Built charts keyed by their `id` (or `"chart-0"`, `"chart-1"`, ... when omitted),
+  // in declaration order. Append each chart's `dom()` wherever you want.
+  readonly charts: Record<string, Chart<D>>;
+  // Destroy every chart in this group.
+  destroy(): void;
+}
+
 // A chart: what `dataset.chart(spec)` and `Elicit(spec)` return. A plain object,
 // not a DOM node — append `dom()`. It carries its dataset's methods too, delegating
 // to `chart.dataset`, so `Elicit(spec).getData()` works.
 export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset<D>, 'chart' | 'on'> {
+  // The chart's declared id (or auto-assigned `"chart-0"`, ... when created via
+  // `Elicit.charts(spec)`), or null when unnamed. Also stamped on `chart.dom()` as
+  // `data-elicit-chart`.
+  readonly id: string | null;
   // The chart's container element. Append it to the page.
   dom(): HTMLDivElement;
   // The dataset this chart reads and writes.

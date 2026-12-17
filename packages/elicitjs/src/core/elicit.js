@@ -43,12 +43,65 @@ export function Elicit(spec) {
 
 /**
  * A dataset that any number of charts read and write (`ds.chart(spec)`).
+ * Pure data & state — never creates DOM elements on its own.
  * @param {import('../types').DatasetSpec} spec
  * @returns {import('../types').Dataset}
  */
 Elicit.dataset = (spec) => {
     warnUnknownSpecKeys(spec, 'Elicit.dataset');
     return createDataset(spec, chartOf).api;
+};
+
+/**
+ * Build one or more linked charts over a shared dataset from a single spec.
+ * Accepts a multi-chart spec (`{ schema, data, charts: [...] }`) or any
+ * single-chart / widget spec, always returning `{ dataset, charts, destroy }`.
+ * @param {import('../types').MultiChartSpec | import('../types').ElicitSpec} spec
+ * @returns {import('../types').ChartGroup}
+ */
+Elicit.charts = (spec) => {
+    /** @type {Record<string, import('../types').Chart>} */
+    const charts = {};
+    if (!spec || !('charts' in spec) || spec.charts === undefined) {
+        const single = /** @type {import('../types').ElicitSpec} */ (spec);
+        const key = single && typeof single.id === 'string' && single.id.trim() ? single.id.trim() : 'chart-0';
+        const chart = Elicit(single && single.id === key ? single : { ...single, id: key });
+        charts[key] = chart;
+        return {
+            dataset: chart.dataset,
+            charts,
+            destroy: () => chart.destroy(),
+        };
+    }
+
+    warnUnknownSpecKeys(spec, 'Elicit.charts');
+    const ds = createDataset(spec, chartOf).api;
+    if (!Array.isArray(spec.charts)) {
+        warn('invalid-value', 'charts:type', 'Elicit.charts({ charts }): `charts` must be an array of chart specs.', { path: 'charts' });
+    } else {
+        spec.charts.forEach((chartSpec, i) => {
+            if (!chartSpec || typeof chartSpec !== 'object') {
+                warn('invalid-value', `charts:${i}`, `Elicit.charts({ charts }): charts[${i}] must be a chart spec object.`, { path: `charts[${i}]` });
+                return;
+            }
+            const rawId = typeof chartSpec.id === 'string' && chartSpec.id.trim() ? chartSpec.id.trim() : `chart-${i}`;
+            let id = rawId;
+            if (Object.prototype.hasOwnProperty.call(charts, id)) {
+                warn('invalid-value', `charts:dup:${rawId}`, `Elicit.charts({ charts }): duplicate chart id "${rawId}" at charts[${i}]; each chart should have a unique id.`, { path: `charts[${i}].id` });
+                let k = 2;
+                while (Object.prototype.hasOwnProperty.call(charts, `${rawId}-${k}`)) k++;
+                id = `${rawId}-${k}`;
+            }
+            charts[id] = ds.chart(chartSpec.id === id ? chartSpec : { ...chartSpec, id });
+        });
+    }
+    return {
+        dataset: ds,
+        charts,
+        destroy: () => {
+            for (const c of Object.values(charts)) c.destroy();
+        },
+    };
 };
 
 /**
@@ -451,7 +504,9 @@ function createChart(dataset, spec) {
 
     // The public Chart (engine/api.js). Observation only: edits stay the one
     // path that mutates data.
+    const chartId = typeof spec.id === 'string' && spec.id.trim() ? spec.id.trim() : null;
     const api = createChartApi(chart, {
+        id: chartId,
         view, theme,
         dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, mode,
         container: /** @type {HTMLDivElement} */ (container),

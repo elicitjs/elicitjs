@@ -67,20 +67,50 @@ export const api: ApiEntry[] = [
     ),
   },
   {
+    name: "Elicit.charts(spec)",
+    json: ['spec'],
+    summary: (
+      <>
+        Builds one or more charts over a shared dataset from one spec, in JavaScript or JSON. Accepts a multi-chart spec (<code className="inline">charts: ChartSpec[]</code> beside the dataset keys) or any single-chart or widget spec, and always returns <code className="inline">{'{ dataset, charts, destroy }'}</code>.
+      </>
+    ),
+    signatures: [
+      "Elicit.charts({ schema, data?, constraints?, charts: [...] }) → ChartGroup",
+      "Elicit.charts(compile(jsonSpec)) → { dataset, charts, destroy }",
+    ],
+    options: [
+      {
+        name: "charts",
+        type: "ChartSpec[]",
+        default: "—",
+        desc: (
+          <>
+            Chart specs wired onto the root dataset. Each entry accepts any <code className="inline">ds.chart</code> key plus an optional <code className="inline">id</code> (defaults to <code className="inline">&quot;chart-0&quot;</code>, <code className="inline">&quot;chart-1&quot;</code>, and so on). Omit <code className="inline">charts</code> to wrap a single-chart or widget spec in the same return shape.
+          </>
+        ),
+      },
+    ],
+    returns: (
+      <>
+        A <b>ChartGroup</b>: <code className="inline">dataset</code> (the shared <b>Dataset</b>), <code className="inline">charts</code> (a record of <b>Chart</b> instances keyed by <code className="inline">id</code> in declaration order) and <code className="inline">destroy()</code> (destroys every chart in the group).
+      </>
+    ),
+  },
+  {
     name: "ds.chart(spec)",
     json: ['spec'],
     summary: (
       <>
-        Creates a chart that draws the dataset. The chart spec takes the keys that <code className="inline">Elicit.dataset</code> does not: <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, <code className="inline">layout</code> and stages. Append <code className="inline">chart.dom()</code> to the page.
+        Creates a chart that draws the dataset. The chart spec takes the keys that <code className="inline">Elicit.dataset</code> does not: <code className="inline">id</code>, <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, <code className="inline">layout</code> and stages. Setting <code className="inline">id</code> exposes <code className="inline">chart.id</code> and stamps <code className="inline">data-elicit-chart</code> on <code className="inline">chart.dom()</code>. Append <code className="inline">chart.dom()</code> to the page.
       </>
     ),
     signatures: [
-      "ds.chart({ marks, width?, height?, … }) → Chart",
+      "ds.chart({ id?, marks, width?, height?, … }) → Chart",
       "parent.append(chart.dom())",
     ],
     returns: (
       <>
-        A <b>Chart</b>: <code className="inline">dom()</code>, <code className="inline">dataset</code>, <code className="inline">control</code>, <code className="inline">emit</code>, <code className="inline">on(&quot;stage&quot; | &quot;render&quot; | &quot;destroy&quot;)</code>, the <a href="/editing/probe#basics">stage</a> methods, the <a href="/editing/external-controls#reading">read methods</a> and <code className="inline">destroy()</code>, plus the dataset&rsquo;s methods.
+        A <b>Chart</b>: <code className="inline">id</code>, <code className="inline">dom()</code>, <code className="inline">dataset</code>, <code className="inline">control</code>, <code className="inline">emit</code>, <code className="inline">on(&quot;stage&quot; | &quot;render&quot; | &quot;destroy&quot;)</code>, the <a href="/editing/probe#basics">stage</a> methods, the <a href="/editing/external-controls#reading">read methods</a> and <code className="inline">destroy()</code>, plus the dataset&rsquo;s methods.
       </>
     ),
   },

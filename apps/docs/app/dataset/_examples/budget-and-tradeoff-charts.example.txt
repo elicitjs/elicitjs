@@ -1,0 +1,95 @@
+// One spec holds the shared dataset, constraints and a
+// `charts` list. `Elicit.charts(spec)` returns `{
+// dataset, charts, destroy }` with each chart keyed by
+// its `id`.
+const { charts } = Elicit.charts({
+  schema: {
+    project: {
+      type: "categorical",
+      key: true,
+      domain: ["Search", "Mobile", "Infra"],
+    },
+    budget: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    impact: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+  },
+  data: [
+    { project: "Search", budget: 40, impact: 75 },
+    { project: "Mobile", budget: 35, impact: 50 },
+    { project: "Infra", budget: 25, impact: 85 },
+  ],
+  constraints: [
+    clamp({
+      min: 0,
+      max: 100,
+      field: "budget",
+    }),
+    maintainSum({
+      total: 100,
+      field: "budget",
+      strategy: "redistribute",
+    }),
+  ],
+  charts: [
+    {
+      id: "budget",
+      title: "Budget share (%)",
+      width: 240,
+      height: 210,
+      margins: {
+        top: 34,
+        right: 16,
+        bottom: 32,
+        left: 38,
+      },
+      marks: [
+        barY({
+          channels: {
+            x: { field: "project" },
+            y: {
+              field: "budget",
+              edit: edit.move({ guide: true }),
+            },
+            fill: { field: "project" },
+          },
+        }),
+      ],
+    },
+    {
+      id: "tradeoff",
+      title: "Budget vs. impact",
+      width: 260,
+      height: 210,
+      margins: {
+        top: 34,
+        right: 16,
+        bottom: 32,
+        left: 38,
+      },
+      marks: [
+        point({
+          size: 8,
+          channels: {
+            x: { field: "budget" },
+            y: { field: "impact" },
+            fill: { field: "project" },
+          },
+          edits: [edit.move({ channels: ["x", "y"] })],
+        }),
+      ],
+    },
+  ],
+});
+
+// Mount each chart container by `id` inside your own
+// layout.
+const row = document.createElement("div");
+row.style.cssText =
+  "display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;";
+row.append(charts.budget.dom(), charts.tradeoff.dom());
+mount(row);

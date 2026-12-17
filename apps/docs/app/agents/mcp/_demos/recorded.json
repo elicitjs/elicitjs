@@ -198,7 +198,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-06bMee/elicitjs-out."
+          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-4VMPnK/elicitjs-out."
         }
       ],
       "modes": [
@@ -240,7 +240,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-06bMee/elicitjs-out."
+          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-4VMPnK/elicitjs-out."
         },
         {
           "name": "title",
@@ -299,7 +299,7 @@
     "skill": [
       "skill://elicitjs/elicit/SKILL.md"
     ],
-    "docs": 96,
+    "docs": 98,
     "card": [
       "ui://elicitjs/view.html"
     ]
@@ -4683,7 +4683,7 @@
             "specId": "s2",
             "file": "priorities"
           },
-          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1248738,\n  \"library\": \"elicitjs 0.7.0-alpha.1, embedded in the page\"\n}"
+          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1250989,\n  \"library\": \"elicitjs 0.7.0-alpha.1, embedded in the page\"\n}"
         },
         {
           "hidden": false,

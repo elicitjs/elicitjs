@@ -119,6 +119,7 @@ export function createRender(chart, deps) {
     const handleEvent = (/** @type {any} */ event) => deps.handleEvent(event);
     // Set up container. 'fixed' pins pixel dims; 'scale' and 'reflow' fill the parent's width.
     const container = document.createElement('div');
+    if (typeof spec.id === 'string' && spec.id.trim()) container.dataset.elicitChart = spec.id.trim();
     container.style.position = 'relative';
     if (mode === 'scale') {
         container.style.width = '100%';

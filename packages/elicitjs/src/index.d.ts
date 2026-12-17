@@ -64,12 +64,14 @@ import type {
   EditOptions,
   EditTextOptions,
   Chart,
+  ChartGroup,
   ChartSpec,
   DataFor,
   SchemaInput,
   Dataset,
   DatasetSpec,
   ElicitSpec,
+  MultiChartSpec,
   EllipseOptions,
   FaceOptions,
   GeoBasemapOptions,
@@ -195,6 +197,13 @@ export function Elicit<S extends SchemaInput>(spec: ElicitSpec & { schema: S }):
 export namespace Elicit {
   /** A dataset that any number of charts read and write: `ds.chart(spec)`. */
   function dataset<S extends SchemaInput>(spec: DatasetSpec & { schema: S }): Dataset<DataFor<S>>;
+  /**
+   * Build one or more linked charts over a shared dataset from a single spec.
+   * Accepts a multi-chart spec (`{ schema, data, charts: [...] }`) or any
+   * single-chart / widget spec, always returning `{ dataset, charts, destroy }`.
+   */
+  function charts<S extends SchemaInput>(spec: (MultiChartSpec | ElicitSpec) & { schema: S }): ChartGroup<DataFor<S>>;
+  function charts(spec: MultiChartSpec | ElicitSpec): ChartGroup;
 }
 
 /**
@@ -766,6 +775,7 @@ export interface CompileOptions {
  */
 export function compile<J extends JsonSpec>(json: J, options?: CompileOptions): CompiledSpec<J>;
 export type CompiledSpec<J extends JsonSpec> =
+  J extends { charts: unknown[] } ? MultiChartSpec :
   J extends { widget: object } ? ElicitSpec :
   J extends { schema: unknown } ? Exclude<keyof J, keyof DatasetSpec> extends never ? DatasetSpec : ElicitSpec :
   'schema' extends keyof J ? ChartSpec & Partial<DatasetSpec> : ChartSpec;

@@ -23,6 +23,7 @@ import { keyFields, changes, readback as buildReadback } from './readback.js';
  *
  * @typedef {{
  *   control?: string,
+ *   chart?: string,
  *   index?: number | string,
  *   set?: any,
  *   fire?: boolean | string,
@@ -167,12 +168,30 @@ function evaluateReadiness(chart, spec, compiledExpr) {
 }
 
 /**
- * Wrap a live ElicitJS chart in the transport-agnostic co-authoring protocol.
+ * Wrap a live ElicitJS `Chart` or `ChartGroup` (from `Elicit.charts(spec)`) in
+ * the transport-agnostic co-authoring protocol.
  *
- * @param {any} chart
+ * @param {any} target
  * @param {ExchangeOptions} [options]
  */
-export function exchange(chart, options = {}) {
+export function exchange(target, options = {}) {
+    const isGroup = !!(target && target.dataset && target.charts && typeof target.dom !== 'function');
+    const chart = isGroup ? target.dataset : target;
+    const allCharts = () => (isGroup ? Object.values(target.charts) : [target]);
+    const primaryChart = () => allCharts()[0] || chart;
+    /** @param {string | undefined} id @param {string | undefined} controlName */
+    const chartFor = (id, controlName) => {
+        if (isGroup && typeof id === 'string') return target.charts[id] || null;
+        const list = allCharts();
+        if (typeof id === 'string') return list.find((/** @type {any} */ c) => c && c.id === id) || null;
+        if (typeof controlName === 'string' && list.length > 1) {
+            const match = list.find((/** @type {any} */ c) => typeof c.edits === 'function'
+                && c.edits().some((/** @type {any} */ e) => e.name === controlName));
+            if (match) return match;
+        }
+        return list[0] || chart;
+    };
+
     let seed = clone(chart.getData());
     const keys = keyFields(chart.getSchema());
     let rev = 0;
@@ -190,7 +209,16 @@ export function exchange(chart, options = {}) {
         compiledReadiness = compileExpr(options.readiness.expr, ['data', 'tables', 'touched', 'stage']);
     }
 
-    const readiness = () => evaluateReadiness(chart, options.readiness, compiledReadiness);
+    const currentStage = () => {
+        const c = primaryChart();
+        return c && typeof c.getStage === 'function' ? c.getStage() : 0;
+    };
+    const currentStageLabel = () => {
+        const c = primaryChart();
+        return c && typeof c.getStageLabel === 'function' ? c.getStageLabel() : null;
+    };
+
+    const readiness = () => evaluateReadiness(primaryChart(), options.readiness, compiledReadiness);
 
     const offWarn = onWarning((w) => {
         capturedWarnings.push({
@@ -216,24 +244,26 @@ export function exchange(chart, options = {}) {
             changes: changes(seed, data, keys),
             touched,
             readiness: readiness(),
-            stage: typeof chart.getStage === 'function' ? chart.getStage() : 0,
-            stageLabel: typeof chart.getStageLabel === 'function' ? chart.getStageLabel() : null,
+            stage: currentStage(),
+            stageLabel: currentStageLabel(),
         };
         for (const cb of [...changeListeners]) cb(ev);
     };
 
     const offChange = chart.on('change', emitChange);
-    const offStage = chart.on('stage', () => {
-        emitChange(chart.getData(), { actor: 'person', source: 'edit' });
-    });
+    const offStages = allCharts()
+        .filter((/** @type {any} */ c) => c && typeof c.on === 'function')
+        .map((/** @type {any} */ c) => c.on('stage', () => {
+            emitChange(chart.getData(), { actor: 'person', source: 'edit' });
+        }));
 
     const snapshot = () => ({
         rev,
         by: lastActor,
         data: clone(chart.getData()),
         schema: clone(chart.getSchema()),
-        stage: typeof chart.getStage === 'function' ? chart.getStage() : 0,
-        stageLabel: typeof chart.getStageLabel === 'function' ? chart.getStageLabel() : null,
+        stage: currentStage(),
+        stageLabel: currentStageLabel(),
         touched: typeof chart.getTouched === 'function' ? chart.getTouched() : [],
         readiness: readiness(),
         canUndo: typeof chart.canUndo === 'function' ? chart.canUndo() : false,
@@ -288,7 +318,12 @@ export function exchange(chart, options = {}) {
                         continue;
                     }
                     if (typeof op.control === 'string') {
-                        const edits = typeof chart.edits === 'function' ? chart.edits() : [];
+                        const targetChart = chartFor(op.chart, op.control);
+                        if (!targetChart) {
+                            errors.push(`control "${op.control}": no chart named ${JSON.stringify(op.chart)}.`);
+                            continue;
+                        }
+                        const edits = typeof targetChart.edits === 'function' ? targetChart.edits() : [];
                         const info = edits.find((/** @type {any} */ e) => e.name === op.control);
                         const table = info ? info.table : null;
                         const idx = op.index !== undefined ? resolveRowIndex(chart, table, op.index, keys) : 0;
@@ -296,7 +331,7 @@ export function exchange(chart, options = {}) {
                             errors.push(`control "${op.control}": no row matching ${JSON.stringify(op.index)}.`);
                             continue;
                         }
-                        const ctl = chart.control(op.control, idx);
+                        const ctl = targetChart.control(op.control, idx);
                         if ('set' in op) {
                             ctl.set(op.set);
                             applied += 1;
@@ -317,7 +352,12 @@ export function exchange(chart, options = {}) {
                             errors.push('setStage op requires numeric "stage".');
                             continue;
                         }
-                        chart.setStage(op.stage);
+                        const targetChart = chartFor(op.chart, undefined);
+                        if (!targetChart || typeof targetChart.setStage !== 'function') {
+                            errors.push(`setStage: no chart named ${JSON.stringify(op.chart)}.`);
+                            continue;
+                        }
+                        targetChart.setStage(op.stage);
                         applied += 1;
                         continue;
                     }
@@ -352,7 +392,11 @@ export function exchange(chart, options = {}) {
 
     /** Describe the chart's editable controls, host-renderable commit actions and tables. */
     const describe = () => {
-        const edits = typeof chart.edits === 'function' ? chart.edits() : [];
+        const list = allCharts();
+        const edits = list.flatMap((/** @type {any} */ c) => {
+            const own = typeof c.edits === 'function' ? c.edits() : [];
+            return isGroup ? own.map((/** @type {any} */ e) => ({ ...e, chart: c.id })) : own;
+        });
         const actions = edits
             .filter((/** @type {any} */ e) => e && e.gesture === 'commit' && e.name)
             .map((/** @type {any} */ e) => ({
@@ -360,14 +404,16 @@ export function exchange(chart, options = {}) {
                 type: e.type,
                 table: e.table,
                 fields: e.fields || [],
+                ...(e.chart ? { chart: e.chart } : {}),
             }));
         const tables = Object.keys(asTables(chart.getData()));
         return {
             edits,
             actions,
             tables,
-            stage: typeof chart.getStage === 'function' ? chart.getStage() : 0,
-            stageLabel: typeof chart.getStageLabel === 'function' ? chart.getStageLabel() : null,
+            ...(isGroup ? { charts: Object.keys(target.charts) } : {}),
+            stage: currentStage(),
+            stageLabel: currentStageLabel(),
         };
     };
 
@@ -378,8 +424,8 @@ export function exchange(chart, options = {}) {
         now: clone(chart.getData()),
         keys,
         touched: typeof chart.getTouched === 'function' ? chart.getTouched() : undefined,
-        stage: typeof chart.getStage === 'function' ? chart.getStage() : undefined,
-        stageLabel: typeof chart.getStageLabel === 'function' ? chart.getStageLabel() : undefined,
+        stage: currentStage(),
+        stageLabel: currentStageLabel(),
         title: options.title,
         specId: options.specId,
         chartId: options.chartId,
@@ -399,7 +445,7 @@ export function exchange(chart, options = {}) {
         if (destroyed) return;
         destroyed = true;
         offChange();
-        offStage();
+        for (const off of offStages) off();
         offWarn();
         changeListeners.clear();
     };

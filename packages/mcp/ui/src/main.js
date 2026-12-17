@@ -185,7 +185,9 @@ function stopPolling() { clearInterval(timer); timer = null; }
 let specId = null;     // the result's handle for this spec, named in the readback
 let library = null;    // `elicitjs@<version>` the server drew it with, stored with the rows
 let fields = [];       // the fields the card's edits write, from the result's _meta
-const titleOf = (spec) => spec.title || (spec.widget && spec.widget.question);
+const titleOf = (spec) => spec.title
+    || (Array.isArray(spec.charts) && (spec.charts.find((c) => c && c.title) || {}).title)
+    || (spec.widget && spec.widget.question);
 const staged = (spec) => !!(spec.stageLabels || spec.stages);
 
 /** The readback, for hosts that deliver context with the next message. `submitted`: they pressed Submit. */
@@ -197,8 +199,8 @@ function context(submitted = false) {
         start,
         now: clone(chart.getData()),
         keys: keyFields(chart.getSchema()),
-        stage: staged(spec) ? chart.getStage() : undefined,
-        stageLabel: chart.getStageLabel(),
+        stage: staged(spec) && typeof chart.getStage === 'function' ? chart.getStage() : undefined,
+        stageLabel: typeof chart.getStageLabel === 'function' ? chart.getStageLabel() : null,
         title: titleOf(spec),
         specId,
         chartId,
@@ -290,27 +292,37 @@ function changed() {
  * spec's; `keep.start` the rows the readback counts changes from.
  */
 function draw(spec, keep = null) {
-    if (drawn) { drawn.chart.destroy(); root.replaceChildren(); }
+    if (drawn) { drawn.destroy(); root.replaceChildren(); }
     mode = modeNow();
     setTheme(mode === 'dark' ? DARK : null);
-    let chart;
+    let group;
     try {
-        chart = Elicit(compile(spec));
+        group = Elicit.charts(compile(spec));
     } catch (e) {
         say(`This chart could not be drawn: ${e.message}`);
         return;
     }
-    root.append(chart.dom());
-    // A widget that needs controls (a kanban's +, a flowchart's menu) brings them.
-    const preset = spec.widget && widgets[spec.widget.type] && widgets[spec.widget.type].ui;
-    if (preset) ui.attach(chart, preset(chart), { motion: true });
-    const seed = clone(chart.getData());
-    if (keep && keep.now !== undefined) chart.setData(keep.now);
-    if (keep && keep.stage != null) chart.setStage(keep.stage);
-    drawn = { chart, spec, start: keep && keep.start ? keep.start : seed, initial: spec };
+    const list = Object.values(group.charts);
+    if (list.length === 1) {
+        root.append(list[0].dom());
+        // A widget that needs controls (a kanban's +, a flowchart's menu) brings them.
+        const preset = spec.widget && widgets[spec.widget.type] && widgets[spec.widget.type].ui;
+        if (preset) ui.attach(list[0], preset(list[0]), { motion: true });
+    } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'elicit-multi-charts';
+        wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;';
+        for (const c of list) wrap.append(c.dom());
+        root.append(wrap);
+    }
+    const chart = list[0] || group.dataset;
+    const seed = clone(group.dataset.getData());
+    if (keep && keep.now !== undefined) group.dataset.setData(keep.now);
+    if (keep && keep.stage != null && typeof chart.setStage === 'function') chart.setStage(keep.stage);
+    drawn = { chart, destroy: group.destroy, spec, start: keep && keep.start ? keep.start : seed, initial: spec };
     theirs = [];
-    chart.on('change', changed);
-    chart.on('stage', changed);
+    group.dataset.on('change', changed);
+    for (const c of list) c.on('stage', changed);
     buttonsFor(chart);
     edited();
 }
@@ -320,7 +332,7 @@ function redraw() {
     const { chart, spec, start } = drawn;
     const submitted = { text: buttons.submit.textContent, disabled: buttons.submit.disabled };
     const kept = theirs;
-    draw(spec, { start, now: clone(chart.getData()), stage: chart.getStage() });
+    draw(spec, { start, now: clone(chart.getData()), stage: typeof chart.getStage === 'function' ? chart.getStage() : undefined });
     theirs = kept;
     buttonsFor(drawn.chart);
     Object.assign(buttons.submit, { textContent: submitted.text, disabled: submitted.disabled });

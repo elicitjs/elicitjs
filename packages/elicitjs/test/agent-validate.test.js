@@ -153,4 +153,33 @@ describe('auditSpec() extended pre-flight checks', () => {
         const out = auditSpec({ json: spec });
         expect(out.notes.some((n) => /identical starting \(x, y\)/.test(n))).toBe(true);
     });
+
+    it('validates multi-chart `charts` specs and flags misplaced dataset keys, duplicates, and conflicts', () => {
+        const valid = {
+            schema: { cat: ['A', 'B'], cost: [0, 100], impact: [0, 100] },
+            data: [{ cat: 'A', cost: 40, impact: 70 }, { cat: 'B', cost: 60, impact: 30 }],
+            charts: [
+                { id: 'bars', title: 'Cost', caption: 'Drag bars.', width: 320, marks: [{ type: 'bar', channels: { x: 'cat', y: { field: 'cost', edit: { type: 'move' } } } }] },
+                { id: 'dots', width: 320, marks: [{ type: 'point', channels: { x: 'cost', y: 'impact' } }] },
+            ],
+        };
+        const res = validateSpec(valid, { card: true });
+        expect(res.valid).toBe(true);
+
+        const broken = {
+            schema: { cat: ['A', 'B'], cost: [0, 100] },
+            data: [{ cat: 'A', cost: 40 }],
+            marks: [{ type: 'bar', channels: { x: 'cat', y: 'cost' } }],
+            charts: [
+                { id: 'c1', data: [], marks: [{ type: 'bar', channels: { x: 'cat', y: 'cost' } }] },
+                { id: 'c1', width: 800, marks: [{ type: 'point', channels: { x: 'cat', y: { field: 'cost', edit: { type: 'move' } } } }] },
+            ],
+        };
+        const bad = validateSpec(broken, { card: true, maxWidth: 600 });
+        expect(bad.valid).toBe(false);
+        expect(bad.errors.some((e) => e.code === 'conflicting-spec')).toBe(true);
+        expect(bad.errors.some((e) => e.code === 'misplaced-dataset-key' && e.path === 'charts[0].data')).toBe(true);
+        expect(bad.warnings.some((w) => w.code === 'duplicate-chart-id')).toBe(true);
+        expect(bad.errors.some((e) => e.code === 'design-check' && /800 px wide/.test(e.message))).toBe(true);
+    });
 });

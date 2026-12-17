@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        Import with <code className="inline">{'import { Elicit } from "elicitjs"'}</code>. <code className="inline">Elicit</code> builds a dataset and one chart over the dataset from one spec, and returns the <b>chart</b>. Append <code className="inline">chart.dom()</code> to the page. The spec takes the dataset keys and the chart keys below. For several charts over one dataset, call <code className="inline">Elicit.dataset</code> and <code className="inline">ds.chart</code> instead. See <a href="/dataset">Datasets &amp; linked charts</a>.
+        Import with <code className="inline">{'import { Elicit } from "elicitjs"'}</code>. <code className="inline">Elicit</code> builds a dataset and one chart over the dataset from one spec, and returns the <b>chart</b>. Append <code className="inline">chart.dom()</code> to the page. The spec takes the dataset keys and the chart keys below. For several charts over one dataset, call <code className="inline">Elicit.charts</code> for one spec or <code className="inline">Elicit.dataset</code> and <code className="inline">ds.chart</code> programmatically. See <a href="/dataset">Datasets &amp; linked charts</a>.
       </>
     ),
     signatures: [

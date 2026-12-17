@@ -47,16 +47,22 @@ The key that holds a descriptor sets the namespace in which Elicit.js reads the 
   </table>
 </div>
 
-`compile` takes all three spec shapes:
+`compile` takes single-chart specs, multi-chart specs (`charts: [...]`), dataset specs and chart specs:
 
 ```js
 Elicit(compile(json));
+
+const { dataset, charts, destroy } = Elicit.charts(
+  compile(multiChartJson),
+);
 
 const ds = Elicit.dataset(compile(datasetJson));
 ds.chart(compile(chartJson));
 ```
 
-The TypeScript types tell a view with only chart options apart from a dataset with a `schema`. For a complete spec, add chart options to the dataset spec or use a `widget`. When the shape of the JSON is unknown, check for a `schema` before building a standalone chart.
+`Elicit.charts(compile(json))` also accepts a single-chart or widget spec and returns the same `{ dataset, charts, destroy }` shape, so a host that renders arbitrary JSON specs needs no branch between one chart and several.
+
+The TypeScript types distinguish a multi-chart spec (`charts`), a widget spec, a dataset spec and a bare chart spec. When the shape of a JSON object is unknown, pass `compile(json)` to `Elicit.charts()` or check for `schema` before calling `Elicit()`.
 
 ```ts
 const spec = compile(json); // `json` is a JsonSpec.

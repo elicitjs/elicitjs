@@ -25,7 +25,9 @@ export const VIEW_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)),
 /** Where geoTile loads its default OpenStreetMap tiles. The card's sandbox loads images only from declared domains. */
 export const TILE_DOMAINS = ['https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'];
 
-const TITLE = (spec) => (spec && (spec.title || (spec.widget && spec.widget.question))) || null;
+const TITLE = (spec) => (spec && (spec.title
+    || (Array.isArray(spec.charts) && (spec.charts.find((c) => c && c.title) || {}).title)
+    || (spec.widget && spec.widget.question))) || null;
 
 /**
  * What the card needs to draw a chart: the result of `ask_with_visual`, and of

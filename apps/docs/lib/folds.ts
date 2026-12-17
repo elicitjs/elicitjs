@@ -1,16 +1,21 @@
 /**
  * Where an example's code folds. Two kinds, both on JavaScript and JSON:
- * - the rows of each `data` array after the first (`findFolds`), folded by
- *   default so a long table of rows doesn't bury the spec;
+ * - the rows of each `data` array after the first, plus GeoJSON `features` and
+ *   multi-line `coordinates` arrays (`findFolds`), folded by default so long
+ *   tables and map polygons don't bury the spec;
  * - any `{ … }` or `[ … ]` block that opens at the end of a line (`findBlocks`),
  *   open by default, which the reader can collapse to its first line.
  */
 
 /** Lines `start`..`end` (0-based, inclusive) fold away; they hold `rows` rows. */
-export type Fold = { start: number; end: number; rows: number };
+export type Fold = { start: number; end: number; rows: number; label?: string };
 
 /** A `data` array, or a `data` object whose arrays are tables (`nodes`, `links`). */
 const DATA = /(?:(["']?)data\1\s*:|\b(?:const|let|var)\s+data\s*=)\s*([[{])/g;
+/** GeoJSON `features: [...]` array (e.g. inside `geojson` or `projection.domain`). */
+const GEO_FEATURES = /(["']?)features\1\s*:\s*\[/g;
+/** GeoJSON `coordinates: [...]` array (polygons, lines, rings). */
+const GEO_COORDS = /(["']?)coordinates\1\s*:\s*\[/g;
 
 /** Skip a string or comment starting at `i`; returns the index after it, or `i`. */
 function skip(code: string, i: number): number {
@@ -91,6 +96,12 @@ export function findFolds(code: string): Fold[] {
   };
 
   const folds: Fold[] = [];
+  const seenStart = new Set<number>();
+  const addFold = (fold: Fold) => {
+    if (seenStart.has(fold.start)) return;
+    seenStart.add(fold.start);
+    folds.push(fold);
+  };
   const foldArray = (open: number) => {
     const array = scan(code, open);
     if (!array || array.items.length < 2) return;
@@ -103,7 +114,18 @@ export function findFolds(code: string): Fold[] {
     const end = closeLine - 1;
     const rows = array.items.filter((at) => lineOf(at) >= start).length;
     // Folding one line away saves nothing.
-    if (rows && end - start >= 1) folds.push({ start, end, rows });
+    if (rows && end - start >= 1) addFold({ start, end, rows });
+  };
+  const foldWholeArray = (open: number, minHidden: number, labelOf: (count: number, lines: number) => string) => {
+    const array = scan(code, open);
+    if (!array || !array.items.length) return;
+    const openLine = lineOf(open);
+    const closeLine = lineOf(array.close);
+    if (code.slice(lineStarts[closeLine], array.close).trim()) return;
+    const start = openLine + 1;
+    const end = closeLine - 1;
+    if (end - start + 1 < minHidden) return;
+    addFold({ start, end, rows: array.items.length, label: labelOf(array.items.length, end - start + 1) });
   };
 
   for (const m of code.matchAll(DATA)) {
@@ -114,7 +136,16 @@ export function findFolds(code: string): Fold[] {
       for (const value of object?.values ?? []) if (code[value.at] === '[') foldArray(value.at);
     }
   }
-  return folds.sort((a, b) => a.start - b.start);
+  for (const m of code.matchAll(GEO_FEATURES)) {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    foldWholeArray(open, 2, (n) => `${n} GeoJSON feature${n === 1 ? '' : 's'}`);
+  }
+  for (const m of code.matchAll(GEO_COORDS)) {
+    const open = (m.index ?? 0) + m[0].length - 1;
+    // Keep small 2-point MultiPoint bboxes visible; fold larger rings and paths.
+    foldWholeArray(open, 4, (_n, lines) => `coordinates (${lines} lines)`);
+  }
+  return folds.sort((a, b) => a.start - b.start || b.end - a.end);
 }
 
 /** Lines `start`..`end` (0-based, inclusive): the line that opens a block and the line that closes it. */
