@@ -96,7 +96,7 @@ function cleanMdx(text, exampleIdsByVar, exampleMeta) {
         if (id) exampleMeta.set(id, { title, blurb, ...(tried ? { try: tried } : {}) });
         return `\n[Example${title ? `: ${title}` : ''}${blurb ? ` — ${blurb}` : ''}]${id ? ` (id: ${id})` : ''}\n`;
     });
-    // The MCP pages' recordings (apps/docs/app/mcp/_demos, written by record-demos.js).
+    // The MCP pages' recordings (apps/docs/app/agents/mcp/_demos, written by record-demos.js).
     s = replaceTags(s, 'McpDemo', (tag) => mcpDemo(attr(tag, 'id')));
     s = replaceTags(s, 'McpTool', (tag) => mcpTool(attr(tag, 'name')));
     s = replaceTags(s, 'McpModes', () => mcpModes());
@@ -113,7 +113,7 @@ function cleanMdx(text, exampleIdsByVar, exampleMeta) {
 }
 
 // ---- The MCP pages' recordings ----------------------------------------------
-const RECORDED_FILE = path.join(DOCS, 'app', 'mcp', '_demos', 'recorded.json');
+const RECORDED_FILE = path.join(DOCS, 'app', 'agents', 'mcp', '_demos', 'recorded.json');
 const recorded = () => (fs.existsSync(RECORDED_FILE) ? JSON.parse(fs.readFileSync(RECORDED_FILE, 'utf8')) : null);
 
 /** A recorded demo as a numbered list: who acted, the call and its input, and the note. */

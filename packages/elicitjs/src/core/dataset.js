@@ -1,5 +1,5 @@
 // @ts-check
-import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, valueField, domainProblem, readDomain } from './schema.js';
+import { validateTables, normalizeSchema, normalizeData, denormalizeSchema, enforceRefs, coerceToType, coerceTables, fitToDomain, valueField, domainProblem, readDomain, schemaDefaults } from './schema.js';
 import { nestingOf, enforceTree } from './hierarchy.js';
 import { membershipOf, enforceSets } from './sets.js';
 import { warn } from './dev.js';
@@ -135,15 +135,161 @@ export function createDataset(spec, makeChart) {
     /** @type {{ change: Set<Function>, select: Set<Function>, hover: Set<Function> }} */
     const listeners = { change: new Set(), select: new Set(), hover: new Set() };
 
+    // ── Actor attribution & touched-cell tracking ──────────────────────────────
+    let stepCount = 0;
+    /** @type {Record<string, any[]>} */
+    let committedTables = structuredClone(state.tables);
+    /**
+     * Touched cells per table: tableName -> Map<rowId, { key?: any, index: number, fields: Set<string>, actor: import('../types').Actor }>
+     * @type {Map<string, Map<string, { key?: any, index: number, fields: Set<string>, actor: import('../types').Actor }>>}
+     */
+    let touched = new Map();
+
+    /** Key column of a table, if declared `key: true`. @param {string} table */
+    const keyFieldOf = (table) => {
+        const t = schemaSpec.tables[table];
+        if (!t || !t.fields) return null;
+        return Object.keys(t.fields).find((f) => t.fields[f] && t.fields[f].key === true) || null;
+    };
+
+    const snapshotTouched = () => {
+        /** @type {Array<[string, Array<[string, { key?: any, index: number, fields: string[], actor: import('../types').Actor }]>]>} */
+        const out = [];
+        for (const [table, rows] of touched.entries()) {
+            out.push([table, [...rows.entries()].map(([id, entry]) => [id, {
+                ...(entry.key !== undefined ? { key: structuredClone(entry.key) } : {}),
+                index: entry.index,
+                fields: [...entry.fields],
+                actor: entry.actor,
+            }])]);
+        }
+        return out;
+    };
+
+    /** @param {any} snap */
+    const restoreTouched = (snap) => {
+        touched = new Map();
+        if (!Array.isArray(snap)) return;
+        for (const [table, entries] of snap) {
+            const m = new Map();
+            for (const [id, entry] of entries) {
+                m.set(id, {
+                    ...(entry.key !== undefined ? { key: structuredClone(entry.key) } : {}),
+                    index: entry.index,
+                    fields: new Set(entry.fields),
+                    actor: entry.actor,
+                });
+            }
+            touched.set(table, m);
+        }
+    };
+
+    /** Record modified/added cells by diffing `committedTables` against current `state.tables`.
+     *  @param {import('../types').Actor} actor */
+    const recordTouchedDiff = (actor) => {
+        for (const table of Object.keys(state.tables)) {
+            const beforeAll = committedTables[table] || [];
+            const afterAll = state.tables[table] || [];
+            const before = state.contextRows[table] ? beforeAll.filter((d) => !isContextRow(table, d)) : beforeAll;
+            const after = reportedRows(table);
+            const keyField = keyFieldOf(table);
+            let map = touched.get(table);
+            const ensureMap = () => (map || (map = new Map(), touched.set(table, map), map));
+
+            if (keyField) {
+                const prevByKey = new Map(before.map((r) => [String(r && r[keyField]), r]));
+                const liveKeys = new Set();
+                after.forEach((r, idx) => {
+                    if (!r || typeof r !== 'object') return;
+                    const k = r[keyField];
+                    const id = `k:${String(k)}`;
+                    liveKeys.add(id);
+                    const prev = prevByKey.get(String(k));
+                    const changed = !prev
+                        ? Object.keys(r)
+                        : Object.keys(r).filter((f) => !sameCell(prev[f], r[f]));
+                    if (!changed.length) {
+                        const existing = map && map.get(id);
+                        if (existing) existing.index = idx;
+                        return;
+                    }
+                    const m = ensureMap();
+                    const entry = m.get(id) || { key: k, index: idx, fields: new Set(), actor };
+                    entry.index = idx;
+                    entry.actor = actor;
+                    for (const f of changed) entry.fields.add(f);
+                    m.set(id, entry);
+                });
+                if (map) {
+                    for (const id of [...map.keys()]) if (!liveKeys.has(id)) map.delete(id);
+                }
+            } else {
+                const sameLen = before.length === after.length;
+                after.forEach((r, idx) => {
+                    if (!r || typeof r !== 'object') return;
+                    const prev = sameLen ? before[idx] : undefined;
+                    const changed = !prev
+                        ? Object.keys(r)
+                        : Object.keys(r).filter((f) => !sameCell(prev[f], r[f]));
+                    if (!changed.length) return;
+                    const id = `i:${idx}`;
+                    const m = ensureMap();
+                    const entry = m.get(id) || { index: idx, fields: new Set(), actor };
+                    entry.index = idx;
+                    entry.actor = actor;
+                    for (const f of changed) entry.fields.add(f);
+                    m.set(id, entry);
+                });
+                if (map && !sameLen) {
+                    for (const id of [...map.keys()]) {
+                        const i = Number(id.slice(2));
+                        if (i >= after.length) map.delete(id);
+                    }
+                }
+            }
+        }
+    };
+
+    /** @returns {import('../types').TouchedEntry[]} */
+    const getTouched = () => {
+        /** @type {import('../types').TouchedEntry[]} */
+        const out = [];
+        for (const [table, map] of touched.entries()) {
+            for (const entry of map.values()) {
+                out.push({
+                    table,
+                    index: entry.index,
+                    ...(entry.key !== undefined ? { key: structuredClone(entry.key) } : {}),
+                    fields: [...entry.fields].sort(),
+                    actor: entry.actor,
+                });
+            }
+        }
+        return out;
+    };
+
     // Notify a committed change; undo/redo notify through it too. One deep copy
     // per notification, so no listener holds the dataset's own rows.
-    const notifyChange = () => {
+    /** @param {{ actor?: import('../types').Actor, source?: import('../types').ChangeSource, ops?: import('../types').RowOp[] }} [meta] */
+    const notifyChange = (meta = {}) => {
+        const actor = meta.actor || history.activeActor() || 'person';
+        const source = meta.source || 'edit';
+        if (source !== 'undo' && source !== 'redo') recordTouchedDiff(actor);
+        committedTables = structuredClone(state.tables);
+        stepCount += 1;
         // Rows may have moved under the selection: follow them and tell `select` listeners.
         selectionFns.commitSelectionEdit(null);
         if (!spec.onChange && !listeners.change.size) return;
         const data = structuredClone(shapeData());
-        if (spec.onChange) spec.onChange(data);
-        for (const cb of [...listeners.change]) cb(data);
+        /** @type {import('../types').ChangeInfo} */
+        const info = {
+            actor,
+            step: stepCount,
+            source,
+            ...(meta.ops ? { ops: structuredClone(meta.ops) } : {}),
+        };
+        if (spec.onChange) spec.onChange(data, info);
+        for (const cb of [...listeners.change]) cb(data, info);
     };
 
     // The selected rows, as table-qualified keys (engine/selection.js).
@@ -166,8 +312,10 @@ export function createDataset(spec, makeChart) {
 
     // One snapshot per gesture (engine/history.js).
     const history = createHistory(state, {
-        schemaSpec, charts, layout, isContextRow, update: refresh,
-        notifyChange: () => { clearHover(); notifyChange(); },
+        schemaSpec, charts, layout, isContextRow,
+        snapshotTouched, restoreTouched,
+        update: refresh,
+        notifyChange: (info) => { clearHover(); notifyChange(info); },
     });
 
     // Hover links once a second chart draws the dataset, so redraw the others
@@ -258,7 +406,9 @@ export function createDataset(spec, makeChart) {
         recountSeed();
         layout.pending = true;
         for (const c of charts) c.drop('reseed');
-        // A reseed is a new starting point, so undo history is cleared.
+        // A reseed is a new starting point, so undo history and touched tracking are cleared.
+        touched = new Map();
+        committedTables = structuredClone(state.tables);
         history.reset();
         selectionFns.resetSelection();
         clearHover();
@@ -266,8 +416,9 @@ export function createDataset(spec, makeChart) {
     };
 
     // Sets a field's domain as one undoable step. `null` restores the declared domain.
-    /** @param {string} field @param {any[] | null} domain @param {{ table?: string }} [options] */
+    /** @param {string} field @param {any[] | null} domain @param {{ table?: string, actor?: import('../types').Actor }} [options] */
     const setDomain = (field, domain, options = {}) => {
+        const actor = (options && options.actor) || history.activeActor() || 'person';
         const table = options && options.table != null ? options.table : schemaSpec.primary;
         const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
         if (!t || !Object.hasOwn(t.fields, field)) {
@@ -285,11 +436,11 @@ export function createDataset(spec, makeChart) {
         // Declared with no domain: null takes a written one away again (a map's window).
         if (domain === null && !Array.isArray(next) && t.fields[field].domain !== undefined) {
             history.endTxn();
-            history.recordHistory();
+            history.recordHistory(undefined, actor);
             const { domain: _written, ...bare } = t.fields[field];
             t.fields[field] = bare;
             for (const c of charts) c.drop('preview');
-            notifyChange();
+            notifyChange({ actor, source: 'domain' });
             history.endTxn();
             refresh();
             return true;
@@ -309,10 +460,10 @@ export function createDataset(spec, makeChart) {
         if (Array.isArray(current) && current.length === next.length
             && current.every((v, i) => sameCell(v, next[i]))) return false;
         history.endTxn();
-        history.recordHistory();
+        history.recordHistory(undefined, actor);
         t.fields[field] = { ...t.fields[field], domain: structuredClone(next) };
         for (const c of charts) c.drop('preview');
-        notifyChange();
+        notifyChange({ actor, source: 'domain' });
         history.endTxn();
         refresh();
         return true;
@@ -321,8 +472,9 @@ export function createDataset(spec, makeChart) {
     // Writes one cell from outside any chart, as one undoable step. The proposal
     // runs the table's invariants (constraints, then the lock) like an edit's; a
     // rejection changes nothing. `index` counts reported rows, like `select`.
-    /** @param {string} field @param {any} value @param {{ index?: number, table?: string }} [options] */
+    /** @param {string} field @param {any} value @param {{ index?: number, table?: string, actor?: import('../types').Actor }} [options] */
     const set = (field, value, options = {}) => {
+        const actor = (options && options.actor) || history.activeActor() || 'person';
         const table = options && options.table != null ? options.table : schemaSpec.primary;
         const index = options && options.index != null ? options.index : 0;
         const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
@@ -369,7 +521,7 @@ export function createDataset(spec, makeChart) {
         }
         const stored = fit.value;
         if (sameCell(rows[i][field], stored)) return false;
-        const locked = isLockedIn(table);
+        const locked = isLockedIn(table, actor);
         if (locked && locked(rows[i], i)) {
             warn(
                 'write-refused', `set:locked:${table}.${field}:${i}`,
@@ -378,7 +530,7 @@ export function createDataset(spec, makeChart) {
             return false;
         }
         const proposed = rows.map((d, j) => (j === i ? { ...d, [field]: stored } : d));
-        const checked = checkRows(table, proposed, { activeIndex: i, field });
+        const checked = checkRows(table, proposed, { activeIndex: i, field, actor });
         if (!checked) return false;
         // A repair may rebuild rows with the values they already had: nothing to commit.
         const same = (/** @type {any} */ a, /** @type {any} */ b) => a === b || (!!a && !!b
@@ -386,7 +538,7 @@ export function createDataset(spec, makeChart) {
             && Object.keys(a).every((k) => sameCell(a[k], b[k])));
         if (checked.length === rows.length && checked.every((d, j) => same(d, rows[j]))) return false;
         history.endTxn();
-        history.recordHistory();
+        history.recordHistory(undefined, actor);
         state.tables[table] = checked;
         // Drop rows whose `ref` no longer resolves, as a commit does.
         enforceRefs(schemaSpec, state.tables);
@@ -395,7 +547,166 @@ export function createDataset(spec, makeChart) {
         layout.pending = true;
         clearHover();
         refreshOthers(null, 'reseed');
-        notifyChange();
+        notifyChange({ actor, source: 'set' });
+        return true;
+    };
+
+    // Apply row-level authoring ops (`add`, `set`, `remove`) as one undoable step,
+    // running schema coercion, constraints, actor-aware locks and ref/tree/sets checks.
+    /**
+     * @param {import('../types').RowOp | import('../types').RowOp[]} input
+     * @param {import('../types').ApplyOptions} [options]
+     * @returns {boolean}
+     */
+    const apply = (input, options = {}) => {
+        const ops = Array.isArray(input) ? input : [input];
+        if (!ops.length) return false;
+        const actor = (options && options.actor) || history.activeActor() || 'person';
+        let anyChanged = false;
+        /** @type {import('../types').RowOp[]} */
+        const committedOps = [];
+
+        const close = history.holding() ? null : history.transaction(actor);
+        try {
+            for (const op of ops) {
+                if (!op || typeof op !== 'object') continue;
+                const table = op.table != null ? op.table : schemaSpec.primary;
+                const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
+                if (!t) {
+                    warn('unknown-table', `apply:table:${table}`, `apply(): unknown table "${table}".`);
+                    continue;
+                }
+                const rows = state.tables[table] || [];
+                const keyField = keyFieldOf(table);
+                const seedTable = seedSchemaSpec.tables[table];
+
+                const resolveRowIndex = () => {
+                    if (op.key !== undefined && keyField) {
+                        const found = rows.findIndex((r) => !isContextRow(table, r) && r && sameCell(r[keyField], op.key));
+                        if (found >= 0) return found;
+                        return rows.findIndex((r) => !isContextRow(table, r) && r && String(r[keyField]) === String(op.key));
+                    }
+                    if (Number.isInteger(op.index) && /** @type {number} */ (op.index) >= 0) {
+                        return rowIndexOf(table, /** @type {number} */ (op.index));
+                    }
+                    return -1;
+                };
+
+                /** @type {any[] | null} */
+                let proposed = null;
+                /** @type {number | null} */
+                let activeIndex = null;
+                /** @type {string | undefined} */
+                let field;
+                /** @type {string[] | undefined} */
+                let fields;
+
+                if (op.op === 'add') {
+                    const base = schemaDefaults(t.fields);
+                    const rawRow = op.row && typeof op.row === 'object' ? { ...base, ...structuredClone(op.row) } : base;
+                    let ok = true;
+                    for (const [k, v] of Object.entries(rawRow)) {
+                        if (!Object.hasOwn(t.fields, k)) continue;
+                        const coerced = coerceToType(v, t.fields[k]);
+                        if (coerced === undefined && v !== undefined && v !== null) {
+                            warn('type-mismatch', `apply:add:${table}.${k}`, `apply(add): "${k}" cannot hold ${JSON.stringify(v)}.`);
+                            ok = false; break;
+                        }
+                        if (coerced !== undefined) {
+                            const limited = valueField(t.fields[k], seedTable && seedTable.fields[k]);
+                            const fit = fitToDomain(coerced, limited);
+                            if (!fit.ok) {
+                                warn('out-of-domain', `apply:add:domain:${table}.${k}`, `apply(add): "${k}" value ${JSON.stringify(v)} is outside its domain.`);
+                                ok = false; break;
+                            }
+                            rawRow[k] = fit.value;
+                        }
+                    }
+                    if (!ok) continue;
+                    proposed = [...rows, rawRow];
+                    activeIndex = proposed.length - 1;
+                } else if (op.op === 'set') {
+                    const i = resolveRowIndex();
+                    if (i < 0 || i >= rows.length) {
+                        warn('bad-call', `apply:set:target:${table}`, `apply(set): no matching row in "${table}".`);
+                        continue;
+                    }
+                    const locked = isLockedIn(table, actor);
+                    if (locked && locked(rows[i], i)) {
+                        warn('write-refused', `apply:set:locked:${table}:${i}`, `apply(set): row is locked for "${actor}".`);
+                        continue;
+                    }
+                    const patch = op.values && typeof op.values === 'object'
+                        ? op.values
+                        : (typeof op.field === 'string' ? { [op.field]: op.value } : null);
+                    if (!patch || !Object.keys(patch).length) continue;
+                    const nextRow = { ...rows[i] };
+                    let ok = true;
+                    /** @type {string[]} */
+                    const written = [];
+                    for (const [k, v] of Object.entries(patch)) {
+                        if (!Object.hasOwn(t.fields, k)) {
+                            warn('unknown-column', `apply:set:field:${table}.${k}`, `apply(set): table "${table}" declares no field "${k}".`);
+                            ok = false; break;
+                        }
+                        const coerced = coerceToType(v, t.fields[k]);
+                        if (coerced === undefined) {
+                            warn('type-mismatch', `apply:set:value:${table}.${k}`, `apply(set): "${k}" cannot hold ${JSON.stringify(v)}.`);
+                            ok = false; break;
+                        }
+                        const limited = valueField(t.fields[k], seedTable && seedTable.fields[k]);
+                        const fit = fitToDomain(coerced, limited);
+                        if (!fit.ok) {
+                            warn('out-of-domain', `apply:set:domain:${table}.${k}`, `apply(set): "${k}" value ${JSON.stringify(v)} is outside its domain.`);
+                            ok = false; break;
+                        }
+                        nextRow[k] = fit.value;
+                        written.push(k);
+                    }
+                    if (!ok || !written.length) continue;
+                    proposed = rows.map((d, j) => (j === i ? nextRow : d));
+                    activeIndex = i;
+                    field = written[0];
+                    fields = written;
+                } else if (op.op === 'remove') {
+                    const i = resolveRowIndex();
+                    if (i < 0 || i >= rows.length) {
+                        warn('bad-call', `apply:remove:target:${table}`, `apply(remove): no matching row in "${table}".`);
+                        continue;
+                    }
+                    const locked = isLockedIn(table, actor);
+                    if (locked && locked(rows[i], i)) {
+                        warn('write-refused', `apply:remove:locked:${table}:${i}`, `apply(remove): row is locked for "${actor}".`);
+                        continue;
+                    }
+                    proposed = rows.filter((_, j) => j !== i);
+                    activeIndex = null;
+                } else {
+                    warn('bad-call', `apply:op:${String(op.op)}`, `apply(): unknown op "${String(op.op)}"; use "add", "set", or "remove".`);
+                    continue;
+                }
+
+                const checked = checkRows(table, proposed, { activeIndex, field, fields, actor });
+                if (!checked) continue;
+                const sameRow = (/** @type {any} */ a, /** @type {any} */ b) => a === b || (!!a && !!b
+                    && Object.keys(a).length === Object.keys(b).length
+                    && Object.keys(a).every((k) => sameCell(a[k], b[k])));
+                if (checked.length === rows.length && checked.every((d, j) => sameRow(d, rows[j]))) continue;
+
+                history.recordHistory(undefined, actor);
+                state.tables[table] = checked;
+                enforceRefs(schemaSpec, state.tables);
+                anyChanged = true;
+                committedOps.push(op);
+            }
+        } finally {
+            if (close) close();
+        }
+        if (!anyChanged) return false;
+        layout.pending = true;
+        clearHover();
+        refreshOthers(null, 'reseed');
+        notifyChange({ actor, source: 'apply', ops: committedOps });
         return true;
     };
 
@@ -428,15 +739,18 @@ export function createDataset(spec, makeChart) {
         due.add(fn);
         if (!dueSoon) { dueSoon = true; queueMicrotask(drawDue); }
     };
-    /** @overload @returns {() => void} */
-    /** @overload @param {() => unknown} run @returns {void} */
-    /** @param {() => unknown} [run] */
-    function transaction(run) {
+    /** @overload @param {{ actor?: import('../types').Actor }} [options] @returns {() => void} */
+    /** @overload @param {() => unknown} run @param {{ actor?: import('../types').Actor }} [options] @returns {void} */
+    /** @param {(() => unknown) | { actor?: import('../types').Actor }} [runOrOptions] @param {{ actor?: import('../types').Actor }} [options] */
+    function transaction(runOrOptions, options) {
         const message = '[elicit] transaction: pass a synchronous callback. Await asynchronous work before opening the transaction.';
+        const isOpts = runOrOptions !== undefined && typeof runOrOptions === 'object' && runOrOptions !== null;
+        const run = isOpts ? undefined : /** @type {(() => unknown) | undefined} */ (runOrOptions);
+        const opts = isOpts ? /** @type {{ actor?: import('../types').Actor }} */ (runOrOptions) : options;
         if (run !== undefined && (typeof run !== 'function' || Object.prototype.toString.call(run) === '[object AsyncFunction]')) {
             throw new TypeError(message);
         }
-        const close = history.transaction();
+        const close = history.transaction(opts && opts.actor);
         const finish = () => { close(); if (!history.holding()) drawDue(); };
         if (run === undefined) return finish;
         try {
@@ -458,9 +772,11 @@ export function createDataset(spec, makeChart) {
         getData: () => structuredClone(shapeData()),
         // A deep copy of the live schema, in the spelling the author gave.
         getSchema: () => structuredClone(denormalizeSchema(schemaSpec)),
+        getTouched,
         setData,
         setDomain,
         set,
+        apply,
         undo: history.undo,
         redo: history.redo,
         canUndo: history.canUndo,
@@ -490,6 +806,7 @@ export function createDataset(spec, makeChart) {
         attach,
         // Is a transaction held? Then a redraw waits (`later`).
         holding: history.holding,
+        activeActor: history.activeActor,
         later,
     };
     return dataset;

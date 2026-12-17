@@ -378,9 +378,11 @@ export function createChartApi(chart, deps) {
         // The dataset's methods, delegated (the same functions).
         getData: dataset.getData,
         getSchema: dataset.getSchema,
+        getTouched: dataset.getTouched,
         setData: dataset.setData,
         setDomain: dataset.setDomain,
         set: dataset.set,
+        apply: dataset.apply,
         undo: dataset.undo,
         redo: dataset.redo,
         canUndo: dataset.canUndo,

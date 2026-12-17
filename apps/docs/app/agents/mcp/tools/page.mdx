@@ -1,7 +1,7 @@
-import { DocShell } from "../../../components/DocShell";
-import { Section } from "../../../components/Section";
-import { Lead } from "../../../components/Lead";
-import { McpTool, McpPrompts } from "../../../components/McpReference";
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { McpTool, McpPrompts } from "../../../../components/McpReference";
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -13,7 +13,7 @@ export default function Layout({ children }) {
 
 <Section id="ask_with_visual" title="ask_with_visual">
 
-`ask_with_visual` shows a chart as a card in the chat and returns the chart's `chartId`. [Asking in a chat](/mcp/chat) describes the card.
+`ask_with_visual` shows a chart as a card in the chat and returns the chart's `chartId`. [Asking in a chat](/agents/mcp/chat) describes the card.
 
 <McpTool name="ask_with_visual" />
 
@@ -21,7 +21,7 @@ export default function Layout({ children }) {
 
 <Section id="read_chart" title="read_chart">
 
-`read_chart` returns a chart's rows as the server holds them now. [Reading your answer](/mcp/chat#reading) describes the result.
+`read_chart` returns a chart's rows as the server holds them now. [Reading your answer](/agents/mcp/chat#reading) describes the result.
 
 <McpTool
   name="read_chart"
@@ -32,13 +32,14 @@ export default function Layout({ children }) {
 
 <Section id="update_chart" title="update_chart">
 
-`update_chart` writes a chart's rows, or asks the card for a display mode. [Changing the chart from the agent](/mcp/chat#update) steps through a write.
+`update_chart` writes a chart's rows, or asks the card for a display mode. [Changing the chart from the agent](/agents/mcp/chat#update) steps through a write.
 
 <McpTool
   name="update_chart"
   inputs={{
     chartId: "The chart to change.",
-    data: "All of the chart's rows, in the shape that `read_chart` returns them. `data` requires `rev`.",
+    data: "All of the chart's rows, in the shape that `read_chart` returns them. Send `data` or `ops`, not both; both require `rev`.",
+    ops: "Delta operations to apply through `exchange(chart)`: `{ op: \"add\" | \"set\" | \"remove\", … }` or `{ control, index, set | fire }`. Requires `rev`.",
     rev: "The `rev` that `read_chart` returned. The server refuses a write made on an older `rev`.",
     display: "Asks the host to show the card `inline`, `fullscreen` or as `pip`, a floating window.",
   }}
@@ -48,7 +49,7 @@ export default function Layout({ children }) {
 
 <Section id="elicitjs_docs" title="elicitjs_docs">
 
-`elicitjs_docs` looks up the skill, a keyword, a docs page or an example. [Looking up the docs](/mcp/build#docs) lists the queries.
+`elicitjs_docs` looks up the skill, a keyword, a docs page or an example. [Looking up the docs](/agents/mcp/build#docs) lists the queries.
 
 <McpTool
   name="elicitjs_docs"
@@ -59,7 +60,7 @@ export default function Layout({ children }) {
 
 <Section id="check_spec" title="check_spec">
 
-`check_spec` builds a spec headlessly, answers the spec with steps and renders the chart. [Building with an agent](/mcp/build) steps through a check.
+`check_spec` builds a spec headlessly, answers the spec with steps and renders the chart. [Building with an agent](/agents/mcp/build) steps through a check.
 
 <McpTool name="check_spec" />
 
@@ -67,7 +68,7 @@ export default function Layout({ children }) {
 
 <Section id="export_html" title="export_html">
 
-`export_html` writes an HTML page that runs the chart. [Exporting a page](/mcp/build#export) describes the page.
+`export_html` writes an HTML page that runs the chart. [Exporting a page](/agents/mcp/build#export) describes the page.
 
 <McpTool
   name="export_html"

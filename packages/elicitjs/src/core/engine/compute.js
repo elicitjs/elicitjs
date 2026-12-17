@@ -33,8 +33,9 @@ import { warn } from '../dev.js';
  *   setsContained?: boolean,
  *   tableOf: (feature: any) => any[],
  *   targetTableOf: (feature: any, edit: import('../../types').Edit) => string,
- *   isLockedIn: (name: string) => ((d: any, i: number) => boolean) | null,
+ *   isLockedIn: (name: string, actor?: import('../../types').Actor) => ((d: any, i: number) => boolean) | null,
  *   checkRows: (table: string, rows: any[], context?: any, extra?: import('../../types').Constraint[]) => any[] | null,
+ *   activeActor?: () => import('../../types').Actor | undefined,
  *   nodeBoxRule: () => import('../../types').NodeBoxRule | null,
  *   nodePortsRule: ((row: any, i: number, rows: any[]) => Record<string, string> | null) | null,
  *   containsRule: ((row: any, i: number, rows: any[]) => boolean) | null,
@@ -57,7 +58,7 @@ export function createCompute(chart, deps) {
     const {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, setsNodes = null, layoutTableFor, boxHosts,
         fitAxesAt, markContainsGate, contained, setsContained = false,
-        tableOf, targetTableOf, isLockedIn, checkRows,
+        tableOf, targetTableOf, isLockedIn, checkRows, activeActor = () => undefined,
         nodeBoxRule, nodePortsRule, containsRule, setsContainsRule = null, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,
@@ -271,6 +272,7 @@ export function createCompute(chart, deps) {
                 children: own ? edit.children : undefined,
                 preview: ctx.preview,
                 tables: tablesOverlay,
+                actor: activeActor() || 'person',
             }, own ? edit.constrain : []);
             if (!checked) return null;
             if (markContainsGate && forTable === nestingTable

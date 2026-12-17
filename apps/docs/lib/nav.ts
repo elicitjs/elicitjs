@@ -176,21 +176,30 @@ export const SITE: NavGroup[] = [
 ];
 
 /**
- * The MCP section: the `elicitjs-mcp` server's pages, under `/mcp`. The navbar's
- * MCP link opens them, and the sidebar lists them in place of the docs groups.
+ * The Agents section: the `elicitjs/agent` SDK, co-authoring protocol and the
+ * `elicitjs-mcp` server pages, under `/agents`. The navbar's Agents link opens
+ * them, and the sidebar lists them in place of the main library docs groups.
  */
-export const MCP: NavGroup[] = [
+export const AGENTS: NavGroup[] = [
+  {
+    group: "Agents",
+    pages: [
+      { href: "/agents", title: "Overview" },
+      { href: "/agents/sdk", title: "Agent SDK (elicitjs/agent)" },
+      { href: "/agents/co-authoring", title: "Co-authoring & exchange" },
+    ],
+  },
   {
     group: "MCP server",
     pages: [
-      { href: "/mcp", title: "Overview" },
-      { href: "/mcp/setup", title: "Setup" },
-      { href: "/mcp/chat", title: "Asking in a chat" },
-      { href: "/mcp/build", title: "Building with an agent" },
-      { href: "/mcp/tools", title: "Tools reference" },
+      { href: "/agents/mcp", title: "Overview" },
+      { href: "/agents/mcp/setup", title: "Setup" },
+      { href: "/agents/mcp/chat", title: "Asking in a chat" },
+      { href: "/agents/mcp/build", title: "Building with an agent" },
+      { href: "/agents/mcp/tools", title: "Tools reference" },
     ],
   },
 ];
 
-/** True for a route in the MCP section. */
-export const isMcpRoute = (route: string) => route === "/mcp" || route.startsWith("/mcp/");
+/** True for a route in the Agents section. */
+export const isAgentsRoute = (route: string) => route === "/agents" || route.startsWith("/agents/");

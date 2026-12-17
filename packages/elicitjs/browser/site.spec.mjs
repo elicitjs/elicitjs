@@ -504,11 +504,11 @@ test('Example code: typing through Enter and empty lines (/marks/point)', async 
         fast.includes(`ef${word}\nElicit(`), JSON.stringify(fast.slice(0, 60)));
 });
 
-test('MCP demos: stepping through recorded conversations (/mcp, /mcp/chat, /mcp/build)', async ({ page }) => {
+test('MCP demos: stepping through recorded conversations (/agents/mcp, /agents/mcp/chat, /agents/mcp/build)', async ({ page }) => {
     // The MCP pages step through conversations recorded from the server
-    // (apps/docs/app/mcp/_demos). Next reveals one step at a time, and the
+    // (apps/docs/app/agents/mcp/_demos). Next reveals one step at a time, and the
     // card beside the log redraws the rows that the step left.
-    await open('/mcp', '[data-demo="agent-decides"]');
+    await open('/agents/mcp', '[data-demo="agent-decides"]');
     const demo = page.locator('[data-demo="agent-decides"]');
     const count = async () => (await demo.locator('.mcp-demo-count').innerText()).trim();
     check('mcp: a demo starts at its first step', (await count()) === 'Step 1 of 7', await count());
@@ -538,7 +538,7 @@ test('MCP demos: stepping through recorded conversations (/mcp, /mcp/chat, /mcp/
     check('mcp: the agent\'s notes are on the board after the poll', (await board.locator('.mcp-card').innerText()).includes('Writing sample'));
 
     // A write from the agent moves the server ahead of the card until the card polls.
-    await open('/mcp/chat', '[data-demo="agent-writes"]');
+    await open('/agents/mcp/chat', '[data-demo="agent-writes"]');
     const writes = page.locator('[data-demo="agent-writes"]');
     await writes.locator('[data-next]').click();
     check('mcp: a refused write shows an error result', (await writes.locator('.mcp-event-error').count()) === 1);
@@ -548,7 +548,7 @@ test('MCP demos: stepping through recorded conversations (/mcp, /mcp/chat, /mcp/
     check('mcp: the card catches up on its poll', (await writes.locator('.mcp-revs').innerText()) === 'card at rev 2 · server at rev 2');
 
     // A build-mode demo shows the SVG that check_spec returned.
-    await open('/mcp/build', '[data-demo="steps-and-render"]');
+    await open('/agents/mcp/build', '[data-demo="steps-and-render"]');
     const render = page.locator('[data-demo="steps-and-render"]');
     for (let i = 0; i < 2; i++) await render.locator('[data-next]').click();
     check('mcp: the check panel shows the returned SVG', (await render.locator('.mcp-svg svg').count()) === 1);

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
+import { validateSpec, repairSpec } from 'elicitjs/agent';
 import { OUT_DIR, resolveOut, libVersion } from '../config.js';
 import { runSpec, getRuntime, summarizeChart, applyStep, svgOf, clone, extrasFor, programOf } from '../runtime.js';
 import { buildPage, libraryBundle, pageTemplate } from '../html.js';
@@ -168,6 +169,31 @@ export function registerSpecTools(server, { local, build = false }) {
         wrap(async (args) => {
             const input = inputOf(args, { local });
             const steps = args.steps || [];
+            // For JSON specs, collect all hard compile/structural errors in one batched pass
+            // instead of throwing on the first mistake, and surface repair hints.
+            if (input.spec != null) {
+                const precheck = validateSpec(input.spec);
+                const hardErrors = precheck.errors
+                    .filter((e) => e.code !== 'design-check')
+                    .map((e) => `[elicit] ${e.code} at ${e.path}: ${e.message}${e.hint ? ` ${e.hint}` : ''}`);
+                if (hardErrors.length) {
+                    const repaired = repairSpec(input.spec, { lossy: false });
+                    const hints = repaired.repairs.map((item) => `Suggested fix (${item.path}): ${item.message}`);
+                    const rep = report({
+                        errors: hardErrors,
+                        warnings: precheck.warnings.map((w) => `[elicit] ${w.code} at ${w.path}: ${w.message}${w.hint ? ` ${w.hint}` : ''}`),
+                        noted: hints,
+                        next: '',
+                        again: 'check_spec',
+                    });
+                    const lines = [rep.text];
+                    if (input.specId) lines.push(specIdLine(input.specId));
+                    return {
+                        content: [{ type: 'text', text: lines.join('\n') }],
+                        _meta: { 'elicitjs/check': { ok: false, ...(input.specId ? { specId: input.specId } : {}), edits: [] } },
+                    };
+                }
+            }
             const r = await runSpec(input, { record: true }, async ({ charts, warnings }) => {
                 // Notes read the starting rows, so they come before the steps answer the chart.
                 const summaries = charts.map((c) => {

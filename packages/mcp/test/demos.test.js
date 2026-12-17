@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { scenariosHash } from '../scripts/demos-hash.js';
 import { STATUS } from '../scripts/record-demos-status.js';
 
-const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'docs', 'app', 'mcp', '_demos');
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'docs', 'app', 'agents', 'mcp', '_demos');
 const hasDocs = fs.existsSync(path.join(DIR, 'scenarios.json'));
 
 describe('the docs\' MCP demos', () => {

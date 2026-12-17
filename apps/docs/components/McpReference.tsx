@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import recorded from '../app/mcp/_demos/recorded.json';
+import recorded from '../app/agents/mcp/_demos/recorded.json';
 
 // The MCP server's tools, prompts and modes, as recorded from the server by
 // packages/mcp/scripts/record-demos.js. Run npm run build:mcp to refresh them.
@@ -64,7 +64,7 @@ export function McpModes() {
  */
 export function McpTool({ name, inputs = {} }: { name: string; inputs?: Record<string, string> }) {
   const tool = TOOLS.find((t) => t.name === name);
-  if (!tool) throw new Error(`No tool "${name}" in app/mcp/_demos/recorded.json`);
+  if (!tool) throw new Error(`No tool "${name}" in app/agents/mcp/_demos/recorded.json`);
   return (
     <div className="mcp-tool">
       <p className="mcp-tool-meta">

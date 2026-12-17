@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { DocsNav } from '@/components/site/docs-nav';
-import { isMcpRoute } from '@/lib/nav';
+import { isAgentsRoute } from '@/lib/nav';
 import { LabCredit, SiteBrand } from '@/components/site/brand';
 import { ThemeToggle } from '@/components/site/theme';
 import { cn } from '@/lib/utils';
@@ -19,12 +19,12 @@ const GITHUB = 'https://github.com/elicitjs/elicitjs';
 /** The navbar's sections. `match` says which routes light each one. */
 const SECTIONS = [
   { href: '/', label: 'Home', match: (p: string) => p === '/' },
-  { href: '/start', label: 'Docs', match: (p: string) => isDocs(p) && !isMcpRoute(p) },
-  { href: '/mcp', label: 'MCP', match: isMcpRoute },
+  { href: '/start', label: 'Docs', match: (p: string) => isDocs(p) && !isAgentsRoute(p) },
+  { href: '/agents', label: 'Agents', match: isAgentsRoute },
   { href: '/playground', label: 'Playground', match: (p: string) => p.startsWith('/playground') },
 ];
 
-/** Every route but the landing page and the playground has the sidebar: the docs', or the MCP section's. */
+/** Every route but the landing page and the playground has the sidebar: the docs', or the Agents section's. */
 const isDocs = (p: string) => p !== '/' && !p.startsWith('/playground');
 
 /**

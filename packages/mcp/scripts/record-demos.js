@@ -3,8 +3,8 @@
 //
 //   npm run build:demos -w elicitjs-mcp [-- --check]
 //
-// The docs' /mcp pages step through conversations between a person, an agent and
-// this server. apps/docs/app/mcp/_demos/scenarios.json lists each step: a message,
+// The docs' /agents/mcp pages step through conversations between a person, an agent and
+// this server. apps/docs/app/agents/mcp/_demos/scenarios.json lists each step: a message,
 // a tool call, or something the person does on the card. This script makes every
 // call on a fresh server, plays the card's part the way ui/src/main.js does
 // (card_sync, the context readback, the Submit message), and writes the inputs
@@ -25,7 +25,7 @@ import { STATUS } from './record-demos-status.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DOCS = path.resolve(process.env.ELICITJS_DOCS_PATH || path.join(here, '..', '..', '..', 'apps', 'docs'));
-const DIR = path.join(DOCS, 'app', 'mcp', '_demos');
+const DIR = path.join(DOCS, 'app', 'agents', 'mcp', '_demos');
 const SCENARIOS = path.join(DIR, 'scenarios.json');
 const OUT = path.join(DIR, 'recorded.json');
 const check = process.argv.includes('--check');

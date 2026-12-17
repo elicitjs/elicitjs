@@ -46,11 +46,11 @@ The server speaks MCP 2026-07-28 and answers 2025-era clients too (`serveStdio` 
 
 The docs site has a section for the server, with demos that step through conversations recorded from it:
 
-- [Overview](https://elicitjs.github.io/mcp): a setup prompt to paste, a question from `ask_with_visual` to `read_chart`, and example chats.
-- [Setup](https://elicitjs.github.io/mcp/setup): each client's configuration, the modes, the environment variables and troubleshooting.
-- [Asking in a chat](https://elicitjs.github.io/mcp/chat): the card, the Submit message and context readback, `update_chart` and `rev`, the card checks, display modes and where charts are kept.
-- [Building with an agent](https://elicitjs.github.io/mcp/build): the `check_spec` loop, `specId` patches, steps, rendering, `export_html`, the code dialect and its security.
-- [Tools reference](https://elicitjs.github.io/mcp/tools): every tool's inputs, the prompts and the resources.
+- [Overview](https://elicitjs.github.io/agents/mcp): a setup prompt to paste, a question from `ask_with_visual` to `read_chart`, and example chats.
+- [Setup](https://elicitjs.github.io/agents/mcp/setup): each client's configuration, the modes, the environment variables and troubleshooting.
+- [Asking in a chat](https://elicitjs.github.io/agents/mcp/chat): the card, the Submit message and context readback, `update_chart` and `rev`, the card checks, display modes and where charts are kept.
+- [Building with an agent](https://elicitjs.github.io/agents/mcp/build): the `check_spec` loop, `specId` patches, steps, rendering, `export_html`, the code dialect and its security.
+- [Tools reference](https://elicitjs.github.io/agents/mcp/tools): every tool's inputs, the prompts and the resources.
 
 ## Install
 
@@ -106,7 +106,7 @@ Commands below run from the monorepo root. `npm run build:mcp` rebuilds the buil
 
 After the docs change, run `npm run build:docs-index -w elicitjs-mcp`. It reads `apps/docs` (or the path you pass) and records each example's JSON form by running it. `test/docs.test.js` fails when the index does not match the docs pages and examples (by a hash of their text), when a docs example no longer runs, or when an example loses its JSON form.
 
-The docs' `/mcp` pages step through conversations that `scripts/record-demos.js` runs against this server. The steps are in `apps/docs/app/mcp/_demos/scenarios.json`: a message, a tool call, or something the person does on the card (a drag, Submit, Undo, a poll), which the script plays the way `ui/src/main.js` does. The script writes every input and result, each tool's input schema and the tools of each mode to `recorded.json` beside the scenarios. Run `npm run build:mcp` after changing a scenario or what a tool says. `test/demos.test.js` fails when the scenarios changed without a new recording, and `node scripts/record-demos.js --check` fails when anything the server says has changed.
+The docs' `/agents/mcp` pages step through conversations that `scripts/record-demos.js` runs against this server. The steps are in `apps/docs/app/agents/mcp/_demos/scenarios.json`: a message, a tool call, or something the person does on the card (a drag, Submit, Undo, a poll), which the script plays the way `ui/src/main.js` does. The script writes every input and result, each tool's input schema and the tools of each mode to `recorded.json` beside the scenarios. Run `npm run build:mcp` after changing a scenario or what a tool says. `test/demos.test.js` fails when the scenarios changed without a new recording, and `node scripts/record-demos.js --check` fails when anything the server says has changed.
 
 `test/server.test.js` holds a token budget: it fails when the tool definitions, the instructions or a skill file pass a set size. Raise a limit only on purpose; the first two are paid on every turn. `test/protocol.test.js` starts `src/cli.js` and connects as a 2026-07-28 client and as a 2025-era one.
 

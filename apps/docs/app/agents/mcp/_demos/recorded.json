@@ -94,7 +94,7 @@
     {
       "name": "update_chart",
       "title": "Change an ElicitJS chart",
-      "description": "Write all of a chart's rows, shaped as read_chart returns them, with the rev it gave; the card picks them up within seconds. If the person changed it since, nothing is written and the result has their rows. Or ask the card to show inline, fullscreen or as pip (floating). To change how it looks, call ask_with_visual with its chartId.",
+      "description": "Write rows (data) or delta ops ([{ op: \"add\"|\"set\"|\"remove\", ... } | { control, index, set }]) with the rev read_chart gave; the card picks them up within seconds. Stale rev is refused with the person's rows. Or set display (inline, fullscreen, pip).",
       "readOnly": false,
       "inputs": [
         {
@@ -105,6 +105,11 @@
         {
           "name": "data",
           "type": "any",
+          "required": false
+        },
+        {
+          "name": "ops",
+          "type": "object[]",
           "required": false
         },
         {
@@ -193,7 +198,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-tP2DDb/elicitjs-out."
+          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-06bMee/elicitjs-out."
         }
       ],
       "modes": [
@@ -235,7 +240,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-tP2DDb/elicitjs-out."
+          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-06bMee/elicitjs-out."
         },
         {
           "name": "title",
@@ -294,7 +299,7 @@
     "skill": [
       "skill://elicitjs/elicit/SKILL.md"
     ],
-    "docs": 95,
+    "docs": 96,
     "card": [
       "ui://elicitjs/view.html"
     ]
@@ -4678,7 +4683,7 @@
             "specId": "s2",
             "file": "priorities"
           },
-          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1240934,\n  \"library\": \"elicitjs 0.7.0-alpha.1, embedded in the page\"\n}"
+          "text": "Nothing to fix: the page is at /path/to/project/elicitjs-out/priorities.html.\n\n{\n  \"saved\": \"/path/to/project/elicitjs-out/priorities.html\",\n  \"url\": \"file:///path/to/project/elicitjs-out/priorities.html\",\n  \"bytes\": 1248738,\n  \"library\": \"elicitjs 0.7.0-alpha.1, embedded in the page\"\n}"
         },
         {
           "hidden": false,

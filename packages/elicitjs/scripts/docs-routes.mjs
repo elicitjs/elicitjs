@@ -2,7 +2,7 @@
 // when one has finished building. Shared by `check:warnings` and `verify:browser`.
 
 export const routes = [
-    '/', '/intro', '/start', '/start/agents', '/mcp', '/mcp/setup', '/mcp/chat', '/mcp/build', '/mcp/tools', '/api', '/concepts', '/concepts/contracts', '/sizing', '/mobile', '/renderers', '/authoring',
+    '/', '/intro', '/start', '/start/agents', '/agents', '/agents/sdk', '/agents/co-authoring', '/agents/mcp', '/agents/mcp/setup', '/agents/mcp/chat', '/agents/mcp/build', '/agents/mcp/tools', '/api', '/concepts', '/concepts/contracts', '/sizing', '/mobile', '/renderers', '/authoring',
     '/json',
     '/marks/bar', '/marks/rect', '/marks/area', '/marks/tick', '/marks/point',
     '/marks/ellipse', '/marks/curve',

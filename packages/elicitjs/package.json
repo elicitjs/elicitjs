@@ -18,6 +18,11 @@
       "import": "./src/authoring/index.js",
       "default": "./src/authoring/index.js"
     },
+    "./agent": {
+      "types": "./src/agent/index.d.ts",
+      "import": "./src/agent/index.js",
+      "default": "./src/agent/index.js"
+    },
     "./dist": {
       "types": "./src/index.d.ts",
       "import": "./dist/elicit.js",

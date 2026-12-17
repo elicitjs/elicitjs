@@ -1,0 +1,126 @@
+import { DocShell } from "../../../components/DocShell";
+import { ApiReference } from "../../../components/ApiReference";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { api } from "./api";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Agent SDK (`elicitjs/agent`)
+
+<Lead>The `elicitjs/agent` subpath exports the functions that let an agent generate, validate, repair, patch and read back Elicit.js specs in any JavaScript runtime. Import from `elicitjs/agent` when you embed Elicit.js in your own chat app, Vercel AI SDK loop, LangGraph workflow or custom host without depending on the MCP server. For live two-party editing over a mounted chart, see [Co-authoring & exchange](/agents/co-authoring).</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="catalog" title="Scoping what an agent can generate">
+
+The full Elicit.js grammar spans survey widgets, diagram boards, custom marks, edits, constraints, guides and layouts. `createCatalog(options)` restricts an agent to a smaller vocabulary, compiles a prompt that describes only those keywords and produces a pruned JSON Schema for structured model outputs.
+
+```js
+import { createCatalog } from "elicitjs/agent";
+
+const catalog = createCatalog({
+  preset: "questions",
+  maxWidth: 560,
+});
+
+// Send systemPrompt and outputSchema to your model.
+const systemPrompt = catalog.prompt();
+const outputSchema = catalog.schema({
+  target: "structured",
+});
+```
+
+`CATALOG_PRESETS` defines seven starting slices:
+
+- `questions` enables the survey widgets (`likert`, `multipleChoice`, `slider`, `matrix`, `ranking`, `allocation`, `probabilityTokens`, `interval`, `histogram`, `region`, `thermometer`, `labeledValue`, `lineCone`).
+- `boards` enables the 14 diagram and board widgets (`kanban`, `dataModel`, `flowchart`, `conceptMap`, `causalMap`, `decisionTree`, `stateMachine`, `architecture`, `swimlanes`, `classDiagram`, `sequence`, `phases`, `cardSort`, `whiteboard`).
+- `quantitative` enables quantitative widgets plus core chart marks (`barY`, `point`, `line`, `area`, `arc`, `waffle`, `trend` and related edits and constraints).
+- `spatial` enables map marks (`geoTile`, `geoBasemap`, `geoPoint`, `geoLine`, `geoPolygon`, `geoRect`, `geoText`) and geo edits.
+- `diagrams` enables board widgets alongside `node`, `link`, `sticker` and network, hierarchy and set edits and layouts.
+- `glyphs` enables `composite`, `face`, `needle`, `shape`, `arc` and direct manipulation edits for custom glyphs.
+- `full` enables every keyword in the library.
+
+Pass `widgets`, `marks`, `edits`, `constraints`, `guides`, `elements`, `layouts` or `looks` to override any bucket of the preset. Each option takes `true`, `false` or an explicit list of keyword names. `createCatalog` throws with closest keyword suggestions if a list names an unknown keyword.
+
+`catalog.schema({ target })` prunes `spec.schema.json` to the enabled keywords and deletes unreachable definitions. `target` defaults to `"json-schema"` for standard Draft 2020-12 validators such as Ajv. Pass `target: "structured"` to remove keywords that OpenAI, Anthropic and Gemini structured-output decoders reject and to set `additionalProperties: false` on object definitions.
+
+</Section>
+
+<Section id="validate-repair" title="Validating, repairing and patching a spec">
+
+`validateSpec(json, options)` walks a whole JSON spec without throwing on the first error and runs without a DOM. The return object holds `valid`, `errors`, `warnings` and `notes`. Each issue names a JSON path, a machine-readable `code`, a message, an optional `hint` and fuzzy `suggestions` for mistyped keywords or options.
+
+```js
+import {
+  repairSpec,
+  validateSpec,
+} from "elicitjs/agent";
+
+const { spec, repairs } = repairSpec(modelOutput);
+const check = validateSpec(spec, { card: true });
+if (!check.valid) {
+  // Return every error to the model in one turn.
+  const feedback = check.errors.map(
+    (e) => `${e.path}: ${e.message}`,
+  );
+}
+```
+
+`repairSpec(input, options)` returns `{ spec, repairs, unfixed }` without mutating `input`. In default mode (`lossy: false`), `repairSpec` fixes only unambiguous structural slips:
+
+- singular root keys such as `mark` or `constraint` renamed to `marks` or `constraints`;
+- a bare descriptor object in `marks`, `constraints`, `guides`, `elements`, `looks`, `layout` or `view.edits` wrapped in an array;
+- misplaced `constraints` inside a mark hoisted to the root, and misplaced `domain` inside a channel hoisted into `schema`;
+- string shorthands such as `edit: "move"` or `widget: "slider"` expanded to `{ type: "move" }`, and keyword casing normalised;
+- Vega-Lite and D3 channel aliases (`color` renamed to `fill` or `stroke`, and `r` renamed to `size`).
+
+Pass `{ lossy: true, maxWidth }` to also rescale seed values for `maintainSum`, clamp seed values to declared domains and shrink `width` to `maxWidth`. `catalog.compile(json, { repair: true })` runs repair, catalog validation and `compile()` in one call, returning `{ spec, json, repairs, validation }`.
+
+`auditSpec(input)` runs the pre-flight elicitation quality checks directly, either statically on a JSON spec or on a mounted chart. The checks catch missing `options` or `questions` on choice widgets, missing `title` and `caption`, seed values that break `maintainSum`, `clamp`, `ordering`, `monotonic`, `snap` or schema domains, overlapping starting `point` handles without a layout, and charts wider than `CARD_WIDTH` (600 px) when `card: true`.
+
+When a model revises a spec after feedback, `patchSpec(spec, ops)` applies an RFC 6902 JSON Patch and returns a new copy. Each path segment can address an array item by index, `id`, `name` or unique `type`, such as `/marks/barY/channels/y` or `/constraints/maintainSum/total`.
+
+</Section>
+
+<Section id="readback" title="Reading answers back to a model">
+
+`readback(options)` turns the current rows into a compact summary for an LLM context window: changed cells, added or removed rows, untouched seed rows, the active stage, and the full rows while the total count stays at or below `ROWS_LIMIT` (50).
+
+```js
+import {
+  answerText,
+  changes,
+  keyFields,
+  readback,
+} from "elicitjs/agent";
+
+const keys = keyFields(chart.getSchema());
+const diffLines = changes(seed, chart.getData(), keys);
+const payload = readback({
+  start: seed,
+  now: chart.getData(),
+  keys,
+  touched: chart.getTouched(),
+  title: "Split the budget",
+});
+const message = answerText({
+  now: chart.getData(),
+  keys,
+  title: "Split the budget",
+});
+```
+
+`keyFields(schema)` reads each table's `key: true` column so `changes` and `unchanged` match rows by identity rather than array index. `unchanged(start, now, keys, touched)` lists rows that still sit at their seed values and have no entry in `touched`. `answerText` formats a short single-line message suitable for a Submit button.
+
+</Section>
+
+<Section id="where-next" title="Where next">
+
+- **[Co-authoring & exchange](/agents/co-authoring)** wraps a live chart with revision checks, delta writes and readiness rules.
+- **[MCP server](/agents/mcp)** shows how `elicitjs-mcp` wires `elicitjs/agent` into a chat card and headless spec checker.
+- **[JSON specs](/json)** documents the declarative JSON grammar that `validateSpec`, `repairSpec` and `createCatalog` operate on.
+
+</Section>

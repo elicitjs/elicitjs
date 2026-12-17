@@ -5,6 +5,7 @@
 //   card_sync     app-only: the card sends the person's rows and picks up the model's
 import { z } from 'zod';
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server';
+import { exchange } from 'elicitjs/agent';
 import { runSpec, summarizeChart, clone } from '../runtime.js';
 import { designNotes } from '../design.js';
 import { changes } from '../../ui/src/readback.js';
@@ -70,33 +71,49 @@ export function registerChartTools(server, charts) {
         'update_chart',
         {
             title: 'Change an ElicitJS chart',
-            description: 'Write all of a chart\'s rows, shaped as read_chart returns them, with the rev it gave; the card picks them up within seconds. If the person changed it since, nothing is written and the result has their rows. Or ask the card to show inline, fullscreen or as pip (floating). To change how it looks, call ask_with_visual with its chartId.',
+            description: 'Write rows (data) or delta ops ([{ op: "add"|"set"|"remove", ... } | { control, index, set }]) with the rev read_chart gave; the card picks them up within seconds. Stale rev is refused with the person\'s rows. Or set display (inline, fullscreen, pip).',
             inputSchema: z.object({
                 chartId: z.string(),
                 data: z.any().optional(),
+                ops: z.array(z.record(z.string(), z.any())).optional(),
                 rev: z.number().int().optional(),
                 display: z.enum(DISPLAY_MODES).optional(),
             }),
             annotations: writes('Change an ElicitJS chart'),
         },
-        wrap(async ({ chartId, data, rev, display }) => {
-            if (data === undefined && !display) return errorResult('Send data (with rev), display, or both.');
+        wrap(async ({ chartId, data, ops, rev, display }) => {
+            if (data === undefined && !ops && !display) return errorResult('Send data or ops (with rev), display, or both.');
+            if (data !== undefined && ops) return errorResult('Send either data or ops, not both.');
             let c = charts.get(chartId);
-            if (data !== undefined) {
+            const hasWrite = data !== undefined || (Array.isArray(ops) && ops.length > 0);
+            if (hasWrite) {
                 if (rev == null) return errorResult(`Send the rev you read with the data. ${readText(charts.read(chartId))}`);
                 if (rev !== c.rev) {
                     c = charts.read(chartId);
                     return { ...errorResult(`Nothing was written: the chart changed since rev ${rev}. Make your change on these rows and send rev ${c.rev}.\n${readText(c)}`), structuredContent: stateOf(c) };
                 }
-                // The library checks the rows against the schema, as it would for setData in a page.
+                // Check whole rows via setData, or apply delta ops through exchange(chart).
                 const r = await runSpec({ spec: c.spec }, {}, ({ charts: mounted, warnings }) => {
                     const chart = mounted[0] && mounted[0].chart;
                     if (!chart) return { problems: ['The chart could not be drawn to check the rows.'] };
                     const before = warnings.length;
-                    try {
-                        chart.setData(data);
-                    } catch (e) {
-                        return { problems: [`setData threw: ${e.message}`] };
+                    if (ops) {
+                        if (c.rev && c.data !== undefined) chart.setData(c.data);
+                        if (c.stage != null) chart.setStage(c.stage);
+                        const ex = exchange(chart);
+                        const applied = ex.apply(ops, { actor: 'agent' });
+                        ex.destroy();
+                        const opProblems = [
+                            ...applied.errors,
+                            ...applied.warnings.map((w) => `[elicit] ${w.code}${w.path ? ` at ${w.path}` : ''}: ${w.message}`),
+                        ];
+                        if (opProblems.length) return { problems: opProblems };
+                    } else {
+                        try {
+                            chart.setData(data);
+                        } catch (e) {
+                            return { problems: [`setData threw: ${e.message}`] };
+                        }
                     }
                     // The chart's own rules, such as a maintainSum total, which setData doesn't apply.
                     const { fix } = designNotes({ json: c.spec, spec: mounted[0].spec, chart, controls: summarizeChart(mounted[0], { includeData: false }).controls, card: true });
@@ -116,7 +133,7 @@ export function registerChartTools(server, charts) {
             }
             if (display) c = charts.write(chartId, { display });
             const lines = [];
-            if (data !== undefined) {
+            if (hasWrite) {
                 lines.push(c.synced
                     ? `Chart ${c.chartId} is at rev ${c.rev}. The card on screen shows your rows within a few seconds, and Undo there takes them back. If the person may not see the card (far up the chat, or closed), draw it again with ask_with_visual and chartId "${c.chartId}".`
                     : `Chart ${c.chartId} is at rev ${c.rev}. No card has synced this chart, so the one on screen may not show your rows: draw it again with ask_with_visual and chartId "${c.chartId}".`);

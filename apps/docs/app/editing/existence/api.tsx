@@ -104,7 +104,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "lock: \"seed\" | true | ((datum, index) => boolean)",
+      "lock: \"seed\" | true | ((datum, index, table?, actor?) => boolean)",
     ],
     options: [
       {
@@ -118,12 +118,12 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "(datum, index) => boolean",
+        name: "(datum, index, table?, actor?) => boolean",
         type: "function",
         default: "—",
         desc: (
           <>
-            Locks rows by their fields, such as <code className="inline">d ={'>'} d.kind === "actual"</code> or <code className="inline">d ={'>'} d.year {'<'}= 1990</code>. Elicit.js calls the predicate again on every render, so an edit that writes a field can lock a row.
+            Locks rows by their fields, table or the active <code className="inline">actor</code> (<code className="inline">&apos;person&apos;</code>, <code className="inline">&apos;agent&apos;</code> or <code className="inline">&apos;seed&apos;</code>), such as <code className="inline">d ={'>'} d.kind === "actual"</code> or <code className="inline">(d, i, t, actor) ={'>'} d.by !== actor</code>. In a JSON spec, write <code className="inline">{'{ "expr": "datum.by != actor" }'}</code>. Elicit.js calls the predicate again on every render, so an edit that writes a field can lock a row.
           </>
         ),
       },

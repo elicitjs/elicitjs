@@ -346,7 +346,7 @@ function createChart(dataset, spec) {
     } = createCompute(chart, {
         schemaSpec, seedSchemaSpec, ui, featureNodes, hierarchyNodes, setsNodes, layoutTables, layoutTableFor, boxHosts,
         fitAxesAt, markContainsGate, contained, setsContained,
-        tableOf, targetTableOf, isLockedIn, checkRows,
+        tableOf, targetTableOf, isLockedIn, checkRows, activeActor: dataset.activeActor,
         nodeBoxRule, nodePortsRule, containsRule, setsContainsRule, channelsDrawing,
         settleNodes, settledNodes, heldStill, activeEdits, fold,
         selectionPrimary, selectionList, commitSelectionEdit, recordHistory, notifyChange,

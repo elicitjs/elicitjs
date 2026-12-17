@@ -31,6 +31,19 @@ describe('check_spec', () => {
         expect(result._meta['elicitjs/check'].ok).toBe(false);
     });
 
+    it('batches multiple compile errors and surfaces repair suggestions in one check_spec call', async () => {
+        const bad = {
+            ...SHARES,
+            mark: { type: 'barZ', channels: { x: 'cat', y: { field: 'n', edit: 'move' } } },
+            constraints: [{ type: 'maintainSm', total: 100 }],
+        };
+        delete bad.marks;
+        const { result, text } = await call(client, 'check_spec', { spec: bad });
+        expect(result._meta['elicitjs/check'].ok).toBe(false);
+        expect(text).toMatch(/maintainSm.*Did you mean:.*maintainSum/);
+        expect(text).toMatch(/Suggested fix \(mark\): Renamed top-level "mark" to "marks"/);
+    });
+
     it('takes a point on a map as [lon, lat]', async () => {
         const map = {
             width: 400, height: 300, title: 'Q', caption: 'Drag to draw around an area.',

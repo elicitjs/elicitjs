@@ -131,24 +131,26 @@ export function createTables(state, deps) {
     const lockPredicates = {};
     /** @type {Record<string, import('../../types').Constraint | null>} */
     const lockConstraints = {};
-    /** @param {string} name @returns {((d: any, i: number) => boolean) | null} */
-    const isLockedIn = (name) => {
-        if (!(name in lockPredicates)) {
+    /** @param {string} name @param {import('../../types').Actor} [actor] @returns {((d: any, i: number) => boolean) | null} */
+    const isLockedIn = (name, actor = 'person') => {
+        const key = `${name}\0${actor}`;
+        if (!(key in lockPredicates)) {
             // Context rows are locked too. `contextRows` is read live; setData and undo rebuild it.
-            const lock = resolveLock(spec.lock, () => seedCounts[name] || 0, name);
-            lockPredicates[name] = !(name in state.contextRows) ? lock
+            const lock = resolveLock(spec.lock, () => seedCounts[name] || 0, name, actor);
+            lockPredicates[key] = !(name in state.contextRows) ? lock
                 : lock ? (d, i) => isContextRow(name, d) || lock(d, i)
                 : (d) => isContextRow(name, d);
         }
-        return lockPredicates[name];
+        return lockPredicates[key];
     };
-    /** @param {string} name @returns {import('../../types').Constraint | null} */
-    const lockRowsIn = (name) => {
-        if (!(name in lockConstraints)) {
-            const pred = isLockedIn(name);
-            lockConstraints[name] = pred ? lockConstraint(pred) : null;
+    /** @param {string} name @param {import('../../types').Actor} [actor] @returns {import('../../types').Constraint | null} */
+    const lockRowsIn = (name, actor = 'person') => {
+        const key = `${name}\0${actor}`;
+        if (!(key in lockConstraints)) {
+            const pred = isLockedIn(name, actor);
+            lockConstraints[key] = pred ? lockConstraint(pred) : null;
         }
-        return lockConstraints[name];
+        return lockConstraints[key];
     };
 
     // `spec.constraints`, bucketed by table (deduped by identity). A constraint
@@ -209,7 +211,7 @@ export function createTables(state, deps) {
     /**
      * @param {string} table
      * @param {any[]} rows the proposed rows
-     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean, tables?: Record<string, any[]> }} [context]
+     * @param {{ activeIndex?: number | null, field?: string, fields?: string[], scales?: any, markChannels?: any, children?: 'remove' | 'keep', preview?: boolean, tables?: Record<string, any[]>, actor?: import('../../types').Actor }} [context]
      *   the touched row and column(s); an edit also passes its scales and channels,
      *   which give a constraint's `domain` (else the schema's), and a removal what
      *   becomes of the nodes inside (`edit.remove({ children })`)
@@ -217,13 +219,14 @@ export function createTables(state, deps) {
      * @returns {any[] | null} the repaired rows, or null if rejected
      */
     const checkRows = (table, rows, context = {}, extra = []) => {
+        const actor = context.actor || 'person';
         // A node removed from a tree takes every row inside it, so the rules below
         // judge the whole removal. A locked row inside refuses it. With
         // `children: 'keep'` they stay, and the edit moves them up (`keptChildren`).
         const inside = context.children === 'keep' ? [] : removedInside(schemaSpec, state.tables, table, rows);
         if (inside.length) {
             const committed = state.tables[table] || [];
-            const locked = isLockedIn(table);
+            const locked = isLockedIn(table, actor);
             if (locked && inside.some((i) => locked(committed[i], i))) {
                 // A preview or a trial (is Remove available?) refuses without a word.
                 if (!context.preview) warn(
@@ -237,7 +240,7 @@ export function createTables(state, deps) {
             const gone = new Set(inside.map((i) => committed[i][key]));
             rows = rows.filter((r) => !r || !gone.has(r[key]));
         }
-        const lockRows = lockRowsIn(table);
+        const lockRows = lockRowsIn(table, actor);
         const invariants = [...constraintsIn(table), ...extra, ...(lockRows ? [lockRows] : [])];
         const tablesView = context.tables || state.tables;
         const cctx = {
@@ -252,7 +255,7 @@ export function createTables(state, deps) {
             // The table as declared: with `schema`, the limit on a value (`valueDomain`).
             seedSchema: seedSchemaSpec ? fieldsOf(seedSchemaSpec, table) : undefined,
             schemaSpec,
-            locked: isLockedIn(table),
+            locked: isLockedIn(table, actor),
             isContext: (/** @type {any} */ d) => isContextRow(table, d),
         };
         let out = rows;

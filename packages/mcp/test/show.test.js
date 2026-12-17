@@ -86,6 +86,39 @@ describe('ask_with_visual', () => {
         expect(text).toMatch(/^Nothing was drawn\. Fix these, then call ask_with_visual again\./);
         expect(text).toMatch(/✗ \[elicit\].*colour/);
     });
+
+    it('auto-repairs unambiguous structural slips and draws on the first try', async () => {
+        const messy = {
+            width: 420, height: 240, title: 'Split', caption: 'Drag a bar.',
+            data: SHARES.data,
+            schema: { cat: ['A', 'B', 'C', 'D'] },
+            mark: {
+                type: 'bary',
+                color: 'teal',
+                channels: { x: 'cat', y: { field: 'n', domain: [0, 100], edit: 'move' } },
+                constraints: { type: 'maintainsum', total: 100, field: 'n', strategy: 'redistribute' },
+            },
+        };
+        const { result, text } = await call(client, 'ask_with_visual', { spec: messy });
+        expect(result.isError).toBeFalsy();
+        expect(text).toMatch(/^Nothing to fix: the card is on screen/);
+        expect(text).toMatch(/Normalized before drawing/);
+        expect(result.structuredContent.spec.marks[0].type).toBe('barY');
+        expect(result._meta['elicitjs/spec'].marks[0].fill).toBe('teal');
+    });
+
+    it('batches multiple compile errors in one response with fuzzy suggestions', async () => {
+        const broken = {
+            ...SHARES,
+            constraints: [{ type: 'maintainSm', total: 100 }],
+            marks: [{ type: 'barZ', channels: { x: 'cat', y: { field: 'n', edit: { type: 'moov' } } } }],
+        };
+        const { result, text } = await call(client, 'ask_with_visual', { spec: broken });
+        expect(result.isError).toBe(true);
+        expect(text).toMatch(/maintainSm.*Did you mean:.*maintainSum/);
+        expect(text).toMatch(/barZ.*Did you mean:.*barY/);
+        expect(text).toMatch(/moov.*Did you mean:.*move/);
+    });
 });
 
 describe('the readback', () => {

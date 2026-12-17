@@ -1,8 +1,8 @@
-import { DocShell } from "../../components/DocShell";
-import { Section } from "../../components/Section";
-import { Lead } from "../../components/Lead";
-import { AgentChat, SetupPrompt, ToolGroups } from "../../components/AgentChat";
-import { McpDemo } from "../../components/McpDemo";
+import { DocShell } from "../../../components/DocShell";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { AgentChat, SetupPrompt, ToolGroups } from "../../../components/AgentChat";
+import { McpDemo } from "../../../components/McpDemo";
 import { setupPrompt, budget, forecast, feeling, gauge, diagram, ranking, rankingCode } from "./_chats";
 
 export default function Layout({ children }) {
@@ -19,7 +19,7 @@ Paste this prompt into your agent. The prompt asks the agent to add the server, 
 
 <SetupPrompt text={setupPrompt} />
 
-[Setup](/mcp/setup) lists the configuration for each client, the three modes and the environment variables.
+[Setup](/agents/mcp/setup) lists the configuration for each client, the three modes and the environment variables.
 
 </Section>
 
@@ -39,7 +39,7 @@ The server's instructions tell the agent to call `ask_with_visual` when an answe
 
 <McpDemo id="agent-decides" />
 
-[Asking in a chat](/mcp/chat) shows the agent changing the card, two writes that conflict, and a spec that the server refuses to draw.
+[Asking in a chat](/agents/mcp/chat) shows the agent changing the card, two writes that conflict, and a spec that the server refuses to draw.
 
 </Section>
 
@@ -94,7 +94,7 @@ Each chat below holds a live card. In some chats you ask for a visual, and in ot
 
 ### Writing a card into your app
 
-In `build` mode, the agent checks the spec with `check_spec`, then writes the card into your code. [Building with an agent](/mcp/build) steps through that loop.
+In `build` mode, the agent checks the spec with `check_spec`, then writes the card into your code. [Building with an agent](/agents/mcp/build) steps through that loop.
 
 <AgentChat
   prompt="Add a question to our onboarding survey where people rank five features."
@@ -108,7 +108,7 @@ In `build` mode, the agent checks the spec with `check_spec`, then writes the ca
 
 <Section id="tools" title="Server tools">
 
-The server offers six tools and two prompts. [Tools reference](/mcp/tools) lists each tool's inputs.
+The server offers six tools and two prompts. [Tools reference](/agents/mcp/tools) lists each tool's inputs.
 
 <ToolGroups groups={[
   { title: "Ask in a chat", text: "ask_with_visual shows a card in the conversation. read_chart reads the card's current rows, and update_chart writes new rows to the card. Your changes and the agent's changes appear on the same card.", tools: ["ask_with_visual", "read_chart", "update_chart"] },

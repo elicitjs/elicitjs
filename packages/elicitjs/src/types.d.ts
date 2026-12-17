@@ -95,16 +95,54 @@ export interface FieldSchema {
   to?: string;
 }
 
+// Who initiated a write to the dataset. `'person'` is the default for pointer
+// gestures and direct calls; `'agent'` marks co-authoring writes; `'seed'` is
+// the initial data.
+export type Actor = 'person' | 'agent' | 'seed';
+
+export type ChangeSource = 'edit' | 'set' | 'domain' | 'apply' | 'undo' | 'redo';
+
+export interface RowOp {
+  op: 'add' | 'set' | 'remove';
+  table?: string;
+  index?: number;
+  key?: unknown;
+  row?: Datum;
+  values?: Record<string, unknown>;
+  field?: string;
+  value?: unknown;
+}
+
+export interface ApplyOptions {
+  actor?: Actor;
+}
+
+export interface ChangeInfo {
+  actor: Actor;
+  step: number;
+  source: ChangeSource;
+  ops?: RowOp[];
+}
+
+export interface TouchedEntry {
+  table: string;
+  index: number;
+  key?: unknown;
+  fields: string[];
+  actor: Actor;
+}
+
 // Which rows of the dataset are READ-ONLY (see DatasetSpec.lock, core/lock.js).
 // 'seed' (or true) fixes the rows the dataset was seeded with — they are given, not
 // elicited — and leaves every row an edit adds free. A predicate locks rows by
 // what they are (`d => d.year <= 1990`).
-// `table` is the name of the table the row belongs to — so one predicate can lock
-// a network's seeded nodes while leaving its links free.
+// `table` is the name of the table the row belongs to; `actor` is who is attempting
+// the write (`'person'` or `'agent'`), so a spec can lock agent-authored rows from
+// the person while letting the agent update them (`datum.by != actor`).
 export type LockSpec =
   | 'seed'
   | boolean
-  | ((datum: Datum, index: number, table?: string) => boolean);
+  | ((datum: Datum, index: number, table?: string, actor?: Actor) => boolean);
 
 // Which rows are CONTEXT (see DatasetSpec.context, core/lock.js): reference rows of
 // the elicited table — observed history behind a forecast — that are drawn, read-
@@ -3083,7 +3121,7 @@ export interface DatasetSpec {
   // single-table dataset). Hover previews never fire it.
   // Declared as a METHOD, not a function-valued property, so it stays bivariant: a
   // single-table consumer (every widget) may hand in a plain (rows: Datum[]) => void.
-  onChange?(data: Datum[] | Record<string, Datum[]>): void;
+  onChange?(data: Datum[] | Record<string, Datum[]>, info?: ChangeInfo): void;
   // NO index signature: the key set is CLOSED (see ChartSpec).
 }
 
@@ -3212,7 +3250,7 @@ export interface WidgetOptions {
   // The question prompt, drawn into the top margin. Default '': no prompt.
   question?: string;
   // Called with the committed dataset after each answer.
-  onChange?: (data: Datum[]) => void;
+  onChange?: (data: Datum[], info?: ChangeInfo) => void;
   width?: number;
   height?: number;
   // Active-stage gate for the widget's edit(s) — set to place the instrument in a
@@ -3239,7 +3277,7 @@ export type DataFor<S> = S extends FieldMapInput ? Datum[]
     : DatasetData;
 
 type DatasetEvents<D> = {
-  change: [data: D];
+  change: [data: D, info: ChangeInfo];
   select: [primary: RowRef | null, all: RowRef[]];
   hover: [row: RowRef | null];
 };
@@ -3263,6 +3301,9 @@ export interface Dataset<D extends DatasetData = DatasetData> {
   // (edit.axis.*) reshaped. The caller's original spec.schema is never mutated.
   // The original table shape, with type names and domain arrays expanded to field objects.
   getSchema(): SchemaOutput;
+  // Every row whose cells have been explicitly modified since the seed or last setData(),
+  // with which fields were touched and by which actor. Survives returning a value to its seed.
+  getTouched(): TouchedEntry[];
   // Replace the rows and re-render. Bypasses constraints (trusted seed/reset).
   // Clears history and selection. A non-empty selection fires select(null, []).
   setData(data: Datum[] | Record<string, Datum[]>): void;
@@ -3273,7 +3314,7 @@ export interface Dataset<D extends DatasetData = DatasetData> {
    * warns) when the field is not declared. An unchanged domain returns false
    * without a warning, a history entry or a change event.
    */
-  setDomain(field: string, domain: any[] | null, options?: { table?: string }): boolean;
+  setDomain(field: string, domain: any[] | null, options?: { table?: string; actor?: Actor }): boolean;
   /**
    * Write one cell from outside any chart: a slider, an input, a script. The
    * proposal runs the table's constraints and then the lock, as an edit's does
@@ -3285,7 +3326,13 @@ export interface Dataset<D extends DatasetData = DatasetData> {
    * is unchanged; false with a warning for an undeclared field, an index out of
    * range, or a value the field's type cannot hold.
    */
-  set(field: string, value: any, options?: { index?: number; table?: string }): boolean;
+  set(field: string, value: any, options?: { index?: number; table?: string; actor?: Actor }): boolean;
+  /**
+   * Apply one or more row-level authoring ops (`add`, `set`, `remove`) as a single
+   * undoable step. Runs schema coercion, constraints, actor-aware locks and ref/tree/sets
+   * invariants. Returns whether any op committed.
+   */
+  apply(ops: RowOp | RowOp[], options?: ApplyOptions): boolean;
   // Step back / forward one GESTURE. A drag is one entry however many commits it
   // made along the way; a click or a typed commit is its own. Both restore the
   // dataset AND the schema (an axis edit reshapes a domain) and fire 'change'.
@@ -3301,9 +3348,9 @@ export interface Dataset<D extends DatasetData = DatasetData> {
   // or a control inside it draws first; one left open draws at the end of the
   // task). `change` still fires per commit. Undo, redo and `setData` close it;
   // calling the closer twice is harmless.
-  transaction(): () => void;
+  transaction(options?: { actor?: Actor }): () => void;
   // Closes on return or throw. Completed writes survive an exception.
-  transaction<T>(run: () => T & (T extends PromiseLike<unknown> ? never : unknown)): void;
+  transaction<T>(run: () => T & (T extends PromiseLike<unknown> ? never : unknown), options?: { actor?: Actor }): void;
   // Subscribe to committed changes ('change': (data)), selection changes
   // ('select': (primary | null, all), as getSelection and getSelectionAll report
   // them) or hover changes ('hover': (row | null), the dataset's hovered row as
