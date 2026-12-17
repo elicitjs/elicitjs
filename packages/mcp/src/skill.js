@@ -30,22 +30,12 @@ export function headings(text) {
 }
 
 /**
- * One `##` section by heading. Matches the exact heading, then a unique prefix,
- * then the one heading that holds every word. Returns null when none or several match.
+ * One `##` section by its whole heading, ignoring case. A part of a heading matches
+ * nothing: "start" is not "Seed, or start neutral". Returns null when none matches.
  */
 export function section(text, query) {
-    const all = headings(text);
     const q = String(query).trim().toLowerCase();
-    let hit = all.find((h) => h.toLowerCase() === q);
-    if (!hit) {
-        const prefix = all.filter((h) => h.toLowerCase().startsWith(q));
-        if (prefix.length === 1) hit = prefix[0];
-    }
-    if (!hit) {
-        const words = q.split(/\s+/).filter(Boolean);
-        const every = all.filter((h) => words.every((w) => h.toLowerCase().includes(w)));
-        if (every.length === 1) hit = every[0];
-    }
+    const hit = headings(text).find((h) => h.toLowerCase() === q);
     if (!hit) return null;
     const start = text.indexOf(`## ${hit}`);
     const next = text.indexOf('\n## ', start + 3);

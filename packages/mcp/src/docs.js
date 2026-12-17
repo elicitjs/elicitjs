@@ -203,7 +203,7 @@ export function readDoc(id, { inlineExamples = false } = {}) {
     if (raw.startsWith('example:')) {
         const ex = c.examples.get(raw);
         if (!ex) return null;
-        return { kind: 'example', id: ex.id, title: ex.title || null, blurb: ex.blurb || null, page: ex.route, url: ex.route ? DOCS_SITE + ex.route : null, text: ex.code, json: ex.json || null };
+        return { kind: 'example', id: ex.id, title: ex.title || null, blurb: ex.blurb || null, try: ex.try || null, page: ex.route, url: ex.route ? DOCS_SITE + ex.route : null, text: ex.code, json: ex.json || null };
     }
     if (raw.startsWith('lib/')) {
         const [file, section] = raw.slice(4).split('#');

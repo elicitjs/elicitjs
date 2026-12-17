@@ -20,6 +20,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import { LIB_DIR } from './config.js';
 import { createScope } from './scope.js';
 import { warningLine } from './report.js';
+import { keyFields } from '../ui/src/readback.js';
 
 const ASSETS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets');
 
@@ -315,21 +316,48 @@ export function describeSpec(spec) {
     return out;
 }
 
-/** Every edit name in the spec, with where it sits: the handles `simulate` can drive. */
-export function listControls(spec) {
-    const out = [];
-    const push = (e, where) => e && e.name && out.push({ name: e.name, type: e.type, gesture: e.gesture, ...(e.pick && e.pick !== 'direct' ? { pick: e.pick } : {}), ...where, ...(e.__autoNamed ? { autoNamed: true } : {}) });
+/** Call `fn(edit, where)` for every edit on the spec's marks (channels, edits, parts) and elements. */
+function eachEdit(spec, fn) {
     const walk = (m, label) => {
         for (const [ch, c] of Object.entries(m.channels || {})) {
-            if (c && typeof c === 'object' && c.edit) push(c.edit, { mark: label, channel: ch, field: c.field });
+            if (c && typeof c === 'object' && c.edit) fn(c.edit, { mark: label, channel: ch, field: c.field });
         }
-        for (const e of m.edits || []) push(e, { mark: label });
+        for (const e of m.edits || []) fn(e, { mark: label });
         for (const [j, p] of (m.parts || []).entries()) walk(p, `${label}.p${j}:${p.type}`);
     };
     flattenMarks(spec && spec.marks).forEach((m, i) => walk(m, `m${i}:${m.type}`));
     ((spec && spec.elements) || []).forEach((el, i) => {
-        for (const e of [el.edit, ...(el.edits || [])].filter(Boolean)) push(e, { element: `e${i}:${el.type}` });
+        for (const e of [el.edit, ...(el.edits || [])].filter(Boolean)) fn(e, { element: `e${i}:${el.type}` });
     });
+}
+
+/**
+ * Record in `fired` the name of each named edit whose `apply` returns a result,
+ * whatever drove it: a control, a stroke or a click. `apply` is wrapped on the edit
+ * object itself, so the copies the engine makes of an edit carry the wrapper too.
+ * @param {any} spec
+ * @param {Set<string>} fired
+ */
+const WATCHED = Symbol('elicitjs-mcp.watched');
+function watchEdits(spec, fired) {
+    eachEdit(spec, (e) => {
+        if (!e || !e.name || typeof e.apply !== 'function' || e.apply[WATCHED]) return;
+        const apply = e.apply;
+        const name = e.name;
+        const watched = function (...args) {
+            const result = apply.apply(this, args);
+            if (result !== undefined && result !== null) fired.add(name);
+            return result;
+        };
+        watched[WATCHED] = true;
+        try { e.apply = watched; } catch { /* a frozen edit stays unwatched */ }
+    });
+}
+
+/** Every edit name in the spec, with where it sits: the handles `simulate` can drive. */
+export function listControls(spec) {
+    const out = [];
+    eachEdit(spec, (e, where) => e && e.name && out.push({ name: e.name, type: e.type, gesture: e.gesture, ...(e.pick && e.pick !== 'direct' ? { pick: e.pick } : {}), ...where, ...(e.__autoNamed ? { autoNamed: true } : {}) }));
     const dedup = new Map();
     for (const c of out) if (!dedup.has(c.name)) dedup.set(c.name, c);
     return [...dedup.values()];
@@ -447,8 +475,11 @@ async function runOnce(input, opts, during, asJson) {
     /** Name the edits and capture the scales the renderer gets each frame. */
     const prepare = (spec) => {
         const view = {};
+        // The names of the edits a step ran, so check_spec can say which no step answered.
+        const fired = new Set();
         if (spec && typeof spec === 'object') {
             autoNameEdits(spec);
+            watchEdits(spec, fired);
             // `stroke`/`click` steps need the scales and plot size to turn data
             // units into the inner pixels a gesture carries.
             // A renderer is a name ('svg' | 'canvas') or an instance, as in the library.
@@ -466,15 +497,15 @@ async function runOnce(input, opts, during, asJson) {
                 },
             });
         }
-        return { spec, view };
+        return { spec, view, fired };
     };
 
-    /** @type {{ chart: any, spec: any, view: any }[]} */
+    /** @type {{ chart: any, spec: any, view: any, fired: Set<string> }[]} */
     const created = [];
     const track = (make, spec) => {
         const p = prepare(spec);
         const chart = make(p.spec);
-        created.push({ chart, spec: p.spec, view: p.view });
+        created.push({ chart, spec: p.spec, view: p.view, fired: p.fired });
         patchDataset(chart.dataset);
         return chart;
     };
@@ -617,6 +648,15 @@ export function summarizeChart(c, { includeData = true } = {}) {
 /** Data units -> inner pixels through the chart's own x/y scales. */
 function toPixels(view, pt) {
     if (!view || !view.scales) throw new Error('no scales captured yet (has the chart rendered?)');
+    // A map has no x or y scale: a point is [lon, lat], and the projection places both at once.
+    const projection = view.scales.projection;
+    if (projection && typeof projection.apply === 'function') {
+        const [lon, lat] = Array.isArray(pt) ? pt : [pt.lon ?? pt.x, pt.lat ?? pt.y];
+        if (lon == null || lat == null) throw new Error('on a map a point is [lon, lat]');
+        const px = projection.apply([lon, lat]);
+        if (!px || px.some((v) => v == null || Number.isNaN(v))) throw new Error(`${JSON.stringify([lon, lat])} is not on the map`);
+        return { x: px[0], y: px[1] };
+    }
     const [vx, vy] = Array.isArray(pt) ? pt : [pt.x, pt.y];
     const enc = (axis, v, fallback) => {
         if (v == null) return fallback;
@@ -657,6 +697,34 @@ function strokePath(view, points, samples) {
  *   { stroke: [[x, y], ...] }     a pointer drag through points in DATA units
  *   { click: [x, y] } { dblclick: [x, y] }   a press at a point in data units
  */
+/**
+ * The row a step names for an edit: an index in the edit's table, or the row's key
+ * (a node's id), looked up in that table first and then in the others.
+ */
+function rowOf(chart, name, ref) {
+    const info = (chart.edits() || []).find((e) => e.name === name);
+    const table = info ? info.table : null;
+    if (typeof ref !== 'string') return { table, index: ref };
+    const data = chart.getData();
+    const tables = Array.isArray(data) ? { data } : data || {};
+    const keys = keyFields(chart.getSchema());
+    const order = [table, ...Object.keys(tables)].filter((t, i, all) => t != null && all.indexOf(t) === i);
+    for (const t of order) {
+        const key = keys[t] || (Array.isArray(data) ? keys.data : null);
+        const i = key && Array.isArray(tables[t]) ? tables[t].findIndex((r) => r && String(r[key]) === ref) : -1;
+        if (i >= 0) return { table: t, index: i };
+    }
+    throw new Error(`no row has the key ${JSON.stringify(ref)}; a row is named by its index or its key`);
+}
+
+/** The centre of a row's drawn body, in inner pixels. */
+function centreOf(chart, { table, index }) {
+    const drawn = chart.scene(table ? { table, index } : { index }).filter((n) => n.center && !n.channel);
+    const node = drawn.find((n) => n.editable) || drawn[0];
+    if (!node) throw new Error(`row ${index}${table ? ` of ${table}` : ''} is not drawn`);
+    return { x: node.center.x, y: node.center.y };
+}
+
 export function applyStep(chart, step, view) {
     if (step.stroke) {
         const pts = strokePath(view, step.stroke, step.samples ?? 12);
@@ -674,11 +742,22 @@ export function applyStep(chart, step, view) {
         return { pixels: p };
     }
     if (step.control != null) {
-        const ctl = chart.control(String(step.control), step.index ?? 0);
+        const index = rowOf(chart, String(step.control), step.index ?? 0);
+        const ctl = chart.control(String(step.control), index.index);
+        // A drag that starts on one row and drops on another: a link between two boxes, a card into a column.
+        if ('to' in step) {
+            const from = centreOf(chart, index), to = centreOf(chart, rowOf(chart, String(step.control), step.to));
+            ctl.emit({ type: 'dragstart', ...from });
+            for (let k = 1; k <= 6; k++) ctl.emit({ type: 'drag', x: from.x + ((to.x - from.x) * k) / 6, y: from.y + ((to.y - from.y) * k) / 6 });
+            ctl.emit({ type: 'dragend', ...to });
+            return { pixels: { from, to } };
+        }
         if ('accepts' in step) return { accepts: ctl.accepts() };
+        // An edit that takes its place from the pointer and has no pointer gesture (a menu's "add").
+        if ('at' in step) { const p = toPixels(view, step.at); ctl.emit({ type: typeof step.fire === 'string' ? step.fire : 'commit', ...p }); return { pixels: p }; }
         if ('fire' in step) { ctl.fire(typeof step.fire === 'string' ? step.fire : undefined); return {}; }
         if ('set' in step) { ctl.set(step.set); return {}; }
-        throw new Error('a control step needs `set`, `fire` or `accepts`');
+        throw new Error('a control step needs `set`, `fire`, `at` or `accepts`');
     }
     if (step.undo) return { moved: chart.undo() };
     if (step.redo) return { moved: chart.redo() };

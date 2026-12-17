@@ -1,46 +1,65 @@
-# Building ElicitJS into an app
+# Building ElicitJS into a page or an app
 
-For an agent writing code in a project: a page, a survey, an app. The spec is the same grammar as in the guide; here it lives in your code and you may use JavaScript.
+## Install
 
-## Install and mount
+- **A project with a build:** `npm install elicitjs d3` (ESM only, d3 v7 as a peer), then `import { Elicit, compile } from "elicitjs"`. In React or Vue, create the chart in an effect and call `chart.destroy()` on cleanup.
+- **A plain page, or one opened from disk:** load `elicitjs.js`, a classic script that sets `window.elicitjs`, d3 included. Without the tools, map `elicitjs` and `d3` in an import map (`elicitjs_docs("start#install")`).
 
-`npm install elicitjs` (d3 v7 is a peer). ESM only.
+## The page
 
-```js
-import { Elicit, plot, edit, constraints } from "elicitjs";
-const chart = Elicit({ width: 420, height: 250, data, schema, marks: [plot.barY({ channels: { x: "cat", y: { field: "n", edit: edit.move() } } })] });
-container.append(chart.dom());
+```html
+<div id="chart"></div>
+<script src="elicitjs.js"></script>
+<script>
+  const { Elicit, compile, widgets, ui } = window.elicitjs;
+  const spec = { /* the spec check_spec passed, unchanged */ };
+  const chart = Elicit(compile(spec));
+  document.getElementById("chart").append(chart.dom());
+  // A board widget's own controls.
+  const own = spec.widget && widgets[spec.widget.type].ui;
+  if (own) ui.attach(chart, own(chart));
+  chart.on("change", (rows) => console.log(rows)); // The rows are the answer.
+</script>
 ```
 
-A JSON spec works too: `Elicit(compile(spec))`. A plain HTML page with no bundler maps `d3` and `elicitjs` in an import map (`elicitjs_docs("start#install")`). A page that must open from disk or offline: `export_html` with `"library": "file"` writes `elicitjs.js` (a classic script that sets `window.elicitjs`, d3 included) beside a small page; write your own page with `<script src="elicitjs.js"></script>` and `const { Elicit, compile } = window.elicitjs;`. In React or Vue, create the chart in an effect on a container element and call `chart.destroy()` on cleanup.
+`export_html` with a spec and `"library": "file"` writes this page and `elicitjs.js`: edit the page in place. `change` fires after each committed edit with a copy of the rows; `getData()` reads them at any time and `setData(rows)` restores them. JavaScript also takes functions, `edit.custom` and `ui.attach` ([code.md](code.md)).
 
-## Read and write the answer
+## The page mounts specs and reads rows
 
-- `chart.on("change", (rows) => …)` or `onChange` in the spec fires after each committed edit with a copy of the rows. `chart.getData()` reads them at any time. Save these rows: they are the answer. Store the installed `elicitjs` version beside them, so an answer can be read again after an upgrade.
-- `chart.setData(rows)` seeds or restores rows; `chart.undo()`, `redo()`, `getStage()`, `nextStage()` drive history and stages from your own buttons.
-- Several charts over one dataset stay in step: `elicitjs_docs("dataset")`.
+- The page's code mounts each spec unchanged and reads the rows. A count of what is left, a hint or a label is a guide in the spec: `remaining`, `tip`, `annotate`.
+- A second part of the question is a second spec in a second `<div>`. Add nothing the question did not ask for, and no buttons for what a widget's own controls do.
+- Never rebuild or re-mount a chart inside its own `change` handler: the drag stops after one step.
+- Put no element over the chart that takes the pointer.
 
-## What code adds over JSON
+## Finishing a card
 
-- Pass functions directly: `fill: (d) => …`, `format: (v) => …`, a predicate `lock`.
-- `edit.custom((ctx) => newRow)` writes your own gesture logic.
-- `ui.attach(chart, [ui.network(), ui.contextMenu(…)])` adds menus, icons and handles (`elicitjs_docs("ui")`).
-- `registerFunction(name, fn)` lets a JSON spec name your function as `{ "fn": name }`.
-- Themes, sizing and app-wide defaults: `elicitjs_docs("theming")`, `elicitjs_docs("sizing")`.
+Write these into the first spec.
 
-## Test before you write the file
+| The card should | Write |
+|---|---|
+| Fit its container, a phone too | `"responsive": "reflow"` at the top (`"scale"` keeps the aspect ratio) |
+| Take whole numbers or steps | `{ "type": "snap", "step": 1, "field": "n" }` in `constraints`, before `maintainSum` |
+| Stay in range | `{ "type": "clamp", "min": 0, "max": 100, "field": "n" }` |
+| Show each value on its mark | a `text` mark after it, with the mark's `x` and `y` and `"text": { "field": "n" }`, `"dy": -6`, `"lineAnchor": "bottom"` |
+| Let a press anywhere in a column grab its bar | `"pick": "nearest"` on the `move` edit |
+| Show what is left of a total | `maintainSum` with `"strategy": "cap"`, and `{ "type": "remaining" }` in `guides` |
+| Hold one answer, placed by a click | `"data": []`, `{ "type": "count", "max": 1 }`, and `"edits": [{ "type": "create" }]` on the mark |
+| Give one mark two gestures | `"when"` on each edit: `"plain"`, `"shift"`, `"alt"`, `"near"`, `"far"` |
+| Keep words on the plot under the pointer | `"yield": false` on the `annotate` guide |
 
-`check_spec` takes your spec as JSON or as `code` (`elicitjs_docs("code")`): it lists what to fix, answers it with `steps`, and renders it with `render: "png"`. These tools run the elicitjs version they report; install the same version in the project. `export_html` without `library` writes one self-contained demo page (~650 KB); don't edit inside it.
+## Adapting a widget
+
+A widget takes its own options (`elicitjs_docs("<widget>")`, or `<Name>Options` in `types.d.ts`): read them before you leave the widget for marks. This allocation starts at zero, takes whole points, shows each bar's points and the points left:
+
+```json
+{ "widget": { "type": "allocation", "question": "Split 100 points across the goals.",
+    "options": ["Housing", "Transit", "Parks"], "total": 100,
+    "strategy": "cap", "step": 1, "labels": true },
+  "caption": "Drag a bar up to give it points." }
+```
+
+Keys beside `"widget"` replace the widget's own key whole: carry over what you keep.
 
 ## Verify
 
-1. `elicitjs` and `d3` are in the project's `package.json`, installed with its package manager.
-2. The chart mounts with no `[elicit]` warning in the console ([warnings.md](warnings.md)).
-3. The rows from `change` or `getData()` are saved where the app keeps its data, and `setData` restores them on reload.
-4. In React or Vue, `chart.destroy()` runs on unmount: mount, unmount and mount again, and only one chart is on the page.
-5. Every gesture still works at phone width and by touch.
-
-## Sources
-
-- https://elicitjs.github.io/start.md: install, mount and read the answer.
-- https://elicitjs.github.io/llms.txt: every docs page.
+The `check_spec` steps are the test of the gestures: the page mounts the same spec, so do not repeat them in the page. Load the page once at desktop width and once at phone width. The chart mounts with no `[elicit]` warning ([warnings.md](warnings.md)), and the rows reach where the page sends them.

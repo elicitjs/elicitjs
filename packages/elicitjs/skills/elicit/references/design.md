@@ -1,6 +1,6 @@
 # Designing a new technique
 
-Use this when no widget or example fits, or the person asks for something new. Compose it from the marks, edits, constraints and guides the grammar has. In a chat, write JSON only; in an app, JavaScript too ([build.md](build.md)).
+Use this when no candidate in the options references fits ([options-quantities.md](options-quantities.md), [options-choices.md](options-choices.md), [options-structure.md](options-structure.md)), or the person asks for something new. Compose the technique from the marks, edits, constraints and guides the grammar has. In a chat, write JSON only; in an app, JavaScript too ([build.md](build.md)).
 
 ## Principles
 

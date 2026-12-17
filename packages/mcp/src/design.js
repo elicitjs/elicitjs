@@ -66,8 +66,13 @@ export function designNotes({ json, spec, chart, controls, card = false }) {
             const field = c.field || (c.options && c.options.field) || (written.length === 1 ? written[0] : null);
             if (typeof total !== 'number' || !field) continue;
             const sum = rows.reduce((s, r) => s + (Number(r[field]) || 0), 0);
-            if (!close(sum, total)) {
-                fix.push(`The starting "${field}" values add up to ${+sum.toFixed(6)}, but maintainSum keeps ${total}: the first drag will jump the other values. Seed values that add up to ${total}.`);
+            // 'cap' (the default) holds the sum at or under the total, so a card may start below it:
+            // bars at zero with points left to give. The other strategies keep the sum at the total.
+            const cap = !c.options.strategy || c.options.strategy === 'cap';
+            if (cap ? sum > total && !close(sum, total) : !close(sum, total)) {
+                fix.push(cap
+                    ? `The starting "${field}" values add up to ${+sum.toFixed(6)}, over the ${total} that maintainSum allows: the first drag will be refused or cut. Seed values that add up to ${total} or less.`
+                    : `The starting "${field}" values add up to ${+sum.toFixed(6)}, but maintainSum keeps ${total}: the first drag will jump the other values. Seed values that add up to ${total}.`);
             }
         }
     }

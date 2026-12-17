@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as A from 'elicitjs/authoring';
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { connect, call, SHARES } from './helpers.js';
-import { loadSkill, section, SKILL_URI } from '../src/skill.js';
+import { loadSkill, section, headings, SKILL_URI } from '../src/skill.js';
 import { instructions } from '../src/server.js';
 import { WIDGET_PURPOSE, BOARD_DATA } from '../src/recipes.js';
 
@@ -68,12 +68,12 @@ describe('the local server', () => {
         }
     }, 60000);
 
-    it('matches a section by prefix or by its words', () => {
-        const { body, references } = loadSkill();
-        expect(section(references.spec, 'model')).toMatch(/^## The model/);
-        expect(section(references.spec, 'the model')).toMatch(/^## The model/);
-        expect(section(body, 'pick job')).toMatch(/^## Pick the job/);
-        expect(section(body, 'what it can draw')).toMatch(/A diagram, mind map/);
+    it('matches a section by its whole heading only, ignoring case', () => {
+        const { body } = loadSkill();
+        const heading = headings(body).find((h) => h.includes(' '));
+        expect(section(body, heading.toLowerCase())).toMatch(new RegExp(`^## ${heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+        expect(section(body, heading.split(' ').at(-1))).toBeNull();
+        expect(section(body, heading.slice(0, -1))).toBeNull();
     });
 
     it('asks for a spec when check gets none', async () => {
@@ -149,7 +149,9 @@ describe('the modes', () => {
         const { tools } = await client.listTools();
         expect(tools.map((t) => t.name).sort()).toEqual(['check_spec', 'elicitjs_docs', 'export_html']);
         const text = instructions('build');
-        expect(text).toMatch(/elicitjs_docs "build"/);
+        expect(text).toContain('First call elicitjs_docs once, with a list.');
+        expect(text).toContain('["build", "<widget>"]');
+        expect(text).toContain('Otherwise ["guide", "build"]');
         expect(text).not.toMatch(/ask_with_visual/);
         expect((await call(client, 'elicitjs_docs', { q: 'build' })).text).toBe(loadSkill().references.build);
         const design = await client.getPrompt({ name: 'design_elicitation', arguments: { goal: 'a glyph' } });

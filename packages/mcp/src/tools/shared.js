@@ -5,6 +5,47 @@ import { keep, recall, applyPatch } from '../specs.js';
 export const json = (v) => JSON.stringify(v, null, 2);
 /** One line per value: the compact form results use, to keep them short. */
 export const compact = (v) => JSON.stringify(v, (_k, x) => (x instanceof Date ? x.toISOString() : x));
+/** Keys that hold the grammar (marks, edits, …) rather than data: their arrays are never shortened. */
+const GRAMMAR = new Set(['marks', 'parts', 'edits', 'constraints', 'constrain', 'guides', 'elements', 'layout', 'looks', 'axes', 'legends']);
+/** An example's JSON prints whole up to this length; past it, its long data arrays are shortened. */
+export const EXAMPLE_BUDGET = 3000;
+
+/**
+ * An example's JSON in the compact form, with its long data arrays (rows, GeoJSON
+ * features, coordinates, at any depth) cut to their first two items and a marker
+ * that says how many were left out, largest first, until it fits `budget` and no
+ * array left is over 300 characters, so every long array reads the same way.
+ * @returns {{ text: string, cut: boolean }}
+ */
+export function compactExample(value, budget = EXAMPLE_BUDGET) {
+    let text = compact(value);
+    if (text.length <= budget) return { text, cut: false };
+    const copy = JSON.parse(text);
+    for (let round = 0; round < 500; round++) {
+        // The largest array that holds data, not grammar, with more than two items.
+        let best = null;
+        const walk = (v, key) => {
+            if (Array.isArray(v)) {
+                if (!GRAMMAR.has(key) && v.length > 2 && !(typeof v[v.length - 1] === 'string' && v[v.length - 1].startsWith('… '))) {
+                    const size = compact(v).length;
+                    if (!best || size > best.size) best = { arr: v, size };
+                }
+                v.forEach((x) => walk(x, key));
+            } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, k);
+        };
+        walk(copy, null);
+        // A short list, such as a domain of four names, stays whole.
+        if (!best || best.size < 200 || (text.length <= budget && best.size <= 300)) break;
+        const left = best.arr.length - 2;
+        best.arr.splice(2, left, `… ${left} more rows left out`);
+        text = compact(copy);
+    }
+    return { text, cut: true };
+}
+
+/** The line under a shortened example. */
+export const cutLine = (id, size = 0) => `The data above was shortened: the structure is whole, so write your own rows in its place. elicitjs_docs "${id}#full" prints it all${size ? ` (${size.toLocaleString('en-US')} characters)` : ''}.`;
+
 /** Rows for the model: compact, with float noise rounded off (55.00000000000001 → 55). */
 export const rowsText = (rows) => JSON.stringify(rows, (_k, x) => (typeof x === 'number' ? Math.round(x * 1e6) / 1e6 : x instanceof Date ? x.toISOString() : x));
 export const textResult = (v) => ({ content: [{ type: 'text', text: typeof v === 'string' ? v : json(v) }] });
