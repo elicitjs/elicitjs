@@ -198,7 +198,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-W6TG68/elicitjs-out."
+          "description": "With render: also save the picture here. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-TK5MB1/elicitjs-out."
         }
       ],
       "modes": [
@@ -240,7 +240,7 @@
           "name": "file",
           "type": "string",
           "required": false,
-          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-W6TG68/elicitjs-out."
+          "description": "Output path. A relative path goes under /private/var/folders/w3/63wl6cvn3d3d4jml_70b7v9h0000gn/T/elicitjs-demos-TK5MB1/elicitjs-out."
         },
         {
           "name": "title",

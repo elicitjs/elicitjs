@@ -225,7 +225,7 @@ export const JSON_KEYWORDS: Record<string, JsonKeyword> = {
 };
 
 export const JSON_OWNERS: Record<string, Record<string, JsonSignature>> = {
-  "spec": {"lock":["datum","index","table"],"context":["datum","index","table"],"onChange":"fn","projection":"fn"},
+  "spec": {"lock":["datum","index","table","actor"],"context":["datum","index","table"],"onChange":"fn","projection":"fn"},
   "scales": {"*":"fn"},
   "channel": {"fn":["datum","index","data"],"scale":"fn"},
   "mark": {"fill":["datum","index","data"],"stroke":["datum","index","data"],"strokeWidth":["datum","index","data"],"strokeDash":["datum","index","data"],"opacity":["datum","index","data"],"fillOpacity":["datum","index","data"],"strokeOpacity":["datum","index","data"],"size":["datum","index","data"],"symbol":["datum","index","data"],"text":["datum","index","data"],"fontSize":["datum","index","data"],"fontWeight":["datum","index","data"],"fontStyle":["datum","index","data"],"fontFamily":["datum","index","data"],"textAnchor":["datum","index","data"],"lineAnchor":["datum","index","data"],"dx":["datum","index","data"],"dy":["datum","index","data"],"angle":["datum","index","data"],"image":["datum","index","data"],"src":["datum","index","data"],"tip":["datum","ctx"],"contains":["datum","index","data"],"where":["datum","index","data"]},

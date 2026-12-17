@@ -38,7 +38,8 @@ export default function Layout({ children }) {
   name="update_chart"
   inputs={{
     chartId: "The chart to change.",
-    data: "All of the chart's rows, in the shape that `read_chart` returns them. `data` requires `rev`.",
+    data: "All of the chart's rows, in the shape that `read_chart` returns them. Send `data` or `ops`, not both; both require `rev`.",
+    ops: "Delta operations to apply through `exchange(chart)`: `{ op: \"add\" | \"set\" | \"remove\", … }` or `{ control, index, set | fire }`. Requires `rev`.",
     rev: "The `rev` that `read_chart` returned. The server refuses a write made on an older `rev`.",
     display: "Asks the host to show the card `inline`, `fullscreen` or as `pip`, a floating window.",
   }}

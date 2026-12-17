@@ -10,8 +10,8 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "chart.transaction(run) → void",
-      "chart.transaction() → () => void",
+      "chart.transaction(run, { actor? }?) → void",
+      "chart.transaction({ actor? }?) → () => void",
       "chart.undo() → boolean",
       "chart.redo() → boolean",
       "chart.canUndo() → boolean",
@@ -19,10 +19,14 @@ export const api: ApiEntry[] = [
     ],
     options: [
       {
-        name: "transaction(run) / transaction()",
+        name: "transaction(run, options?) / transaction(options?)",
         type: "→ void / () => void",
         default: "—",
-        desc: "Groups several writes into one undo step. Pass a synchronous callback, or call the returned function to close the group when your gesture ends.",
+        desc: (
+          <>
+            Groups several writes into one undo step. Pass a synchronous callback, or call the returned function to close the group when your gesture ends. Pass <code className="inline">{'{ actor }'}</code> (<code className="inline">&apos;person&apos;</code> or <code className="inline">&apos;agent&apos;</code>) to attribute the transaction.
+          </>
+        ),
       },
       {
         name: "gesture",
@@ -52,11 +56,11 @@ export const api: ApiEntry[] = [
       },
       {
         name: "what a snapshot holds",
-        type: "data + schema + size",
+        type: "data + schema + size + touched",
         default: "—",
         desc: (
           <>
-            A snapshot holds the rows, the schema and the chart size. <code className="inline">edit.axis.*</code> writes the schema&rsquo;s <b>domain</b> and can grow the chart, so undoing a category addition restores the domain, the rows and the size together.
+            A snapshot holds the rows, the schema, the chart size and the dataset&rsquo;s touched cells (<code className="inline">getTouched()</code>). <code className="inline">edit.axis.*</code> writes the schema&rsquo;s <b>domain</b> and can grow the chart, so undoing a category addition restores the domain, the rows and the size together.
           </>
         ),
       },

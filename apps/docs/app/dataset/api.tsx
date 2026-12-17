@@ -51,14 +51,18 @@ export const api: ApiEntry[] = [
       },
       {
         name: "onChange",
-        type: "(data) => void",
+        type: "(data, info) => void",
         default: "—",
-        desc: "Receives the committed data once per commit, from any chart.",
+        desc: (
+          <>
+            Receives the committed data and a <code className="inline">ChangeInfo</code> object (<code className="inline">{'{ actor, step, source, ops? }'}</code>) once per commit, from any chart.
+          </>
+        ),
       },
     ],
     returns: (
       <>
-        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. <a href="/start#api">Getting started</a> describes each method.
+        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getTouched</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">apply</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. <a href="/start#api">Getting started</a> describes each method.
       </>
     ),
   },
@@ -110,10 +114,78 @@ export const api: ApiEntry[] = [
         default: "the primary table",
         desc: "The table that holds the row.",
       },
+      {
+        name: "actor",
+        type: "'person' | 'agent' | 'seed'",
+        default: "'person'",
+        desc: (
+          <>
+            Attributes the write on <code className="inline">ChangeInfo</code>, <code className="inline">getTouched()</code> and actor-aware <code className="inline">lock</code> predicates.
+          </>
+        ),
+      },
     ],
     returns: (
       <>
         <code className="inline">true</code> when the write commits. <code className="inline">false</code> when a constraint rejects the value or the value is unchanged. <code className="inline">false</code> with a warning when the row is locked, the field is undeclared, the index is out of range or the field&rsquo;s type cannot hold the value.
+      </>
+    ),
+  },
+  {
+    name: "ds.apply(ops, options?)",
+    json: false,
+    summary: (
+      <>
+        Applies one or more row operations (<code className="inline">add</code>, <code className="inline">set</code> or <code className="inline">remove</code>) in a single undoable transaction. Each operation runs schema coercion, domain checks, constraints, reference rules and actor-aware locks.
+      </>
+    ),
+    signatures: [
+      "ds.apply({ op: \"add\", row: { cat: \"E\", n: 20 } }) → boolean",
+      "ds.apply({ op: \"set\", key: \"A\", values: { n: 40 } }, { actor: \"agent\" }) → boolean",
+      "ds.apply([{ op: \"remove\", index: 2 }], { actor: \"agent\" }) → boolean",
+    ],
+    options: [
+      {
+        name: "ops",
+        type: "RowOp | RowOp[]",
+        default: "required",
+        desc: (
+          <>
+            Each operation sets <code className="inline">op</code> to <code className="inline">&quot;add&quot;</code>, <code className="inline">&quot;set&quot;</code> or <code className="inline">&quot;remove&quot;</code>, with an optional <code className="inline">table</code> (defaults to the primary table). <code className="inline">add</code> takes <code className="inline">row</code>. <code className="inline">set</code> targets a row by <code className="inline">index</code> or <code className="inline">key</code> and writes <code className="inline">values</code> or <code className="inline">field</code> and <code className="inline">value</code>. <code className="inline">remove</code> targets a row by <code className="inline">index</code> or <code className="inline">key</code>.
+          </>
+        ),
+      },
+      {
+        name: "actor",
+        type: "'person' | 'agent' | 'seed'",
+        default: "'person'",
+        desc: (
+          <>
+            Attributes the transaction on <code className="inline">ChangeInfo</code>, <code className="inline">getTouched()</code> and actor-aware <code className="inline">lock</code> predicates.
+          </>
+        ),
+      },
+    ],
+    returns: (
+      <>
+        <code className="inline">true</code> when the operations commit. <code className="inline">false</code> when a constraint rejects the change, the rows stay unchanged or an operation logs a warning.
+      </>
+    ),
+  },
+  {
+    name: "ds.getTouched()",
+    json: false,
+    summary: (
+      <>
+        Returns every row and field edited since the dataset was seeded or reset with <code className="inline">setData()</code>. A row stays touched even when a later drag returns the cell to its starting value. <code className="inline">undo()</code> and <code className="inline">redo()</code> restore the touched state with each snapshot.
+      </>
+    ),
+    signatures: [
+      "ds.getTouched() → Array<{ table, index, key?, fields, actor }>",
+    ],
+    returns: (
+      <>
+        An array of <code className="inline">TouchedEntry</code> objects naming the <code className="inline">table</code>, the reported row <code className="inline">index</code>, the row&rsquo;s <code className="inline">key</code> when the schema declares one, the sorted <code className="inline">fields</code> edited and the last <code className="inline">actor</code>.
       </>
     ),
   },

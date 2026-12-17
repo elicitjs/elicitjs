@@ -13,7 +13,7 @@ export default function Layout({ children }) {
 
 <Section id="loop" title="Checking a spec until nothing needs fixing">
 
-An agent writes a spec, checks the spec with `check_spec`, fixes what the report lists and checks again. The report lists nothing to fix only when Elicit.js raised no error and no `[elicit]` warning. Elicit.js warns when a spec draws but is wrong: an option that the mark ignores, a column that the schema doesn't declare, or an edit that can never fire. `check_spec` also runs the card checks from [Fixing a spec before the card draws](/mcp/chat#checks), except the 600 px width limit, which applies to chat cards only.
+An agent writes a spec, checks the spec with `check_spec`, fixes what the report lists and checks again. When a JSON spec has compile errors, `check_spec` batches every static error with fuzzy keyword suggestions and deterministic repair hints in one report, rather than stopping on the first error. The report lists nothing to fix only when Elicit.js raised no error and no `[elicit]` warning. Elicit.js warns when a spec draws but is wrong: an option that the mark ignores, a column that the schema doesn't declare, or an edit that can never fire. `check_spec` also runs the card checks from [Fixing a spec before the card draws](/mcp/chat#checks), except the 600 px width limit, which applies to chat cards only.
 
 The headless check has no WebGL and no filters, so a renderer warning goes under "Noted" in place of "Fix". `check_spec` with `render: "png"` draws those charts in Chromium.
 

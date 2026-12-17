@@ -168,6 +168,7 @@ export const SITE: NavGroup[] = [
       { href: "/warnings", title: "Warnings" },
       { href: "/renderers", title: "Renderers (SVG · Canvas)" },
       { href: "/authoring", title: "Custom marks (Authoring SDK)" },
+      { href: "/agent", title: "Agent SDK (elicitjs/agent)" },
       { href: "/concepts/contracts", title: "Mark & element contracts" },
       { href: "/api", title: "API index" },
       { href: "/playground", title: "Playground" },

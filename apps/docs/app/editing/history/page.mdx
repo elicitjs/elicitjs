@@ -38,9 +38,9 @@ Elicit.js opens a history transaction when a gesture starts and closes the trans
 
 <Section id="transactions" title="Transaction boundaries & snapshots">
 
-Use [`chart.transaction(run)`](/editing/external-controls#transaction) to group the writes from your own controls into one undo step. `transaction` requires a synchronous callback, and throws a `TypeError` for an async one. Each write inside the callback still fires `change`. If the callback throws, Elicit.js closes the group, and one undo reverts the writes that completed.
+Use [`chart.transaction(run, { actor })`](/editing/external-controls#transaction) to group the writes from your own controls into one undo step and optionally attribute the step to `"person"` or `"agent"`. `transaction` requires a synchronous callback, and throws a `TypeError` for an async one. Each write inside the callback still fires `change`. If the callback throws, Elicit.js closes the group, and one undo reverts the writes that completed.
 
-A snapshot holds the data rows, the schema’s domains (added categories, rescaled axes) and the chart size.
+A snapshot holds the data rows, the schema’s domains (added categories, rescaled axes), the chart size and the touched cells reported by [`getTouched()`](/dataset#shared).
 
 - **Gesture unit**: a drag, a sweep, a category addition and a keyboard nudge each make one transaction.
 - **Redo branch**: a new edit after an undo drops the redo branch.
