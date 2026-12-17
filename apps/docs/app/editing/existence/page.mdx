@@ -138,7 +138,7 @@ Pair `edit.duplicate()` with `edit.move()` on the same mark: a plain drag moves 
 
 Pass a predicate to `lock` to lock rows by their fields. In this example, the quarters that already happened are actuals, and the other quarters are your forecast. One bar mark draws both from one dataset.
 
-The predicate receives `(datum, index, table, actor)`. `actor` names who attempts the write (`"person"` for pointer and keyboard gestures, `"agent"` for co-authoring writes through [`ds.apply`](/dataset#set) or [`exchange(chart)`](/agent#exchange)). A predicate such as `(d, i, table, actor) => d.by !== actor` locks agent-authored rows against pointer edits while letting the agent revise those rows. In a JSON spec, write `{ "expr": "datum.by != actor" }`.
+The predicate receives `(datum, index, table, actor)`. `actor` names who attempts the write (`"person"` for pointer and keyboard gestures, `"agent"` for co-authoring writes through [`ds.apply`](/dataset#set) or [`exchange(chart)`](/agents/co-authoring#exchange)). A predicate such as `(d, i, table, actor) => d.by !== actor` locks agent-authored rows against pointer edits while letting the agent revise those rows. In a JSON spec, write `{ "expr": "datum.by != actor" }`.
 
 <Example
   code={actualsForecast}

@@ -63,9 +63,9 @@ async function loadTs(file) {
 }
 
 // ---- Nav: the page list and its groups --------------------------------------
-// The docs' groups, then the MCP section's.
-const { SITE: DOCS_NAV, MCP: MCP_NAV } = await loadTs(path.join(docsRoot, "lib", "nav.ts"));
-const NAV = [...DOCS_NAV, ...MCP_NAV];
+// The docs' groups, then the Agents section's.
+const { SITE: DOCS_NAV, AGENTS: AGENTS_NAV } = await loadTs(path.join(docsRoot, "lib", "nav.ts"));
+const NAV = [...DOCS_NAV, ...AGENTS_NAV];
 
 const pageFile = (route) => path.join(appDir, route === "/" ? "" : route.slice(1), "page.mdx");
 const mdPath = (route) => (route === "/" ? "/index.md" : `${route}.md`);
@@ -254,7 +254,7 @@ function block(n, depth = 2) {
 }
 
 // ---- The MCP pages' recordings ---------------------------------------------
-const MCP_RECORDED = JSON.parse(fs.readFileSync(path.join(appDir, "mcp", "_demos", "recorded.json"), "utf8"));
+const MCP_RECORDED = JSON.parse(fs.readFileSync(path.join(appDir, "agents", "mcp", "_demos", "recorded.json"), "utf8"));
 /** JSON with two-space indents, and each flat object (a row) on one line. */
 const pretty = (v) => JSON.stringify(v, null, 2).replace(/\{\n\s+([^{}\[\]]*?)\n\s*\}/g, (_, body) => `{ ${body.split(/,\n\s+/).join(", ")} }`);
 const esc = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
@@ -539,7 +539,8 @@ llms.push(
   "## Agents\n\n" +
     [
       `- [Using Elicit.js with coding agents](${SITE}/start/agents.md): the agent skill, the MCP server and these Markdown files.`,
-      `- [The Elicit.js MCP server](${SITE}/mcp.md): setup, asking with a card in a chat, building with an agent, and every tool's inputs.`,
+      `- [Agents & LLMs](${SITE}/agents.md): the \`elicitjs/agent\` SDK, co-authoring with \`exchange(chart)\`, and the MCP server.`,
+      `- [The Elicit.js MCP server](${SITE}/agents/mcp.md): setup, asking with a card in a chat, building with an agent, and every tool's inputs.`,
       "- Skill: `node_modules/elicitjs/skills/elicit/SKILL.md` ships with the npm package and matches the installed version. Install it with `npx skills add elicitjs/elicitjs --skill elicit`.",
     ].join("\n"),
 );

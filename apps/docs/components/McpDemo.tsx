@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as elicit from '@elicit';
 import { chartThemeFor, useChartMode } from '../lib/chartTheme';
-import recorded from '../app/mcp/_demos/recorded.json';
+import recorded from '../app/agents/mcp/_demos/recorded.json';
 
 type Rows = unknown;
 type Card = { spec: Record<string, unknown>; data: Rows; status: string; rev: number; serverRev: number };
@@ -53,13 +53,13 @@ const ACTION_LABEL: Record<string, string> = {
 /**
  * A conversation between a person, an agent and the `elicitjs-mcp` server, one
  * step at a time. Every input and result was recorded from the real server by
- * packages/mcp/scripts/record-demos.js, from app/mcp/_demos/scenarios.json.
+ * packages/mcp/scripts/record-demos.js, from app/agents/mcp/_demos/scenarios.json.
  * The card beside the conversation shows the chart as it stands after the
  * current step.
  */
 export function McpDemo({ id, panel = 'card' }: { id: string; panel?: 'card' | 'check' }) {
   const demo = DEMOS[id];
-  if (!demo) throw new Error(`No MCP demo "${id}" in app/mcp/_demos/recorded.json`);
+  if (!demo) throw new Error(`No MCP demo "${id}" in app/agents/mcp/_demos/recorded.json`);
   const hidden = demo.steps.filter((s) => s.hidden);
   const steps = demo.steps.filter((s) => !s.hidden);
   const [at, setAt] = useState(0);

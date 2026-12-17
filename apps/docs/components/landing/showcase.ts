@@ -121,7 +121,7 @@ function parents(data: any): Map<string, string | undefined> {
 
 export const BUTTONS = ['Get started', 'Try the playground', 'Install'];
 export const PARTS = ['Subtitle', 'Buttons', 'Install command'];
-export const NAV = ['Home', 'Docs', 'MCP', 'Playground'];
+export const NAV = ['Home', 'Docs', 'Agents', 'Playground'];
 export const STYLES = ['Round corners', 'Shadows', 'Serif headline', 'Dot grid'];
 const WHO_ALL = ['your agent', 'you', 'your app', 'your team', 'your survey', 'your game'];
 export const WHO_SEED = ['your agent', 'you', 'your app'];

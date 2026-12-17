@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useLayoutEffect, useRef } from 'react';
-import { MCP, SITE, isMcpRoute } from '@/lib/nav';
+import { AGENTS, SITE, isAgentsRoute } from '@/lib/nav';
 import type { NavGroup, NavPage } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { NavIcon } from '@/components/site/nav-icons';
@@ -27,8 +27,8 @@ type Props = {
 
 /**
  * The grouped page list, shared by the desktop sidebar and the mobile sheet.
- * A group with `chips` draws its pages as icon chips. A page of the MCP section
- * lists the MCP pages; any other page lists the docs.
+ * A group with `chips` draws its pages as icon chips. A page of the Agents section
+ * lists the Agents pages; any other page lists the docs.
  */
 export function DocsNav({ active, scrollKey = 'sidebar', onNavigate }: Props) {
   const activeRef = useRef<HTMLAnchorElement>(null);
@@ -72,7 +72,7 @@ export function DocsNav({ active, scrollKey = 'sidebar', onNavigate }: Props) {
 
   return (
     <nav ref={navRef} aria-label="Documentation" className="flex flex-col gap-5 px-3 pt-1 pb-6">
-      {(isMcpRoute(active) ? MCP : SITE).map((grp) => (
+      {(isAgentsRoute(active) ? AGENTS : SITE).map((grp) => (
         <div key={grp.group}>
           <div className="mb-1 px-2.5 text-[0.68rem] font-semibold tracking-[0.08em] text-faint-foreground uppercase">
             {grp.group}

@@ -262,7 +262,7 @@ this codebase is expected to preserve. Read them, `packages/elicitjs/ARCHITECTUR
 ## The MCP server
 
 `packages/mcp` is `elicitjs-mcp`, an MCP server that lets an assistant show ElicitJS charts to a person,
-look up the grammar and docs, and check, answer and render a spec. The docs' `/mcp` section documents it for users;
+look up the grammar and docs, and check, answer and render a spec. The docs' `/agents/mcp` section documents it for users;
 its [README](packages/mcp/README.md) covers the source and tests; `packages/mcp/PROPOSAL.md` is the proposal for agent interfaces.
 
 It depends on the library as the `elicitjs` workspace package, so it runs your working tree.
@@ -272,8 +272,8 @@ Two of its files are built from the rest of the repo and committed:
   every example and its JSON form, and the library's README, ARCHITECTURE and MARK_CONTRACTS.
 - `assets/view.html`, the `ask_with_visual` card, which bundles the library.
 
-It also writes one file into the docs: `apps/docs/app/mcp/_demos/recorded.json`. The docs'
-`/mcp` pages step through conversations listed in `scenarios.json` beside it, and
+It also writes one file into the docs: `apps/docs/app/agents/mcp/_demos/recorded.json`. The docs'
+`/agents/mcp` pages step through conversations listed in `scenarios.json` beside it, and
 `scripts/record-demos.js` runs each step against the server and records the inputs and
 results, with each tool's inputs for the tools reference.
 

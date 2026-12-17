@@ -626,7 +626,7 @@ ${DAY_RULES_CODE}
       {
         id: 'chat',
         body: <><b>An AI agent can ask its question with a chart in the chat.</b> With the {c('elicitjs-mcp')} server, the agent writes the spec as JSON, and the chat shows the chart as a card. People answer on the card, and the agent reads the rows. <b>Drag a bar on the card.</b></>,
-        more: { href: '/mcp/chat', label: 'Asking in a chat' },
+        more: { href: '/agents/mcp/chat', label: 'Asking in a chat' },
         file: 'ask_with_visual',
         code: `ask_with_visual({
   "spec": {
@@ -654,7 +654,7 @@ ${DAY_RULES_CODE}
       {
         id: 'app',
         body: <><b>A coding agent can also build the chart into your app.</b> The agent writes the component, then tests the spec with {c('check_spec')}. {c('check_spec')} answers the chart with gestures, as a person would, and reports the rows that result.</>,
-        more: { href: '/mcp/build', label: 'Building with an agent' },
+        more: { href: '/agents/mcp/build', label: 'Building with an agent' },
         file: 'DaySplit.tsx',
         code: `import { Elicit } from "elicitjs";
 import { useEffect, useRef } from "react";

@@ -10,9 +10,9 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
 - `packages/mcp` — `elicitjs-mcp`, the MCP server, published to npm on its own. It depends on the
   library as the `elicitjs` workspace package (a semver range npm links in the workspace), serves
   the library's skill, and reads `apps/docs` to build its docs index. It also records the docs'
-  `/mcp` demos and tools reference from the running server into
-  `apps/docs/app/mcp/_demos/recorded.json`, from the steps in `scenarios.json` there.
-  The docs' `/mcp` section documents the server for its users; `packages/mcp/README.md` covers its
+  `/agents/mcp` demos and tools reference from the running server into
+  `apps/docs/app/agents/mcp/_demos/recorded.json`, from the steps in `scenarios.json` there.
+  The docs' `/agents` section documents the Agent SDK and MCP server for its users; `packages/mcp/README.md` covers its
   source and tests; `PROPOSAL.md` there is the agent interface proposal.
 - `brand/` — the lab's type system: the open-letter wordmarks and icons for the lab, Elicit.js
   and DiaCode, outlined from Raleway by `python3 brand/build.py` (needs fontTools). The script

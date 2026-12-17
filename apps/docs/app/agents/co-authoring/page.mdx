@@ -1,0 +1,98 @@
+import { DocShell } from "../../../components/DocShell";
+import { ApiReference } from "../../../components/ApiReference";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { api } from "./api";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Co-authoring & exchange
+
+<Lead>`exchange(chart, options)` from `elicitjs/agent` wraps any mounted chart in a transport-agnostic protocol for two-party editing between a person and an agent. The handle tracks monotonic revisions, attributes each write to its actor, applies delta operations inside a single undo step and evaluates declarative readiness rules before submission.</Lead>
+
+<ApiReference entries={api} />
+
+<Section id="exchange" title="Driving a live chart with exchange(chart)">
+
+Pass a mounted chart to `exchange(chart, options)` to get a handle that connects your UI to an agent over MCP, WebSockets, Server-Sent Events or an in-process React hook.
+
+```js
+import { Elicit } from "elicitjs";
+import { exchange } from "elicitjs/agent";
+
+const chart = Elicit(spec);
+const ex = exchange(chart, {
+  title: "Split the budget",
+  readiness: { requireTouched: 2 },
+});
+
+const stop = ex.on("change", (ev) => {
+  sendToAgent(ev.rev, ev.actor, ev.readiness);
+});
+
+// Apply agent writes with optimistic concurrency.
+const result = ex.apply(
+  [
+    {
+      op: "set",
+      key: "Engineering",
+      values: { share: 45 },
+    },
+  ],
+  {
+    actor: "agent",
+    baseRev: ex.rev,
+  },
+);
+```
+
+`ex.apply(ops, { actor, baseRev })` accepts one operation or an array and commits every operation inside one undo step, so the person can revert the whole agent turn with a single `chart.undo()`. `actor` defaults to `"agent"`. When `baseRev` differs from `ex.rev`, `ex.apply` writes nothing and returns `{ ok: false, stale: true, rev, data, touched }`.
+
+Each operation in `ops` takes one of these forms:
+
+- `{ control, index?, set }` or `{ control, index?, fire }` drives a named edit through `chart.control`, matching `index` by numeric position or key value.
+- `{ op: "add", table?, row }` appends a row through `chart.apply`.
+- `{ op: "set", table?, index? | key?, values? | field, value? }` updates cells on an existing row through `chart.apply`.
+- `{ op: "remove", table?, index? | key? }` removes a row through `chart.apply`.
+- `{ op: "setStage", stage }` moves the chart to a stage.
+- `{ op: "setDomain", table?, field, domain }` updates a field's schema domain.
+
+`ex.snapshot()` returns `{ rev, by, data, schema, stage, stageLabel, touched, readiness, canUndo, canRedo }`. `ex.describe()` lists every edit on the chart, every named commit action (`gesture: "commit"`) that a host can render as a button, the table names and the active stage. `ex.readback(extra?)` builds a model-ready diff payload using `chart.getTouched()`. Call `ex.destroy()` when the chart unmounts to detach the handle's chart and warning listeners.
+
+</Section>
+
+<Section id="readiness" title="Gating submission with readiness rules">
+
+Pass `readiness` to `exchange(chart, { readiness })` to check whether a person's answer is complete before enabling a Submit button or ending an elicitation turn. `ex.readiness()` returns `{ ready, reasons }`, and every `ex.snapshot()` and `change` event carries the same object.
+
+- `requireTouched: true` requires at least one edited row. A number requires at least that many edited rows. An array of field names requires every listed field to have been edited.
+- `includeAgent` defaults to `false`, so agent writes do not satisfy `requireTouched` unless you set `includeAgent: true`.
+- `minRows` and `maxRows` bound the row count across the dataset or per table (`{ nodes: 3, links: 2 }`).
+- `expr` evaluates a safe Elicit.js expression with `(data, tables, touched, stage)` in scope.
+- `check` runs a custom callback receiving `{ data, tables, touched, stage }` and returning `boolean`, a reason string or a list of reason strings.
+
+`exchange` reads touched rows from `chart.getTouched()`, so a person who drags a bar away and back to its starting value still counts as having answered that row.
+
+</Section>
+
+<Section id="core-primitives" title="Core dataset features used in co-authoring">
+
+`exchange(chart)` builds on four core dataset behaviours documented in the main library docs. You can call these directly on any chart or dataset even without `elicitjs/agent`:
+
+- **Row operations (`ds.apply`)** — [`ds.apply(ops, { actor })`](/dataset#set) adds, updates and removes rows in one undoable transaction while running schema checks, constraints and locks.
+- **Actor attribution (`ChangeInfo`)** — [`change` and `onChange`](/dataset#shared) pass `(data, info)` where `info` holds `{ actor, step, source, ops? }`. `ds.set`, `ds.setDomain`, `ds.apply` and [`chart.transaction`](/editing/history#transactions) accept `{ actor }` (`"person"`, `"agent"` or `"seed"`).
+- **Touched cell tracking (`ds.getTouched`)** — [`ds.getTouched()`](/dataset#shared) returns every row and field edited since seeding, with its last `actor`, and [history snapshots](/editing/history#transactions) restore touched cells on `undo()` and `redo()`.
+- **Actor-aware row locks (`lock`)** — [`lock` predicates](/editing/existence#predicate) receive `(datum, index, table, actor)`. A rule such as `(d, i, table, actor) => d.by !== actor` or JSON `{ "expr": "datum.by != actor" }` keeps agent-authored rows read-only for pointer drags while letting the agent revise its own rows.
+
+</Section>
+
+<Section id="where-next" title="Where next">
+
+- **[Agent SDK](/agents/sdk)** covers scoped catalogs, structured schemas, validation, repair, patching and standalone `readback`.
+- **[Asking in a chat](/agents/mcp/chat#update)** shows how `elicitjs-mcp` uses `exchange(chart)` to apply delta `ops` in `update_chart`.
+- **[Datasets & linked charts](/dataset)** documents `ds.apply`, `ds.getTouched` and `ChangeInfo` in full.
+- **[Adding, removing & locking rows](/editing/existence#predicate)** documents `lock` predicates and context rows.
+
+</Section>

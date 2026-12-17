@@ -36,7 +36,7 @@ npx skills add elicitjs/elicitjs --skill elicit
 
 The `elicitjs-mcp` server gives an agent tools for Elicit.js. In a chat host such as Claude Desktop, the agent shows a card, you answer by dragging, drawing or clicking, and the agent reads your answer as rows. In a codebase, the agent checks a spec headlessly, answers the spec with simulated gestures and renders the chart before writing the chart into your app.
 
-[The MCP server](/mcp) section covers [setup](/mcp/setup), [asking in a chat](/mcp/chat), [building with an agent](/mcp/build) and the [tools reference](/mcp/tools), with demos that step through the server's tool calls.
+[The MCP server](/agents/mcp) section covers [setup](/agents/mcp/setup), [asking in a chat](/agents/mcp/chat), [building with an agent](/agents/mcp/build) and the [tools reference](/agents/mcp/tools), with demos that step through the server's tool calls.
 
 </Section>
 
@@ -44,7 +44,7 @@ The `elicitjs-mcp` server gives an agent tools for Elicit.js. In a chat host suc
 
 When you build your own agent host (with Vercel AI SDK, LangGraph, WebSockets or a custom chat UI), import from `elicitjs/agent` directly. The subpath exports `createCatalog` for scoped prompts and structured-output JSON Schemas, `validateSpec` and `repairSpec` for collect-all static checks and deterministic normalisation, `patchSpec` for named JSON Patches, `readback` for compact row diffs, and `exchange(chart)` for revision-checked co-authoring and submission readiness.
 
-[Agent SDK](/agent) documents each function and option.
+[Agents & LLMs](/agents) introduces both integrations, and [Agent SDK](/agents/sdk) and [Co-authoring & exchange](/agents/co-authoring) document each function and option.
 
 </Section>
 

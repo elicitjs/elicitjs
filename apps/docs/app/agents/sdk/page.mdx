@@ -1,16 +1,16 @@
-import { DocShell } from '../../components/DocShell';
-import { ApiReference } from '../../components/ApiReference';
-import { Section } from '../../components/Section';
-import { Lead } from '../../components/Lead';
-import { api } from './api';
+import { DocShell } from "../../../components/DocShell";
+import { ApiReference } from "../../../components/ApiReference";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { api } from "./api";
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
 }
 
-# Agent SDK
+# Agent SDK (`elicitjs/agent`)
 
-<Lead>The `elicitjs/agent` subpath exports the tools that let an agent generate, validate, repair, patch and co-author Elicit.js specs in any runtime. Import from `elicitjs/agent` when you embed Elicit.js in your own chat app, Vercel AI SDK loop, LangGraph workflow or custom host, without depending on the MCP server. The subpath stays separate from `elicitjs`, so browser chart bundles exclude catalog schemas and validators unless you import them.</Lead>
+<Lead>The `elicitjs/agent` subpath exports the functions that let an agent generate, validate, repair, patch and read back Elicit.js specs in any JavaScript runtime. Import from `elicitjs/agent` when you embed Elicit.js in your own chat app, Vercel AI SDK loop, LangGraph workflow or custom host without depending on the MCP server. For live two-party editing over a mounted chart, see [Co-authoring & exchange](/agents/co-authoring).</Lead>
 
 <ApiReference entries={api} />
 
@@ -85,72 +85,9 @@ When a model revises a spec after feedback, `patchSpec(spec, ops)` applies an RF
 
 </Section>
 
-<Section id="exchange" title="Co-authoring a live chart">
-
-`exchange(chart, options)` wraps a mounted chart in a transport-agnostic protocol for two-party editing between a person and an agent. The handle tracks a monotonic revision number (`rev`), records who made the last write (`"seed"`, `"person"` or `"agent"`), captures runtime `[elicit]` warnings and translates delta operations into single-undo transactions.
-
-```js
-import { Elicit } from "elicitjs";
-import { exchange } from "elicitjs/agent";
-
-const chart = Elicit(spec);
-const ex = exchange(chart, {
-  title: "Split the budget",
-  readiness: { requireTouched: 2 },
-});
-
-const stop = ex.on("change", (ev) => {
-  sendToAgent(ev.rev, ev.actor, ev.readiness);
-});
-
-// Apply agent writes with optimistic concurrency.
-const result = ex.apply(
-  [
-    {
-      op: "set",
-      key: "Engineering",
-      values: { share: 45 },
-    },
-  ],
-  {
-    actor: "agent",
-    baseRev: ex.rev,
-  },
-);
-```
-
-`ex.apply(ops, { actor, baseRev })` accepts one operation or an array and commits every operation inside one undo step, so the person can revert the whole agent turn with a single `chart.undo()`. `actor` defaults to `"agent"`. When `baseRev` differs from `ex.rev`, `ex.apply` writes nothing and returns `{ ok: false, stale: true, rev, data, touched }`.
-
-Each operation in `ops` takes one of these forms:
-
-- `{ control, index?, set }` or `{ control, index?, fire }` drives a named edit through `chart.control`, matching `index` by numeric position or key value.
-- `{ op: "add", table?, row }` appends a row through `chart.apply`.
-- `{ op: "set", table?, index? | key?, values? | field, value? }` updates cells on an existing row through `chart.apply`.
-- `{ op: "remove", table?, index? | key? }` removes a row through `chart.apply`.
-- `{ op: "setStage", stage }` moves the chart to a stage.
-- `{ op: "setDomain", table?, field, domain }` updates a field's schema domain.
-
-`ex.describe()` lists every edit on the chart, every named commit action (`gesture: "commit"`) that your host UI can render as a button, the table names and the active stage. Call `ex.destroy()` when the chart unmounts to remove the handle's chart and warning listeners.
-
-</Section>
-
-<Section id="readiness" title="Gating submission with readiness rules">
-
-Pass `readiness` to `exchange(chart, { readiness })` to check whether a person's answer is complete before enabling a Submit button or ending an elicitation turn. `ex.readiness()` returns `{ ready, reasons }`, and every `ex.snapshot()` and `change` event carries the same object.
-
-- `requireTouched: true` requires at least one edited row. A number requires at least that many edited rows. An array of field names requires every listed field to have been edited.
-- `includeAgent` defaults to `false`, so agent writes do not satisfy `requireTouched` unless you set `includeAgent: true`.
-- `minRows` and `maxRows` bound the row count across the dataset or per table (`{ nodes: 3, links: 2 }`).
-- `expr` evaluates a safe Elicit.js expression with `(data, tables, touched, stage)` in scope.
-- `check` runs a custom callback receiving `{ data, tables, touched, stage }` and returning `boolean`, a reason string or a list of reason strings.
-
-`exchange` reads touched rows from `chart.getTouched()`, so a person who drags a bar away and back to its starting value still counts as having answered that row.
-
-</Section>
-
 <Section id="readback" title="Reading answers back to a model">
 
-`ex.readback(extra?)` and the standalone `readback(options)` function turn the current rows into a compact summary for an LLM context window: changed cells, added or removed rows, untouched seed rows, the active stage, and the full rows while the total count stays at or below `ROWS_LIMIT` (50).
+`readback(options)` turns the current rows into a compact summary for an LLM context window: changed cells, added or removed rows, untouched seed rows, the active stage, and the full rows while the total count stays at or below `ROWS_LIMIT` (50).
 
 ```js
 import {
@@ -182,10 +119,8 @@ const message = answerText({
 
 <Section id="where-next" title="Where next">
 
-- **[Coding agents](/start/agents)** introduces the `elicit` skill, Markdown docs and the MCP server.
-- **[JSON specs](/json)** describes the declarative JSON grammar that `validateSpec`, `repairSpec` and `createCatalog` operate on.
-- **[Datasets & linked charts](/dataset)** documents `ds.apply`, `ds.getTouched`, `ChangeInfo` and actor-attributed writes.
-- **[Adding, removing & locking rows](/editing/existence#predicate)** shows actor-aware `lock` predicates for separating person and agent rows.
-- **[MCP server](/mcp)** shows how `elicitjs-mcp` wires `elicitjs/agent` into a chat card and headless spec checker.
+- **[Co-authoring & exchange](/agents/co-authoring)** wraps a live chart with revision checks, delta writes and readiness rules.
+- **[MCP server](/agents/mcp)** shows how `elicitjs-mcp` wires `elicitjs/agent` into a chat card and headless spec checker.
+- **[JSON specs](/json)** documents the declarative JSON grammar that `validateSpec`, `repairSpec` and `createCatalog` operate on.
 
 </Section>

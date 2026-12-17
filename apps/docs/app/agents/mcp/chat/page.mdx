@@ -1,7 +1,7 @@
-import { DocShell } from "../../../components/DocShell";
-import { Section } from "../../../components/Section";
-import { Lead } from "../../../components/Lead";
-import { McpDemo } from "../../../components/McpDemo";
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { McpDemo } from "../../../../components/McpDemo";
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -35,7 +35,7 @@ Your answer reaches the agent in three ways.
 
 The summary and `read_chart` both list the rows that still hold their starting values, for a chart with one table. An unmoved value is the agent's seed, so the agent treats the value as unanswered. A diagram's untouched nodes are not listed.
 
-The [overview's demos](/mcp#how-it-works) step through a board that you and the agent both edit, and a question from `ask_with_visual` to `read_chart`.
+The [overview's demos](/agents/mcp#how-it-works) step through a board that you and the agent both edit, and a question from `ask_with_visual` to `read_chart`.
 
 </Section>
 
