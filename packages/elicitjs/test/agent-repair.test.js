@@ -112,4 +112,30 @@ describe('repairSpec() lossy repairs', () => {
         expect(fixed.repairs.some((r) => r.action === 'normalize-sum' && r.lossy)).toBe(true);
         expect(validateSpec(fixed.spec, { card: true }).valid).toBe(true);
     });
+
+    it('repairs multi-chart specs: wraps bare charts, hoists nested constraints & domains, and clamps child widths', () => {
+        const input = {
+            schema: { cat: ['A', 'B'] },
+            data: [{ cat: 'A', n: 40 }, { cat: 'B', n: 60 }],
+            charts: {
+                id: 'bars',
+                width: 850,
+                title: 'Split',
+                caption: 'Drag.',
+                constraints: { type: 'maintainsum', total: 100, field: 'n', strategy: 'redistribute' },
+                mark: { type: 'bary', color: 'teal', channels: { x: 'cat', y: { field: 'n', domain: [0, 100], edit: 'move' } } },
+            },
+        };
+        const { spec, repairs } = repairSpec(input, { lossy: true, maxWidth: 600 });
+        expect(Array.isArray(spec.charts)).toBe(true);
+        expect(spec.charts[0].width).toBe(600);
+        expect(spec.charts[0].marks[0].type).toBe('barY');
+        expect(spec.charts[0].marks[0].fill).toBe('teal');
+        expect(spec.charts[0].constraints).toBeUndefined();
+        expect(spec.constraints).toHaveLength(1);
+        expect(spec.constraints[0].type).toBe('maintainSum');
+        expect(spec.schema.n).toEqual([0, 100]);
+        expect(repairs.some((r) => r.action === 'hoist-constraints')).toBe(true);
+        expect(validateSpec(spec, { card: true }).valid).toBe(true);
+    });
 });

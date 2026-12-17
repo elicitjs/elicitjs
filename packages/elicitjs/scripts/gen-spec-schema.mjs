@@ -332,15 +332,29 @@ export async function specSchema() {
 
     // ── The spec ─────────────────────────────────────────────────────────────
     const elicitSpec = resolveType('ElicitSpec');
+    const propFor = (key) => {
+        const t = memberType(elicitSpec, key);
+        if (V.SPEC_OPAQUE.includes(key)) return t ? (conv(t) ?? {}) : {};
+        if (key === 'renderer') return { enum: Object.keys(N.renderers).sort() };
+        if (key === 'axes' && t) return inlineAxes(conv(t, slotDescriptor));
+        if (key === 'legends') return { anyOf: [{ type: 'boolean' }, { type: 'object', additionalProperties: { anyOf: [{ type: 'boolean' }, elementOptions('legend')] } }] };
+        if (key === 'scales') return { type: 'object', additionalProperties: withFn(conv(resolveType('ScaleSpec')) || {}, signatureOf(['scales'], '*')) };
+        return Object.hasOwn(V.SPEC_SLOTS, key) ? optionSchema(key, t, ['spec']) : withFn(t ? conv(t, slotDescriptor) : {}, signatureOf(['spec'], key));
+    };
+    const chartProps = {};
+    for (const key of CHART_KEYS) {
+        const s = propFor(key);
+        if (s !== null) chartProps[key] = s;
+    }
+    defs.chartSpec = { type: 'object', properties: chartProps, additionalProperties: false };
+
     const properties = {};
     for (const key of uniq(DATASET_KEYS, CHART_KEYS)) {
-        const t = memberType(elicitSpec, key);
-        if (V.SPEC_OPAQUE.includes(key)) { properties[key] = t ? (conv(t) ?? {}) : {}; continue; }
-        if (key === 'renderer') { properties.renderer = { enum: Object.keys(N.renderers).sort() }; continue; }
-        if (key === 'axes' && t) { properties.axes = inlineAxes(conv(t, slotDescriptor)); continue; }
-        if (key === 'legends') { properties.legends = { anyOf: [{ type: 'boolean' }, { type: 'object', additionalProperties: { anyOf: [{ type: 'boolean' }, elementOptions('legend')] } }] }; continue; }
-        if (key === 'scales') { properties.scales = { type: 'object', additionalProperties: withFn(conv(resolveType('ScaleSpec')) || {}, signatureOf(['scales'], '*')) }; continue; }
-        const s = Object.hasOwn(V.SPEC_SLOTS, key) ? optionSchema(key, t, ['spec']) : withFn(t ? conv(t, slotDescriptor) : {}, signatureOf(['spec'], key));
+        if (key === 'charts') {
+            properties.charts = { type: 'array', items: { $ref: '#/$defs/chartSpec' } };
+            continue;
+        }
+        const s = propFor(key);
         if (s !== null) properties[key] = s;
     }
     properties.widget = anyOfRefs(descriptors.widgets);

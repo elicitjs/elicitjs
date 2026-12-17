@@ -3122,11 +3122,18 @@ export interface DatasetSpec {
   // Declared as a METHOD, not a function-valued property, so it stays bivariant: a
   // single-table consumer (every widget) may hand in a plain (rows: Datum[]) => void.
   onChange?(data: Datum[] | Record<string, Datum[]>, info?: ChangeInfo): void;
+  // Optional list of chart specs wired directly onto this dataset when built via
+  // `Elicit.dataset(spec)`. Each chart is a normal `ChartSpec` with an optional
+  // `id`; mount them wherever you want via `ds.doms()` or `ds.charts`.
+  charts?: ChartSpec[];
   // NO index signature: the key set is CLOSED (see ChartSpec).
 }
 
 // What `dataset.chart(spec)` reads: how one chart draws and edits the dataset.
 export interface ChartSpec {
+  // Optional stable identifier for this chart (used as the key in `ds.doms()` and
+  // stamped as `data-elicit-chart` on `chart.dom()`).
+  id?: string;
   width?: number;
   height?: number;
   margins?: { top?: number; right?: number; bottom?: number; left?: number };
@@ -3294,6 +3301,14 @@ type ChartEvents<D> = DatasetEvents<D> & {
 export interface Dataset<D extends DatasetData = DatasetData> {
   // Make a chart over this dataset. Append `chart.dom()` to the page.
   chart(spec: ChartSpec): Chart<D>;
+  // Live charts attached to this dataset, in creation order (from `spec.charts`
+  // and any `ds.chart(...)` calls). Destroyed charts are removed.
+  readonly charts: Chart<D>[];
+  // Each attached chart's container element keyed by its `id` (or `"chart-0"`,
+  // `"chart-1"`, ... when omitted). Mount them anywhere in your own layout.
+  doms(): Record<string, HTMLDivElement>;
+  // Destroy every chart attached to this dataset.
+  destroy(): void;
   // A deep copy of the committed rows. A bare schema or sole table named
   // data returns an array. Networks and renamed tables return rows by name.
   getData(): D;
@@ -3417,7 +3432,11 @@ export interface Dataset<D extends DatasetData = DatasetData> {
 // A chart: what `dataset.chart(spec)` and `Elicit(spec)` return. A plain object,
 // not a DOM node — append `dom()`. It carries its dataset's methods too, delegating
 // to `chart.dataset`, so `Elicit(spec).getData()` works.
-export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset<D>, 'chart' | 'on'> {
+export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset<D>, 'chart' | 'charts' | 'doms' | 'on'> {
+  // The chart's declared id (or auto-assigned `"chart-0"`, ... when created via
+  // `DatasetSpec.charts`), or null when unnamed. Also stamped on `chart.dom()` as
+  // `data-elicit-chart`.
+  readonly id: string | null;
   // The chart's container element. Append it to the page.
   dom(): HTMLDivElement;
   // The dataset this chart reads and writes.

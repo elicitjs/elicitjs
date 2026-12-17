@@ -71,6 +71,8 @@ function getDriverOptions() {
 }
 
 const TOP_KEYS = new Set([...DATASET_KEYS, ...CHART_KEYS, 'widget']);
+const DATASET_KEY_SET = new Set(DATASET_KEYS);
+const CHART_KEY_SET = new Set(CHART_KEYS);
 
 const CHANNEL_KEYS = new Set([
     'field', 'value', 'datum', 'fn', 'expr', 'type', 'scale', 'frame', 'edit', 'legend',
@@ -465,8 +467,68 @@ export function validateSpec(json, options = {}) {
         }
     }
 
+    /**
+     * Validate one key/value belonging to a chart spec (root or `charts[i]`).
+     * @param {string} key
+     * @param {any} value
+     * @param {string} path
+     */
+    function checkChartKey(key, value, path) {
+        if (key === 'id') {
+            if (value !== undefined && (typeof value !== 'string' || !value.trim())) {
+                push(errors, 'invalid-option', path, '"id" must be a non-empty string.');
+            }
+            return;
+        }
+        if (key === 'renderer' && typeof value === 'string') {
+            if (!own(NAMESPACES.renderers, value)) {
+                const renderers = Object.keys(NAMESPACES.renderers);
+                push(errors, 'unknown-keyword', path, `Unknown renderer "${value}".`, {
+                    hint: `Renderers are: ${renderers.join(', ')}.`,
+                    suggestions: renderers,
+                });
+            }
+            return;
+        }
+        if (SPEC_OPAQUE.includes(key) || key === 'projection') return;
+        if (own(SPEC_SLOTS, key)) {
+            if (key !== 'format' && key !== 'tickFormat' && key !== 'when' && key !== 'edit' && !Array.isArray(value) && value != null) {
+                push(errors, 'invalid-slot', path, `"${key}" must be an array of descriptors.`, {
+                    hint: `Wrap it in an array: "${key}": [ ... ].`,
+                });
+            }
+            checkSlot(value, key, path);
+            return;
+        }
+        if (isRef(value)) {
+            checkRef(value, signatureOf(['spec'], key), path);
+            return;
+        }
+        const keyedOwner = own(KEYED_OWNERS, key);
+        if (keyedOwner && isPlain(value)) {
+            for (const [k, v] of Object.entries(value)) {
+                if (isPlain(v)) checkOptions(v, [keyedOwner], `${path}.${k}`);
+            }
+            return;
+        }
+        if (key === 'view' && isPlain(value)) {
+            for (const [k, v] of Object.entries(value)) {
+                if (own(SPEC_SLOTS, k)) checkSlot(v, k, `${path}.${k}`);
+            }
+            return;
+        }
+        if (key === 'scales' && isPlain(value)) {
+            for (const [k, v] of Object.entries(value)) {
+                if (isRef(v)) checkRef(v, signatureOf(['scales'], k), `${path}.${k}`);
+            }
+            return;
+        }
+        checkOption(key, value, [], path);
+    }
+
     // 1. Walk top-level keys.
     const topKnown = [...TOP_KEYS].sort();
+    const chartKnown = [...CHART_KEY_SET].sort();
     for (const [key, value] of Object.entries(json)) {
         if (key === '__proto__') {
             push(errors, 'invalid-option', 'spec', '"__proto__" is not a spec key.');
@@ -488,6 +550,55 @@ export function validateSpec(json, options = {}) {
             }
             continue;
         }
+        if (key === 'charts') {
+            if (!Array.isArray(value)) {
+                push(errors, 'invalid-option', 'charts', '"charts" must be an array of chart specs.');
+                continue;
+            }
+            if (value.length === 0) {
+                push(warnings, 'empty-charts', 'charts', '"charts" is empty; add at least one chart spec.');
+                continue;
+            }
+            /** @type {Set<string>} */
+            const seenIds = new Set();
+            value.forEach((entry, i) => {
+                const cPath = `charts[${i}]`;
+                if (!isPlain(entry)) {
+                    push(errors, 'invalid-option', cPath, 'Each entry in "charts" must be a chart spec object.');
+                    return;
+                }
+                const id = typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : `chart-${i}`;
+                if (seenIds.has(id)) {
+                    push(warnings, 'duplicate-chart-id', `${cPath}.id`, `Duplicate chart id "${id}". Each chart should have a unique id for mounting via ds.doms().`);
+                }
+                seenIds.add(id);
+                for (const [ck, cv] of Object.entries(entry)) {
+                    const fp = `${cPath}.${ck}`;
+                    if (ck === '__proto__') {
+                        push(errors, 'invalid-option', cPath, '"__proto__" is not a spec key.');
+                        continue;
+                    }
+                    if (!CHART_KEY_SET.has(ck)) {
+                        if (DATASET_KEY_SET.has(ck)) {
+                            push(errors, 'misplaced-dataset-key', fp, `"${ck}" belongs at the root dataset spec, not inside ${cPath}.`, {
+                                hint: `Move "${ck}" to the top level of the spec so every chart shares it.`,
+                            });
+                        } else if (ck === 'widget') {
+                            push(errors, 'invalid-option', fp, '"widget" expands a full dataset+chart spec and cannot be placed inside "charts".');
+                        } else {
+                            const near = closestKeywords(ck, chartKnown);
+                            push(warnings, 'unknown-option', fp, `Unknown chart key "${ck}" in ${cPath}.`, {
+                                hint: near.length ? `Did you mean: ${near.join(', ')}?` : undefined,
+                                suggestions: near,
+                            });
+                        }
+                        continue;
+                    }
+                    checkChartKey(ck, cv, fp);
+                }
+            });
+            continue;
+        }
         if (key === 'schema') {
             if (value != null) {
                 try {
@@ -498,50 +609,11 @@ export function validateSpec(json, options = {}) {
             }
             continue;
         }
-        if (key === 'renderer' && typeof value === 'string') {
-            if (!own(NAMESPACES.renderers, value)) {
-                const renderers = Object.keys(NAMESPACES.renderers);
-                push(errors, 'unknown-keyword', 'renderer', `Unknown renderer "${value}".`, {
-                    hint: `Renderers are: ${renderers.join(', ')}.`,
-                    suggestions: renderers,
-                });
-            }
-            continue;
-        }
-        if (SPEC_OPAQUE.includes(key) || key === 'projection') continue;
-        if (own(SPEC_SLOTS, key)) {
-            if (key !== 'format' && key !== 'tickFormat' && key !== 'when' && key !== 'edit' && !Array.isArray(value) && value != null) {
-                push(errors, 'invalid-slot', key, `"${key}" must be an array of descriptors.`, {
-                    hint: `Wrap it in an array: "${key}": [ ... ].`,
-                });
-            }
-            checkSlot(value, key, key);
-            continue;
-        }
-        if (isRef(value)) {
-            checkRef(value, signatureOf(['spec'], key), key);
-            continue;
-        }
-        const keyedOwner = own(KEYED_OWNERS, key);
-        if (keyedOwner && isPlain(value)) {
-            for (const [k, v] of Object.entries(value)) {
-                if (isPlain(v)) checkOptions(v, [keyedOwner], `${key}.${k}`);
-            }
-            continue;
-        }
-        if (key === 'view' && isPlain(value)) {
-            for (const [k, v] of Object.entries(value)) {
-                if (own(SPEC_SLOTS, k)) checkSlot(v, k, `view.${k}`);
-            }
-            continue;
-        }
-        if (key === 'scales' && isPlain(value)) {
-            for (const [k, v] of Object.entries(value)) {
-                if (isRef(v)) checkRef(v, signatureOf(['scales'], k), `scales.${k}`);
-            }
-            continue;
-        }
-        checkOption(key, value, [], key);
+        checkChartKey(key, value, key);
+    }
+
+    if (Array.isArray(json.charts) && (json.widget !== undefined || json.marks !== undefined)) {
+        push(errors, 'conflicting-spec', 'charts', '"charts" cannot be combined with top-level "marks" or "widget". Put each chart inside "charts" and keep only dataset keys at the root.');
     }
 
     // 2. Check missing schema when data & marks exist without a widget.

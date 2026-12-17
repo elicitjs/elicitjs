@@ -273,4 +273,49 @@ describe('exchange(chart): co-authoring, delta ops, readback and readiness', () 
         ex.destroy();
         chart.destroy();
     });
+
+    it('wraps a multi-chart Dataset, tags edits by chart id, and routes control ops to the matching chart', async () => {
+        const ds = Elicit.dataset(compile({
+            schema: {
+                cat: { type: 'categorical', key: true, domain: ['A', 'B'] },
+                cost: { type: 'quantitative', domain: [0, 100] },
+                impact: { type: 'quantitative', domain: [0, 100] },
+            },
+            data: [
+                { cat: 'A', cost: 40, impact: 50 },
+                { cat: 'B', cost: 60, impact: 70 },
+            ],
+            charts: [
+                {
+                    id: 'cost-bars',
+                    marks: [{ type: 'bar', channels: { x: 'cat', y: { field: 'cost', edit: { type: 'move', name: 'setCost' } } } }],
+                },
+                {
+                    id: 'impact-dots',
+                    marks: [{ type: 'point', channels: { x: 'cost', y: { field: 'impact', edit: { type: 'move', name: 'setImpact' } } } }],
+                },
+            ],
+        }));
+        for (const c of ds.charts) attach(c);
+        await tick();
+
+        const ex = exchange(ds, { title: 'Cost vs impact' });
+        const desc = ex.describe();
+        expect(desc.charts).toEqual(['cost-bars', 'impact-dots']);
+        expect(desc.edits.some((e) => e.name === 'setCost' && e.chart === 'cost-bars')).toBe(true);
+        expect(desc.edits.some((e) => e.name === 'setImpact' && e.chart === 'impact-dots')).toBe(true);
+
+        const res = ex.apply([
+            { control: 'setCost', chart: 'cost-bars', index: 'A', set: 55 },
+            { control: 'setImpact', index: 'B', set: 85 },
+        ], { actor: 'agent', baseRev: ex.rev });
+        expect(res.ok).toBe(true);
+        expect(res.applied).toBe(2);
+        expect(ds.getData()[0].cost).toBeCloseTo(55, 5);
+        expect(ds.getData()[1].impact).toBeCloseTo(85, 5);
+        expect(ex.readback().content[0].text).toMatch(/row "A": cost 40 → 55/);
+
+        ex.destroy();
+        ds.destroy();
+    });
 });

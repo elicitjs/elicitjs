@@ -765,9 +765,36 @@ export function createDataset(spec, makeChart) {
         }
     }
 
+    /** @type {import('../types').Chart[]} */
+    const publicCharts = [];
+
     /** @type {import('../types').Dataset} */
     const api = {
-        chart: (chartSpec) => makeChart(dataset, chartSpec),
+        chart: (chartSpec) => {
+            const c = makeChart(dataset, chartSpec);
+            publicCharts.push(c);
+            c.on('destroy', () => {
+                const i = publicCharts.indexOf(c);
+                if (i >= 0) publicCharts.splice(i, 1);
+            });
+            return c;
+        },
+        get charts() { return [...publicCharts]; },
+        doms: () => {
+            /** @type {Record<string, HTMLDivElement>} */
+            const out = {};
+            publicCharts.forEach((c, i) => {
+                const base = c.id || `chart-${i}`;
+                let key = base;
+                let k = 2;
+                while (Object.prototype.hasOwnProperty.call(out, key)) key = `${base}-${k++}`;
+                out[key] = c.dom();
+            });
+            return out;
+        },
+        destroy: () => {
+            for (const c of [...publicCharts]) c.destroy();
+        },
         // A deep copy; structuredClone keeps Date values.
         getData: () => structuredClone(shapeData()),
         // A deep copy of the live schema, in the spelling the author gave.

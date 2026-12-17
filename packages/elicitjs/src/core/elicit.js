@@ -48,7 +48,32 @@ export function Elicit(spec) {
  */
 Elicit.dataset = (spec) => {
     warnUnknownSpecKeys(spec, 'Elicit.dataset');
-    return createDataset(spec, chartOf).api;
+    const api = createDataset(spec, chartOf).api;
+    if (spec && spec.charts !== undefined) {
+        if (!Array.isArray(spec.charts)) {
+            warn('invalid-value', 'dataset:charts:type', 'Elicit.dataset({ charts }): `charts` must be an array of chart specs.', { path: 'charts' });
+        } else {
+            /** @type {Set<string>} */
+            const usedIds = new Set();
+            spec.charts.forEach((chartSpec, i) => {
+                if (!chartSpec || typeof chartSpec !== 'object') {
+                    warn('invalid-value', `dataset:charts:${i}`, `Elicit.dataset({ charts }): charts[${i}] must be a chart spec object.`, { path: `charts[${i}]` });
+                    return;
+                }
+                const rawId = typeof chartSpec.id === 'string' && chartSpec.id.trim() ? chartSpec.id.trim() : `chart-${i}`;
+                let id = rawId;
+                if (usedIds.has(id)) {
+                    warn('invalid-value', `dataset:charts:dup:${rawId}`, `Elicit.dataset({ charts }): duplicate chart id "${rawId}" at charts[${i}]; each chart should have a unique id.`, { path: `charts[${i}].id` });
+                    let k = 2;
+                    while (usedIds.has(`${rawId}-${k}`)) k++;
+                    id = `${rawId}-${k}`;
+                }
+                usedIds.add(id);
+                api.chart(chartSpec.id === id ? chartSpec : { ...chartSpec, id });
+            });
+        }
+    }
+    return api;
 };
 
 /**
@@ -451,7 +476,9 @@ function createChart(dataset, spec) {
 
     // The public Chart (engine/api.js). Observation only: edits stay the one
     // path that mutates data.
+    const chartId = typeof spec.id === 'string' && spec.id.trim() ? spec.id.trim() : null;
     const api = createChartApi(chart, {
+        id: chartId,
         view, theme,
         dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, mode,
         container: /** @type {HTMLDivElement} */ (container),

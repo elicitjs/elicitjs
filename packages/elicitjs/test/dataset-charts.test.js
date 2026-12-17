@@ -2,8 +2,8 @@
 // Several charts on one dataset, as the /dataset examples build them: a gesture in
 // one chart writes the shared rows and redraws the others.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { tick, attach } from './helpers.js';
+import { Elicit, plot, edit, constraints, compile, recorder, setWarnings } from '../src/index.js';
+import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
@@ -374,5 +374,144 @@ describe('bars and a view-only scatter with a linked hover', () => {
         const bar = nodeOf(bars, 'rect.mark', 0);
         drag(bars, bar, { x: bar.x + bar.width / 2, y: bar.y + 2 }, { x: bar.x + bar.width / 2, y: bar.y + 42 });
         expect(ds.getData()[0].rent).toBeLessThan(2400 - 100);
+    });
+});
+
+describe('declarative multi-chart specs (`charts` array)', () => {
+    const multiJson = () => ({
+        schema: {
+            cat: { type: 'categorical', key: true, domain: ['Alpha', 'Beta', 'Gamma'] },
+            cost: { type: 'quantitative', domain: [0, 100] },
+            impact: { type: 'quantitative', domain: [0, 100] },
+        },
+        data: [
+            { cat: 'Alpha', cost: 40, impact: 70 },
+            { cat: 'Beta', cost: 35, impact: 45 },
+            { cat: 'Gamma', cost: 25, impact: 80 },
+        ],
+        constraints: [
+            { type: 'clamp', field: 'cost', min: 0, max: 100 },
+            { type: 'maintainSum', field: 'cost', total: 100, strategy: 'redistribute' },
+        ],
+        charts: [
+            {
+                id: 'budget',
+                width: 320,
+                height: 200,
+                motion: false,
+                marks: [{
+                    type: 'bar',
+                    channels: {
+                        x: { field: 'cat' },
+                        y: { field: 'cost', edit: { type: 'move', name: 'editCost' } },
+                    },
+                }],
+            },
+            {
+                id: 'tradeoff',
+                width: 320,
+                height: 200,
+                responsive: 'reflow',
+                motion: false,
+                marks: [{
+                    type: 'point',
+                    channels: {
+                        x: { field: 'cost', edit: { type: 'move', name: 'editScatterCost' } },
+                        y: { field: 'impact', edit: { type: 'move', name: 'editImpact' } },
+                    },
+                }],
+            },
+        ],
+    });
+
+    it('compiles and mounts multiple charts over one dataset with stable ids, doms(), and linked updates', async () => {
+        const ds = Elicit.dataset(compile(multiJson()));
+        for (const c of ds.charts) attach(c);
+        await tick();
+
+        expect(ds.charts).toHaveLength(2);
+        expect(ds.charts.map((c) => c.id)).toEqual(['budget', 'tradeoff']);
+
+        const doms = ds.doms();
+        expect(Object.keys(doms)).toEqual(['budget', 'tradeoff']);
+        expect(doms.budget).toBe(ds.charts[0].dom());
+        expect(doms.tradeoff).toBe(ds.charts[1].dom());
+        expect(doms.budget.dataset.elicitChart).toBe('budget');
+        expect(doms.tradeoff.dataset.elicitChart).toBe('tradeoff');
+
+        // Per-chart responsiveness: first stays fixed px, second is reflow (100% width).
+        expect(doms.budget.style.width).toBe('320px');
+        expect(doms.tradeoff.style.width).toBe('100%');
+
+        // Editing through one chart updates the shared dataset and respects maintainSum.
+        ds.charts[0].control('editCost', 0).set(60);
+        await tick();
+        const rows = ds.getData();
+        expect(rows[0].cost).toBeCloseTo(60, 5);
+        expect(rows.reduce((s, r) => s + r.cost, 0)).toBeCloseTo(100, 5);
+
+        // Editing the second chart writes impact and shares one undo stack.
+        ds.charts[1].control('editImpact', 1).set(90);
+        await tick();
+        expect(ds.getData()[1].impact).toBeCloseTo(90, 5);
+        ds.undo();
+        expect(ds.getData()[1].impact).toBe(45);
+        ds.undo();
+        expect(ds.getData()[0].cost).toBe(40);
+
+        // Destroying one chart removes it from ds.charts and ds.doms(); ds.destroy() cleans up the rest.
+        ds.charts[0].destroy();
+        expect(ds.charts.map((c) => c.id)).toEqual(['tradeoff']);
+        expect(Object.keys(ds.doms())).toEqual(['tradeoff']);
+        ds.destroy();
+        expect(ds.charts).toEqual([]);
+        expect(ds.doms()).toEqual({});
+    });
+
+    it('auto-assigns chart-0 / chart-1 ids when omitted and warns on duplicate ids or Elicit({ charts })', async () => {
+        const spec = multiJson();
+        delete spec.charts[0].id;
+        delete spec.charts[1].id;
+        const ds = Elicit.dataset(compile(spec));
+        for (const c of ds.charts) attach(c);
+        await tick();
+        expect(ds.charts.map((c) => c.id)).toEqual(['chart-0', 'chart-1']);
+        expect(Object.keys(ds.doms())).toEqual(['chart-0', 'chart-1']);
+        ds.destroy();
+
+        const dup = multiJson();
+        dup.charts[1].id = 'budget';
+        const dupWarnings = captureWarnings(() => {
+            const ds2 = Elicit.dataset(compile(dup));
+            expect(ds2.charts.map((c) => c.id)).toEqual(['budget', 'budget-2']);
+            expect(Object.keys(ds2.doms())).toEqual(['budget', 'budget-2']);
+            ds2.destroy();
+        });
+        expect(dupWarnings.some((w) => /duplicate chart id "budget"/.test(w))).toBe(true);
+
+        const elicitWarnings = captureWarnings(() => {
+            const c = Elicit(compile(multiJson()));
+            c.destroy();
+        });
+        expect(elicitWarnings.some((w) => /Elicit\.dataset\(spec\)/.test(w))).toBe(true);
+        setWarnings(false);
+    });
+
+    it('records and round-trips a multi-chart spec with recorder()', () => {
+        const rec = recorder();
+        const { json } = rec.toJSON({
+            schema: { cat: ['A', 'B'], n: [0, 100] },
+            data: [{ cat: 'A', n: 40 }, { cat: 'B', n: 60 }],
+            charts: [
+                { id: 'bars', marks: [rec.plot.bar({ channels: { x: { field: 'cat' }, y: { field: 'n', edit: rec.edit.move() } } })] },
+                { id: 'dots', marks: [rec.plot.point({ channels: { x: { field: 'cat' }, y: { field: 'n' } } })] },
+            ],
+        });
+        expect(json.charts).toHaveLength(2);
+        expect(json.charts[0].id).toBe('bars');
+        expect(json.charts[0].marks[0].type).toBe('bar');
+        const ds = Elicit.dataset(compile(json));
+        expect(ds.charts.map((c) => c.id)).toEqual(['bars', 'dots']);
+        ds.destroy();
     });
 });

@@ -142,9 +142,15 @@ function serial(fn) {
 /** The program that draws the JSON spec in `name`. A widget with a UI preset
  *  (`widgets.kanban.ui`) gets its controls, as the card attaches them. */
 function drawSpec(name) {
-    return `const chart = Elicit(compile(${name}));\nmount(chart.dom());\n` +
-        `const preset = ${name}.widget && widgets[${name}.widget.type] && widgets[${name}.widget.type].ui;\n` +
-        'if (preset) ui.attach(chart, preset(chart), { motion: true });\n';
+    return `if (Array.isArray(${name}.charts)) {\n` +
+        `  const ds = Elicit.dataset(compile(${name}));\n` +
+        `  for (const chart of ds.charts) mount(chart.dom());\n` +
+        `} else {\n` +
+        `  const chart = Elicit(compile(${name}));\n` +
+        `  mount(chart.dom());\n` +
+        `  const preset = ${name}.widget && widgets[${name}.widget.type] && widgets[${name}.widget.type].ui;\n` +
+        `  if (preset) ui.attach(chart, preset(chart), { motion: true });\n` +
+        `}\n`;
 }
 
 /** A JSON spec as a program that draws it. For a page; the headless runtime
@@ -521,8 +527,30 @@ async function runOnce(input, opts, during, asJson) {
         E.Elicit,
         {
             dataset: (spec) => {
-                const ds = building(() => E.Elicit.dataset(specOf(spec, 'Elicit.dataset(compile(json))')));
+                const compiled = specOf(spec, 'Elicit.dataset(compile(json))');
+                const chartSpecs = compiled && Array.isArray(compiled.charts) ? compiled.charts : null;
+                let dsSpec = compiled;
+                if (chartSpecs) {
+                    dsSpec = { ...compiled };
+                    delete dsSpec.charts;
+                }
+                const ds = building(() => E.Elicit.dataset(dsSpec));
                 patchDataset(ds);
+                if (chartSpecs) {
+                    const used = new Set();
+                    chartSpecs.forEach((c, i) => {
+                        if (!c || typeof c !== 'object') return;
+                        const rawId = typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `chart-${i}`;
+                        let id = rawId;
+                        if (used.has(id)) {
+                            let k = 2;
+                            while (used.has(`${rawId}-${k}`)) k++;
+                            id = `${rawId}-${k}`;
+                        }
+                        used.add(id);
+                        ds.chart(c.id === id ? c : { ...c, id });
+                    });
+                }
                 return ds;
             },
         },

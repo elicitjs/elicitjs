@@ -293,37 +293,56 @@ export function createCompiler(namespaces) {
         }
 
         /**
-         * One top-level key of a spec.
+         * One key of a spec (root or a chart entry inside `charts`).
          * @param {string} key
          * @param {any} value
+         * @param {string} [prefix]
          * @returns {any}
          */
-        function specValue(key, value) {
+        function specValue(key, value, prefix = '') {
+            const p = prefix ? `${prefix}.${key}` : key;
             if (SPEC_OPAQUE.includes(key)) return value;
-            if (own(SPEC_SLOTS, key)) return slot(value, key, key);
-            if (isRef(value)) return resolveRef(value, signatureOf(['spec'], key), key);
+            if (own(SPEC_SLOTS, key)) return slot(value, key, p);
+            if (isRef(value)) return resolveRef(value, signatureOf(['spec'], key), p);
             // GeoJSON lives under `projection.domain`, so it is taken whole.
             if (key === 'projection') return value;
             // A renderer is named the same in JS, so the name passes through.
             if (key === 'renderer' && typeof value === 'string') {
-                if (!own(namespaces.renderers, value)) fail(key, `unknown renderer "${value}". Renderers are: ${Object.keys(namespaces.renderers).join(', ')}.`);
+                if (!own(namespaces.renderers, value)) fail(p, `unknown renderer "${value}". Renderers are: ${Object.keys(namespaces.renderers).join(', ')}.`);
                 return value;
             }
             const keyedOwner = own(KEYED_OWNERS, key);
             if (keyedOwner && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
-                    [k, isPlain(v) ? options(v, [keyedOwner], `${key}.${k}`) : v]));
+                    [k, isPlain(v) ? options(v, [keyedOwner], `${p}.${k}`) : v]));
             }
             // The view holds edits and nothing else.
             if (key === 'view' && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
-                    [k, own(SPEC_SLOTS, k) ? slot(v, k, `view.${k}`) : v]));
+                    [k, own(SPEC_SLOTS, k) ? slot(v, k, `${p}.${k}`) : v]));
             }
             if (key === 'scales' && isPlain(value)) {
                 return Object.fromEntries(Object.entries(value).map(([k, v]) =>
-                    [k, isRef(v) ? resolveRef(v, signatureOf(['scales'], k), `scales.${k}`) : v]));
+                    [k, isRef(v) ? resolveRef(v, signatureOf(['scales'], k), `${p}.${k}`) : v]));
             }
-            return option(key, value, [], key);
+            return option(key, value, [], p);
+        }
+
+        /**
+         * Compile one entry of `spec.charts` as a chart spec.
+         * @param {any} entry
+         * @param {string} path
+         * @returns {Record<string, any>}
+         */
+        function compileChart(entry, path) {
+            if (!isPlain(entry)) fail(path, 'each item in `charts` must be a chart spec object.');
+            /** @type {Record<string, any>} */
+            const out = {};
+            for (const [k, v] of Object.entries(entry)) {
+                if (k === '__proto__') fail(path, '"__proto__" is not a spec key.');
+                out[k] = specValue(k, v, path);
+            }
+            return out;
         }
 
         if (!isPlain(json)) fail('', 'a spec is an object.');
@@ -336,6 +355,9 @@ export function createCompiler(namespaces) {
             if (key === 'widget') {
                 if (!isPlain(value)) fail(key, 'expected { "type": "<widget>", … }.');
                 widget = descriptor(value, ['widgets'], key);
+            } else if (key === 'charts') {
+                if (!Array.isArray(value)) fail(key, 'expected an array of chart specs.');
+                spec.charts = value.map((entry, i) => compileChart(entry, `charts[${i}]`));
             } else {
                 spec[key] = specValue(key, value);
             }

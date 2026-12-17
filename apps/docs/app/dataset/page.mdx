@@ -34,6 +34,15 @@ const people = ds.chart({ marks: [waffleY({ … })] });
 document.body.append(split.dom(), people.dom());
 ```
 
+A single spec can declare the charts beside the dataset with `charts`, in JavaScript or in a JSON spec passed to `compile(json)`. Each entry accepts an optional `id` (defaulting to `"chart-0"`, `"chart-1"` and so on), which Elicit.js exposes on `chart.id` and stamps as `data-elicit-chart` on `chart.dom()`. Call `ds.doms()` to mount each chart container by `id` inside your own layout, read the live instances from `ds.charts`, and call `ds.destroy()` to tear down every chart on the dataset.
+
+```js
+const ds = Elicit.dataset(compile(jsonSpec));
+const { split, people } = ds.doms();
+leftPane.append(split);
+rightPane.append(people);
+```
+
 Give each chart the gesture that suits its mark. In this example, a stacked bar of 100 patients takes `edit.stack.edge()`: drag the edge between two outcomes to move patients from one outcome to the other. A waffle chart of the same counts takes `edit.waffle.fill()`: paint a block to set how many patients have that outcome. An edit in either chart commits to the dataset, and both charts redraw from the new rows. The dataset declares `maintainSum`, so the total stays at 100 in both charts.
 
 <Example

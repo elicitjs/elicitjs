@@ -9,6 +9,7 @@ import { driverFor } from '../../edit/drivers/index.js';
 
 /**
  * @typedef {object} ApiDeps
+ * @property {string | null} id  declared chart id, or null when unnamed
  * @property {import('../../types').Dataset} dataset  the public dataset this chart draws
  * @property {() => void} detach  detach the chart from its dataset
  * @property {import('../../types').Renderer} renderer
@@ -44,7 +45,7 @@ import { driverFor } from '../../edit/drivers/index.js';
  */
 export function createChartApi(chart, deps) {
     const {
-        dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion, retire,
+        id, dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion, retire,
     } = deps;
     // A draw a held transaction left waiting runs before anything reads the scene
     // or drives the chart, so neither sees nodes from before the last commit.
@@ -397,6 +398,7 @@ export function createChartApi(chart, deps) {
         clearSelection: dataset.clearSelection,
         hover: dataset.hover,
         getHover: dataset.getHover,
+        get id() { return id; },
         dataset,
         dom: () => container,
         // `stage`, `render` and `destroy` are this chart's; `change`, `select` and
