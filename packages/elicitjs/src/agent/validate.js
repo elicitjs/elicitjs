@@ -70,7 +70,7 @@ function getDriverOptions() {
     return cachedDriverOptions;
 }
 
-const TOP_KEYS = new Set([...DATASET_KEYS, ...CHART_KEYS, 'widget']);
+const TOP_KEYS = new Set([...DATASET_KEYS, ...CHART_KEYS, 'widget', 'charts']);
 const DATASET_KEY_SET = new Set(DATASET_KEYS);
 const CHART_KEY_SET = new Set(CHART_KEYS);
 
@@ -569,7 +569,7 @@ export function validateSpec(json, options = {}) {
                 }
                 const id = typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : `chart-${i}`;
                 if (seenIds.has(id)) {
-                    push(warnings, 'duplicate-chart-id', `${cPath}.id`, `Duplicate chart id "${id}". Each chart should have a unique id for mounting via ds.doms().`);
+                    push(warnings, 'duplicate-chart-id', `${cPath}.id`, `Duplicate chart id "${id}". Each chart should have a unique id for mounting from Elicit.charts(spec).charts.`);
                 }
                 seenIds.add(id);
                 for (const [ck, cv] of Object.entries(entry)) {
@@ -579,8 +579,8 @@ export function validateSpec(json, options = {}) {
                         continue;
                     }
                     if (!CHART_KEY_SET.has(ck)) {
-                        if (DATASET_KEY_SET.has(ck)) {
-                            push(errors, 'misplaced-dataset-key', fp, `"${ck}" belongs at the root dataset spec, not inside ${cPath}.`, {
+                        if (DATASET_KEY_SET.has(ck) || ck === 'charts') {
+                            push(errors, 'misplaced-dataset-key', fp, `"${ck}" belongs at the root spec, not inside ${cPath}.`, {
                                 hint: `Move "${ck}" to the top level of the spec so every chart shares it.`,
                             });
                         } else if (ck === 'widget') {

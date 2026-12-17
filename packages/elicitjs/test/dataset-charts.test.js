@@ -377,7 +377,7 @@ describe('bars and a view-only scatter with a linked hover', () => {
     });
 });
 
-describe('declarative multi-chart specs (`charts` array)', () => {
+describe('declarative multi-chart specs (`Elicit.charts`)', () => {
     const multiJson = () => ({
         schema: {
             cat: { type: 'categorical', key: true, domain: ['Alpha', 'Beta', 'Gamma'] },
@@ -424,68 +424,89 @@ describe('declarative multi-chart specs (`charts` array)', () => {
         ],
     });
 
-    it('compiles and mounts multiple charts over one dataset with stable ids, doms(), and linked updates', async () => {
-        const ds = Elicit.dataset(compile(multiJson()));
-        for (const c of ds.charts) attach(c);
+    it('compiles and builds linked charts via Elicit.charts() while keeping Dataset pure', async () => {
+        const group = Elicit.charts(compile(multiJson()));
+        const { dataset, charts, destroy } = group;
+        for (const c of Object.values(charts)) attach(c);
         await tick();
 
-        expect(ds.charts).toHaveLength(2);
-        expect(ds.charts.map((c) => c.id)).toEqual(['budget', 'tradeoff']);
+        // Dataset stays pure data (no DOM methods attached).
+        expect('doms' in dataset).toBe(false);
+        expect('charts' in dataset).toBe(false);
 
-        const doms = ds.doms();
-        expect(Object.keys(doms)).toEqual(['budget', 'tradeoff']);
-        expect(doms.budget).toBe(ds.charts[0].dom());
-        expect(doms.tradeoff).toBe(ds.charts[1].dom());
-        expect(doms.budget.dataset.elicitChart).toBe('budget');
-        expect(doms.tradeoff.dataset.elicitChart).toBe('tradeoff');
+        expect(Object.keys(charts)).toEqual(['budget', 'tradeoff']);
+        expect(charts.budget.id).toBe('budget');
+        expect(charts.tradeoff.id).toBe('tradeoff');
+        expect(charts.budget.dom().dataset.elicitChart).toBe('budget');
+        expect(charts.tradeoff.dom().dataset.elicitChart).toBe('tradeoff');
+        expect(charts.budget.dataset).toBe(dataset);
+        expect(charts.tradeoff.dataset).toBe(dataset);
 
         // Per-chart responsiveness: first stays fixed px, second is reflow (100% width).
-        expect(doms.budget.style.width).toBe('320px');
-        expect(doms.tradeoff.style.width).toBe('100%');
+        expect(charts.budget.dom().style.width).toBe('320px');
+        expect(charts.tradeoff.dom().style.width).toBe('100%');
 
         // Editing through one chart updates the shared dataset and respects maintainSum.
-        ds.charts[0].control('editCost', 0).set(60);
+        charts.budget.control('editCost', 0).set(60);
         await tick();
-        const rows = ds.getData();
+        const rows = dataset.getData();
         expect(rows[0].cost).toBeCloseTo(60, 5);
         expect(rows.reduce((s, r) => s + r.cost, 0)).toBeCloseTo(100, 5);
 
         // Editing the second chart writes impact and shares one undo stack.
-        ds.charts[1].control('editImpact', 1).set(90);
+        charts.tradeoff.control('editImpact', 1).set(90);
         await tick();
-        expect(ds.getData()[1].impact).toBeCloseTo(90, 5);
-        ds.undo();
-        expect(ds.getData()[1].impact).toBe(45);
-        ds.undo();
-        expect(ds.getData()[0].cost).toBe(40);
+        expect(dataset.getData()[1].impact).toBeCloseTo(90, 5);
+        dataset.undo();
+        expect(dataset.getData()[1].impact).toBe(45);
+        dataset.undo();
+        expect(dataset.getData()[0].cost).toBe(40);
 
-        // Destroying one chart removes it from ds.charts and ds.doms(); ds.destroy() cleans up the rest.
-        ds.charts[0].destroy();
-        expect(ds.charts.map((c) => c.id)).toEqual(['tradeoff']);
-        expect(Object.keys(ds.doms())).toEqual(['tradeoff']);
-        ds.destroy();
-        expect(ds.charts).toEqual([]);
-        expect(ds.doms()).toEqual({});
+        destroy();
+        expect(charts.budget.destroyed).toBe(true);
+        expect(charts.tradeoff.destroyed).toBe(true);
     });
 
-    it('auto-assigns chart-0 / chart-1 ids when omitted and warns on duplicate ids or Elicit({ charts })', async () => {
+    it('accepts a single-chart or widget spec uniformly with the same { dataset, charts, destroy } shape', async () => {
+        const single = Elicit.charts(compile({
+            id: 'only',
+            schema: { cat: ['A', 'B'], n: [0, 100] },
+            data: [{ cat: 'A', n: 40 }, { cat: 'B', n: 60 }],
+            marks: [{ type: 'bar', channels: { x: 'cat', y: { field: 'n', edit: { type: 'move', name: 'editN' } } } }],
+        }));
+        attach(single.charts.only);
+        await tick();
+
+        expect(Object.keys(single.charts)).toEqual(['only']);
+        expect(single.charts.only.id).toBe('only');
+        expect(single.charts.only.dom().dataset.elicitChart).toBe('only');
+        single.charts.only.control('editN', 0).set(75);
+        expect(single.dataset.getData()[0].n).toBeCloseTo(75, 5);
+        single.destroy();
+        expect(single.charts.only.destroyed).toBe(true);
+
+        const widgetGroup = Elicit.charts(compile({ widget: { type: 'slider', question: 'Score?', domain: [0, 10], value: 5 } }));
+        expect(Object.keys(widgetGroup.charts)).toEqual(['chart-0']);
+        widgetGroup.destroy();
+    });
+
+    it('auto-assigns chart-0 / chart-1 ids when omitted and warns on duplicate ids or wrong constructors', async () => {
         const spec = multiJson();
         delete spec.charts[0].id;
         delete spec.charts[1].id;
-        const ds = Elicit.dataset(compile(spec));
-        for (const c of ds.charts) attach(c);
+        const group = Elicit.charts(compile(spec));
+        for (const c of Object.values(group.charts)) attach(c);
         await tick();
-        expect(ds.charts.map((c) => c.id)).toEqual(['chart-0', 'chart-1']);
-        expect(Object.keys(ds.doms())).toEqual(['chart-0', 'chart-1']);
-        ds.destroy();
+        expect(Object.keys(group.charts)).toEqual(['chart-0', 'chart-1']);
+        expect(group.charts['chart-0'].id).toBe('chart-0');
+        group.destroy();
 
         const dup = multiJson();
         dup.charts[1].id = 'budget';
         const dupWarnings = captureWarnings(() => {
-            const ds2 = Elicit.dataset(compile(dup));
-            expect(ds2.charts.map((c) => c.id)).toEqual(['budget', 'budget-2']);
-            expect(Object.keys(ds2.doms())).toEqual(['budget', 'budget-2']);
-            ds2.destroy();
+            const g2 = Elicit.charts(compile(dup));
+            expect(Object.keys(g2.charts)).toEqual(['budget', 'budget-2']);
+            g2.destroy();
         });
         expect(dupWarnings.some((w) => /duplicate chart id "budget"/.test(w))).toBe(true);
 
@@ -493,7 +514,12 @@ describe('declarative multi-chart specs (`charts` array)', () => {
             const c = Elicit(compile(multiJson()));
             c.destroy();
         });
-        expect(elicitWarnings.some((w) => /Elicit\.dataset\(spec\)/.test(w))).toBe(true);
+        expect(elicitWarnings.some((w) => /Elicit\.charts\(spec\)/.test(w))).toBe(true);
+
+        const dsWarnings = captureWarnings(() => {
+            Elicit.dataset(compile(multiJson()));
+        });
+        expect(dsWarnings.some((w) => /Elicit\.charts\(spec\)/.test(w))).toBe(true);
         setWarnings(false);
     });
 
@@ -510,8 +536,8 @@ describe('declarative multi-chart specs (`charts` array)', () => {
         expect(json.charts).toHaveLength(2);
         expect(json.charts[0].id).toBe('bars');
         expect(json.charts[0].marks[0].type).toBe('bar');
-        const ds = Elicit.dataset(compile(json));
-        expect(ds.charts.map((c) => c.id)).toEqual(['bars', 'dots']);
-        ds.destroy();
+        const group = Elicit.charts(compile(json));
+        expect(Object.keys(group.charts)).toEqual(['bars', 'dots']);
+        group.destroy();
     });
 });

@@ -10,7 +10,7 @@ export const api: ApiEntry[] = [
       </>
     ),
     signatures: [
-      "Elicit.dataset({ schema, data?, constraints?, lock?, context?, charts?, onChange? }) → Dataset",
+      "Elicit.dataset({ schema, data?, constraints?, lock?, context?, onChange? }) → Dataset",
     ],
     options: [
       {
@@ -50,16 +50,6 @@ export const api: ApiEntry[] = [
         ),
       },
       {
-        name: "charts",
-        type: "ChartSpec[]",
-        default: "—",
-        desc: (
-          <>
-            Declares charts wired directly onto the dataset, in JavaScript or JSON. Each entry takes any <code className="inline">ds.chart</code> key plus an optional <code className="inline">id</code>. Read the built charts from <code className="inline">ds.charts</code> and their DOM containers from <code className="inline">ds.doms()</code>.
-          </>
-        ),
-      },
-      {
         name: "onChange",
         type: "(data, info) => void",
         default: "—",
@@ -72,7 +62,37 @@ export const api: ApiEntry[] = [
     ],
     returns: (
       <>
-        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">charts</code>, <code className="inline">doms()</code>, <code className="inline">destroy()</code>, <code className="inline">getData</code>, <code className="inline">getTouched</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">apply</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. <a href="/start#api">Getting started</a> describes each method.
+        A <b>Dataset</b>: <code className="inline">chart</code>, <code className="inline">getData</code>, <code className="inline">getTouched</code>, <code className="inline">getSchema</code>, <code className="inline">setData</code>, <code className="inline">setDomain</code>, <code className="inline">set</code>, <code className="inline">apply</code>, <code className="inline">undo</code> / <code className="inline">redo</code> / <code className="inline">canUndo</code> / <code className="inline">canRedo</code>, <code className="inline">transaction</code>, <code className="inline">hover</code> / <code className="inline">getHover</code>, <code className="inline">on(&quot;change&quot; | &quot;select&quot; | &quot;hover&quot;)</code> and the <a href="/editing/selection">selection</a> methods. <a href="/start#api">Getting started</a> describes each method.
+      </>
+    ),
+  },
+  {
+    name: "Elicit.charts(spec)",
+    json: ['spec'],
+    summary: (
+      <>
+        Builds one or more charts over a shared dataset from one spec, in JavaScript or JSON. Accepts a multi-chart spec (<code className="inline">charts: ChartSpec[]</code> beside the dataset keys) or any single-chart or widget spec, and always returns <code className="inline">{'{ dataset, charts, destroy }'}</code>.
+      </>
+    ),
+    signatures: [
+      "Elicit.charts({ schema, data?, constraints?, charts: [...] }) → ChartGroup",
+      "Elicit.charts(compile(jsonSpec)) → { dataset, charts, destroy }",
+    ],
+    options: [
+      {
+        name: "charts",
+        type: "ChartSpec[]",
+        default: "—",
+        desc: (
+          <>
+            Chart specs wired onto the root dataset. Each entry accepts any <code className="inline">ds.chart</code> key plus an optional <code className="inline">id</code> (defaults to <code className="inline">&quot;chart-0&quot;</code>, <code className="inline">&quot;chart-1&quot;</code>, and so on). Omit <code className="inline">charts</code> to wrap a single-chart or widget spec in the same return shape.
+          </>
+        ),
+      },
+    ],
+    returns: (
+      <>
+        A <b>ChartGroup</b>: <code className="inline">dataset</code> (the shared <b>Dataset</b>), <code className="inline">charts</code> (a record of <b>Chart</b> instances keyed by <code className="inline">id</code> in declaration order) and <code className="inline">destroy()</code> (destroys every chart in the group).
       </>
     ),
   },
@@ -81,7 +101,7 @@ export const api: ApiEntry[] = [
     json: ['spec'],
     summary: (
       <>
-        Creates a chart that draws the dataset. The chart spec takes the keys that <code className="inline">Elicit.dataset</code> does not: <code className="inline">id</code>, <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, <code className="inline">layout</code> and stages. Setting <code className="inline">id</code> exposes <code className="inline">chart.id</code>, stamps <code className="inline">data-elicit-chart</code> on <code className="inline">chart.dom()</code> and keys the element in <code className="inline">ds.doms()</code>. Append <code className="inline">chart.dom()</code> to the page.
+        Creates a chart that draws the dataset. The chart spec takes the keys that <code className="inline">Elicit.dataset</code> does not: <code className="inline">id</code>, <code className="inline">marks</code>, <code className="inline">elements</code>, size, <code className="inline">axes</code>, <code className="inline">theme</code>, <code className="inline">guides</code>, <code className="inline">effects</code>, <code className="inline">layout</code> and stages. Setting <code className="inline">id</code> exposes <code className="inline">chart.id</code> and stamps <code className="inline">data-elicit-chart</code> on <code className="inline">chart.dom()</code>. Append <code className="inline">chart.dom()</code> to the page.
       </>
     ),
     signatures: [

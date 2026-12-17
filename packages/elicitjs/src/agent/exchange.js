@@ -168,18 +168,20 @@ function evaluateReadiness(chart, spec, compiledExpr) {
 }
 
 /**
- * Wrap a live ElicitJS chart (or multi-chart `Dataset`) in the transport-agnostic
- * co-authoring protocol.
+ * Wrap a live ElicitJS `Chart` or `ChartGroup` (from `Elicit.charts(spec)`) in
+ * the transport-agnostic co-authoring protocol.
  *
- * @param {any} chart
+ * @param {any} target
  * @param {ExchangeOptions} [options]
  */
-export function exchange(chart, options = {}) {
-    const isDataset = !!(chart && Array.isArray(chart.charts) && typeof chart.dom !== 'function');
-    const allCharts = () => (isDataset ? chart.charts : [chart]);
+export function exchange(target, options = {}) {
+    const isGroup = !!(target && target.dataset && target.charts && typeof target.dom !== 'function');
+    const chart = isGroup ? target.dataset : target;
+    const allCharts = () => (isGroup ? Object.values(target.charts) : [target]);
     const primaryChart = () => allCharts()[0] || chart;
     /** @param {string | undefined} id @param {string | undefined} controlName */
     const chartFor = (id, controlName) => {
+        if (isGroup && typeof id === 'string') return target.charts[id] || null;
         const list = allCharts();
         if (typeof id === 'string') return list.find((/** @type {any} */ c) => c && c.id === id) || null;
         if (typeof controlName === 'string' && list.length > 1) {
@@ -393,7 +395,7 @@ export function exchange(chart, options = {}) {
         const list = allCharts();
         const edits = list.flatMap((/** @type {any} */ c) => {
             const own = typeof c.edits === 'function' ? c.edits() : [];
-            return isDataset ? own.map((/** @type {any} */ e) => ({ ...e, chart: c.id })) : own;
+            return isGroup ? own.map((/** @type {any} */ e) => ({ ...e, chart: c.id })) : own;
         });
         const actions = edits
             .filter((/** @type {any} */ e) => e && e.gesture === 'commit' && e.name)
@@ -409,7 +411,7 @@ export function exchange(chart, options = {}) {
             edits,
             actions,
             tables,
-            ...(isDataset ? { charts: list.map((/** @type {any} */ c) => c.id) } : {}),
+            ...(isGroup ? { charts: Object.keys(target.charts) } : {}),
             stage: currentStage(),
             stageLabel: currentStageLabel(),
         };

@@ -740,6 +740,7 @@ export function ExampleLive({
       };
       const RealElicit = scope.Elicit as unknown as ((spec: unknown) => ElicitChart) & {
         dataset: (spec: unknown) => Ds;
+        charts: (spec: unknown) => { dataset: Ds; charts: Record<string, ElicitChart>; destroy: () => void };
       };
       const Elicit = Object.assign(
         (spec: unknown) => track(building(() => RealElicit(specOf(spec, 'Elicit(compile(json))')))),
@@ -749,6 +750,12 @@ export function ExampleLive({
             const ds = building(() => RealElicit.dataset(specOf(spec, 'Elicit.dataset(compile(json))')));
             patch(ds);
             return ds;
+          },
+          charts: (spec: unknown) => {
+            const group = building(() => RealElicit.charts(specOf(spec, 'Elicit.charts(compile(json))')));
+            patch(group.dataset);
+            for (const c of Object.values(group.charts)) track(c);
+            return group;
           },
         },
       );

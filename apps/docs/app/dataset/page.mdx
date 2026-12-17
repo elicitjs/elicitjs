@@ -6,6 +6,7 @@ import { Lead } from '../../components/Lead';
 import { api } from './api';
 
 import outOf100Patients from './_examples/out-of-100-patients.example.txt';
+import budgetAndTradeoffCharts from './_examples/budget-and-tradeoff-charts.example.txt';
 import drawAnEconomy from './_examples/draw-an-economy.example.txt';
 import aCausalMapWithWeights from './_examples/a-causal-map-with-weights.example.txt';
 import rentChangeByArea from './_examples/rent-change-by-area.example.txt';
@@ -19,7 +20,7 @@ export default function Layout({ children }) {
 
 # Datasets & linked charts
 
-<Lead>`Elicit.dataset(spec)` creates a dataset, which holds the rows, the schema, the constraints and the undo history. `ds.chart(spec)` creates a chart that draws the dataset. Several charts can draw one dataset, and an edit in one chart redraws every chart. `Elicit(spec)` builds a dataset and one chart from a single spec.</Lead>
+<Lead>`Elicit.dataset(spec)` creates a dataset, which holds the rows, the schema, the constraints and the undo history. `ds.chart(spec)` creates a chart that draws the dataset, and `Elicit.charts(spec)` builds one or more linked charts from a single spec. `Elicit(spec)` builds a dataset and one chart from a single spec.</Lead>
 
 <ApiReference entries={api} />
 
@@ -34,15 +35,6 @@ const people = ds.chart({ marks: [waffleY({ … })] });
 document.body.append(split.dom(), people.dom());
 ```
 
-A single spec can declare the charts beside the dataset with `charts`, in JavaScript or in a JSON spec passed to `compile(json)`. Each entry accepts an optional `id` (defaulting to `"chart-0"`, `"chart-1"` and so on), which Elicit.js exposes on `chart.id` and stamps as `data-elicit-chart` on `chart.dom()`. Call `ds.doms()` to mount each chart container by `id` inside your own layout, read the live instances from `ds.charts`, and call `ds.destroy()` to tear down every chart on the dataset.
-
-```js
-const ds = Elicit.dataset(compile(jsonSpec));
-const { split, people } = ds.doms();
-leftPane.append(split);
-rightPane.append(people);
-```
-
 Give each chart the gesture that suits its mark. In this example, a stacked bar of 100 patients takes `edit.stack.edge()`: drag the edge between two outcomes to move patients from one outcome to the other. A waffle chart of the same counts takes `edit.waffle.fill()`: paint a block to set how many patients have that outcome. An edit in either chart commits to the dataset, and both charts redraw from the new rows. The dataset declares `maintainSum`, so the total stays at 100 in both charts.
 
 <Example
@@ -52,6 +44,37 @@ Give each chart the gesture that suits its mark. In this example, a stacked bar 
   try={(
     <>
       <b>Drag</b> an edge in the bar, or <b>paint</b> a block of people. The other chart redraws with the new counts.
+    </>
+  )}
+/>
+
+</Section>
+
+<Section id="charts" title="Declaring several charts in one spec">
+
+`Elicit.charts(spec)` builds a dataset and a keyed record of linked charts from one object, in JavaScript or from a JSON spec passed to `compile(json)`. Put the shared dataset keys at the root (`schema`, `data`, `constraints`, `lock`, `context`) and list each chart under `charts`.
+
+```js
+const { dataset, charts, destroy } = Elicit.charts(
+  compile(jsonSpec),
+);
+leftPane.append(charts.budget.dom());
+rightPane.append(charts.tradeoff.dom());
+```
+
+Each entry in `charts` takes any `ds.chart` option plus an optional `id`. When an entry omits `id`, Elicit.js assigns `"chart-0"`, `"chart-1"` and so on in declaration order. Elicit.js exposes the resolved name on `chart.id` and stamps `data-elicit-chart` on `chart.dom()`.
+
+`Elicit.charts(spec)` also accepts a single-chart or widget spec and returns the same `{ dataset, charts, destroy }` shape with one entry. A host that renders arbitrary JSON specs can mount `Object.values(charts)` without checking whether the spec declared one chart or several.
+
+The spec declares no page layout. Mount each `chart.dom()` inside your own CSS Grid, flexbox row, sidebar or tabs, and set `responsive: "reflow"` on any chart whose container resizes. Call `destroy()` to tear down every chart in the group.
+
+<Example
+  code={budgetAndTradeoffCharts}
+  title="A budget bar chart and a trade-off scatter from one Elicit.charts spec"
+  blurb="Both charts share one dataset and maintainSum constraint. Each chart mounts by id inside a plain flex container."
+  try={(
+    <>
+      <b>Drag</b> a bar to redistribute the budget, or <b>drag</b> a dot in the scatter to change both budget and impact.
     </>
   )}
 />

@@ -350,13 +350,10 @@ export async function specSchema() {
 
     const properties = {};
     for (const key of uniq(DATASET_KEYS, CHART_KEYS)) {
-        if (key === 'charts') {
-            properties.charts = { type: 'array', items: { $ref: '#/$defs/chartSpec' } };
-            continue;
-        }
         const s = propFor(key);
         if (s !== null) properties[key] = s;
     }
+    properties.charts = { type: 'array', items: { $ref: '#/$defs/chartSpec' } };
     properties.widget = anyOfRefs(descriptors.widgets);
 
     function resolveType(name) {

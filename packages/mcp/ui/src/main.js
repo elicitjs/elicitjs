@@ -292,37 +292,37 @@ function changed() {
  * spec's; `keep.start` the rows the readback counts changes from.
  */
 function draw(spec, keep = null) {
-    if (drawn) { drawn.chart.destroy(); root.replaceChildren(); }
+    if (drawn) { drawn.destroy(); root.replaceChildren(); }
     mode = modeNow();
     setTheme(mode === 'dark' ? DARK : null);
-    let chart;
+    let group;
     try {
-        if (Array.isArray(spec.charts)) {
-            const ds = Elicit.dataset(compile(spec));
-            const wrap = document.createElement('div');
-            wrap.className = 'elicit-multi-charts';
-            wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;';
-            for (const c of ds.charts) wrap.append(c.dom());
-            root.append(wrap);
-            chart = ds;
-        } else {
-            chart = Elicit(compile(spec));
-            root.append(chart.dom());
-            // A widget that needs controls (a kanban's +, a flowchart's menu) brings them.
-            const preset = spec.widget && widgets[spec.widget.type] && widgets[spec.widget.type].ui;
-            if (preset) ui.attach(chart, preset(chart), { motion: true });
-        }
+        group = Elicit.charts(compile(spec));
     } catch (e) {
         say(`This chart could not be drawn: ${e.message}`);
         return;
     }
-    const seed = clone(chart.getData());
-    if (keep && keep.now !== undefined) chart.setData(keep.now);
+    const list = Object.values(group.charts);
+    if (list.length === 1) {
+        root.append(list[0].dom());
+        // A widget that needs controls (a kanban's +, a flowchart's menu) brings them.
+        const preset = spec.widget && widgets[spec.widget.type] && widgets[spec.widget.type].ui;
+        if (preset) ui.attach(list[0], preset(list[0]), { motion: true });
+    } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'elicit-multi-charts';
+        wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;';
+        for (const c of list) wrap.append(c.dom());
+        root.append(wrap);
+    }
+    const chart = list[0] || group.dataset;
+    const seed = clone(group.dataset.getData());
+    if (keep && keep.now !== undefined) group.dataset.setData(keep.now);
     if (keep && keep.stage != null && typeof chart.setStage === 'function') chart.setStage(keep.stage);
-    drawn = { chart, spec, start: keep && keep.start ? keep.start : seed, initial: spec };
+    drawn = { chart, destroy: group.destroy, spec, start: keep && keep.start ? keep.start : seed, initial: spec };
     theirs = [];
-    chart.on('change', changed);
-    if (!Array.isArray(spec.charts)) chart.on('stage', changed);
+    group.dataset.on('change', changed);
+    for (const c of list) c.on('stage', changed);
     buttonsFor(chart);
     edited();
 }

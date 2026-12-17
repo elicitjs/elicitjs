@@ -596,7 +596,7 @@ export function warnHiddenHandles(feature, edits) {
  * @type {string[]}
  */
 export const DATASET_KEYS = [
-    'schema', 'data', 'constraints', 'lock', 'context', 'charts',
+    'schema', 'data', 'constraints', 'lock', 'context',
     // Runtime, not part of a serializable spec
     'onChange',
 ];
@@ -649,26 +649,30 @@ const MISTAKEN_SPEC_KEYS = {
 
 /**
  * Warn about spec keys that will be silently ignored. `where` is the call that
- * read the spec: `Elicit` takes both key sets, `Elicit.dataset` and `chart` one each.
+ * read the spec: `Elicit` takes both key sets, `Elicit.dataset` and `chart` one each,
+ * and `Elicit.charts` takes `DATASET_KEYS` plus `charts`.
  * @param {any} spec
- * @param {'Elicit' | 'Elicit.dataset' | 'chart'} [where]
+ * @param {'Elicit' | 'Elicit.dataset' | 'Elicit.charts' | 'chart'} [where]
  * @returns {void}
  */
 export function warnUnknownSpecKeys(spec, where = 'Elicit') {
     if (!spec || !warningsEnabled()) return;
     const data = new Set(DATASET_KEYS);
     const chart = new Set(CHART_KEYS);
-    const known = where === 'Elicit' ? [...DATASET_KEYS.filter((k) => k !== 'charts'), ...CHART_KEYS]
+    const known = where === 'Elicit' ? [...DATASET_KEYS, ...CHART_KEYS]
+        : where === 'Elicit.charts' ? [...DATASET_KEYS, 'charts']
         : where === 'chart' ? CHART_KEYS : DATASET_KEYS;
     const call = where === 'chart' ? 'dataset.chart' : where;
     for (const key of Object.keys(spec)) {
         if (known.includes(key)) continue;
-        const fix = where === 'Elicit' && key === 'charts'
-            ? '`charts` builds several charts over one dataset. Pass this spec to `Elicit.dataset(spec)` and mount each chart from `ds.doms()` or `ds.charts`.'
+        const fix = key === 'charts' && where !== 'Elicit.charts'
+            ? '`charts` builds several charts over one dataset. Pass this spec to `Elicit.charts(spec)`, which returns `{ dataset, charts, destroy }`.'
             : where === 'chart' && data.has(key)
                 ? `\`${key}\` belongs to the dataset, which every chart over it shares. Pass it to \`Elicit.dataset({ ${key} })\`.`
-                : where === 'Elicit.dataset' && chart.has(key)
-                    ? `\`${key}\` belongs to a chart. Pass it to \`dataset.chart({ ${key} })\`.`
+                : (where === 'Elicit.dataset' || where === 'Elicit.charts') && chart.has(key)
+                    ? where === 'Elicit.charts'
+                        ? `\`${key}\` belongs to a chart. Put it on an entry inside \`charts: [{ ${key} }]\`.`
+                        : `\`${key}\` belongs to a chart. Pass it to \`dataset.chart({ ${key} })\`.`
                     : MISTAKEN_SPEC_KEYS[key];
         warn(
             'unknown-option', `spec:${where}:${key}`,

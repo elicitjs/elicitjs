@@ -274,8 +274,8 @@ describe('exchange(chart): co-authoring, delta ops, readback and readiness', () 
         chart.destroy();
     });
 
-    it('wraps a multi-chart Dataset, tags edits by chart id, and routes control ops to the matching chart', async () => {
-        const ds = Elicit.dataset(compile({
+    it('wraps a ChartGroup from Elicit.charts(), tags edits by chart id, and routes control ops to the matching chart', async () => {
+        const group = Elicit.charts(compile({
             schema: {
                 cat: { type: 'categorical', key: true, domain: ['A', 'B'] },
                 cost: { type: 'quantitative', domain: [0, 100] },
@@ -296,10 +296,10 @@ describe('exchange(chart): co-authoring, delta ops, readback and readiness', () 
                 },
             ],
         }));
-        for (const c of ds.charts) attach(c);
+        for (const c of Object.values(group.charts)) attach(c);
         await tick();
 
-        const ex = exchange(ds, { title: 'Cost vs impact' });
+        const ex = exchange(group, { title: 'Cost vs impact' });
         const desc = ex.describe();
         expect(desc.charts).toEqual(['cost-bars', 'impact-dots']);
         expect(desc.edits.some((e) => e.name === 'setCost' && e.chart === 'cost-bars')).toBe(true);
@@ -311,11 +311,11 @@ describe('exchange(chart): co-authoring, delta ops, readback and readiness', () 
         ], { actor: 'agent', baseRev: ex.rev });
         expect(res.ok).toBe(true);
         expect(res.applied).toBe(2);
-        expect(ds.getData()[0].cost).toBeCloseTo(55, 5);
-        expect(ds.getData()[1].impact).toBeCloseTo(85, 5);
+        expect(group.dataset.getData()[0].cost).toBeCloseTo(55, 5);
+        expect(group.dataset.getData()[1].impact).toBeCloseTo(85, 5);
         expect(ex.readback().content[0].text).toMatch(/row "A": cost 40 → 55/);
 
         ex.destroy();
-        ds.destroy();
+        group.destroy();
     });
 });

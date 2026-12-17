@@ -27,7 +27,7 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 
 ## Phase 4 — Composable & Diverse Input Surfaces
 
-- [x] **4.1 Declarative layout-free multi-chart specs (`charts`)** — optional `charts: ChartSpec[]` on `DatasetSpec` (JS & JSON) with per-chart `id` (`data-elicit-chart`), `ds.charts`, `ds.doms()`, `ds.destroy()`, and `exchange(ds)` support, keeping layout strictly in the host's own DOM/CSS.
+- [x] **4.1 Declarative layout-free multi-chart specs (`Elicit.charts`)** — `Elicit.charts(spec)` returns `{ dataset, charts, destroy }` uniformly for single-chart or multi-chart (`charts: ChartSpec[]`) specs in JS & JSON, with per-chart `id` (`data-elicit-chart`), pure `Dataset`, and `exchange(group)` support — keeping layout strictly in the host's own DOM/CSS.
 - [ ] **4.2 Host-rendered action affordances for custom mark specs** — expose `commit` / `create` / `remove` / `stage` actions via `exchange(chart).describe()` so MCP cards and custom hosts auto-render toolbar buttons for agent-invented diagrams and glyphs.
 - [ ] **4.3 Hybrid elicitation inputs** — seamlessly pair spatial/visual marks with lightweight structured fields (short rationale, toggles, dates) on one shared dataset.
 - [ ] **4.4 Evaluate compact authoring shorthand** — gated on Phase 6 benchmark error rates for complex multi-mark/glyph specs.

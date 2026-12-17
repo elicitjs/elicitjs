@@ -142,15 +142,11 @@ function serial(fn) {
 /** The program that draws the JSON spec in `name`. A widget with a UI preset
  *  (`widgets.kanban.ui`) gets its controls, as the card attaches them. */
 function drawSpec(name) {
-    return `if (Array.isArray(${name}.charts)) {\n` +
-        `  const ds = Elicit.dataset(compile(${name}));\n` +
-        `  for (const chart of ds.charts) mount(chart.dom());\n` +
-        `} else {\n` +
-        `  const chart = Elicit(compile(${name}));\n` +
-        `  mount(chart.dom());\n` +
-        `  const preset = ${name}.widget && widgets[${name}.widget.type] && widgets[${name}.widget.type].ui;\n` +
-        `  if (preset) ui.attach(chart, preset(chart), { motion: true });\n` +
-        `}\n`;
+    return `const { charts } = Elicit.charts(compile(${name}));\n` +
+        `const list = Object.values(charts);\n` +
+        `for (const chart of list) mount(chart.dom());\n` +
+        `const preset = ${name}.widget && widgets[${name}.widget.type] && widgets[${name}.widget.type].ui;\n` +
+        'if (preset && list[0]) ui.attach(list[0], preset(list[0]), { motion: true });\n';
 }
 
 /** A JSON spec as a program that draws it. For a page; the headless runtime
@@ -527,31 +523,41 @@ async function runOnce(input, opts, during, asJson) {
         E.Elicit,
         {
             dataset: (spec) => {
-                const compiled = specOf(spec, 'Elicit.dataset(compile(json))');
-                const chartSpecs = compiled && Array.isArray(compiled.charts) ? compiled.charts : null;
-                let dsSpec = compiled;
-                if (chartSpecs) {
-                    dsSpec = { ...compiled };
-                    delete dsSpec.charts;
-                }
-                const ds = building(() => E.Elicit.dataset(dsSpec));
+                const ds = building(() => E.Elicit.dataset(specOf(spec, 'Elicit.dataset(compile(json))')));
                 patchDataset(ds);
-                if (chartSpecs) {
-                    const used = new Set();
-                    chartSpecs.forEach((c, i) => {
+                return ds;
+            },
+            charts: (spec) => {
+                const compiled = specOf(spec, 'Elicit.charts(compile(json))');
+                if (!compiled || !('charts' in compiled) || compiled.charts === undefined) {
+                    const key = compiled && typeof compiled.id === 'string' && compiled.id.trim() ? compiled.id.trim() : 'chart-0';
+                    const single = compiled && compiled.id === key ? compiled : { ...compiled, id: key };
+                    const chart = building(() => track(E.Elicit, single));
+                    return { dataset: chart.dataset, charts: { [key]: chart }, destroy: () => chart.destroy() };
+                }
+                const { charts: list, ...dsSpec } = compiled;
+                const ds = building(() => E.Elicit.dataset(dsSpec));
+                const rawChart = ds.chart.bind(ds);
+                patchDataset(ds);
+                const out = {};
+                if (Array.isArray(list)) {
+                    list.forEach((c, i) => {
                         if (!c || typeof c !== 'object') return;
                         const rawId = typeof c.id === 'string' && c.id.trim() ? c.id.trim() : `chart-${i}`;
                         let id = rawId;
-                        if (used.has(id)) {
+                        if (Object.prototype.hasOwnProperty.call(out, id)) {
                             let k = 2;
-                            while (used.has(`${rawId}-${k}`)) k++;
+                            while (Object.prototype.hasOwnProperty.call(out, `${rawId}-${k}`)) k++;
                             id = `${rawId}-${k}`;
                         }
-                        used.add(id);
-                        ds.chart(c.id === id ? c : { ...c, id });
+                        out[id] = building(() => track(rawChart, c.id === id ? c : { ...c, id }));
                     });
                 }
-                return ds;
+                return {
+                    dataset: ds,
+                    charts: out,
+                    destroy: () => { for (const c of Object.values(out)) c.destroy(); },
+                };
             },
         },
     );

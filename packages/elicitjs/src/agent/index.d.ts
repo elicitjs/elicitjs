@@ -8,7 +8,7 @@
  * into any agent framework (MCP, Vercel AI SDK, LangGraph, json-render, A2UI,
  * OpenUI, AG-UI) without bloating core chart bundles.
  */
-import type { Actor, Chart, ChangeSource, Dataset, ElicitSpec, JsonSpec, TouchedEntry } from '../index.js';
+import type { Actor, Chart, ChartGroup, ChangeSource, ElicitSpec, JsonSpec, TouchedEntry } from '../index.js';
 
 // ── Validation ───────────────────────────────────────────────────────────────
 
@@ -310,7 +310,7 @@ export interface ExchangeHandle {
   destroy(): void;
 }
 
-export function exchange(chart: Chart<any> | Dataset<any>, options?: ExchangeOptions): ExchangeHandle;
+export function exchange(chart: Chart<any> | ChartGroup<any>, options?: ExchangeOptions): ExchangeHandle;
 
 // ── Fuzzy matching ───────────────────────────────────────────────────────────
 
