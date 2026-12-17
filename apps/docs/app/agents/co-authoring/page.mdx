@@ -2,6 +2,7 @@ import { DocShell } from "../../../components/DocShell";
 import { ApiReference } from "../../../components/ApiReference";
 import { Section } from "../../../components/Section";
 import { Lead } from "../../../components/Lead";
+import { ActionsDemo, JsonDemo, A2uiDemo } from "./Live";
 import { api } from "./api";
 
 export default function Layout({ children }) {
@@ -65,6 +66,10 @@ Each operation in `ops` takes one of these forms:
 
 <Section id="actions" title="Rendering host actions for custom specs">
 
+Click **Add risk** to place a point and select it. Drag the point to change its likelihood and impact. Click **Remove risk** to delete the selected point.
+
+<ActionsDemo />
+
 `ex.describe()` turns named `gesture: "commit"` edits and `stageLabels` into an `actions` array so a host can render toolbar buttons for custom mark specs and composite glyphs without widget presets.
 
 - `kind` classifies each action as `"create"`, `"remove"`, `"set"`, `"commit"` or `"stage"`.
@@ -104,11 +109,25 @@ Pass `readiness` to `exchange(chart, { readiness })` to check whether a person's
 
 <Section id="json-render" title="Bind rows in json-render">
 
+Choose **Low** and watch `/answer` change. Click **Set High from the store** to move the selection from the host.
+
+<JsonDemo />
+
 The private workspace `elicitjs-json-render` exports a React `registry` and a `catalog` for json-render. Pass an Elicit.js JSON spec to `ElicitChart` as `props.spec`. Set `props.rows` to `{ $bindState: "/answer" }` to share the chart’s rows with the host.
 
 The chart writes its seed rows to an empty path. An existing array, including `[]`, takes precedence over the seed. For named tables, bind the object that holds all the tables.
 
 Each edit writes the rows after constraints run. Replacing the rows in the store calls [`setData`](/dataset) and clears undo history. Use [`exchange`](#exchange) for agent edits that need locks and undo.
+
+</Section>
+
+<Section id="a2ui" title="Bind rows in A2UI">
+
+Choose **Low** to send a `changed` event. Click **Set High from the model** to update the chart without sending an event. Click **Submit** to see the rows in the `submitted` event.
+
+<A2uiDemo />
+
+The private workspace `elicitjs-a2ui` registers `ElicitChart` in an A2UI 1.0 catalog. Bind `rows` to `{ "@path": "/answer" }`. The chart writes each edit to the surface’s data model before calling `onChange`. Add `onSubmit` to show the **Submit** button. Both actions in the example read `context.rows` from `/answer`. The example keeps the events in the browser.
 
 </Section>
 

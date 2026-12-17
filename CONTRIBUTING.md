@@ -12,6 +12,7 @@ One repository, npm workspaces:
 elicitjs/
 ├── packages/
 │   ├── elicitjs/    the library, published to npm as `elicitjs`
+│   ├── a2ui/        private A2UI adapter (npm run verify:browser -- --only=/agents/co-authoring)
 │   ├── json-render/ private React adapter (npm test -w elicitjs-json-render with Playwright Chromium)
 │   └── mcp/         the MCP server, `elicitjs-mcp` (published on its own)
 ├── apps/

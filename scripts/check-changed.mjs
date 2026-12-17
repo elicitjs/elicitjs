@@ -194,6 +194,9 @@ if (!BROWSER && (mcpFiles.length || deps || schemaChanged)) {
 if (!BROWSER && (FULL || deps || libSrc.length || changed.some(f => f.startsWith('packages/json-render/')))) {
     steps.push({ why: 'json-render chart bindings in Chromium', cmd: ['npm', 'test', '-w', 'elicitjs-json-render'], cwd: root });
 }
+if (changed.some(f => f.startsWith('packages/a2ui/') || f.startsWith('packages/json-render/'))) {
+    pickRoutes.add('/agents/co-authoring');
+}
 if (shell) everyRoute = true;
 // check:warnings visits the changed pages and every route the area's spec files open.
 const warnRoutes = [...new Set([...pickRoutes, ...browserTests().filter((t) => pickSpecs.has(t.spec)).flatMap((t) => t.routes)])].sort();

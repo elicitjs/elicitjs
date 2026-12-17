@@ -7,6 +7,7 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   agent skill, `packages/elicitjs/skills/elicit/`, the one copy every route serves.
 - `apps/docs` — the documentation site (Next.js) and the library's regression surface. Follow
   `apps/docs/STYLE.md` for any docs prose.
+- `packages/a2ui` — private A2UI 1.0 React adapter. Test both live adapters with `npm run verify:browser -- --only=/agents/co-authoring`.
 - `packages/json-render` — private React adapter for json-render. Run `npm test -w elicitjs-json-render` with Playwright Chromium installed.
 - `packages/mcp` — `elicitjs-mcp`, the MCP server, published to npm on its own. It depends on the
   library as the `elicitjs` workspace package (a semver range npm links in the workspace), serves

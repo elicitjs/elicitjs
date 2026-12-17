@@ -687,3 +687,41 @@ test('Cursors show what a press does (/editing/existence)', async ({ page }) => 
     check('cursor: a dot with move() and duplicate() shows move, copy with Alt held, move again',
         rest === 'move' && held === 'copy' && released === 'move', `${rest} -> ${held} -> ${released}`);
 });
+
+test('host actions and bound rows (/agents/co-authoring)', async ({ page }) => {
+    await open('/agents/co-authoring', '#actions svg circle.mark');
+    const points = page.locator('#actions svg circle.mark');
+    const remove = page.getByRole('button', { name: 'Remove risk', exact: true });
+    check('remove needs a selection', await remove.isDisabled());
+    await page.getByRole('button', { name: 'Add risk', exact: true }).click();
+    check('add selects the new risk', await points.count() === 3 && await remove.isEnabled());
+    await remove.click();
+    check('remove deletes the selected risk', await points.count() === 2);
+    const demo = page.locator('#json-render');
+    await demo.locator('svg').getByText('Low', { exact: true }).click({ force: true });
+    await demo.locator('output').filter({ hasText: 'Low' }).waitFor({ timeout: 3000 });
+    const choice = demo.locator('svg circle.mark');
+    const low = Number(await choice.getAttribute('cx'));
+    await demo.getByRole('button', { name: 'Set High from the store' }).click();
+    await settled();
+    check('the host moves the selection to the right', Number(await choice.getAttribute('cx')) > low);
+    check('the store writes High', (await demo.locator('output').innerText()).includes('High'));
+});
+
+test('A2UI model and action context (/agents/co-authoring)', async ({ page }) => {
+    await open('/agents/co-authoring', '#a2ui svg');
+    const demo = page.locator('#a2ui');
+    const answer = demo.locator('output').first();
+    const event = demo.locator('output').last();
+    await answer.filter({ hasText: 'Medium' }).waitFor({ timeout: 3000 });
+    await demo.locator('svg').getByText('Low', { exact: true }).click({ force: true });
+    await event.filter({ hasText: /changed.*Low/ }).waitFor({ timeout: 3000 });
+    const choice = demo.locator('svg circle.mark');
+    const low = Number(await choice.getAttribute('cx'));
+    await demo.getByRole('button', { name: 'Set High from the model' }).click();
+    await settled();
+    check('the host moves the selection to the right', Number(await choice.getAttribute('cx')) > low);
+    check('model changes do not send actions', (await answer.innerText()).includes('High') && (await event.innerText()).includes('Low'));
+    await demo.getByRole('button', { name: 'Submit', exact: true }).click();
+    await event.filter({ hasText: /submitted.*High/ }).waitFor({ timeout: 3000 });
+});
