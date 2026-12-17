@@ -12,6 +12,7 @@ import * as ui from '../ui/index.js';
 import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
+import { addBar, ADD_BAR } from './addBar.js';
 import { DIAGRAM } from './palette.js';
 
 /** A concept box's least width, the room an arrow takes on a link, and a usual phrase's width, in px. */
@@ -45,7 +46,8 @@ const build = defineWidget('conceptMap', (opts, look) => {
 
     // Linked concepts sit an arrow's room apart, and the layout makes room for
     // each phrase. The plot is as tall as a ring of the concepts.
-    const margins = boardMargins();
+    // The bottom margin holds the preset's Add buttons.
+    const margins = { ...boardMargins(), bottom: ADD_BAR };
     const n = Math.max(1, rows.length);
     const length = BOX + ENDS;
     const H = height ?? Math.max(300, Math.min(1000, 40 + (n * (length + PHRASE)) / Math.PI)) + margins.top + margins.bottom;
@@ -135,13 +137,15 @@ const build = defineWidget('conceptMap', (opts, look) => {
 });
 
 /**
- * The concept map's controls: + at a concept's side adds a linked concept, icons
- * on a link reverse or remove it, and a right-click menu adds a concept.
+ * The concept map's controls: an "Add a concept" button under the map, + at a
+ * concept's side adds a linked concept, icons on a link reverse or remove it, and
+ * a right-click menu adds a concept.
  * @param {import('../types').Chart} chart
  * @returns {import('../types').UiPart[]}
  */
 function conceptMapUi(chart) {
     return [
+        addBar(chart, { table: 'concepts', label: 'Add', size: { width: 120, height: 36 }, items: [{ label: 'Add a concept', edit: 'addConcept' }] }),
         ui.network({ edits: { connect: 'link', create: 'addConcept', remove: 'removeConcept' }, menu: false }),
         ui.contextMenu({
             items: [

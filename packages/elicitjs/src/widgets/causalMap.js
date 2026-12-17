@@ -14,6 +14,7 @@ import { custom } from '../guides/custom.js';
 import { resolveTheme } from '../core/theme.js';
 import { prompt } from './theme.js';
 import { defineWidget, boardMargins, slug, uniqueIds } from './shared.js';
+import { addBar, ADD_BAR } from './addBar.js';
 import { DIAGRAM } from './palette.js';
 
 const SIGNS = ['+', '-'];
@@ -102,7 +103,8 @@ const build = defineWidget('causalMap', (opts, look) => {
         label: l.label ?? '',
     }));
 
-    const margins = boardMargins();
+    // The bottom margin holds the preset's Add buttons.
+    const margins = { ...boardMargins(), bottom: ADD_BAR };
     // Room for the factors to spread: more factors, a taller plot.
     const H = height ?? Math.max(360, Math.min(900, 160 + rows.length * 40)) + margins.top + margins.bottom;
 
@@ -198,9 +200,10 @@ const build = defineWidget('causalMap', (opts, look) => {
 });
 
 /**
- * The causal map's controls: + at a factor's side adds a linked factor, icons on
- * a link reverse it, put a factor in between, remove it or flip its sign, and a
- * right-click menu adds a factor and sets a link's sign.
+ * The causal map's controls: an "Add a factor" button under the map, + at a
+ * factor's side adds a linked factor, icons on a link reverse it, put a factor in
+ * between, remove it or flip its sign, and a right-click menu adds a factor and
+ * sets a link's sign.
  * @param {import('../types').Chart} chart
  * @returns {import('../types').UiPart[]}
  */
@@ -214,6 +217,7 @@ function causalMapUi(chart) {
         if (v.index != null) chart.control('sign', v.index).set(sign);
     };
     return [
+        addBar(chart, { table: 'factors', label: 'Add', size: { width: 120, height: 36 }, items: [{ label: 'Add a factor', edit: 'addFactor' }] }),
         // A link's icons: reverse, a factor in between, remove, then its sign.
         ui.network({
             edits: { connect: 'link', create: 'addFactor', remove: 'removeFactor' },

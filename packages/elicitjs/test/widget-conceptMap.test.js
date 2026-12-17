@@ -125,6 +125,20 @@ describe('widgets.conceptMap', () => {
         expect(rel).toEqual([]);
     });
 
+    it('adds a concept from the Add a concept button', async () => {
+        const chart = mount(widgets.conceptMap({ concepts, links }));
+        await tick();
+        ui.attach(chart, widgets.conceptMap.ui(chart));
+        await tick();
+        const before = chart.getData().concepts.length;
+        chart.dom().querySelector('[data-add-bar] [data-add="addConcept"]').click();
+        await tick();
+        const rows = chart.getData().concepts;
+        expect(rows).toHaveLength(before + 1);
+        expect(rows[before].label).toBe('New concept');
+        expect(chart.getSelection()).toBe(before);
+    });
+
     it('compiles from JSON', () => {
         const spec = compile({ widget: { type: 'conceptMap', question: 'Q', concepts, links } });
         expect(spec.data.concepts).toHaveLength(7);

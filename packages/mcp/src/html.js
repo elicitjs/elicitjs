@@ -63,6 +63,50 @@ export async function libraryBundle(format = 'esm') {
     return bundleCache[format].code;
 }
 
+/** The spec a page template starts from when it is given none of its own: three bars that move. */
+const STARTER = {
+    width: 320, height: 200,
+    data: [{ k: 'A', n: 30 }, { k: 'B', n: 50 }, { k: 'C', n: 20 }],
+    schema: { k: { type: 'categorical', domain: ['A', 'B', 'C'] }, n: { type: 'quantitative', domain: [0, 100] } },
+    marks: [{ type: 'barY', channels: { x: { field: 'k' }, y: { field: 'n', edit: { type: 'move' } } } }],
+};
+
+/**
+ * A page of your own that loads elicitjs.js beside it: under 20 lines, the calls
+ * buildPage makes and references/build.md teaches. It mounts `spec` (a JSON spec)
+ * when one is given and short (`whole`: at any length), else a starter spec to replace.
+ * @param {any} [spec]
+ * @param {{ whole?: boolean }} [opts]
+ */
+export function pageTemplate(spec, { whole = false } = {}) {
+    const own = spec != null && (whole || JSON.stringify(spec).length <= 1500);
+    const json = scriptSafe(JSON.stringify(own ? spec : STARTER));
+    // With no spec, or a widget's, the page also attaches the controls a board widget draws.
+    const board = spec == null || !own || !!spec.widget;
+    return `<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<div id="chart"></div>
+<pre id="answer"></pre>
+<script src="elicitjs.js"></script>
+<script>
+  const { Elicit, compile${board ? ', widgets, ui' : ''} } = window.elicitjs;
+  // ${own ? 'The spec you checked.' : 'Put the JSON spec you checked here.'}
+  const spec = ${json};
+  const chart = Elicit(compile(spec));
+  document.getElementById("chart").append(chart.dom());
+${board ? `  // A board widget draws its menu and icons through its own ui.
+  const ownUi = spec.widget && widgets[spec.widget.type].ui;
+  if (ownUi) ui.attach(chart, ownUi(chart));
+` : ''}  // The rows are the answer: "change" sends them after each edit, getData() reads them any time.
+  const save = (rows) => { document.getElementById("answer").textContent = JSON.stringify(rows, null, 2); };
+  chart.on("change", save);
+  save(chart.getData());
+</script>
+</html>
+`;
+}
+
 /** Text placed inside a <script type="text/plain"> must not close the tag early. */
 const scriptSafe = (s) => String(s).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const htmlEscape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

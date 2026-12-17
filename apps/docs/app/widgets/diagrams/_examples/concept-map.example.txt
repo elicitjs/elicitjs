@@ -53,8 +53,9 @@ const chart = Elicit(
 mount(chart.dom());
 
 // `widgets.conceptMap.ui` returns the concept map's own
-// controls: a + at each concept's side, icons on each
-// link and a right-click menu.
+// controls: an Add a concept button under the map, a +
+// at each concept's side, icons on each link and a
+// right-click menu.
 ui.attach(chart, widgets.conceptMap.ui(chart), {
   motion: true,
 });

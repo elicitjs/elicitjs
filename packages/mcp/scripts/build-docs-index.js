@@ -42,6 +42,25 @@ function attr(tag, name) {
     try { return JSON.parse(s.startsWith("'") ? '"' + s.slice(1, -1).replace(/"/g, '\\"') + '"' : s); } catch { return s.slice(1, -1); }
 }
 
+const ENTITIES = { rsquo: '\u2019', lsquo: '\u2018', rdquo: '\u201d', ldquo: '\u201c', minus: '\u2212', times: '\u00d7', rarr: '\u2192', larr: '\u2190', mdash: '\u2014', ndash: '\u2013', hellip: '\u2026', nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"' };
+
+/** An example's `try` text (what a person does on it) as plain text: `try="…"` or `try={(<>…</>)}`. */
+function tryText(tag) {
+    const plain = attr(tag, 'try');
+    const at = tag.indexOf('try={');
+    let s = plain;
+    if (s == null && at >= 0) {
+        let depth = 0, j = at + 4;
+        for (; j < tag.length; j++) {
+            if (tag[j] === '{') depth++;
+            else if (tag[j] === '}' && --depth === 0) break;
+        }
+        s = tag.slice(at + 5, j).replace(/\{\s*(['"])(.*?)\1\s*\}/g, '$2').replace(/<[^>]*>/g, '').replace(/^\s*\(|\)\s*$/g, '');
+    }
+    if (!s) return null;
+    return s.replace(/&(\w+);/g, (m, name) => ENTITIES[name] ?? m).replace(/\s+/g, ' ').trim() || null;
+}
+
 /** Replace every self-closing `<Name ... />`, skipping over `{...}` attribute
  *  bodies (which may hold JSX such as `<>…</>` that a regex would stop at). */
 function replaceTags(text, name, fn) {
@@ -73,9 +92,15 @@ function cleanMdx(text, exampleIdsByVar, exampleMeta) {
         const id = v ? exampleIdsByVar.get(v[1]) : null;
         const title = attr(tag, 'title');
         const blurb = attr(tag, 'blurb');
-        if (id) exampleMeta.set(id, { title, blurb });
+        const tried = tryText(tag);
+        if (id) exampleMeta.set(id, { title, blurb, ...(tried ? { try: tried } : {}) });
         return `\n[Example${title ? `: ${title}` : ''}${blurb ? ` — ${blurb}` : ''}]${id ? ` (id: ${id})` : ''}\n`;
     });
+    // The MCP pages' recordings (apps/docs/app/mcp/_demos, written by record-demos.js).
+    s = replaceTags(s, 'McpDemo', (tag) => mcpDemo(attr(tag, 'id')));
+    s = replaceTags(s, 'McpTool', (tag) => mcpTool(attr(tag, 'name')));
+    s = replaceTags(s, 'McpModes', () => mcpModes());
+    s = replaceTags(s, 'McpPrompts', () => mcpPrompts());
     s = s.replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
     s = s.replace(/<Lead>([\s\S]*?)<\/Lead>/g, '$1');
     s = s.replace(/<Section\s+id="([^"]*)"\s+title=(?:"([^"]*)"|\{"([^"]*)"\})\s*>/g, (_, id, t1, t2) => `\n## ${t1 || t2} {#${id}}\n`);
@@ -85,6 +110,42 @@ function cleanMdx(text, exampleIdsByVar, exampleMeta) {
     s = s.replace(/\\([{}])/g, '$1');
     s = s.replace(/\n{3,}/g, '\n\n');
     return s.trim();
+}
+
+// ---- The MCP pages' recordings ----------------------------------------------
+const RECORDED_FILE = path.join(DOCS, 'app', 'mcp', '_demos', 'recorded.json');
+const recorded = () => (fs.existsSync(RECORDED_FILE) ? JSON.parse(fs.readFileSync(RECORDED_FILE, 'utf8')) : null);
+
+/** A recorded demo as a numbered list: who acted, the call and its input, and the note. */
+function mcpDemo(id) {
+    const demo = recorded()?.demos[id];
+    if (!demo) return '';
+    const lines = [`\n[Demo: ${demo.title}, recorded from this server]`];
+    let i = 0;
+    for (const s of demo.steps) {
+        if (s.hidden) continue;
+        i++;
+        if (s.kind === 'say') lines.push(`${i}. ${s.who === 'person' ? 'Person' : 'Agent'}: ${s.text}`);
+        else if (s.kind === 'call') lines.push(`${i}. ${s.tool}(${JSON.stringify(s.args)})${s.isError ? ' returns an error' : ''}. ${s.note || ''}`.trim());
+        else lines.push(`${i}. Card: ${s.action}. ${s.message ? `Message: ${s.message} ` : ''}${s.note || ''}`.trim());
+    }
+    return lines.join('\n') + '\n';
+}
+
+function mcpTool(name) {
+    const t = recorded()?.tools.find((x) => x.name === name);
+    if (!t) return '';
+    return [`\nModes: ${t.modes.join(', ')}. ${t.description}`, ...t.inputs.map((x) => `- ${x.name}${x.required ? ' (required)' : ''}: ${x.type}${x.default ? `, default ${x.default}` : ''}. ${x.description || ''}`.trim())].join('\n') + '\n';
+}
+
+function mcpModes() {
+    const r = recorded();
+    return r ? '\n' + Object.entries(r.modes).map(([m, v]) => `- ${m} (server name ${v.server}): ${v.tools.join(', ')}`).join('\n') + '\n' : '';
+}
+
+function mcpPrompts() {
+    const r = recorded();
+    return r ? '\n' + r.prompts.map((p) => `- ${p.name} (${p.title}): ${p.description}`).join('\n') + '\n' : '';
 }
 
 /** Keyword -> docs route, from the docs' generated API index. */

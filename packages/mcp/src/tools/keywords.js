@@ -2,7 +2,7 @@
 import { extractType, interfaceMembers } from '../catalog.js';
 import { examplesUsing } from '../docs.js';
 import { libVersion } from '../config.js';
-import { compact } from './shared.js';
+import { compact, compactExample, cutLine, EXAMPLE_BUDGET } from './shared.js';
 import { boardDetail } from '../recipes.js';
 
 /** An options interface with the interfaces it extends, up to a length budget. */
@@ -82,6 +82,47 @@ export function listing(cat, namespace) {
 /** An option's type as one short line. */
 const shortType = (t) => (t.length > 70 ? `${t.slice(0, 67)}…` : t);
 
+/** A keyword's options as one signature, as the types write them: `{ a?: number; b? }`. */
+function optionsSignature(cat, e) {
+    const members = e.optionsType ? interfaceMembers(cat.typesDts, e.optionsType) : {};
+    return `{ ${e.options.map((o) => (members[o] ? `${o}?: ${shortType(members[o].type)}` : `${o}?`)).join('; ')} }`;
+}
+
+// Where a JSON spec names each kind of keyword: the key, and the namespace its `type` is read in.
+const USED = { edit: 'edit', edits: 'edit', constraints: 'constraints', constrain: 'constraints', guides: 'guides', layout: 'layout' };
+
+/**
+ * "Options of what it uses:" for an example's JSON: one line per edit, constraint,
+ * guide and layout keyword it names, with its options signature. Marks are left
+ * out: their options are long and shared. At most `max` lines; none when it names none.
+ * `skip`: a keyword the text around it already gives in full.
+ */
+export function usedOptions(cat, json, { max = 8, skip = null } = {}) {
+    const found = new Map();
+    const walk = (v, key) => {
+        if (Array.isArray(v)) return v.forEach((x) => walk(x, key));
+        if (!v || typeof v !== 'object') return;
+        const e = USED[key] && typeof v.type === 'string' ? cat.byKeyword.get(`${USED[key]}.${v.type}`) : null;
+        if (e && e.keyword !== skip && !found.has(e.keyword)) found.set(e.keyword, e);
+        for (const [k, x] of Object.entries(v)) walk(x, k);
+    };
+    walk(json, null);
+    if (!found.size) return [];
+    const lines = [...found.values()].slice(0, max).map((e) => `- ${e.keyword}: ${e.options.length ? optionsSignature(cat, e) : 'none beyond the shared ones'}`);
+    if (found.size > max) lines.push(`- and ${found.size - max} more: elicitjs_docs each by name.`);
+    return ['Options of what it uses:', ...lines];
+}
+
+/**
+ * An example as a lookup prints it: its JSON (long data shortened), the line that
+ * says so, and the options of what it uses; or its code when it has no JSON form.
+ */
+export function exampleBlock(cat, id, json, code, skip = null) {
+    if (!json) return ['```js', String(code).trim(), '```'];
+    const { text, cut } = compactExample(json);
+    return ['```json', text, '```', ...(cut ? [cutLine(id, compact(json).length)] : []), ...usedOptions(cat, json, { skip })];
+}
+
 export function detail(cat, e, examples) {
     const lines = [`# ${e.keyword}  (${e.kind})`, '', `\`${e.signature}\``];
     if (e.doc) lines.push('', e.doc);
@@ -92,8 +133,7 @@ export function detail(cat, e, examples) {
     const members = e.optionsType ? interfaceMembers(cat.typesDts, e.optionsType) : {};
     if (e.options.length) {
         // One signature line, as the types write it; then a line for each option the types explain.
-        const sig = e.options.map((o) => (members[o] ? `${o}?: ${shortType(members[o].type)}` : `${o}?`));
-        lines.push('', `Options: { ${sig.join('; ')} }`);
+        lines.push('', `Options: ${optionsSignature(cat, e)}`);
         for (const o of e.options) if (members[o] && members[o].doc) lines.push(`- ${o}: ${members[o].doc}`);
     } else lines.push('', 'Options: none beyond the shared ones.');
     if (e.universalOptions.length) lines.push(`Shared by every ${e.kind}: ${e.universalOptions.join(', ')}${e.optionsType ? ` (types: elicitjs_docs "${e.optionsType}")` : ''}.`);
@@ -101,12 +141,16 @@ export function detail(cat, e, examples) {
     if (e.docsUrl) lines.push(`Docs: ${e.docsUrl} (elicitjs_docs id: ${e.docsPage.replace(/^\//, '')})`);
     if (examples > 0 && e.kind !== 'predicate') {
         const bare = ['plot', 'elements', 'constraints'].includes(e.namespace) || (e.namespace === 'edit' && !e.name.includes('.'));
-        let found = examplesUsing(bare ? e.name : e.keyword, examples);
-        if (!found.length && bare) found = examplesUsing(e.keyword, examples);
+        // Shortest code first; of those, prefer examples whose JSON fits without shortening
+        // (a short call can carry a large dataset, such as a map's GeoJSON).
+        let found = examplesUsing(bare ? e.name : e.keyword, 20);
+        if (!found.length && bare) found = examplesUsing(e.keyword, 20);
+        const fits = (ex) => !ex.json || compact(ex.json).length <= EXAMPLE_BUDGET;
+        found = [...found.filter(fits), ...found.filter((ex) => !fits(ex))].slice(0, examples);
         for (const ex of found) {
-            lines.push('', `Example ${ex.id}${ex.title ? ` — ${ex.title}` : ''}:`);
-            if (ex.json) lines.push('```json', compact(ex.json), '```');
-            else lines.push('```js', ex.code.trim(), '```');
+            lines.push('', `Example ${ex.id}${ex.title ? ` — ${ex.title}` : ''}:`, ...exampleBlock(cat, ex.id, ex.json, ex.code, e.keyword));
+            // A widget's gestures are its own: the docs' words for what a person does on it.
+            if (e.namespace === 'widgets' && ex.try) lines.push(`What a person does on it: ${ex.try}`);
         }
     }
     return lines.join('\n');

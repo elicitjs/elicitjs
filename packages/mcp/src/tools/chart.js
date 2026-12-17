@@ -100,7 +100,7 @@ export function registerChartTools(server, charts) {
                     }
                     // The chart's own rules, such as a maintainSum total, which setData doesn't apply.
                     const { fix } = designNotes({ json: c.spec, spec: mounted[0].spec, chart, controls: summarizeChart(mounted[0], { includeData: false }).controls, card: true });
-                    const rules = fix.map((f) => f.replace(/^The starting /, 'The ').replace(/the first drag will jump the other values\. Seed values/, 'send values'));
+                    const rules = fix.map((f) => f.replace(/^The starting /, 'The ').replace(/the first drag will (?:jump the other values|be refused or cut)\. Seed values/, 'send values'));
                     return { problems: [...warnings.slice(before), ...rules], data: clone(chart.getData()) };
                 });
                 const problems = [...r.errors, ...((r.result && r.result.problems) || [])];

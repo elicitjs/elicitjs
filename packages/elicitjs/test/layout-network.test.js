@@ -49,6 +49,14 @@ describe('layout.network.force', () => {
         expect(Number.isFinite(fresh.x) && Number.isFinite(fresh.y)).toBe(true);
     });
 
+    it('places a locked node that has no position, and leaves a placed locked node where it is', () => {
+        const lock = (d) => d.id === 'a';
+        const fresh = mount(network([{ id: 'a', x: null, y: null }, { id: 'b', x: null, y: null }], pairs([['a', 'b']]), [layout.network.force()], { lock })).getData().nodes;
+        expect(fresh.every((r) => Number.isFinite(r.x) && Number.isFinite(r.y))).toBe(true);
+        const kept = mount(network([{ id: 'a', x: 40, y: 50 }, { id: 'b', x: null, y: null }], pairs([['a', 'b']]), [layout.network.force({ place: 'all' })], { lock })).getData().nodes;
+        expect(kept[0]).toEqual({ id: 'a', x: 40, y: 50 });
+    });
+
     it('starts an unlinked new node from the middle of the placed ones, whichever rows they are', () => {
         const a = { x: 0, y: 0 }, b = { x: 0, y: 40 };
         const one = stress([null, a, b], [[1, 2]], { fixed: new Set([1, 2]) }).points[0];

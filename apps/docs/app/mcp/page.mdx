@@ -1,0 +1,123 @@
+import { DocShell } from "../../components/DocShell";
+import { Section } from "../../components/Section";
+import { Lead } from "../../components/Lead";
+import { AgentChat, SetupPrompt, ToolGroups } from "../../components/AgentChat";
+import { McpDemo } from "../../components/McpDemo";
+import { setupPrompt, budget, forecast, feeling, gauge, diagram, ranking, rankingCode } from "./_chats";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# The Elicit.js MCP server
+
+<Lead>`elicitjs-mcp` is a Model Context Protocol server that puts Elicit.js charts into a conversation with an agent. In a chat, you ask for a chart to work on, or the agent decides to ask with one. You change the card by dragging, drawing or clicking, the agent reads and changes the same rows, and both see each other's changes. In a codebase, the agent checks an Elicit.js spec, tests the spec with simulated gestures and writes the chart into your app.</Lead>
+
+<Section id="quick-start" title="Quick start">
+
+Paste this prompt into your agent. The prompt asks the agent to add the server, run `elicitjs-mcp setup`, list the widgets and give you a first chart to work on.
+
+<SetupPrompt text={setupPrompt} />
+
+[Setup](/mcp/setup) lists the configuration for each client, the three modes and the environment variables.
+
+</Section>
+
+<Section id="how-it-works" title="Working on one card with the agent">
+
+The agent calls `ask_with_visual` with a JSON spec. The server checks the spec and keeps the chart under a `chartId`, and the host draws the chart as a card in the conversation. You and the agent then change the same rows. When you change the card, the card saves your rows on the server, and the agent reads them with `read_chart`. When the agent writes rows with `update_chart`, the card draws them on its next poll.
+
+Step through the conversation below with **Next**. You ask for a diagram to plan a job application, and you and the agent each add to the board. Each tool call shows the input that the agent sent and the result that the server returned, both recorded from the real server. The card on the right shows the board after each step.
+
+<McpDemo id="plan-together" />
+
+</Section>
+
+<Section id="agent-decides" title="When the agent decides to ask with a card">
+
+The server's instructions tell the agent to call `ask_with_visual` when an answer is easier to show than to tell: a split, a ranking, a range, a trend or a diagram. In the conversation below, you ask for help with a budget, and the agent asks for your starting split with a card. **Submit** sends your answer as your next message, and the agent reads the rows before it answers.
+
+<McpDemo id="agent-decides" />
+
+[Asking in a chat](/mcp/chat) shows the agent changing the card, two writes that conflict, and a spec that the server refuses to draw.
+
+</Section>
+
+<Section id="examples" title="Example chats">
+
+Each chat below holds a live card. In some chats you ask for a visual, and in others the agent decides to ask with one. As you answer on a card, the line under the card shows your answer as the agent reads it. **Submit** sends that answer as your next message.
+
+### Splitting a budget
+
+<AgentChat
+  prompt="We have $100k for next quarter across hiring, marketing, tools and travel. Help me plan the split."
+  reply="A split is quicker to show than to type. Drag each bar to where you'd start; the four always add up to 100."
+  spec={budget}
+  after="Thanks. I'll plan the quarter around this split: {answer}."
+/>
+
+### Drawing a forecast
+
+<AgentChat
+  prompt="I have a hunch about our sign-ups for the next ten weeks. Let me draw it instead of typing numbers."
+  reply="Draw your forecast on the card. I'll compare it with the real numbers as they come in."
+  spec={forecast}
+  after="Got your line: {answer}. I'll check it against the real numbers each week."
+/>
+
+### Showing a feeling on a face
+
+<AgentChat
+  prompt="The launch is next week, and I keep going back and forth about it."
+  reply="Before we dig in, shape the face until it looks the way you feel."
+  spec={feeling}
+  after="Thanks. I read that as {answer}, each on a scale from -1 to 1."
+/>
+
+### Setting a likelihood on a gauge
+
+<AgentChat
+  prompt="Should we promise the client a March ship date?"
+  reply="That depends on how likely you think March is. Point the needle at your best guess."
+  spec={gauge}
+  after="Recorded: {answer}. I'll list what would move it either way."
+/>
+
+### Building a diagram together
+
+<AgentChat
+  prompt="Help me map what drives churn. Start a diagram and I'll add to it."
+  reply="Here's a start with three ideas. Add yours, link what causes what, and rename anything."
+  spec={diagram}
+  after="Your map has {answer}. I'll look for data on each link."
+/>
+
+### Writing a card into your app
+
+In `build` mode, the agent checks the spec with `check_spec`, then writes the card into your code. [Building with an agent](/mcp/build) steps through that loop.
+
+<AgentChat
+  prompt="Add a question to our onboarding survey where people rank five features."
+  reply="I've added it to the survey. Here's the code, and the card it draws:"
+  code={rankingCode}
+  spec={ranking}
+  after="Each response now saves the order: {answer}."
+/>
+
+</Section>
+
+<Section id="tools" title="Server tools">
+
+The server offers six tools and two prompts. [Tools reference](/mcp/tools) lists each tool's inputs.
+
+<ToolGroups groups={[
+  { title: "Ask in a chat", text: "ask_with_visual shows a card in the conversation. read_chart reads the card's current rows, and update_chart writes new rows to the card. Your changes and the agent's changes appear on the same card.", tools: ["ask_with_visual", "read_chart", "update_chart"] },
+  { title: "Look up the docs", text: "elicitjs_docs takes one query string and returns the skill, a keyword's reference, a docs page, an example or search results.", tools: ["elicitjs_docs"] },
+  { title: "Check and test", text: "check_spec builds a spec headlessly and lists what to fix. Given steps, check_spec answers the spec as a person would and returns the final rows. check_spec also renders the chart to PNG or SVG.", tools: ["check_spec"] },
+  { title: "Export", text: "export_html writes an HTML page that carries the card and the library, so the page opens from disk with no network.", tools: ["export_html"] },
+  { title: "Prompts", text: "Hosts that list prompts show the two prompts as slash commands. author_elicit_chart asks a question with a card, and design_elicitation designs a new way to ask.", tools: ["author_elicit_chart", "design_elicitation"] },
+]} />
+
+`ELICITJS_MCP_MODE` sets which tools the server offers. The `chat` mode offers the tools that ask you in a chat host such as Claude Desktop. The `build` mode offers the tools that write Elicit.js into an app. The `all` mode, the default, offers all six. `elicitjs-mcp` is an alpha release.
+
+</Section>

@@ -224,6 +224,29 @@ test('Board widgets: the kanban preset adds and moves cards, the diagram presets
     }
     check('dataModel: hovering a table shows "Add a field" and "Remove table"',
         labels.includes('Add a field') && labels.includes('Remove table'), JSON.stringify(labels));
+
+    // -- Causal map: the button under the map adds a factor and opens its name
+    const cm = page.locator('#causal-map .chart > div').first();
+    await cm.scrollIntoViewIfNeeded();
+    await settled();
+    const before = (await data('causal-map')).factors.length;
+    await page.locator('#causal-map [data-add-bar] [data-add="addFactor"]').click();
+    await settled();
+    check('causalMap: "Add a factor" opens the new factor\'s name for typing',
+        await page.locator('#causal-map foreignObject.text-editor').count() === 1);
+    await page.keyboard.type('Parking');
+    await page.keyboard.press('Enter');
+    await settled();
+    const factors = (await data('causal-map')).factors;
+    check('causalMap: the typed name is the new factor\'s label',
+        factors.length === before + 1 && factors[before].label === 'Parking', JSON.stringify(factors.map((f) => f.label)));
+    const apart = await cm.evaluate((e, i) => {
+        const box = (k) => e.__chart.scene({ mark: 'factor', index: k }).find((v) => v.type === 'rect').box;
+        const fresh = box(i);
+        return Array.from({ length: i }, (_, k) => box(k)).every((b) => fresh.x >= b.x + b.width || b.x >= fresh.x + fresh.width
+            || fresh.y >= b.y + b.height || b.y >= fresh.y + fresh.height);
+    }, before);
+    check('causalMap: the new factor sits clear of every other factor', apart);
 });
 
 

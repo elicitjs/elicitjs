@@ -121,7 +121,7 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 - A `row`, `column` or `grid` container lays its items out from its top-left, so its fit keeps that corner and changes only its size, and it is fitted only in a pass that lays the items out (`spacing`): a commit mid-stroke or a render-time settle leaves it as it is. Else a drop's commit, which runs before the release lays the items out, fits it round the card where the pointer left it and the release makes the shift permanent (`test/container-drop.test.js`).
 - `stretch` on `row`/`column` is settled in `slot()` (`core/fit.js`): the room across is the container's limit, or its widest item when it fits, so a fitted container fits its widest item and the rest stretch in one pass. It writes through `resize` (the `width`/`height` column, else the far end of a span) and warns `ignored-option` on a mark with neither.
 - A row no mark can size (an empty size column) warns and is left out. A schema `default` fills a column only for rows made later.
-- `place: 'new'` moves only rows with a missing `x` or `y` value (a null reads as 0 through an identity scale, so test the column, not the box). Locked rows never move. Seed every choice from the current drawing, so a layout of its own output moves nothing.
+- `place: 'new'` moves only rows with a missing `x` or `y` value (a null reads as 0 through an identity scale, so test the column, not the box). Locked rows never move; a locked row that arrives with no position is placed like any other (`pinned` in `core/fit.js`). Seed every choice from the current drawing, so a layout of its own output moves nothing.
 - A layout never chooses a link's side. Ranks give links clean ends through the side rule's local flow axis.
 
 ## Motion

@@ -29,10 +29,11 @@
     "start": "node src/cli.js",
     "test": "vitest run",
     "inspect": "npx @modelcontextprotocol/inspector node src/cli.js",
-    "build": "npm run build:ui && npm run build:docs-index",
+    "build": "npm run build:ui && npm run build:demos && npm run build:docs-index",
     "build:docs-index": "node scripts/build-docs-index.js",
     "build:ui": "vite build -c ui/vite.config.js",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "build:demos": "node scripts/record-demos.js"
   },
   "author": "Alireza Karduni",
   "license": "MIT",

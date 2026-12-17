@@ -522,7 +522,7 @@ export function Story() {
         <div className="landing-actions">
           <Link className="landing-btn is-primary" href="/start">Get started</Link>
           <Link className="landing-btn" href="/concepts">Read the docs</Link>
-          <Link className="landing-btn" href="/start/agents">Set up the MCP</Link>
+          <Link className="landing-btn" href="/mcp/setup">Set up the MCP</Link>
           <Link className="landing-btn" href="/playground">Try the playground</Link>
         </div>
       </div>

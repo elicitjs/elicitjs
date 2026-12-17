@@ -56,7 +56,7 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `npm run check:changed` | Run only the checks that cover what changed since `main` (see below) |
 | `npm run test:mcp` | The MCP server's tests |
 | `npm run bench -w elicitjs` | Time a drag across five charts in Chromium (see below) |
-| `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index (see [The MCP server](#the-mcp-server)) |
+| `npm run build:mcp` | Rebuild the MCP's `ask_with_visual` card and its docs index, and record the docs' MCP demos (see [The MCP server](#the-mcp-server)) |
 | `node apps/docs/scripts/check-mdx.mjs <route> …` | Compile a route's `page.mdx` and `api.tsx` without a dev server, to catch syntax errors before a docs gate runs. |
 | `npm run format:examples -w elicitjs-docs` | Format the docs' example code (`_examples/*.example.txt` and the js/json fences in each `page.mdx`) to the 56-character code pane: Prettier, one key per line in an object of options, one data row per line. `check:changed` runs it with `--check` when an example or page changed. |
 
@@ -262,8 +262,8 @@ this codebase is expected to preserve. Read them, `packages/elicitjs/ARCHITECTUR
 ## The MCP server
 
 `packages/mcp` is `elicitjs-mcp`, an MCP server that lets an assistant show ElicitJS charts to a person,
-look up the grammar and docs, and check, answer and render a spec. Its [README](packages/mcp/README.md) lists the tools and
-how to connect a client; `packages/mcp/PROPOSAL.md` is the proposal for agent interfaces.
+look up the grammar and docs, and check, answer and render a spec. The docs' `/mcp` section documents it for users;
+its [README](packages/mcp/README.md) covers the source and tests; `packages/mcp/PROPOSAL.md` is the proposal for agent interfaces.
 
 It depends on the library as the `elicitjs` workspace package, so it runs your working tree.
 Two of its files are built from the rest of the repo and committed:
@@ -272,9 +272,15 @@ Two of its files are built from the rest of the repo and committed:
   every example and its JSON form, and the library's README, ARCHITECTURE and MARK_CONTRACTS.
 - `assets/view.html`, the `ask_with_visual` card, which bundles the library.
 
-`npm run build:mcp` rebuilds both. Run it when a docs or library change should reach the
-server; `npm run test:mcp` fails when the index no longer matches the docs pages and
-examples (it compares a hash of their text, so it also fails in CI), or when a docs
+It also writes one file into the docs: `apps/docs/app/mcp/_demos/recorded.json`. The docs'
+`/mcp` pages step through conversations listed in `scenarios.json` beside it, and
+`scripts/record-demos.js` runs each step against the server and records the inputs and
+results, with each tool's inputs for the tools reference.
+
+`npm run build:mcp` rebuilds all three. Run it when a docs or library change should reach the
+server, or when a demo scenario or what a tool says changes; `npm run test:mcp` fails when the
+index no longer matches the docs pages and examples (it compares a hash of their text, so it
+also fails in CI), when a demo scenario changed without a new recording, or when a docs
 example no longer runs headlessly. The card test runs only when Playwright's Chromium
 is installed (`npx playwright install chromium`). CI runs `test:mcp` without Chromium.
 
@@ -316,7 +322,7 @@ npm version prerelease --preid alpha     # 0.1.0-alpha.N → alpha.N+1
 npm publish --tag alpha
 ```
 
-`prepublishOnly` rebuilds the card and the docs index from the monorepo, so publish from
+`prepublishOnly` rebuilds the card, the docs index and the recorded demos from the monorepo, so publish from
 here. Its `elicitjs` dependency is a range (`^0.7.0-alpha.1`): when the library's minor
 version moves, raise the range in the same commit, or npm stops linking the workspace and
 installs the published library instead. Publish the library first when the server needs

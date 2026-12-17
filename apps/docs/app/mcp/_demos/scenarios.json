@@ -1,0 +1,738 @@
+{
+  "$comment": "The MCP demos: each step is a message, a tool call or something the person does on the card. packages/mcp/scripts/record-demos.js runs every step against the real server and writes recorded.json beside this file. Run npm run build:mcp after changing this file or the server.",
+  "specs": {
+    "budget": {
+      "widget": {
+        "type": "allocation",
+        "question": "How would you split next quarter’s budget?",
+        "options": [
+          "Hiring",
+          "Marketing",
+          "Tools",
+          "Travel"
+        ],
+        "total": 100
+      }
+    },
+    "priorities": {
+      "title": "Split 100 points across four priorities",
+      "caption": "Drag a bar. The other bars change to keep the total at 100.",
+      "width": 420,
+      "height": 260,
+      "data": [
+        {
+          "priority": "Housing",
+          "points": 40
+        },
+        {
+          "priority": "Transit",
+          "points": 30
+        },
+        {
+          "priority": "Parks",
+          "points": 30
+        },
+        {
+          "priority": "Schools",
+          "points": 20
+        }
+      ],
+      "schema": {
+        "priority": {
+          "type": "categorical"
+        },
+        "points": {
+          "type": "quantitative",
+          "domain": [
+            0,
+            100
+          ]
+        }
+      },
+      "constraints": [
+        {
+          "type": "clamp",
+          "min": 0
+        },
+        {
+          "type": "maintainSum",
+          "total": 100,
+          "strategy": "redistribute"
+        }
+      ],
+      "marks": [
+        {
+          "type": "barY",
+          "fill": "#50AEB7",
+          "channels": {
+            "x": {
+              "field": "priority"
+            },
+            "y": {
+              "field": "points",
+              "edit": {
+                "type": "move"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "plan": {
+      "widget": {
+        "type": "whiteboard",
+        "question": "What do you need to gather for the application?",
+        "notes": [
+          {
+            "id": "app",
+            "label": "Job application",
+            "kind": "box",
+            "color": "blue"
+          },
+          {
+            "id": "cv",
+            "label": "Updated CV",
+            "color": "yellow"
+          },
+          {
+            "id": "letter",
+            "label": "Cover letter",
+            "color": "yellow"
+          },
+          {
+            "id": "refs",
+            "label": "Two references",
+            "color": "yellow"
+          }
+        ],
+        "links": [
+          {
+            "source": "cv",
+            "target": "app"
+          },
+          {
+            "source": "letter",
+            "target": "app"
+          },
+          {
+            "source": "refs",
+            "target": "app"
+          }
+        ]
+      }
+    }
+  },
+  "demos": [
+    {
+      "id": "plan-together",
+      "title": "Planning a job application on a shared whiteboard",
+      "steps": [
+        {
+          "say": "person",
+          "text": "Give me a diagram so we can plan together what I need to gather for the job application."
+        },
+        {
+          "call": "ask_with_visual",
+          "args": {
+            "spec": "$plan"
+          },
+          "note": "The person asked for something to build, so the agent picks the `whiteboard` board widget. The agent seeds the board with the application and three items, each linked to the application."
+        },
+        {
+          "say": "agent",
+          "text": "Here's a start. Add what I missed, link it to the application, and remove anything that doesn't apply."
+        },
+        {
+          "card": "drag",
+          "edit": {
+            "notes": {
+              "add": [
+                {
+                  "id": "portfolio",
+                  "label": "Portfolio",
+                  "kind": "sticky",
+                  "color": "green",
+                  "x": 18,
+                  "y": 40
+                },
+                {
+                  "id": "transcript",
+                  "label": "Transcript",
+                  "kind": "sticky",
+                  "color": "green",
+                  "x": 82,
+                  "y": 40
+                }
+              ]
+            },
+            "links": {
+              "add": [
+                {
+                  "source": "portfolio",
+                  "target": "app",
+                  "label": ""
+                },
+                {
+                  "source": "transcript",
+                  "target": "app",
+                  "label": ""
+                }
+              ]
+            }
+          },
+          "note": "The person adds two notes, Portfolio and Transcript, and links each one to the application. The card saves the rows, and the host passes the changes to the agent."
+        },
+        {
+          "say": "person",
+          "text": "The posting also wants a writing sample. What else am I missing?"
+        },
+        {
+          "call": "read_chart",
+          "args": {
+            "chartId": "$chart"
+          },
+          "note": "The agent reads the board before it changes the board, so the agent builds on the person's notes."
+        },
+        {
+          "call": "update_chart",
+          "args": {
+            "chartId": "$chart",
+            "rev": 1,
+            "data": {
+              "$edit": {
+                "notes": {
+                  "add": [
+                    {
+                      "id": "sample",
+                      "label": "Writing sample",
+                      "kind": "sticky",
+                      "color": "pink",
+                      "x": 88,
+                      "y": 70
+                    },
+                    {
+                      "id": "ask",
+                      "label": "Ask referees by Friday",
+                      "kind": "sticky",
+                      "color": "pink",
+                      "x": 50,
+                      "y": 12
+                    }
+                  ]
+                },
+                "links": {
+                  "add": [
+                    {
+                      "source": "sample",
+                      "target": "app",
+                      "label": ""
+                    },
+                    {
+                      "source": "ask",
+                      "target": "refs",
+                      "label": ""
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "note": "The agent writes the whole board with two new notes, the writing sample and a deadline for the references, and sends the `rev` that it read."
+        },
+        {
+          "card": "poll",
+          "note": "The card picks up the agent's notes on its next poll."
+        },
+        {
+          "say": "agent",
+          "text": "I added the writing sample, and a reminder to ask your referees by Friday."
+        },
+        {
+          "card": "drag",
+          "edit": {
+            "notes": {
+              "remove": [
+                "transcript"
+              ],
+              "update": {
+                "ask": {
+                  "label": "Ask referees by Thursday"
+                }
+              }
+            },
+            "links": {
+              "remove": [
+                {
+                  "source": "transcript",
+                  "target": "app"
+                }
+              ]
+            }
+          },
+          "note": "The person removes the transcript, which this job doesn't need, and moves the referee deadline to Thursday."
+        },
+        {
+          "card": "submit",
+          "note": "**Submit** sends a message that names the chart. A board holds more than one table, so the message says that the person answered, and the agent reads the rows."
+        },
+        {
+          "call": "read_chart",
+          "args": {
+            "chartId": "$chart"
+          },
+          "note": "The read lists every change from the seed, by the person and by the agent."
+        },
+        {
+          "say": "agent",
+          "text": "Here's your list: an updated CV, a cover letter, two references (ask them by Thursday), your portfolio and a writing sample. Want me to turn it into a checklist with dates?"
+        }
+      ]
+    },
+    {
+      "id": "agent-decides",
+      "title": "The agent deciding to ask with a card",
+      "steps": [
+        {
+          "say": "person",
+          "text": "We have $100k for next quarter across hiring, marketing, tools and travel. Help me plan the split."
+        },
+        {
+          "call": "ask_with_visual",
+          "args": {
+            "spec": "$budget"
+          },
+          "note": "A split is easier to show than to type, so the agent asks with the `allocation` widget. The server checks the spec, keeps the chart under a new `chartId`, and the host draws the card."
+        },
+        {
+          "say": "agent",
+          "text": "A split is quicker to show than to type. Drag each bar to where you'd start; the four always add up to 100."
+        },
+        {
+          "card": "drag",
+          "data": [
+            {
+              "cat": "Hiring",
+              "share": 40
+            },
+            {
+              "cat": "Marketing",
+              "share": 30
+            },
+            {
+              "cat": "Tools",
+              "share": 20
+            },
+            {
+              "cat": "Travel",
+              "share": 10
+            }
+          ],
+          "note": "The person drags the bars. The card saves the rows on the server with `card_sync`, and the host adds the card's summary of the changes to the agent's context."
+        },
+        {
+          "card": "submit",
+          "note": "**Submit** sends the answer as a message from the person. The message names the chart and each row's value."
+        },
+        {
+          "call": "read_chart",
+          "args": {
+            "chartId": "$chart"
+          },
+          "note": "The person can change the card after Submit, so the agent reads the chart before it answers."
+        },
+        {
+          "say": "agent",
+          "text": "Good starting point. Hiring at 40% covers about one hire; if travel at 10% is mostly for conferences, we could move some of it to tools. Want me to adjust the card?"
+        }
+      ]
+    },
+    {
+      "id": "agent-writes",
+      "title": "The agent changing the rows on the card",
+      "steps": [
+        {
+          "call": "ask_with_visual",
+          "args": {
+            "spec": "$budget"
+          },
+          "hidden": true
+        },
+        {
+          "card": "drag",
+          "hidden": true,
+          "data": [
+            {
+              "cat": "Hiring",
+              "share": 40
+            },
+            {
+              "cat": "Marketing",
+              "share": 30
+            },
+            {
+              "cat": "Tools",
+              "share": 20
+            },
+            {
+              "cat": "Travel",
+              "share": 10
+            }
+          ]
+        },
+        {
+          "say": "person",
+          "text": "Move the travel money to tools and show me."
+        },
+        {
+          "call": "update_chart",
+          "args": {
+            "chartId": "$chart",
+            "rev": 1,
+            "data": [
+              {
+                "cat": "Hiring",
+                "share": 40
+              },
+              {
+                "cat": "Marketing",
+                "share": 30
+              },
+              {
+                "cat": "Tools",
+                "share": 30
+              },
+              {
+                "cat": "Travel",
+                "share": 10
+              }
+            ]
+          },
+          "note": "The server checks the rows against the chart's schema and constraints. These shares add up to 110, so the server refuses them and writes nothing."
+        },
+        {
+          "call": "update_chart",
+          "args": {
+            "chartId": "$chart",
+            "rev": 1,
+            "data": [
+              {
+                "cat": "Hiring",
+                "share": 40
+              },
+              {
+                "cat": "Marketing",
+                "share": 30
+              },
+              {
+                "cat": "Tools",
+                "share": 30
+              },
+              {
+                "cat": "Travel",
+                "share": 0
+              }
+            ]
+          },
+          "note": "`rev` names the version of the rows that the agent read. The rows add up to 100, so the server writes them as rev 2."
+        },
+        {
+          "card": "poll",
+          "note": "Every 2 seconds, the card asks the server for rows newer than its own. The card draws the agent's rows and says who changed them."
+        },
+        {
+          "say": "agent",
+          "text": "Done: travel's 10 now sits in tools."
+        },
+        {
+          "card": "undo",
+          "note": "**Undo** on the card puts back the rows from before the agent's write. The card saves those rows as the person's change, rev 3."
+        },
+        {
+          "call": "read_chart",
+          "args": {
+            "chartId": "$chart"
+          },
+          "note": "The next read shows that the person changed the chart last."
+        }
+      ]
+    },
+    {
+      "id": "both-change",
+      "title": "The person and the agent changing the chart at once",
+      "steps": [
+        {
+          "call": "ask_with_visual",
+          "args": {
+            "spec": "$budget"
+          },
+          "hidden": true
+        },
+        {
+          "say": "person",
+          "text": "Start me off with a sensible split."
+        },
+        {
+          "call": "read_chart",
+          "args": {
+            "chartId": "$chart"
+          },
+          "note": "The agent reads the chart at rev 0, the seed rows."
+        },
+        {
+          "card": "drag",
+          "data": [
+            {
+              "cat": "Hiring",
+              "share": 55
+            },
+            {
+              "cat": "Marketing",
+              "share": 15
+            },
+            {
+              "cat": "Tools",
+              "share": 15
+            },
+            {
+              "cat": "Travel",
+              "share": 15
+            }
+          ],
+          "note": "Before the agent writes, the person drags the hiring bar. The card saves the rows as rev 1."
+        },
+        {
+          "call": "update_chart",
+          "args": {
+            "chartId": "$chart",
+            "rev": 0,
+            "data": [
+              {
+                "cat": "Hiring",
+                "share": 35
+              },
+              {
+                "cat": "Marketing",
+                "share": 30
+              },
+              {
+                "cat": "Tools",
+                "share": 20
+              },
+              {
+                "cat": "Travel",
+                "share": 15
+              }
+            ]
+          },
+          "note": "The agent's write names rev 0, which is out of date. The server writes nothing and returns the person's rows with rev 1."
+        },
+        {
+          "call": "update_chart",
+          "args": {
+            "chartId": "$chart",
+            "rev": 1,
+            "data": [
+              {
+                "cat": "Hiring",
+                "share": 55
+              },
+              {
+                "cat": "Marketing",
+                "share": 20
+              },
+              {
+                "cat": "Tools",
+                "share": 15
+              },
+              {
+                "cat": "Travel",
+                "share": 10
+              }
+            ]
+          },
+          "note": "The agent keeps the person's hiring share, moves 5 from travel to marketing, and sends rev 1."
+        },
+        {
+          "card": "poll",
+          "note": "The card picks up rev 2 on its next poll."
+        },
+        {
+          "say": "agent",
+          "text": "I kept your 55 on hiring and moved 5 from travel to marketing."
+        }
+      ]
+    },
+    {
+      "id": "fix-then-draw",
+      "title": "Fixing a spec before the card draws",
+      "steps": [
+        {
+          "say": "person",
+          "text": "I'm deciding whether to take the startup offer. Help me think it through."
+        },
+        {
+          "call": "ask_with_visual",
+          "args": {
+            "spec": {
+              "widget": {
+                "type": "likert",
+                "question": "How sure are you that you want the startup job?"
+              }
+            }
+          },
+          "note": "The agent decides to start with how sure the person feels, and picks a `likert` widget. The widget has no `options`, so the widget would draw only its question. The server draws nothing, lists the fix, and keeps the spec under a `specId`."
+        },
+        {
+          "call": "ask_with_visual",
+          "args": {
+            "specId": "$spec",
+            "patch": [
+              {
+                "op": "add",
+                "path": "/widget/options",
+                "value": [
+                  "Not at all sure",
+                  "Slightly sure",
+                  "Fairly sure",
+                  "Very sure",
+                  "Certain"
+                ]
+              }
+            ]
+          },
+          "note": "The agent sends the `specId` and a JSON Patch that adds the options, in place of the whole spec. The patched spec gets a new `specId`, and the card draws."
+        },
+        {
+          "say": "agent",
+          "text": "Before we list pros and cons: pick the answer closest to how sure you are."
+        },
+        {
+          "card": "drag",
+          "data": [
+            {
+              "choice": "Fairly sure"
+            }
+          ],
+          "note": "The person clicks an answer, and the card saves the row."
+        },
+        {
+          "card": "submit",
+          "note": "**Submit** names the choice in the message."
+        }
+      ]
+    },
+    {
+      "id": "check-and-patch",
+      "title": "Checking a spec and patching the problem",
+      "steps": [
+        {
+          "say": "person",
+          "text": "Build a chart where people split 100 points across four city priorities."
+        },
+        {
+          "call": "elicitjs_docs",
+          "args": {
+            "q": "maintainSum"
+          },
+          "note": "The agent looks up `maintainSum` before it writes the spec. `elicitjs_docs` returns the keyword's options and the docs examples that use it."
+        },
+        {
+          "call": "check_spec",
+          "args": {
+            "spec": "$priorities"
+          },
+          "note": "`check_spec` builds the chart headlessly. The seed values add up to 120 while `maintainSum` keeps 100, so the report lists one fix."
+        },
+        {
+          "call": "check_spec",
+          "args": {
+            "specId": "$spec",
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/data/1/points",
+                "value": 20
+              },
+              {
+                "op": "replace",
+                "path": "/data/2/points",
+                "value": 20
+              }
+            ]
+          },
+          "note": "The agent patches two seed values. The report has nothing to fix and names the chart's one edit, `m0.y.move`."
+        }
+      ]
+    },
+    {
+      "id": "steps-and-render",
+      "title": "Answering a spec with steps, rendering it and exporting it",
+      "steps": [
+        {
+          "call": "check_spec",
+          "args": {
+            "spec": "$priorities"
+          },
+          "hidden": true
+        },
+        {
+          "call": "check_spec",
+          "hidden": true,
+          "args": {
+            "specId": "$spec",
+            "patch": [
+              {
+                "op": "replace",
+                "path": "/data/1/points",
+                "value": 20
+              },
+              {
+                "op": "replace",
+                "path": "/data/2/points",
+                "value": 20
+              }
+            ]
+          }
+        },
+        {
+          "say": "person",
+          "text": "Check the total holds when someone drags housing up to 60."
+        },
+        {
+          "call": "check_spec",
+          "args": {
+            "specId": "$spec",
+            "steps": [
+              {
+                "control": "m0.y.move",
+                "index": 0,
+                "set": 60
+              }
+            ]
+          },
+          "note": "A step drives the edit `m0.y.move` on row 0 the way a drag would, so the constraints run. The report lists what the step changed and the final rows."
+        },
+        {
+          "call": "check_spec",
+          "args": {
+            "specId": "$spec",
+            "render": "svg"
+          },
+          "note": "`render: \"svg\"` also returns the chart as SVG markup, drawn in jsdom. `render: \"png\"` returns a picture from headless Chromium."
+        },
+        {
+          "call": "export_html",
+          "args": {
+            "specId": "$spec",
+            "file": "priorities"
+          },
+          "note": "`export_html` writes a page that carries the library, so the page opens from disk with no network."
+        },
+        {
+          "say": "agent",
+          "text": "Dragging housing from 40 to 60 takes the extra 20 from the other three bars, about 6.67 from each, and the total stays 100. The page is in elicitjs-out."
+        }
+      ]
+    }
+  ]
+}

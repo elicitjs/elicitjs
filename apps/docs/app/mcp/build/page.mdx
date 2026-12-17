@@ -1,0 +1,92 @@
+import { DocShell } from "../../../components/DocShell";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { McpDemo } from "../../../components/McpDemo";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Building with an agent
+
+<Lead>In `build` mode, an agent writes Elicit.js into your app. `check_spec` builds the agent's spec headlessly, lists what to fix, answers the chart with simulated gestures and renders the chart. `export_html` writes a page that runs the chart offline, and `elicitjs_docs` looks up any keyword, docs page or example.</Lead>
+
+<Section id="loop" title="Checking a spec until nothing needs fixing">
+
+An agent writes a spec, checks the spec with `check_spec`, fixes what the report lists and checks again. The report lists nothing to fix only when Elicit.js raised no error and no `[elicit]` warning. Elicit.js warns when a spec draws but is wrong: an option that the mark ignores, a column that the schema doesn't declare, or an edit that can never fire. `check_spec` also runs the card checks from [Fixing a spec before the card draws](/mcp/chat#checks), except the 600 px width limit, which applies to chat cards only.
+
+The headless check has no WebGL and no filters, so a renderer warning goes under "Noted" in place of "Fix". `check_spec` with `render: "png"` draws those charts in Chromium.
+
+The report names each edit. An edit without a `name` is named by its position: `m0.y.move` is the `move` edit on mark 0's `y` channel. A `name` you set on an edit replaces the position name.
+
+<McpDemo id="check-and-patch" panel="check" />
+
+Each spec gets a `specId`, and the agent sends a JSON Patch on that `specId` in place of the whole spec. [Fixing a spec before the card draws](/mcp/chat#checks) describes the paths that a patch takes.
+
+</Section>
+
+<Section id="steps" title="Answering a spec with steps">
+
+`check_spec` with `steps` answers the chart as a person would, then reports what each step changed and the final rows. Each step goes through the same gesture handling as a pointer, so constraints, stages, locks and undo behave as they do for a person.
+
+| Step | Effect |
+| --- | --- |
+| `{ "control": "m0.y.move", "index": 1, "set": 30 }` | Drives the named edit on row `index` with a data value. |
+| `{ "control": …, "index": 0, "fire": true }` | Fires a trigger edit, such as `cycle`, `remove` or `toggle`, on row `index`. |
+| `{ "control": "link", "index": 0, "to": 2 }` | Drags row `index` onto row `to`, such as a link from one box to another box or a card into a column. A step names a row by its index or by its key. |
+| `{ "stroke": [[2024, 5], [2030, 9]] }` | Drags the pointer through points in data units, for `line.draw`, brushes and other gestures that follow a path. |
+| `{ "click": [x, y] }` | Presses at a point in data units. `"shift": true` or `"alt": true` holds a key. |
+| `{ "undo": true }` | Steps back through the history. |
+
+A step that changes nothing says why: a constraint rejected the value, the edit isn't live at the current stage, the row is locked, or the edit finds its row from the pointer and needs a `stroke` or a `click`. `elicitjs_docs("steps")` returns the full list of steps, including stages, selection and raw events.
+
+In this demo, the agent drags one bar, renders the chart as SVG and exports the chart as a page.
+
+<McpDemo id="steps-and-render" panel="check" />
+
+</Section>
+
+<Section id="render" title="Rendering a picture">
+
+`render: "png"` returns a picture from headless Chromium, and `render: "svg"` returns the SVG markup that jsdom draws. With `file`, `check_spec` also saves the picture in the folder that `ELICITJS_MCP_OUT` sets. A chart drawn with the canvas renderer has no SVG, so use `png` for a canvas chart.
+
+</Section>
+
+<Section id="export" title="Exporting a page">
+
+`export_html` writes an HTML page with the chart, a live view of the chart's rows, and **Undo**, **Redo** and **Copy JSON** buttons. The page follows the system's light or dark mode. With `library: "inline"`, the default, the page carries the library and opens from disk with no network. With `library: "file"`, `export_html` writes a small page and `elicitjs.js` beside the page. `elicitjs.js` sets `window.elicitjs`, so your own page loads the library with `<script src="elicitjs.js"></script>`.
+
+</Section>
+
+<Section id="specs" title="Writing the spec as JSON or as code">
+
+Every tool takes a JSON spec, the form that `compile()` reads, in `spec`. [JSON specs](/json) describes the form: each factory call becomes an object with a `type`.
+
+`check_spec` and `export_html` also take JavaScript in `code`, written the way the docs examples are, so any docs example runs as written:
+
+```js
+const chart = Elicit({
+  /* the spec, with barY(), move() and maintainSum() */
+});
+mount(chart.dom());
+```
+
+In `code`, marks, elements, constraints and universal edits are bare names, such as `barY`, `axisX`, `clamp` and `move`. Scoped edits keep their namespace, such as `edit.line.draw()`. The docs' GeoJSON sample, `vancouver`, is also in scope.
+
+`code` runs on your machine with your permissions, as a local script would. A 5-second timeout stops an accidental endless loop. The timeout doesn't sandbox the code.
+
+</Section>
+
+<Section id="docs" title="Looking up the docs">
+
+`elicitjs_docs` reads one query string, in one of these forms:
+
+- `guide` returns the skill's `SKILL.md`, and a reference's name, such as `steps`, `expressions` or `asking`, returns that reference.
+- A namespace, such as `widgets`, lists the namespace's keywords.
+- A keyword or a type, such as `barY` or `FieldSchema`, returns the keyword's options and the examples that use the keyword.
+- A docs id, such as `marks/line` or `example:start/with-a-constraint`, returns that page or example.
+- Any other words search the docs.
+
+The server also offers every docs page as a resource, `elicitjs://docs/<page>`, and the skill as `skill://elicitjs/elicit/SKILL.md` for hosts that load skills.
+
+</Section>

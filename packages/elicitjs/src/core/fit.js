@@ -606,9 +606,13 @@ export function settleLayout({
             if (row && ((xs && missingValue(row[xs.field])) || (ys && missingValue(row[ys.field])))) arrivedUnplaced.add(i);
         });
     }
+    // A locked row keeps its place. One that arrived with no place has none to keep,
+    // so a layout places it like any other.
+    /** @param {number} i */
+    const pinned = (i) => !!(locked && locked(rows[i], i)) && !arrivedUnplaced.has(i);
     /** @param {number} i @param {Record<string, any>} patch */
     const write = (i, patch) => {
-        if (locked && locked(rows[i], i)) return;
+        if (pinned(i)) return;
         if (gate && !gate(i)) return;
         if (work === rows) work = rows.slice();
         work[i] = { ...work[i], ...patch };
@@ -1196,7 +1200,7 @@ export function settleLayout({
     // position would pull the row back from under the pointer.
     if (graph && graph.layouts.length && spacing && !passing) {
         const lockedRows = new Set();
-        rows.forEach((row, i) => { if (locked && locked(row, i)) lockedRows.add(i); });
+        rows.forEach((_row, i) => { if (pinned(i)) lockedRows.add(i); });
         /** Move row `i` (and what it holds) so its box is centred on `p`. @param {number} i @param {{ x: number, y: number }} p */
         const moveTo = (i, p) => {
             const box = extentOf(i);
@@ -1422,7 +1426,7 @@ export function settleLayout({
                 for (const i of itemIds) {
                     const b = extentOf(i);
                     if (!b) continue;
-                    const isFixed = !!(locked && locked(work[i], i)) || (onlyNew && !arrivedUnplaced.has(i));
+                    const isFixed = pinned(i) || (onlyNew && !arrivedUnplaced.has(i));
                     state.set(i, { cx: b.cx, cy: b.cy, hw: b.hw, hh: b.hh, round: !!b.round && Math.abs(b.hw - b.hh) < EPSILON, fixed: isFixed });
                 }
                 const activeItems = itemIds.filter((i) => state.has(i));

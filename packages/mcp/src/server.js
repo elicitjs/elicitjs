@@ -42,9 +42,8 @@ const WIDGETS = () => [
     ...widgetRecipes().map((l) => `- ${l}`),
     '2. Something the person builds: a board widget, with its own controls. Read elicitjs_docs "<name>" first for its data and answer.',
     ...boardRecipes().map((l) => `- ${l}`),
-    `3. Anything else: marks. Load the skill (${SKILL_URI}, or elicitjs_docs "guide") for what ElicitJS draws and an example of each; elicitjs_docs "design" to invent one. elicitjs_docs also takes a keyword, a docs id or words.`,
+    `3. Anything else: marks. Load the skill (${SKILL_URI}, or elicitjs_docs "guide") for what ElicitJS draws and an example of each; elicitjs_docs "design" to invent one.`,
 ];
-const SKILL_LINE = `load the skill (${SKILL_URI}, or elicitjs_docs "guide"): it lists what ElicitJS draws, from faces and pies to diagrams and maps, each with an example. To invent a technique or glyph, read elicitjs_docs "design". elicitjs_docs also takes a keyword, a docs id or words to search.`;
 const CHECK_LINE = 'check_spec tests a spec headlessly: what to fix, the edit names, and with steps, what an answer does to the rows.';
 
 /**
@@ -56,7 +55,7 @@ export function instructions(mode = 'all') {
         return [
             `These tools help you write ElicitJS (elicitjs ${libVersion() || ''}) into an app: interactive charts, diagrams and maps whose gestures write back to data, so the rows are the person's answer.`,
             '',
-            'Read elicitjs_docs "build" first: install, mount, read and save the answer, and what JavaScript adds over a JSON spec. For the spec itself, ' + SKILL_LINE,
+            'First call elicitjs_docs once, with a list. When the input is already described and a widget below is that input: ["build", "<widget>"]. Otherwise ["guide", "build"]: the guide has the design step to take before any spec and lists what ElicitJS draws, each with an example. build has the page to copy and how to read and save the answer. After that, elicitjs_docs takes up to six names a call: a keyword, a docs id, an example or words.',
             CHECK_LINE + ' It takes the spec as JSON or as code. Run it before you write the file, and install the same elicitjs version in the project.',
             '',
             `Widgets (widgets.slider({ … }) in code, { "widget": { "type": "slider", … } } in JSON) take ${WIDGET_COMMON.join(', ')} and their own options:`,
@@ -66,7 +65,7 @@ export function instructions(mode = 'all') {
         ].join('\n');
     }
     return [
-        'Call ask_with_visual when the answer is easier to show than to tell, or the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" matches the technique to the answer\'s shape. End your turn. They may change it at any time: call read_chart before you answer about it.',
+        'Call ask_with_visual when the answer is easier to show than to tell, or the person should build or edit a visual with you. Ask one thing per card; elicitjs_docs "asking" says how to word and seed it. End your turn. They may change it at any time: call read_chart before you answer about it.',
         '',
         ...WIDGETS(),
         '',
@@ -91,7 +90,7 @@ export function createServer({ local = true, mode = 'all' } = {}) {
         registerChartTools(server, charts);
     }
     registerLookupTool(server);
-    if (!chat) registerSpecTools(server, { local });
+    if (!chat) registerSpecTools(server, { local, build });
     skills.attach(server);
 
     server.registerResource(

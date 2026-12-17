@@ -1,0 +1,21 @@
+// `strategy: "cap"` starts each bar at 0 and stops a
+// drag at the points left. `step: 1` snaps each share
+// to a whole point, and `labels` writes each bar's
+// value above the bar.
+const chart = Elicit(
+  widgets.allocation({
+    question: "Split 100 points among five factors",
+    options: [
+      "Cost",
+      "Speed",
+      "Safety",
+      "Comfort",
+      "Range",
+    ],
+    total: 100,
+    strategy: "cap",
+    step: 1,
+    labels: true,
+  }),
+);
+mount(chart.dom());

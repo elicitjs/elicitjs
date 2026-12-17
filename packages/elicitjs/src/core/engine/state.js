@@ -31,6 +31,7 @@
  * @property {number | null} strokeRow  the layout table row the current stroke grabbed
  * @property {Set<number> | null} [strokeRows]  every layout table row moved by the current stroke (multi-selection)
  * @property {Record<string, { from: number, size: number }>} [annotationBands]  the margin bands annotations beside the plot sit in (guides.annotate): `from` is the band's distance from the plot
+ * @property {string | null} [hostFamily]  the font family the chart's container inherits from the page, read before each render of a titled chart; the titles are measured in it when the theme names no font
  * @property {boolean} snapNext  draw the next frame at once, not eased (data arrived from outside)
  * @property {import('./fold.js').FoldView | null} [folding]  what the last frame's fold hid and merged
  */
