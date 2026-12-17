@@ -1,15 +1,15 @@
-// The coding-agents page's setup prompt, and the cards it puts in its example
+// The MCP overview's setup prompt, and the cards it puts in its example
 // chats. Each card is a JSON spec, the form an agent sends to ask_with_visual.
 
 export const setupPrompt = `Help me set up Elicit.js for my agent.
 
 1. Add the Elicit.js MCP server to my client. It runs with: npx -y elicitjs-mcp
-   Set ELICITJS_MCP_MODE to "chat" if you will ask me questions in this chat,
+   Set ELICITJS_MCP_MODE to "chat" if we will work on charts in this chat,
    or "build" if you are writing Elicit.js into this project.
 2. If we are in a project folder, run: npx -y elicitjs-mcp setup
    so every agent here reads the Elicit.js skill.
 3. Check it works: list the Elicit.js widgets.
-4. Then ask me something with a chart: how I split my week between
+4. Then give me a chart to plan my week on: how I split it between
    work, sleep, people and play.`;
 
 export const budget = {

@@ -174,3 +174,23 @@ export const SITE: NavGroup[] = [
     ],
   },
 ];
+
+/**
+ * The MCP section: the `elicitjs-mcp` server's pages, under `/mcp`. The navbar's
+ * MCP link opens them, and the sidebar lists them in place of the docs groups.
+ */
+export const MCP: NavGroup[] = [
+  {
+    group: "MCP server",
+    pages: [
+      { href: "/mcp", title: "Overview" },
+      { href: "/mcp/setup", title: "Setup" },
+      { href: "/mcp/chat", title: "Asking in a chat" },
+      { href: "/mcp/build", title: "Building with an agent" },
+      { href: "/mcp/tools", title: "Tools reference" },
+    ],
+  },
+];
+
+/** True for a route in the MCP section. */
+export const isMcpRoute = (route: string) => route === "/mcp" || route.startsWith("/mcp/");

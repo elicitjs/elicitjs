@@ -9,9 +9,11 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   `apps/docs/STYLE.md` for any docs prose.
 - `packages/mcp` — `elicitjs-mcp`, the MCP server, published to npm on its own. It depends on the
   library as the `elicitjs` workspace package (a semver range npm links in the workspace), serves
-  the library's skill, and reads `apps/docs` to build its docs index.
-  `packages/mcp/README.md` covers its tools, setup and tests; `PROPOSAL.md` there is the agent
-  interface proposal.
+  the library's skill, and reads `apps/docs` to build its docs index. It also records the docs'
+  `/mcp` demos and tools reference from the running server into
+  `apps/docs/app/mcp/_demos/recorded.json`, from the steps in `scenarios.json` there.
+  The docs' `/mcp` section documents the server for its users; `packages/mcp/README.md` covers its
+  source and tests; `PROPOSAL.md` there is the agent interface proposal.
 - `brand/` — the lab's type system: the open-letter wordmarks and icons for the lab, Elicit.js
   and DiaCode, outlined from Raleway by `python3 brand/build.py` (needs fontTools). The script
   also writes the docs' `app/icon.svg` and `components/site/brand-marks.ts`; edit the letters in
@@ -56,8 +58,10 @@ npm run check:warnings && npm run verify:browser
   `page.mdx` to the 56-character code pane (Prettier, one key per line in an object of options).
   Run it after writing an example; `check:changed` fails on an unformatted one.
 - `npm run test:mcp` — the MCP's tests. `npm run build:mcp` rebuilds its docs index and `show`
-  card; run it after a docs or library change the MCP should see. `test:mcp` fails, in CI too,
-  when a docs page or example changed and the index was not rebuilt.
+  card, and records the docs' MCP demos; run it after a docs or library change the MCP should
+  see, and after changing a demo scenario or what a tool says. `test:mcp` fails, in CI too,
+  when a docs page or example changed and the index was not rebuilt, or when a demo scenario
+  changed and was not recorded.
 - `npm run bench:dataset -w elicitjs` measures history, listeners, predicate copies and selection in Node. Run before and after dataset changes on a quiet machine.
 - `npm run bench -w elicitjs` — times one drag event (dispatch, constraints and a full render) on
   five charts in Chromium. `-- --save=name` keeps a run in `packages/elicitjs/.bench/` (not

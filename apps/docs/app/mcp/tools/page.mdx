@@ -1,0 +1,102 @@
+import { DocShell } from "../../../components/DocShell";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { McpTool, McpPrompts } from "../../../components/McpReference";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Tools reference
+
+<Lead>Each section below lists one of the server's six tools with the description that the agent reads, the modes that offer the tool, and the tool's inputs. The docs record the tables from the server's own tool list, so the tables show what the server sends an agent.</Lead>
+
+<Section id="ask_with_visual" title="ask_with_visual">
+
+`ask_with_visual` shows a chart as a card in the chat and returns the chart's `chartId`. [Asking in a chat](/mcp/chat) describes the card.
+
+<McpTool name="ask_with_visual" />
+
+</Section>
+
+<Section id="read_chart" title="read_chart">
+
+`read_chart` returns a chart's rows as the server holds them now. [Reading your answer](/mcp/chat#reading) describes the result.
+
+<McpTool
+  name="read_chart"
+  inputs={{ chartId: "The chart to read. Without a `chartId`, `read_chart` lists the 10 newest charts." }}
+/>
+
+</Section>
+
+<Section id="update_chart" title="update_chart">
+
+`update_chart` writes a chart's rows, or asks the card for a display mode. [Changing the chart from the agent](/mcp/chat#update) steps through a write.
+
+<McpTool
+  name="update_chart"
+  inputs={{
+    chartId: "The chart to change.",
+    data: "All of the chart's rows, in the shape that `read_chart` returns them. `data` requires `rev`.",
+    rev: "The `rev` that `read_chart` returned. The server refuses a write made on an older `rev`.",
+    display: "Asks the host to show the card `inline`, `fullscreen` or as `pip`, a floating window.",
+  }}
+/>
+
+</Section>
+
+<Section id="elicitjs_docs" title="elicitjs_docs">
+
+`elicitjs_docs` looks up the skill, a keyword, a docs page or an example. [Looking up the docs](/mcp/build#docs) lists the queries.
+
+<McpTool
+  name="elicitjs_docs"
+  inputs={{ q: "`guide`, a reference's name, a namespace, a keyword or type, a docs id, or words to search." }}
+/>
+
+</Section>
+
+<Section id="check_spec" title="check_spec">
+
+`check_spec` builds a spec headlessly, answers the spec with steps and renders the chart. [Building with an agent](/mcp/build) steps through a check.
+
+<McpTool name="check_spec" />
+
+</Section>
+
+<Section id="export_html" title="export_html">
+
+`export_html` writes an HTML page that runs the chart. [Exporting a page](/mcp/build#export) describes the page.
+
+<McpTool
+  name="export_html"
+  inputs={{ title: "The page's title. Without a `file`, `export_html` also names the file after the title." }}
+/>
+
+</Section>
+
+<Section id="prompts" title="Prompts">
+
+Hosts that list prompts show the server's two prompts as slash commands. Each prompt takes a `goal` and gives the agent the skill's `SKILL.md`.
+
+- `author_elicit_chart` asks the agent to put the goal to you with `ask_with_visual` in `chat` mode. In the other modes, the prompt asks the agent to write a spec for the goal, run `check_spec` until nothing needs fixing, and answer the spec with steps.
+- `design_elicitation` also gives the agent the skill's `principles`, `design` and `glyphs` references, and asks the agent to build a new technique or glyph for the goal from existing marks and gestures.
+
+The table shows the descriptions in `all` mode.
+
+<McpPrompts />
+
+</Section>
+
+<Section id="resources" title="Resources">
+
+The server offers the skill, the docs and the card as resources:
+
+- `skill://elicitjs/elicit/SKILL.md` and the skill's references, through the MCP Skills extension. A host that loads skills through the extension shows the agent the skill's name and description, and loads the files when the agent needs them.
+- `elicitjs://docs/<page>` for each docs page, as Markdown with the examples inline.
+- `ui://elicitjs/view.html`, the card that `ask_with_visual` draws in.
+
+The card also calls `card_sync`, a tool that the host hides from the agent. The card sends your rows to the server with `card_sync`, and polls with `card_sync` for the agent's rows.
+
+</Section>

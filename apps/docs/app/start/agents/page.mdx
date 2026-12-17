@@ -1,8 +1,6 @@
 import { DocShell } from "../../../components/DocShell";
 import { Section } from "../../../components/Section";
 import { Lead } from "../../../components/Lead";
-import { AgentChat, SetupPrompt, ToolGroups } from "../../../components/AgentChat";
-import { setupPrompt, budget, forecast, feeling, gauge, diagram, ranking, rankingCode } from "./_chats";
 
 export default function Layout({ children }) {
   return <DocShell>{children}</DocShell>;
@@ -10,138 +8,13 @@ export default function Layout({ children }) {
 
 # Using Elicit.js with coding agents
 
-<Lead>
-  The `elicitjs-mcp` server and the `elicit` skill let a coding agent ask you questions with Elicit.js charts. In a chat, the agent shows a card, you answer by dragging, drawing or clicking, and the agent reads your answer as rows. In a codebase, the agent writes Elicit.js into your app.
-</Lead>
-
-<Section id="quick-start" title="Quick start">
-
-Paste this prompt into your agent. The prompt has the agent add the server, run `elicitjs-mcp setup`, list the widgets and ask you a first question with a chart.
-
-<SetupPrompt text={setupPrompt} />
-
-To add the server by hand, see [Install and configure](#install).
-
-</Section>
-
-<Section id="examples" title="Example chats">
-
-Each chat below holds a live card. As you answer on a card, the line under the card shows your answer as the agent reads it. **Submit** sends that answer as your next message.
-
-### Splitting a budget
-
-<AgentChat
-  prompt="We have $100k for next quarter. Ask me how I'd split it across hiring, marketing, tools and travel."
-  reply="Drag each bar to set its share. The four always add up to 100."
-  spec={budget}
-  after="Thanks. I'll plan the quarter around this split: {answer}."
-/>
-
-### Drawing a forecast
-
-<AgentChat
-  prompt="I have a hunch about our sign-ups for the next ten weeks. Let me draw it instead of typing numbers."
-  reply="Draw your forecast on the card. I'll compare it with the real numbers as they come in."
-  spec={forecast}
-  after="Got your line: {answer}. I'll check it against the real numbers each week."
-/>
-
-### Showing a feeling on a face
-
-<AgentChat
-  prompt="The launch is next week. Ask me how I'm feeling about it."
-  reply="Shape the face until it looks the way you feel."
-  spec={feeling}
-  after="Thanks. I read that as {answer}, each on a scale from -1 to 1."
-/>
-
-### Setting a likelihood on a gauge
-
-<AgentChat
-  prompt="How likely is it that we ship by March? Ask me in words, not percentages."
-  reply="Point the needle at how likely you think it is."
-  spec={gauge}
-  after="Recorded: {answer}. I'll list what would move it either way."
-/>
-
-### Building a diagram together
-
-<AgentChat
-  prompt="Help me map what drives churn. Start a diagram and I'll add to it."
-  reply="Here's a start with three ideas. Add yours, link what causes what, and rename anything."
-  spec={diagram}
-  after="Your map has {answer}. I'll look for data on each link."
-/>
-
-### Writing a card into your app
-
-In `build` mode, the agent checks the spec with `check_spec`, then writes the card into your code.
-
-<AgentChat
-  prompt="Add a question to our onboarding survey where people rank five features."
-  reply="I've added it to the survey. Here's the code, and the card it draws:"
-  code={rankingCode}
-  spec={ranking}
-  after="Each response now saves the order: {answer}."
-/>
-
-</Section>
-
-<Section id="tools" title="Server tools">
-
-The `elicitjs-mcp` server offers six tools and two prompts.
-
-<ToolGroups groups={[
-  { title: "Ask in a chat", text: "ask_with_visual shows a card in the conversation. read_chart reads the card's current rows, and update_chart writes new rows to the card. Your changes and the agent's changes appear on the same card. Submit sends your answer as your next message. The agent shows the card inline, full screen or floating.", tools: ["ask_with_visual", "read_chart", "update_chart"] },
-  { title: "Look up the docs", text: "elicitjs_docs takes one query string and returns the skill, a keyword's reference, a docs page, an example or search results.", tools: ["elicitjs_docs"] },
-  { title: "Check and test", text: "check_spec builds a spec headlessly and lists what to fix. Given steps, check_spec answers the spec as a person would and returns the final rows. check_spec also renders the chart to PNG or SVG.", tools: ["check_spec"] },
-  { title: "Export", text: "export_html writes an HTML page that carries the card and the library, so the page opens from disk and offline.", tools: ["export_html"] },
-  { title: "Prompts", text: "Hosts that list prompts show the two prompts as slash commands. author_elicit_chart asks a question with a card, and design_elicitation designs a new way to ask.", tools: ["author_elicit_chart", "design_elicitation"] },
-]} />
-
-`ELICITJS_MCP_MODE` sets which tools the server offers:
-
-- `chat` offers `ask_with_visual`, `read_chart`, `update_chart` and `elicitjs_docs`, for asking a person in a chat host such as Claude Desktop.
-- `build` offers `elicitjs_docs`, `check_spec` and `export_html`, for an agent that writes Elicit.js into an app.
-- `all` offers all six tools.
-
-`ELICITJS_MCP_MODE` defaults to `all`. Both prompts appear in every mode.
-
-`ask_with_visual` takes a JSON spec, the form `compile()` reads. `check_spec` and `export_html` also take JavaScript written like the docs examples. `elicitjs-mcp` is an alpha release.
-
-</Section>
-
-<Section id="install" title="Install and configure">
-
-In Claude Code, add the server in `build` mode:
-
-```bash
-claude mcp add elicitjs-build -e ELICITJS_MCP_MODE=build -- npx -y elicitjs-mcp
-```
-
-In Claude Desktop, add the server in `chat` mode to `claude_desktop_config.json`, then restart Claude Desktop:
-
-```json
-{
-  "mcpServers": {
-    "elicitjs": {
-      "command": "npx",
-      "args": ["-y", "elicitjs-mcp"],
-      "env": { "ELICITJS_MCP_MODE": "chat" }
-    }
-  }
-}
-```
-
-Other clients run the same command, `npx -y elicitjs-mcp`. `check_spec` renders PNG in Playwright's Chromium. Install Chromium once with `npx playwright install chromium`.
-
-</Section>
+<Lead>The `elicit` skill teaches a coding agent to write Elicit.js, and the docs publish every page as Markdown for agents to read. The `elicitjs-mcp` server adds tools that let an agent ask you questions with a card in a chat, and check and test a spec before writing the spec into your app.</Lead>
 
 <Section id="skill" title="The skill">
 
 The `elicit` skill is a short `SKILL.md` plus reference files on writing a spec, asking well, designing a new technique and building Elicit.js into an app. The skill ships inside the `elicitjs` package, at `node_modules/elicitjs/skills/elicit/SKILL.md`, so an agent reads the version that matches the library you installed.
 
-To point every agent in a project at the skill, run this in the project's folder:
+To point every agent in a project at the skill, run this command in the project's folder:
 
 ```bash
 npx -y elicitjs-mcp setup
@@ -156,6 +29,14 @@ npx skills add elicitjs/elicitjs --skill elicit
 ```
 
 `skills add` copies the skill from the GitHub repository, so the copy matches the latest source, which can differ from your installed version.
+
+</Section>
+
+<Section id="mcp" title="The MCP server">
+
+The `elicitjs-mcp` server gives an agent tools for Elicit.js. In a chat host such as Claude Desktop, the agent shows a card, you answer by dragging, drawing or clicking, and the agent reads your answer as rows. In a codebase, the agent checks a spec headlessly, answers the spec with simulated gestures and renders the chart before writing the chart into your app.
+
+[The MCP server](/mcp) section covers [setup](/mcp/setup), [asking in a chat](/mcp/chat), [building with an agent](/mcp/build) and the [tools reference](/mcp/tools), with demos that step through the server's tool calls.
 
 </Section>
 

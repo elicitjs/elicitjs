@@ -503,3 +503,53 @@ test('Example code: typing through Enter and empty lines (/marks/point)', async 
     check('editor: fast typing over the eval keeps every key in order',
         fast.includes(`ef${word}\nElicit(`), JSON.stringify(fast.slice(0, 60)));
 });
+
+test('MCP demos: stepping through recorded conversations (/mcp, /mcp/chat, /mcp/build)', async ({ page }) => {
+    // The MCP pages step through conversations recorded from the server
+    // (apps/docs/app/mcp/_demos). Next reveals one step at a time, and the
+    // card beside the log redraws the rows that the step left.
+    await open('/mcp', '[data-demo="agent-decides"]');
+    const demo = page.locator('[data-demo="agent-decides"]');
+    const count = async () => (await demo.locator('.mcp-demo-count').innerText()).trim();
+    check('mcp: a demo starts at its first step', (await count()) === 'Step 1 of 7', await count());
+    check('mcp: the card waits for ask_with_visual', (await demo.locator('.mcp-card svg').count()) === 0);
+    await demo.locator('[data-next]').click();
+    await demo.locator('.mcp-card svg').first().waitFor();
+    check('mcp: Next shows the ask_with_visual call', (await demo.locator('.mcp-event code').first().innerText()) === 'ask_with_visual');
+    // Step 4 is the drag: the card draws the dragged rows and says so.
+    await demo.locator('[data-next]').click();
+    await demo.locator('[data-next]').click();
+    await settled();
+    check('mcp: the card says the drag was saved', (await demo.locator('.mcp-status').innerText()).startsWith('Saved.'));
+    check('mcp: the card and the server share a rev after a save', (await demo.locator('.mcp-revs').innerText()) === 'card at rev 1 · server at rev 1');
+    await demo.locator('[data-next]').click();
+    check('mcp: Submit sends the answer as a message', (await demo.locator('.agent-msg-person').last().innerText()).includes('Hiring 40; Marketing 30; Tools 20; Travel 10'));
+    await demo.getByRole('button', { name: 'Restart' }).click();
+    check('mcp: Restart goes back to the first step', (await count()) === 'Step 1 of 7', await count());
+
+    // On the shared board, the person's notes and the agent's notes both reach the card.
+    const board = page.locator('[data-demo="plan-together"]');
+    for (let i = 0; i < 3; i++) await board.locator('[data-next]').click();
+    check('mcp: the person\'s notes are on the board', (await board.locator('.mcp-card').innerText()).includes('Portfolio'));
+    for (let i = 0; i < 3; i++) await board.locator('[data-next]').click();
+    check('mcp: the agent\'s write waits for the card\'s poll', (await board.locator('.mcp-revs').innerText()) === 'card at rev 1 · server at rev 2');
+    await board.locator('[data-next]').click();
+    await settled();
+    check('mcp: the agent\'s notes are on the board after the poll', (await board.locator('.mcp-card').innerText()).includes('Writing sample'));
+
+    // A write from the agent moves the server ahead of the card until the card polls.
+    await open('/mcp/chat', '[data-demo="agent-writes"]');
+    const writes = page.locator('[data-demo="agent-writes"]');
+    await writes.locator('[data-next]').click();
+    check('mcp: a refused write shows an error result', (await writes.locator('.mcp-event-error').count()) === 1);
+    await writes.locator('[data-next]').click();
+    check('mcp: the server is ahead of the card after a write', (await writes.locator('.mcp-revs').innerText()) === 'card at rev 1 · server at rev 2');
+    await writes.locator('[data-next]').click();
+    check('mcp: the card catches up on its poll', (await writes.locator('.mcp-revs').innerText()) === 'card at rev 2 · server at rev 2');
+
+    // A build-mode demo shows the SVG that check_spec returned.
+    await open('/mcp/build', '[data-demo="steps-and-render"]');
+    const render = page.locator('[data-demo="steps-and-render"]');
+    for (let i = 0; i < 2; i++) await render.locator('[data-next]').click();
+    check('mcp: the check panel shows the returned SVG', (await render.locator('.mcp-svg svg').count()) === 1);
+});

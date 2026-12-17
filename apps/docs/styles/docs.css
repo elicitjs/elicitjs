@@ -1827,4 +1827,215 @@
     flex-wrap: wrap;
     gap: 0.35rem;
   }
+
+  /* The MCP demos (components/McpDemo.tsx): a recorded conversation on the
+     left, stepped through with Next, and the card as it stands on the right. */
+  .mcp-demo {
+    margin: 0.75rem 0 1.75rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--card);
+    overflow: hidden;
+  }
+  .mcp-demo-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.5rem 0.85rem;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+  }
+  .mcp-demo-title {
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .mcp-demo-count {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .mcp-demo-controls {
+    display: inline-flex;
+    gap: 0.4rem;
+  }
+  .mcp-demo-controls .agent-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .mcp-demo-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    background: color-mix(in oklab, var(--muted) 55%, var(--card));
+  }
+  @media (min-width: 960px) {
+    .mcp-demo-body {
+      grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem);
+    }
+  }
+  .mcp-demo-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 1rem;
+    list-style: none;
+    max-height: 34rem;
+    overflow-y: auto;
+  }
+  .mcp-demo-log > li {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .mcp-step {
+    opacity: 0.72;
+    transition: opacity 0.2s;
+  }
+  .mcp-step-current {
+    opacity: 1;
+  }
+  .mcp-agent-text {
+    margin: 0.15rem 0 0;
+  }
+  .mcp-event {
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--brand, var(--primary));
+    border-radius: var(--radius);
+    background: var(--card);
+    font-size: 0.85rem;
+  }
+  .mcp-event-card {
+    border-left-color: var(--muted-foreground);
+  }
+  .mcp-event-error {
+    border-left-color: var(--destructive);
+  }
+  .mcp-event-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .mcp-badge {
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    background: var(--muted);
+    color: var(--foreground);
+  }
+  .mcp-badge-agent {
+    background: color-mix(in oklab, var(--brand, var(--primary)) 18%, var(--card));
+  }
+  .mcp-badge-error {
+    background: color-mix(in oklab, var(--destructive) 16%, var(--card));
+    color: var(--destructive);
+  }
+  .mcp-note {
+    margin: 0.45rem 0 0;
+    color: var(--muted-foreground);
+  }
+  .mcp-detail {
+    margin-top: 0.45rem;
+  }
+  .mcp-detail summary {
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .mcp-detail pre.code {
+    margin: 0.35rem 0 0;
+    max-height: 16rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.74rem;
+  }
+  .mcp-demo-side {
+    padding: 1rem;
+    border-top: 1px solid var(--border);
+  }
+  @media (min-width: 960px) {
+    .mcp-demo-side {
+      border-top: 0;
+      border-left: 1px solid var(--border);
+    }
+    .mcp-card {
+      position: sticky;
+      top: 1rem;
+    }
+  }
+  .mcp-side-label {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+    padding: 0.5rem 0.75rem 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--faint-foreground, var(--muted-foreground));
+  }
+  .mcp-revs {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .mcp-revs-apart {
+    color: var(--brand-text, var(--foreground));
+  }
+  .mcp-status {
+    flex: 1 1 14rem;
+    min-width: 0;
+    color: var(--muted-foreground);
+  }
+  .mcp-chart {
+    width: 100%;
+    margin: 0 auto;
+  }
+  /* The recorded SVG keeps the light theme it was drawn in, so it sits on white. */
+  .mcp-svg {
+    padding: 0.25rem;
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--neutral-0);
+  }
+  .mcp-svg svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .mcp-empty {
+    margin: 1.5rem 0.75rem;
+    font-size: 0.85rem;
+    color: var(--muted-foreground);
+  }
+  .mcp-fake {
+    display: inline-flex;
+    align-items: center;
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  /* The MCP tools reference (components/McpReference.tsx). */
+  .mcp-tool-meta {
+    color: var(--muted-foreground);
+  }
+  .mcp-tool-desc {
+    margin: 0.75rem 0 1rem;
+    padding: 0 0.9rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    font-size: 0.88rem;
+  }
+  .mcp-tool-desc .mcp-side-label {
+    padding: 0.55rem 0 0.25rem;
+  }
+  .mcp-required {
+    font-size: 0.72rem;
+    color: var(--muted-foreground);
+  }
 }

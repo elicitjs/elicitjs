@@ -1,0 +1,91 @@
+import { DocShell } from "../../../components/DocShell";
+import { Section } from "../../../components/Section";
+import { Lead } from "../../../components/Lead";
+import { McpDemo } from "../../../components/McpDemo";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Asking in a chat
+
+<Lead>In `chat` mode, the agent asks you a question with `ask_with_visual`, and the host draws the chart as a card in the conversation. You and the agent both change the same rows: you through the card, the agent with `update_chart`. Each write moves the chart to a new `rev`, so the server refuses a write made on rows that someone has since changed.</Lead>
+
+<Section id="card" title="The card">
+
+The card draws the chart live, under the agent's message. A row of buttons sits under the chart:
+
+- **Undo**, **Redo** and **Reset** step through your changes. **Undo** also takes back the agent's last change to the card.
+- **Full screen** and **Float** appear when the host offers those display modes. **Float** keeps the card in a window that stays on screen while the chat scrolls.
+- **Submit** appears when the host accepts a message from the card. **Submit** sends your answer as your next message, and the card stays editable after a submit.
+
+A status line beside the buttons says what happened last: the card saved your rows, the agent changed the chart, or the agent is revising the spec.
+
+The card follows the host's light or dark mode, or the system's mode when the host names none. In dark mode, Elicit.js draws the chart in the `dark` theme with no background of its own, and a spec's own `theme` applies on top. When the mode changes, the card redraws the chart with your rows and stage, and the undo history starts again.
+
+</Section>
+
+<Section id="reading" title="Reading your answer">
+
+Your answer reaches the agent in three ways.
+
+- **The Submit message.** Pressing **Submit** sends a message such as `My answer to "Split the budget" (chart c1): A 40; B 30; C 20; D 10.` The message names each row's value while the card draws one table of 12 rows or fewer. For a larger answer, the message says that you answered.
+- **The context update.** After each change, the card sends the host a summary for the agent's context: the `chartId` and `specId`, the cells that changed from the starting rows, the rows added or removed, and the stage. The summary carries all the rows while there are 50 or fewer. Hosts that support context updates pass the summary with your next message.
+- **`read_chart`.** The agent reads the chart as the server holds the chart now: the `rev`, who changed the chart last, the changes from the starting rows, and every row. Without a `chartId`, `read_chart` lists the 10 newest charts.
+
+The summary and `read_chart` both list the rows that still hold their starting values, for a chart with one table. An unmoved value is the agent's seed, so the agent treats the value as unanswered. A diagram's untouched nodes are not listed.
+
+The [overview's demos](/mcp#how-it-works) step through a board that you and the agent both edit, and a question from `ask_with_visual` to `read_chart`.
+
+</Section>
+
+<Section id="update" title="Changing the chart from the agent">
+
+`update_chart` writes all of a chart's rows, in the shape that `read_chart` returns them, with the `rev` that `read_chart` gave. The server checks the rows the way the library does: the server refuses a value that contradicts the schema's type, and rows that break a `maintainSum` total. Every 2 seconds while the card is visible, the card asks the server for newer rows, so the agent's rows appear on the card within a poll.
+
+In this demo, the server refuses the agent's first write, accepts the second, and the person takes the change back with **Undo**.
+
+<McpDemo id="agent-writes" />
+
+</Section>
+
+<Section id="rev" title="Changes from you and the agent at the same time">
+
+Every write adds one to the chart's `rev`. `update_chart` requires the `rev` that the agent read. When you changed the chart after that read, the server writes nothing and returns your rows with the current `rev`, and the agent makes its change on your rows. A change you make on the card always lands, because the card shows what you did. When your change replaces an agent write that your card hadn't drawn yet, the next `read_chart` tells the agent.
+
+<McpDemo id="both-change" />
+
+</Section>
+
+<Section id="checks" title="Fixing a spec before the card draws">
+
+`ask_with_visual` runs the same checks as `check_spec` before the host draws anything. When a check fails, the result lists what to fix, the card says that the agent is revising the chart, and the server draws nothing. Besides errors and `[elicit]` warnings, the server checks how the card asks:
+
+- Seed values that break a `maintainSum` total need a fix, because the first drag would jump the other values.
+- A chart wider than 600 px needs a fix, because a chat card is often 400 to 700 px wide and a wider chart scrolls sideways under a drag.
+- A `likert` or `multipleChoice` widget with no `options`, or a `matrix` widget with no `options` or no `questions`, needs a fix. The lists default to empty, so the widget would draw only its question.
+- A spec with edits and no `title` or `caption` draws, with a note to put the question and the gestures on the card.
+
+The server keeps every spec under a `specId` (`s1`, `s2`, …), including a spec that fails a check. The agent then sends the `specId` and a [JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902) in place of the whole spec, and the patched spec gets a new `specId`. A patch path names an array item by its index, its `id` or its `name`, or by its `type` when one item has that type: `/marks/barY/channels/y` or `/constraints/maintainSum/total`. The server keeps the last 100 specs in memory and forgets them when the server restarts.
+
+<McpDemo id="fix-then-draw" />
+
+</Section>
+
+<Section id="again" title="Drawing a chart again">
+
+`ask_with_visual` with a `chartId` draws that chart again, where the call appears in the chat, with the chart's current rows. Add a `spec`, or a `specId` and a `patch`, to change how the chart looks; the rows stay. Two cards of one chart stay in step through the server. The agent draws a chart again when the first card has scrolled far up the chat, or after a write that the first card can't pick up.
+
+</Section>
+
+<Section id="display" title="Display modes">
+
+`display` on `ask_with_visual` or `update_chart` asks the host to show the card `inline`, `fullscreen` or as `pip`, a floating window. The card requests only a mode that the host lists in its available display modes, and the host decides. Only a card that is still open acts on the request.
+
+</Section>
+
+<Section id="storage" title="Where charts are kept">
+
+The server keeps each chart in its own file in `~/.elicitjs-mcp/charts`, or in the folder that `ELICITJS_MCP_CHARTS` names. A host can run more than one server process, and the files let those processes share each chart. Charts outlast a restart and a new chat, and the server keeps the 50 newest.
+
+</Section>

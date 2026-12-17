@@ -9,9 +9,9 @@ Specs are JSON, as `compile()` takes them. The local server also runs JavaScript
 | `ask_with_visual` | Puts the chart in front of the person as an MCP App card. It checks the spec first and draws nothing if there is something to fix. The result names the chart's `chartId`. With `chartId`, draws that chart again with its current rows. `display` asks the host for `inline`, `fullscreen` or `pip`. |
 | `read_chart` | The chart as it is now: who changed it last, what changed from the seed, and all its rows. Without `chartId`, lists the newest 10 charts. |
 | `update_chart` | Writes all of a chart's rows, with the `rev` that `read_chart` gave; the card on screen picks them up. A write made on an older `rev` is refused and returns the current rows. Also takes `display`. |
-| `elicitjs_docs` | Reads anything by one string: `guide`, a guide reference (`steps`, `expressions`, `code`), a namespace (`widgets`), a keyword or type (`barY`, `FieldSchema`), a docs id (`index`, `marks/line`, `example:…`), or words to search. |
-| `check_spec` | Builds the chart headlessly. Lists what to fix (errors and `[elicit]` warnings) and the edit names. With `steps`, answers it and reports what each step changed and the final rows. With `render`, also returns a PNG from headless Chromium or SVG from jsdom. |
-| `export_html` | Writes a page with the chart, in the system's light or dark mode, a live view of its rows and Undo/Redo/Copy JSON, carrying the library so it opens from disk. `library: "file"` writes a small page plus `elicitjs.js`, a classic script that sets `window.elicitjs`, for your own page to load with `<script src>`. Local server only. |
+| `elicitjs_docs` | Reads anything by name, one string or a list of up to six: `guide`, a guide reference (`steps`, `expressions`, `code`), a namespace (`widgets`), a keyword or type (`barY`, `FieldSchema`), a docs id (`index`, `marks/line`, `example:…`), or words to search. A docs page over 6,000 characters prints its opening and its sections by id (`ui#parts`); `#full` prints a page or an example whole. |
+| `check_spec` | Builds the chart headlessly. Lists what to fix (errors and `[elicit]` warnings) and the edit names, grouped by the step that runs each. With `steps`, answers it and reports what each step changed and the final rows. With `render`, also returns a PNG from headless Chromium or SVG from jsdom. |
+| `export_html` | Writes a page with the chart, in the system's light or dark mode, a live view of its rows and Undo/Redo/Copy JSON, carrying the library so it opens from disk. `library: "file"` writes a short page that mounts the spec, to edit in place, plus `elicitjs.js`, a classic script that sets `window.elicitjs`, for your own page to load with `<script src>`. Local server only. |
 
 ### Modes
 
@@ -42,164 +42,39 @@ Every docs page is also a resource, `elicitjs://docs/<page>`.
 
 The server speaks MCP 2026-07-28 and answers 2025-era clients too (`serveStdio` from SDK v2).
 
-## Requirements
+## Documentation
 
-- Node 20.11 or later.
-- The library comes as the `elicitjs` dependency. In the [ElicitJS monorepo](../../README.md), npm links the workspace package beside this one, so the tools run what you are editing.
-- Optional: Playwright's Chromium, for PNG rendering. Everything else works without it.
+The docs site has a section for the server, with demos that step through conversations recorded from it:
+
+- [Overview](https://elicitjs.github.io/mcp): a setup prompt to paste, a question from `ask_with_visual` to `read_chart`, and example chats.
+- [Setup](https://elicitjs.github.io/mcp/setup): each client's configuration, the modes, the environment variables and troubleshooting.
+- [Asking in a chat](https://elicitjs.github.io/mcp/chat): the card, the Submit message and context readback, `update_chart` and `rev`, the card checks, display modes and where charts are kept.
+- [Building with an agent](https://elicitjs.github.io/mcp/build): the `check_spec` loop, `specId` patches, steps, rendering, `export_html`, the code dialect and its security.
+- [Tools reference](https://elicitjs.github.io/mcp/tools): every tool's inputs, the prompts and the resources.
 
 ## Install
 
-From npm, a client starts the server with `npx -y elicitjs-mcp`; the configurations below do that. For PNG rendering, also run `npx playwright install chromium` once.
+Node 20.11 or later. A client starts the server with `npx -y elicitjs-mcp`. For PNG rendering, also run `npx playwright install chromium` once.
 
-`npx -y elicitjs-mcp setup [folder]` points a project's coding agents at the skill. It writes a short block into the project's `AGENTS.md` (and into its `CLAUDE.md`, when that file does not already read `AGENTS.md`) telling them to read `node_modules/elicitjs/skills/elicit/SKILL.md` before changing ElicitJS code. The block sits between `<!-- elicitjs:start -->` and `<!-- elicitjs:end -->`, so running it again refreshes the block and leaves the rest of the file alone.
-
-To work on the server, from the root of the monorepo:
-
-```bash
-npm install
-npx playwright install chromium   # only for PNG rendering
-npm run test:mcp
-```
-
-## Connect a client
-
-To run your own checkout instead of the npm package, replace `npx -y elicitjs-mcp` with `node <repo>/packages/mcp/src/cli.js`.
-
-**Claude Code**
+**Claude Code** (`build` mode):
 
 ```bash
 claude mcp add elicitjs-build --scope user -e ELICITJS_MCP_MODE=build -- npx -y elicitjs-mcp
 ```
 
-Leave out `-e ELICITJS_MCP_MODE=build` for every tool (`all`).
-
-The prompt becomes a slash command: `/mcp__elicitjs-build__author_elicit_chart a forecast of unemployment for 2024–2030, drawn as a line`.
-
-**Claude Desktop.** Add this to `claude_desktop_config.json`, then restart the app. Claude Desktop starts servers from `/`, so set `ELICITJS_MCP_OUT` to choose where files go if you use `all` (`chat` writes no files).
+**Claude Desktop** (`chat` mode), in `claude_desktop_config.json`:
 
 ```json
-{
-  "mcpServers": {
-    "elicitjs": {
-      "command": "npx",
-      "args": ["-y", "elicitjs-mcp"],
-      "env": { "ELICITJS_MCP_MODE": "chat", "ELICITJS_MCP_OUT": "<a folder for exported pages>" }
-    }
-  }
-}
+{ "mcpServers": { "elicitjs": { "command": "npx", "args": ["-y", "elicitjs-mcp"], "env": { "ELICITJS_MCP_MODE": "chat" } } } }
 ```
 
-**VS Code.** Add `.vscode/mcp.json`:
+`npx -y elicitjs-mcp setup [folder]` points a project's coding agents at the skill: it writes a block between `<!-- elicitjs:start -->` and `<!-- elicitjs:end -->` into the project's `AGENTS.md` (and its `CLAUDE.md`, when that file does not already read `AGENTS.md`).
 
-```json
-{ "servers": { "elicitjs": { "type": "stdio", "command": "npx", "args": ["-y", "elicitjs-mcp"] } } }
-```
-
-**MCP Inspector.** Run `npm run inspect -w elicitjs-mcp` to call the tools by hand.
-
-## Configuration
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `ELICITJS_MCP_OUT` | `./elicitjs-out` in the client's working directory, else `~/elicitjs-out` | Where `check_spec` (with `render`) and `export_html` save a relative `file`. An absolute `file` is used as given. |
-| `ELICITJS_MCP_MODE` | `all` | `chat`, `build` or `all`; see [Modes](#modes). |
-
-## Using it
-
-Ask for what you want. For example:
-
-> Build a chart where people allocate 100 points across five policy priorities, with a readout of what's left. Check it sums to 100 when I drag one bar up.
-
-A typical run:
-1. Write the spec, with `elicitjs_docs("maintainSum")` for an option it is unsure of.
-2. `check_spec` until there is nothing to fix.
-3. `check_spec` with `steps` that drag one bar up, to confirm the total holds, and `render: "png"` to look at it.
-4. `ask_with_visual` it, or `export_html`.
-
-A widget question in a chat host is one call: `ask_with_visual` with `{ "widget": { "type": "slider", … } }`.
-
-### Specs
-
-A JSON spec writes each factory call as an object with a `type`:
-
-```json
-{
-  "width": 420, "height": 260,
-  "data": [{ "cat": "A", "n": 30 }, { "cat": "B", "n": 50 }, { "cat": "C", "n": 20 }],
-  "schema": { "cat": { "type": "categorical" }, "n": { "type": "quantitative", "domain": [0, 100] } },
-  "constraints": [{ "type": "maintainSum", "total": 100 }],
-  "marks": [{ "type": "barY", "channels": { "x": { "field": "cat" }, "y": { "field": "n", "edit": { "type": "move" } } } }]
-}
-```
-
-On the local server, `code` takes the dialect of the docs examples, so any docs example runs as written:
-
-```js
-const chart = Elicit({ /* the same spec, with barY(), move(), maintainSum() */ });
-mount(chart.dom());
-```
-
-In that dialect, marks, elements, constraints and universal edits are bare names (`barY`, `axisX`, `clamp`, `move`), and scoped edits stay under `edit.*` (`edit.line.draw()`). `vancouver`, the docs' GeoJSON sample, is in scope.
-
-### specId and patches
-
-Every spec a tool receives gets an id (`s1`, `s2`, …), even one with something to fix, and the result names it. The next call can send `{ "specId": "s4", "patch": [ … ] }` (a [JSON Patch](https://datatracker.ietf.org/doc/html/rfc6902)) instead of the whole spec, and gets a new id. A path may name an array item by its `id`, its `name`, or its `type` when only one item has it: `/marks/barY/channels/y`, `/constraints/maintainSum/total`. Two items with the same type need an index or an `id`. The server keeps the last 100 specs in memory, so they are gone after a restart. `ask_with_visual` hands a patched spec to the card in the result's `_meta`.
-
-### Checking
-
-`check_spec` reports nothing to fix only when there are no errors **and** no `[elicit]` warnings. ElicitJS warns when a spec is wrong but still draws: an option the mark ignores, a column the schema doesn't declare, an edit that can never fire. The one exception is a renderer note from the headless check, which has no WebGL or filters. Those warnings go under "Noted", and `check_spec` with `render: "png"` draws them in Chromium.
-
-An edit without a `name` is named by its position: `m0.y.move` is the `move` edit on mark 0's `y` channel. Names you set yourself are kept.
-
-Both tools also check how the card asks (`src/design.js`). Seeds that break a `maintainSum` total are something to fix, and so is a card wider than 600 px under `ask_with_visual`, where it would scroll sideways in a chat. So is a `likert`, `multipleChoice` or `matrix` widget with no `options` (or, for `matrix`, no `questions`): those lists default to empty, so the widget would draw only its question. A spec with edits but no `title` or `caption` draws, with a note to put the question and the gestures on the card.
-
-### The `ask_with_visual` card
-
-In a host that draws MCP App cards, `ask_with_visual` is how a person answers or edits a chart in the conversation, with the assistant:
-
-1. `ask_with_visual` runs the same check as `check_spec`. If anything needs fixing, it returns an error that lists it and draws nothing; the card says the assistant is revising the chart. Otherwise the server keeps the chart under a new `chartId` (such as `c3f9a1b`), and the result tells the assistant to say what to do on the card and end its turn.
-2. The card draws the chart live, with Undo, Redo and Reset, Full screen and Float where the host offers those modes, and Submit where the host takes a message from the card.
-3. After each change, the card sends the person's rows to the server with `card_sync`. Every 2 seconds while it is visible, it asks the server for anything newer. MCP Apps has no push into an open card, so polling is how the assistant's changes arrive.
-4. The assistant reads the chart with `read_chart` whenever it needs it: after Submit, when the person types about the chart, or before it changes it. It writes with `update_chart`. The card shows the new rows within a poll, and says the assistant changed the chart. Undo there puts back the rows from before that change.
-5. Submit sends a message as the person, which starts the assistant's turn: `My answer to "Split the budget" (chart c1): A 40; B 30; C 20; D 10.` The message names each row's value while the card is one table of 12 rows or fewer; otherwise it says only that they answered. Either way the assistant reads the rows with `read_chart`. The card stays editable, and a later change can be submitted again. Only a click sends a message. A host without `ui/message` shows no Submit.
-6. Each change also goes to the assistant's context through `updateModelContext`, for hosts that deliver it: the card's `chartId` and `specId`, the cells that changed from the starting rows, rows added or removed, the rows still at their seed, and the stage.
-
-The card calls `card_sync` whether or not the host lists `serverTools`, because hosts differ on that. After a save goes through, the card says "Saved". If a call fails, the card says so, stops polling until a later change gets through, and its context readback tells the assistant that those rows are newer than `read_chart`'s. Until a card reaches the server, `read_chart` warns that a readback that came with the person's message is newer than the rows it returns.
-
-Every write counts up the chart's `rev`. `update_chart` takes the `rev` the assistant read. If the person changed the chart since, nothing is written, and the result carries their rows to start from. The person's changes always land: their card shows what they did. When a change of theirs replaces an assistant write they hadn't seen yet, the next `read_chart` says so.
-
-`update_chart` checks the rows the way the library does: a value that contradicts the schema's type is refused. So are values that break a `maintainSum` total.
-
-A chart outlives its card. `ask_with_visual` with `chartId` draws it again at the bottom of the chat with its current rows. Add a `spec`, or a `specId` and `patch`, to change how it looks; its rows stay. Two cards for one chart stay in step.
-
-Charts are files, one per chart, in `~/.elicitjs-mcp/charts/` (or `ELICITJS_MCP_CHARTS`). A host may run more than one server process: Claude Desktop sends the model's calls to one and the card's calls to another, and the files are what they share. Every call reads the chart's file and replaces it whole. Charts outlast a restart and a new chat; the newest 50 are kept. Without `chartId`, `read_chart` lists the newest 10.
-
-`display` on `ask_with_visual` or `update_chart` asks the host to show the card `inline`, `fullscreen` or as `pip`, a floating window that stays while the chat scrolls. The card asks only for a mode the host lists in `availableDisplayModes`, and the host decides.
-
-The rows still at their seed are listed for a one-table dataset only: a value the person has not moved is the assistant's seed, not their answer. A diagram's untouched nodes are not listed.
-
-The card follows the host's light or dark mode, or the system's when the host names none. In dark mode the chart draws in the library's `dark` theme with no backdrop of its own, so it sits on the host's surface. A spec's own `theme` layers on top. When the mode changes, the card draws the chart again with the person's rows and stage as they are; their undo history starts again. The buttons and status line take the host's colours, with dark fallbacks for a host that sends none.
-
-The card reads the spec from the result's `_meta`, or from the tool call's input. The result carries the edit names, the `chartId` and the `specId`. The context update carries all the rows only while there are 50 or fewer; past that, only the changes. A host that reopens a card without its result gets it back: the card calls `card_sync` with its own arguments, and the server returns the chart that call opened.
-
-The card is `ui/`, built into one self-contained file, `assets/view.html`, by `npm run build:ui -w elicitjs-mcp`. Rebuild it after the library changes.
-
-### Steps
-
-`check_spec` with `steps` answers the chart as a person would. Each step goes through the same dispatch as a pointer, so constraints, stages, locks and undo behave as they would for a person. `{ "control": "m0.y.move", "index": 1, "set": 30 }` drives an edit by a data value; `{ "stroke": [[2024, 5], [2030, 9]] }` and `{ "click": [x, y] }` press in data units. The full table is the skill's `references/steps.md` (`elicitjs_docs("steps")`).
+To run your own checkout instead of the npm package, replace `npx -y elicitjs-mcp` with `node <repo>/packages/mcp/src/cli.js`. `npm run inspect -w elicitjs-mcp` opens the MCP Inspector.
 
 ## Security
 
 `code` runs JavaScript on your machine with your privileges, as a local script would. A 5-second timeout stops an accidental infinite loop; it isn't a sandbox. `createServer({ local: false })` builds a server with no `code` input and no tool that writes a file.
-
-## Troubleshooting
-
-- **PNG fails with a Playwright or Chromium message**: run `npx playwright install chromium`, and use `render: "svg"` meanwhile.
-- **Search says the docs index is missing**: run `npm run build:docs-index -w elicitjs-mcp`.
-- **`ask_with_visual` says the card is not built**: run `npm run build:ui -w elicitjs-mcp`.
-- **The server doesn't appear in the client**: run `node src/cli.js` yourself. It prints `[elicitjs-mcp] ready …` on stderr and waits.
-- **Library changes don't show up**: the server imports the library once. Restart it after editing the library (in Claude Code, `/mcp` → reconnect).
 
 ## Development
 
@@ -221,14 +96,17 @@ src/
   browser.js    Playwright screenshots
 ui/             the ask_with_visual card: view.html, src/main.js, src/readback.js
 scripts/build-docs-index.js
+scripts/record-demos.js   the docs' MCP demos and tools reference, recorded from this server
 assets/         docs-index.json and the vancouver sample (built from apps/docs), and view.html (the built card)
 ```
 
 Nothing here lists the grammar by hand. The catalogue walks the library's `authoring.NAMESPACES` and its vocabulary and `SPEC_*` tables, so a new keyword or option appears with no change to the server. `test/catalog.test.js` fails if a keyword is missing.
 
-Commands below run from the monorepo root. `npm run build:mcp` rebuilds both built assets.
+Commands below run from the monorepo root. `npm run build:mcp` rebuilds the built assets and the docs' recorded demos.
 
 After the docs change, run `npm run build:docs-index -w elicitjs-mcp`. It reads `apps/docs` (or the path you pass) and records each example's JSON form by running it. `test/docs.test.js` fails when the index does not match the docs pages and examples (by a hash of their text), when a docs example no longer runs, or when an example loses its JSON form.
+
+The docs' `/mcp` pages step through conversations that `scripts/record-demos.js` runs against this server. The steps are in `apps/docs/app/mcp/_demos/scenarios.json`: a message, a tool call, or something the person does on the card (a drag, Submit, Undo, a poll), which the script plays the way `ui/src/main.js` does. The script writes every input and result, each tool's input schema and the tools of each mode to `recorded.json` beside the scenarios. Run `npm run build:mcp` after changing a scenario or what a tool says. `test/demos.test.js` fails when the scenarios changed without a new recording, and `node scripts/record-demos.js --check` fails when anything the server says has changed.
 
 `test/server.test.js` holds a token budget: it fails when the tool definitions, the instructions or a skill file pass a set size. Raise a limit only on purpose; the first two are paid on every turn. `test/protocol.test.js` starts `src/cli.js` and connects as a 2026-07-28 client and as a 2025-era one.
 

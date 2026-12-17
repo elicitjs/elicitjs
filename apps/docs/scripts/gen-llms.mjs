@@ -63,7 +63,9 @@ async function loadTs(file) {
 }
 
 // ---- Nav: the page list and its groups --------------------------------------
-const { SITE: NAV } = await loadTs(path.join(docsRoot, "lib", "nav.ts"));
+// The docs' groups, then the MCP section's.
+const { SITE: DOCS_NAV, MCP: MCP_NAV } = await loadTs(path.join(docsRoot, "lib", "nav.ts"));
+const NAV = [...DOCS_NAV, ...MCP_NAV];
 
 const pageFile = (route) => path.join(appDir, route === "/" ? "" : route.slice(1), "page.mdx");
 const mdPath = (route) => (route === "/" ? "/index.md" : `${route}.md`);
@@ -251,6 +253,41 @@ function block(n, depth = 2) {
   }
 }
 
+// ---- The MCP pages' recordings ---------------------------------------------
+const MCP_RECORDED = JSON.parse(fs.readFileSync(path.join(appDir, "mcp", "_demos", "recorded.json"), "utf8"));
+/** JSON with two-space indents, and each flat object (a row) on one line. */
+const pretty = (v) => JSON.stringify(v, null, 2).replace(/\{\n\s+([^{}\[\]]*?)\n\s*\}/g, (_, body) => `{ ${body.split(/,\n\s+/).join(", ")} }`);
+const esc = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
+
+/** A recorded conversation as a numbered transcript, each call with its input and result. */
+function mcpDemo(id) {
+  const demo = MCP_RECORDED.demos[id];
+  if (!demo) throw new Error(`No MCP demo "${id}"`);
+  const parts = [`**Demo: ${demo.title}.** Recorded from the server.`];
+  let i = 0;
+  for (const s of demo.steps) {
+    if (s.hidden) continue;
+    i++;
+    if (s.kind === "say") { parts.push(`${i}. ${s.who === "person" ? "Person" : "Agent"}: ${s.text}`); continue; }
+    const head = s.kind === "call" ? `${i}. Agent calls ${tick(s.tool)}.` : `${i}. ${{ drag: "The person changes the card.", submit: "The person presses Submit.", poll: "The card polls the server.", undo: "The person presses Undo." }[s.action]}`;
+    const body = [head + (s.note ? ` ${s.note}` : "")];
+    if (s.kind === "call") body.push(fence(pretty(s.args), "json"), `Result${s.isError ? " (error)" : ""}:`, fence(s.text, "text"));
+    if (s.message) body.push(`Message: ${s.message}`);
+    if (s.reply) body.push(fence(JSON.stringify(s.reply), "json"));
+    if (s.context) body.push("Context for the agent:", fence(s.context, "text"));
+    parts.push(indent(body.join("\n\n"), "   "));
+  }
+  return parts.join("\n\n");
+}
+
+/** One tool: its description, modes and inputs. */
+function mcpTool(name, notes = {}) {
+  const t = MCP_RECORDED.tools.find((x) => x.name === name);
+  if (!t) throw new Error(`No MCP tool "${name}"`);
+  const rows = t.inputs.map((x) => `| ${tick(x.name)}${x.required ? " (required)" : ""} | ${tick(x.type)}${x.default ? `, defaults to ${tick(x.default)}` : ""} | ${esc(x.description || notes[x.name] || "")} |`);
+  return [`Modes: ${t.modes.map(tick).join(", ")}.`, `Description the agent reads:`, `> ${t.description}`, ...(rows.length ? [["| Input | Type | Description |", "| --- | --- | --- |", ...rows].join("\n")] : [])].join("\n\n");
+}
+
 // ---- Docs components --------------------------------------------------------
 let pageState = null;
 
@@ -289,6 +326,14 @@ function component(name, props, depth) {
     }
     case "ToolGroups":
       return (props.groups || []).map((g) => `- **${g.title}** (${g.tools.map(tick).join(", ")}): ${g.text}`).join("\n");
+    // The MCP pages: conversations and tables recorded from the server.
+    case "McpDemo": return mcpDemo(props.id);
+    case "McpModes":
+      return ["| Mode | Server name | Tools |", "| --- | --- | --- |",
+        ...Object.entries(MCP_RECORDED.modes).map(([m, v]) => `| ${tick(m)} | ${tick(v.server)} | ${v.tools.map(tick).join(", ")} |`)].join("\n");
+    case "McpTool": return mcpTool(props.name, props.inputs);
+    case "McpPrompts":
+      return MCP_RECORDED.prompts.map((p) => `- ${tick(p.name)} (${p.title}): ${p.description} Argument: ${p.arguments.map((a) => `${tick(a.name)}, ${a.description}`).join("; ")}`).join("\n");
     default: return blocks(kids({ props }), depth);
   }
 }
@@ -494,6 +539,7 @@ llms.push(
   "## Agents\n\n" +
     [
       `- [Using Elicit.js with coding agents](${SITE}/start/agents.md): the agent skill, the MCP server and these Markdown files.`,
+      `- [The Elicit.js MCP server](${SITE}/mcp.md): setup, asking with a card in a chat, building with an agent, and every tool's inputs.`,
       "- Skill: `node_modules/elicitjs/skills/elicit/SKILL.md` ships with the npm package and matches the installed version. Install it with `npx skills add elicitjs/elicitjs --skill elicit`.",
     ].join("\n"),
 );
