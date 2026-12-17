@@ -75,9 +75,9 @@ reported no columns, and the column guard never ran.
 namespaces, and the `SPEC_*` tables in `src/vocabulary.js` say which options take a
 function, hold a factory or hold data. `compile()` and `recorder()` read both.
 
-**Still open:** a generated JSON Schema file, one document holding a dataset and
-several charts, `data` from a URL, and generating `MARK_CONTRACTS.md` and the docs
-API tables from the same tables.
+**Still open:** `data` from a URL, and generating `MARK_CONTRACTS.md` and the docs
+API tables from the same tables. (`spec.schema.json` and multi-chart `Elicit.charts(compile(json))`
+documents are done.)
 
 ---
 
