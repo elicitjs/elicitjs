@@ -11,6 +11,7 @@
   .landing {
     --accent-l: 0.52;
     --landing-accent: var(--brand-text);
+    --landing-surface: color-mix(in oklab, var(--surface-subtle) 50%, var(--background));
     position: relative;
     isolation: isolate;
     max-width: 1480px;
@@ -166,14 +167,15 @@
 
   /* ── Showcase (components/landing/LandingShowcase.tsx) ─────────────── */
   .landing-show { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
-  /* No borders: a panel is a soft surface. The hourglass cuts its glass out
-     of this same colour (LandingShowcase.tsx), so keep the two in step. */
+  /* No borders: a panel is a faint surface (`--landing-surface`), light enough
+     that pale marks stand off it. The hourglass cuts its glass out of this same
+     colour (LandingShowcase.tsx), so keep the two in step. */
   .landing-feature {
     display: flex;
     flex-direction: column;
     height: clamp(22rem, 56svh, 36rem);
     border-radius: calc(var(--radius) + 8px);
-    background: var(--surface-subtle);
+    background: var(--landing-surface);
     overflow: hidden;
   }
   .landing-feature-head {
@@ -250,18 +252,19 @@
     aspect-ratio: 5 / 4;
     min-width: 0;
     padding: 0.3rem;
-    border: 0;
+    border: 1px solid var(--border);
     border-radius: calc(var(--radius) + 5px);
-    background: var(--surface-subtle);
+    background: var(--card);
     cursor: pointer;
-    opacity: 0.72;
-    transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+    opacity: 0.88;
+    transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s, border-color 0.2s;
   }
-  .landing-thumb:hover { opacity: 1; transform: translateY(-2px); }
+  .landing-thumb:hover { opacity: 1; border-color: var(--border-strong); transform: translateY(-2px); }
   .landing-thumb:focus-visible { outline: none; opacity: 1; box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
   /* The one shown large: full strength, lifted, with the brand's shadow under it. */
   .landing-thumb.is-active {
     opacity: 1;
+    border-color: color-mix(in oklab, var(--brand) 60%, var(--border));
     transform: translateY(-2px);
     box-shadow: 0 8px 18px -10px color-mix(in oklab, var(--brand) 70%, transparent);
   }
@@ -538,7 +541,7 @@
     overflow: hidden;
   }
   .story-code-pane { border: 1px solid var(--code-border); background: var(--code); }
-  .story-view-pane { background: var(--surface-subtle); }
+  .story-view-pane { background: var(--landing-surface); }
   .story-pane-head {
     display: flex;
     justify-content: space-between;
@@ -679,7 +682,7 @@
     margin: 0;
     padding: 0.5rem 0.8rem;
     border-radius: 1rem;
-    background: var(--background);
+    background: var(--surface-subtle);
     line-height: 1.5;
   }
   .story-msg.is-person { align-self: flex-end; background: var(--primary); color: var(--primary-foreground); }

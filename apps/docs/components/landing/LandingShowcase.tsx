@@ -30,10 +30,10 @@ const unmuted = (chart: Spec): Spec => {
 };
 
 /** A CSS colour token, resolved to a colour the library can paint. */
-function cssColor(token: string): string {
+function cssColor(token: string, host: Element | null = document.body): string {
   const probe = document.createElement('span');
   probe.style.color = `var(${token})`;
-  document.body.append(probe);
+  (host ?? document.body).append(probe);
   const color = getComputedStyle(probe).color;
   probe.remove();
   return color;
@@ -208,7 +208,7 @@ export function LandingShowcase({ featured, onPick, onAnswer, sizes = {}, grid =
   const thumbBoxes = useRef<(HTMLDivElement | null)[]>([]);
 
   // `card` is the colour behind a chart (the hourglass cuts its glass out of it).
-  const ink = () => ({ ...inkFor(mode), card: cssColor('--surface-subtle') });
+  const ink = (token: string, host?: Element | null) => ({ ...inkFor(mode), card: cssColor(token, host) });
   const entryOf = (tile: Showcase, spec: Spec) => {
     let entry = datasets.current.get(tile.id);
     if (!entry) {
@@ -225,7 +225,7 @@ export function LandingShowcase({ featured, onPick, onAnswer, sizes = {}, grid =
   // The small ones: a picture of each interface, which a click shows large.
   useEffect(() => {
     elicit.setTheme(chartThemeFor(mode) as Parameters<typeof elicit.setTheme>[0]);
-    const colours = ink();
+    const colours = ink('--card');
     const made = SHOWCASE.map((tile, i) => {
       const spec = tile.spec(colours) as Spec;
       const { ds } = entryOf(tile, spec);
@@ -243,7 +243,7 @@ export function LandingShowcase({ featured, onPick, onAnswer, sizes = {}, grid =
   useEffect(() => {
     elicit.setTheme(chartThemeFor(mode) as Parameters<typeof elicit.setTheme>[0]);
     const tile = SHOWCASE.find((t) => t.id === featured) ?? SHOWCASE[0];
-    const spec = tile.spec(ink()) as Spec;
+    const spec = tile.spec(ink('--landing-surface', bigBox.current)) as Spec;
     const { ds } = entryOf(tile, spec);
     const { chart: chartSpec } = splitSpec(spec);
     // A widget's theme may be a design's name ('survey'): keep it as it is.
