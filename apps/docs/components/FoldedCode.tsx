@@ -72,7 +72,6 @@ export function FoldedCode({ code, language, className = '', style, open: given,
     return starts;
   }, [code]);
 
-  const foldOf = (line: number): Fold | undefined => folds.find((f) => line >= f.start && line <= f.end);
   const toggle = (fold: Fold) => {
     const next = new Set(open);
     if (next.has(fold.start)) next.delete(fold.start);
@@ -137,14 +136,16 @@ export function FoldedCode({ code, language, className = '', style, open: given,
             const tokensOf = (line: typeof tokens[number], key: string) =>
               line.map((token, k) => <span key={`${key}-${k}`} {...getTokenProps({ token })} />);
             for (let i = 0; i < tokens.length; i++) {
-              const fold = foldOf(i);
-              if (fold && !open.has(fold.start) && !pointsInto(fold.start - 1, fold.end)) {
+              const closedFold = folds.find(
+                (f) => i === f.start && !open.has(f.start) && !pointsInto(f.start - 1, f.end),
+              );
+              if (closedFold) {
                 rows.push(
-                  <button key={i} type="button" className="code-fold" onClick={() => toggle(fold)}>
-                    {indent(i)}… {plural(fold.rows)}
+                  <button key={`fold-${i}`} type="button" className="code-fold" onClick={() => toggle(closedFold)}>
+                    {indent(i)}… {closedFold.label ?? plural(closedFold.rows)}
                   </button>,
                 );
-                i = fold.end;
+                i = closedFold.end;
                 continue;
               }
               const block = blocks.get(i);
@@ -174,12 +175,14 @@ export function FoldedCode({ code, language, className = '', style, open: given,
                 i = block.end;
                 continue;
               }
-              if (fold && i === fold.end) {
-                rows.push(
-                  <button key={`${i}-hide`} type="button" className="code-fold" onClick={() => toggle(fold)}>
-                    {indent(i)}Hide {fold.rows} row{fold.rows === 1 ? '' : 's'}
-                  </button>,
-                );
+              for (const f of folds) {
+                if (open.has(f.start) && i === f.end) {
+                  rows.push(
+                    <button key={`${i}-hide-${f.start}`} type="button" className="code-fold" onClick={() => toggle(f)}>
+                      {indent(i)}Hide {f.label ?? `${f.rows} row${f.rows === 1 ? '' : 's'}`}
+                    </button>,
+                  );
+                }
               }
             }
             return rows;

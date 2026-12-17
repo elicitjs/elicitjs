@@ -6,7 +6,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Converts a JSON spec into the spec that <code className="inline">Elicit()</code>, <code className="inline">Elicit.dataset()</code> or <code className="inline">ds.chart()</code> takes. <code className="inline">compile</code> throws an error that gives the path into the JSON for an unknown keyword, an unregistered function or an expression that <code className="inline">compile</code> cannot read.
+        Converts a JSON spec into the spec that <code className="inline">Elicit()</code>, <code className="inline">Elicit.charts()</code>, <code className="inline">Elicit.dataset()</code> or <code className="inline">ds.chart()</code> takes. <code className="inline">compile</code> throws an error that gives the path into the JSON for an unknown keyword, an unregistered function or an expression that <code className="inline">compile</code> cannot read.
       </>
     ),
     signatures: ["compile(json, { functions? }) → ElicitSpec"],

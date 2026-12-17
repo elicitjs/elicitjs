@@ -459,19 +459,28 @@ async function runOnce(input, opts, during, asJson) {
     /** Specs the code compiled itself, with the JSON they came from. */
     const compiledHere = new WeakMap();
 
-    /** The spec the library is given: as written, or compiled from its JSON. */
-    const specOf = (written, call) => {
+    /** Record a spec as JSON without pushing to `json` yet. */
+    const recordSpec = (written) => {
         if (compiledHere.has(written)) {
-            // The code compiled this spec from JSON itself: that JSON is its form.
-            if (rec) json.push({ call, ...compiledHere.get(written) });
-            return written;
+            const own = compiledHere.get(written);
+            return { compiled: written, json: own.json, functions: own.functions };
         }
         const spec = toThisRealm(written);
-        if (!rec) return spec;
+        if (!rec) return { compiled: spec, json: null, functions: [] };
         const recorded = rec.toJSON(spec);
         const asText = JSON.parse(JSON.stringify(recorded.json));
-        json.push({ call, json: asText, functions: Object.keys(recorded.functions) });
-        return E.compile(asText, { functions: recorded.functions });
+        return {
+            compiled: E.compile(asText, { functions: recorded.functions }),
+            json: asText,
+            functions: Object.keys(recorded.functions),
+        };
+    };
+
+    /** The spec the library is given: as written, or compiled from its JSON. */
+    const specOf = (written, call) => {
+        const { compiled, json: asText, functions: fns } = recordSpec(written);
+        if (rec) json.push({ call, json: asText, functions: fns });
+        return compiled;
     };
 
     /** Name the edits and capture the scales the renderer gets each frame. */
@@ -512,18 +521,42 @@ async function runOnce(input, opts, during, asJson) {
         return chart;
     };
     const patched = new WeakSet();
+    const datasetRecords = new WeakMap();
     const patchDataset = (ds) => {
         if (!ds || patched.has(ds)) return;
         patched.add(ds);
         const make = ds.chart.bind(ds);
-        ds.chart = (spec) => building(() => track(make, specOf(spec, 'dataset.chart(compile(json))')));
+        ds.chart = (spec) => building(() => {
+            const group = datasetRecords.get(ds);
+            if (rec && group) {
+                const { compiled, json: chartJson, functions: chartFns } = recordSpec(spec);
+                group.charts.push(chartJson);
+                group.entry.call = 'Elicit.charts(compile(json))';
+                group.entry.json = { ...group.dsJson, charts: group.charts };
+                group.entry.functions = [...new Set([...group.entry.functions, ...chartFns])];
+                return track(make, compiled);
+            }
+            return track(make, specOf(spec, 'dataset.chart(compile(json))'));
+        });
     };
     const Elicit = Object.assign(
         (spec) => building(() => track(E.Elicit, specOf(spec, 'Elicit(compile(json))'))),
         E.Elicit,
         {
             dataset: (spec) => {
-                const ds = building(() => E.Elicit.dataset(specOf(spec, 'Elicit.dataset(compile(json))')));
+                let entry = null;
+                let dsJson = null;
+                const ds = building(() => {
+                    if (!rec) return E.Elicit.dataset(toThisRealm(spec));
+                    const recorded = recordSpec(spec);
+                    dsJson = recorded.json;
+                    entry = { call: 'Elicit.dataset(compile(json))', json: dsJson, functions: recorded.functions };
+                    json.push(entry);
+                    return E.Elicit.dataset(recorded.compiled);
+                });
+                if (entry && dsJson && typeof dsJson === 'object' && !Array.isArray(dsJson)) {
+                    datasetRecords.set(ds, { entry, dsJson, charts: [] });
+                }
                 patchDataset(ds);
                 return ds;
             },

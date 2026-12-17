@@ -705,26 +705,36 @@ export function ExampleLive({
         return spec;
       };
 
-      /** The spec the library is given: as written, or compiled from its JSON. */
-      const specOf = (spec: unknown, call: string): unknown => {
-        if (!rec) return spec;
+      /** Record a spec as JSON without pushing a display block yet. */
+      const recordSpec = (spec: unknown): { compiled: unknown; json: unknown } => {
+        if (!rec) return { compiled: spec, json: null };
         const own = compiledHere.get(spec as object);
         if (own) {
-          blocks.push({ call, text: formatJson(own.json) });
           Object.assign(functions, own.functions);
-          return spec;
+          return { compiled: spec, json: own.json };
         }
         const recorded = rec.toJSON(spec as object);
         // Through text and back, so nothing but JSON reaches `compile`.
         const json = JSON.parse(JSON.stringify(recorded.json));
-        blocks.push({ call, text: formatJson(json) });
         Object.assign(functions, recorded.functions);
-        return elicit.compile(json, { functions: recorded.functions });
+        return { compiled: elicit.compile(json, { functions: recorded.functions }), json };
+      };
+
+      /** The spec the library is given: as written, or compiled from its JSON. */
+      const specOf = (spec: unknown, call: string): unknown => {
+        if (!rec) return spec;
+        const { compiled, json } = recordSpec(spec);
+        blocks.push({ call, text: formatJson(json) });
+        return compiled;
       };
       // A function the spec keeps may call a factory while the chart is built.
       const building = <T,>(fn: () => T): T => (rec ? rec.live(fn) : fn());
 
       const patched = new WeakSet<object>();
+      const datasetBlocks = new WeakMap<
+        object,
+        { entry: JsonBlock; json: Record<string, unknown>; charts: unknown[] }
+      >();
       type Ds = { chart: (spec: unknown) => ElicitChart };
       const track = (c: ElicitChart) => {
         (c.dom() as HTMLElement & { __chart?: ElicitChart }).__chart = c;
@@ -736,7 +746,20 @@ export function ExampleLive({
         if (!ds || patched.has(ds)) return;
         patched.add(ds);
         const make = ds.chart;
-        ds.chart = (spec) => track(building(() => make(specOf(spec, 'dataset.chart(compile(json))'))));
+        ds.chart = (spec) =>
+          track(
+            building(() => {
+              const group = datasetBlocks.get(ds);
+              if (rec && group) {
+                const { compiled, json } = recordSpec(spec);
+                group.charts.push(json);
+                group.entry.call = 'Elicit.charts(compile(json))';
+                group.entry.text = formatJson({ ...group.json, charts: group.charts });
+                return make(compiled);
+              }
+              return make(specOf(spec, 'dataset.chart(compile(json))'));
+            }),
+          );
       };
       const RealElicit = scope.Elicit as unknown as ((spec: unknown) => ElicitChart) & {
         dataset: (spec: unknown) => Ds;
@@ -747,7 +770,19 @@ export function ExampleLive({
         RealElicit,
         {
           dataset: (spec: unknown) => {
-            const ds = building(() => RealElicit.dataset(specOf(spec, 'Elicit.dataset(compile(json))')));
+            let entry: JsonBlock | null = null;
+            let dsJson: unknown = null;
+            const ds = building(() => {
+              if (!rec) return RealElicit.dataset(spec);
+              const recorded = recordSpec(spec);
+              dsJson = recorded.json;
+              entry = { call: 'Elicit.dataset(compile(json))', text: formatJson(dsJson) };
+              blocks.push(entry);
+              return RealElicit.dataset(recorded.compiled);
+            });
+            if (entry && dsJson && typeof dsJson === 'object' && !Array.isArray(dsJson)) {
+              datasetBlocks.set(ds, { entry, json: dsJson as Record<string, unknown>, charts: [] });
+            }
             patch(ds);
             return ds;
           },
