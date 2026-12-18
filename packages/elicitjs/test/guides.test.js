@@ -353,6 +353,20 @@ describe('one fallback label size for every guide', () => {
         });
     }
 
+    it('uses the UI surface behind floating labels on a transparent dark chart', async () => {
+        const el = await mountChart({
+            theme: { extends: 'dark', background: null, ui: { surface: '#142536' } },
+            marks: [plot.barY({ id: 'bars', tip: ['v'], channels: { x: { field: 'k' }, y: { field: 'v' } } })],
+            guides: [
+                guides.annotate('Note', { side: 'inside', line: false, yield: false }),
+                guides.crosshair({ x: false }),
+            ],
+        });
+        el.emit({ type: 'pointermove', x: 210, y: 100 });
+        const boxes = [...el.dom().querySelectorAll('rect.guide-region, rect.guide-rect')];
+        expect(boxes.map((r) => r.getAttribute('fill'))).toEqual(Array(3).fill('#142536'));
+    });
+
     it('a guide fontSize option still wins', async () => {
         const el = await mountChart({
             guides: [guides.remaining({ field: 'v', total: 200, fontSize: 20 })],

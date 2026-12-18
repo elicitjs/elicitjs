@@ -56,6 +56,29 @@ describe('named themes', () => {
         expect(resolveTheme().ink).toBe('#1380a1');
     });
 
+    it('keeps light presets legible on a dark host and respects explicit overrides', () => {
+        setTheme({ extends: 'dark', background: null, title: { fill: 'white' } });
+        for (const preset of ['dd', 'nyt', themes.nyt, 'surveyLines', 'swiss']) {
+            const t = resolveTheme(preset);
+            expect(t.background).toBeTruthy();
+            expect(t.ui.ink).not.toBe(themes.dark.ui.ink);
+            expect(t.title.fill).not.toBe('white');
+        }
+        expect(resolveTheme('survey').guide.legend.labelFill).toBe(themes.survey.widget.label);
+        const custom = resolveTheme({ extends: 'nyt', background: null, caption: { fill: 'cyan' } });
+        expect(custom.background).toBeNull();
+        expect(custom.caption.fill).toBe('cyan');
+        expect(resolveTheme({ title: { fontSize: 22 } }).title.fill).toBe('white');
+    });
+
+    it('a dark chart replaces the light preset’s title, subtitle and caption ink', async () => {
+        setTheme('datawrapper');
+        const el = bars({ theme: 'dark', title: 'Question', subtitle: 'Instructions', caption: 'Source' });
+        await tick();
+        const fills = labels(el).filter((d) => ['Question', 'Instructions', 'Source'].includes(d.text)).map((d) => d.fill);
+        expect(fills).toEqual(Array(3).fill(themes.dark.axis.labelFill));
+    });
+
     it('an unknown name falls back to the default look', () => {
         expect(resolveTheme('nope').ink).toBe(resolveTheme().ink);
     });

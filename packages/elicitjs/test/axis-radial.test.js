@@ -46,9 +46,10 @@ describe('axisRadial', () => {
     });
 
     it('takes the theme axis tokens, as axis does', async () => {
-        const c = gauge({ outerRadius: 80 }, { theme: { axis: { labelFill: '#00aa00', continuous: { stroke: '#0000ff' } } } });
+        const c = gauge({ outerRadius: 80, title: 'Value' }, { theme: { axis: { titleFill: '#abcdef', labelFill: '#00aa00', continuous: { stroke: '#0000ff' } } } });
         await tick();
         expect(label(c, '0').getAttribute('fill')).toBe('#00aa00');
+        expect(label(c, 'Value').getAttribute('fill')).toBe('#abcdef');
         const spine = [...c.dom().querySelectorAll('path')].find((p) => p.getAttribute('stroke') === '#0000ff');
         expect(spine).toBeTruthy();
     });

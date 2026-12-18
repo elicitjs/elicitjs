@@ -285,8 +285,11 @@ const sets: Showcase = {
         },
       }),
       P.text({
-        fontSize: 11, fill: '#20555A',
-        channels: { x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' }, dy: { fn: (d: any) => (d.kind === 'set' ? -d.r - 8 : 0) } },
+        fontSize: 11,
+        channels: {
+          fill: { fn: (d: any) => (d.kind === 'set' ? null : '#14283A') },
+          x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' }, dy: { fn: (d: any) => (d.kind === 'set' ? -d.r - 8 : 0) },
+        },
       }),
     ],
   }),
@@ -437,7 +440,7 @@ const buckets: Showcase = {
         },
       }),
       P.text({
-        fontSize: 12, fill: '#20555A',
+        fontSize: 12, fill: '#14283A',
         channels: { x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' }, dy: { fn: (d: any) => (d.kind === 'bucket' ? -d.h / 2 + 13 : 0) } },
       }),
     ],
@@ -458,7 +461,7 @@ const likert: Showcase = {
   id: 'likert', word: 'Likert scales', kind: 'Surveys', what: 'Rate a statement', href: '/widgets#likert', widget: 'likert',
   notes: [{ text: 'Click the answer that fits', at: piece('likert'), side: 'bottom' }],
   changes: 'The less you agree, the larger the text under the tagline gets.',
-  spec: () => W.likert({ question: 'The text under the tagline is easy to read', options: LIKERT, value: 'Agree', theme: 'surveyBlocks' }),
+  spec: () => W.likert({ question: 'The text under the tagline is easy to read', options: LIKERT, value: 'Agree', theme: { widget: { design: 'block' } } }),
   page: ([d]: any[]) => ({ sub: LIKERT_SIZE[Math.max(0, LIKERT.indexOf(d?.choice ?? 'Agree'))] }),
 };
 
@@ -474,7 +477,7 @@ const choice: Showcase = {
   id: 'choice', word: 'checkboxes', kind: 'Surveys', what: 'Pick a style', href: '/widgets#choice', widget: 'multipleChoice',
   notes: [{ text: 'Tick what this page should have', at: piece('choice'), side: 'left' }],
   changes: 'Each box turns a style of this page on or off.',
-  spec: () => W.multipleChoice({ question: 'Which should this page have?', options: STYLES, maxChoices: STYLES.length, value: ['Round corners'], theme: 'survey' }),
+  spec: () => W.multipleChoice({ question: 'Which should this page have?', options: STYLES, maxChoices: STYLES.length, value: ['Round corners'], theme: { widget: { design: 'box' } } }),
   page: (rows: any[]) => ({ styles: rows.map((d) => d.choice).filter(Boolean) }),
 };
 

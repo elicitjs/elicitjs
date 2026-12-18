@@ -74,19 +74,19 @@
   --surface-subtle: var(--neutral-50); /* panel heads, hover rows */
   --surface-muted: var(--neutral-100); /* chips, inline code */
   --border-strong: var(--neutral-300);
-  --faint-foreground: var(--neutral-500); /* eyebrow labels, counts */
+  --faint-foreground: var(--neutral-600); /* eyebrow labels, counts */
   --success: var(--teal-700); /* "Try:" hints */
   /* Code panels follow the mode: a light panel here, a dark one in .dark.
      The --syntax-* roles colour both the editor and the data readout. */
   --code: var(--neutral-50);
   --code-foreground: var(--neutral-900);
-  --code-muted: var(--neutral-500);
+  --code-muted: var(--neutral-600);
   --code-border: var(--border);
   --code-chrome: var(--neutral-100); /* a code panel's toolbar / header */
   --syntax-keyword: var(--violet-600);
   --syntax-function: var(--blue-600);
   --syntax-property: var(--neutral-800);
-  --syntax-punctuation: var(--neutral-500);
+  --syntax-punctuation: var(--neutral-600);
   --syntax-number: var(--amber-600);
   --syntax-string: var(--teal-700);
   --destructive-soft: color-mix(in oklab, var(--destructive) 7%, var(--background));
@@ -144,7 +144,7 @@
   --success: var(--teal-300);
   --code: color-mix(in oklab, var(--neutral-950) 70%, black);
   --code-foreground: var(--neutral-100);
-  --code-muted: var(--neutral-500);
+  --code-muted: var(--neutral-400);
   --code-border: oklch(1 0 0 / 8%);
   --code-chrome: color-mix(in oklab, var(--neutral-900) 45%, var(--code));
   --syntax-keyword: var(--violet-300);

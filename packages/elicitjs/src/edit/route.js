@@ -14,6 +14,12 @@ function looksLikeEdit(v) {
     return !!(v && typeof v === 'object' && typeof v.apply === 'function' && v.gesture);
 }
 
+// External events carry either an author name or the exact chart-local placement.
+/** @param {import('../types').Edit} edit @param {any} address */
+export function addressedEdit(edit, address) {
+    return address != null && (edit === address || edit.name === address);
+}
+
 /**
  * @param {any} feature
  * @returns {import('../types').Edit[]}

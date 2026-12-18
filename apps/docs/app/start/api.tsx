@@ -201,10 +201,10 @@ export const api: ApiEntry[] = [
       {
         name: "focusOutline",
         type: "boolean",
-        default: "false",
+        default: "true",
         desc: (
           <>
-            Shows the browser&rsquo;s focus ring on editable marks. With <code className="inline">false</code>, Tab and the arrow keys still select and nudge marks. See <a href="/editing/gestures#keyboard">Keyboard nudging</a>.
+            Highlights the focused SVG mark with the hover outline. Set <code className="inline">false</code> if you supply a focus indicator. Tab and the arrow keys still work. See <a href="/editing/gestures#keyboard">Keyboard nudging</a>.
           </>
         ),
       },

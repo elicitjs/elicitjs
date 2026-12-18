@@ -31,6 +31,7 @@ for (const render of [
         bottom: 22,
         left: 26,
       },
+      axes: { origin: false },
       schema: {
         x: {
           type: "quantitative",

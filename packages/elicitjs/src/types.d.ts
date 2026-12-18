@@ -65,6 +65,8 @@ export interface ScaleSpec {
 // a boolean's is false). A boolean's domain is [false, true] whatever is declared;
 // stating [true, false] only changes the order a legend or colour reads them in.
 export interface FieldSchema {
+  label?: string;
+  unit?: string;
   type: MeasureType;
   // On a quantitative or temporal [min, max], `null` at an end means no limit on
   // that side ([0, null] is [0, Infinity]); a temporal end may be an ISO string.
@@ -634,11 +636,10 @@ export type ConstraintFn = (newData: Datum[], oldData: Datum[], context: any) =>
 export type Constraint = ConstraintSpec | ConstraintFn;
 
 export interface Edit {
+  // A non-scale position such as a count on a grid. One keyboard stop per row.
+  valuePoint?: (node: any, value: number, steps: number) => Point;
   type: string;
-  // Stable handle an external controller addresses this edit by, via
-  // `chart.control(name)`. null (default) = not externally addressable; the edit
-  // stays purely pointer/keyboard-driven. Naming an edit adds no dispatch path —
-  // `chart.control` synthesizes the same events the pointer does (see Chart).
+  // Optional shortcut for chart.control(name). Every placement also has an EditInfo.
   name: string | null;
   gesture: string;
   channels: string[] | null;
@@ -2405,6 +2406,9 @@ export interface FeatureNode {
   // Set by the engine when the node's feature has a direct-pick edit, so the
   // renderer shows an interactive cursor on it.
   editable?: boolean;
+  clickable?: boolean;
+  focusable?: boolean;
+  ariaLabel?: string;
   // Answers the pointer for HOVER only (a node mark whose edit lives on its
   // ports, or any row's node when the chart's hover is row-wide): no cursor, no
   // drag, never a hit-test target. A press on it is routed as a plane gesture.
@@ -3135,6 +3139,12 @@ export interface MultiChartSpec extends DatasetSpec {
 
 // What `dataset.chart(spec)` reads: how one chart draws and edits the dataset.
 export interface ChartSpec {
+  accessibility?: {
+    label?: string;
+    description?: string;
+    // Per-table overrides for labels, column order and reading order.
+    tables?: Record<string, { label?: string; labelField?: string; fields?: string[]; orderBy?: string }>;
+  };
   // Optional stable identifier for this chart (used as the key in `Elicit.charts().charts`
   // and stamped as `data-elicit-chart` on `chart.dom()`).
   id?: string;
@@ -3203,11 +3213,8 @@ export interface ChartSpec {
   // and sizes back through the channels' scales on commit / release (with live drag
   // previews and `motion` easing).
   layout?: LayoutSpec[];
-  // Browser focus ring on editable marks (the blue box after a click / Tab).
-  // Off by default — keyboard nudge still works (`tabindex` stays); only the
-  // native outline is suppressed. Set `true` to show the browser's focus ring
-  // (useful when teaching Tab / arrow-key editing). Needs a renderer that supports
-  // `keyboard` (SVG does).
+  // SVG keyboard focus uses the hover outline and falls back to the browser
+  // indicator. On by default. Set false only when providing a replacement.
   focusOutline?: boolean;
   // The drawing backend: 'svg' (the default, a new `D3Renderer`), 'canvas' (a new
   // `CanvasRenderer`), or any object satisfying the `Renderer` contract. The names
@@ -3474,6 +3481,7 @@ export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset
   // The edits the marks declare and whether each can run now, narrowed by the
   // query to a mark, a table, a row or one of the row's handles.
   edits(query?: SceneQuery): EditInfo[];
+  semantics(): ChartSemantics;
   // The chart's size and margins in chart pixels, and how far CSS stretches them.
   metrics(): ChartMetrics;
   // Viewport pixels (a pointer event's clientX / clientY) <-> inner chart pixels.
@@ -3500,7 +3508,7 @@ export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset
   // Low-level: inject a renderer-shaped event. x/y are INNER (margin-subtracted)
   // pixels. Prefer `control` unless you already hold pixels.
   emit(event: GestureEvent): void;
-  // High-level: a handle bound to the edit named `name` (see Edit.name) acting on
+  // High-level: bind an edit by name or by its chart.edits() descriptor, acting on
   // the datum at `target` (a row index, default 0). `.set(value)` drives it by a
   // DATA value — forward-encoded through the channel's scale for positional edits,
   // or carried whole for a `set()`/`editText()` value edit. A row that draws several
@@ -3509,7 +3517,7 @@ export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset
   //
   // A control names its edit, so the edit's `when` is not asked: `when` chooses
   // between pointer gestures. Constraints, the lock and the stage still apply.
-  control(name: string, target?: number | SceneRef): EditControl;
+  control(name: string | EditInfo, target?: number | SceneRef): EditControl;
   // Detach the chart from its dataset, stop its observers (the ResizeObserver of
   // `responsive: 'reflow'`) and release its renderer (`Renderer.destroy`). Call it
   // when unmounting a chart.
@@ -3576,7 +3584,7 @@ export interface RenderContext {
 // A renderer declares these; the engine warns when a spec asks for one that is
 // not declared, so nothing a renderer lacks goes missing silently.
 export interface RendererSupports {
-  // Editable nodes take keyboard focus: arrow keys `nudge`, `focusOutline` shows the ring.
+  // Editable nodes take keyboard focus: arrow keys `nudge`, `focusOutline` shows the highlight.
   keyboard?: boolean;
   // The inline editor a typed edit (`edit.editText`) commits from.
   textEditor?: boolean;
@@ -3775,7 +3783,52 @@ export interface SceneView {
 
 // A declared edit, as `chart.edits` reports it. `name` is what `chart.control`
 // takes; an edit with none can't be driven from outside.
+export interface ControlResult {
+  status: 'accepted' | 'adjusted' | 'unchanged' | 'rejected';
+  requested?: any;
+  applied?: any;
+  reason?: string;
+}
+
+export interface SemanticValue {
+  field: string;
+  label: string;
+  unit: string | null;
+  value: any;
+  formattedValue: string;
+  references?: { table: string; field: string };
+}
+
+export interface SemanticItem {
+  id: string;
+  index: number;
+  label: string;
+  selected: boolean;
+  locked: boolean;
+  values: SemanticValue[];
+  actions: EditInfo[];
+}
+
+export interface ChartSemantics {
+  actions: EditInfo[];
+  label: string;
+  description: string;
+  stage: number;
+  stageLabel: string | null;
+  groups: {
+    table: string;
+    label: string;
+    items: SemanticItem[];
+    summary: { field: string; min: number; max: number; total: number }[];
+  }[];
+  diagnostics: string[];
+}
+
 export interface EditInfo {
+  // Stable within one chart. Bind the returned descriptor with chart.control(info).
+  id: string;
+  operation: 'set' | 'fire' | 'perform' | 'emit';
+  parameters: { channel: string; field: string; type: MeasureType | null; domain: any[] | null }[];
   name: string | null;
   // The keyword that built it ('move', 'remove', 'network.connect', …).
   type: string;
@@ -3838,6 +3891,8 @@ export interface ChartMetrics {
 // own `gesture` to route value-space vs pointer-space — the handle branches; the
 // engine dispatch never learns a controller exists.
 export interface EditControl {
+  // Run the value or trigger operation and inspect the committed result.
+  perform(value?: any): ControlResult;
   // One-shot write. A value edit (set/editText) carries `value` whole; a positional
   // edit (drag/resize/rotate/rank) forward-encodes it to a pointer and self-closes
   // its undo txn (one entry). Pass a scalar for a single-channel edit, or a

@@ -43,6 +43,8 @@ const chart = Elicit({
     }),
     text({
       fontSize: 18,
+      stroke: "light-dark(white, #132536)",
+      strokeWidth: 3,
       format: ".0%",
       channels: {
         text: { field: "n" },

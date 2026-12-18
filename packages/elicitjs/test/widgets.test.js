@@ -124,7 +124,10 @@ describe('the renamed options build the spec the old names did', () => {
     for (const [name, sets] of Object.entries(SETS)) {
         it(`${name}`, () => {
             sets.forEach((opts, i) => {
-                expect(ser(quiet(() => widgets[name](opts)))).toBe(before[name][i]);
+                const { accessibility, ...spec } = quiet(() => widgets[name](opts));
+                expect(accessibility?.label).toBe(opts.question);
+                if (name === 'ranking') expect(accessibility.tables.data).toEqual({ labelField: 'item', orderBy: 'rank' });
+                expect(ser(spec)).toBe(before[name][i]);
             });
         });
     }

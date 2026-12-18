@@ -98,6 +98,7 @@ import { panDriver } from './pan.js';
  * @property {(ctx: DriverContext) => boolean} onEvent
  * @property {boolean} [selects] writes a selection into its session, so its
  *   edits get a catchment guide
+ * @property {boolean} [settlesValue] a click settles a single encoded position
  * @property {boolean} [targetsRow] only chooses the row, so
  *   `chart.control(name, index)` can run its edits on a named row directly
  * @property {string} [cursor] the cursor over what this driver's edits act on:
@@ -157,4 +158,10 @@ export function needsPlaneOnTop(edits) {
         if (e.pick === 'direct' || e.pick === 'plane') return false;
         return !!driverFor(e);
     });
+}
+
+/** Can an arrow key drive this edit on a row? @param {import('../../types').Edit} edit */
+export function keyboardDrag(edit) {
+    return edit.gesture === 'drag' && rowTargeted(edit) && !edit.target
+        && !edit.cardinality && typeof edit.targets !== 'function';
 }

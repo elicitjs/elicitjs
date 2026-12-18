@@ -98,7 +98,7 @@ export const api: ApiEntry[] = [
     json: false,
     summary: (
       <>
-        Keyboard nudges are always on, and no option turns them off. Each node that an edit can grab takes keyboard focus (<code className="inline">tabindex=0</code>, <code className="inline">role="button"</code>). An arrow key on a focused node sends a <b>nudge</b> through the edit&rsquo;s own <code className="inline">apply()</code>, so the keyboard and the pointer write values the same way. <code className="inline">focusOutline</code>, below, sets whether the browser draws a focus ring.
+        Tab moves focus to each SVG mark that accepts a click or an arrow key. Enter and Space activate a click edit. An arrow key runs the same edit as a drag. A mark with a click edit exposes the button role. A mark that accepts only arrow keys exposes a labelled group.
       </>
     ),
     options: [
@@ -121,10 +121,10 @@ export const api: ApiEntry[] = [
       {
         name: "focusOutline",
         type: "boolean",
-        default: "false",
+        default: "true",
         desc: (
           <>
-            Shows the browser&rsquo;s native focus ring, the blue box after a click or Tab. <code className="inline">focusOutline</code> defaults to <code className="inline">false</code>, which hides the ring while Tab and the arrow keys still work. Set <code className="inline">true</code> to show the ring, for example when you teach keyboard editing. Only the SVG renderer reads <code className="inline">focusOutline</code>.
+            The SVG renderer traces the focused mark with the hover outline. In forced colours, the browser draws the focus ring. Set <code className="inline">focusOutline</code> to <code className="inline">false</code> if you supply a focus indicator. Tab and the arrow keys still work.
           </>
         ),
       },

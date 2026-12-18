@@ -18,7 +18,7 @@ const chart = Elicit({
     subtitle: { fontStyle: "italic" },
     axis: {
       titleFontWeight: "bold",
-      titleFill: "#20555A",
+      titleFill: "light-dark(#20555A, #7FC4CB)",
     },
   },
   axes: {
@@ -54,7 +54,7 @@ const chart = Elicit({
     text({
       dy: -10,
       fontWeight: "bold",
-      fill: "white",
+      fill: "#0D1B2A",
       channels: {
         x: { field: "claim" },
         y: { datum: 0 },

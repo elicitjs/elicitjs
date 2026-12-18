@@ -584,7 +584,7 @@
   .story-code .ln.is-ref { opacity: 1; background: color-mix(in oklab, var(--syntax-number) 18%, transparent); }
   .story-code .c { color: var(--code-muted); font-style: italic; }
   .story-code .s { color: var(--syntax-string); }
-  .story-code .n { color: var(--syntax-number); }
+  .story-code .n { color: color-mix(in oklab, var(--syntax-number) 85%, var(--code-foreground)); }
   .story-code .k { color: var(--syntax-keyword); }
   .story-code .f { color: var(--syntax-function); }
   @keyframes story-line { from { opacity: 0; transform: translateX(-0.4rem); } }
@@ -665,7 +665,7 @@
     background: color-mix(in oklab, var(--landing-accent) 14%, transparent);
     font-size: 0.65rem;
     font-weight: 500;
-    color: var(--landing-accent);
+    color: var(--brand-text);
   }
   .story-rows.is-big { font-size: 0.92rem; }
   .story-rows.is-big th,

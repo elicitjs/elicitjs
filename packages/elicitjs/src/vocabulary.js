@@ -455,4 +455,4 @@ export const SPEC_POSITIONAL = {
 /** Keys whose value is the author's data, so `compile()` never looks inside:
  *  rows, schemas, GeoJSON, constants and themes.
  *  @type {string[]} */
-export const SPEC_OPAQUE = ['data', 'schema', 'defaults', 'geojson', 'domain', 'theme', 'value', 'datum', 'options'];
+export const SPEC_OPAQUE = ['accessibility', 'data', 'schema', 'defaults', 'geojson', 'domain', 'theme', 'value', 'datum', 'options'];

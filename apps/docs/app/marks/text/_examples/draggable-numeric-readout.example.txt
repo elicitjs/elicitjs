@@ -24,7 +24,6 @@ const chart = Elicit({
   marks: [
     text({
       fontSize: 16,
-      fill: "#1B3F60",
       format: ".1f",
       channels: {
         x: { field: "cat" },

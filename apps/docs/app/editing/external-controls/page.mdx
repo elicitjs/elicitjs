@@ -43,7 +43,28 @@ export default function Layout({ children }) {
 
 <Section id="how" title="Driving a named edit with control">
 
-Use `chart.control` when the write should run an edit, as a gesture does: to apply the edit's own `constrain`, to fire a click edit such as `cycle`, or to rotate a mark about its centre. Give the edit a `name`, then call `chart.control(name)`.
+Use `chart.control` when the write should run an edit, as a gesture does: to apply the edit's own `constrain`, to fire a click edit such as `cycle`, or to rotate a mark about its centre. Call `chart.control(name)` for a named edit. For any edit, pass the descriptor from `chart.edits()` or `chart.semantics()`.
+
+`chart.semantics()` describes the chart after each render. The result includes the question, description, current stage, chart actions and a group for each table with drawn rows. Each group lists the rows in reading order. A bar and its label share one item.
+
+```js
+const view = chart.semantics();
+const [housing] = view.groups[0].items;
+const [change] = housing.actions;
+const result = chart.control(change).perform(50);
+```
+
+For an allocation chart with Housing first, `perform(50)` sets the Housing share through the bar's drag edit. The other shares follow the allocation constraints. Read the groups again after a change to see the redistributed values.
+
+- `item.values` lists the fields, labels, values, units and formatted values. A reference includes the target table and field. The group summary gives the minimum, maximum and total for each quantitative field.
+- `item.actions` lists the row's edits. Each edit reports a chart-local `id`, the current `available` flag and the channel, field, type and domain of each parameter. Constraints can narrow the domain.
+- `operation` names the method to call. Use `set` for a value, `fire` for a trigger and `emit` for a pointer event. A slider, Likert scale or multiple choice question exposes `perform` on `view.actions`, even before the first choice.
+- `perform(value)` also runs a value edit. Call `perform()` for a trigger. The result reports `accepted`, `adjusted`, `unchanged` or `rejected` in `status`. Value edits report the committed value in `applied`. A refusal includes a `reason`.
+- `chart.control(edit, index)` follows a row with a unique schema key across reordering. A descriptor from a row already carries its index. Read a fresh descriptor after replacing unkeyed rows. A descriptor belongs to the chart that returned it.
+
+In JavaScript and JSON, `accessibility.label` sets the question and `accessibility.description` supplies instructions. A widget supplies its question. A chart uses its title if you omit the label. Set `label` and `unit` on a schema field to describe its values.
+
+For a table named `data`, `accessibility.tables.data` accepts a group `label`, a `labelField` for each item, a list of `fields` in column order and an `orderBy` field for ascending row order. A custom mark can use `fields` to describe a value that a function draws. List only fields that the reader should see. Check `view.diagnostics` for missing labels and unknown fields.
 
 An edit converts a pointer position into a data value through a channel's scale. `control(name).set(value)` converts the value forward through the same scale into a pointer position, then runs the edit at that position. A value edit, `set` or `editText`, takes the value directly, with no pixel step. The control refuses a value outside a closed categorical domain with a warning. The control clamps a value outside a numeric or temporal domain to that domain. `control(name).accepts()` returns the values that the channel's scale accepts, so a picker or a slider can offer only those values. `accepts()` returns copies, so you can sort or change the returned arrays and the scale keeps its domain.
 

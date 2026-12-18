@@ -303,7 +303,7 @@ export function geoTile(options = {}) {
                     textAnchor: 'end',
                     lineAnchor: 'bottom',
                     dominantBaseline: 'text-after-edge',
-                    fill: '#334155',
+                    fill: themeOf(scales).ui.ink, stroke: themeOf(scales).ui.surface, strokeWidth: 3,
                     pointerEvents: 'none',
                 });
             }

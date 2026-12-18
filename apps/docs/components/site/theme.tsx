@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import './gate-warnings';
 
-/** Light by default; the reader can pick dark or follow the OS. */
+/** Follow the system until the reader picks Light or Dark. */
 export function ThemeProvider(props: ComponentProps<typeof NextThemesProvider>) {
   // The browser gates wait for this before they read a page.
   useEffect(() => {
@@ -22,7 +22,7 @@ export function ThemeProvider(props: ComponentProps<typeof NextThemesProvider>) 
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="light"
+      defaultTheme="system"
       enableSystem
       disableTransitionOnChange
       {...props}

@@ -195,7 +195,7 @@ const build = defineWidget('dataModel', (opts, look) => {
                         channels: { text: { field: 'name' } },
                     }),
                     text({
-                        fontSize: 10, fill: t.grip, textAnchor: 'end',
+                        fontSize: 10, fill: t.label, textAnchor: 'end',
                         dx: (/** @type {any} */ d) => d.w / 2 - 8,
                         edits: [editText()],
                         channels: { text: { field: 'type' } },

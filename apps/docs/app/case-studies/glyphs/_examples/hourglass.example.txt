@@ -118,7 +118,6 @@ const chart = Elicit({
                 `${d.weeks} week${d.weeks === 1 ? "" : "s"}`,
             },
             fontSize: { value: 18 },
-            fill: { value: "#334155" },
           },
         }),
       ],

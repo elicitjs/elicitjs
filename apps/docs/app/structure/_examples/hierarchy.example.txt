@@ -151,8 +151,11 @@ const chart = Elicit({
     }),
     text({
       fontSize: 11,
-      fill: "#20555A",
       channels: {
+        fill: {
+          fn: (d) =>
+            d.kind === "region" ? null : "#14283A",
+        },
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },

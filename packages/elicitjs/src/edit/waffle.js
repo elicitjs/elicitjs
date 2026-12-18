@@ -31,7 +31,7 @@ function countAt(pointer, grid) {
  * @returns {import('../types').Edit}
  */
 export function fill(options = {}) {
-    return makeEdit({
+    const edit = makeEdit({
         type: 'waffle.fill',
         gesture: 'drag',
         scope: 'waffle',
@@ -48,4 +48,13 @@ export function fill(options = {}) {
             return { ...ctx.datum, [ch.field]: value };
         }
     });
+    // Inverse of countAt. Aim inside a cell, or on the baseline for zero.
+    edit.valuePoint = ({ grid: g }, value, steps) => {
+        const n = clamp(Math.round((value - g.dlo) / g.unit) + steps, 0, g.totalCells);
+        const cell = Math.max(0, n - 1);
+        const p = g.baseline + (n ? g.sign * (Math.floor(cell / g.multiple) + 0.5) * g.cellSize : 0);
+        const q = g.bandStart + g.bandInset + (cell % g.multiple + 0.5) * g.cellSize;
+        return g.axis === 'y' ? { x: q, y: p } : { x: p, y: q };
+    };
+    return edit;
 }

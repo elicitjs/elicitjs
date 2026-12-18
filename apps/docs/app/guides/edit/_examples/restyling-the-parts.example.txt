@@ -55,7 +55,7 @@ mount(
               guide: {
                 bounds: true,
                 catchment: true,
-                color: "#1B3F60",
+                color: "light-dark(#20555A, #7FC4CB)",
               },
             }),
           },
@@ -94,7 +94,7 @@ mount(
               threshold: 40,
               guide: {
                 bounds: {
-                  color: "#EE7B5E",
+                  color: "light-dark(#A33C25, #EE7B5E)",
                   dash: "6 2",
                   width: 1.5,
                   opacity: 1,

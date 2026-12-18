@@ -171,9 +171,12 @@ const chart = Elicit({
     }),
     text({
       fontSize: 10.5,
-      fill: "#20555A",
       avoidOverlap: true,
       channels: {
+        fill: {
+          fn: (d) =>
+            d.kind === "set" ? null : "#14283A",
+        },
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },

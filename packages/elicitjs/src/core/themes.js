@@ -13,6 +13,8 @@
 // cannot draw (data labels, chart furniture, axis placement, conditional variants)
 // is left out and noted on the preset.
 
+import { color as parseColor } from 'd3';
+
 /** Flint's type-size tokens, in px. These follow Flint's ordering (100 is the
  *  axis-label size), not its exact values. */
 const TYPE_SIZE = { 'text.100': 11, 'text.200': 13, 'text.300': 16, 'text.400': 20, 'text.500': 24 };
@@ -61,12 +63,12 @@ const DARK_UI = {
 };
 
 /** Is this surface dark enough that default (dark) chrome would vanish on it?
- * @param {any} surface a hex colour, or null for none */
-function isDark(surface) {
-    const m = typeof surface === 'string' && /^#([0-9a-f]{6})$/i.exec(surface);
-    if (!m) return false;
-    const n = parseInt(m[1], 16);
-    return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255 < 0.35;
+ * @param {any} surface a CSS colour, or null for none */
+export function isDark(surface) {
+    const c = typeof surface === 'string' ? parseColor(surface) : null;
+    if (!c) return false;
+    const { r, g, b } = c.rgb();
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 < 0.35;
 }
 
 /**
@@ -387,7 +389,7 @@ const datawrapper = fromFlint({
         headline: { size: 22, weight: 'bold', color: '#000000' },
         deck: { size: 14, color: '#181818' },
         axisLabel: { size: 12 },
-        footnote: { size: 11, color: '#888888' },
+        footnote: { size: 11, color: '#707070' },
     },
     axis: {
         categorical: { line: 'omit', ticks: 'omit' },
@@ -490,7 +492,7 @@ const pop = fromFlint({
  *  a soft dashed grid. (Flint draws only the parts a theme owns — no hand wobble.) */
 const cartoon = fromFlint({
     surface: '#fffdf5',
-    text: { primary: '#2e2b28', secondary: '#8a837a', muted: '#b3aa9c' },
+    text: { primary: '#2e2b28', secondary: '#746D65', muted: '#b3aa9c' },
     structure: { grid: '#ece5d6', axis: '#2e2b28', rule: '#2e2b28' },
     series: {
         single: '#3aa9ff',
@@ -503,7 +505,7 @@ const cartoon = fromFlint({
     type: {
         family: "'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', 'Marker Felt', cursive",
         headline: { size: 'text.400', weight: 'bold' },
-        deck: { size: 'text.200', color: '#8a837a' },
+        deck: { size: 'text.200', color: '#746D65' },
         axisLabel: { size: 'text.100' },
         axisTitle: { size: 'text.100', weight: 'bold', color: '#2e2b28' },
     },
@@ -519,7 +521,7 @@ const cartoon = fromFlint({
  *  ticks, a hairline value grid, light labels, rounded bars. */
 const apple = fromFlint({
     surface: '#ffffff',
-    text: { primary: '#000000', secondary: '#8a8a8e', muted: '#aeaeb2' },
+    text: { primary: '#000000', secondary: '#707075', muted: '#aeaeb2' },
     structure: { axis: '#8a8a8e', grid: '#d1d1d6', rule: '#c6c6c8', zero: '#8a8a8e' },
     series: {
         single: '#007aff',
@@ -532,7 +534,7 @@ const apple = fromFlint({
     type: {
         family: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif",
         headline: { family: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif", size: 'text.300', weight: 'semibold' },
-        deck: { size: 'text.200', color: '#8a8a8e' },
+        deck: { size: 'text.200', color: '#707075' },
         axisLabel: { size: 'text.100' },
         axisTitle: { size: 'text.100' },
     },
@@ -628,7 +630,7 @@ const material = fromFlint({
         deck: { size: 'text.200', weight: 'regular', color: '#49454F' },
         axisLabel: { size: 'text.100', color: '#49454F' },
         axisTitle: { size: 'text.100', weight: 'medium', color: '#49454F' },
-        footnote: { size: 'text.100', color: '#79747E' },
+        footnote: { size: 'text.100', color: '#706B75' },
     },
     axis: {
         categorical: { line: 'omit', ticks: 'omit', labelGap: 8 },
@@ -642,11 +644,11 @@ const material = fromFlint({
 /** The Data & Dialogue Lab palette (`themes.dd`, `scheme: 'dd'`). `teal` and `blue`
  *  are the two logo colours; every other hue is chosen to sit beside them. Each hue
  *  has a `*Dark` partner, meant for a stroke in that hue; the theme applies only
- *  `coralDark`, as `ui.danger`. */
+ *  `coralDark` to constraints and destructive actions. */
 export const DD = {
     teal: '#50AEB7', tealDark: '#37919B',
     blue: '#2B5D87', blueDark: '#1D4467',
-    coral: '#EE7B5E', coralDark: '#CC5B3F',
+    coral: '#EE7B5E', coralDark: '#A33C25',
     gold: '#F2B94B', goldDark: '#C99128',
     violet: '#8A78C0', violetDark: '#6B5AA2',
     leaf: '#7DB86B', leafDark: '#5C9A4B',
@@ -654,7 +656,7 @@ export const DD = {
     slate: '#8497A8', slateDark: '#64788A',
     // Blue-tinted neutrals, light to dark.
     grey50: '#F6F9FB', grey100: '#EAF0F4', grey200: '#D9E2E9', grey300: '#BCC9D4',
-    grey400: '#94A5B3', grey500: '#6F8294', grey600: '#46596B', grey900: '#14283A',
+    grey400: '#94A5B3', grey500: '#586D80', grey600: '#46596B', grey900: '#14283A',
     categorical: ['#50AEB7', '#2B5D87', '#EE7B5E', '#F2B94B', '#8A78C0', '#7DB86B', '#D9638A', '#8497A8'],
     sequential: ['#E6F4F5', '#A6D6DB', '#50AEB7', '#2F7F9E', '#2B5D87', '#173553'],
     diverging: ['#2B5D87', '#7FB1CB', '#F5F3EE', '#F4B49E', '#D8593B']
@@ -695,6 +697,7 @@ export const themes = {
     // A Qualtrics-flavoured survey look: neutral chrome, an indigo accent, softer
     // type. Restyles the widgets too.
     survey: {
+        background: SURVEY_WIDGET.surface,
         ink: '#4f46e5',
         accent: '#4f46e5',
         muted: '#94a3b8',
@@ -706,6 +709,7 @@ export const themes = {
         },
         axis: { stroke: '#cbd5e1', labelFill: '#475569', fontSize: 11, handle: '#4f46e5' },
         grid: { stroke: '#f1f5f9', strokeWidth: 1 },
+        guide: { legend: { labelFill: SURVEY_WIDGET.label, stroke: SURVEY_WIDGET.label } },
         constraint: { color: '#e11d48' },
         widget: SURVEY_WIDGET
     },
@@ -792,11 +796,11 @@ export const themes = {
         grid: { stroke: DD.grey100 },
         bandPadding: 0.22,
         guide: {
-            rule: { stroke: DD.grey400, strokeDash: '5 4' },
+            rule: { stroke: DD.grey600, strokeDash: '5 4' },
             region: { fill: DD.blue, opacity: 0.08 },
             legend: { stroke: DD.grey600, labelFill: DD.grey600, fontSize: 11, currentStroke: DD.grey900, swatchRadius: 3 }
         },
-        constraint: { color: DD.coral },
+        constraint: { color: DD.coralDark },
         // Hover and selection keep the `color: 'auto'` trace; only the drop target
         // is fixed, in the lab's blue.
         effects: {

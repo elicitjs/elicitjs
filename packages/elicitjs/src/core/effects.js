@@ -351,6 +351,21 @@ export function outlineNodes(mark, state) {
     return [];
 }
 
+/**
+ * Keyboard focus borrows only the hover outline. An empty result leaves the
+ * browser indicator in place, including for a collapsed bar or disabled outline.
+ * @param {any} mark
+ * @param {any} hovered
+ */
+export function focusNodes(mark, hovered) {
+    return outlineNodes(mark, hovered).filter((/** @type {any} */ n) => {
+        if (!(n.strokeWidth > 0) || n.opacity <= 0 || !n.stroke || n.stroke === 'none') return false;
+        const color = d3color(n.stroke);
+        if (color && color.opacity === 0) return false;
+        return n.type !== 'rect' || (n.width > 0 && n.height > 0);
+    });
+}
+
 // Space between a label's glyphs and its outline box, px, before `padding`.
 const TEXT_OUTLINE_GAP = 2;
 

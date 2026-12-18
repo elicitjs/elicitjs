@@ -31,6 +31,7 @@ function targetOf(ctx, edit) {
 /** @type {import('./index.js').Driver} */
 export const probeDriver = {
     name: 'probe',
+    settlesValue: true,
     // `probeHeld`: per edit, the target a stroke's press took, kept to its release.
     sessionKeys: ['probeHeld'],
     onEvent: (ctx) => {

@@ -139,7 +139,7 @@ ui.attach(chart, [
 // divided by the current span.
 const readout = document.createElement("div");
 readout.style.cssText =
-  "margin-top:8px;font:12px system-ui;color:#6F8294";
+  "margin-top:8px;font:12px system-ui";
 mount(readout);
 const show = () => {
   const [lo, hi] =

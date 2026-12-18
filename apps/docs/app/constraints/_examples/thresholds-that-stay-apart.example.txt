@@ -55,8 +55,9 @@ const chart = Elicit({
     }),
     text({
       dy: -14,
+      stroke: "light-dark(white, #132536)",
+      strokeWidth: 3,
       fontSize: 11,
-      fill: "#566A7C",
       channels: {
         x: { field: "at" },
         text: { field: "grade" },

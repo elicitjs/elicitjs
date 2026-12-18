@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The arrow keys: one key is one step of the edit the focused mark carries.
 import { describe, it, expect } from 'vitest';
+import { color } from 'd3';
 import { Elicit, plot, edit, setWarnings } from '../src/index.js';
 import { tick, attach } from './helpers.js';
 
@@ -26,6 +27,65 @@ function scatter(edits, extra = {}, channels = {}, data) {
     attach(el);
     return { el, changes };
 }
+
+describe('SVG keyboard highlight', () => {
+    // The last input on a shared jsdom document may have been a pointer press.
+    const tabTo = (node) => {
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        node.focus();
+    };
+    it('uses a shade of each focused mark’s fill by default', async () => {
+        const { el } = scatter([edit.move()], {}, { fill: { field: 'x', scale: { range: ['#50aeb7', '#e47c52'] } } });
+        await tick();
+        const dots = el.dom().querySelectorAll('circle.mark');
+        expect(dots[0].getAttribute('fill')).not.toBe(dots[1].getAttribute('fill'));
+        for (const dot of dots) {
+            tabTo(dot);
+            const trace = el.dom().querySelector('.effects-focus circle');
+            expect(trace.getAttribute('stroke')).toBe(color(dot.getAttribute('fill')).darker(0.6).formatHex());
+            expect(dot.style.outline).toBe('none');
+        }
+    });
+
+    it('traces just the focused dot with the hover outline, without muting or selecting rows', async () => {
+        const { el, changes } = scatter([edit.move()], {
+            effects: { hovered: { outline: { color: 'purple', padding: 2 }, others: { opacity: 0.2 } } },
+        });
+        await tick();
+        const [a, b] = el.dom().querySelectorAll('circle.mark');
+        const trace = () => el.dom().querySelector('.effects-focus circle');
+        tabTo(a);
+        expect(a.style.outline).toBe('none');
+        expect(trace().getAttribute('stroke')).toBe('purple');
+        expect(+trace().getAttribute('r')).toBe(+a.getAttribute('r') + 2);
+        expect(b.style.opacity).toBe('');
+        tabTo(b);
+        expect(trace().getAttribute('cx')).toBe(b.getAttribute('cx'));
+        expect(a.style.outline).toBe('');
+        expect(el.dom().querySelectorAll('.effect')).toHaveLength(1);
+        expect(el.canUndo()).toBe(false);
+        expect(changes).toHaveLength(0);
+        b.blur();
+        expect(trace()).toBeNull();
+        expect(b.style.outline).toBe('');
+    });
+
+    it.each([
+        [{ effects: { hovered: false } }, ''],
+        [{ effects: { hovered: { outline: false } } }, ''],
+        [{ effects: { hovered: { outline: { width: 0 } } } }, ''],
+        [{ effects: { hovered: { outline: { color: 'transparent' } } } }, ''],
+        [{ focusOutline: false }, 'none'],
+    ])('keeps the fallback or respects a host indicator with %j', async (spec, outline) => {
+        const { el } = scatter([edit.move()], spec);
+        await tick();
+        const dot = el.dom().querySelector('circle.mark');
+        tabTo(dot);
+        expect(document.activeElement).toBe(dot);
+        expect(el.dom().querySelector('.effects-focus .effect')).toBeNull();
+        expect(dot.style.outline).toBe(outline);
+    });
+});
 
 describe('one arrow key is one step of the edit', () => {
     // The plot is 400px wide, so a step is 4px of pointer travel (40 with Shift).

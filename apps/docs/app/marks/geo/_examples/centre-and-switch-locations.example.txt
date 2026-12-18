@@ -129,7 +129,6 @@ const controls = document.createElement("div");
 controls.style.cssText =
   "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font:12px system-ui";
 const readout = document.createElement("span");
-readout.style.color = "#6F8294";
 
 // `windowAt` returns the lon and lat window that a
 // projection at `center` and `zoom` shows.

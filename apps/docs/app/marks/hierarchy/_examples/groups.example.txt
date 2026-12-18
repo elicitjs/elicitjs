@@ -161,8 +161,11 @@ const chart = Elicit({
     }),
     text({
       fontSize: 11,
-      fill: "#3F7F87",
       channels: {
+        fill: {
+          fn: (d) =>
+            d.kind === "group" ? null : "#14283A",
+        },
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },

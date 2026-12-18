@@ -54,7 +54,7 @@ const chart = Elicit({
         y: { value: 304 },
         text: { value: "← anger" },
         textAnchor: { value: "start" },
-        fill: { value: "#d62728" },
+        fill: { value: "light-dark(#B72728, #FF8989)" },
       },
     }),
     text({
@@ -63,7 +63,7 @@ const chart = Elicit({
         y: { value: 304 },
         text: { value: "disgust →" },
         textAnchor: { value: "end" },
-        fill: { value: "#2ca02c" },
+        fill: { value: "light-dark(#237323, #80D880)" },
       },
     }),
   ],

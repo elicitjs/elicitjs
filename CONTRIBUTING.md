@@ -174,7 +174,7 @@ on a dev server is often noise; run it again with `--last-failed` before investi
 | `routes` | one test for each docs route: every example on it evaluates |
 | `site` | the landing page and site shell, the intro walkthrough, the playground, responsive sizing |
 | `marks`, `glyphs`, `stacks` | marks and scales; the face and composites; stacks and arcs |
-| `edits` | gestures, locks, keyboard, undo, external controls, probe, selection, shared datasets |
+| `edits` | gestures, locks, keyboard and visible focus, undo, external controls, probe, selection, shared datasets |
 | `guides`, `legends` | guides, constraints and effects; legends |
 | `network`, `hierarchy` | networks; hierarchies and layouts |
 | `diagrams` | the Diagrams page: link ends, crossings and labels, and one gesture on each diagram |

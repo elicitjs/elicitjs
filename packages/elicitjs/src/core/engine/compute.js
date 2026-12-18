@@ -1,5 +1,5 @@
 // @ts-check
-import { resolveChannels } from '../../edit/route.js';
+import { addressedEdit, resolveChannels } from '../../edit/route.js';
 import { sameRows } from '../../edit/shared.js';
 import { enforceRefs, inferMeasureOfDomain, fieldsOf } from '../schema.js';
 import { axisOf } from '../encoding.js';
@@ -209,7 +209,7 @@ export function createCompute(chart, deps) {
     // Did external control name this edit (`event.editName`)? `when` arbitrates
     // between pointer gestures, so a named edit is not asked.
     /** @param {import('../../types').Edit} edit @param {any} event */
-    const addressed = (edit, event) => !!event && event.editName != null && event.editName === edit.name;
+    const addressed = (edit, event) => !!event && addressedEdit(edit, event.editName);
 
     // Does this edit's `when` accept the gesture? Asked before a plane gesture
     // reaches the drivers, so a declined edit never consumes it.
@@ -429,6 +429,7 @@ export function createCompute(chart, deps) {
     const runEdit = (feature, edit, event, index) => {
         const proposed = computeEdit(feature, edit, event, index);
         if (!proposed) return false;
+        if (event.feedback) event.feedback.accepted = true;
         // The edits that changed the data, for an annotation shown `until-used` (guides.annotate).
         const used = () => {
             if (!ui.used) return;

@@ -2,9 +2,10 @@
 import { paintOrder } from '../../scene.js';
 import { isNodeLocked } from '../../lock.js';
 import { collectEdits, resolveChannels, warnMisplacedEdits } from '../../../edit/route.js';
-import { rowTargeted } from '../../../edit/drivers/index.js';
+import { keyboardDrag } from '../../../edit/drivers/index.js';
 import { grabsNode } from '../../../edit/shared.js';
 import { panelNodes } from '../../panel.js';
+import { labelSurface } from '../../theme.js';
 import { titleNodes } from '../../titles.js';
 import { treeOf } from '../../hierarchy.js';
 import { setsOf } from '../../sets.js';
@@ -23,6 +24,40 @@ import { liveTables } from './live.js';
 import { titleWidth } from './layout.js';
 
 /** @typedef {import('../render.js').PassContext} PassContext */
+
+// A commit replaces edited rows. Reuse a label while its row is unchanged,
+// especially during a drag on a different point in a large scatterplot.
+/** @type {WeakMap<object, (datum:any) => string>} */
+const keyboardLabels = new WeakMap();
+
+/** @param {any} feature @param {PassContext} ctx */
+function keyboardLabel(feature, { spec, schemaSpec }) {
+    const existing = keyboardLabels.get(feature);
+    if (existing) return existing;
+    const options = spec.accessibility?.tables?.[feature.table];
+    const encoded = Object.values(/** @type {Record<string,any>} */ (feature.channels || {})).map(ch => ch?.field);
+    const names = new Set([options?.labelField, ...(Array.isArray(options?.fields) ? options.fields : encoded)].filter(Boolean));
+    const fields = fieldsOf(schemaSpec, feature.table);
+    const cache = new WeakMap();
+    const label = (/** @type {any} */ datum) => {
+        if (!datum || typeof datum !== 'object') return '';
+        const saved = cache.get(datum);
+        if (saved != null) return saved;
+        let text = '';
+        for (const field of names) {
+            const value = datum[field];
+            if (value == null || typeof value === 'object') continue;
+            const def = fields[field];
+            if (text) text += ', ';
+            text += (def?.label || field) + ' ' + value;
+            if (def?.unit) text += ' ' + def.unit;
+        }
+        cache.set(datum, text);
+        return text;
+    };
+    keyboardLabels.set(feature, label);
+    return label;
+}
 
 /**
  * A count beside each link that stands for several (a fold merged them): "×3" at
@@ -56,7 +91,7 @@ function mergedBadges(nodes, counts, theme) {
         out.push({
             type: 'text', x: mid[0], y: mid[1] - 6, text: `×${n}`,
             textAnchor: 'middle', fontSize: 10, fill: ui.muted || '#6b7280',
-            stroke: theme.background || '#fff', strokeWidth: 3,
+            stroke: labelSurface(theme), strokeWidth: 3,
             data: body.data, index, pointerEvents: 'none',
             // On a route that morphs, it moves as the route's label does.
             ...(body.rides ? { rides: 'label' } : {}),
@@ -132,8 +167,10 @@ export function buildPass(ctx) {
         const editable = directEdits.length > 0;
         // A drag edit whose driver only chooses the row (nearest, sweep) takes the
         // arrow keys on a focused node; the press stays with the plane.
-        const keyEdits = activeEdits(feature).filter(e => e.pick !== 'direct' && e.gesture === 'drag'
-            && rowTargeted(e) && !e.target && typeof e.targets !== 'function');
+        const keyEdits = activeEdits(feature).filter(keyboardDrag);
+        const stops = keyEdits.length && keyEdits.every(e => e.valuePoint) ? new Set() : null;
+        const clicks = directEdits.filter(e => e.gesture === 'click');
+        const labelOf = (clicks.length || keyEdits.length) && keyboardLabel(feature, ctx);
         // The cursor the edits imply. Per node only when an edit `grabs` some nodes.
         // At rest only the edits with no `when` count; the hovered node shows the
         // edits whose `when` accepted the hover (`ui.hover.edits`, set by dispatch).
@@ -200,6 +237,7 @@ export function buildPass(ctx) {
             if (locked) node.locked = true;
             if (editable && !locked) {
                 node.editable = true;
+                node.clickable = clicks.some(e => grabsNode(e, node));
                 // A declared cursor (the edit's or its driver's), then the node's, then the heuristic.
                 const hovered = hover && hover.index === node.index && handleKey(hover.node) === handleKey(node);
                 const counted = hovered ? hover.edits : restEdits;
@@ -216,7 +254,11 @@ export function buildPass(ctx) {
             else if (portHosted && !locked && node.pointerEvents == null) node.hoverable = true;
             else if (rowHover && node.index != null && node.pointerEvents == null) node.hoverable = true;
             else if (node.pointerEvents == null) node.pointerEvents = 'none';
-            if (!node.editable && !locked && node.index != null && keyEdits.some((e) => grabsNode(e, node))) node.focusable = true;
+            if (!locked && (node.clickable || (node.index != null && !stops?.has(node.index) && keyEdits.some(e => grabsNode(e, node))))) {
+                stops?.add(node.index);
+                node.focusable = true;
+                node.ariaLabel = (labelOf && labelOf(currentData[node.index])) || node.text || feature.id;
+            }
             if (textField != null && node.type === 'text') node.textField = textField;
             if (inlineEdit && !locked) {
                 node.editText = true;

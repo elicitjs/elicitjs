@@ -607,7 +607,7 @@ export const DATASET_KEYS = [
  */
 export const CHART_KEYS = [
     // Frame
-    'id', 'width', 'height', 'margins', 'responsive', 'overflow', 'focusOutline', 'clip',
+    'id', 'width', 'height', 'margins', 'responsive', 'overflow', 'focusOutline', 'accessibility', 'clip',
     // The three kinds of feature: marks view data, elements view a scale, guides
     // view state. Plus the implicit layers that desugar into elements.
     'marks', 'elements', 'guides', 'axes', 'legends',

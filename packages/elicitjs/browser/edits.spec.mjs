@@ -142,9 +142,26 @@ test('Keyboard editing + undo/redo', async ({ page }) => {
 
     const y0 = await barY(0);
     await bar0.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    const trace = page.locator('#editing .chart').first().locator('.effects-focus rect.effect');
+    check('keyboard: the focused bar has a shape highlight and describes the value', await trace.count() === 1 && await bar0.evaluate(node =>
+        document.activeElement === node && getComputedStyle(node).outlineStyle === 'none'
+        && node.getAttribute('role') === 'group' && !!node.getAttribute('aria-label')));
+    await page.emulateMedia({ forcedColors: 'active' });
+    await trace.waitFor({ state: 'detached' });
+    check('keyboard: forced colors restore the browser indicator', await bar0.evaluate(node =>
+        document.activeElement === node && getComputedStyle(node).outlineStyle !== 'none'));
+    await page.emulateMedia({ forcedColors: 'none' });
+    await trace.waitFor({ state: 'visible' });
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowUp');
     await settled();
     const y1 = await barY(0);
+    check('keyboard: the highlight follows the bar after a nudge', await bar0.evaluate(node => {
+        const shape = node.ownerSVGElement.querySelector('.effects-focus rect');
+        return document.activeElement === node && shape && ['x', 'y', 'width', 'height'].every(k =>
+            node.getAttribute(k) === shape.getAttribute(k));
+    }));
     // Domain [0,100], so a 1% step is one unit per press — and it goes UP.
     check('keyboard: ArrowUp steps the value up from its current value',
         Math.abs(y1 - (y0 + 3)) < 0.01, `${y0} -> ${y1}`);

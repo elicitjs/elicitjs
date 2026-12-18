@@ -41,6 +41,7 @@ export const ranking = defineWidget('ranking', (opts, look) => {
     });
 
     return {
+        accessibility: { tables: { data: { labelField: 'item', orderBy: 'rank' } } },
         width,
         height: tiled.height,
         theme: look.theme,

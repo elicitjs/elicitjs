@@ -261,7 +261,10 @@ export function defineWidget(name, build) {
     return (opts = /** @type {O} */ ({})) => {
         warnUnknownWidgetOptions(name, opts);
         const checked = checkWidgetValues(name, opts);
-        return build(checked, widgetLook(/** @type {any} */ (checked).theme));
+        const spec = build(checked, widgetLook(/** @type {any} */ (checked).theme));
+        const question = /** @type {any} */ (checked).question;
+        if (typeof question === 'string' && question) spec.accessibility = { label: question, ...spec.accessibility };
+        return spec;
     };
 }
 

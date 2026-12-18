@@ -7,6 +7,7 @@ const chart = Elicit({
     bottom: 28,
     left: 34,
   },
+  axes: { origin: false },
   schema: {
     x: {
       type: "quantitative",

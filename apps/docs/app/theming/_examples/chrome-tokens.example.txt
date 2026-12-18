@@ -14,8 +14,8 @@ const chart = Elicit({
     axis: {
       line: false,
       tickSize: 3,
-      stroke: "#14283A",
-      labelFill: "#46596B",
+      stroke: "light-dark(#14283A, #EAF0F4)",
+      labelFill: "light-dark(#46596B, #BCC9D4)",
     },
     bandPadding: 0.35,
     ink: "#46596B",

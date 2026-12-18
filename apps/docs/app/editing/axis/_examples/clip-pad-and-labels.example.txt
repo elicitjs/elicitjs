@@ -78,7 +78,7 @@ const chart = Elicit({
       clip: false,
       textAnchor: "start",
       fontSize: 12,
-      fill: "#B14A30",
+      fill: "light-dark(#A33C25, #EE7B5E)",
       channels: {
         x: {
           value: W - margins.left - margins.right + 8,

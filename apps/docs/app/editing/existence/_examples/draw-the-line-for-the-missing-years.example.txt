@@ -108,7 +108,7 @@ const chart = Elicit({
     }),
     // This guide labels the record's first and last
     // values.
-    guides.custom(({ data, scales }) =>
+    guides.custom(({ data, scales, theme }) =>
       [1968, 1990]
         .map((y) => data.find((d) => d.year === y))
         .filter(Boolean)
@@ -119,7 +119,7 @@ const chart = Elicit({
           y: scales.y.encode(d.deaths) - 12,
           fontSize: 12,
           textAnchor: "middle",
-          fill: "#20555A",
+          fill: theme.ui.ink,
         })),
     ),
     // The answer key is a guide, not data, so

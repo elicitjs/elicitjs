@@ -211,8 +211,13 @@ const boxes = ds.chart({
     }),
     text({
       fontSize: 11,
-      fill: "#20555A",
       channels: {
+        fill: {
+          fn: (d) =>
+            d.kind === "system" && !d.folded
+              ? null
+              : "#14283A",
+        },
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },

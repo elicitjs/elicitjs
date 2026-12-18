@@ -14,7 +14,9 @@
     color-scheme: light dark;
   }
   /* Dark fallbacks, for a host that names the mode but sends no colours. */
+  :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] {
+    color-scheme: dark;
     --bg: var(--color-background-primary, #1f1f1e);
     --fg: var(--color-text-primary, #e5e7eb);
     --muted: var(--color-text-secondary, #9aa4b2);

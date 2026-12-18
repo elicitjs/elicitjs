@@ -9,7 +9,7 @@
 
 import { DEFAULT_PALETTE, DEFAULT_RAMP, DEFAULT_DIVERGING } from './encoding.js';
 import { DEFAULT_EFFECTS } from './effects.js';
-import { themes } from './themes.js';
+import { isDark, themes } from './themes.js';
 import { warn } from './dev.js';
 
 /**
@@ -231,17 +231,50 @@ export function setTheme(partial) {
     globalTheme = partial || {};
 }
 
+// Registered designs can add partial themes later. Only the built-in palettes
+// define a complete light or dark look.
+const presets = new Set(Object.values(themes));
+presets.delete(themes.default);
+// Keep the host's layout, sizes and widget design across a colour change.
+const uiColors = Object.fromEntries(Object.entries(DEFAULT_THEME.ui).filter(([, v]) => typeof v === 'string'));
+const widgetColors = Object.fromEntries(Object.entries(DEFAULT_THEME.widget).filter(([k, v]) => k !== 'design' && typeof v === 'string'));
+
+/** The opaque surface behind a floating label on a transparent chart.
+ * @param {any} theme */
+export function labelSurface(theme) {
+    return theme?.background || theme?.ui?.surface || DEFAULT_THEME.ui.surface;
+}
+
 /**
  * Flatten a theme's `extends` chain into one partial (Flint's `extends`). A bare
  * string means `{ extends: name }`. An unknown name warns and contributes nothing.
  * @param {any} user a partial theme, a theme name, or null
+ * @param {boolean} [darkBase] whether the host theme has a dark surface
  * @param {number} [depth] cycle guard
  * @returns {any} a partial with no `extends` key
  */
-function expandTheme(user, depth = 0) {
+function expandTheme(user, darkBase, depth = 0) {
     if (user == null) return {};
     const t = typeof user === 'string' ? { extends: user } : user;
-    if (t.extends == null) return t;
+    if (t.extends == null) {
+        // A preset crossing from one mode to the other needs matching text
+        // and paper. Reset inherited title fills to the preset's axis ink.
+        // Apply any explicit overrides (including transparency) afterwards.
+        if (darkBase != null && presets.has(t) && darkBase !== isDark(t.background)) {
+            return deepMerge({
+                title: { fill: null }, subtitle: { fill: null }, caption: { fill: null },
+                axis: { titleFill: null },
+                guide: {
+                    rule: { stroke: DEFAULT_THEME.guide.rule.stroke },
+                    legend: { currentStroke: DEFAULT_THEME.guide.legend.currentStroke },
+                    annotate: { fill: null, stroke: null },
+                },
+                ui: uiColors,
+                widget: widgetColors,
+            }, { ...t, background: t.background ?? '#ffffff' });
+        }
+        return t;
+    }
     const { extends: name, ...own } = t;
     /** @type {Record<string, any>} */
     const named = themes;
@@ -250,7 +283,7 @@ function expandTheme(user, depth = 0) {
         warn('unknown-name', `theme:unknown:${name}`, `theme "${name}" is not a built-in theme (${Object.keys(themes).join(', ')}); using the default look.`, { path: 'theme' });
         return own;
     }
-    return deepMerge(expandTheme(base, depth + 1), own);
+    return deepMerge(expandTheme(base, darkBase, depth + 1), own);
 }
 
 /**
@@ -263,7 +296,8 @@ function expandTheme(user, depth = 0) {
 export function resolveTheme(user) {
     const withGlobal = deepMerge(DEFAULT_THEME, expandTheme(globalTheme));
     if (user == null) return withGlobal;
-    return deepMerge(withGlobal, expandTheme(user));
+    const darkBase = isDark(withGlobal.background ?? withGlobal.ui.surface);
+    return deepMerge(withGlobal, expandTheme(user, darkBase));
 }
 
 /**

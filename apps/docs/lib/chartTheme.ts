@@ -21,10 +21,8 @@ export type ChartMode = 'light' | 'dark';
 const DARK = {
   surface: '#132536', // ≈ the dark --card; the halo around handles
   grey100: '#EAF0F4',
-  grey200: '#D9E2E9',
   grey300: '#BCC9D4',
-  grey500: '#6F8294',
-  grey600: '#46596B',
+  grey500: '#93A8BC',
   line: '#2A3F53', // spine / ticks on dark
   grid: '#1C3043',
   well: '#172B3F', // widget cells
@@ -54,11 +52,6 @@ export const DD_DARK = {
   },
   constraint: { color: DARK.coral },
   effects: { target: { outline: { color: DARK.tealLight } } },
-  // Marks whose built-in fallback ink is near-black.
-  marks: {
-    text: { fill: DARK.grey100 },
-    trend: { stroke: DARK.grey200, fill: DARK.grey200 },
-  },
   ui: {
     surface: DARK.surface,
     ink: DARK.grey100,

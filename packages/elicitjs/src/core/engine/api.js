@@ -7,6 +7,14 @@ import { isDiscreteMeasure } from '../encoding.js';
 import { warn } from '../dev.js';
 import { driverFor } from '../../edit/drivers/index.js';
 
+// Encoding a value and inverting the resulting pixel can cost a few ULPs.
+/** @param {any} a @param {any} b */
+function sameValue(a, b) {
+    if (a instanceof Date && b instanceof Date) return +a === +b;
+    return Object.is(a, b) || (Number.isFinite(a) && Number.isFinite(b)
+        && Math.abs(a - b) <= 8 * Number.EPSILON * Math.max(1, Math.abs(a), Math.abs(b)));
+}
+
 /**
  * @typedef {object} ApiDeps
  * @property {string | null} id  declared chart id, or null when unnamed
@@ -50,10 +58,10 @@ export function createChartApi(chart, deps) {
     // A draw a held transaction left waiting runs before anything reads the scene
     // or drives the chart, so neither sees nodes from before the last commit.
     const fresh = (/** @type {Function} */ fn) => (/** @type {any[]} */ ...args) => { deps.drawNow(); return fn(...args); };
-    // `nodeOf` is the engine's; the rest is the public read surface.
-    const { nodeOf: viewNodeOf, ...viewRead } = view;
+    // Node and descriptor lookup stay private to this chart.
+    const { nodeOf: viewNodeOf, bindingOf, ...viewRead } = view;
     const nodeOf = fresh(viewNodeOf);
-    const read = /** @type {Omit<typeof view, 'nodeOf'>} */ (Object.fromEntries(Object.entries(viewRead).map(([k, fn]) => [k, fresh(fn)])));
+    const read = /** @type {Omit<typeof view, 'nodeOf' | 'bindingOf'>} */ (Object.fromEntries(Object.entries(viewRead).map(([k, fn]) => [k, fresh(fn)])));
     const handleEvent = (/** @type {any} */ event) => { deps.drawNow(); deps.handleEvent(event); };
     const update = () => deps.update();
 
@@ -101,7 +109,7 @@ export function createChartApi(chart, deps) {
         if (e) handleEvent(e);
     };
     // A control's own events.
-    const send = (/** @type {any} */ event) => { if (!gone('control')) handleEvent(event); };
+    const dispatch = (/** @type {any} */ event) => { if (!gone('control')) handleEvent(event); };
 
     // Finds the (feature, edit) with this `name`, preferring one active at the
     // current stage. Scanned each call to track stages.
@@ -137,25 +145,64 @@ export function createChartApi(chart, deps) {
     // The open begin()…end() stroke per edit name, shared by every handle, so
     // `control(n).begin()` and a later `control(n).end()` pair up.
     // `at` is where the stroke's pointer last was, so `end()` releases there.
-    /** @type {Map<string, { row: number, node: any, at: { x: number, y: number } | null }>} */
+    /** @type {Map<string | symbol | import('../../types').Edit, { row: number, node: any, at: { x: number, y: number } | null }>} */
     const strokes = new Map();
 
-    // A handle bound to a named edit and datum. It routes by the edit's `gesture`;
+    // A handle bound to an edit placement or name and a datum. It routes by the edit's `gesture`;
     // the engine dispatch never knows a controller exists. `target` is a row
     // index, or `{ index, channel?, side? }` to name one of the row's handles.
-    const control = (/** @type {string} */ name, /** @type {any} */ target = 0) => {
+    const control = (/** @type {string | import('../../types').EditInfo} */ source, /** @type {any} */ target = undefined) => {
         gone('control');
+        const binding = typeof source === 'string' ? null : bindingOf(source);
+        const name = typeof source === 'string' ? source : source?.id;
+        const address = typeof source === 'string' ? name : binding?.edit ?? Symbol();
+        const find = () => {
+            if (typeof source === 'string') return findNamedEdit(source);
+            if (!binding) return null;
+            const { feature, edit } = binding;
+            return { feature, edit, active: stages.activeEdits(feature).includes(edit) };
+        };
+        target ??= binding?.index ?? 0;
         const ref = target && typeof target === 'object' ? target : null;
         /** @type {number} */
         // A view of a context row or a chart element has a null index: no row.
         const index = ref ? (ref.index === undefined ? 0 : ref.index === null ? -1 : ref.index) : target;
         // `index` is row i of getData(); translate it to the mark's table.
-        const rowOf = (/** @type {any} */ feature) => rowIndexOf(feature ? feature.table : schemaSpec.primary, index);
+        const table = binding?.feature.table;
+        const key = table != null ? schemaSpec.tables[table]?.key : null;
+        // String controls retain their positional contract. Descriptor controls
+        // bind once. On unkeyed data, prefer refusing a stale reference to
+        // changing a different row after a deletion or a reseed.
+        let datum = binding && table != null
+            ? binding.index === index && binding.datum != null ? binding.datum
+                : tableOf(binding.feature)[rowIndexOf(table, index)] : null;
+        const identity = key && datum?.[key];
+        const rowOf = (/** @type {any} */ feature) => {
+            if (!binding || table == null) return rowIndexOf(feature ? feature.table : schemaSpec.primary, index);
+            if (!datum) return -1;
+            const rows = tableOf(feature);
+            if (!key) return rows.indexOf(datum);
+            if (identity == null) return -1;
+            const row = rows.findIndex(d => d[key] === identity);
+            return rows.some((d, i) => i !== row && d[key] === identity) ? -1 : row;
+        };
+
+        let feedback = { accepted: false };
+        const send = (/** @type {any} */ event) => {
+            if (!binding && typeof source !== 'string') return;
+            const rows = binding && !key ? tableOf(binding.feature) : null;
+            const row = rows ? rows.indexOf(datum) : -1;
+            dispatch({ ...event, editName: address, feedback });
+            if (binding && rows && row >= 0 && !binding.edit.cardinality) {
+                const after = tableOf(binding.feature);
+                if (rows.length === after.length) datum = after[row];
+            }
+        };
 
         // The edit, row and node a call drives, or null after a warning that says why.
         /** @param {string} method @returns {{ feature: any, edit: any, row: number, node: any } | null} */
         const resolve = (method) => {
-            const found = findNamedEdit(name);
+            const found = find();
             if (!found) return null;
             const { feature, edit } = found;
             const call = `chart.control("${name}", ${index}).${method}()`;
@@ -203,11 +250,72 @@ export function createChartApi(chart, deps) {
             const x = datum && !own ? encodeChannel(editScales, channels, 'x', datum, center ? center.cx : 0) : (center ? center.cx : 0);
             const y = datum && !own ? encodeChannel(editScales, channels, 'y', datum, center ? center.cy : 0) : (center ? center.cy : 0);
             if (value === undefined) return { x, y, encoded: false, bad: null };
+            if (edit.valuePoint && Number.isFinite(value)) {
+                return { ...edit.valuePoint(node, value, 0), encoded: true, bad: null };
+            }
             // `value` is a scalar, or a { channel | field: v } map for a multi-channel edit.
             return pointerForValue(resolveChannels(edit.channels, channels, editScales, feature), value, { x, y, center, datum });
         };
 
         const handle = {
+            /** @param {any} [value] @returns {import('../../types').ControlResult} */
+            perform(value) {
+                const rejected = (/** @type {string} */ reason) => /** @type {const} */ ({ status: 'rejected', requested: value, reason });
+                if (destroyed) return rejected('Chart destroyed');
+                const found = find();
+                if (!found) return rejected('Unknown edit');
+                if (!found.active) return rejected('Inactive stage');
+                const { feature, edit } = found;
+                deps.drawNow();
+                if (driverFor(edit)?.settlesValue) {
+                    const channels = resolveChannels(edit.channels, feature.channels || {}, chart.scales, feature);
+                    const before = tableOf(feature);
+                    if (channels.length !== 1 || !['x', 'y'].includes(channels[0].name)
+                        || (!edit.cardinality && before.length !== 1)) return rejected('Requires a pointer');
+                    const at = pointerForValue(channels, value, { x: 0, y: 0, center: null, datum: before[0] });
+                    if (value == null || !at.encoded || at.bad) return rejected('Invalid value');
+                    feedback = { accepted: false };
+                    send({ type: 'click', x: at.x, y: at.y });
+                    if (!feedback.accepted) return rejected('Edit or constraint refused the change');
+                    const after = tableOf(feature);
+                    const field = channels[0].field;
+                    const applied = edit.cardinality === 'toggle'
+                        ? after.map(d => d[field]) : after[after.length - 1]?.[field];
+                    return { status: before === after ? 'unchanged'
+                        : edit.cardinality === 'toggle' || sameValue(value, applied) ? 'accepted' : 'adjusted',
+                        requested: value, applied: structuredClone(applied) };
+                }
+                if (!rowTargeted(edit) || !feature.table) return rejected('Requires a pointer');
+                const row = rowOf(feature);
+                const node = row >= 0 && nodeFor(feature, edit, row, ref);
+                if (!node) return rejected('Missing target');
+                if (node.locked) return rejected('Locked row');
+                if (strokes.has(address)) return rejected('Stroke in progress');
+                const trigger = edit.gesture === 'click' || edit.gesture === 'dblclick'
+                    || (edit.gesture === 'commit' && edit.cardinality === 'delete');
+                if (trigger && value !== undefined) return rejected('Trigger takes no value');
+                if (!trigger && (value === undefined || !['drag', 'commit'].includes(edit.gesture))) return rejected('Expected a value operation');
+                const channels = resolveChannels(edit.channels, feature.channels || {}, frameScalesFor(feature, node, row) || chart.scales, feature);
+                const before = tableOf(feature);
+                const selected = dataset.getSelectionAll();
+                feedback = { accepted: false };
+                if (trigger) handle.fire(edit.gesture);
+                else handle.set(value);
+                if (!feedback.accepted) return rejected('Edit or constraint refused the change');
+                const after = tableOf(feature);
+                const unchanged = before === after && JSON.stringify(selected) === JSON.stringify(dataset.getSelectionAll());
+                if (trigger || !channels.length) return { status: unchanged ? 'unchanged' : 'accepted' };
+                const next = after[rowOf(feature)];
+                const map = value && typeof value === 'object' && !(value instanceof Date);
+                const applied = map ? Object.fromEntries(channels.flatMap(({ name, field }) => {
+                    const key = Object.hasOwn(value, name) ? name : field;
+                    return Object.hasOwn(value, key) ? [[key, next?.[field]]] : [];
+                })) : next?.[channels[0].field];
+                const exact = map ? Object.keys(value).every(k => sameValue(applied[k], value[k]))
+                    : sameValue(applied, value);
+                return { status: unchanged ? 'unchanged' : exact ? 'accepted' : 'adjusted',
+                    requested: value, applied: structuredClone(applied) };
+            },
             // Writes a value. A commit-gesture edit gets it as `ctx.value`; a drag edit
             // gets it encoded to a pointer.
             set(/** @type {any} */ value) {
@@ -217,7 +325,7 @@ export function createChartApi(chart, deps) {
                 // editName keeps a sibling edit on the same gesture from also firing,
                 // and tells dispatch not to ask the edit's `when`.
                 if (edit.gesture === 'commit') {
-                    send({ type: 'commit', node, value, editName: name, x: node.cx || 0, y: node.cy || 0 });
+                    send({ type: 'commit', node, value, x: node.cx || 0, y: node.cy || 0 });
                     return;
                 }
                 // A click edit takes no value: a drag sent to it would do nothing.
@@ -239,8 +347,8 @@ export function createChartApi(chart, deps) {
                     warn('bad-call', `control:encode:${name}`, `chart.control("${name}").set(): this ${edit.type} edit doesn't read its value off a channel's scale, so a value can't be turned into a pointer. Drive it with begin(), emit({ type: "drag", x, y }) in inner pixels, then end().`);
                     return;
                 }
-                const event = { type: 'drag', node, x, y, editName: name };
-                const s = strokes.get(name);
+                const event = { type: 'drag', node, x, y };
+                const s = strokes.get(address);
                 if (s) {
                     if (s.row !== t.row) {
                         warn('bad-call', `control:stroke:${name}`, `chart.control("${name}", ${index}).set(): begin() opened a stroke on another row; end() it first.`);
@@ -254,34 +362,34 @@ export function createChartApi(chart, deps) {
                 // stroke. Any other edit takes one self-closing drag.
                 if (driverFor(edit)) {
                     const at = dragPointer(t, undefined);
-                    send({ type: 'dragstart', node, x: at.x, y: at.y, editName: name });
+                    send({ type: 'dragstart', node, x: at.x, y: at.y });
                     send(event);
-                    send({ type: 'dragend', node, x, y, editName: name });
+                    send({ type: 'dragend', node, x, y });
                 } else {
                     send({ ...event, nudge: true });
                 }
             },
             // begin()/end() bracket one txn, so many .set() ticks are one undo entry.
             begin(/** @type {{ x: number, y: number }} */ at) {
-                if (strokes.has(name)) return;
+                if (strokes.has(address)) return;
                 const t = resolve('begin');
                 if (!t) return;
                 // Press at the datum's own pixel, so a relative edit anchors there;
                 // or at `at`, for a stroke that follows a pointer pressed elsewhere.
                 const { x, y } = at && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : dragPointer(t, undefined);
-                strokes.set(name, { row: t.row, node: t.node, at: { x, y } });
-                send({ type: 'dragstart', node: t.node, x, y, editName: name });
+                strokes.set(address, { row: t.row, node: t.node, at: { x, y } });
+                send({ type: 'dragstart', node: t.node, x, y });
             },
             // Release where the stroke's pointer last was.
             end() {
-                const s = strokes.get(name);
+                const s = strokes.get(address);
                 if (!s) return;
-                strokes.delete(name);
-                send({ type: 'dragend', node: s.node, editName: name, ...(s.at || {}) });
+                strokes.delete(address);
+                send({ type: 'dragend', node: s.node, ...(s.at || {}) });
             },
             // Abandon the open stroke: no release, so a drop commits nothing.
             cancel() {
-                if (!strokes.delete(name)) return;
+                if (!strokes.delete(address)) return;
                 abortGesture();
             },
             // Fires a value-less edit (cycle, remove, toggle) with its own gesture on
@@ -289,7 +397,7 @@ export function createChartApi(chart, deps) {
             fire(/** @type {string} */ gesture) {
                 const t = resolve('fire');
                 if (!t) return;
-                send({ type: gesture || t.edit.gesture || 'click', node: t.node, editName: name });
+                send({ type: gesture || t.edit.gesture || 'click', node: t.node });
             },
             // Raw passthrough to this edit alone, auto-scoped to the node it acts on
             // for the datum. A plane edit gets no node, so its `x`/`y` route through
@@ -298,20 +406,21 @@ export function createChartApi(chart, deps) {
                 const given = eventOf(event, `chart.control("${name}").emit(event)`, true);
                 if (!given) return;
                 event = given;
-                const s = strokes.get(name);
+                const s = strokes.get(address);
                 let node = s ? s.node : undefined;
                 if (!s) {
-                    const found = findNamedEdit(name);
+                    const found = find();
                     if (!found) return;
                     const row = Number.isInteger(index) && index >= 0 ? rowOf(found.feature) : -1;
+                    if (binding && rowTargeted(found.edit) && row < 0) return;
                     if (found.edit.pick === 'direct' && row >= 0) node = nodeFor(found.feature, found.edit, row, ref) || undefined;
                 }
                 if (s && event && event.x != null && event.y != null) s.at = { x: event.x, y: event.y };
-                send({ ...event, node, editName: name });
+                send({ ...event, node });
             },
             // The values this channel accepts, read off its scale, for external UI.
             accepts() {
-                const found = findNamedEdit(name);
+                const found = find();
                 if (!found) return null;
                 const { feature, edit } = found;
                 const editScales = frameScalesFor(feature, null, rowOf(feature)) || chart.scales;

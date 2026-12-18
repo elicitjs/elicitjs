@@ -2,6 +2,7 @@
 // guide.js — draws an edit's own guide (`Edit.guide`): constraint bounds on the
 // edit's channel scale, the catchment ring of a proximity pick, and handle tracks.
 // Rebuilt every render, so bounds track live data.
+import { labelSurface } from '../core/theme.js';
 import { resolveChannels, collectEdits } from './route.js';
 import { driverFor } from './drivers/index.js';
 import { isBand, isDiscrete, rangeExtent } from '../core/scales.js';
@@ -370,6 +371,7 @@ function boundaryLine(value, label, gctx) {
     };
     const text = {
         fill: color, fontSize: st.fontSize, opacity: st.labelOpacity,
+        stroke: labelSurface(gctx.scales.theme), strokeWidth: 3,
         pointerEvents: 'none', guide: true,
     };
     /** @type {import('../types').FeatureNode[]} */

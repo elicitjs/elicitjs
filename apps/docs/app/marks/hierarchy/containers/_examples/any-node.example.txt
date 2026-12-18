@@ -137,8 +137,10 @@ const chart = Elicit({
     }),
     text({
       fontSize: 11,
-      fill: "#5C8A4E",
       channels: {
+        fill: {
+          fn: (d) => (d.h > 30 ? null : "#14283A"),
+        },
         x: { field: "x" },
         y: { field: "y" },
         text: { field: "label" },

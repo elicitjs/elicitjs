@@ -51,7 +51,7 @@ export class SvgGestures {
     this._hoverOn = true;
     /** The last frame's scene, for a hover-only node's cursor (set by render). @type {{ children: any[], clip: any, planeCursor: string | null } | null} */
     this._cursorScene = null;
-    this._focusOutline = false;
+    this._focusOutline = true;
     this._handlers = this._makeHandlers(this._emit);
     // One pointer-tracking throttle for the renderer's life: a `pointerleave`
     // must be able to cancel a move reported before the last render.
@@ -471,7 +471,7 @@ export class SvgGestures {
    *   kept off the plane, where a create edit would add a row.
    * - keydown: arrow keys emit a `nudge` (one step, not a pixel delta; the engine
    *   sizes it from the scale). Enter and Space press the node as a button: a
-   *   `click` at its centre. Only `editable` and `focusable` nodes answer.
+   *   `click` at its centre. Only `focusable` nodes answer.
    * - enter and leave report hover. They do not paint: the engine resolves the
    *   `hovered` effect and returns it as `node.effectStyle`.
    * @param {(e: any) => void} onEvent
@@ -511,10 +511,10 @@ export class SvgGestures {
         onEvent({ type: "dblclick", x: px, y: py, node: d, rawEvent: event });
       },
       keydown: (/** @type {any} */ event, /** @type {any} */ d) => {
-        if (!d || !(d.editable || d.focusable)) return;
+        if (!d?.focusable) return;
         if (event.key === "Enter" || event.key === " ") {
           // A held key repeats; one press is one click.
-          if (event.repeat) return;
+          if (!d.clickable || event.repeat) return;
           event.preventDefault(); // Space would scroll the page
           const c = markCenter(d);
           if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
@@ -581,9 +581,10 @@ export class SvgGestures {
     }
     if (keys) {
       sel
-        .call(putAttr, "tabindex", (/** @type {any} */ d) => (d.editable || d.focusable ? 0 : null))
-        .call(putAttr, "role", (/** @type {any} */ d) => (d.editable || d.focusable ? "button" : null))
-        // Hide the browser focus ring unless `focusOutline`.
+        .call(putAttr, "tabindex", (/** @type {any} */ d) => (d.focusable ? 0 : null))
+        .call(putAttr, "role", (/** @type {any} */ d) => (d.clickable ? "button" : d.focusable ? "group" : null))
+        .call(putAttr, "aria-label", (/** @type {any} */ d) => d.ariaLabel ?? null)
+        // Respect the explicit opt-out for hosts that supply their own ring.
         .call(putStyle, "outline", this._focusOutline ? null : "none");
     }
     return sel;

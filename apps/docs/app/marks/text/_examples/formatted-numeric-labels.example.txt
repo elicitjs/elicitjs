@@ -24,7 +24,6 @@ const chart = Elicit({
   },
   marks: [
     barY({
-      fill: "#1B3F60",
       channels: {
         x: { field: "cat" },
         y: { field: "n" },

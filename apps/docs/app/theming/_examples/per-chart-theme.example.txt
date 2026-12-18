@@ -30,9 +30,9 @@ const chart = Elicit({
     ink: "#EE7B5E",
     axis: {
       stroke: "#BCC9D4",
-      labelFill: "#6F8294",
+      labelFill: "light-dark(#586D80, #93A8BC)",
     },
-    grid: { stroke: "#EDF7F8" },
+    grid: { stroke: "light-dark(#EDF7F8, #21374C)" },
   },
   axes: {
     x: {},

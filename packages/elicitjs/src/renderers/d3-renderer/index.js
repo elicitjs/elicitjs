@@ -2,7 +2,7 @@
 // The SVG renderer. Its gestures (gestures.js), <defs> (defs.js) and inline
 // text editor (editor.js) are in sibling files.
 import * as d3 from "d3";
-import { DEFAULT_EFFECTS, ELEMENT_EFFECT_PROPS } from "../../core/effects.js";
+import { DEFAULT_EFFECTS, ELEMENT_EFFECT_PROPS, focusNodes } from "../../core/effects.js";
 import { markCenter } from "../../edit/shared.js";
 import { rectHitBox, MIN_GRAB } from "../../edit/pick.js";
 import { lineGenerator, STYLE_FIELDS, partitionScene, hasTouch, warnUndrawn, LAYER_PAINT } from "../shared.js";
@@ -75,6 +75,13 @@ export class D3Renderer extends SvgGestures {
     this._typingGuard = null;
     /** @type {any} the chart's container, which a press closing the editor must stay out of */
     this._host = null;
+    /** @type {any} The focused SVG element. Its bound scene node changes on every draw. */
+    this._focused = null;
+    /** @type {MediaQueryList | undefined} */
+    this._forcedColors = undefined;
+    /** @type {any} */
+    this._focusEffect = null;
+    this._refreshFocus = () => this._drawFocus(this._focused);
   }
 
   /**
@@ -97,6 +104,8 @@ export class D3Renderer extends SvgGestures {
     if (this._editor) this._editor.dispose();
     if (this._typingGuard) this._typingGuard();
     const g = this._sceneG;
+    this._drawFocus(null);
+    if (this._host) d3.select(this._host).on(".keyboardFocus", null);
     if (g) g.selectAll("foreignObject.text-editor").remove();
     this._unbindGestures(g);
   }
@@ -126,7 +135,7 @@ export class D3Renderer extends SvgGestures {
       planeGated = false,
       responsive = "fixed",
       overflow = "hidden",
-      focusOutline = false,
+      focusOutline = true,
     } = context;
     const effects = context.effects || DEFAULT_EFFECTS;
 
@@ -144,6 +153,13 @@ export class D3Renderer extends SvgGestures {
       clip: context.clip || null,
     });
 
+    // A focus listener on an SVG group gives the group its own Tab stop in Chromium.
+    if (this._host !== container) {
+      if (this._host) d3.select(this._host).on(".keyboardFocus", null);
+      d3.select(container).on("focusin.keyboardFocus", (/** @type {any} */ e) => this._drawFocus(e.target))
+        .on("focusout.keyboardFocus", () => this._drawFocus(null))
+        .on("keydown.keyboardFocus", this._refreshFocus);
+    }
     // Stashed for _editText, which runs outside this closure.
     this._sceneG = g;
     // Read by a hover-only node's pointermove, for the cursor a press there reaches.
@@ -179,7 +195,7 @@ export class D3Renderer extends SvgGestures {
     if (!this._drag) this._drag = this._makeDrag(this._emit);
     // Read by the mark listeners when they fire.
     this._hoverOn = !effects.hovered || effects.hovered.enabled !== false;
-    // focusOutline gates only the native focus ring.
+    this._focusEffect = effects.hovered;
     this._focusOutline = focusOutline;
 
     // Role layers are fixed; within the mark layer, scene order is z-order.
@@ -254,6 +270,32 @@ export class D3Renderer extends SvgGestures {
     // A frame drawn while the editor is open repaints the text it covers, and
     // may resize the box it types in (a draft).
     if (this._editor) this._editor.refresh();
+    if (this._focused) this._refreshFocus();
+  }
+
+  /**
+   * Trace the actual keyboard target using the resolved hover outline. Focus is
+   * local to the DOM: it never publishes hover, mutes neighbours or changes selection.
+   * Only suppress the browser indicator when a visible trace replaces it.
+   * @param {any} el
+   */
+  _drawFocus(el) {
+    const previous = this._focused;
+    if (!this._focusOutline || !el?.__data__?.focusable || !this._sceneG.node().contains(el)) el = null;
+    if (!previous && !el) return;
+    if (previous !== el) {
+      if (previous) writeStyle(previous, "outline", this._focusOutline ? null : "none");
+      this._forcedColors?.removeEventListener?.("change", this._refreshFocus);
+      this._forcedColors = el?.ownerDocument.defaultView?.matchMedia?.("(forced-colors: active)");
+      this._forcedColors?.addEventListener?.("change", this._refreshFocus);
+    }
+    this._focused = el;
+    const layer = this._subLayer(this._sceneG.select("g.effects-layer"), "effects-focus");
+    const trace = el && !this._forcedColors?.matches && el.matches(":focus-visible")
+      ? focusNodes(el.__data__, this._focusEffect)
+      : [];
+    this._drawInert(layer, trace, EFFECT_JOINS, EFFECT);
+    if (el) writeStyle(el, "outline", trace.length ? "none" : null);
   }
 
   // -- setup ---------------------------------------------------------------

@@ -10,6 +10,7 @@
 // (`reserve`, read by the layout pass), outside the axes and legends, so the
 // plot shrinks and nothing is covered. An edit's `guide: { annotate }` makes one
 // pointed at the edit's own mark (edit/guide.js).
+import { labelSurface } from '../core/theme.js';
 import { GUIDE_OPTIONS } from '../vocabulary.js';
 import { warnUnknownGuideOptions, resolveGuideOptions, placeable } from './shared.js';
 import { measureBlock, textBox } from '../core/measure.js';
@@ -189,7 +190,7 @@ export function annotateGuide(text, options, from = {}) {
                 const by = clamp(below ? p.y + reach * 0.6 : p.y - reach * 0.6 - h - pad * 2, 0, Math.max(0, H - h - pad * 2));
                 nodes.push({
                     type: 'rect', x: bx, y: by, width: w + pad * 2, height: h + pad * 2, rx: 3,
-                    fill: (ctx.theme && ctx.theme.background) || '#ffffff', opacity: 0.88 * opacity, ...paint,
+                    fill: labelSurface(ctx.theme), opacity: 0.88 * opacity, ...paint,
                 });
                 tx = bx + pad;
                 ty = by + pad;

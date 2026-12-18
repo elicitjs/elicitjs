@@ -2,6 +2,7 @@
 // guides.tip: a tooltip box with the values of the row under the pointer
 // (`ui.hit`). The box is pointer-transparent. A mark's `tip: true | string[] | fn`
 // desugars into a tip bound to that mark.
+import { labelSurface } from '../core/theme.js';
 import { GUIDE_OPTIONS } from '../vocabulary.js';
 import { warnUnknownGuideOptions, plainValue, resolveGuideOptions, guideLabelSize } from './shared.js';
 import { measureText } from '../core/measure.js';
@@ -84,7 +85,7 @@ export function tip(options = {}) {
             if (x < 0) x = 0;
             if (y < 0) y = 0;
 
-            const inkFill = fill ?? (ctx.theme?.background || '#ffffff');
+            const inkFill = fill ?? labelSurface(ctx.theme);
             const inkStroke = stroke ?? (ctx.theme?.axis?.stroke || '#9ca3af');
             const labelFill = ctx.theme?.axis?.labelFill || '#374151';
             return [

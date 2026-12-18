@@ -51,7 +51,7 @@ row.style.cssText =
 const inputs = quarters.map((q, i) => {
   const label = document.createElement("label");
   label.style.cssText =
-    "display:flex;flex-direction:column;gap:2px;color:#6F8294";
+    "display:flex;flex-direction:column;gap:2px";
   label.textContent = q;
   const input = document.createElement("input");
   input.type = "number";

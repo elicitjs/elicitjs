@@ -1,6 +1,7 @@
 // @ts-check
 // guides.crosshair: rules that follow the pointer, with the value under it read
 // off each axis at the plot edge.
+import { labelSurface } from '../core/theme.js';
 import { GUIDE_OPTIONS } from '../vocabulary.js';
 import { warnUnknownGuideOptions, plainValue, resolveGuideOptions, guideLabelSize } from './shared.js';
 import { measureText } from '../core/measure.js';
@@ -39,7 +40,7 @@ export function crosshair(options = {}) {
             const rt = ctx.theme?.guide?.rule || {};
             const ink = stroke ?? rt.stroke ?? '#64748b';
             const labelFill = ctx.theme?.axis?.labelFill || '#374151';
-            const bg = ctx.theme?.background || '#ffffff';
+            const bg = labelSurface(ctx.theme);
             /** @type {import('../types').FeatureNode[]} */
             const nodes = [];
             /** @param {number} cx @param {number} cy @param {string} text @param {string} anchor */

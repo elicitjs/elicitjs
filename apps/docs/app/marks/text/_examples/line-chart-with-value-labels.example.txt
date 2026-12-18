@@ -39,7 +39,6 @@ const chart = Elicit({
       fontSize: 11,
       dy: -10,
       lineAnchor: "bottom",
-      fill: "#2A7880",
       format: ".0f",
       channels: {
         x: { field: "t" },

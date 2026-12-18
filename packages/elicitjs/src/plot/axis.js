@@ -46,12 +46,12 @@ function categoryLabel({ x, y, textAnchor, v, format, fill, fontSize }) {
 
 /**
  * The "×" remove affordance next to an editable category label.
- * @param {{ x: number, y: number, v: any, fontSize: number }} o
+ * @param {{ x: number, y: number, v: any, fontSize: number, fill: string }} o
  * @returns {import('../types').FeatureNode}
  */
-function removeGlyph({ x, y, v, fontSize }) {
+function removeGlyph({ x, y, v, fontSize, fill }) {
     return {
-        type: 'text', x, y, text: '×', textAnchor: 'middle', fill: '#dc2626',
+        type: 'text', x, y, text: '×', textAnchor: 'middle', fill,
         fontSize: fontSize + 1, cursor: 'pointer', removeCategory: v, index: 0
     };
 }
@@ -506,9 +506,9 @@ export function axis(options = {}) {
                 }
                 if (canRemove) {
                     nodes.push(isX
-                        ? removeGlyph({ x: label.x, y: label.y + c.fontSize, v, fontSize: c.fontSize })
+                        ? removeGlyph({ x: label.x, y: label.y + c.fontSize, v, fontSize: c.fontSize, fill: thm.ui.danger })
                         // Past the label's far end: the label runs away from the axis.
-                        : removeGlyph({ x: label.x + dir * (measureText(text, { fontSize: c.fontSize, fontWeight: c.fontWeight }) + c.fontSize * 0.5 + 4), y: label.y, v, fontSize: c.fontSize }));
+                        : removeGlyph({ x: label.x + dir * (measureText(text, { fontSize: c.fontSize, fontWeight: c.fontWeight }) + c.fontSize * 0.5 + 4), y: label.y, v, fontSize: c.fontSize, fill: thm.ui.danger }));
                 }
             });
 

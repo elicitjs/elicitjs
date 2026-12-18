@@ -9,6 +9,12 @@ import styles from '../live.module.css';
 const spec = {
   widget: {
     type: 'allocation', width: 340, height: 240,
+    theme: {
+      axis: { labelFill: 'var(--muted-foreground)', stroke: 'var(--border-strong)' },
+      widget: { label: 'var(--foreground)', accent: 'var(--primary)' },
+      guide: { rule: { stroke: 'var(--muted-foreground)' } },
+      constraint: { color: 'var(--destructive)' },
+    },
     options: ['Rent', 'Food', 'Travel', 'Savings'],
     total: 100, step: 1, strategy: 'cap', labels: true,
     value: [35, 20, 15, 10],

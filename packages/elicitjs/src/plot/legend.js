@@ -393,7 +393,7 @@ export function legend(options = {}) {
             const shared = {
                 scale, values, format, cx0, cy0: contentTop, vertical, anchor,
                 fontSize, swatchStroke, labelFill, editable, domainEditable,
-                handleColor, data, channel, field, swatchRadius,
+                handleColor, data, channel, field, swatchRadius, danger: thm.ui.danger,
                 targetRow, targetRows,
                 currentStroke: thm.guide.legend.currentStroke || '#111827',
                 currentWidth: thm.guide.legend.currentWidth ?? 2,
@@ -681,7 +681,7 @@ function buildSwatches(nodes, o) {
                 type: 'text',
                 x: sx + swatchSize + 4 + o.labelW + fontSize * 0.5,
                 y: sy + swatchSize * 0.75,
-                text: '×', textAnchor: 'middle', fill: '#dc2626',
+                text: '×', textAnchor: 'middle', fill: o.danger,
                 fontSize: fontSize + 1, cursor: 'pointer',
                 removeCategory: value, index: 0,
             });

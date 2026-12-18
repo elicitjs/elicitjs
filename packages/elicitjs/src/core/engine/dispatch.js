@@ -1,10 +1,10 @@
 // @ts-check
 import { encodeChannel } from '../../plot/mark.js';
 import { markCenter, nudgeTarget, nudgeTravel, pointerForValue, grabsNode } from '../../edit/shared.js';
-import { resolveChannels } from '../../edit/route.js';
+import { addressedEdit, resolveChannels } from '../../edit/route.js';
 import { axisOf, pointerForChannel } from '../encoding.js';
 import { hitTest, hitTestTouch } from '../../edit/pick.js';
-import { drivers, driverFor, rowTargeted } from '../../edit/drivers/index.js';
+import { drivers, driverFor, rowTargeted, keyboardDrag } from '../../edit/drivers/index.js';
 import { elementEffectOf } from '../effects.js';
 import { drawsRows } from '../util.js';
 
@@ -125,7 +125,7 @@ export function createDispatch(chart, deps) {
         // runs. A keyboard step lists the edits it is for (`event.only`).
         // An edit that acts on some of the mark's nodes (`grabs`) takes only those.
         let direct = activeEdits(feature).filter(e => e.pick === 'direct'
-            && (!event.editName || e.name === event.editName)
+            && (!event.editName || addressedEdit(e, event.editName))
             && (!event.only || event.only.some((/** @type {any} */ o) => sameEdit(o, e)))
             && (!event.node || grabsNode(e, event.node)));
         // The inline editor's commit carries typed text: only a typed edit takes it.
@@ -162,7 +162,7 @@ export function createDispatch(chart, deps) {
         // driver only chooses a row (`targetsRow`) directly on this row.
         const addressed = event.editName || (event.nudge && event.only)
             ? activeEdits(feature).filter(e => e.pick !== 'direct' && rowTargeted(e)
-                && (event.editName ? e.name === event.editName
+                && (event.editName ? addressedEdit(e, event.editName)
                     : event.only.some((/** @type {any} */ o) => sameEdit(o, e)))
                 && grabsNode(e, event.node))
             : [];
@@ -216,15 +216,18 @@ export function createDispatch(chart, deps) {
         // Every drag edit that can run on a named row: direct ones and those whose
         // driver only chooses the row (nearest, sweep).
         const drags = feature && datum && index != null
-            ? activeEdits(feature).filter((e) => rowTargeted(e) && e.gesture === 'drag'
-                // A drop (connect, nest), creator, and a domain edit are not a row's value.
-                && !e.target && !e.cardinality && typeof e.targets !== 'function'
-                && grabsNode(e, node))
+            ? activeEdits(feature).filter((e) => keyboardDrag(e) && grabsNode(e, node))
             : [];
         for (const edit of drags) {
             // A direct edit with a driver (a relative drag) measures from the press.
             const stroke = edit.pick === 'direct' && !!driverFor(edit);
             const resolved = resolveChannels(edit.channels, channels, ks, feature);
+            if (edit.valuePoint && resolved.length === 1) {
+                const value = datum[resolved[0].field];
+                const to = edit.valuePoint(node, value, (dx || -dy) * (coarse ? 10 : 1));
+                own.push({ edit, from: { x: from.cx, y: from.cy }, to, stroke });
+                continue;
+            }
             // A radius or an angle is read about the mark's centre.
             const pivots = edit.inverts === true && resolved.length > 0 && resolved.every((ch) =>
                 ch.scale && ch.scale.invertible && axisOf(ch.name) !== 'x' && axisOf(ch.name) !== 'y'
@@ -445,7 +448,7 @@ export function createDispatch(chart, deps) {
     const livePlaneEdits = (feature, event) => {
         // An external event may name one edit; then only that one is asked.
         const plane = activeEdits(feature).filter(e => e.pick !== 'direct'
-            && (!event.editName || e.name === event.editName));
+            && (!event.editName || addressedEdit(e, event.editName)));
         if (!plane.length) return plane;
         if (event.type === 'drag' || event.type === 'dragend') return strokeLive[feature.id] || [];
         // A hoverout reaches every plane edit, accepted or not, so no hover ring stays lit.
@@ -644,7 +647,7 @@ export function createDispatch(chart, deps) {
 
         // A node that only answers hover takes no press: route it as a plane gesture,
         // so a mark beneath it, or a plane edit, still gets it.
-        if (event.node && event.node.hoverable && !event.node.editable && event.x != null
+        if (!event.editName && event.node && event.node.hoverable && !event.node.editable && event.x != null
             && ['dragstart', 'drag', 'dragend', 'click', 'dblclick'].includes(event.type)) {
             event = { ...event, node: undefined };
         }

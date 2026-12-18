@@ -24,6 +24,8 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   also writes the docs' `app/icon.svg` and `components/site/brand-marks.ts`; edit the letters in
   `build.py`, never those files. `brand/README.md` has the rules.
 
+The accessibility coverage matrix lives in `ACCESSIBILITY_ROADMAP.md`. Test the semantic view and descriptor controls with `npm test -- semantics`.
+
 ## Commands
 
 Root scripts wrap the library's. The full chain before committing a structural change:

@@ -1,4 +1,5 @@
 // @ts-check
+import { labelSurface } from '../core/theme.js';
 import { GUIDE_OPTIONS } from '../vocabulary.js';
 // guides.rule: a reference line at a data value, positioned through scale.encode.
 //
@@ -41,7 +42,7 @@ export function rule(options = {}) {
                 });
                 if (label) nodes.push({
                     type: 'text', x: width - 4, y: py - 4, text: label,
-                    fill: stroke, fontSize, textAnchor: 'end',
+                    fill: stroke, stroke: labelSurface(ctx.theme), strokeWidth: 3, fontSize, textAnchor: 'end',
                     pointerEvents: 'none', guide: true
                 });
             }
@@ -55,7 +56,7 @@ export function rule(options = {}) {
                 });
                 if (label) nodes.push({
                     type: 'text', x: px + 4, y: 10, text: label,
-                    fill: stroke, fontSize, textAnchor: 'start',
+                    fill: stroke, stroke: labelSurface(ctx.theme), strokeWidth: 3, fontSize, textAnchor: 'start',
                     pointerEvents: 'none', guide: true
                 });
             }

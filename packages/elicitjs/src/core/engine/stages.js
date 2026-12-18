@@ -26,6 +26,11 @@ export function createStages(deps) {
     const stageLabels = Array.isArray(spec.stageLabels) ? spec.stageLabels : [];
     /** @param {number} n @returns {string | null} */
     const stageLabelOf = (n) => (stageLabels[n] != null ? stageLabels[n] : null);
+    // A placement has its own identity even when two channels reuse a factory
+    // result. Keep it across renders and stage changes, local to this chart.
+    const placements = new Map(deps.features.map(f => [f, collectEdits(f).map(e => ({ ...e }))]));
+    /** @param {any} feature @returns {import('../../types').Edit[]} */
+    const declaredEdits = feature => placements.get(feature) || [];
     /** The stage the chart is in now. */
     const getStage = () => currentStage;
     /**
@@ -33,7 +38,7 @@ export function createStages(deps) {
      * @returns {import('../../types').Edit[]}
      */
     const activeEdits = (feature) =>
-        collectEdits(feature).filter(e => (e.stage == null || e.stage === currentStage)
+        declaredEdits(feature).filter(e => (e.stage == null || e.stage === currentStage)
             && !(isDatasetCreator(e) && creatorNeverFires(feature, e, deps.fieldsFor(feature))));
 
     // Move the stage without rendering: drop every transient so a half-finished
@@ -73,7 +78,7 @@ export function createStages(deps) {
     };
 
     return {
-        getStage, activeEdits, applyStage,
+        getStage, declaredEdits, activeEdits, applyStage,
         api: {
             getStage,
             getStageLabel: () => stageLabelOf(currentStage),

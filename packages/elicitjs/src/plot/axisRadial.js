@@ -122,7 +122,7 @@ export function axisRadial(options = {}) {
                     out.push({ type: 'text', x: cx + 3, y: cy - r - 2, text: format(v), textAnchor: 'start', fill: labelFill, fontSize, ...font, ...bg });
                 }
                 if (title) {
-                    out.push({ type: 'text', x: cx, y: cy - height / 2 + fontSize, text: title, textAnchor: 'middle', fill: labelFill, fontSize: fontSize + 1, ...font, ...bg });
+                    out.push({ type: 'text', x: cx, y: cy - height / 2 + fontSize, text: title, textAnchor: 'middle', fill: c.titleFill, fontSize: fontSize + 1, ...font, ...bg });
                 }
                 return out;
             }
@@ -210,7 +210,7 @@ export function axisRadial(options = {}) {
                         text: title,
                         textAnchor: 'middle',
                         fontSize: fontSize + 1,
-                        fill: labelFill,
+                        fill: c.titleFill,
                         ...font,
                         ...bg,
                     });

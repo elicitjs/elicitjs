@@ -34,6 +34,8 @@ const chart = Elicit({
   ],
   marks: [
     arc({
+      start: -270,
+      end: 50,
       outerRadius: 110,
       padAngle: 1.5,
       channels: {

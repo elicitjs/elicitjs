@@ -156,7 +156,7 @@ pad.addEventListener("pointercancel", stop);
 
 const padWrap = document.createElement("div");
 padWrap.style.cssText =
-  "display:flex;flex-direction:column;gap:4px;align-items:center;color:#6F8294";
+  "display:flex;flex-direction:column;gap:4px;align-items:center";
 padWrap.append(
   pad,
   document.createTextNode("drag to move point 0"),

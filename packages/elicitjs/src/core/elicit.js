@@ -152,8 +152,8 @@ function createChart(dataset, spec) {
         // 'visible' shows content in the margin band (radial/gauge axis labels).
         // `overflow` and `focusOutline` need a renderer that supports them.
         overflow = 'hidden',
-        // Browser focus ring on editable marks; off by default (keyboard still works).
-        focusOutline = false,
+        // Show keyboard focus on editable marks unless the host supplies an indicator.
+        focusOutline = true,
     } = spec;
     // 'svg' (default), 'canvas', or a renderer instance.
     const renderer = rendererOf(spec.renderer);
@@ -176,7 +176,7 @@ function createChart(dataset, spec) {
     }
     // Looks restyle the finished drawing (core/looks.js).
     const looks = resolveLooks(spec.looks);
-    warnRendererSupport(renderer, { overflow, focusOutline, effects, looks });
+    warnRendererSupport(renderer, { overflow, focusOutline: spec.focusOutline, effects, looks });
     // Is this chart's hover the dataset's? `true` sends and shows it, 'receive'
     // only shows it. Unset, it links once a second chart draws the dataset.
     /** @returns {true | false | 'receive'} */
@@ -499,7 +499,7 @@ function createChart(dataset, spec) {
     const view = createView(chart, {
         features, featureNodes, ui, container: /** @type {HTMLElement} */ (container), schemaSpec,
         tableOf, rowIndexOf, reportedIndexOf, frameScalesFor, activeEdits, isLockedIn, selectionIn,
-        portAvailable, stepFires, handleKey, visibleAt,
+        portAvailable, stepFires, handleKey, visibleAt, spec, stages,
     });
 
     // The public Chart (engine/api.js). Observation only: edits stay the one

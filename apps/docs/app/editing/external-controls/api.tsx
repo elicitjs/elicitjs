@@ -50,7 +50,7 @@ export const api: ApiEntry[] = [
         default: "null",
         desc: (
           <>
-            The name that <code className="inline">chart.control</code> uses to find the edit. Only the pointer and the keyboard drive an edit with no name.
+            The name that <code className="inline">chart.control</code> uses to find the edit. For an unnamed edit, pass the descriptor from <code className="inline">chart.edits()</code> to <code className="inline">chart.control</code>.
           </>
         ),
       },
@@ -60,7 +60,7 @@ export const api: ApiEntry[] = [
         default: "target: 0",
         desc: (
           <>
-            Returns a handle bound to the named edit and one row. <code className="inline">target</code> is a row index, or <code className="inline">{'{ index, channel, side }'}</code> to name one of the row&rsquo;s handles: a port&rsquo;s side, or a link&rsquo;s <code className="inline">"source"</code> or <code className="inline">"target"</code> end. The control skips the edit&rsquo;s <code className="inline">when</code>. The handle finds the edit again on each call. The index counts the rows in <code className="inline">getData()</code>, leaving out context rows.
+            Returns a handle for an edit and a row. Pass a name or a descriptor from <code className="inline">chart.edits()</code>. <code className="inline">target</code> is a row index, or <code className="inline">{'{ index, channel, side }'}</code> to name one of the row&rsquo;s handles: a port&rsquo;s side, or a link&rsquo;s <code className="inline">"source"</code> or <code className="inline">"target"</code> end. The control skips the edit&rsquo;s <code className="inline">when</code>. The handle finds the edit again on each call. The index counts the rows in <code className="inline">getData()</code>, leaving out context rows.
           </>
         ),
       },

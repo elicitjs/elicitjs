@@ -88,8 +88,7 @@ clear.textContent = "clear";
 clear.onclick = () => chart.clearSelection();
 
 const readout = document.createElement("span");
-readout.style.cssText =
-  "margin-left:auto;color:#6F8294";
+readout.style.cssText = "margin-left:auto";
 
 controls.append(itemWrap, catWrap, clear, readout);
 mount(controls);

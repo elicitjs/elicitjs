@@ -8,9 +8,72 @@ Elicit.js should generate two synchronised views of the same interface. SVG or C
 the visual view. Native HTML presents the question, values, relationships and actions.
 Both views read the same dataset, run the same edits and share constraints and undo history.
 
-This roadmap proposes changes to the library. The current assessment comes from a source
-review. The API sketches and presentation defaults need validation in a prototype.
-A live assistive technology audit remains part of the work.
+Phases 1–3 have a first implementation. The API sketches below describe the original
+proposal. See [External controls](apps/docs/app/editing/external-controls/page.mdx)
+for the current API. Native HTML controls and live assistive technology testing remain open.
+
+## Coverage matrix for the first implementation
+
+The [vocabulary](packages/elicitjs/src/vocabulary.js) lists option sets for 31 mark
+families, 55 edits, 27 widgets and four elements. The [17 drivers](packages/elicitjs/src/edit/drivers/index.js)
+interpret gestures. Direct edits and the nearest and sweep drivers can already target
+a row. The probe driver now accepts a single encoded value for a choice or slider.
+The HTML UI layer includes actions, context menus, grips and network and set presets.
+
+The inventory ran all 458 documentation examples in the MCP test runtime. It examined
+486 mounted charts after the first render. These counts measure what the library exposes.
+They cannot tell us whether someone can complete a task with a screen reader.
+
+- 426 charts supplied no chart-level label. Documentation often puts the question in
+  surrounding prose. A standalone chart needs its own title, widget question or
+  `accessibility.label`.
+- 22 charts had no reported row with a drawn, indexed node. These include unanswered
+  questions, axes and drawings that represent an entire series with a single path.
+- Of 1,109 edit placements, 520 exposed `set`, 132 exposed `fire` and 14 exposed a
+  single-value `perform` operation on the chart. The other 443 required `emit`.
+  These are declarations, including edits outside the current stage. A declaration
+  alone does not establish that every argument works.
+- The patient waffle in the linked dataset example went from 400 Tab stops to four.
+  The largest chart in the second pass still had 53. The proposed single Tab stop
+  for a whole chart remains open.
+
+| Task | Pointer | SVG keyboard | External control on SVG and Canvas | Semantic read |
+| --- | --- | --- | --- | --- |
+| Allocate a budget | Drag a bar | Arrow keys | Set a share through the edit | Category, share, total, selection, lock |
+| Change a waffle count | Paint cells | One stop per count, arrow keys step by cell | Set a count | One row per category |
+| Answer a Likert or multiple choice question | Click a choice | No mark to focus before the first choice | Perform a choice on the chart | Options before the first answer |
+| Set a slider | Click or drag | Probe needs an alternative | Perform a value on the chart | Value and domain |
+| Rank cards | Drag a card | Arrow keys on the rank axis | Set the rank | Items in rank order |
+| Set interval limits | Drag handles | Nudge the handles | Set the bound on its own edit | Lower bound, estimate and upper bound |
+| Draw or brush a region | Pointer path | Incomplete | Pixel events | Row values where drawn, no general path description |
+| Connect or rewire nodes | Drag between endpoints | Incomplete | Pixel events | Link endpoints and referenced key fields |
+| Pan, zoom or edit axes | Wheel or drag | Incomplete | Pixel events | Scale access through `chart.scale()` |
+| Use toolbars, menus and grips | Click or drag | Buttons, menu keys and grip handlers vary by part | Host-specific | Outside `chart.semantics()` |
+
+A Chromium check compared the allocation, Likert, multiple choice, slider, interval
+and ranking widgets on SVG and Canvas. For one edit per widget, the rows, semantic
+snapshot, undo and redo matched across renderers. The slider reported a request for
+42 as adjusted to 40 with a step of five.
+
+In Chromium with forced colours and reduced motion, Shift+Up on the Housing bar
+changed the shares from 40, 20, 20, 20 to 50, 17, 17, 16. The Canvas control returned
+the same rows and semantic snapshot. The focused SVG group kept its ring and updated
+its accessible name. Tab reached a button after the chart. The accessibility tree
+still placed the visible question after the bars.
+
+SVG keyboard focus follows the shape of the mark using the hover outline. It leaves
+pointer hover, linked charts and selection alone. In forced colours or when there is
+no visible trace, the browser supplies the focus indicator.
+
+The same read API serves both renderers. Canvas still needs an alternative focus surface.
+The keyboard column describes implemented paths, not a test of every widget, theme or
+device. Check other themes, zoom, focus recovery after structural changes and the
+manual testing matrix below before claiming equivalent access.
+
+The first regression tests cover [keyboard focus](packages/elicitjs/browser/edits.spec.mjs)
+and [semantic snapshots and writes](packages/elicitjs/test/semantics.test.js).
+Keyed rows follow their identity through reordering. Unkeyed rows use positional item IDs.
+Read fresh descriptors after another control replaces an unkeyed row.
 
 ## 1. Current capabilities
 
@@ -23,7 +86,7 @@ that change an answer.
 | Inspect the drawing | `chart.scene()` reports the pieces that each mark draws. |
 | Discover interactions | `chart.edits()` lists declared edits and their availability for a target. |
 | Discover domains | `chart.scale()` and `control.accepts()` describe values that a scale accepts. |
-| Write through edits | `chart.control()` runs a named edit. |
+| Write through edits | `chart.control()` accepts a name or a descriptor from the same chart. |
 | Follow changes | `chart.on()` reports changes to data, selection, stage and rendering. |
 | Select and undo | Linked charts share selection and undo history through the dataset. |
 | Use the keyboard | SVG provides arrow-key adjustments and keyboard activation for some interactions. |
@@ -33,14 +96,14 @@ that change an answer.
 | Use Canvas | Canvas lacks native keyboard focus and inline text editing. |
 | Replace complex gestures | Some operations still require a pointer position or path. |
 
-Three gaps affect the first implementation.
+The source review identified three initial gaps.
 
 - The [SVG renderer](packages/elicitjs/src/renderers/d3-renderer/gestures.js#L584)
-  assigns `role="button"` to editable and focusable nodes. Focus outlines default to off.
+  now reserves the button role for click edits. Focus outlines default to on.
 - The [Canvas renderer](packages/elicitjs/src/renderers/canvas/index.js#L43)
   needs an equivalent way to focus and edit objects.
-- The [external control API](packages/elicitjs/src/core/engine/api.js#L145) requires named
-  edits. Many widgets declare unnamed edits. Some controls still take pixel coordinates.
+- The [external control API](packages/elicitjs/src/core/engine/api.js#L154) now accepts unnamed
+  edit descriptors. Some controls still take pixel coordinates.
 
 ## 2. Architecture
 
@@ -335,16 +398,20 @@ A chart with 2,000 points should allow a person to leave the chart in one Tab st
 
 ### Visible data and controls
 
-Offer a discoverable way to open the HTML view. Simple widgets can integrate native
-controls directly into the visual design. Complex charts can place the controls beside
-or below the drawing.
+Keep the separate **Edit values** panel off by default for now. Omit its disclosure
+and fields unless the author opts in. The semantic view and direct keyboard edits
+remain available either way. Simple widgets can integrate native controls directly
+into the visual design.
+
+When enabled, the panel starts collapsed. Authors can place it beside or below the
+chart. The expanded panel for a budget allocation could look like this.
 
 ```text
 How would you allocate your budget?
 
             Visual allocation chart
 
-▾ View and edit values
+▾ Edit values
 
 Housing          [ 40 ] %    [−] [+]
 Food             [ 20 ] %    [−] [+]
@@ -462,7 +529,7 @@ SVG and Canvas expose the same information and available actions.
 ### Phase 4 · Generate native controls (P0)
 
 - Build the HTML view and synchronise changes in both directions.
-- Allow automatic mounting and custom placement.
+- Mount the separate Edit values panel only when requested, with optional custom placement.
 - Preserve focus and announce committed changes.
 - Start with slider, Likert, multiple choice, allocation, interval and ranking widgets.
 

@@ -27,7 +27,7 @@ const chart = Elicit({
     guides.rule({
       y: ({ data }) => d3.mean(data, (d) => d.y),
       label: "mean",
-      stroke: "#EE7B5E",
+      stroke: "light-dark(#A33C25, #EE7B5E)",
     }),
   ],
   schema: {

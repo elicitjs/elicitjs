@@ -72,7 +72,7 @@ const addButton = (label, onclick) => {
   b.textContent = label;
   b.onclick = onclick;
   b.style.cssText =
-    "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:#fff;cursor:pointer";
+    "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
   controls.append(b);
 };
 addButton("Zoom in", () => zoomBy(0.5));

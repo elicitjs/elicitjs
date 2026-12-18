@@ -72,7 +72,6 @@ cw.textContent = "⟳ +15°";
 cw.onclick = () => spinBy(15);
 
 const readout = document.createElement("span");
-readout.style.cssText = "color:#6F8294";
 const sync = () => {
   readout.textContent =
     Math.round(chart.getData()[0].theta) + "°";

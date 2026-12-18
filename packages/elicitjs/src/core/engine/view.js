@@ -1,10 +1,12 @@
 // @ts-check
-import { collectEdits, resolveChannels } from '../../edit/route.js';
+import { resolveChannels } from '../../edit/route.js';
 import { markCenter } from '../../edit/shared.js';
 import { distanceToMark, hitTestAny } from '../../edit/pick.js';
 import { fillBox } from '../../renderers/shared.js';
 import { textBox } from '../measure.js';
 import { fieldsOf } from '../schema.js';
+import { driverFor, rowTargeted } from '../../edit/drivers/index.js';
+import { semanticView } from './semantics.js';
 import { drawsRows } from '../util.js';
 
 /**
@@ -15,6 +17,8 @@ import { drawsRows } from '../util.js';
  *
  * @param {import('./state.js').ChartState} chart
  * @param {{
+ *   spec: import('../../types').ChartSpec,
+ *   stages: ReturnType<typeof import('./stages.js').createStages>,
  *   features: any[],
  *   featureNodes: Record<string, any[]>,
  *   ui: any,
@@ -245,6 +249,12 @@ export function createView(chart, deps) {
         };
     };
 
+    // Only this chart can resolve its own descriptors. No engine references
+    // are exposed to consumers, including through a nested semantic action.
+    /** @type {WeakMap<import('../../types').EditInfo, {feature:any, edit:import('../../types').Edit, index?:number, datum:any}>} */
+    const bindings = new WeakMap();
+    const bindingOf = (/** @type {import('../../types').EditInfo} */ info) => bindings.get(info);
+
     // The edits the marks declare, and whether each can run now. A query narrows
     // them to a mark, a table, a row or one of the row's handles.
     /** @param {import('../../types').SceneQuery} [query] @returns {import('../../types').EditInfo[]} */
@@ -254,49 +264,73 @@ export function createView(chart, deps) {
         for (const feature of features) {
             if (query.mark != null && !named(feature, query.mark)) continue;
             if (query.table != null && feature.table !== query.table) continue;
-            const declared = collectEdits(feature);
-            if (!declared.length) continue;
-            const live = activeEdits(feature);
             const row = query.index != null && feature.table != null ? rowIndexOf(feature.table, query.index) : null;
             const own = row == null ? [] : (featureNodes[feature.id] || []).filter((n) => !internal(n) && n.index === row
                 && (query.channel == null || n.channel === query.channel)
                 && (query.side == null || n.side === query.side));
             // A row or handle the mark does not draw has no edits here.
             if (query.index != null && !own.length) continue;
-            const locked = row != null && own.some((n) => n.locked);
-            const lockedIn = feature.table != null ? isLockedIn(feature.table) : null;
-            const datum = row != null ? tableOf(feature)[row] : null;
-            for (const edit of declared) {
-                const grabs = typeof edit.grabs === 'function' ? edit.grabs : null;
-                const node = grabs ? own.find((n) => /** @type {any} */ (grabs)(n)) : own[0];
-                if (row != null && grabs && !node) continue;
-                // `activeEdits` holds copies of the same edits, told apart by `apply`.
-                let available = live.some((e) => e.apply === edit.apply && e.name === edit.name)
-                    && !(row != null && (locked || (lockedIn && datum && lockedIn(datum, row))));
-                // A port takes a link only if one could land somewhere.
-                if (available && node && node.portRole) available = node.portRole !== 'in' && portAvailable(feature, node);
-                // A step fired on this row must change something (a reverse onto a
-                // link whose opposite is there does not).
-                if (available && row != null && node) {
-                    const copy = live.find((e) => e.apply === edit.apply && e.name === edit.name);
-                    available = stepFires(feature, copy || edit, node);
-                }
-                const resolved = resolveChannels(edit.channels || [], feature.channels || {}, chart.scales, feature);
-                out.push({
-                    name: edit.name != null ? edit.name : null,
-                    type: edit.type,
-                    gesture: edit.gesture,
-                    pick: /** @type {string} */ (edit.pick),
-                    channels: [...(edit.channels || [])],
-                    fields: resolved.map((c) => c.field),
-                    mark: feature.id,
-                    table: feature.table != null ? feature.table : null,
-                    cardinality: edit.cardinality || null,
-                    // Edits that share a type tell themselves apart by `action`.
-                    ...(edit.action != null ? { action: edit.action } : {}),
-                    available,
-                });
+            out.push(...describe(feature, own, row, query.index));
+        }
+        return out;
+    };
+
+    /** @param {any} feature @param {any[]} own @param {number|null} row @param {number} [index] */
+    const describe = (feature, own, row, index) => {
+        /** @type {import('../../types').EditInfo[]} */
+        const out = [];
+        const declared = deps.stages.declaredEdits(feature);
+        if (!declared.length) return [];
+        const live = activeEdits(feature);
+        const locked = row != null && own.some((n) => n.locked);
+        const lockedIn = feature.table != null ? isLockedIn(feature.table) : null;
+        const datum = row != null ? tableOf(feature)[row] : null;
+        for (const [slot, edit] of declared.entries()) {
+            const grabs = typeof edit.grabs === 'function' ? edit.grabs : null;
+            const node = grabs ? own.find((n) => /** @type {any} */ (grabs)(n)) : own[0];
+            if (row != null && grabs && !node) continue;
+            let available = live.includes(edit)
+                && !(row != null && (locked || (lockedIn && datum && lockedIn(datum, row))));
+            // A port takes a link only if one could land somewhere.
+            if (available && node && node.portRole) available = node.portRole !== 'in' && portAvailable(feature, node);
+            // A step fired on this row must change something (a reverse onto a
+            // link whose opposite is there does not).
+            if (available && row != null && node) {
+                available = stepFires(feature, edit, node);
             }
+            const scales = frameScalesFor(feature, node, row) || chart.scales;
+            const resolved = resolveChannels(edit.channels || [], feature.channels || {}, scales, feature);
+            const fields = fieldsOf(schemaSpec, feature.table);
+            /** @type {import('../../types').EditInfo} */
+            const info = {
+                id: JSON.stringify([feature.id, slot]),
+                operation: driverFor(edit)?.settlesValue && resolved.length === 1
+                    && ['x', 'y'].includes(resolved[0].name) && resolved[0].scale?.invertible
+                    && (edit.cardinality || tableOf(feature).length === 1) ? 'perform'
+                    : !rowTargeted(edit) || !drawsRows(feature) ? 'emit'
+                    : edit.gesture === 'commit' ? (edit.cardinality === 'delete' ? 'fire' : 'set')
+                    : edit.gesture === 'click' || edit.gesture === 'dblclick' ? 'fire'
+                    : edit.gesture === 'drag' && (edit.valuePoint || (edit.inverts === true && resolved.some(c => c.scale?.invertible)))
+                        ? 'set' : 'emit',
+                parameters: resolved.map(({ name, field, scale }) => ({
+                    channel: name, field, type: fields[field]?.type ?? null,
+                    domain: structuredClone(scale?.limit ?? scale?.domain?.() ?? fields[field]?.domain ?? null),
+                })),
+                name: edit.name != null ? edit.name : null,
+                type: edit.type,
+                gesture: edit.gesture,
+                pick: /** @type {string} */ (edit.pick),
+                channels: [...(edit.channels || [])],
+                fields: resolved.map((c) => c.field),
+                mark: feature.id,
+                table: feature.table != null ? feature.table : null,
+                cardinality: edit.cardinality || null,
+                // Edits that share a type tell themselves apart by `action`.
+                ...(edit.action != null ? { action: edit.action } : {}),
+                available,
+            };
+            bindings.set(info, { feature, edit, index, datum });
+            out.push(info);
         }
         return out;
     };
@@ -348,5 +382,6 @@ export function createView(chart, deps) {
         };
     };
 
-    return { scene, hit, scale, edits, metrics, toInner, toClient, nodeOf };
+    const semantics = () => semanticView(deps, find().filter(({ node }) => !hidden(node)), describe, edits());
+    return { scene, hit, scale, edits, semantics, metrics, toInner, toClient, nodeOf, bindingOf };
 }

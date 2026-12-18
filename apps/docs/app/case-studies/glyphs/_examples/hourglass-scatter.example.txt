@@ -84,7 +84,6 @@ const hourglass = (channels) =>
           text: { fn: (d) => `${d.weeks} wk` },
           textAnchor: { value: "start" },
           fontSize: { value: 11 },
-          fill: { value: "#334155" },
         },
       }),
     ],

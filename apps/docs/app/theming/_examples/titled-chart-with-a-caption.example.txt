@@ -15,8 +15,8 @@ const chart = Elicit({
   // title and the caption. The subtitle keeps its
   // default style.
   theme: {
-    title: { fill: "#50AEB7" },
-    caption: { fill: "#6F8294" },
+    title: { fill: "light-dark(#20555A, #7FC4CB)" },
+    caption: { fill: "light-dark(#586D80, #93A8BC)" },
   },
   axes: { x: false },
   data: [

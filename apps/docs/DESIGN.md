@@ -31,8 +31,8 @@ or a scale step; it names a role.
 
 ## Light and dark
 
-`next-themes` puts `.dark` on `<html>`. The default is light, and the reader
-can choose Light, Dark or System from the toggle in the navbar.
+`next-themes` puts `.dark` on `<html>`. System follows the operating system by default.
+The navbar toggle saves a choice of Light, Dark or System.
 
 Code follows the mode too. Every code view (the live editor, read-only and
 folded code, the getData() readout, prose fences, API signatures) colours

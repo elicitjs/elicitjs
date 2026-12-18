@@ -220,7 +220,7 @@ const build = defineWidget('phases', (opts, look) => {
             out.push({
                 type: 'text', x: x0 + 12, y: -HEAD_H / 2 - 4,
                 text: String(k + 1), fontSize: 10, fontWeight: 600,
-                fill: tint ? tint.accent : t.grip, textAnchor: 'start', dominantBaseline: 'central', background: true,
+                fill: tint ? tint.muted : t.label, textAnchor: 'start', dominantBaseline: 'central', background: true,
             });
         });
 

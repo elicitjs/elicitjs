@@ -48,12 +48,16 @@ Press <kbd>Tab</kbd> to focus a mark, then press the arrow keys to nudge the mar
 
 <kbd>Enter</kbd> or <kbd>Space</kbd> on a focused mark sends a click at the mark's centre, which runs the mark's click edits, such as `select()`, `cycle()` and a click `remove()`.
 
-A nudge runs through the same edit, clamping and constraints as a drag. The arrow keys nudge `move()`, `slide()`, `resize()` and `rotate()` with a `direct`, `nearest` or `sweep` pick, and `edit.stack.edge()` on a stack's boundaries. An edit with a `plane` or `probe` pick and the brush edits take no arrow keys. Set `focusOutline: true` to draw the browser's focus ring on the focused mark.
+A nudge runs through the same edit, clamping and constraints as a drag. The arrow keys nudge `move()`, `slide()`, `resize()` and `rotate()` with a `direct`, `nearest` or `sweep` pick, and `edit.stack.edge()` on a stack's boundaries. An edit with a `plane` or `probe` pick and the brush edits take no arrow keys. A waffle with a fill drag takes one Tab stop per count. An arrow key changes the count by one cell.
+
+The SVG renderer traces the focused mark with the same outline you see on hover. The default theme uses a slightly darker shade of the mark's fill. For a stronger outline on hover and keyboard focus, increase `effects.hovered.outline.darken` from `0.6` to `1.5`.
+
+Focusing a dot highlights that dot alone, even when charts share a dataset. The browser draws the focus ring in forced colours or when the mark has no visible outline. Set `focusOutline: false` if you supply a focus indicator.
 
 <Example
   code={keyboardNudge}
   title="Moving a dot with the arrow keys"
-  blurb="move() on x and y also answers the arrow keys. The clamp constraints keep effort and value between 0 and 100 for a drag and for a key press, and focusOutline: true draws the focus ring."
+  blurb="move() on x and y also answers the arrow keys. The highlight follows the focused dot. The clamp constraints keep effort and value between 0 and 100 for a drag and for a key press."
   try={(
     <>
       <b>Tab</b> to focus a dot, then press the <b>arrow keys</b> to nudge the dot by 1% of the axis. <b>Shift</b>+arrow nudges the dot by 10%.

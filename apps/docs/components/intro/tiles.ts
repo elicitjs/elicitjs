@@ -266,7 +266,7 @@ export const TILES: Tile[] = [
           fill: '#50AEB7',
           channels: {
             x: { field: 'x', edit: Ed.move({ channels: ['x', 'y'], when: when.noShift }) }, y: { field: 'y' },
-            size: { field: 'importance', scale: { range: [4, 16] } }, text: { field: 'id' },
+            size: { field: 'importance', scale: { range: [4, 16] } }, text: { field: 'id' }, dy: { value: -23 },
           },
           edits: [Ed.network.connect({ when: when.shift }), Ed.create()],
         }),
@@ -305,7 +305,7 @@ export const TILES: Tile[] = [
           },
         }),
         P.text({
-          fontSize: 11, fill: '#20555A',
+          fontSize: 11, fill: '#14283A',
           channels: { x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' }, dy: { fn: (d: any) => (d.kind === 'bucket' ? -d.h / 2 + 12 : 0) } },
         }),
       ],
@@ -339,8 +339,11 @@ export const TILES: Tile[] = [
           },
         }),
         P.text({
-          fontSize: 10, fill: '#20555A',
-          channels: { x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' }, dy: { fn: (d: any) => (d.kind === 'set' ? -d.r - 8 : 0) } },
+          fontSize: 10,
+          channels: {
+            fill: { fn: (d: any) => (d.kind === 'set' ? null : '#14283A') },
+            x: { field: 'x' }, y: { field: 'y' }, text: { field: 'label' }, dy: { fn: (d: any) => (d.kind === 'set' ? -d.r - 8 : 0) },
+          },
         }),
       ],
     }),

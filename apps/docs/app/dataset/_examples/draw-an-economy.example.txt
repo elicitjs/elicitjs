@@ -97,7 +97,6 @@ const tradeOff = ds.chart({
       dy: -8,
       fontSize: 11,
       textAnchor: "start",
-      fill: "#46596B",
       format: "d",
       channels: {
         x: { field: "unemployment" },

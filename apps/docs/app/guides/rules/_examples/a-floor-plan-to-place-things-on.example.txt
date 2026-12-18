@@ -42,6 +42,7 @@ const chart = Elicit({
       edits: [move({ channels: ["x", "y"] })],
     }),
     text({
+      fill: "#14283A",
       dy: -16,
       channels: {
         x: { field: "x" },

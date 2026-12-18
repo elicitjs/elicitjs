@@ -3,6 +3,53 @@
 // Part of the browser gate: see browser/kit.mjs and CONTRIBUTING.md.
 import { test, check, open, errors, settled, at, drag, JSON_SPECS } from './kit.mjs';
 
+test('System colour scheme and saved overrides (/theming)', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await open('/theming');
+    const choose = async (name) => {
+        await page.getByRole('button', { name: 'Colour theme' }).click();
+        await page.getByRole('menuitemradio', { name }).click();
+        await settled();
+    };
+    const read = async () => page.evaluate(() => {
+        const style = (selector) => getComputedStyle(document.querySelector(selector));
+        const text = [...document.querySelectorAll('#titles .chart svg text')];
+        const fill = (prefix) => getComputedStyle(text.find((el) => el.textContent.startsWith(prefix))).fill;
+        return {
+            scheme: style('html').colorScheme,
+            heading: style('h1').color,
+            title: fill('How will'),
+            subtitle: fill('Drag each'),
+            caption: fill('Shares in'),
+            label: fill('Left'),
+        };
+    });
+    const dark = await read();
+    check('a first visit follows a dark system', dark.scheme === 'dark');
+    check('the title and caption use the dark palette',
+        dark.title === 'rgb(127, 196, 203)' && dark.caption === 'rgb(147, 168, 188)', JSON.stringify(dark));
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForSelector('html.light');
+    await settled();
+    const light = await read();
+    check('the title and caption use the light palette',
+        light.title === 'rgb(32, 85, 90)' && light.caption === 'rgb(88, 109, 128)', JSON.stringify(light));
+    check('the heading, title, subtitle, caption and tick labels follow a system change',
+        Object.keys(light).every((key) => dark[key] !== light[key]), JSON.stringify({ dark, light }));
+    await choose('Dark');
+    check('Dark overrides a light system', JSON.stringify(await read()) === JSON.stringify(dark));
+    await choose('Light');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await open('/theming');
+    check('Light survives navigation on a dark system', JSON.stringify(await read()) === JSON.stringify(light));
+    await choose('System');
+    check('System restores the current dark scheme', JSON.stringify(await read()) === JSON.stringify(dark));
+
+    await open('/theming/themes');
+    const paper = await page.locator('#by-name .chart svg').first().evaluate((svg) => getComputedStyle(svg).backgroundColor);
+    check('the named light theme keeps a light surface for its dark text', paper === 'rgb(255, 255, 255)', paper);
+});
+
 test('Intro walkthrough and mark gallery (/intro)', async ({ page }) => {
     // The intro page drives its charts with external control: scrolling moves
     // a drawn pointer that emits drag events on each step, and scrolling back
