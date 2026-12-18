@@ -16,7 +16,8 @@ test('The mouth is a `curve` mark (/marks/face)', async ({ page }) => {
     await settled();
     const mouthData = () => mouthChart.locator(':scope > div').first().evaluate((e) => e.__chart.getData());
     const mouthBefore = await mouthData();
-    const mouthBox = await mouthChart.locator('svg path.mark-line').last().boundingBox();
+    const mouth = mouthChart.locator('svg path.mark-line').last();
+    const mouthBox = await mouth.boundingBox();
     const mx = mouthBox.x + mouthBox.width / 2;
     const my = mouthBox.y + mouthBox.height / 2;
     await mouseDrag(mx, my, mx, my - 100);
@@ -24,6 +25,17 @@ test('The mouth is a `curve` mark (/marks/face)', async ({ page }) => {
     check('face mouth: dragging the mouth up raises valence (slide on curvature)',
         mouthAfter[0].valence > mouthBefore[0].valence + 0.2,
         `valence ${mouthBefore[0].valence} -> ${mouthAfter[0].valence}`);
+
+    // The transparent hit path has no visible stroke for the keyboard trace.
+    const outlined = () => mouth.evaluate(node => getComputedStyle(node).outlineStyle !== 'none');
+    check('face mouth: dragging leaves no box around the hit path', !(await outlined()));
+    await page.keyboard.press('ArrowDown');
+    await settled();
+    check('face mouth: a key restores the browser focus indicator', await outlined());
+    await mouth.click();
+    await settled();
+    check('face mouth: clicking the focused path hides the box again',
+        await mouth.evaluate(node => document.activeElement === node) && !(await outlined()));
 });
 
 test('Glyphs as points: Shift moves a face (/case-studies/glyphs)', async ({ page }) => {

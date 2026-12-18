@@ -77,11 +77,12 @@ export class D3Renderer extends SvgGestures {
     this._host = null;
     /** @type {any} The focused SVG element. Its bound scene node changes on every draw. */
     this._focused = null;
+    this._focusVisible = false;
     /** @type {MediaQueryList | undefined} */
     this._forcedColors = undefined;
     /** @type {any} */
     this._focusEffect = null;
-    this._refreshFocus = () => this._drawFocus(this._focused);
+    this._refreshFocus = () => this._drawFocus(this._focused, this._focusVisible);
   }
 
   /**
@@ -158,7 +159,9 @@ export class D3Renderer extends SvgGestures {
       if (this._host) d3.select(this._host).on(".keyboardFocus", null);
       d3.select(container).on("focusin.keyboardFocus", (/** @type {any} */ e) => this._drawFocus(e.target))
         .on("focusout.keyboardFocus", () => this._drawFocus(null))
-        .on("keydown.keyboardFocus", this._refreshFocus);
+        .on("keydown.keyboardFocus", () => this._drawFocus(this._focused))
+        // Pressing the already focused mark can leave :focus-visible set.
+        .on("pointerdown.keyboardFocus", () => this._drawFocus(this._focused, false), true);
     }
     // Stashed for _editText, which runs outside this closure.
     this._sceneG = g;
@@ -276,10 +279,12 @@ export class D3Renderer extends SvgGestures {
   /**
    * Trace the actual keyboard target using the resolved hover outline. Focus is
    * local to the DOM: it never publishes hover, mutes neighbours or changes selection.
-   * Only suppress the browser indicator when a visible trace replaces it.
+   * Keep the browser fallback for keyboard focus only. Chromium outlines
+   * pointer-focused SVG paths even when they don't match :focus-visible.
    * @param {any} el
+   * @param {boolean} [visible]
    */
-  _drawFocus(el) {
+  _drawFocus(el, visible = el?.matches(":focus-visible")) {
     const previous = this._focused;
     if (!this._focusOutline || !el?.__data__?.focusable || !this._sceneG.node().contains(el)) el = null;
     if (!previous && !el) return;
@@ -290,12 +295,13 @@ export class D3Renderer extends SvgGestures {
       this._forcedColors?.addEventListener?.("change", this._refreshFocus);
     }
     this._focused = el;
+    this._focusVisible = !!el && visible;
     const layer = this._subLayer(this._sceneG.select("g.effects-layer"), "effects-focus");
-    const trace = el && !this._forcedColors?.matches && el.matches(":focus-visible")
+    const trace = this._focusVisible && !this._forcedColors?.matches
       ? focusNodes(el.__data__, this._focusEffect)
       : [];
     this._drawInert(layer, trace, EFFECT_JOINS, EFFECT);
-    if (el) writeStyle(el, "outline", trace.length ? "none" : null);
+    if (el) writeStyle(el, "outline", this._focusVisible && !trace.length ? null : "none");
   }
 
   // -- setup ---------------------------------------------------------------
