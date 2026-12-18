@@ -1,0 +1,224 @@
+import { DocShell } from "../../../../components/DocShell";
+import { Section } from "../../../../components/Section";
+import { Lead } from "../../../../components/Lead";
+import { BudgetDemo } from "./Demo";
+
+export default function Layout({ children }) {
+  return <DocShell>{children}</DocShell>;
+}
+
+# Streaming edits with React
+
+<Lead>The `useElicitAgent` hook sends chart edits to an agent and applies the reply to the mounted chart. Each reply names the revision that the agent read.</Lead>
+
+<Section id="budget" title="Sharing a budget">
+
+**Drag** Rent down. A simulated agent assigns the remaining points to Savings after each edit. Open **Messages** to inspect the last five requests and proposals.
+
+**Click** Ask the agent, then drag a bar before the reply arrives. The chart rejects the older proposal and sends the new split. **Submit budget** sends the current rows as the final answer for that request.
+
+<BudgetDemo />
+
+Switch between AG-UI and the Vercel AI SDK to restart the budget. Each client reads a local stream of server-sent events. The demo keeps the rows in your browser.
+
+</Section>
+
+<Section id="install" title="Connecting an AG-UI agent">
+
+Save <a href="/useElicitAgent.js" download="useElicitAgent.js">useElicitAgent.js</a> beside your React component. The demo imports the same file. Install the chart library and the AG-UI client in a React app.
+
+```bash
+npm install elicitjs@alpha d3@7 @ag-ui/client@1
+```
+
+Save the component as `Budget.jsx`. Give each mounted budget a separate `HttpAgent`. Keep `spec` and `send` stable across renders. Changing either value starts a new chart at revision zero.
+
+<details>
+<summary>Copy the React component</summary>
+
+```jsx
+"use client";
+
+import { useMemo } from "react";
+import { HttpAgent } from "@ag-ui/client";
+import {
+  agUI,
+  useElicitAgent,
+} from "./useElicitAgent.js";
+
+const spec = {
+  widget: {
+    type: "allocation",
+    options: ["Rent", "Food", "Travel", "Savings"],
+    value: [35, 20, 15, 10],
+    total: 100,
+    strategy: "cap",
+    step: 1,
+    labels: true,
+  },
+};
+
+export default function Budget() {
+  const send = useMemo(
+    () => agUI(new HttpAgent({ url: "/api/budget" })),
+    [],
+  );
+  const {
+    ref,
+    answer,
+    ready,
+    status,
+    suggest,
+    submit,
+  } = useElicitAgent({ spec, send });
+
+  return (
+    <section>
+      <div ref={ref} />
+      <output>{JSON.stringify(answer)}</output>
+      <button disabled={!ready} onClick={suggest}>
+        Ask the agent
+      </button>
+      <button disabled={!ready} onClick={submit}>
+        Submit budget
+      </button>
+      <p role="status">{status}</p>
+    </section>
+  );
+}
+```
+
+</details>
+
+</Section>
+
+<Section id="server" title="Returning a proposal">
+
+The AG-UI endpoint receives `forwardedProps.elicit` with the request kind, revision, rows, stage and changes since the chart opened. The hook waits 350 ms after the last person edit. Set `delay` in milliseconds to change the wait. An agent edit updates the chart without starting another request. If a run overlaps several edits, the hook queues the newest split.
+
+For a Next.js app, save this handler in `app/api/budget/route.js`. The handler calculates the proposal locally. To use a model, validate the proposed rows and fields on the server before sending operations. Both examples acknowledge submissions without storing the rows. To keep answers, save the rows on the server when `kind` equals `"submit"`.
+
+<details>
+<summary>Copy the AG-UI route</summary>
+
+```js
+export async function POST(request) {
+  const { threadId, runId, forwardedProps } =
+    await request.json();
+  const { kind, rev, data } = forwardedProps.elicit;
+  const events = [
+    { type: "RUN_STARTED", threadId, runId },
+  ];
+  if (kind === "change") {
+    const spent = data
+      .slice(0, 3)
+      .reduce((sum, row) => sum + row.share, 0);
+    events.push({
+      type: "CUSTOM",
+      name: "elicit",
+      value: {
+        baseRev: rev,
+        ops: [
+          {
+            op: "set",
+            index: 3,
+            field: "share",
+            value: 100 - spent,
+          },
+        ],
+      },
+    });
+  }
+  events.push({
+    type: "RUN_FINISHED",
+    threadId,
+    runId,
+  });
+  const stream = events
+    .map(
+      (event) =>
+        "data: " + JSON.stringify(event) + "\n\n",
+    )
+    .join("");
+  return new Response(stream, {
+    headers: { "Content-Type": "text/event-stream" },
+  });
+}
+```
+
+</details>
+
+</Section>
+
+<Section id="ai-sdk" title="Using the Vercel AI SDK">
+
+The AI SDK client sends the same request as `body.elicit`. Install `ai@6`. Replace the `HttpAgent` and `agUI` imports with the imports below. Keep the `useElicitAgent` import. Replace the definition of `send` inside `Budget`.
+
+```js
+import { DefaultChatTransport } from "ai";
+import { aiSDK } from "./useElicitAgent.js";
+
+const send = useMemo(
+  () =>
+    aiSDK(
+      new DefaultChatTransport({ api: "/api/budget" }),
+      "budget",
+    ),
+  [],
+);
+```
+
+Use a distinct chat ID for each budget. The transport sends an empty message list. Read `elicit` from the request body in a dedicated route. Return each proposal as a `data-elicit` part of a UI message stream.
+
+<details>
+<summary>Copy the AI SDK route</summary>
+
+```js
+import {
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+} from "ai";
+
+export async function POST(request) {
+  const { elicit } = await request.json();
+  const { kind, rev, data } = elicit;
+  const stream = createUIMessageStream({
+    execute({ writer }) {
+      if (kind === "submit") return;
+      const spent = data
+        .slice(0, 3)
+        .reduce((sum, row) => sum + row.share, 0);
+      writer.write({
+        type: "data-elicit",
+        data: {
+          baseRev: rev,
+          ops: [
+            {
+              op: "set",
+              index: 3,
+              field: "share",
+              value: 100 - spent,
+            },
+          ],
+        },
+      });
+    },
+  });
+  return createUIMessageStreamResponse({ stream });
+}
+```
+
+</details>
+
+</Section>
+
+<Section id="replies" title="Checking replies">
+
+The hook applies [exchange operations](/agents/co-authoring#exchange) with `actor: "agent"`. Send related operations in one `ops` array. Each later batch must name the revision after the preceding batch. Use `rev` from the hook to display the current revision.
+
+- `stale` means the reply names an older or missing revision. The hook skips the batch.
+- `invalid` means the batch lacks operations or an operation raised a warning or error. Check the row index and the field domain. Valid operations in the batch can still take effect.
+- `error` means the request failed. Check the route and the event format. Call `suggest()` to retry with the current rows.
+- `submitted` means the submission request completed. The hook ignores proposals on submissions. Your server controls storage.
+
+</Section>

@@ -27,6 +27,8 @@ Paste this prompt into your agent. The prompt asks the agent to add the server, 
 
 The agent calls `ask_with_visual` with a JSON spec. The server checks the spec and keeps the chart under a `chartId`, and the host draws the chart as a card in the conversation. You and the agent then change the same rows. When you change the card, the card saves your rows on the server, and the agent reads them with `read_chart`. When the agent writes rows with `update_chart`, the card draws them on its next poll.
 
+When a host streams partial tool arguments, the card previews the title and up to six option labels. For a chart with a row array, the preview shows the row count if the spec supplies no labels. The card enables editing after the server checks the complete spec. Cancelling the call clears the preview.
+
 Step through the conversation below with **Next**. You ask for a diagram to plan a job application, and you and the agent each add to the board. Each tool call shows the input that the agent sent and the result that the server returned, both recorded from the real server. The card on the right shows the board after each step.
 
 <McpDemo id="plan-together" />

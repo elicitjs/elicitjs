@@ -22,6 +22,8 @@ elicitjs/
 └── package.json     workspaces + root scripts
 ```
 
+The AG-UI and Vercel AI SDK example uses `apps/docs/public/useElicitAgent.js`. The live demo imports the same hook that readers download. Test both clients with `npm run verify:browser -- --only=/agents/co-authoring/ag-ui`.
+
 The docs import the library through an `@elicit` → `packages/elicitjs/src` alias, so
 they read your working tree directly: an edit to the library shows up in the docs on
 save, with no build step and no `npm link`. The playground reads the spec's JSON Schema

@@ -198,6 +198,7 @@ export const AGENTS: NavGroup[] = [
       { href: "/agents/co-authoring/json-render", title: "json-render" },
       { href: "/agents/co-authoring/a2ui", title: "A2UI" },
       { href: "/agents/co-authoring/openui", title: "OpenUI" },
+      { href: "/agents/co-authoring/ag-ui", title: "AG-UI & AI SDK" },
     ],
   },
   {

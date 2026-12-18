@@ -71,3 +71,7 @@
 .pleasure span { background: #ffffffd9; padding: 2px 6px; border-radius: 5px; }
 .frame [data-elicit-chart] { margin-bottom: 24px; }
 .energy:nth-last-child(2) { position: absolute; top: 344px; width: 100%; }
+
+.demo button[aria-pressed="true"] { background: var(--foreground); color: var(--background); }
+.demo details { min-width: 0; }
+.demo summary { cursor: pointer; }

@@ -7,6 +7,7 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   agent skill, `packages/elicitjs/skills/elicit/`, the one copy every route serves.
 - `apps/docs` — the documentation site (Next.js) and the library's regression surface. Follow
   `apps/docs/STYLE.md` for any docs prose.
+- The AG-UI and Vercel AI SDK example uses `apps/docs/public/useElicitAgent.js`. The live demo imports the same hook that readers download. Test both clients with `npm run verify:browser -- --only=/agents/co-authoring/ag-ui`.
 - `packages/openui` — OpenUI Lang adapter for React 19. Run `npm test -w elicitjs-openui` and `npm run verify:browser -- --only=/agents/co-authoring/openui`.
 - `packages/a2ui` — A2UI 1.0 React adapter. Test all live adapters with `npm run verify:browser -- --only=/agents`.
 - `packages/json-render` — React adapter for json-render. Run `npm test -w elicitjs-json-render` with Playwright Chromium installed.

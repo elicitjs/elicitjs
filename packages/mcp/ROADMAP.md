@@ -37,8 +37,8 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 - [x] **5.1 [`json-render` adapter](../json-render/README.md)** — React workspace with a `defineCatalog` component and renderer binding ElicitJS rows to `$bindState` / `StateStore`.
 - [x] **5.2 [A2UI adapter](../a2ui/README.md)** — React catalog component for A2UI 1.0 with `@path` bindings and change and submit events. The [live demos](../../apps/docs/app/agents/co-authoring/Live.jsx) compare the host toolbar, json-render and A2UI.
 - [x] **5.3a [OpenUI adapter](../openui/README.md)** — register named chart specs with `defineComponent`, bind rows to a reactive variable and submit through `onAction`. [Live guide](../../apps/docs/app/agents/co-authoring/openui/page.mdx).
-- [ ] **5.3b AG-UI / React** — stream `exchange(chart)` deltas over AG-UI / Vercel AI SDK with a `useElicitAgent` hook.
-- [ ] **5.4 Progressive streaming in MCP card** — handle `app.ontoolinputpartial` in `packages/mcp/ui/src/main.js` for immediate skeleton/preview rendering.
+- [x] **5.3b AG-UI / React** — the [downloadable React hook](../../apps/docs/public/useElicitAgent.js) streams exchange operations through AG-UI and the Vercel AI SDK. The [budget demo](../../apps/docs/app/agents/co-authoring/ag-ui/page.mdx) tests both clients and shows how revision checks preserve drags.
+- [x] **5.4 Progressive streaming in MCP card** — [the card](ui/src/main.js) previews partial arguments as text and placeholders until the server returns the checked chart. Cancellation discards the preview.
 
 ## Phase 6 — Multi-Model Agent Elicitation Benchmark
 

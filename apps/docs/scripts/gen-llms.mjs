@@ -138,7 +138,10 @@ function inline(n) {
     case "code": case "kbd": return tick(textOf(n).replace(/\s+/g, " "));
     case "a": {
       const s = inner().trim();
-      const href = linkUrl(n.props.href);
+      // Downloads point to files. A trailing slash would turn them into routes.
+      const href = n.props.download != null && n.props.href?.startsWith("/")
+        ? SITE + n.props.href
+        : linkUrl(n.props.href);
       return href ? `[${s}](${href})` : s;
     }
     case "img": return `![${n.props.alt || ""}](${linkUrl(n.props.src)})`;

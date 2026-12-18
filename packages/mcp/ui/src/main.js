@@ -475,7 +475,53 @@ function redraw() {
     Object.assign(buttons.submit, { textContent: submitted.text, disabled: submitted.disabled });
 }
 
+// Partial arguments can contain incomplete or invalid specs. Only show text
+// until the server has checked the final call. Never mount a draft exchange.
+const preview = document.getElementById('preview');
+let inputComplete = false;
+let cancelled = false;
+let partialCount = 0;
+let firstPartial;
+let previewFrame = false;
+function finishPreview() {
+    if (!status.title) {
+        status.title = partialCount
+            ? `Partial inputs: ${partialCount}. Preview duration: ${Math.round(performance.now() - firstPartial)} ms. Animation frame during preview: ${previewFrame ? 'yes' : 'no'}.`
+            : 'The card received no partial input before the result.';
+    }
+    inputComplete = true;
+    preview.hidden = true;
+    buttons.reset.disabled = false;
+}
+app.ontoolinputpartial = ({ arguments: args }) => {
+    if (inputComplete || resultSeen || drawn) return;
+    if (++partialCount === 1) {
+        firstPartial = performance.now();
+        requestAnimationFrame(() => { previewFrame = !preview.hidden; });
+    }
+    const spec = args?.spec ?? {};
+    const title = titleOf(spec);
+    const options = spec.widget?.options;
+    const labels = Array.isArray(options)
+        ? options.slice(0, 6).filter(v => typeof v === 'string').map(v => v.slice(0, 40)) : [];
+    preview.querySelector('strong').textContent = typeof title === 'string' ? title.slice(0, 240) : '';
+    preview.querySelector('span').textContent = labels.join(' · ') ||
+        (Array.isArray(spec.data) ? `Rows received: ${spec.data.length}` : '');
+    preview.hidden = false;
+    buttons.reset.disabled = true;
+    say('Receiving the chart…');
+};
+app.ontoolcancelled = () => {
+    if (resultSeen || drawn) return;
+    cancelled = true;
+    input = null;
+    finishPreview();
+    say('Chart cancelled.');
+};
 app.ontoolinput = (params) => {
+    if (cancelled || resultSeen) return;
+    // Keep the preview in place while the server checks the complete input.
+    inputComplete = true;
     input = params.arguments || null;
     say('Checking the chart…');
     // A host that reopens a card may not send the result again: ask the server.
@@ -499,6 +545,8 @@ async function lookUp() {
 
 let lookedUp = false;
 async function onResult(result) {
+    if (cancelled) return;
+    finishPreview();
     resultSeen = true;
     if (result.isError) {
         say('The assistant is revising this chart.');
@@ -541,6 +589,9 @@ app.ontoolresult = onResult;
 app.onhostcontextchanged = hostContext;
 // What is still waiting goes out before the card is torn down.
 app.onteardown = async () => {
+    cancelled = true;
+    input = null;
+    finishPreview();
     stopPolling();
     await flush();
     return {};

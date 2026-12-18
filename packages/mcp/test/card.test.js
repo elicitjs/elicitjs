@@ -37,6 +37,11 @@ bridge.oncalltool = async (p) => {
 };
 bridge.onrequestdisplaymode = async ({ mode }) => { window.__modes.push(mode); bridge.setHostContext({ ...hostContext, displayMode: mode }); return { mode }; };
 bridge.oninitialized = async () => {
+  if (window.__HOST.stream) {
+    await bridge.sendToolInputPartial({ arguments: {} });
+    window.__sent = true;
+    return;
+  }
   await bridge.sendToolInput({ arguments: window.__INPUT });
   if (window.__RESULT) await bridge.sendToolResult(window.__RESULT);
   window.__sent = true;
@@ -100,11 +105,53 @@ describe('the show card', () => {
         await page.mouse.up();
     }
 
+    it('previews partial input as text, then mounts only the checked result', async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame } = await open(SHARES, { host: { stream: true }, messages: true });
+        await frame.waitForSelector('#preview');
+        await page.evaluate(() => window.__bridge.sendToolInputPartial({
+            arguments: { spec: { widget: { question: '<b>Budget</b>', options: ['Rent', null, 'Food'] } } },
+        }));
+        await frame.locator('#preview').filter({ hasText: 'Rent · Food' }).waitFor();
+        expect(await frame.textContent('#preview strong')).toBe('<b>Budget</b>');
+        expect(await frame.locator('#preview b, #chart svg').count()).toBe(0);
+        expect(await frame.isDisabled('#submit')).toBe(true);
+        expect(await page.evaluate(() => [window.__called, window.__contexts])).toEqual([[], []]);
+        await page.evaluate(() => window.__bridge.sendToolInput({ arguments: window.__INPUT }));
+        await frame.locator('#status').filter({ hasText: 'Checking' }).waitFor();
+        expect(await frame.isVisible('#preview')).toBe(true);
+        expect(await frame.locator('#chart svg').count()).toBe(0);
+        await page.evaluate(async () => {
+            await window.__bridge.sendToolResult(window.__RESULT);
+            await window.__bridge.sendToolInputPartial({ arguments: {} });
+        });
+        await frame.waitForSelector('#chart svg');
+        expect(await frame.isHidden('#preview')).toBe(true);
+        expect(await frame.getAttribute('#status', 'title')).toMatch(/Partial inputs: 2.*duration: \d+ ms/);
+        expect(await barsOf(frame)).toHaveLength(4);
+        await page.close();
+    });
+
+    it('discards a cancelled preview and ignores a late result', async (ctx) => {
+        if (!browser) ctx.skip();
+        const { page, frame } = await open(SHARES, { host: { stream: true } });
+        await frame.waitForSelector('#preview');
+        await page.evaluate(async () => {
+            await window.__bridge.sendToolCancelled({ reason: 'Stopped' });
+            await window.__bridge.sendToolResult(window.__RESULT);
+        });
+        await frame.locator('#status').filter({ hasText: 'cancelled' }).waitFor();
+        expect(await frame.isHidden('#preview')).toBe(true);
+        expect(await frame.locator('#chart svg').count()).toBe(0);
+        await page.close();
+    });
+
     it('draws the chart, and a drag reaches the model as context', async (ctx) => {
         if (!browser) ctx.skip();
         const { page, frame } = await open(SHARES);
         await frame.waitForSelector('#chart svg');
         expect(await frame.textContent('#status')).toMatch(/go back to the assistant/);
+        expect(await frame.getAttribute('#status', 'title')).toMatch(/no partial input/);
         // This host takes no message from the card, so there is no Submit.
         expect(await frame.isHidden('#submit')).toBe(true);
 

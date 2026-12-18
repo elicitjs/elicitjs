@@ -764,3 +764,54 @@ test('OpenUI rows and submission (/agents/co-authoring/openui)', async ({ page }
     await settled();
     check('restoring the variable moves the face and keeps the submitted rows', await mouth() > 0 && await saved.innerText() === previous);
 });
+
+test('AG-UI and AI SDK stream budget operations (/agents/co-authoring/ag-ui)', async ({ page }) => {
+    await open('/agents/co-authoring/ag-ui', '#budget svg');
+    const demo = page.locator('#budget');
+    const click = name => demo.getByRole('button', { name, exact: true }).click();
+    const answer = demo.locator('output');
+    for (const protocol of ['AG-UI', 'AI SDK']) {
+        await click(protocol);
+        await click('Ask the agent');
+        await answer.filter({ hasText: 'Savings 30' }).waitFor({ timeout: 6000 });
+        check(protocol + ' applies one proposal', (await answer.innerText()).includes('Revision 1'));
+        await click('Submit budget');
+        await demo.getByText('The agent received your budget.').waitFor({ timeout: 6000 });
+        check(protocol + ' does not echo the agent edit', await demo.locator('pre').count() === 2);
+        const messages = await demo.locator('pre').allTextContents();
+        const { message } = JSON.parse(messages[0]);
+        check(protocol + ' submits the revised rows', message.kind === 'submit' && message.rev === 1 && message.data[3].share === 30);
+    }
+});
+
+test('AG-UI preserves a drag during a proposal (/agents/co-authoring/ag-ui)', async ({ page }) => {
+    await open('/agents/co-authoring/ag-ui', '#budget svg');
+    const demo = page.locator('#budget');
+    const bar = demo.locator('svg rect.mark').first();
+    await bar.scrollIntoViewIfNeeded();
+    // Hold the first simulated response until the drag has committed.
+    await page.evaluate(() => {
+        const schedule = window.setTimeout;
+        window.setTimeout = (fn, ms, ...args) => {
+            if (ms !== 800) return schedule(fn, ms, ...args);
+            window.setTimeout = schedule;
+            window.releaseProposal = fn;
+            return 0;
+        };
+    });
+    await demo.getByRole('button', { name: 'Ask the agent' }).click();
+    await page.waitForFunction(() => !!window.releaseProposal);
+    const box = await bar.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + 3);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + 23, { steps: 5 });
+    await page.mouse.up();
+    const answer = demo.locator('output');
+    const rent = Number(/Rent (\d+)/.exec(await answer.innerText())[1]);
+    check('the drag reduces rent', rent < 35);
+    await page.evaluate(() => window.releaseProposal());
+    await answer.filter({ hasText: 'Savings ' + (65 - rent) }).waitFor({ timeout: 6000 });
+    const messages = (await demo.locator('pre').allTextContents()).map(text => JSON.parse(text));
+    check('only the fresh reply advances the revision', (await answer.innerText()).includes('Revision ' + (messages[0].message.rev + 1)));
+    check('the agent sees the person edit', messages.length === 2 && messages[0].message.data[0].share === rent);
+});
