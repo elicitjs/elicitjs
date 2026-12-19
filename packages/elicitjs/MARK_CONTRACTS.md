@@ -411,7 +411,7 @@ missing end is the baseline (`spanEnds` in `plot/mark.js`).
    sets `supportsStack`, so `edit.stack.*` inverts through the layout that drew it.
 7. A mark that draws ONE row as MANY nodes states the row's whole shape as
    `node.effectShape` (a plain geometry node), or a hover/selection outline rings whichever
-   node the effects pass finds first — a waffle's cell 0 rather than its block.
+   node the effects pass finds first — a waffle's cell 0 rather than its filled cells.
 8. Pictures follow CSS. `image` is a shape's background image and `src` is `plot.image`'s
    <img>; both are raw URLs whose settings (`fit`, `position`, and on `image`, `repeat`)
    are params of the channel. A mark that draws one lists it in `rawChannels` and stamps

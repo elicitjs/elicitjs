@@ -250,7 +250,7 @@ export function outlineColor(node, outline) {
 
 /**
  * An outline overlay around one scene node, in a state's appearance. A datum drawn
- * as many nodes (a waffle's cells) declares its whole shape as `node.effectShape`,
+ * as many nodes (a waffle's cells) declares the shape to trace as `node.effectShape`,
  * and the outline traces that instead.
  * @param {any} mark the scene node to outline
  * @param {any} state a resolved state config
@@ -258,11 +258,10 @@ export function outlineColor(node, outline) {
  */
 export function outlineNodes(mark, state) {
     if (!mark || !state || state.enabled === false || !state.outline) return [];
-    // Nothing is drawn there to trace: a glyph's hit circle, or a part painted
-    // `none` (a composite's unlit window).
-    if (mark.hit || paintsNothing(mark)) return [];
-    // Trace the declared shape instead. It has no effectShape itself, so this
-    // recurses once.
+    // A glyph's hit circle draws nothing to trace.
+    if (mark.hit) return [];
+    // Trace the declared shape instead, even from a cell painted transparent. It
+    // has no effectShape itself, so this recurses once.
     if (mark.effectShape) {
         // It reads the mark's paint, so an `auto` outline takes the datum's colour.
         return outlineNodes(
@@ -273,6 +272,8 @@ export function outlineNodes(mark, state) {
             state,
         );
     }
+    // A part painted `none` (a composite's unlit window) has nothing to trace.
+    if (paintsNothing(mark)) return [];
     const { width, dash, opacity } = state.outline;
     const pad = state.outline.padding || 0;
     // A stroked-only node is re-stroked wider than itself so the trace engulfs the

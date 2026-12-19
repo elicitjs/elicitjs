@@ -43,6 +43,46 @@ export function waffleLayout({ totalCells, thickness, blockLen, multiple: multip
     return { totalCells, multiple, rows, cellSize };
 }
 
+/**
+ * The outline of a row's filled cells as a path `d`: the full rows plus the
+ * part-filled row, traced on the cells' edges. With nothing filled it traces
+ * the first cell. `round` rounds the outer corners (circle and glyph cells).
+ * `at(a, v)` maps a point across the band and out from the baseline to screen.
+ * @param {{ filled: number, multiple: number, cellSize: number, gap: number, round: number,
+ *   at: (a: number, v: number) => number[] }} o
+ * @returns {string}
+ */
+function fillOutline({ filled, multiple, cellSize: cs, gap, round, at }) {
+    const n = Math.max(1, filled);
+    const full = Math.floor(n / multiple);
+    const rem = n % multiple;
+    const g = gap / 2;
+    const across = multiple * cs - g;
+    // [a, v, convex]
+    /** @type {[number, number, boolean][]} */
+    const pts = rem === 0
+        ? [[g, g, true], [across, g, true], [across, full * cs - g, true], [g, full * cs - g, true]]
+        : full === 0
+            ? [[g, g, true], [rem * cs - g, g, true], [rem * cs - g, cs - g, true], [g, cs - g, true]]
+            : [[g, g, true], [across, g, true], [across, full * cs - g, true],
+                [rem * cs - g, full * cs - g, false], [rem * cs - g, (full + 1) * cs - g, true],
+                [g, (full + 1) * cs - g, true]];
+    const fmt = (/** @type {number} */ a, /** @type {number} */ v) => at(a, v).map((c) => Math.round(c * 100) / 100).join(',');
+    let d = '';
+    pts.forEach(([a, v, convex], i) => {
+        const [pa, pv] = pts[(i + pts.length - 1) % pts.length];
+        const [na, nv] = pts[(i + 1) % pts.length];
+        const inLen = Math.hypot(a - pa, v - pv);
+        const outLen = Math.hypot(na - a, nv - v);
+        const r = convex ? Math.min(round, inLen / 2, outLen / 2) : 0;
+        if (!(r > 0)) { d += `${d ? 'L' : 'M'}${fmt(a, v)}`; return; }
+        const ea = a - ((a - pa) / inLen) * r, ev = v - ((v - pv) / inLen) * r;
+        const xa = a + ((na - a) / outLen) * r, xv = v + ((nv - v) / outLen) * r;
+        d += `${d ? 'L' : 'M'}${fmt(ea, ev)}Q${fmt(a, v)} ${fmt(xa, xv)}`;
+    });
+    return d + 'Z';
+}
+
 /** @param {any} scale @returns {[number, number]} */
 function domainExtent(scale) {
     const d = scale && scale.domainConfig;
@@ -201,26 +241,29 @@ export function waffle(options = {}) {
                 // Pixel direction away from the baseline.
                 const valueDir = vertical ? -1 : 1;
 
-                // The whole grid as one rect, stamped on every cell so an effect
-                // outline rings the block, not a single cell.
-                const blockAcross = bandStart + bandInset + gap / 2;
-                const blockAlong = Math.min(baseline, baseline + valueDir * rows * cellSize) + gap / 2;
-                const acrossLen = Math.max(0, multiple * cellSize - gap);
-                const alongLen = Math.max(0, rows * cellSize - gap);
-                const effectShape = {
-                    type: 'rect',
-                    x: vertical ? blockAcross : blockAlong,
-                    y: vertical ? blockAlong : blockAcross,
-                    width: vertical ? acrossLen : alongLen,
-                    height: vertical ? alongLen : acrossLen,
-                };
-
                 // Fill level through encodeChannel, rounded to whole cells.
                 const level = encodeChannel(scales, channels, valueChannel, d, baseline, i, currentData);
                 // Signed along the fill direction: a level on the far side of the baseline
                 // (below the domain minimum) fills nothing.
                 const fillFraction = ((level - baseline) * valueDir) / blockLen;
                 const filled = clamp(Math.round(fillFraction * totalCells), 0, totalCells);
+
+                // The filled cells' outline, stamped on every cell so a hover or
+                // selection traces the row's fill, not one cell.
+                const effectShape = {
+                    type: 'path',
+                    d: fillOutline({
+                        filled, multiple, cellSize, gap,
+                        round: shape === 'circle' || glyph !== undefined ? drawSize / 2 : 0,
+                        at: (/** @type {number} */ a, /** @type {number} */ v) => {
+                            const across = bandStart + bandInset + a;
+                            const along = baseline + valueDir * v;
+                            return vertical ? [across, along] : [along, across];
+                        },
+                    }),
+                    fill: style.fill,
+                    stroke: style.stroke,
+                };
 
                 for (let idx = 0; idx < totalCells; idx++) {
                     const row = Math.floor(idx / multiple); // 0 at the baseline
