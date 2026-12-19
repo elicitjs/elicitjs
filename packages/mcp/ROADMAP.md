@@ -43,3 +43,11 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 ## Phase 6 — Multi-Model Agent Elicitation Benchmark
 
 - [ ] **6.1 Automated multi-model eval harness** — evaluate frontier + fast/small models across widgets, custom marks+constraints, novel glyphs, multi-view inputs, and co-editing; track 1st-shot validity (raw vs. repaired), gesture-coverage pass rate, tokens/turns to clean card, and co-edit preservation.
+
+## Future transports & packaging
+
+Carried forward from the retired `packages/mcp/PROPOSAL.md` (Phases 0–4 of that proposal are shipped):
+
+- [ ] **App-provided tools adapter** — bind `exchange(chart)` directly to MCP Apps app-provided tools once the draft spec stabilizes across hosts.
+- [ ] **Additional transports** — localhost WebSocket page for terminal agents (true push) and streamable HTTP with a pluggable session store.
+- [ ] **Distribution & CSP** — `.mcpb` packaging, a d3-inlined standalone browser bundle for zero-bundler pages, and exposing scene-node image `href`s via `view.js` so hosts can auto-populate `_meta.ui.csp.resourceDomains` for map tiles.

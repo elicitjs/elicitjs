@@ -19,6 +19,7 @@ elicitjs/
 ├── apps/
 │   └── docs/        the documentation site (Next.js), and the regression surface
 ├── brand/           the open-letter wordmarks, icons and type rules (see its README)
+├── proposals/       unified index of design proposals, roadmaps and future ideas
 └── package.json     workspaces + root scripts
 ```
 
@@ -268,7 +269,7 @@ this codebase is expected to preserve. Read them, `packages/elicitjs/ARCHITECTUR
 
 `packages/mcp` is `elicitjs-mcp`, an MCP server that lets an assistant show ElicitJS charts to a person,
 look up the grammar and docs, and check, answer and render a spec. The docs' `/agents/mcp` section documents it for users;
-its [README](packages/mcp/README.md) covers the source and tests; `packages/mcp/PROPOSAL.md` is the proposal for agent interfaces.
+its [README](packages/mcp/README.md) covers the source and tests; [packages/mcp/ROADMAP.md](packages/mcp/ROADMAP.md) tracks the agent UI generation roadmap.
 
 It depends on the library as the `elicitjs` workspace package, so it runs your working tree.
 Two of its files are built from the rest of the repo and committed:

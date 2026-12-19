@@ -18,11 +18,13 @@ ElicitJS monorepo (npm workspaces). One lockfile at the root; run commands from 
   `apps/docs/app/agents/mcp/_demos/recorded.json`, from the steps in `scenarios.json` there.
   The guides under `/agents/co-authoring` cover host actions, json-render, A2UI and OpenUI.
   The docs' `/agents` section documents the Agent SDK and MCP server for its users; `packages/mcp/README.md` covers its
-  source and tests; `PROPOSAL.md` there is the agent interface proposal.
+  source and tests; `packages/mcp/ROADMAP.md` tracks the agent UI generation roadmap.
 - `brand/` — the lab's type system: the open-letter wordmarks and icons for the lab, Elicit.js
   and DiaCode, outlined from Raleway by `python3 brand/build.py` (needs fontTools). The script
   also writes the docs' `app/icon.svg` and `components/site/brand-marks.ts`; edit the letters in
   `build.py`, never those files. `brand/README.md` has the rules.
+- `proposals/` — unified index (`proposals/README.md`) of design proposals, explorations,
+  roadmaps, and deferred work across the monorepo.
 
 The accessibility coverage matrix lives in `ACCESSIBILITY_ROADMAP.md`. Test the semantic view and descriptor controls with `npm test -- semantics`.
 
