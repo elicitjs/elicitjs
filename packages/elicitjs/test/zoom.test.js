@@ -402,3 +402,149 @@ describe('the view in a JSON spec', () => {
         expect(typeof recorder).toBe('function');
     });
 });
+
+describe('chart.view programmatic zoom, pan, reset and get', () => {
+    it('zooms in and out about the plot centre in one change and one undo step', async () => {
+        const { el, changes } = chart({ view: { edits: [edit.view.zoom(), edit.view.pan()] } });
+        await tick();
+
+        expect(el.view.get()).toMatchObject({
+            level: 1,
+            levels: { x: 1, y: 1 },
+            domains: { x: [0, 100], y: [0, 10] },
+            zoomed: false,
+        });
+
+        // Zoom in 2x about centre -> [25, 75] and [2.5, 7.5], one change, one undo step.
+        expect(el.view.zoomBy(2)).toBe(true);
+        expect(changes.length).toBe(1);
+        expect(el.getSchema().x.domain).toEqual([25, 75]);
+        expect(el.getSchema().y.domain).toEqual([2.5, 7.5]);
+        const st = el.view.get();
+        expect(st.level).toBeCloseTo(2, 6);
+        expect(st.levels.x).toBeCloseTo(2, 6);
+        expect(st.levels.y).toBeCloseTo(2, 6);
+        expect(st.zoomed).toBe(true);
+        // Returned domains are copies.
+        st.domains.x[0] = -999;
+        expect(el.getSchema().x.domain[0]).toBe(25);
+
+        // One undo restores both axes at once.
+        el.undo();
+        expect(el.getSchema().x.domain).toEqual([0, 100]);
+        expect(el.getSchema().y.domain).toEqual([0, 10]);
+
+        // Zoom out past declared stops at declared (limit: 'declared' default).
+        expect(el.view.zoomBy(0.5)).toBe(false);
+        expect(el.getSchema().x.domain).toEqual([0, 100]);
+    });
+
+    it('zooms about an explicit inner focal point and keeps that data value pinned', async () => {
+        const { el } = chart({ view: { edits: [edit.view.zoom()] } });
+        await tick();
+        // Inner plot is 280 x 180; x=70 is 25% across -> value 25, y=45 is 25% down -> value 7.5.
+        const focus = { x: 70, y: 45 };
+        const xBefore = el.scale('x').invert(focus.x);
+        const yBefore = el.scale('y').invert(focus.y);
+        expect(el.view.zoomBy(2, focus)).toBe(true);
+        expect(el.scale('x').invert(focus.x)).toBeCloseTo(xBefore, 6);
+        expect(el.scale('y').invert(focus.y)).toBeCloseTo(yBefore, 6);
+    });
+
+    it('inherits declared edit.view.zoom / pan defaults and lets call options override them', async () => {
+        const { el } = chart({
+            view: { edits: [edit.view.zoom({ channels: ['x'], max: 4 }), edit.view.pan({ channels: ['x'] })] },
+        });
+        await tick();
+        // Inherits channels: ['x'] and max: 4.
+        expect(el.view.zoomBy(10)).toBe(true);
+        expect(el.getSchema().x.domain).toEqual([37.5, 62.5]);
+        expect(el.getSchema().y.domain).toEqual([0, 10]);
+        // Single-axis zoom reports that axis's level.
+        expect(el.view.get().level).toBeCloseTo(4, 6);
+
+        // Override channels to zoom y too, and limit: false to zoom out past declared.
+        expect(el.view.zoomBy(0.5, { channels: ['y'], limit: false })).toBe(true);
+        expect(el.getSchema().y.domain).toEqual([-5, 15]);
+    });
+
+    it('pans by inner pixels, clamps to limit, and resets all moved axes in one undo step', async () => {
+        const { el, changes } = chart({ view: undefined }); // works even without spec.view!
+        await tick();
+        expect(el.view.zoomBy(2)).toBe(true); // x: [25, 75], y: [2.5, 7.5]
+        changes.length = 0;
+
+        // Inner width is 280 -> 50 units across 280px. Panning +56px moves content right -> window shifts left by 10.
+        expect(el.view.panBy(56, 0)).toBe(true);
+        expect(changes.length).toBe(1);
+        expect(el.getSchema().x.domain[0]).toBeCloseTo(15, 6);
+        expect(el.getSchema().x.domain[1]).toBeCloseTo(65, 6);
+
+        // Pan hard past left bound -> stops at [0, 50] preserving span.
+        expect(el.view.panBy(500, 0)).toBe(true);
+        expect(el.getSchema().x.domain[0]).toBeCloseTo(0, 6);
+        expect(el.getSchema().x.domain[1]).toBeCloseTo(50, 6);
+
+        // Reset restores both axes in one change and one undo step.
+        changes.length = 0;
+        expect(el.view.reset()).toBe(true);
+        expect(changes.length).toBe(1);
+        expect(el.getSchema().x.domain).toEqual([0, 100]);
+        expect(el.getSchema().y.domain).toEqual([0, 10]);
+        expect(el.view.get().zoomed).toBe(false);
+        // Resetting when already at declared is a no-op.
+        expect(el.view.reset()).toBe(false);
+        expect(changes.length).toBe(1);
+
+        el.undo();
+        expect(el.getSchema().x.domain[0]).toBeCloseTo(0, 6);
+        expect(el.getSchema().x.domain[1]).toBeCloseTo(50, 6);
+    });
+
+    it('works on a multi-table network chart and warns on invalid arguments or destroyed charts', async () => {
+        const el = Elicit({
+            width: 400, height: 300, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: {
+                        role: 'nodes',
+                        fields: {
+                            id: { type: 'categorical', key: true },
+                            x: { type: 'quantitative', domain: [0, 400] },
+                            y: { type: 'quantitative', domain: [0, 300] },
+                        },
+                    },
+                    links: { role: 'links', fields: { source: { type: 'source' }, target: { type: 'target' } } },
+                },
+            },
+            data: { nodes: [{ id: 'a', x: 100, y: 100 }, { id: 'b', x: 300, y: 200 }], links: [{ source: 'a', target: 'b' }] },
+            marks: [plot.link(), plot.point({ channels: { x: { field: 'x' }, y: { field: 'y' } } })],
+        });
+        attach(el);
+        await tick();
+
+        expect(el.view.zoomBy(2)).toBe(true);
+        expect(el.getSchema().tables.nodes.x.domain).toEqual([100, 300]);
+        expect(el.getSchema().tables.nodes.y.domain).toEqual([75, 225]);
+        expect(el.view.panBy(-40, 20)).toBe(true);
+        expect(el.getSchema().tables.nodes.x.domain).toEqual([120, 320]);
+        expect(el.view.reset()).toBe(true);
+        expect(el.getSchema().tables.nodes.x.domain).toEqual([0, 400]);
+
+        const seen = [];
+        const { onWarning } = await import('../src/index.js');
+        setWarnings(true);
+        const off = onWarning((w) => seen.push(w.code));
+        expect(el.view.zoomBy(0)).toBe(false);
+        expect(el.view.panBy(NaN, 0)).toBe(false);
+        el.destroy();
+        expect(el.view.zoomBy(2)).toBe(false);
+        expect(el.view.panBy(10, 0)).toBe(false);
+        expect(el.view.reset()).toBe(false);
+        off();
+        setWarnings(false);
+        expect(seen).toContain('invalid-value');
+        expect(seen).toContain('bad-call');
+    });
+});

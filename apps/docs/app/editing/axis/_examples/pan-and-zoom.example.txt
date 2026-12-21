@@ -65,21 +65,8 @@ const chart = Elicit({
 });
 mount(chart.dom());
 
-// The schema declares `week` from 0 to 52.
-const [LO, HI] = [0, 52];
-const zoomBy = (k) => {
-  const [lo, hi] = chart.getSchema().week.domain;
-  const half = Math.max(
-    2,
-    Math.min((hi - lo) * k, HI - LO) / 2,
-  );
-  const mid = Math.min(
-    Math.max((lo + hi) / 2, LO + half),
-    HI - half,
-  );
-  chart.setDomain("week", [mid - half, mid + half]);
-};
-
+// `chart.view.zoomBy()` inherits `channels: ["x"]` and
+// `minSpan: 4` from `edit.view.zoom()` above.
 const controls = document.createElement("div");
 controls.style.cssText =
   "display:flex;gap:8px;align-items:center;margin-top:10px;font:12px system-ui";
@@ -91,15 +78,15 @@ const addButton = (label, onclick) => {
     "padding:4px 10px;border:1px solid #BCC9D4;border-radius:6px;background:transparent;color:inherit;cursor:pointer";
   controls.append(b);
 };
-addButton("Zoom in", () => zoomBy(0.5));
-addButton("Zoom out", () => zoomBy(2));
-addButton("Reset", () => chart.setDomain("week", null));
+addButton("Zoom in", () => chart.view.zoomBy(2));
+addButton("Zoom out", () => chart.view.zoomBy(0.5));
+addButton("Reset", () => chart.view.reset());
 const readout = document.createElement("span");
 controls.append(readout);
 mount(controls);
 
 const show = () => {
-  const [lo, hi] = chart.getSchema().week.domain;
+  const [lo, hi] = chart.view.get().domains.x;
   readout.textContent = `weeks ${lo.toFixed(1)} – ${hi.toFixed(1)}`;
 };
 chart.on("change", show);

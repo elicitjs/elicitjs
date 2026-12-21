@@ -155,3 +155,30 @@ describe('magnify on a map', () => {
         expect(a1.cx - a0.cx).toBeCloseTo(30, 2);
     });
 });
+
+describe('chart.view on a map', () => {
+    it('zooms, pans, reads level and resets a projected map in single undo steps', async () => {
+        const el = map({}, { max: 4 });
+        await tick();
+        const [a0] = pins(el);
+        expect(el.view.get().level).toBeCloseTo(1, 5);
+        expect(el.view.get().zoomed).toBe(false);
+
+        expect(el.view.zoomBy(2, { x: a0.cx, y: a0.cy })).toBe(true);
+        const afterZoom = el.view.get();
+        expect(afterZoom.level).toBeCloseTo(2, 2);
+        expect(afterZoom.zoomed).toBe(true);
+        expect(pins(el)[0].cx).toBeCloseTo(a0.cx, 2);
+        expect(pins(el)[0].cy).toBeCloseTo(a0.cy, 2);
+
+        const [a1] = pins(el);
+        expect(el.view.panBy(30, 15)).toBe(true);
+        expect(pins(el)[0].cx - a1.cx).toBeCloseTo(30, 1);
+        expect(pins(el)[0].cy - a1.cy).toBeCloseTo(15, 1);
+
+        expect(el.view.reset()).toBe(true);
+        expect(el.view.get().level).toBeCloseTo(1, 5);
+        expect(el.view.get().zoomed).toBe(false);
+        expect(el.view.reset()).toBe(false);
+    });
+});
