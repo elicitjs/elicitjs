@@ -391,10 +391,10 @@ export function Story() {
         <p className="story-kicker">How it works</p>
         <h2 id="story-title">Building an interface from a question</h2>
         <p>
-          Elicit.js builds an interface from the data you want back, the marks that draw the data, the
-          edits that change it and the constraints that correct each change. Each step below adds one
-          part. Scroll to run the step&rsquo;s gesture on the live interface beside it, or try the
-          gesture yourself.
+          Elicit.js builds an interface from the data you want back, the marks that draw the rows, the
+          edits that change the rows and the constraints that correct each change. Each step below adds
+          one piece of the spec. Scroll to run each step&rsquo;s gesture on the live interface, or make
+          the gesture yourself.
         </p>
       </header>
 

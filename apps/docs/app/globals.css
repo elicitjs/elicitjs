@@ -101,7 +101,9 @@
 
   --background: var(--neutral-950);
   --foreground: var(--neutral-100);
-  --card: color-mix(in oklab, var(--neutral-900) 55%, var(--neutral-950));
+  /* Keep the dark surfaces as single mixes with black. Mixing two nested
+     colour mixes can crash WebKit. Neutral 950 is 62% of neutral 900. */
+  --card: color-mix(in oklab, var(--neutral-900) 82.9%, black);
   --card-foreground: var(--neutral-100);
   --popover: var(--neutral-900);
   --popover-foreground: var(--neutral-100);
@@ -137,7 +139,7 @@
   --brand-text: var(--teal-300);
   --link: var(--teal-300);
   --link-hover: var(--teal-200);
-  --surface-subtle: color-mix(in oklab, var(--neutral-900) 70%, var(--neutral-950));
+  --surface-subtle: color-mix(in oklab, var(--neutral-900) 88.6%, black);
   --surface-muted: var(--neutral-900);
   --border-strong: oklch(1 0 0 / 18%);
   --faint-foreground: var(--neutral-400);
@@ -146,7 +148,7 @@
   --code-foreground: var(--neutral-100);
   --code-muted: var(--neutral-400);
   --code-border: oklch(1 0 0 / 8%);
-  --code-chrome: color-mix(in oklab, var(--neutral-900) 45%, var(--code));
+  --code-chrome: color-mix(in oklab, var(--neutral-900) 68.87%, black);
   --syntax-keyword: var(--violet-300);
   --syntax-function: var(--sky-300);
   --syntax-property: var(--neutral-200);

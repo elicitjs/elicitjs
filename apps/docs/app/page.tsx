@@ -3,7 +3,7 @@ import { Landing } from '../components/landing/Landing';
 export const metadata = {
   title: 'Elicit.js',
   description:
-    'Unlike other UI libraries, you are not limited to a set of predefined components like buttons, checkboxes, and dropdowns. Almost anything can be a way for users to give you inputs. Elicit.js builds them from a concise, declarative grammar.',
+    'Elicit.js builds inputs from a concise, declarative grammar. Besides buttons, checkboxes and dropdowns, you can ask people to answer with a chart, a glyph or a diagram.',
 };
 
 export default function Home() {

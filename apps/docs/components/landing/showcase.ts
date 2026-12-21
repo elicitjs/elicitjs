@@ -164,7 +164,7 @@ const face: Showcase = {
     { text: 'Drag the mouth up to smile, down to frown', at: piece('face/mouth'), side: 'left' },
     { text: 'Drag an eye to open it wider', at: piece('face/eye-right'), side: 'right' },
   ],
-  changes: "The mood colours the tagline: warm when it smiles, cool when it frowns. Wider eyes, brighter colour.",
+  changes: "The face's mood colours the tagline: warm for a smile, cool for a frown. Wider eyes make the colour brighter.",
   spec: tile('face').spec,
   page: ([d]: any[]) => {
     const v = d?.valence ?? 0.3, a = d?.arousal ?? 0.1;
@@ -261,7 +261,7 @@ const sets: Showcase = {
   notes: [
     { text: 'Drag a word into Asks to put it on the first reel', at: labelled('feature-0', 'your team', 'circle'), side: 'right' },
   ],
-  changes: 'The bubbles in "Asks" are the words on the tagline\'s first reel.',
+  changes: 'The words in "Asks" fill the tagline\'s first reel.',
   spec: () => ({
     width: 520, height: 320, axes: false, margins: { top: 24, right: 14, bottom: 14, left: 14 },
     schema: nested(['set', 'item'], { r: { type: 'quantitative', domain: [0, 300], default: 30 } }),
@@ -311,9 +311,9 @@ const map: Showcase = {
   id: 'map', word: 'maps', kind: 'Charts', what: 'Drop pins on a map', href: '/marks/geo/points',
   notes: [
     { text: 'Drag a pin to move it', at: piece('feature-1', undefined, 0, 'circle'), side: 'left' },
-    { text: 'Click anywhere to drop another', at: spot(0.8, 0.75), side: 'right' },
+    { text: 'Click the map to drop another pin', at: spot(0.8, 0.75), side: 'right' },
   ],
-  changes: 'Each pin puts a dot behind the tagline, where it sits on the map.',
+  changes: 'Each pin puts a dot behind the tagline, at the pin\'s place on the map.',
   spec: tile('map').spec,
   page: (rows: any[]) => ({
     pins: rows.map((d) => [
@@ -406,7 +406,7 @@ const cardSort: Showcase = {
 const waffle: Showcase = {
   id: 'waffle', word: 'waffles', kind: 'Charts', what: 'Paint a proportion', href: '/marks/waffle',
   notes: [{ text: 'Click a square to paint that much of the hero', at: middleRowEnd('feature-2', 'right'), side: 'right' }],
-  changes: 'The same share of the space above is painted, from the bottom up.',
+  changes: 'The same share of the hero fills with colour, from the bottom up.',
   spec: (ink) => ({ ...tile('waffle').spec(ink), data: [{ cat: 'belief', value: 0.1 }] }),
   page: ([d]: any[]) => ({ fill: d?.value ?? 0 }),
 };
@@ -467,8 +467,8 @@ const likert: Showcase = {
 
 const hourglass: Showcase = {
   id: 'hourglass', word: 'hourglasses', kind: 'Glyphs', what: 'Estimate a duration', href: '/case-studies/glyphs',
-  notes: [{ text: 'Drag the sand: the more, the longer between peeks', at: piece('composite/0'), side: 'right' }],
-  changes: 'Each week of sand is 1.2 seconds between the tagline\'s peeks. No sand, no peeks.',
+  notes: [{ text: 'Drag the sand to set the time between peeks', at: piece('composite/0'), side: 'right' }],
+  changes: 'Each week of sand adds 1.2 seconds between the tagline\'s peeks. With no sand, the tagline stops peeking.',
   spec: tile('hourglass').spec,
   page: ([d]: any[]) => ({ peekEvery: (d?.weeks ?? 4) * 1200 }),
 };

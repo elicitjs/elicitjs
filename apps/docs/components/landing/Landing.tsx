@@ -102,11 +102,9 @@ export function Landing() {
             />
             {!hidden.has('Subtitle') && (
               <p className="landing-sub">
-                Unlike other UI libraries,{' '}
-                <b className="landing-sub-who">{subject === 'you' ? 'you are' : `${subject} is`}</b> not
-                limited to a set of predefined components like buttons, checkboxes, and dropdowns. Almost
-                anything can be a way for users to give <b className="landing-sub-who">{subject}</b> inputs.
-                Elicit.js builds them from a concise, declarative grammar.
+                Elicit.js builds inputs from a concise, declarative grammar. Besides buttons, checkboxes
+                and dropdowns, <b className="landing-sub-who">{subject}</b> can ask people to answer with a
+                chart, a glyph or a diagram.
               </p>
             )}
             {!hidden.has('Buttons') && <div className="landing-actions">{order.map((k) => buttons[k])}</div>}

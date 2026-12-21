@@ -5,7 +5,7 @@
  * on four lines, the wordmark set in the sentence and both bracketed words reels. Until you touch one, each reel now and then
  * peeks at the word above it and the word below, the way someone peeks round
  * a door: a small dip, a look, then a spring back. Drag a reel up or down,
- * scroll over it, tap it, or focus it and use the arrow keys.
+ * tap it, or focus it and use the wheel or arrow keys.
  */
 import { useEffect, useRef, type ReactNode } from 'react';
 import { ElicitWordmark } from '@/components/site/brand';
@@ -123,7 +123,7 @@ export function Tagline({ what, onWhat, onWho, who, peekEvery = 4800, underline,
         r.drag = { y0: e.clientY, b: -r.i * u(), moved: 0 };
       };
       const move = (e: PointerEvent) => {
-        if (!r.drag) return;
+        if (!r.drag || e.pointerType === 'touch') return;
         const dy = (e.clientY - r.drag.y0) / scale();
         r.drag.moved = Math.max(r.drag.moved, Math.abs(dy));
         let y = r.drag.b + dy;
@@ -137,12 +137,18 @@ export function Tagline({ what, onWhat, onWho, who, peekEvery = 4800, underline,
         el.classList.remove('is-grabbing');
         const { y0, b, moved } = r.drag;
         r.drag = null;
+        // A vertical swipe belongs to the page. Only a tap turns the reel.
+        if (e.type === 'pointercancel') {
+          put(-r.i * u());
+          return;
+        }
         const dy = (e.clientY - y0) / scale();
         if (moved < 4) r.set((r.i + 1) % items.length);
         else r.set(Math.round(-(b + dy) / u()));
       };
       let wheelAt = 0;
       const wheel = (e: WheelEvent) => {
+        if (e.ctrlKey || document.activeElement !== el) return;
         e.preventDefault();
         touch();
         const now = performance.now();
