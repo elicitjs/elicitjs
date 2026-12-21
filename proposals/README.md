@@ -10,8 +10,11 @@ Use this folder to store new proposals, explorations, and architectural RFCs bef
 
 | Document | Scope | Status | Summary |
 | --- | --- | --- | --- |
+| [widget-contracts.md](./widget-contracts.md) | Widgets, SDK and MCP | Proposed first step | Help authors choose a widget, share option checks and answer descriptions, and give contributors a checklist for adding techniques. |
+| [elicitation-layer.md](./elicitation-layer.md) | Optional authoring layer | Proposed experiment | After the widget pilot, test whether an answer definition and a choice of technique can simplify existing ElicitJS instruments. |
 | [intelligent-inputs-and-agents-demo.md](./intelligent-inputs-and-agents-demo.md) | Docs (`/agents`), positioning, demos | Exploring | Positioning Elicit.js as **Intelligent Inputs** alongside OpenAI’s Intelligent UI; 4-step *Minimal core → Visual polish → Host card → Agent loop* walkthroughs using short, pure Elicit.js JSON specs. |
 | [transforms.md](./transforms.md) | Core library (`packages/elicitjs`) | Exploring | Treating **transformations** as a primary idea: (A) origin-preserving geometric transforms / pivots on `track` and `shape`, and (B) data/coupling transforms so one elicited value can drive and stay synced across multiple rows or derived fields. |
+| [view-pan-interactions.md](./view-pan-interactions.md) | Core library (`packages/elicitjs`) | Exploring | Safety and interaction-model analysis for panning over marks (`edit.view.pan` press priority, Space+drag / middle-button drag) and trackpad two-finger wheel pan (`edit.view.pan({ gesture: 'wheel' })`). |
 | [library-backlog.md](./library-backlog.md) | Core library (`packages/elicitjs`) | Open backlog | Cleaned, verified open items consolidated from the retired `packages/elicitjs/TODO.md` and `packages/elicitjs/IDEA.md` (count stacks, interaction shaders, `rotate` default pick, easing agent writes, click-to-set, geo/polygon/tool follow-ups, exploratory ideas). |
 
 ---
@@ -32,7 +35,9 @@ Use this folder to store new proposals, explorations, and architectural RFCs bef
 - [ ] Decide whether **Star trails** waits for geometric/data transforms or uses a compact curated spec first.
 
 ### Core library (`packages/elicitjs`)
+- [ ] Pilot [widget contracts](./widget-contracts.md), then evaluate the [optional authoring layer](./elicitation-layer.md) against the improved widgets.
 - [ ] Evaluate geometric transforms (origin-preserving placement/rotation around a pivot) and data/coupling transforms ([transforms.md](./transforms.md)).
+- [ ] Evaluate safety constraints for panning over marks and trackpad two-finger wheel pan ([view-pan-interactions.md](./view-pan-interactions.md)).
 - [ ] Dual-view accessible HTML controls & single Tab stop ([ACCESSIBILITY_ROADMAP.md](../ACCESSIBILITY_ROADMAP.md)).
 - [ ] Stacked bars of counts (`edit.stack.extent`?) ([library-backlog.md](./library-backlog.md#1-stacked-bars-of-counts--an-edit-that-changes-the-total)).
 - [ ] Interaction shaders on effect states ([library-backlog.md](./library-backlog.md#2-interaction-shaders--a-look-tied-to-an-effect-state)).
