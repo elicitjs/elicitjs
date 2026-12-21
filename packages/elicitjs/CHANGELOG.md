@@ -2,6 +2,24 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## 0.7.0-alpha.3
+
+**Added**
+- `chart.view` zooms and pans a chart from code: `zoomBy(factor, about | options)`, `panBy(dx, dy, options)`, `reset(options)` and `get()`. Each call writes every moved axis's domain in one undoable step. The limits come from a declared `edit.view.*`; `limit`, `minSpan`, `min` and `max` override them. `get()` returns the zoom `level`, the `levels` and `domains` per axis, and `zoomed`.
+- `chart.semantics()` describes the chart as text and actions: its label and description, the stage, each table's items with their formatted values and the edits that act on them, per-field summaries and diagnostics. The chart takes `accessibility: { label, description, tables }`, and an edit takes `label`, `unit` and `valuePoint`.
+- `chart.control()` takes an `EditInfo` from `chart.edits()` as well as a name, so every edit placement can be controlled, named or not. An `EditInfo` carries `id`, `operation` and `parameters`.
+- `EditControl.perform(value)` runs a value or trigger edit and returns a `ControlResult`, with a `status` of `accepted`, `adjusted`, `unchanged` or `rejected`.
+
+**Changed**
+- `focusOutline` is on by default. A mark with keyboard focus on an SVG chart shows its hover outline, and the browser's indicator stays as the fallback for forced colours. A pointer press no longer outlines the mark. Set `focusOutline: false` only when the page draws its own focus indicator.
+- A built-in theme on a page of the opposite mode (a light preset on a dark surface, or a dark one on a light surface) takes text, paper and UI colours that match the page. Explicit theme overrides still win. Dark surfaces are detected from any CSS colour, where only 6-digit hex was read before.
+- A waffle's hover and selection outline traces the filled cells, stepping around a part-filled top row, where it boxed the whole grid. Circle and glyph cells get rounded corners.
+
+**Fixed**
+- `setData()` checks values against the declared domains, so a zoomed view no longer warns about rows outside the window.
+- UI overlays and the context menu keep their screen offset and size inside a page scaled with a CSS `transform` or `zoom`. On a chart drawn smaller than its size, a right-click finds a mark within the same screen distance.
+- A drag no longer copies every table on each move, and rows that did not change are skipped when a dataset commits. Text wrapping and node geometry are cached between frames.
+
 ## 0.7.0-alpha.2
 
 **Added**
