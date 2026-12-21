@@ -3487,6 +3487,9 @@ export interface Chart<D extends DatasetData = DatasetData> extends Omit<Dataset
   // Viewport pixels (a pointer event's clientX / clientY) <-> inner chart pixels.
   toInner(point: Point): Point;
   toClient(point: Point): Point;
+  // Programmatic zoom, pan, reset and view readout. Writes every moved field's
+  // domain in one undoable step, inheriting limits from declared `edit.view.*`.
+  readonly view: ChartView;
   // The resolved theme (a copy): DEFAULT_THEME < setTheme() < spec.theme.
   readonly theme: Theme;
   // True once `destroy()` has run. A destroyed chart draws nothing more, and
@@ -3885,6 +3888,52 @@ export interface ChartMetrics {
   innerWidth: number;
   innerHeight: number;
   scale: number;
+}
+
+export interface ViewZoomByOptions {
+  /** Focal point in inner chart pixels. Defaults to the plot centre. */
+  about?: Point;
+  /** Axes to zoom. Defaults to declared `edit.view.zoom()` channels, or `['x', 'y']`. */
+  channels?: ('x' | 'y')[];
+  /** Widest domain zoom-out may reach: `'declared'`, `[lo, hi]`, or `false`. */
+  limit?: 'declared' | [any, any] | false;
+  /** Narrowest span in data units. */
+  minSpan?: number;
+  /** Lowest zoom level, as a multiple of the declared view. */
+  min?: number;
+  /** Highest zoom level, as a multiple of the declared view. */
+  max?: number;
+  actor?: Actor;
+}
+
+export interface ViewPanByOptions {
+  /** Axes to pan. Defaults to declared `edit.view.pan()` channels, or `['x', 'y']`. */
+  channels?: ('x' | 'y')[];
+  /** Bound on the pan: `'declared'`, `[lo, hi]`, or `false`. */
+  limit?: 'declared' | [any, any] | false;
+  actor?: Actor;
+}
+
+export interface ViewState {
+  /** Current zoom level as a multiple of the declared view (`1` at declared, `2` at 2× zoom-in). */
+  level: number;
+  /** Per-axis zoom levels (`null` when not continuous or declared without a domain). */
+  levels: { x: number | null; y: number | null; lon?: number | null; lat?: number | null };
+  /** Cloned current domains per axis (`null` when absent). */
+  domains: { x: any[] | null; y: any[] | null; lon?: any[] | null; lat?: any[] | null };
+  /** Whether any axis domain differs from its declared domain. */
+  zoomed: boolean;
+}
+
+export interface ChartView {
+  /** Zoom by `factor` (`> 1` zooms in, `< 1` zooms out), about a point or with options. One undo step. */
+  zoomBy(factor: number, aboutOrOptions?: Point | ViewZoomByOptions): boolean;
+  /** Pan by `(dx, dy)` in inner chart pixels (positive moves content right/down, matching a drag). One undo step. */
+  panBy(dx: number, dy: number, options?: ViewPanByOptions): boolean;
+  /** Restore every moved axis (or `channels`) to its declared domain in one undo step. */
+  reset(options?: { channels?: ('x' | 'y')[]; actor?: Actor }): boolean;
+  /** Read the current zoom level(s) and domains. */
+  get(): ViewState;
 }
 
 // A handle bound to a named edit + datum (from `chart.control`). It reads the edit's

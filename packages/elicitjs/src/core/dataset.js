@@ -493,6 +493,54 @@ export function createDataset(spec, makeChart) {
         return true;
     };
 
+    // Atomically write multiple field domains as one undoable step (`chart.view.*`).
+    /**
+     * @param {{ table?: string, field: string, domain: any[] | null }[]} writes
+     * @param {{ actor?: import('../types').Actor }} [options]
+     * @returns {boolean}
+     */
+    const setDomains = (writes, options = {}) => {
+        if (!Array.isArray(writes) || !writes.length) return false;
+        const actor = (options && options.actor) || history.activeActor() || 'person';
+        /** @type {{ table: string, field: string, clear?: boolean, domain?: any[] }[]} */
+        const pending = [];
+        for (const w of writes) {
+            const table = w.table != null ? w.table : schemaSpec.primary;
+            const field = w.field;
+            const t = Object.hasOwn(schemaSpec.tables, table) ? schemaSpec.tables[table] : null;
+            if (!t || !Object.hasOwn(t.fields, field)) continue;
+            const seed = seedSchemaSpec.tables[table] && seedSchemaSpec.tables[table].fields[field];
+            const next = w.domain === null ? (seed && seed.domain) : readDomain(w.domain, t.fields[field].type);
+            const current = t.fields[field].domain;
+            if (w.domain === null && next === undefined && current === undefined) continue;
+            if (w.domain === null && !Array.isArray(next) && current !== undefined) {
+                pending.push({ table, field, clear: true });
+                continue;
+            }
+            if (!Array.isArray(next) || domainProblem(next, t.fields[field])) continue;
+            if (Array.isArray(current) && current.length === next.length
+                && current.every((v, i) => sameCell(v, next[i]))) continue;
+            pending.push({ table, field, domain: structuredClone(next) });
+        }
+        if (!pending.length) return false;
+        history.endTxn();
+        history.recordHistory(undefined, actor);
+        for (const p of pending) {
+            const fields = schemaSpec.tables[p.table].fields;
+            if (p.clear) {
+                const { domain: _written, ...bare } = fields[p.field];
+                fields[p.field] = bare;
+            } else {
+                fields[p.field] = { ...fields[p.field], domain: p.domain };
+            }
+        }
+        for (const c of charts) c.drop('preview');
+        notifyChange({ actor, source: 'domain' });
+        history.endTxn();
+        refresh();
+        return true;
+    };
+
     // Writes one cell from outside any chart, as one undoable step. The proposal
     // runs the table's invariants (constraints, then the lock) like an edit's; a
     // rejection changes nothing. `index` counts reported rows, like `select`.
@@ -817,7 +865,7 @@ export function createDataset(spec, makeChart) {
         set tables(v) { state.tables = v; },
         get contextRows() { return state.contextRows; },
         set contextRows(v) { state.contextRows = v; },
-        schemaSpec, seedSchemaSpec,
+        schemaSpec, seedSchemaSpec, setDomains,
         ...accessors,
         selection: selected,
         selectionIn: selectionFns.selectionIn,

@@ -381,6 +381,16 @@ export const api: ApiEntry[] = [
         ),
       },
       {
+        name: "view",
+        type: "ChartView",
+        default: "—",
+        desc: (
+          <>
+            Programmatic view controls: <code className="inline">zoomBy(factor, aboutOrOptions?)</code>, <code className="inline">panBy(dx, dy, options?)</code>, <code className="inline">reset(options?)</code> and <code className="inline">get()</code>. Each write commits all affected axes in one undo step and reuses the chart&rsquo;s declared view limits. See <a href="/editing/axis#programmatic-view">Zooming and panning from your own controls</a>.
+          </>
+        ),
+      },
+      {
         name: "setDomain(field, domain)",
         type: "→ boolean",
         default: "—",

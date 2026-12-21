@@ -6,6 +6,7 @@ import { fieldsOf } from '../schema.js';
 import { isDiscreteMeasure } from '../encoding.js';
 import { warn } from '../dev.js';
 import { driverFor } from '../../edit/drivers/index.js';
+import { computeZoomWrites, computePanWrites, viewStateOf, viewResetRefs, viewOptionsOf } from '../../edit/view.js';
 
 // Encoding a value and inverting the resulting pixel can cost a few ULPs.
 /** @param {any} a @param {any} b */
@@ -27,6 +28,8 @@ function sameValue(a, b) {
  * @property {any} theme  the resolved theme
  * @property {Record<string, any[]>} featureNodes
  * @property {import('../../types').SchemaSpec} schemaSpec
+ * @property {import('../../types').SchemaSpec} seedSchemaSpec
+ * @property {(writes: { table?: string, field: string, domain: any[] | null }[], options?: { actor?: import('../../types').Actor }) => boolean} setDomains
  * @property {'fixed' | 'scale' | 'reflow'} mode
  * @property {HTMLDivElement} container
  * @property {ReturnType<typeof import('./stages.js').createStages>} stages
@@ -53,7 +56,7 @@ function sameValue(a, b) {
  */
 export function createChartApi(chart, deps) {
     const {
-        id, dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion, retire,
+        id, dataset, detach, renderer, features, listeners, view, theme, featureNodes, schemaSpec, seedSchemaSpec, setDomains, mode, container, stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion, retire,
     } = deps;
     // A draw a held transaction left waiting runs before anything reads the scene
     // or drives the chart, so neither sees nodes from before the last commit.
@@ -484,6 +487,84 @@ export function createChartApi(chart, deps) {
         return out;
     };
 
+    // Programmatic view control (`chart.view`): zooms, pans, resets and reads the
+    // chart's current view using the same scale/projection math as edit.view.*.
+    const declaredView = (/** @type {'view.zoom' | 'view.pan'} */ type) => {
+        /** @type {any[]} */
+        const found = [];
+        for (const f of features) {
+            for (const e of stages.declaredEdits(f)) {
+                const vo = e && e.type === type ? viewOptionsOf(e) : null;
+                if (vo) found.push(vo);
+            }
+        }
+        if (!found.length) return {};
+        if (found.length === 1) return found[0];
+        const channels = [...new Set(found.flatMap((o) => o.channels || []))];
+        return { channels: channels.length ? channels : undefined };
+    };
+    const viewEnv = () => ({
+        scales: chart.scales,
+        projection: /** @type {any} */ (chart.scales).projection || null,
+        width: chart.innerWidth,
+        height: chart.innerHeight,
+        schemaSpec,
+        seedSchemaSpec,
+        table: schemaSpec.primary,
+    });
+    /** @type {import('../../types').ChartView} */
+    const chartView = {
+        zoomBy(factor, aboutOrOptions) {
+            if (gone('view.zoomBy')) return false;
+            if (typeof factor !== 'number' || !Number.isFinite(factor) || factor <= 0) {
+                warn('invalid-value', `view:zoomBy:${String(factor)}`, `chart.view.zoomBy(factor): factor must be a positive number, got ${JSON.stringify(factor)}.`);
+                return false;
+            }
+            if (factor === 1) return false;
+            deps.drawNow();
+            const isPoint = !!aboutOrOptions && typeof aboutOrOptions === 'object' && ('x' in aboutOrOptions || 'y' in aboutOrOptions);
+            const opts = isPoint ? { about: /** @type {import('../../types').Point} */ (aboutOrOptions) } : (/** @type {import('../../types').ViewZoomByOptions} */ (aboutOrOptions || {}));
+            const base = declaredView('view.zoom');
+            const about = opts.about && Number.isFinite(opts.about.x) && Number.isFinite(opts.about.y)
+                ? opts.about
+                : { x: chart.innerWidth / 2, y: chart.innerHeight / 2 };
+            const writes = computeZoomWrites(viewEnv(), 1 / factor, {
+                about,
+                channels: opts.channels !== undefined ? opts.channels : base.channels,
+                limit: opts.limit !== undefined ? opts.limit : (base.limit !== undefined ? base.limit : 'declared'),
+                minSpan: opts.minSpan !== undefined ? opts.minSpan : base.minSpan,
+                min: opts.min !== undefined ? opts.min : base.min,
+                max: opts.max !== undefined ? opts.max : base.max,
+            });
+            return setDomains(writes, { actor: opts.actor });
+        },
+        panBy(dx, dy, options = {}) {
+            if (gone('view.panBy')) return false;
+            if (typeof dx !== 'number' || !Number.isFinite(dx) || typeof dy !== 'number' || !Number.isFinite(dy)) {
+                warn('invalid-value', `view:panBy:${String(dx)},${String(dy)}`, `chart.view.panBy(dx, dy): dx and dy must be finite numbers, got (${JSON.stringify(dx)}, ${JSON.stringify(dy)}).`);
+                return false;
+            }
+            if (!dx && !dy) return false;
+            deps.drawNow();
+            const base = declaredView('view.pan');
+            const writes = computePanWrites(viewEnv(), dx, dy, {
+                channels: options.channels !== undefined ? options.channels : base.channels,
+                limit: options.limit !== undefined ? options.limit : (base.limit !== undefined ? base.limit : 'declared'),
+            });
+            return setDomains(writes, { actor: options.actor });
+        },
+        reset(options = {}) {
+            if (gone('view.reset')) return false;
+            deps.drawNow();
+            const refs = viewResetRefs(chart.scales, schemaSpec, options.channels);
+            return setDomains(refs.map((r) => ({ table: r.table, field: r.field, domain: null })), { actor: options.actor });
+        },
+        get() {
+            if (!destroyed) deps.drawNow();
+            return viewStateOf(chart.scales, schemaSpec, seedSchemaSpec, chart.innerWidth, chart.innerHeight);
+        },
+    };
+
     return {
         // The dataset's methods, delegated (the same functions).
         getData: dataset.getData,
@@ -528,6 +609,8 @@ export function createChartApi(chart, deps) {
         },
         // The read surface for outside UI (engine/view.js).
         ...read,
+        // Programmatic view control (zoomBy, panBy, reset, get).
+        view: chartView,
         // A copy of the resolved theme, made on each read, so a caller's change
         // to it reaches no one else.
         get theme() { return copyOf(theme); },

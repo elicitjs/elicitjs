@@ -22,7 +22,7 @@ export default function Layout({ children }) {
 
 # Axes and view: rescale, zoom & pan
 
-<Lead>An `edit` on an axis writes the field's **domain** on the schema, where an edit on a mark writes a value in a row. `edit.axis.scale()` lets you drag the ends of a numeric axis, and `edit.scale.categories()` adds, renames and removes the categories of a categorical axis. The edits in the chart's `view` zoom and pan the whole plot, and `chart.setDomain(field, domain)` writes a domain from your own controls.</Lead>
+<Lead>An `edit` on an axis writes the field's **domain** on the schema, where an edit on a mark writes a value in a row. `edit.axis.scale()` lets you drag the ends of a numeric axis, and `edit.scale.categories()` adds, renames and removes the categories of a categorical axis. The edits in the chart's `view` zoom and pan the whole plot, `chart.view` drives the same zoom and pan from your own controls, and `chart.setDomain(field, domain)` writes a single field's domain directly.</Lead>
 
 <ApiReference entries={api} />
 
@@ -102,7 +102,7 @@ The edit writes the domain of the **scale**, so a [legend](/editing/legend#domai
 
 Elicit.js records a burst of wheel ticks as one step in [history](/editing/history), so one undo restores the domain from before you scrolled. Each tick fires `change`, and `chart.getSchema()` returns the current domain. The dataset holds the schema, so [charts that share a dataset](/dataset) zoom together.
 
-Zoom acts on numeric and temporal axes, and on [a map](/marks/geo#zoom-pan), where the zoom moves the `lon` and `lat` domains. An edit on a mark converts the pointer through the zoomed scale, so a drag writes the value under the pointer at every zoom level. A zoom changes only the drawn window. The declared domain still bounds each value, so you can drag a point past the edge of the window, and the plot clips the point at the edge. The buttons in this example call `chart.setDomain` for each axis (see [below](#set-domain)).
+Zoom acts on numeric and temporal axes, and on [a map](/marks/geo#zoom-pan), where the zoom moves the `lon` and `lat` domains. An edit on a mark converts the pointer through the zoomed scale, so a drag writes the value under the pointer at every zoom level. A zoom changes only the drawn window. The declared domain still bounds each value, so you can drag a point past the edge of the window, and the plot clips the point at the edge. The buttons in this example call `chart.view.zoomBy` and `chart.view.reset` (see [below](#programmatic-view)).
 
 <Example
   code={wheelBothAxes}
@@ -228,28 +228,43 @@ A plain wheel runs every `edit.view.zoom()` in the view. To zoom one axis at a t
 
 </Section>
 
+<Section id="programmatic-view" title="Zooming and panning from your own controls">
+
+`chart.view` drives the plot's view from buttons, keyboard shortcuts or host code, using the same domain math as `edit.view.zoom()` and `edit.view.pan()`. Each call writes every moved axis atomically as one undo step and fires `change` once, and every chart on the dataset redraws.
+
+- `chart.view.zoomBy(factor, aboutOrOptions?)` scales the view by `factor`: a value above `1` zooms in, and a value below `1` zooms out. Pass a `{ x, y }` point in plot pixels as the second argument to zoom about that pixel instead of the centre of the plot, or pass an options object `{ channels, about, limit, minSpan, min, max }`. Any omitted option inherits from the chart's declared `edit.view.zoom()`, falling back to `channels: ["x", "y"]` and `limit: "declared"`.
+- `chart.view.panBy(dx, dy, options?)` shifts the view by `dx` and `dy` plot pixels, in the same direction as `edit.view.pan()`: a positive `dx` moves the marks right and slides the domain left. Pass `{ channels, limit }` to override the declared `edit.view.pan()` options.
+- `chart.view.reset(options?)` restores every moved axis to its declared domain in one undo step. Pass `{ channels }` to reset only `["x"]` or `["y"]`.
+- `chart.view.get()` returns `{ level, levels, domains, zoomed }` without mutating the chart. `level` reports the zoom multiple relative to the declared view (`1` at the declared view), `levels` and `domains` report each axis (`x` and `y`, or `lon` and `lat` on a map), and `zoomed` reports whether any axis differs from its declared domain.
+
+`chart.view` moves the domains even when the spec omits `view.edits`, so you can attach zoom buttons to a chart that leaves the wheel free for page scrolling. `zoomBy`, `panBy` and `reset` return `true` when at least one domain changed, and `false` when the view already sat at its bound or declared domain.
+
+```js
+chart.view.zoomBy(2);
+chart.view.zoomBy(1.5, {
+  x: 120,
+  y: 80,
+});
+chart.view.panBy(-40, 0);
+const { level, zoomed } = chart.view.get();
+chart.view.reset();
+```
+
+</Section>
+
 <Section id="set-domain" title="Setting a domain from outside the chart">
 
-`chart.setDomain(field, domain)` writes a field's domain from outside the chart. The write commits as a wheel tick or a pan does: as one undo step that fires `change`, and every chart on the dataset redraws. Pass `null` to restore the domain declared in the schema.
+`chart.setDomain(field, domain)` writes one field's domain directly when you know the exact domain you want, or when the field is categorical. The write commits as a wheel tick, a pan or a `chart.view` call does: as one undo step that fires `change`, and every chart on the dataset redraws. Pass `null` to restore the domain declared in the schema.
 
 On a numeric or temporal field, an edit accepts any value in the smallest interval that holds both the declared domain and the current domain. A narrower domain zooms in and keeps the declared bound on values. A wider domain lets values reach its ends.
 
 If the domain already matches, `setDomain` returns `false` without a warning, a `change` event or an undo step.
 
-`setDomain` returns `false` and logs a warning when the table declares no such field, or when the domain doesn't fit the field's type. A numeric or temporal field takes `[min, max]`. A categorical or ordinal field takes a list of distinct values. Pass `{ table }` to name a field of a table other than the primary one.
-
-`setDomain` writes the domain as given. Clamp the domain to the declared domain yourself when zooming out, as the buttons above do:
+`setDomain` returns `false` and logs a warning when the table declares no such field, or when the domain does not fit the field's type. A numeric or temporal field takes `[min, max]`. A categorical or ordinal field takes a list of distinct values. Pass `{ table }` to name a field of a table other than the primary one.
 
 ```js
-const zoomBy = (k) => {
-  const [lo, hi] = chart.getSchema().week.domain;
-  const half = Math.min((hi - lo) * k, 52) / 2;
-  const mid = Math.min(
-    Math.max((lo + hi) / 2, half),
-    52 - half,
-  );
-  chart.setDomain("week", [mid - half, mid + half]);
-};
+chart.setDomain("week", [10, 26]);
+chart.setDomain("week", null);
 ```
 
 </Section>

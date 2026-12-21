@@ -94,80 +94,403 @@ function fitWithin(lo, hi, ceiling) {
 }
 
 /**
- * What zoom and pan read off one axis: the fields it writes, its scale, and the
- * current domain with its pixel ends. Null when the axis can't be moved.
- * @param {import('../types').ResolvedChannel} ch
+ * The table-qualified fields a scale writes: `scale.fieldRefs` when resolved by
+ * the engine, else `scale.fields` on `defaultTable`.
+ * @param {any} scale @param {string} defaultTable
+ * @returns {{ table: string, field: string }[]}
  */
-function axisWindow(ch) {
-    if (!ch || !ch.scale || ch.scale.kind !== 'continuous' || !ch.scale.invertible) return null;
-    const fields = targetFields(ch.scale, undefined);
-    if (!fields.length) return null;
-    const sc = /** @type {any} */ (ch.scale);
-    const dom = typeof sc.domain === 'function' ? sc.domain() : null;
-    if (!dom || dom.length < 2 || typeof sc.invert !== 'function') return null;
-    const r0 = Number(sc.encode(dom[0]));
-    const r1 = Number(sc.encode(dom[dom.length - 1]));
-    if (!Number.isFinite(r0) || !Number.isFinite(r1) || r0 === r1) return null;
-    return {
-        fields, sc, r0, r1,
-        axis: ch.name === 'y' ? 'y' : 'x',
-        lo: numOf(dom[0]),
-        hi: numOf(dom[dom.length - 1]),
-        temporal: dom[0] instanceof Date || dom[dom.length - 1] instanceof Date,
-    };
+function scaleFieldRefs(scale, defaultTable) {
+    if (scale && Array.isArray(scale.fieldRefs) && scale.fieldRefs.length) return scale.fieldRefs;
+    return targetFields(scale, undefined).map((field) => ({ table: defaultTable, field }));
 }
 
 /**
- * The zoom level of an axis: how many times larger than at its declared domain it
- * draws. 1 at the declared domain; null when none was declared.
- * @param {NonNullable<ReturnType<typeof axisWindow>>} win
- * @param {import('../types').EditContext} ctx
- * @returns {number | null}
+ * The domain the first of `refs` was declared with, or null.
+ * @param {import('../types').SchemaSpec | null | undefined} seedSchemaSpec
+ * @param {{ table: string, field: string }[]} refs
+ * @param {Record<string, any> | undefined} [fallbackSeed]
+ * @returns {any[] | null}
  */
-function levelOf(win, ctx) {
-    const declared = declaredOf(ctx, win.fields);
-    if (!declared || declared.length < 2) return null;
-    const a = Number(win.sc.encode(declared[0]));
-    const b = Number(win.sc.encode(declared[declared.length - 1]));
-    const level = Math.abs(b - a) / Math.abs(win.r1 - win.r0);
-    return Number.isFinite(level) && level > 0 ? level : null;
+function declaredForRefs(seedSchemaSpec, refs, fallbackSeed) {
+    const first = refs[0];
+    if (!first) return null;
+    if (seedSchemaSpec && seedSchemaSpec.tables && seedSchemaSpec.tables[first.table]) {
+        const f = seedSchemaSpec.tables[first.table].fields[first.field];
+        return (f && f.domain) || null;
+    }
+    const f = fallbackSeed && fallbackSeed[first.field];
+    return (f && f.domain) || null;
 }
 
 /**
- * A map's zoom or pan: the lon and lat domains that show the plot frame moved to
- * the pixel box (x0, y0)-(x1, y1). A projection places both axes together, so a
- * map always moves both. Undefined when the box leaves the projection.
- * @param {import('../types').EditContext} ctx
+ * Current domain of the first of `refs` in `schemaSpec`, or null.
+ * @param {import('../types').SchemaSpec | null | undefined} schemaSpec
+ * @param {{ table: string, field: string }[]} refs
+ * @param {Record<string, any> | undefined} [fallbackSchema]
+ * @returns {any[] | null}
+ */
+function currentForRefs(schemaSpec, refs, fallbackSchema) {
+    const first = refs[0];
+    if (!first) return null;
+    if (schemaSpec && schemaSpec.tables && schemaSpec.tables[first.table]) {
+        const f = schemaSpec.tables[first.table].fields[first.field];
+        return (f && f.domain) || null;
+    }
+    const f = fallbackSchema && fallbackSchema[first.field];
+    return (f && f.domain) || null;
+}
+
+/**
+ * Build table-qualified domain writes for every ref on an axis.
+ * @param {{ table: string, field: string }[]} refs @param {any[]} domain
+ * @returns {{ table: string, field: string, domain: any[] }[]}
+ */
+function refWrites(refs, domain) {
+    return refs.map((r) => ({ table: r.table, field: r.field, domain }));
+}
+
+/**
+ * Convert table-qualified writes into the `{ domains, tables? }` shape that
+ * `commitDomainEdit` expects for a single-table or multi-table edit result.
+ * @param {{ table: string, field: string, domain: any[] }[]} writes
+ * @param {string} primaryTable
+ * @returns {{ domains: Record<string, any[]>, tables?: Record<string, { domains: Record<string, any[]> }> } | undefined}
+ */
+function packDomainResult(writes, primaryTable) {
+    if (!writes.length) return undefined;
+    /** @type {Record<string, any[]>} */
+    const domains = {};
+    /** @type {Record<string, { domains: Record<string, any[]> }>} */
+    const tables = {};
+    let hasOther = false;
+    for (const w of writes) {
+        if (w.table === primaryTable) {
+            domains[w.field] = w.domain;
+        } else {
+            hasOther = true;
+            if (!tables[w.table]) tables[w.table] = { domains: {} };
+            tables[w.table].domains[w.field] = w.domain;
+        }
+    }
+    return hasOther ? { domains, tables } : { domains };
+}
+
+/**
+ * Compute table-qualified domain writes for a zoom by span multiplier `k`
+ * (`k < 1` zooms in, `k > 1` zooms out) about `about` (inner px).
+ * Shared by `edit.view.zoom()` and `chart.view.zoomBy()`.
+ * @param {{
+ *   scales: any,
+ *   projection?: any,
+ *   width: number,
+ *   height: number,
+ *   schemaSpec?: import('../types').SchemaSpec,
+ *   seedSchemaSpec?: import('../types').SchemaSpec,
+ *   schema?: Record<string, any>,
+ *   seedSchema?: Record<string, any>,
+ *   table?: string,
+ * }} env
+ * @param {number} k span multiplier (< 1 narrows / zooms in, > 1 widens / zooms out)
+ * @param {{ about: { x: number, y: number }, channels?: string[], limit?: 'declared' | any[] | false, minSpan?: number, min?: number, max?: number }} opts
+ * @returns {{ table: string, field: string, domain: any[] }[]}
+ */
+export function computeZoomWrites(env, k, opts) {
+    const { scales, projection, width, height, schemaSpec, seedSchemaSpec, schema, seedSchema } = env;
+    const primaryTable = env.table || (schemaSpec && schemaSpec.primary) || 'data';
+    const { about, channels = VIEW_CHANNELS, limit = 'declared', minSpan, min, max } = opts;
+    if (!Number.isFinite(k) || k <= 0 || k === 1) return [];
+
+    if (projection) {
+        const lonScale = scales && scales.lon;
+        const latScale = scales && scales.lat;
+        if (!projection.invertible || !lonScale || !latScale) return [];
+        const lonRefs = scaleFieldRefs(lonScale, primaryTable);
+        const latRefs = scaleFieldRefs(latScale, primaryTable);
+        if (!lonRefs.length || !latRefs.length) return [];
+        const level = projection.level || 1;
+        if (typeof max === 'number' && max > 0) k = Math.max(k, level / max);
+        if (typeof min === 'number' && min > 0) k = Math.min(k, level / min);
+        const { x, y } = about;
+        const x0 = x * (1 - k), y0 = y * (1 - k);
+        const x1 = x + (Number(width) - x) * k, y1 = y + (Number(height) - y) * k;
+        return mapWrites(projection, lonRefs, latRefs, x0, y0, x1, y1, limit, schemaSpec, seedSchemaSpec, schema, seedSchema);
+    }
+
+    const wins = channels
+        .map((name) => {
+            const sc = scales && scales[name];
+            if (!sc || sc.kind !== 'continuous' || !sc.invertible) return null;
+            const refs = scaleFieldRefs(sc, primaryTable);
+            if (!refs.length) return null;
+            const dom = typeof sc.domain === 'function' ? sc.domain() : null;
+            if (!dom || dom.length < 2 || typeof sc.invert !== 'function') return null;
+            const r0 = Number(sc.encode(dom[0]));
+            const r1 = Number(sc.encode(dom[dom.length - 1]));
+            if (!Number.isFinite(r0) || !Number.isFinite(r1) || r0 === r1) return null;
+            return {
+                refs, sc, r0, r1,
+                axis: name === 'y' ? 'y' : 'x',
+                lo: numOf(dom[0]),
+                hi: numOf(dom[dom.length - 1]),
+                temporal: dom[0] instanceof Date || dom[dom.length - 1] instanceof Date,
+            };
+        })
+        .filter((w) => !!w);
+    if (!wins.length) return [];
+
+    const levels = wins.map((w) => {
+        const win = /** @type {NonNullable<typeof w>} */ (w);
+        const declared = declaredForRefs(seedSchemaSpec, win.refs, seedSchema);
+        if (!declared || declared.length < 2) return null;
+        const a = Number(win.sc.encode(declared[0]));
+        const b = Number(win.sc.encode(declared[declared.length - 1]));
+        const lv = Math.abs(b - a) / Math.abs(win.r1 - win.r0);
+        return Number.isFinite(lv) && lv > 0 ? lv : null;
+    }).filter((l) => l != null);
+    if (levels.length) {
+        if (typeof max === 'number' && max > 0) k = Math.max(k, Math.max(.../** @type {number[]} */ (levels)) / max);
+        if (typeof min === 'number' && min > 0) k = Math.min(k, Math.min(.../** @type {number[]} */ (levels)) / min);
+    }
+
+    /** @type {{ table: string, field: string, domain: any[] }[]} */
+    const out = [];
+    for (const w of wins) {
+        const { refs, sc, axis, r0, r1, lo, hi, temporal } = /** @type {NonNullable<typeof w>} */ (w);
+        const p = axis === 'x' ? about.x : about.y;
+        const a = numOf(sc.invert(p + (r0 - p) * k));
+        const b = numOf(sc.invert(p + (r1 - p) * k));
+        let nlo = Math.min(a, b);
+        let nhi = Math.max(a, b);
+        if (typeof minSpan === 'number' && minSpan > 0 && nhi - nlo < minSpan) {
+            const mid = (nlo + nhi) / 2;
+            nlo = mid - minSpan / 2;
+            nhi = mid + minSpan / 2;
+        }
+        const ceiling = limit === 'declared' || limit === undefined
+            ? declaredForRefs(seedSchemaSpec, refs, seedSchema)
+            : (Array.isArray(limit) ? limit : null);
+        [nlo, nhi] = fitWithin(nlo, nhi, ceiling);
+        if (!Number.isFinite(nlo) || !Number.isFinite(nhi) || nhi <= nlo) continue;
+        if (nlo === Math.min(lo, hi) && nhi === Math.max(lo, hi)) continue;
+        out.push(...refWrites(refs, orientedDomain(nlo, nhi, [lo, hi], temporal)));
+    }
+    return out;
+}
+
+/**
+ * Compute table-qualified domain writes for a pan by `(dx, dy)` in inner pixels
+ * (content moves by `(dx, dy)`, matching dragging the plot by `(dx, dy)`).
+ * Shared by `edit.view.pan()` and `chart.view.panBy()`.
+ * @param {{
+ *   scales: any,
+ *   projection?: any,
+ *   width: number,
+ *   height: number,
+ *   schemaSpec?: import('../types').SchemaSpec,
+ *   seedSchemaSpec?: import('../types').SchemaSpec,
+ *   schema?: Record<string, any>,
+ *   seedSchema?: Record<string, any>,
+ *   table?: string,
+ * }} env
+ * @param {number} dx @param {number} dy
+ * @param {{ channels?: string[], limit?: 'declared' | any[] | false }} [opts]
+ * @returns {{ table: string, field: string, domain: any[] }[]}
+ */
+export function computePanWrites(env, dx, dy, opts = {}) {
+    const { scales, projection, width, height, schemaSpec, seedSchemaSpec, schema, seedSchema } = env;
+    const primaryTable = env.table || (schemaSpec && schemaSpec.primary) || 'data';
+    const { channels = VIEW_CHANNELS, limit = 'declared' } = opts;
+    if (!(dx || dy) || !Number.isFinite(dx) || !Number.isFinite(dy)) return [];
+
+    if (projection) {
+        const lonScale = scales && scales.lon;
+        const latScale = scales && scales.lat;
+        if (!projection.invertible || !lonScale || !latScale) return [];
+        const lonRefs = scaleFieldRefs(lonScale, primaryTable);
+        const latRefs = scaleFieldRefs(latScale, primaryTable);
+        if (!lonRefs.length || !latRefs.length) return [];
+        return mapWrites(projection, lonRefs, latRefs, -dx, -dy, Number(width) - dx, Number(height) - dy, limit, schemaSpec, seedSchemaSpec, schema, seedSchema);
+    }
+
+    /** @type {{ table: string, field: string, domain: any[] }[]} */
+    const out = [];
+    for (const name of channels) {
+        const sc = scales && scales[name];
+        if (!sc || sc.kind !== 'continuous' || !sc.invertible) continue;
+        const refs = scaleFieldRefs(sc, primaryTable);
+        if (!refs.length) continue;
+        const dom = typeof sc.domain === 'function' ? sc.domain() : null;
+        if (!dom || dom.length < 2 || typeof sc.invert !== 'function') continue;
+        const r0 = Number(sc.encode(dom[0]));
+        const r1 = Number(sc.encode(dom[dom.length - 1]));
+        if (!Number.isFinite(r0) || !Number.isFinite(r1) || r0 === r1) continue;
+        const d = name === 'y' ? dy : dx;
+        if (!d) continue;
+        const lo = numOf(dom[0]);
+        const hi = numOf(dom[dom.length - 1]);
+        const temporal = dom[0] instanceof Date || dom[dom.length - 1] instanceof Date;
+        const a = numOf(sc.invert(r0 - d));
+        const b = numOf(sc.invert(r1 - d));
+        const ceiling = limit === 'declared' || limit === undefined
+            ? declaredForRefs(seedSchemaSpec, refs, seedSchema)
+            : (Array.isArray(limit) ? limit : null);
+        const [nlo, nhi] = fitWithin(Math.min(a, b), Math.max(a, b), ceiling);
+        if (!Number.isFinite(nlo) || !Number.isFinite(nhi) || nhi <= nlo) continue;
+        if (nlo === Math.min(lo, hi) && nhi === Math.max(lo, hi)) continue;
+        out.push(...refWrites(refs, orientedDomain(nlo, nhi, [lo, hi], temporal)));
+    }
+    return out;
+}
+
+/**
+ * Table-qualified map domain writes for moving the plot frame to `(x0, y0)-(x1, y1)`.
+ * @param {any} p
+ * @param {{ table: string, field: string }[]} lonRefs
+ * @param {{ table: string, field: string }[]} latRefs
  * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
  * @param {'declared' | any[] | false | undefined} limit
+ * @param {import('../types').SchemaSpec | undefined} schemaSpec
+ * @param {import('../types').SchemaSpec | undefined} seedSchemaSpec
+ * @param {Record<string, any> | undefined} schema
+ * @param {Record<string, any> | undefined} seedSchema
  */
-function mapDomains(ctx, x0, y0, x1, y1, limit) {
-    const p = ctx.projection;
-    const lonScale = /** @type {any} */ (ctx.scales).lon;
-    const latScale = /** @type {any} */ (ctx.scales).lat;
-    if (!p || !p.invertible || !lonScale || !latScale) return undefined;
-    const lonFields = targetFields(lonScale, undefined);
-    const latFields = targetFields(latScale, undefined);
-    if (!lonFields.length || !latFields.length) return undefined;
+function mapWrites(p, lonRefs, latRefs, x0, y0, x1, y1, limit, schemaSpec, seedSchemaSpec, schema, seedSchema) {
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
     const w = p.invert([x0, cy]), e = p.invert([x1, cy]), n = p.invert([cx, y0]), s = p.invert([cx, y1]);
-    if (!w || !e || !n || !s || !(e[0] > w[0]) || !(n[1] > s[1])) return undefined;
-    const lon = fitWithin(w[0], e[0], ceilingOf(limit, ctx, lonFields));
-    const lat = fitWithin(s[1], n[1], ceilingOf(limit, ctx, latFields));
-    const same = (/** @type {string[]} */ fields, /** @type {number[]} */ d) => {
-        const f = ctx.schema && ctx.schema[fields[0]];
-        return !!(f && f.domain && +f.domain[0] === d[0] && +f.domain[f.domain.length - 1] === d[1]);
+    if (!w || !e || !n || !s || !(e[0] > w[0]) || !(n[1] > s[1])) return [];
+    const ceil = (/** @type {{ table: string, field: string }[]} */ refs) =>
+        limit === 'declared' || limit === undefined
+            ? declaredForRefs(seedSchemaSpec, refs, seedSchema)
+            : (Array.isArray(limit) ? limit : null);
+    const lon = fitWithin(w[0], e[0], ceil(lonRefs));
+    const lat = fitWithin(s[1], n[1], ceil(latRefs));
+    const same = (/** @type {{ table: string, field: string }[]} */ refs, /** @type {number[]} */ d) => {
+        const cur = currentForRefs(schemaSpec, refs, schema);
+        return !!(cur && cur.length >= 2 && +cur[0] === d[0] && +cur[cur.length - 1] === d[1]);
     };
-    if (same(lonFields, lon) && same(latFields, lat)) return undefined;
-    return { domains: { ...domainsFor(lonFields, lon), ...domainsFor(latFields, lat) } };
+    if (same(lonRefs, lon) && same(latRefs, lat)) return [];
+    return [...refWrites(lonRefs, lon), ...refWrites(latRefs, lat)];
+}
+
+/**
+ * Snapshot of the chart's current view: zoom level(s), domains, and whether any
+ * axis moved off its declared domain.
+ * @param {any} scales
+ * @param {import('../types').SchemaSpec} schemaSpec
+ * @param {import('../types').SchemaSpec} seedSchemaSpec
+ * @param {number} width @param {number} height
+ * @returns {import('../types').ViewState}
+ */
+export function viewStateOf(scales, schemaSpec, seedSchemaSpec, width, height) {
+    const clone = (/** @type {any[] | null} */ d) => (Array.isArray(d) ? d.map((v) => (v instanceof Date ? new Date(v.getTime()) : v)) : null);
+    const sameDom = (/** @type {any[] | null} */ a, /** @type {any[] | null} */ b) =>
+        !!a && !!b && a.length === b.length && a.every((v, i) => +v === +b[i]);
+    const p = scales && scales.projection;
+    if (p) {
+        const lv = Number.isFinite(p.level) && p.level > 0 ? p.level : 1;
+        const lonRefs = scaleFieldRefs(scales.lon, schemaSpec.primary);
+        const latRefs = scaleFieldRefs(scales.lat, schemaSpec.primary);
+        let lonDom = currentForRefs(schemaSpec, lonRefs);
+        let latDom = currentForRefs(schemaSpec, latRefs);
+        if ((!lonDom || !latDom) && p.invertible && width > 0 && height > 0) {
+            const w = p.invert([0, height / 2]), e = p.invert([width, height / 2]);
+            const n = p.invert([width / 2, 0]), s = p.invert([width / 2, height]);
+            if (!lonDom && w && e) lonDom = [w[0], e[0]];
+            if (!latDom && s && n) latDom = [s[1], n[1]];
+        }
+        const declLon = declaredForRefs(seedSchemaSpec, lonRefs);
+        const declLat = declaredForRefs(seedSchemaSpec, latRefs);
+        const curLon = currentForRefs(schemaSpec, lonRefs);
+        const curLat = currentForRefs(schemaSpec, latRefs);
+        const zoomed = Math.abs(lv - 1) > 1e-6
+            || (declLon ? !sameDom(curLon, declLon) : !!curLon)
+            || (declLat ? !sameDom(curLat, declLat) : !!curLat);
+        return {
+            level: lv,
+            levels: { x: null, y: null, lon: lv, lat: lv },
+            domains: { x: null, y: null, lon: clone(lonDom), lat: clone(latDom) },
+            zoomed,
+        };
+    }
+
+    /** @type {{ x: number | null, y: number | null }} */
+    const levels = { x: null, y: null };
+    /** @type {{ x: any[] | null, y: any[] | null }} */
+    const domains = { x: null, y: null };
+    let zoomed = false;
+    for (const axis of /** @type {('x' | 'y')[]} */ (['x', 'y'])) {
+        const sc = scales && scales[axis];
+        if (!sc || typeof sc.domain !== 'function') continue;
+        const dom = sc.domain();
+        domains[axis] = clone(dom);
+        if (sc.kind !== 'continuous' || !sc.invertible || !Array.isArray(dom) || dom.length < 2) continue;
+        const refs = scaleFieldRefs(sc, schemaSpec.primary);
+        const declared = declaredForRefs(seedSchemaSpec, refs);
+        if (!declared || declared.length < 2) continue;
+        const r0 = Number(sc.encode(dom[0])), r1 = Number(sc.encode(dom[dom.length - 1]));
+        const a = Number(sc.encode(declared[0])), b = Number(sc.encode(declared[declared.length - 1]));
+        const lv = Math.abs(r1 - r0) > 0 ? Math.abs(b - a) / Math.abs(r1 - r0) : NaN;
+        if (Number.isFinite(lv) && lv > 0) levels[axis] = lv;
+        if (!sameDom(dom, declared)) zoomed = true;
+    }
+    const present = [levels.x, levels.y].filter((l) => l != null);
+    const moved = present.filter((l) => Math.abs(/** @type {number} */ (l) - 1) > 1e-6);
+    const level = moved.length === 1
+        ? /** @type {number} */ (moved[0])
+        : moved.length > 1
+            ? Math.min(.../** @type {number[]} */ (moved))
+            : (present.length ? /** @type {number} */ (present[0]) : 1);
+    return { level, levels, domains, zoomed };
+}
+
+/**
+ * The target `{ table, field }` refs to restore on `chart.view.reset()`.
+ * @param {any} scales
+ * @param {import('../types').SchemaSpec} schemaSpec
+ * @param {string[]} channels
+ * @returns {{ table: string, field: string }[]}
+ */
+export function viewResetRefs(scales, schemaSpec, channels = VIEW_CHANNELS) {
+    /** @type {{ table: string, field: string }[]} */
+    const out = [];
+    const seen = new Set();
+    const add = (/** @type {{ table: string, field: string }[]} */ refs) => {
+        for (const r of refs) {
+            const k = `${r.table}\0${r.field}`;
+            if (!seen.has(k)) { seen.add(k); out.push(r); }
+        }
+    };
+    if (scales && scales.projection) {
+        if (scales.lon) add(scaleFieldRefs(scales.lon, schemaSpec.primary));
+        if (scales.lat) add(scaleFieldRefs(scales.lat, schemaSpec.primary));
+        return out;
+    }
+    for (const axis of channels) {
+        const sc = scales && scales[axis];
+        if (!sc || sc.kind !== 'continuous') continue;
+        add(scaleFieldRefs(sc, schemaSpec.primary));
+    }
+    return out;
+}
+
+/** Declared view options keyed by `edit.apply` (survives collectEdits' shallow copy without adding an unknown option key). */
+/** @type {WeakMap<Function, { channels?: string[], limit?: any, minSpan?: number, min?: number, max?: number }>} */
+const viewOptsByApply = new WeakMap();
+
+/**
+ * The declared options of an `edit.view.zoom` or `edit.view.pan`, or null.
+ * @param {import('../types').Edit | null | undefined} edit
+ */
+export function viewOptionsOf(edit) {
+    return edit && typeof edit.apply === 'function' ? (viewOptsByApply.get(edit.apply) || null) : null;
 }
 
 /**
  * edit.view.zoom — the wheel narrows or widens the view about the value under the
  * pointer. With both axes it scales them by one factor. Undoable (ticks
- * coalesce); `setDomain` is its external twin. A plane edit that never raises
- * the plane. Declared under `view: { edits: [...] }`.
+ * coalesce); `chart.view.zoomBy()` and `setDomain()` are its external twins.
+ * A plane edit that never raises the plane. Declared under `view: { edits: [...] }`.
  *
  *   channels the axes it zooms: ['x', 'y'] (default), ['x'] or ['y']
  *   factor   how much one notch (100 px of wheel delta) scales the span (default 1.2)
@@ -192,6 +515,21 @@ export function zoom(options = {}) {
     checkBound('min', min);
     checkBound('max', max);
     checkBound('minSpan', minSpan);
+    const chs = viewChannels(channels, 'view.zoom');
+    const apply = (/** @type {import('../types').EditContext} */ ctx) => {
+        // A Shift-wheel arrives as horizontal travel in most browsers.
+        const delta = Number(ctx.deltaY) || Number(ctx.deltaX) || 0;
+        if (!delta) return undefined;
+        const k = Math.pow(factor, delta / 100);
+        const table = /** @type {any} */ (ctx).table || (ctx.schemaSpec && ctx.schemaSpec.primary) || 'data';
+        const writes = computeZoomWrites(
+            { scales: ctx.scales, projection: ctx.projection, width: Number(ctx.width), height: Number(ctx.height), schemaSpec: ctx.schemaSpec, schema: ctx.schema, seedSchema: ctx.seedSchema, table },
+            k,
+            { about: ctx.pointer, channels: ctx.channels.map((c) => c.name), limit, minSpan, min, max },
+        );
+        return packDomainResult(writes, table);
+    };
+    viewOptsByApply.set(apply, { channels: chs, limit, minSpan, min, max });
     return makeEdit({
         type: 'view.zoom',
         gesture: 'wheel',
@@ -201,53 +539,9 @@ export function zoom(options = {}) {
         inverts: true,
         viewport: true,
         ...rest,
-        channels: viewChannels(channels, 'view.zoom'),
+        channels: chs,
         ...(mode === 'magnify' ? { magnifies: true } : {}),
-        apply: (/** @type {import('../types').EditContext} */ ctx) => {
-            const wins = ctx.channels.map(axisWindow).filter((w) => !!w);
-            if (!wins.length && !ctx.projection) return undefined;
-            // A Shift-wheel arrives as horizontal travel in most browsers.
-            const delta = Number(ctx.deltaY) || Number(ctx.deltaX) || 0;
-            if (!delta) return undefined;
-            let k = Math.pow(factor, delta / 100);
-            if (ctx.projection) {
-                // A map: one factor about the pointer, held between the zoom levels.
-                const level = ctx.projection.level || 1;
-                if (typeof max === 'number' && max > 0) k = Math.max(k, level / max);
-                if (typeof min === 'number' && min > 0) k = Math.min(k, level / min);
-                const { x, y } = ctx.pointer;
-                return mapDomains(ctx, x * (1 - k), y * (1 - k), x + (Number(ctx.width) - x) * k, y + (Number(ctx.height) - y) * k, limit);
-            }
-            // One factor for every axis, held between the zoom levels.
-            const levels = wins.map((w) => levelOf(/** @type {any} */ (w), ctx)).filter((l) => l != null);
-            if (levels.length) {
-                if (typeof max === 'number' && max > 0) k = Math.max(k, Math.max(.../** @type {number[]} */ (levels)) / max);
-                if (typeof min === 'number' && min > 0) k = Math.min(k, Math.min(.../** @type {number[]} */ (levels)) / min);
-            }
-            /** @type {Record<string, any[]>} */
-            const domains = {};
-            for (const win of wins) {
-                const { fields, sc, axis, r0, r1, lo, hi, temporal } = /** @type {NonNullable<typeof win>} */ (win);
-                // Scale the span about the pointer in pixel space, so log/time axes work.
-                const p = axis === 'x' ? ctx.pointer.x : ctx.pointer.y;
-                const a = numOf(sc.invert(p + (r0 - p) * k));
-                const b = numOf(sc.invert(p + (r1 - p) * k));
-                let nlo = Math.min(a, b);
-                let nhi = Math.max(a, b);
-                if (typeof minSpan === 'number' && minSpan > 0 && nhi - nlo < minSpan) {
-                    const mid = (nlo + nhi) / 2;
-                    nlo = mid - minSpan / 2;
-                    nhi = mid + minSpan / 2;
-                }
-                // Zoom-out ceiling: the declared domain (or an explicit one). Last, so
-                // widening to `minSpan` beside an edge slides back inside it.
-                [nlo, nhi] = fitWithin(nlo, nhi, ceilingOf(limit, ctx, fields));
-                if (!Number.isFinite(nlo) || !Number.isFinite(nhi) || nhi <= nlo) continue;
-                if (nlo === Math.min(lo, hi) && nhi === Math.max(lo, hi)) continue;
-                Object.assign(domains, domainsFor(fields, orientedDomain(nlo, nhi, [lo, hi], temporal)));
-            }
-            return Object.keys(domains).length ? { domains } : undefined;
-        }
+        apply,
     });
 }
 
@@ -269,6 +563,20 @@ export function pan(options = {}) {
     const { channels, limit = 'declared', ...rest } = acceptPick(options, 'view.pan', ['pan'],
         'the pan driver moves the whole view, so it picks no target', true);
     checkLimit(limit, 'view.pan');
+    const chs = viewChannels(channels, 'view.pan');
+    const apply = (/** @type {import('../types').EditContext} */ ctx) => {
+        const from = ctx.session && ctx.session.panFrom;
+        if (!from) return undefined;
+        const table = /** @type {any} */ (ctx).table || (ctx.schemaSpec && ctx.schemaSpec.primary) || 'data';
+        const writes = computePanWrites(
+            { scales: ctx.scales, projection: ctx.projection, width: Number(ctx.width), height: Number(ctx.height), schemaSpec: ctx.schemaSpec, schema: ctx.schema, seedSchema: ctx.seedSchema, table },
+            ctx.pointer.x - from.x,
+            ctx.pointer.y - from.y,
+            { channels: ctx.channels.map((c) => c.name), limit },
+        );
+        return packDomainResult(writes, table);
+    };
+    viewOptsByApply.set(apply, { channels: chs, limit });
     return makeEdit({
         type: 'view.pan',
         gesture: 'drag',
@@ -278,34 +586,7 @@ export function pan(options = {}) {
         inverts: true,
         viewport: true,
         ...rest,
-        channels: viewChannels(channels, 'view.pan'),
-        apply: (/** @type {import('../types').EditContext} */ ctx) => {
-            const from = ctx.session && ctx.session.panFrom;
-            if (!from) return undefined;
-            if (ctx.projection) {
-                // A map: the frame moves against the pointer.
-                const dx = ctx.pointer.x - from.x;
-                const dy = ctx.pointer.y - from.y;
-                if (!(dx || dy) || !Number.isFinite(dx) || !Number.isFinite(dy)) return undefined;
-                return mapDomains(ctx, -dx, -dy, Number(ctx.width) - dx, Number(ctx.height) - dy, limit);
-            }
-            /** @type {Record<string, any[]>} */
-            const domains = {};
-            for (const ch of ctx.channels) {
-                const win = axisWindow(ch);
-                if (!win) continue;
-                const { fields, sc, axis, r0, r1, lo, hi, temporal } = win;
-                const d = axis === 'x' ? ctx.pointer.x - from.x : ctx.pointer.y - from.y;
-                if (!d || !Number.isFinite(d)) continue;
-                // The window moves against the pointer.
-                const a = numOf(sc.invert(r0 - d));
-                const b = numOf(sc.invert(r1 - d));
-                const [nlo, nhi] = fitWithin(Math.min(a, b), Math.max(a, b), ceilingOf(limit, ctx, fields));
-                if (!Number.isFinite(nlo) || !Number.isFinite(nhi) || nhi <= nlo) continue;
-                if (nlo === Math.min(lo, hi) && nhi === Math.max(lo, hi)) continue;
-                Object.assign(domains, domainsFor(fields, orientedDomain(nlo, nhi, [lo, hi], temporal)));
-            }
-            return Object.keys(domains).length ? { domains } : undefined;
-        }
+        channels: chs,
+        apply,
     });
 }

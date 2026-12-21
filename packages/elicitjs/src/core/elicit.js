@@ -508,7 +508,7 @@ function createChart(dataset, spec) {
     const api = createChartApi(chart, {
         id: chartId,
         view, theme,
-        dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, mode,
+        dataset: dataset.api, detach: port.detach, renderer, features, listeners, featureNodes, schemaSpec, seedSchemaSpec, setDomains: dataset.setDomains, mode,
         container: /** @type {HTMLDivElement} */ (container),
         stages, tableOf, rowIndexOf, frameScalesFor, rowTargeted, abortGesture, measure, stopMotion,
         handleEvent: (/** @type {any} */ event) => handleEvent(event),

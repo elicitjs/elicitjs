@@ -273,6 +273,68 @@ export const api: ApiEntry[] = [
     ],
   },
   {
+    name: "chart.view",
+    json: false,
+    summary: (
+      <>
+        Zooms, pans, resets and reads the plot&rsquo;s view from outside the chart, using the same clamping and focal-point math as <code className="inline">edit.view.zoom()</code> and <code className="inline">edit.view.pan()</code>. Every write commits all affected axes in one undo step and one <code className="inline">change</code> event.
+      </>
+    ),
+    signatures: [
+      "chart.view.zoomBy(factor, aboutOrOptions?) → boolean",
+      "chart.view.panBy(dx, dy, options?) → boolean",
+      "chart.view.reset(options?) → boolean",
+      "chart.view.get() → ViewState",
+    ],
+    options: [
+      {
+        name: "zoomBy(factor, aboutOrOptions?)",
+        type: "(number, Point | ViewZoomByOptions) → boolean",
+        default: "—",
+        desc: (
+          <>
+            Scales the view by <code className="inline">factor</code> (<code className="inline">&gt; 1</code> zooms in, <code className="inline">&lt; 1</code> zooms out). The second argument takes a focal point <code className="inline">{'{ x, y }'}</code> in plot pixels (default: the plot&rsquo;s centre) or <code className="inline">{'{ channels, about, limit, minSpan, min, max }'}</code>. Omitted options inherit from the chart&rsquo;s declared <code className="inline">edit.view.zoom()</code>, falling back to <code className="inline">channels: [&apos;x&apos;, &apos;y&apos;]</code> and <code className="inline">limit: &apos;declared&apos;</code>.
+          </>
+        ),
+      },
+      {
+        name: "panBy(dx, dy, options?)",
+        type: "(number, number, ViewPanByOptions) → boolean",
+        default: "—",
+        desc: (
+          <>
+            Slides the view by <code className="inline">dx</code> and <code className="inline">dy</code> plot pixels, matching the direction of <code className="inline">edit.view.pan()</code>. <code className="inline">options</code> accepts <code className="inline">{'{ channels, limit }'}</code> and inherits from the chart&rsquo;s declared <code className="inline">edit.view.pan()</code> when omitted.
+          </>
+        ),
+      },
+      {
+        name: "reset(options?)",
+        type: "({ channels? }) → boolean",
+        default: "—",
+        desc: (
+          <>
+            Restores the moved axes (or only <code className="inline">options.channels</code>) to their declared schema domains in one undo step.
+          </>
+        ),
+      },
+      {
+        name: "get()",
+        type: "() → ViewState",
+        default: "—",
+        desc: (
+          <>
+            Returns <code className="inline">{'{ level, levels, domains, zoomed }'}</code>. <code className="inline">level</code> reports the zoom multiple relative to the declared view, <code className="inline">levels</code> and <code className="inline">domains</code> hold cloned per-axis values (<code className="inline">x</code> and <code className="inline">y</code>, or <code className="inline">lon</code> and <code className="inline">lat</code> on a map), and <code className="inline">zoomed</code> reports whether any axis differs from its declared domain.
+          </>
+        ),
+      },
+    ],
+    returns: (
+      <>
+        <code className="inline">zoomBy</code>, <code className="inline">panBy</code> and <code className="inline">reset</code> return <code className="inline">true</code> when any domain changed and <code className="inline">false</code> otherwise. Invalid arguments or calls on a destroyed chart return <code className="inline">false</code> and log a warning.
+      </>
+    ),
+  },
+  {
     name: "chart.setDomain(field, domain, options)",
     json: false,
     summary: (
