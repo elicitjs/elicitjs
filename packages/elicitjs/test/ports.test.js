@@ -440,3 +440,61 @@ describe('a connect the dataset refuses', () => {
         expect(el.getData().wires).toEqual([{ source: 'a', target: 'c' }]);
     });
 });
+
+describe('port availability efficiency and drag visibility', () => {
+    it('reuses node geometry across port availability checks and hides ports during a move drag', async () => {
+        const manyNodes = Array.from({ length: 12 }, (_, i) => ({
+            id: `n${i}`, x: 40 + (i % 4) * 90, y: 40 + Math.floor(i / 4) * 60,
+        }));
+        let boxCalls = 0;
+        const base = plot.rect({
+            id: 'card',
+            width: 50, height: 30,
+            channels: {
+                x: { field: 'x', scale: null }, y: { field: 'y', scale: null },
+                ports: { value: true, edit: edit.network.connect({ name: 'link' }) },
+            },
+            edits: [edit.move({ name: 'drag', channels: ['x', 'y'] })],
+        });
+        const origNodeBox = base.nodeBox;
+        base.nodeBox = (...args) => { boxCalls += 1; return origNodeBox(...args); };
+
+        const el = mount({
+            width: 400, height: 220, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false,
+            schema: {
+                structure: 'network',
+                tables: {
+                    nodes: { id: { type: 'categorical', key: true }, x: { type: 'quantitative', domain: [0, 400] }, y: { type: 'quantitative', domain: [0, 220] } },
+                    links: { directed: true, fields: { source: { type: 'source' }, target: { type: 'target' } } },
+                },
+            },
+            data: { nodes: manyNodes, links: [] },
+            marks: [base, plot.link({ table: 'links' })],
+        });
+        await tick();
+
+        // Hover node 0: all 4 ports become visible, sharing ONE nodeGeometry computation
+        // (12 nodes) across all 4 ports instead of rebuilding per target trial (4 * 48 * 12 = 2304).
+        boxCalls = 0;
+        const cardNode = el.dom().querySelector('rect.mark').__data__;
+        el.emit({ type: 'pointerover', node: cardNode, x: cardNode.x + 10, y: cardNode.y + 10 });
+        const portsAtRest = el.scene({ table: 'nodes', index: 0, channel: 'port' });
+        expect(portsAtRest.filter((p) => p.visible)).toHaveLength(4);
+        // Build (portFeature + link) + 1 shared nodeGeometry pass is far below quadratic trial counts.
+        expect(boxCalls).toBeLessThan(100);
+
+        // During a non-connect move drag, ports stay hidden and skip probing.
+        el.emit({ type: 'dragstart', node: cardNode, x: 40, y: 40 });
+        el.emit({ type: 'drag', node: cardNode, x: 60, y: 50 });
+        const portsMidDrag = el.scene({ table: 'nodes', index: 0, channel: 'port' });
+        expect(portsMidDrag.every((p) => !p.visible)).toBe(true);
+        el.emit({ type: 'dragend', node: cardNode, x: 60, y: 50 });
+
+        // During a connect drag, reachable drop target ports still show.
+        const portNode = el.scene({ table: 'nodes', index: 0, channel: 'port', side: 'right' })[0];
+        el.emit({ type: 'dragstart', node: portNode, ...portNode.center });
+        const otherPorts = el.scene({ table: 'nodes', index: 1, channel: 'port' });
+        expect(otherPorts.some((p) => p.visible)).toBe(true);
+        el.emit({ type: 'dragend', node: portNode, ...portNode.center });
+    });
+});

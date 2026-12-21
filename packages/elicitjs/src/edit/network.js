@@ -139,8 +139,14 @@ function warnRefs(edit) {
  * empty object when its ports allow nothing.
  * @param {import('../types').EditContext} ctx
  * @param {{ table: any, rows: any[] }} nodes
+ * @returns {{ boxed: boolean, ported: boolean, boxes: (import('../types').NodeBox | null)[], declared: boolean[], roles: (Record<string, string> | null)[] }}
  */
 function nodeGeometry(ctx, nodes) {
+    const cache = /** @type {any} */ (ctx)._nodeGeo;
+    if (cache) {
+        const hit = cache.get(nodes.rows);
+        if (hit) return hit;
+    }
     const rule = /** @type {any} */ (ctx).nodeBox || null;
     const portsRule = /** @type {any} */ (ctx).nodePorts || null;
     // Which rows a mark gives a box; the others get a stand-in about their position.
@@ -161,7 +167,9 @@ function nodeGeometry(ctx, nodes) {
         if (!portsRule || !row) return null;
         return portsRule(row, i, nodes.rows) || {};
     });
-    return { boxed: !!rule, ported: !!portsRule, boxes, declared, roles };
+    const geo = { boxed: !!rule, ported: !!portsRule, boxes, declared, roles };
+    if (cache) cache.set(nodes.rows, geo);
+    return geo;
 }
 
 /**

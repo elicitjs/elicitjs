@@ -193,16 +193,19 @@ export function handles(options = {}) {
                 const mid = anchorPoint(body, side);
                 return !!mid && others.some((o) => Math.hypot(o.x - mid.x, o.y - mid.y) < TAKEN);
             });
+            // Screen scale for keeping UI clearances and reaches constant on screen when shrunk.
+            const screenScale = () => Math.min(1, chart.metrics().scale || 1);
             // A corner, moved out along the diagonal until it is clear of every other handle.
             /** @param {import('../../types').SceneView} body @param {string} corner @param {import('../../types').Point[]} others */
             const clearCorner = (body, corner, others) => {
                 const c = anchorPoint(body, corner);
                 const m = body.center;
                 if (!c || !m) return c;
+                const clear = CLEAR / screenScale();
                 const len = Math.hypot(c.x - m.x, c.y - m.y) || 1;
                 const u = { x: (c.x - m.x) / len, y: (c.y - m.y) / len };
                 let out = 0;
-                while (out < CLEAR && others.some((o) => Math.hypot(c.x + u.x * out - o.x, c.y + u.y * out - o.y) < CLEAR)) out += 1;
+                while (out < clear && others.some((o) => Math.hypot(c.x + u.x * out - o.x, c.y + u.y * out - o.y) < clear)) out += 1;
                 return { x: c.x + u.x * out, y: c.y + u.y * out };
             };
 
@@ -338,7 +341,7 @@ export function handles(options = {}) {
                     const top = body ? anchorPoint(body, 'top') : null;
                     if (!body || !top) return null;
                     const n = turnOffset(0, -1, body.angle || 0);
-                    const out = OUT + gripSize / 2;
+                    const out = (OUT + gripSize / 2) / screenScale();
                     return { x: top.x + n.x * out, y: top.y + n.y * out };
                 };
                 // The pointer's direction from the centre, in degrees counter-clockwise.
@@ -377,7 +380,7 @@ export function handles(options = {}) {
                     const bottom = body ? anchorPoint(body, 'bottom') : null;
                     if (!body || !bottom) return null;
                     const n = turnOffset(0, 1, body.angle || 0);
-                    const out = OUT + gripSize / 2;
+                    const out = (OUT + gripSize / 2) / screenScale();
                     return { x: bottom.x + n.x * out, y: bottom.y + n.y * out };
                 };
                 const grip = doc.createElement('button');
@@ -427,6 +430,7 @@ export function handles(options = {}) {
             };
             // The primary selected row: the lowest selected index.
             const selectedRow = () => {
+                if (!chart.getSelectionAll().length) return null;
                 const picked = rows().filter((v) => v.selected).map((v) => /** @type {number} */ (v.index));
                 return picked.length ? Math.min(...picked) : null;
             };
@@ -445,7 +449,7 @@ export function handles(options = {}) {
                 if (e.type !== 'move') return;
                 // A drag elsewhere on the chart: no hovered row. The selected row keeps its grips.
                 if (/** @type {any} */ (e.event).buttons) { hovered = null; update(); return; }
-                const near = nearestView(rows(), e.point, reach);
+                const near = nearestView(rows(), e.point, reach / screenScale());
                 hovered = near && near.index != null ? near.index : null;
                 update();
             }));

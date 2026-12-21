@@ -10,7 +10,7 @@ import { titleNodes } from '../../titles.js';
 import { treeOf } from '../../hierarchy.js';
 import { setsOf } from '../../sets.js';
 import { fieldsOf } from '../../schema.js';
-import { warnScope } from '../../dev.js';
+import { warnScope, warningsEnabled, warningsEpoch } from '../../dev.js';
 import { cursorOf } from '../../../edit/cursor.js';
 import {
     markLabel,
@@ -100,6 +100,11 @@ function mergedBadges(nodes, counts, theme) {
     return out;
 }
 
+// Static per-feature guards only need to run once per warnings epoch (re-run if
+// setWarnings() toggles diagnostics).
+/** @type {WeakMap<object, number>} */
+const staticGuarded = new WeakMap();
+
 /**
  * BUILD: build every feature from its committed rows, tag its nodes for dispatch, and
  * add them to the scene in paint order with the panel and titles.
@@ -107,8 +112,12 @@ function mergedBadges(nodes, counts, theme) {
  */
 export function buildPass(ctx) {
     const { chart, scene, spec, theme, renderer, features, featureNodes, schemaSpec, hierarchyNodes, fold, fade, nodeMotion, activeEdits, targetTableOf, tableOf, isLockedIn, nodeBoxRule, nodePortsRule, mayHold, inFlight, hoverWide, ui, handleKey } = ctx;
-    warnDuplicatePlaneEdits(features, activeEdits, targetTableOf);
-    warnUnreachableLegendRow(features, activeEdits, tableOf);
+    const warnOn = warningsEnabled();
+    const warnGen = warnOn ? warningsEpoch() : -1;
+    if (warnOn) {
+        warnDuplicatePlaneEdits(features, activeEdits, targetTableOf);
+        warnUnreachableLegendRow(features, activeEdits, tableOf);
+    }
 
     // Built nodes per feature, ordered by `paintOrder` once all are known.
     /** @type {{ glyph?: string, nodes: any[] }[]} */
@@ -146,21 +155,26 @@ export function buildPass(ctx) {
         if (counts && counts.size) nodes.push(...mergedBadges(nodes, counts, theme));
         featureNodes[feature.id] = nodes;
 
-        const declaredEdits = collectEdits(feature);
-        warnScaleRequirements(feature, chart.scales);
-        warnImageSupport(feature);
-        warnOffsetSupport(feature);
-        warnScopeMismatch(feature, declaredEdits);
-        warnMisplacedEdits(feature, markLabel);
-        warnCreateOnNonMark(feature, declaredEdits, chart.scales, fieldsOf(schemaSpec, feature.table));
-        warnCreateEmptyExtent(feature, declaredEdits, fieldsOf(schemaSpec, feature.table));
-        warnDeadEditChannels(feature, declaredEdits, chart.scales);
-        warnMissingEditChannels(feature, declaredEdits);
-        warnHiddenHandles(feature, declaredEdits);
-        warnConnectConflict(feature, declaredEdits);
-        warnNestAlone(feature, declaredEdits);
-        warnUnclaimedPick(feature, declaredEdits);
-        warnUnknownEditOptions(feature, declaredEdits);
+        if (warnOn) {
+            const declaredEdits = collectEdits(feature);
+            warnScaleRequirements(feature, chart.scales);
+            warnCreateOnNonMark(feature, declaredEdits, chart.scales, fieldsOf(schemaSpec, feature.table));
+            warnCreateEmptyExtent(feature, declaredEdits, fieldsOf(schemaSpec, feature.table));
+            warnDeadEditChannels(feature, declaredEdits, chart.scales);
+            if (staticGuarded.get(feature) !== warnGen) {
+                staticGuarded.set(feature, warnGen);
+                warnImageSupport(feature);
+                warnOffsetSupport(feature);
+                warnScopeMismatch(feature, declaredEdits);
+                warnMisplacedEdits(feature, markLabel);
+                warnMissingEditChannels(feature, declaredEdits);
+                warnHiddenHandles(feature, declaredEdits);
+                warnConnectConflict(feature, declaredEdits);
+                warnNestAlone(feature, declaredEdits);
+                warnUnclaimedPick(feature, declaredEdits);
+                warnUnknownEditOptions(feature, declaredEdits);
+            }
+        }
 
         // Only direct-pick edits make nodes editable; plane picks own the cursor.
         const directEdits = activeEdits(feature).filter(e => e.pick === 'direct');
@@ -184,7 +198,7 @@ export function buildPass(ctx) {
 
         // An `inline` (typed) edit flags nodes `editText` for the renderer's editor.
         const inlineEdit = activeEdits(feature).find(e => e.inline);
-        if (inlineEdit) warnNoTextEditor(feature, inlineEdit, renderer);
+        if (warnOn && inlineEdit) warnNoTextEditor(feature, inlineEdit, renderer);
 
         // The column a text mark binds, so a multi-compartment glyph's inline
         // editor hides and measures only the label its edit writes.

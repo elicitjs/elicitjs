@@ -483,6 +483,7 @@ function mountIcons(ctx, found) {
     const group = hoverGroup(ctx, {
         /** @returns {Target | null} */
         find(point) {
+            const s = Math.min(1, chart.metrics().scale || 1);
             if (showPorts) {
                 /** @type {import('../types').SceneView | null} */
                 let near = null;
@@ -491,10 +492,10 @@ function mountIcons(ctx, found) {
                     const d = Math.hypot(point.x - /** @type {any} */ (v.center).x, point.y - /** @type {any} */ (v.center).y);
                     if (d < best) { best = d; near = v; }
                 }
-                if (near && best <= PORT_REACH) return { kind: 'port', view: near };
+                if (near && best <= PORT_REACH / s) return { kind: 'port', view: near };
             }
             if (showLinks) {
-                const under = chart.hit(point, { reach: LINK_REACH });
+                const under = chart.hit(point, { reach: LINK_REACH / s });
                 if (under && under.table === linksTable && under.index != null) return { kind: 'link', view: under, at: point };
             }
             return null;

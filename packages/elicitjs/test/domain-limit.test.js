@@ -7,7 +7,7 @@ import { Elicit, plot, edit, constraints } from '../src/index.js';
 import { recenterSpan } from '../src/edit/shared.js';
 import { resolveSamples } from '../src/core/samples.js';
 import { createScale } from '../src/core/scales.js';
-import { attach, tick } from './helpers.js';
+import { attach, tick, captureWarnings } from './helpers.js';
 
 // A 200 x 100 plot with no margins.
 const frame = { width: 200, height: 100, margins: { top: 0, right: 0, bottom: 0, left: 0 }, axes: false, motion: false };
@@ -121,6 +121,22 @@ describe('a zoom leaves the declared domain as the limit on values', () => {
         expect(ds.getData()[0].x).toBe(500);
         ds.set('x', -5);
         expect(ds.getData()[0].x).toBe(0);
+    });
+
+    it('setData validates against the declared domain, not a narrowed zoom window', async () => {
+        const { ds } = scatter();
+        await tick();
+        ds.setDomain('x', [40, 60]);
+        const insideDeclared = captureWarnings(() => {
+            ds.setData([{ x: 10, y: 5 }, { x: 90, y: 5 }]);
+        });
+        expect(insideDeclared).toEqual([]);
+        expect(ds.getData().map((d) => d.x)).toEqual([10, 90]);
+
+        const outsideDeclared = captureWarnings(() => {
+            ds.setData([{ x: 150, y: 5 }]);
+        });
+        expect(outsideDeclared.some((w) => w.includes('out-of-domain'))).toBe(true);
     });
 });
 

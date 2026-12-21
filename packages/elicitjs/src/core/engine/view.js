@@ -31,7 +31,7 @@ import { drawsRows } from '../util.js';
  *   activeEdits: (feature: any) => import('../../types').Edit[],
  *   isLockedIn: (table: string) => ((d: any, i: number) => boolean) | null | undefined,
  *   selectionIn: (table: string) => Set<number>,
- *   portAvailable: (feature: any, node: any) => boolean,
+ *   portAvailable: (feature: any, node: any, geoCache?: Map<any, any> | null) => boolean,
  *   stepFires: (feature: any, edit: import('../../types').Edit, node: any) => boolean,
  *   handleKey: (node: any) => string,
  *   visibleAt: (nodes: any[], x: number, y: number) => any[],
@@ -261,6 +261,8 @@ export function createView(chart, deps) {
     const edits = (query = {}) => {
         /** @type {import('../../types').EditInfo[]} */
         const out = [];
+        /** @type {Map<any, any>} */
+        const portGeo = new Map();
         for (const feature of features) {
             if (query.mark != null && !named(feature, query.mark)) continue;
             if (query.table != null && feature.table !== query.table) continue;
@@ -270,13 +272,13 @@ export function createView(chart, deps) {
                 && (query.side == null || n.side === query.side));
             // A row or handle the mark does not draw has no edits here.
             if (query.index != null && !own.length) continue;
-            out.push(...describe(feature, own, row, query.index));
+            out.push(...describe(feature, own, row, query.index, portGeo));
         }
         return out;
     };
 
-    /** @param {any} feature @param {any[]} own @param {number|null} row @param {number} [index] */
-    const describe = (feature, own, row, index) => {
+    /** @param {any} feature @param {any[]} own @param {number|null} row @param {number} [index] @param {Map<any, any> | null} [portGeo] */
+    const describe = (feature, own, row, index, portGeo = null) => {
         /** @type {import('../../types').EditInfo[]} */
         const out = [];
         const declared = deps.stages.declaredEdits(feature);
@@ -292,7 +294,7 @@ export function createView(chart, deps) {
             let available = live.includes(edit)
                 && !(row != null && (locked || (lockedIn && datum && lockedIn(datum, row))));
             // A port takes a link only if one could land somewhere.
-            if (available && node && node.portRole) available = node.portRole !== 'in' && portAvailable(feature, node);
+            if (available && node && node.portRole) available = node.portRole !== 'in' && portAvailable(feature, node, portGeo);
             // A step fired on this row must change something (a reverse onto a
             // link whose opposite is there does not).
             if (available && row != null && node) {

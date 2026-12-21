@@ -7,7 +7,7 @@
 //   hover / hoverout           — plane, plane-on-top only
 // Nothing here is canvas-specific, so another single-element renderer can bind it.
 // Keyboard nudge and the text-edit `commit` are not wired here.
-import { hitTestTouch, clipVisible, TOUCH_REACH } from '../edit/pick.js';
+import { hitTestTouch, clipVisible, TOUCH_REACH, PORT_MOUSE_REACH } from '../edit/pick.js';
 import { frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, tapDistance, wheelDelta, cursorBeneath } from './shared.js';
 
 /**
@@ -90,17 +90,17 @@ export function bindPointerEvents(surface, getCtx) {
         modifierHover = null;
     };
 
+    // Last observed surface scale (shown width / scene width), updated by toInner.
+    let surfaceScale = 1;
     // The editable mark under (x, y); marks clipped out of view are not hit.
     /** @param {any} ctx @param {number} x @param {number} y @param {boolean} [hover] also a `hoverable` node @param {number} [r] a finger's reach */
     const pick = (ctx, x, y, hover = false, r = 0) =>
-        hitTestTouch(clipVisible(ctx.scene.children, x, y, ctx.clip || null), x, y, r, hover);
+        hitTestTouch(clipVisible(ctx.scene.children, x, y, ctx.clip || null), x, y, r, hover, PORT_MOUSE_REACH / Math.min(1, surfaceScale));
     // TOUCH_REACH screen px in scene px, for a touch press; else 0.
     /** @param {PointerEvent} e @returns {number} */
     const reachOf = (e) => {
         if (e.pointerType !== 'touch') return 0;
-        const rect = surface.getBoundingClientRect();
-        const ctx = getCtx();
-        return TOUCH_REACH * (rect.width ? ctx.width / rect.width : 1);
+        return TOUCH_REACH / surfaceScale;
     };
 
     surface.style.touchAction = 'none';
@@ -113,6 +113,7 @@ export function bindPointerEvents(surface, getCtx) {
         // Undo CSS stretching in 'scale' mode.
         const sx = rect.width ? ctx.width / rect.width : 1;
         const sy = rect.height ? ctx.height / rect.height : 1;
+        surfaceScale = rect.width && ctx.width ? rect.width / ctx.width : 1;
         return [
             (e.clientX - rect.left) * sx - ctx.margins.left,
             (e.clientY - rect.top) * sy - ctx.margins.top

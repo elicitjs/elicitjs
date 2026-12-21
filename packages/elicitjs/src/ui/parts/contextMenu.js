@@ -197,7 +197,8 @@ export function contextMenu(options = {}) {
             const { chart } = ctx;
             return ctx.onPointer((e) => {
                 if (e.type !== 'menu' || !e.point) return;
-                const view = chart.hit(e.point, { reach: 4 });
+                const s = Math.min(1, chart.metrics().scale || 1);
+                const view = chart.hit(e.point, { reach: 4 / s });
                 /** @type {import('../../types').MenuTarget} */
                 const target = { view, point: e.point };
                 const given = options.items;

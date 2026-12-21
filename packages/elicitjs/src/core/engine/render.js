@@ -69,7 +69,7 @@ import { statePass } from './render/state.js';
  * @property {() => { table: string, index: number } | null} hoverRow  the dataset's hovered row
  * @property {() => true | false | 'receive'} hoverLink  is this chart's hover the dataset's?
  * @property {() => boolean} hoverWide  does a hover light its row in every mark over the table?
- * @property {(feature: any, node: any) => boolean} portAvailable
+ * @property {(feature: any, node: any, geoCache?: Map<any, any> | null) => boolean} portAvailable
  * @property {(node: any) => string} handleKey
  * @property {() => any} clipNow
  * @property {(nodes: any[], x: number, y: number) => any[]} visibleAt

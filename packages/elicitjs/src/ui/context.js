@@ -1,7 +1,7 @@
 // @ts-check
 import { button as makeButton, menu as openMenu } from './dom.js';
 import { iconElement } from './icons.js';
-import { position, PLACEMENTS } from './place.js';
+import { position, hostScale, PLACEMENTS } from './place.js';
 import { guarded, warnUnknownNested, UI_NESTED } from './guard.js';
 import { warn } from '../core/dev.js';
 import { watchPointer, dragOn, capturePress } from './pointer.js';
@@ -27,9 +27,17 @@ export function createContext(chart, layer) {
 
     /** @type {{ close: () => void } | null} */
     let menuOpen = null;
-    // Every live placement, so `refresh` can re-run them between frames.
-    /** @type {Set<() => void>} */
+    // Every live placement, so `refresh` and `render` run them in one batched pass.
+    /** @type {Set<(frame: { host: DOMRect, k: { x: number, y: number } } | null) => void>} */
     const placements = new Set();
+    const runPlacements = () => {
+        if (!placements.size) return;
+        const hostEl = chart.dom();
+        const host = hostEl.getBoundingClientRect();
+        const frame = { host, k: hostScale(hostEl, host) };
+        for (const update of [...placements]) update(frame);
+    };
+    track(chart.on('render', runPlacements));
 
     /** @type {import('../types').UiContext} */
     const ctx = {
@@ -64,17 +72,17 @@ export function createContext(chart, layer) {
                 return p;
             };
             // A throwing anchor or placement hides the element, like an anchor that is gone.
-            const update = () => {
-                const done = guarded('a ctx.place anchor or placement', () => position(chart, el, read(), placed()));
+            /** @param {{ host: DOMRect, k: { x: number, y: number } } | null} [frame] */
+            const update = (frame = null) => {
+                const done = guarded('a ctx.place anchor or placement', () => position(chart, el, read(), placed(), frame));
                 if (done === undefined) el.hidden = true;
             };
             update();
             placements.add(update);
-            const off = chart.on('render', update);
-            return track(() => { off(); placements.delete(update); el.remove(); });
+            return track(() => { placements.delete(update); el.remove(); });
         },
         // Re-run every placement now: after a part changes what it is anchored to.
-        refresh() { for (const update of [...placements]) update(); },
+        refresh() { runPlacements(); },
         button: (options) => {
             warnUnknownNested('ctx.button', 'ctx.button', options, UI_NESTED.button);
             return makeButton(doc, options);

@@ -157,6 +157,12 @@ export function statePass(ctx) {
         ]))
         : null;
 
+    // One shared nodeGeometry cache across every portAvailable check in this frame.
+    /** @type {Map<any, any>} */
+    const portGeo = new Map();
+    // Non-connect gesture in flight: ports cannot be pressed mid-move, so skip probing them.
+    const draggingOther = !dropTargets && !!(ui.grab || chart.stroking);
+
     for (const feature of features) {
         if (!drawsRows(feature)) continue;
         const selected = selectedByTable[feature.table]
@@ -258,8 +264,10 @@ export function statePass(ctx) {
                 if (dropTargets) {
                     const source = !!session && session.fromIndex === i && session.fromSide === node.side;
                     on = source || dropTargets.has(portKey(feature.table, i, node.side));
+                } else if (draggingOther) {
+                    on = false;
                 } else {
-                    on = rowOn && node.portRole !== 'in' && portAvailable(feature, node);
+                    on = rowOn && node.portRole !== 'in' && portAvailable(feature, node, portGeo);
                 }
             }
             shown.set(node, on);
@@ -287,11 +295,21 @@ export function statePass(ctx) {
         /** How far `node`'s row is into a state (`s:i`) or a mute (`s~:i`). */
         const weightOf = (/** @type {string} */ key) => (weights ? weights.get(key) || 0 : 0);
 
+        // Hoist the combined mute style once per feature instead of per node.
+        /** @type {Record<string, any> | null} */
+        let muteStyle = null;
+        if (!weights) {
+            for (let s = 0; s < byState.length; s++) {
+                if (!muting[s] || !othersBy[s]) continue;
+                muteStyle = muteStyle ? Object.assign(muteStyle, othersBy[s]) : { ...othersBy[s] };
+            }
+        }
+
         for (const node of marks) {
             if (!node || node.ghost || node.index == null) continue;
-            let states = statesByIndex.get(node.index) || [];
+            let states = statesByIndex.get(node.index);
             // A sibling of the hovered handle is not hovered.
-            if (isOtherHandle(node)) states = states.filter((s) => s !== effects.hovered);
+            if (states && isOtherHandle(node)) states = states.filter((s) => s !== effects.hovered);
             if (weights) {
                 /** @type {{ props: Record<string, any>, w: number }[]} */
                 const layers = [];
@@ -305,18 +323,19 @@ export function statePass(ctx) {
                     const w = weightOf(`${s}:${node.index}`);
                     if (w && props) layers.push({ props, w });
                 });
-                const now = effectStyleFor(states);
+                const now = states && states.length ? effectStyleFor(states) : null;
                 const style = blendStyle(node, layers, now && now.cursor);
                 if (style) node.effectStyle = style;
                 continue;
             }
-            const mutes = byState.flatMap((_, s) => (muting[s] ? [othersBy[s]] : []));
-            if (mutes.length && !unmuted(node.index)) {
-                node.effectStyle = Object.assign({}, ...mutes);
+            if (muteStyle && !unmuted(node.index)) {
+                node.effectStyle = { ...muteStyle };
                 continue;
             }
-            const style = effectStyleFor(states);
-            if (style) node.effectStyle = style;
+            if (states && states.length) {
+                const style = effectStyleFor(states);
+                if (style) node.effectStyle = style;
+            }
         }
 
         // Visibility: an `onHover` node is hidden until its row is lit (`showsNow`).

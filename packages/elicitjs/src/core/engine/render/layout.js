@@ -52,8 +52,12 @@ export function layoutPass(ctx) {
     // An axis title reserves only what it needs beyond the author's margin.
     /** @type {Record<string, number>} */
     const axisBands = { top: 0, right: 0, bottom: 0, left: 0 };
+    /** @type {any} */
+    let provisional = null;
+    const provW = dims.width;
+    const provH = dims.height;
     if (hasLegends || hasAxisTitles) {
-        const provisional = resolveScales(features, chart.tables, liveSpec, dims);
+        provisional = resolveScales(features, chart.tables, liveSpec, dims);
         /** @type {any} */ (provisional).theme = theme; // measure reads legend font tokens
         for (const f of features) {
             if (!f || !f.isAxis || typeof f.measureTitle !== 'function') continue;
@@ -100,6 +104,10 @@ export function layoutPass(ctx) {
     chart.effectiveMargins.top += titleBands.top;
     chart.effectiveMargins.bottom += titleBands.bottom;
     recomputeInner(chart, dims);
+    // Reuse the provisional scale resolve in resolvePass when the inner plot size didn't move.
+    /** @type {any} */ (ctx)._provisional = provisional && dims.width === provW && dims.height === provH
+        ? provisional
+        : null;
 }
 
 /**
@@ -109,7 +117,11 @@ export function layoutPass(ctx) {
  */
 export function resolvePass(ctx) {
     const { chart, features, liveSpec, dims, seedSchemaSpec, magnifies, theme, selectionPrimary, selectionList, schema, settleOwn } = ctx;
-    const view = resolveView(features, chart.tables, liveSpec, dims, seedSchemaSpec, magnifies);
+    const reused = !magnifies ? /** @type {any} */ (ctx)._provisional : null;
+    /** @type {any} */ (ctx)._provisional = null;
+    const view = reused
+        ? { scales: reused, base: reused, magnify: null }
+        : resolveView(features, chart.tables, liveSpec, dims, seedSchemaSpec, magnifies);
     chart.scales = view.scales;
     chart.baseScales = view.base;
     chart.magnify = view.magnify;

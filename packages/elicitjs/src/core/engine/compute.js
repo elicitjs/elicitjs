@@ -103,9 +103,10 @@ export function createCompute(chart, deps) {
      *   row (a link with no target) that it must never commit.
      * @param {any} [sessionOverride] a session to use instead of the feature's own,
      *   for a trial commit.
+     * @param {Map<any, any> | null} [nodeGeo] shared nodeGeometry cache within a probe
      * @returns {{ ctx: any, targetTable: string, currentData: any[], resolved: any[], derivedOnly: boolean }}
      */
-    const editContext = (feature, edit, event, index, preview = false, sessionOverride = undefined) => {
+    const editContext = (feature, edit, event, index, preview = false, sessionOverride = undefined, nodeGeo = null) => {
         // The touched table and the written table differ for a cross-table edit
         // (`connect` sits on a node mark but writes a link row).
         const sourceRows = tableOf(feature);
@@ -202,6 +203,8 @@ export function createCompute(chart, deps) {
             // The edit itself, so `when` can read its options.
             edit,
             preview,
+            // Shared nodeGeometry cache within a synchronous probe/pass.
+            ...(nodeGeo ? { _nodeGeo: nodeGeo } : {}),
         };
         return { ctx, targetTable, currentData, resolved, derivedOnly };
     };
@@ -233,10 +236,11 @@ export function createCompute(chart, deps) {
      * @param {number | null} index
      * @param {boolean} [preview]
      * @param {any} [sessionOverride]
+     * @param {Map<any, any> | null} [nodeGeo]
      * @returns {import('../../types').EditResult | null}
      */
-    const computeEdit = (feature, edit, event, index, preview = false, sessionOverride = undefined) => {
-        const { ctx, targetTable, currentData, resolved, derivedOnly } = editContext(feature, edit, event, index, preview, sessionOverride);
+    const computeEdit = (feature, edit, event, index, preview = false, sessionOverride = undefined, nodeGeo = null) => {
+        const { ctx, targetTable, currentData, resolved, derivedOnly } = editContext(feature, edit, event, index, preview, sessionOverride, nodeGeo);
         // Every column this edit writes is derived from the row's contents.
         if (derivedOnly) return null;
         const markChannels = ctx.markChannels;
@@ -655,12 +659,15 @@ export function createCompute(chart, deps) {
      * @param {any} [session] run against this session instead of the feature's
      * @param {string} [editName] the edit an external stroke named, so the trial
      *   skips `when` as the stroke does
+     * @param {boolean} [any] stop at the first reachable target
+     * @param {Map<any, any> | null} [geoCache] shared nodeGeometry cache for this probe/pass
      * @returns {string[] | null} the keys a release could land on; null when the
      *   edit declares no targets
      */
-    const reachableKeys = (feature, edit, index, node, session, editName) => {
+    const reachableKeys = (feature, edit, index, node, session, editName, any = false, geoCache = null) => {
         if (typeof edit.targets !== 'function') return null;
         const table = targetTableOf(feature, edit);
+        const geo = geoCache || new Map();
         const probeCtx = /** @type {any} */ ({
             scales: chart.scales, schemaSpec, tables: chart.tables, table, data: chart.tables[table] || [],
             nodeBox: foldedBoxes(nodeBoxRule()), nodePorts: nodePortsRule, contains: containsRule,
@@ -669,6 +676,7 @@ export function createCompute(chart, deps) {
             // The start row and channels, so a rewire knows its other end.
             index, datum: index != null ? tableOf(feature)[index] : undefined,
             markChannels: feature.channels || {},
+            _nodeGeo: geo,
         });
         /** @type {string[]} */
         const keys = [];
@@ -676,8 +684,11 @@ export function createCompute(chart, deps) {
         // No places to try (no ports).
         if (!places) return null;
         for (const t of places) {
-            const trial = computeEdit(feature, edit, { x: t.x, y: t.y, node, editName }, index, false, session);
-            if (trial !== null) keys.push(t.key);
+            const trial = computeEdit(feature, edit, { x: t.x, y: t.y, node, editName }, index, false, session, geo);
+            if (trial !== null) {
+                keys.push(t.key);
+                if (any) return keys;
+            }
         }
         return keys;
     };
@@ -722,8 +733,8 @@ export function createCompute(chart, deps) {
         return ok;
     };
 
-    /** @param {any} feature @param {any} node @returns {boolean} */
-    const portAvailable = (feature, node) => {
+    /** @param {any} feature @param {any} node @param {Map<any, any> | null} [geoCache] @returns {boolean} */
+    const portAvailable = (feature, node, geoCache = null) => {
         freshTables();
         const key = `${feature.id}\u0000${node.index}\u0000${node.side}`;
         const hit = availCache.get(key);
@@ -736,7 +747,7 @@ export function createCompute(chart, deps) {
             fromPoint: null,
         };
         for (const edit of activeEdits(feature)) {
-            const keys = reachableKeys(feature, edit, node.index, node, session);
+            const keys = reachableKeys(feature, edit, node.index, node, session, undefined, true, geoCache);
             if (keys && keys.length) { ok = true; break; }
         }
         availCache.set(key, ok);

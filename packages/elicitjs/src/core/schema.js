@@ -764,12 +764,19 @@ export function refDomain(spec, field, tables) {
     if (!target) return [];
     const declared = spec.tables[target.table].fields[target.field];
     const out = [...((declared && declared.domain) || [])];
+    const seen = new Set(out);
     for (const row of (tables && tables[target.table]) || []) {
         const v = row ? row[target.field] : undefined;
-        if (v !== undefined && v !== null && !out.includes(v)) out.push(v);
+        if (v !== undefined && v !== null && !seen.has(v)) {
+            seen.add(v);
+            out.push(v);
+        }
     }
     return out;
 }
+
+/** @type {WeakMap<import('../types').SchemaSpec, { table: string, field: string, target: { table: string, field: string } }[]>} */
+const refEdgesCache = new WeakMap();
 
 /**
  * Drop every row whose `ref` names an identity that no longer exists (deleting a
@@ -781,15 +788,17 @@ export function refDomain(spec, field, tables) {
  * @returns {boolean} whether anything was dropped
  */
 export function enforceRefs(spec, tables) {
-    // Which (table, field) pairs are references, and where each points.
-    /** @type {{ table: string, field: string, target: { table: string, field: string } }[]} */
-    const refs = [];
-    for (const [name, table] of Object.entries(spec.tables)) {
-        for (const [field, fieldSpec] of Object.entries(table.fields)) {
-            if (!fieldSpec || !isRefType(fieldSpec.type)) continue;
-            const target = refTargetOf(spec, fieldSpec);
-            if (target) refs.push({ table: name, field, target });
+    let refs = refEdgesCache.get(spec);
+    if (!refs) {
+        refs = [];
+        for (const [name, table] of Object.entries(spec.tables)) {
+            for (const [field, fieldSpec] of Object.entries(table.fields)) {
+                if (!fieldSpec || !isRefType(fieldSpec.type)) continue;
+                const target = refTargetOf(spec, fieldSpec);
+                if (target) refs.push({ table: name, field, target });
+            }
         }
+        refEdgesCache.set(spec, refs);
     }
     if (!refs.length) return false;
 
@@ -1267,9 +1276,10 @@ function outsideDomain(value, type, domain) {
  * @param {Record<string, import('../types').FieldSchema> | undefined} schema
  * @param {any[]} data
  * @param {string} [label] how this dataset is named in a message ('data' | 'setData()')
+ * @param {Record<string, import('../types').FieldSchema> | undefined} [seedSchema] declared schema (for value limits under a zoom)
  * @returns {void}
  */
-export function validateDataset(schema, data, label = 'data') {
+export function validateDataset(schema, data, label = 'data', seedSchema = undefined) {
     if (!Array.isArray(data) || !data.length) return;
     const declared = schema || {};
     const fields = Object.keys(declared);
@@ -1325,7 +1335,8 @@ export function validateDataset(schema, data, label = 'data') {
             continue;   // a type mismatch makes the domain check meaningless
         }
 
-        const domain = spec.domain;
+        const limited = seedSchema ? valueField(spec, seedSchema[field]) : spec;
+        const domain = limited && limited.domain;
         // An open domain is a starting set, not a ceiling, so a value outside it is fine.
         if (!domain || spec.open) continue;
         const out = values.find((v) => outsideDomain(v, spec.type, domain));
@@ -1333,7 +1344,7 @@ export function validateDataset(schema, data, label = 'data') {
             warn(
                 'out-of-domain', `schema:domain:${field}`,
                 `${label} has a value in "${field}" (${JSON.stringify(out)}) outside its declared ` +
-                `domain ${JSON.stringify(spec.domain)}. The domain is what the axis spans, so ` +
+                `domain ${JSON.stringify(domain)}. The domain is what the axis spans, so ` +
                 `that row draws clipped or off-plot. Widen the domain or fix the data.`
             );
         }
@@ -1346,13 +1357,15 @@ export function validateDataset(schema, data, label = 'data') {
  * @param {import('../types').SchemaSpec} spec
  * @param {Record<string, import('../types').Datum[]>} tables
  * @param {string} [label] how this dataset is named in a message ('data' | 'setData()')
+ * @param {import('../types').SchemaSpec} [seedSpec] declared schema, so a narrowed zoom window does not flag valid rows
  * @returns {void}
  */
-export function validateTables(spec, tables, label = 'data') {
+export function validateTables(spec, tables, label = 'data', seedSpec = undefined) {
     const names = Object.keys(spec.tables);
     for (const name of names) {
         const scoped = names.length > 1 ? `${label}.${name}` : label;
-        validateDataset(spec.tables[name].fields, tables[name] || [], scoped);
+        const seedFields = seedSpec && seedSpec.tables[name] ? seedSpec.tables[name].fields : undefined;
+        validateDataset(spec.tables[name].fields, tables[name] || [], scoped, seedFields);
         validateRefs(spec, tables, name, scoped);
         const links = linksIn(spec, name);
         // Tree and sets tables have their own checks covering loops, duplicates and cycles.

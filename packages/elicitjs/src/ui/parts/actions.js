@@ -56,12 +56,14 @@ export function actions(options = {}) {
             const group = hoverGroup(ctx, {
                 /** @returns {Target | null} */
                 find(point) {
+                    const s = Math.min(1, chart.metrics().scale || 1);
+                    const r = reach / s;
                     const pieces = chart.scene(on).filter((v) => v.index != null && v.center && (v.visible || on.channel != null));
                     // The piece under the pointer wins; else the nearest box within reach.
-                    const under = chart.hit(point, { reach: Math.min(reach, 10) });
+                    const under = chart.hit(point, { reach: Math.min(r, 10 / s) });
                     let near = under ? pieces.find((v) => samePiece(v, under))
                         || pieces.find((v) => v.table === under.table && v.index === under.index && v.channel == null) : null;
-                    if (!near) near = nearestView(pieces.filter((v) => !onLine(v) || on.channel != null), point, reach);
+                    if (!near) near = nearestView(pieces.filter((v) => !onLine(v) || on.channel != null), point, r);
                     return near ? { view: near, at: point } : null;
                 },
                 // The primary selected row: the lowest selected index, on its body when it has one.

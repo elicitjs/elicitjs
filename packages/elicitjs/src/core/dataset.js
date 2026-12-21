@@ -137,8 +137,10 @@ export function createDataset(spec, makeChart) {
 
     // ── Actor attribution & touched-cell tracking ──────────────────────────────
     let stepCount = 0;
+    // Row arrays and changed rows are replaced (never mutated in place), so holding
+    // the table-array references avoids a full structuredClone on every drag tick.
     /** @type {Record<string, any[]>} */
-    let committedTables = structuredClone(state.tables);
+    let committedTables = { ...state.tables };
     /**
      * Touched cells per table: tableName -> Map<rowId, { key?: any, index: number, fields: Set<string>, actor: import('../types').Actor }>
      * @type {Map<string, Map<string, { key?: any, index: number, fields: Set<string>, actor: import('../types').Actor }>>}
@@ -190,28 +192,39 @@ export function createDataset(spec, makeChart) {
         for (const table of Object.keys(state.tables)) {
             const beforeAll = committedTables[table] || [];
             const afterAll = state.tables[table] || [];
+            if (beforeAll === afterAll) continue;
             const before = state.contextRows[table] ? beforeAll.filter((d) => !isContextRow(table, d)) : beforeAll;
             const after = reportedRows(table);
             const keyField = keyFieldOf(table);
             let map = touched.get(table);
             const ensureMap = () => (map || (map = new Map(), touched.set(table, map), map));
+            const sameLen = before.length === after.length;
 
             if (keyField) {
-                const prevByKey = new Map(before.map((r) => [String(r && r[keyField]), r]));
-                const liveKeys = new Set();
-                after.forEach((r, idx) => {
-                    if (!r || typeof r !== 'object') return;
+                /** @type {Map<string, any> | null} */
+                let prevByKey = null;
+                const getPrev = (/** @type {string} */ kStr) => {
+                    if (!prevByKey) prevByKey = new Map(before.map((r) => [String(r && r[keyField]), r]));
+                    return prevByKey.get(kStr);
+                };
+                let keysChanged = !sameLen;
+                for (let idx = 0; idx < after.length; idx++) {
+                    const r = after[idx];
+                    if (!r || typeof r !== 'object') continue;
+                    if (sameLen && before[idx] === r) continue;
                     const k = r[keyField];
-                    const id = `k:${String(k)}`;
-                    liveKeys.add(id);
-                    const prev = prevByKey.get(String(k));
+                    const kStr = String(k);
+                    const id = `k:${kStr}`;
+                    const samePos = sameLen && before[idx] && String(before[idx][keyField]) === kStr;
+                    if (!samePos) keysChanged = true;
+                    const prev = samePos ? before[idx] : getPrev(kStr);
                     const changed = !prev
                         ? Object.keys(r)
                         : Object.keys(r).filter((f) => !sameCell(prev[f], r[f]));
                     if (!changed.length) {
                         const existing = map && map.get(id);
                         if (existing) existing.index = idx;
-                        return;
+                        continue;
                     }
                     const m = ensureMap();
                     const entry = m.get(id) || { key: k, index: idx, fields: new Set(), actor };
@@ -219,19 +232,29 @@ export function createDataset(spec, makeChart) {
                     entry.actor = actor;
                     for (const f of changed) entry.fields.add(f);
                     m.set(id, entry);
-                });
-                if (map) {
+                }
+                if (map && keysChanged) {
+                    const liveKeys = new Set();
+                    for (let idx = 0; idx < after.length; idx++) {
+                        const r = after[idx];
+                        if (!r || typeof r !== 'object') continue;
+                        const id = `k:${String(r[keyField])}`;
+                        liveKeys.add(id);
+                        const existing = map.get(id);
+                        if (existing) existing.index = idx;
+                    }
                     for (const id of [...map.keys()]) if (!liveKeys.has(id)) map.delete(id);
                 }
             } else {
-                const sameLen = before.length === after.length;
-                after.forEach((r, idx) => {
-                    if (!r || typeof r !== 'object') return;
+                for (let idx = 0; idx < after.length; idx++) {
+                    const r = after[idx];
+                    if (!r || typeof r !== 'object') continue;
+                    if (sameLen && before[idx] === r) continue;
                     const prev = sameLen ? before[idx] : undefined;
                     const changed = !prev
                         ? Object.keys(r)
                         : Object.keys(r).filter((f) => !sameCell(prev[f], r[f]));
-                    if (!changed.length) return;
+                    if (!changed.length) continue;
                     const id = `i:${idx}`;
                     const m = ensureMap();
                     const entry = m.get(id) || { index: idx, fields: new Set(), actor };
@@ -239,7 +262,7 @@ export function createDataset(spec, makeChart) {
                     entry.actor = actor;
                     for (const f of changed) entry.fields.add(f);
                     m.set(id, entry);
-                });
+                }
                 if (map && !sameLen) {
                     for (const id of [...map.keys()]) {
                         const i = Number(id.slice(2));
@@ -275,7 +298,7 @@ export function createDataset(spec, makeChart) {
         const actor = meta.actor || history.activeActor() || 'person';
         const source = meta.source || 'edit';
         if (source !== 'undo' && source !== 'redo') recordTouchedDiff(actor);
-        committedTables = structuredClone(state.tables);
+        committedTables = { ...state.tables };
         stepCount += 1;
         // Rows may have moved under the selection: follow them and tell `select` listeners.
         selectionFns.commitSelectionEdit(null);
@@ -395,7 +418,8 @@ export function createDataset(spec, makeChart) {
         }
         state.tables = next;
         // A reseed is new seed data, so it gets the same contract check as spec.data.
-        validateTables(schemaSpec, state.tables, 'setData()');
+        // Check against the declared domain (seedSchemaSpec) so a zoomed view never warns.
+        validateTables(schemaSpec, state.tables, 'setData()', seedSchemaSpec);
         // A hierarchy or sets table gets the same ref and structure repairs a commit gets.
         if (nestingOf(schemaSpec) || membershipOf(schemaSpec)) {
             enforceRefs(schemaSpec, state.tables);
@@ -408,7 +432,7 @@ export function createDataset(spec, makeChart) {
         for (const c of charts) c.drop('reseed');
         // A reseed is a new starting point, so undo history and touched tracking are cleared.
         touched = new Map();
-        committedTables = structuredClone(state.tables);
+        committedTables = { ...state.tables };
         history.reset();
         selectionFns.resetSelection();
         clearHover();

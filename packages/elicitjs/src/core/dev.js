@@ -60,6 +60,7 @@ function detect() {
 }
 
 let enabled = detect();
+let epoch = 0;
 
 /** Keys already warned about. Shared across every guard so one key means one line. */
 const seen = new Set();
@@ -79,6 +80,7 @@ let scope = /** @type {string | undefined} */ (undefined);
  */
 export function setWarnings(on) {
     enabled = !!on;
+    epoch += 1;
     seen.clear();
 }
 
@@ -102,6 +104,15 @@ export function onWarning(listener) {
  */
 export function warningsEnabled() {
     return enabled;
+}
+
+/**
+ * Increments whenever `setWarnings` toggles diagnostics, so one-time per-feature
+ * static guards re-run if warnings are turned back on in tests.
+ * @returns {number}
+ */
+export function warningsEpoch() {
+    return epoch;
 }
 
 /**

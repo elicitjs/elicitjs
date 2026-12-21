@@ -9,7 +9,7 @@ import {
   frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD,
   TOUCH_TAP_DISTANCE, tapDistance, hasTouch, wheelDelta, cursorBeneath,
 } from "../shared.js";
-import { putAttr, putStyle, writeStyle } from "./dom.js";
+import { putAttr, putStyle, writeAttr, writeStyle } from "./dom.js";
 
 export class SvgGestures {
   constructor() {
@@ -83,14 +83,16 @@ export class SvgGestures {
         .on("click", null).on("dblclick", null).on("keydown", null)
         .on("pointerenter", null).on("pointermove", null).on("pointerleave", null).on(".drag", null)
         .property("__wired", null)
-        .attr("tabindex", null);
+        .call(putAttr, "tabindex", null);
     }
     if (svg) svg.on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
+    this._trackSvg = null;
     if (this._wheelHandler && this._wheelNode) {
       this._wheelNode.removeEventListener("wheel", this._wheelHandler);
     }
     this._wheelHandler = null;
     this._wheelNode = null;
+    this._wheelPointer = null;
     if (this._touchHandler && this._touchNode) {
       this._touchNode.removeEventListener("touchmove", this._touchHandler);
       this._touchNode.removeEventListener("pointerdown", this._pressHandler, true);
@@ -292,13 +294,22 @@ export class SvgGestures {
    * @param {boolean} tracks
    */
   _bindPointerTracking(svg, pointer, onEvent, tracks) {
+    const node = svg.node();
     if (!tracks) {
       this._track.cancel();
       this._trackPointer = null;
-      svg.on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
+      if (this._trackSvg) {
+        d3.select(this._trackSvg).on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
+        this._trackSvg = null;
+      }
       return;
     }
     this._trackPointer = pointer;
+    if (this._trackSvg === node) return;
+    if (this._trackSvg) {
+      d3.select(this._trackSvg).on("pointermove.track", null).on("pointerdown.track", null).on("pointerleave.track", null);
+    }
+    this._trackSvg = node;
     const report = this._track;
     // A press reports too: a finger has no hover, so a tap shows what is under it.
     svg
@@ -307,7 +318,7 @@ export class SvgGestures {
       .on("pointerleave.track", (/** @type {any} */ event) => {
         // A lifted finger leaves at once; a move still waiting for its frame must not bring the guide back.
         report.cancel();
-        onEvent({ type: "pointerleave", rawEvent: event });
+        this._emit({ type: "pointerleave", rawEvent: event });
       });
   }
 
@@ -322,15 +333,25 @@ export class SvgGestures {
   _bindWheel(svg, pointer, onEvent, wants) {
     const node = svg.node();
     if (!node) return;
-    if (this._wheelHandler) {
-      node.removeEventListener("wheel", this._wheelHandler);
-      this._wheelHandler = null;
+    if (!wants) {
+      if (this._wheelHandler && this._wheelNode) {
+        this._wheelNode.removeEventListener("wheel", this._wheelHandler);
+        this._wheelHandler = null;
+        this._wheelNode = null;
+      }
+      this._wheelPointer = null;
+      return;
     }
-    if (!wants) return;
+    this._wheelPointer = pointer;
+    if (this._wheelHandler && this._wheelNode === node) return;
+    if (this._wheelHandler && this._wheelNode) {
+      this._wheelNode.removeEventListener("wheel", this._wheelHandler);
+    }
     this._wheelHandler = (/** @type {any} */ event) => {
+      if (!this._wheelPointer) return;
       event.preventDefault();
-      const [px, py] = pointer(event);
-      onEvent({ type: "wheel", x: px, y: py, ...wheelDelta(event), rawEvent: event });
+      const [px, py] = this._wheelPointer(event);
+      this._emit({ type: "wheel", x: px, y: py, ...wheelDelta(event), rawEvent: event });
     };
     // Kept for destroy().
     this._wheelNode = node;
@@ -338,13 +359,21 @@ export class SvgGestures {
   }
 
   /**
+   * Shown SVG width over scene width (1 when unscaled or unmeasured).
+   * @returns {number}
+   */
+  _measureScale() {
+    const svg = this._sceneG && this._sceneG.node() && this._sceneG.node().ownerSVGElement;
+    const box = svg && svg.getBoundingClientRect();
+    return box && box.width && this._sceneWidth ? box.width / this._sceneWidth : 1;
+  }
+
+  /**
    * TOUCH_REACH screen px in scene px: a 'scale' chart may be drawn smaller.
    * @returns {number}
    */
   _measureReach() {
-    const svg = this._sceneG && this._sceneG.node() && this._sceneG.node().ownerSVGElement;
-    const box = svg && svg.getBoundingClientRect();
-    return TOUCH_REACH * (box && box.width ? this._sceneWidth / box.width : 1);
+    return TOUCH_REACH / this._measureScale();
   }
 
   /**
@@ -580,12 +609,15 @@ export class SvgGestures {
       if (keys) fresh.on("keydown", h.keydown);
     }
     if (keys) {
-      sel
-        .call(putAttr, "tabindex", (/** @type {any} */ d) => (d.focusable ? 0 : null))
-        .call(putAttr, "role", (/** @type {any} */ d) => (d.clickable ? "button" : d.focusable ? "group" : null))
-        .call(putAttr, "aria-label", (/** @type {any} */ d) => d.ariaLabel ?? null)
+      const outline = this._focusOutline ? null : "none";
+      sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
+        const el = nodes[i];
+        writeAttr(el, "tabindex", d.focusable ? 0 : null);
+        writeAttr(el, "role", d.clickable ? "button" : d.focusable ? "group" : null);
+        writeAttr(el, "aria-label", d.ariaLabel ?? null);
         // Respect the explicit opt-out for hosts that supply their own ring.
-        .call(putStyle, "outline", this._focusOutline ? null : "none");
+        writeStyle(el, "outline", outline);
+      });
     }
     return sel;
   }

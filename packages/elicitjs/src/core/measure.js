@@ -18,6 +18,9 @@ const CACHE_LIMIT = 4096;
 /** @type {Map<string, number>} */
 const cache = new Map();
 
+/** @type {Map<string, { lines: string[], width: number }>} */
+const blockCache = new Map();
+
 /** @type {CanvasRenderingContext2D | null | undefined} */
 let ctx2d;
 
@@ -84,6 +87,70 @@ export function measureText(text, font = {}) {
 }
 
 /**
+ * Compute wrapped lines and widest line width, cached by font, maxWidth and text.
+ * @param {string} text
+ * @param {{ maxWidth?: number, fontSize?: number, fontFamily?: string, fontWeight?: string | number }} [opts]
+ * @returns {{ lines: string[], width: number }}
+ */
+function wrapAndMeasure(text, opts = {}) {
+    const { maxWidth, ...font } = opts;
+    const str = text == null ? '' : String(text);
+    const mw = maxWidth && maxWidth > 0 ? maxWidth : 0;
+    const key = `${fontString(font)}\u0000${mw}\u0000${str}`;
+    const hit = blockCache.get(key);
+    if (hit) return hit;
+
+    const paragraphs = str.split('\n');
+    /** @type {string[]} */
+    let lines;
+    if (!mw) {
+        lines = paragraphs;
+    } else {
+        lines = [];
+        for (const paragraph of paragraphs) {
+            const words = paragraph.split(/\s+/).filter((w) => w.length);
+            if (!words.length) { lines.push(''); continue; }
+
+            let line = '';
+            for (const word of words) {
+                const candidate = line ? `${line} ${word}` : word;
+                if (measureText(candidate, font) <= mw) { line = candidate; continue; }
+                if (line) lines.push(line);
+                // The word alone still overflows — break it across lines by character.
+                if (measureText(word, font) > mw) {
+                    let chunk = '';
+                    for (const ch of word) {
+                        if (chunk && measureText(chunk + ch, font) > mw) {
+                            lines.push(chunk);
+                            chunk = ch;
+                        } else {
+                            chunk += ch;
+                        }
+                    }
+                    line = chunk;
+                } else {
+                    line = word;
+                }
+            }
+            lines.push(line);
+        }
+    }
+
+    let width = 0;
+    for (let i = 0; i < lines.length; i++) {
+        const w = measureText(lines[i], font);
+        if (w > width) width = w;
+    }
+    const entry = { lines, width };
+    if (blockCache.size >= CACHE_LIMIT) {
+        const oldest = blockCache.keys().next().value;
+        if (oldest !== undefined) blockCache.delete(oldest);
+    }
+    blockCache.set(key, entry);
+    return entry;
+}
+
+/**
  * Break a string into lines that fit `maxWidth`: greedy word wrap, honouring typed
  * newlines, hard-breaking a word too long for the box. With no `maxWidth` it only
  * splits on newlines.
@@ -93,41 +160,7 @@ export function measureText(text, font = {}) {
  * @returns {string[]} at least one line (possibly empty), never null
  */
 export function wrapText(text, opts = {}) {
-    const { maxWidth, ...font } = opts;
-    const str = text == null ? '' : String(text);
-    const paragraphs = str.split('\n');
-    if (!maxWidth || maxWidth <= 0) return paragraphs;
-
-    /** @type {string[]} */
-    const out = [];
-    for (const paragraph of paragraphs) {
-        const words = paragraph.split(/\s+/).filter((w) => w.length);
-        if (!words.length) { out.push(''); continue; }
-
-        let line = '';
-        for (const word of words) {
-            const candidate = line ? `${line} ${word}` : word;
-            if (measureText(candidate, font) <= maxWidth) { line = candidate; continue; }
-            if (line) out.push(line);
-            // The word alone still overflows — break it across lines by character.
-            if (measureText(word, font) > maxWidth) {
-                let chunk = '';
-                for (const ch of word) {
-                    if (chunk && measureText(chunk + ch, font) > maxWidth) {
-                        out.push(chunk);
-                        chunk = ch;
-                    } else {
-                        chunk += ch;
-                    }
-                }
-                line = chunk;
-            } else {
-                line = word;
-            }
-        }
-        out.push(line);
-    }
-    return out;
+    return wrapAndMeasure(text, opts).lines.slice();
 }
 
 /**
@@ -142,9 +175,7 @@ export function measureBlock(text, opts = {}) {
     const { lineHeight, ...rest } = opts;
     const fontSize = rest.fontSize || 12;
     const step = lineHeight || Math.round(fontSize * 1.35);
-    const lines = wrapText(text, rest);
-    let width = 0;
-    for (const line of lines) width = Math.max(width, measureText(line, rest));
+    const { lines, width } = wrapAndMeasure(text, rest);
     return { lines, width, height: lines.length * step, lineHeight: step };
 }
 

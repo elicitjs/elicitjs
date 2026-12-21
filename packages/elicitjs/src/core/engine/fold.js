@@ -164,6 +164,12 @@ export function createFold(chart, deps) {
         return out;
     };
 
+    /** @type {import('../../types').NodeBoxRule | null} */
+    let boxRuleMemo = null;
+    /** @type {any} */
+    let boxRuleBase = null;
+    /** @type {any} */
+    let boxRuleState = null;
     /**
      * A node box rule that sees the fold: a folded row has its folded box (unless
      * a drag holds it open), a hidden row has none. For the edits' context.
@@ -174,10 +180,14 @@ export function createFold(chart, deps) {
         if (!base || !on) return base;
         const state = stateOf(chart.tables);
         if (!state) return base;
-        return (row, i, rows) => {
+        if (boxRuleMemo && boxRuleBase === base && boxRuleState === state) return boxRuleMemo;
+        boxRuleBase = base;
+        boxRuleState = state;
+        boxRuleMemo = (row, i, rows) => {
             if (state.hidden.has(i)) return null;
             return base(state.folded.has(i) ? foldedRow(row, i, rows) : row, i, rows);
         };
+        return boxRuleMemo;
     };
 
     /**

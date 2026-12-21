@@ -339,6 +339,10 @@ export const MIN_GRAB = 12;
 // scene px (`reach`) for a touch press only.
 export const TOUCH_REACH = 22;
 
+// Minimum screen-px hit radius for port dots under mouse pointers, so ports stay
+// clickable when the chart is scaled down.
+export const PORT_MOUSE_REACH = 8;
+
 /**
  * A rect node's hit box: its drawn box, each dimension grown symmetrically to at
  * least `min`.
@@ -392,18 +396,20 @@ function pickable(mark, hover) {
 }
 
 /**
- * `hitTest` for a finger. The mark under it wins; else the nearest small mark
- * whose touch target (`reach` around it, in scene px) holds the pointer. The SVG
- * renderer draws the same targets as invisible shapes (`_drawTouchTargets`).
+ * `hitTest` for a finger (or scaled-down port dot under a mouse). The mark under
+ * the pointer wins; else the nearest small mark whose target (`reach`, or
+ * `portReach` for ports, in scene px) holds the pointer. The SVG renderer draws
+ * the same targets as invisible shapes (`_drawTouchTargets`).
  * @param {any[]} marks
  * @param {number} px @param {number} py
  * @param {number} reach
  * @param {boolean} [hover]
+ * @param {number} [portReach]
  * @returns {any | null}
  */
-export function hitTestTouch(marks, px, py, reach, hover = false) {
+export function hitTestTouch(marks, px, py, reach, hover = false, portReach = 0) {
     const exact = hitTest(marks, px, py, hover);
-    if (exact || !(reach > 0)) return exact;
+    if (exact || !(reach > 0 || portReach > 0)) return exact;
     const list = marks || [];
     /** @type {any} */
     let best = null;
@@ -411,7 +417,9 @@ export function hitTestTouch(marks, px, py, reach, hover = false) {
     for (let i = list.length - 1; i >= 0; i--) {
         const mark = list[i];
         if (!pickable(mark, hover)) continue;
-        const gap = touchGap(mark, px, py, reach);
+        const r = mark.portRole ? Math.max(reach, portReach) : reach;
+        if (!(r > 0)) continue;
+        const gap = touchGap(mark, px, py, r);
         if (gap < bestGap) { best = mark; bestGap = gap; }
     }
     return best;

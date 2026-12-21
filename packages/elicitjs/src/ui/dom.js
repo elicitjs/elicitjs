@@ -2,6 +2,7 @@
 // The layer's building blocks: an icon button and a menu. Plain DOM, styled by
 // the classes in styles.js.
 import { iconElement } from './icons.js';
+import { hostScale } from './place.js';
 
 /**
  * An icon button. Not attached: `place` it, or append it to a group.
@@ -152,22 +153,39 @@ export function menu(layer, items, at, options = {}) {
     // Keep it on the page: flip to the other side of the point where it would spill.
     const view = doc.defaultView;
     const host = layer.getBoundingClientRect();
-    const size = el.getBoundingClientRect();
     // In the top layer when the browser has one: no box around the chart clips
     // the menu or scrolls to fit it. It stays in the layer, so it keeps the theme.
     const top = typeof el.showPopover === 'function';
+    if (top) {
+        el.setAttribute('popover', 'manual');
+        el.showPopover();
+        // A popover escapes an ancestor transform, not CSS `zoom`. Counter-zoom it
+        // before measuring so both its size and top-layer placement stay 1:1.
+        const z = /** @type {any} */ (el).currentCSSZoom;
+        if (typeof z === 'number' && z > 0 && Math.abs(z - 1) > 1e-4) {
+            el.style.zoom = String(1 / z);
+        }
+    }
+    const k = top ? { x: 1, y: 1 } : hostScale(layer, host);
+    const scaled = !top && (k.x !== 1 || k.y !== 1);
+    const round = (/** @type {number} */ v) => Math.round(v * 100) / 100;
+    if (scaled) {
+        el.style.transformOrigin = '0 0';
+        el.style.transform = `scale(${round(1 / k.x)}, ${round(1 / k.y)})`;
+    }
+    const size = el.getBoundingClientRect();
     // On top it may pass the chart's edge, as far as the window's.
     const minX = top ? -host.left : 0, minY = top ? -host.top : 0;
     let { x, y } = at;
     if (view && size.width && host.left + x + size.width > view.innerWidth) x = Math.max(minX, x - size.width);
     if (view && size.height && host.top + y + size.height > view.innerHeight) y = Math.max(minY, y - size.height);
     if (top) {
-        el.setAttribute('popover', 'manual');
-        el.showPopover();
         el.style.transform = `translate(${host.left + x}px, ${host.top + y}px)`;
         // Fixed to the window, so it would drift from the chart: close instead.
         view && view.addEventListener('scroll', onScroll, true);
         view && view.addEventListener('resize', close);
+    } else if (scaled) {
+        el.style.transform = `translate(${round(x / k.x)}px, ${round(y / k.y)}px) scale(${round(1 / k.x)}, ${round(1 / k.y)})`;
     } else {
         el.style.transform = `translate(${x}px, ${y}px)`;
     }
