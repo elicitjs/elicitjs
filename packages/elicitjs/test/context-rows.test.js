@@ -3,8 +3,8 @@
 // locked, and left out of everything the chart reports. Membership is decided
 // once, over the seed, and held as row identity.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { lockConstraint } from '../src/core/lock.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { lockConstraint } from '../src/core/lock.ts';
 import { tick, attach } from './helpers.js';
 
 const HISTORY = [{ year: 2000, value: 20 }, { year: 2010, value: 30 }, { year: 2020, value: 40 }];

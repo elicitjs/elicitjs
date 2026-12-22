@@ -2,7 +2,7 @@
 // edit.create() where a click cannot place a row: on a chart element, on a rect drawn
 // only from spans, and the extent guard that reads the channels the click places.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, elements, setWarnings } from '../src/index.js';
+import { plot, edit, elements, setWarnings } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 setWarnings(false);

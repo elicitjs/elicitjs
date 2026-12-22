@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Diagram and board widgets: the rows they seed, and the controls their UI preset adds.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile, recorder } from '../src/index.js';
+import { widgets, ui, compile, recorder } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const rowsOf = (chart) => chart.getData();

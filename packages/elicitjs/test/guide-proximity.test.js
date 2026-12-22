@@ -1,7 +1,7 @@
 // guides.proximity: the catchment ring of a named mark, its paint and its options.
 import { describe, it, expect } from 'vitest';
-import { guides, setWarnings } from '../src/index.js';
-import { resolveTheme } from '../src/core/theme.js';
+import { guides, setWarnings } from '../src/index.ts';
+import { resolveTheme } from '../src/core/theme.ts';
 import { tick } from './helpers.js';
 
 setWarnings(false);

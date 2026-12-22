@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Grouped waffles: a nested category on xOffset draws one block per pair, side by side.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

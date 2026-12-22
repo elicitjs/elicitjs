@@ -3,9 +3,9 @@
 // lands on it, a proximity driver finds it, a keyboard step or `chart.control`
 // names its row. A pick or gesture the edit cannot honour warns and is dropped.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings, onWarning } from '../src/index.js';
-import { drivers } from '../src/edit/drivers/index.js';
-import { BUILTIN_PICKS } from '../src/edit/shared.js';
+import { Elicit, plot, edit, setWarnings, onWarning } from '../src/index.ts';
+import { drivers } from '../src/edit/drivers/index.ts';
+import { BUILTIN_PICKS } from '../src/edit/shared.ts';
 import { tick, attach } from './helpers.js';
 
 afterEach(() => setWarnings(false));

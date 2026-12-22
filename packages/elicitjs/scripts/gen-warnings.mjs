@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // gen-warnings.mjs — write skills/elicit/references/warnings.md from WARNINGS
-// (src/core/dev.js). `--check` fails when the file is stale instead.
+// (src/core/dev.ts). `--check` fails when the file is stale instead.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WARNINGS } from '../src/core/dev.js';
+import { WARNINGS } from '../src/core/dev.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'skills/elicit/references/warnings.md');

@@ -7,10 +7,10 @@
 //                  snapped to the middle and the quarter points when close
 //   the body       null side, null offset: the end follows `dock`
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
-import { dock } from '../src/plot/linkDock.js';
-import { snapOffset } from '../src/edit/network.js';
+import { Elicit, plot, edit } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { dock } from '../src/plot/linkDock.ts';
+import { snapOffset } from '../src/edit/network.ts';
 import { attach, tick } from './helpers.js';
 
 const spec = normalizeSchema({

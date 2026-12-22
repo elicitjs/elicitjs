@@ -2,8 +2,8 @@
 // Pointer state is recorded, never dispatched: a tip or a crosshair draws from it
 // and no mark becomes pointer-active to show one, under either renderer.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, guides, setWarnings } from '../src/index.js';
-import { bindPointerEvents } from '../src/renderers/pointer.js';
+import { Elicit, plot, edit, guides, setWarnings } from '../src/index.ts';
+import { bindPointerEvents } from '../src/renderers/pointer.ts';
 import { tick, attach, wait } from './helpers.js';
 
 setWarnings(false);

@@ -3,7 +3,7 @@
 // one handle of a row (a port's side, a link's end), a stroke releases where its
 // pointer last was, `cancel()` abandons it, and a control never asks `when`.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 // Inner size 400 x 300, so a node's pixel is (x * 4, 300 - y * 3).

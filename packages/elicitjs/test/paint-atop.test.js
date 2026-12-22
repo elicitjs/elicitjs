@@ -2,9 +2,9 @@
 // What sits on a node's outline (a port dot, a link's end handle) paints above the
 // node, a raised node and the effect overlays, in both renderers.
 import { describe, it, expect } from 'vitest';
-import { paintOrder } from '../src/core/scene.js';
-import { partitionScene } from '../src/renderers/shared.js';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { paintOrder } from '../src/core/scene.ts';
+import { partitionScene } from '../src/renderers/shared.ts';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { attach, tick } from './helpers.js';
 
 setWarnings(false);

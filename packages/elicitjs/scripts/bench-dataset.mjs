@@ -1,6 +1,6 @@
 // Dataset-only timings. Keep setup, assertions and reads outside the timed calls.
 import assert from 'node:assert/strict';
-import { Elicit, constraints } from '../src/index.js';
+import { Elicit, constraints } from '../src/index.ts';
 
 const schema = { id: { type: 'quantitative', key: true }, x: [0, 100] };
 const rows = n => Array.from({ length: n }, (_, id) => ({ id, x: 0 }));

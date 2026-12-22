@@ -6,8 +6,8 @@
 // The per-feature session is shared by every driver on a mark, so a driver's
 // `clear()` nulls only the keys it declared (`sessionKeys`).
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Elicit, plot, edit, authoring, setWarnings } from '../src/index.js';
-import { drivers } from '../src/edit/drivers/index.js';
+import { Elicit, plot, edit, authoring, setWarnings } from '../src/index.ts';
+import { drivers } from '../src/edit/drivers/index.ts';
 import { tick, attach } from './helpers.js';
 
 // Test files share one copy of the library, so the drivers registered here are taken out again.
@@ -112,7 +112,7 @@ describe('driver exclusivity', () => {
 
 describe('axis.scale is claimed by capability', () => {
     it('reaches the axisDrag driver as a DIRECT edit and never raises the plane', async () => {
-        const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.js');
+        const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.ts');
         const e = edit.axis.scale();
         expect(e.pick).toBe('direct');
         expect(driverFor(e).name).toBe('axisDrag');

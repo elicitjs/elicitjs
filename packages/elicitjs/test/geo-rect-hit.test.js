@@ -4,8 +4,8 @@
 // half the globe is warned about, since the box across the antimeridian is written
 // with east past 180.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, onWarning, setWarnings } from '../src/index.js';
-import { parsePath, flatten } from '../src/plot/shapes.js';
+import { Elicit, plot, edit, onWarning, setWarnings } from '../src/index.ts';
+import { parsePath, flatten } from '../src/plot/shapes.ts';
 import { tick, attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

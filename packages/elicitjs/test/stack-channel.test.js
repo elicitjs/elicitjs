@@ -3,8 +3,8 @@
 // on an arc it orders the slices. Order is the field's schema domain, else first
 // appearance. `edit.stack.cut` writes the new segment's category into it.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { stackOrder } from '../src/plot/stack.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { stackOrder } from '../src/plot/stack.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);

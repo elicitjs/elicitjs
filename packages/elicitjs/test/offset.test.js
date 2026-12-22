@@ -5,9 +5,9 @@
 // one helper (`categorySlot`) or through `encodeChannel`, and an edit inverts it
 // with the rest of the position.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { scaleTypeFor, offsetParentOf, axisOf } from '../src/core/encoding.js';
-import { createScale, slotOf, slotWidthOf } from '../src/core/scales.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { scaleTypeFor, offsetParentOf, axisOf } from '../src/core/encoding.ts';
+import { createScale, slotOf, slotWidthOf } from '../src/core/scales.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

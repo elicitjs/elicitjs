@@ -2,8 +2,8 @@
 // column, and a null cell slides. The node box comes from the box rule the engine
 // hands over (`context.nodeBox`), as it would from the mark drawing the nodes.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { plot } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 
 const schema = normalizeSchema({
     structure: 'network',

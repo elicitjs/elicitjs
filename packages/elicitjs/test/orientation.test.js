@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-// ONE orientation rule for every directional mark (plot/mark.js resolveValueAxis):
+// ONE orientation rule for every directional mark (plot/mark.ts resolveValueAxis):
 // the option, then a declared pair (meaning what the mark's `extent` says), then a
 // band scale, then a lone channel (meaning what `single` says), then y. The
 // `…X`/`…Y` variants are sugar that pin the option.
 import { describe, it, expect } from 'vitest';
-import { authoring, plot, edit, setWarnings } from '../src/index.js';
+import { authoring, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 const band = { kind: 'band' }, lin = { kind: 'continuous' };

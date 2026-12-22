@@ -2,10 +2,10 @@
 // The guides: the options each reads, rules and regions, the survey guides, the
 // maintainSum caps, options given as functions and the label size they fall back to.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, constraints, guides, setWarnings } from '../src/index.js';
-import { GUIDE_OPTIONS } from '../src/vocabulary.js';
-import { resolveTheme } from '../src/core/theme.js';
-import { resolveGuideOptions, guideLabelSize } from '../src/guides/shared.js';
+import { Elicit, plot, edit, constraints, guides, setWarnings } from '../src/index.ts';
+import { GUIDE_OPTIONS } from '../src/vocabulary.ts';
+import { resolveTheme } from '../src/core/theme.ts';
+import { resolveGuideOptions, guideLabelSize } from '../src/guides/shared.ts';
 import { tick, attach, mount as mountSpec, captureWarnings } from './helpers.js';
 
 setWarnings(false);

@@ -2,12 +2,12 @@
 // table is routed in one pass (`routeLinks`), and the shape is the route with its
 // corners rounded. Checked on the mark's own output, the line it draws.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
-import { SIDE_NORMALS } from '../src/plot/linkRouter.js';
-import { resolveLinkEnds } from '../src/plot/linkEnds.js';
-import { MAX_OFFSET } from '../src/plot/linkDock.js';
-import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
+import { plot } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { SIDE_NORMALS } from '../src/plot/linkRouter.ts';
+import { resolveLinkEnds } from '../src/plot/linkEnds.ts';
+import { MAX_OFFSET } from '../src/plot/linkDock.ts';
+import { LINK_SHAPES } from '../src/plot/linkGeometry.ts';
 import { captureWarnings } from './helpers.js';
 
 const STUB = 16;

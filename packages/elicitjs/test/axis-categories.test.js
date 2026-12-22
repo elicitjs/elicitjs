@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // An axis draws each category affordance only when one of its edits takes it.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, elements } from '../src/index.js';
+import { plot, edit, elements } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const spec = (edits) => ({

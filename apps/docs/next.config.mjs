@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // The monorepo root. Needed so Next can follow imports into packages/elicitjs/src.
 const workspaceRoot = path.resolve(__dirname, '../..');
 const libRoot = path.join(workspaceRoot, 'packages/elicitjs');
-const elicitEntry = path.join(libRoot, 'src/index.js');
+const elicitEntry = path.join(libRoot, 'src/index.ts');
 // The JSON Schema of a spec, which the playground's editor reads.
 const elicitSchema = path.join(libRoot, 'spec.schema.json');
 const rawLoader = path.join(__dirname, 'loaders/raw-string-loader.cjs');
@@ -30,13 +30,15 @@ const nextConfig = {
   ...(isGate ? { distDir: '.next-gate' } : {}),
   // Allow importing the library from packages/elicitjs/src
   outputFileTracingRoot: workspaceRoot,
+  // Compile it too: it is TypeScript outside this app's folder.
+  experimental: { externalDir: true },
   pageExtensions: ['ts', 'tsx', 'mdx'],
   turbopack: {
     root: workspaceRoot,
     resolveAlias: {
       // Relative to this app root — absolute paths break Turbopack
       // ("server relative imports").
-      '@elicit': '../../packages/elicitjs/src/index.js',
+      '@elicit': '../../packages/elicitjs/src/index.ts',
       '@elicit-schema': '../../packages/elicitjs/spec.schema.json',
     },
     rules: {

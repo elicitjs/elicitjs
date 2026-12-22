@@ -3,13 +3,13 @@
 // edges: ports, link ends and drops follow the turn, and layout and orthogonal
 // routes take the upright box around it.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
-import { boxBounds, fromBox, toBox, sideNormal } from '../src/plot/linkRouter.js';
-import { dock } from '../src/plot/linkDock.js';
-import { chooseSide } from '../src/plot/linkEnds.js';
-import { boxAt } from '../src/plot/nodeBox.js';
-import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
-import { anchorPoint, distanceToView } from '../src/ui/place.js';
+import { Elicit, plot, edit } from '../src/index.ts';
+import { boxBounds, fromBox, toBox, sideNormal } from '../src/plot/linkRouter.ts';
+import { dock } from '../src/plot/linkDock.ts';
+import { chooseSide } from '../src/plot/linkEnds.ts';
+import { boxAt } from '../src/plot/nodeBox.ts';
+import { LINK_SHAPES } from '../src/plot/linkGeometry.ts';
+import { anchorPoint, distanceToView } from '../src/ui/place.ts';
 import { attach } from './helpers.js';
 
 const near = (p, x, y) => {

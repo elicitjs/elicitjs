@@ -1,0 +1,12 @@
+// The published package: one .js and one .d.ts per source file, in lib/.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "noEmitOnError": true,
+    "declaration": true,
+    "rootDir": "src",
+    "outDir": "lib"
+  },
+  "exclude": ["src/**/*.check.ts"]
+}

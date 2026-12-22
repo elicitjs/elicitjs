@@ -1,6 +1,6 @@
-// CSS filters by pixel, for a browser whose 2D context has none (renderers/canvas/filter.js).
+// CSS filters by pixel, for a browser whose 2D context has none (renderers/canvas/filter.ts).
 import { describe, it, expect } from 'vitest';
-import { filterPixels } from '../src/renderers/canvas/filter.js';
+import { filterPixels } from '../src/renderers/canvas/filter.ts';
 
 /** Run a filter over a row of pixels. */
 function run(filter, pixels, w = pixels.length, h = 1) {

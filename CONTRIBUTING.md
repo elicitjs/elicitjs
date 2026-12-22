@@ -51,11 +51,11 @@ npm run dev            # the docs site, live → http://localhost:3000
 | Command | What it does |
 |---|---|
 | `npm run dev` | Serve the docs site (live examples) |
-| `npm run build:lib` | Build the publishable ESM bundle → `packages/elicitjs/dist/elicit.js` |
+| `npm run build:lib` | Compile the library to `packages/elicitjs/lib/` (JavaScript and declarations) and bundle it as `dist/elicit.js` |
 | `npm run build:site` | Build the static docs export → `apps/docs/out/`, with `llms.txt`, `llms-full.txt` and a `.md` per page |
-| `npm run typecheck` | `tsc --noEmit` against `src/types.d.ts` |
+| `npm run typecheck` | `tsc --noEmit` over the library, including that each export matches its declaration in `src/api.ts` |
 | `npm test` | Unit tests (vitest): dispatch, option validation, the vocabulary gates, a jsdom smoke round-trip |
-| `npm run check:exports` | Gate: the runtime surface, `src/index.d.ts` and `src/vocabulary.js` agree in both directions |
+| `npm run check:exports` | Gate: the runtime surface, `src/api.ts` and `src/vocabulary.ts` agree in both directions |
 | `npm run check:bundle` | Gate: the built bundle still carries its `[elicit]` diagnostics and ships in the tarball. Strict TypeScript consumers check all three code entry points from the tarball under NodeNext and Bundler resolution. |
 | `npm run verify:browser` | Regression gate: real Chromium driving gestures over the docs |
 | `npm run check:warnings` | Regression gate: zero `[elicit]` warnings on every docs route |
@@ -66,23 +66,40 @@ npm run dev            # the docs site, live → http://localhost:3000
 | `node apps/docs/scripts/check-mdx.mjs <route> …` | Compile a route's `page.mdx` and `api.tsx` without a dev server, to catch syntax errors before a docs gate runs. |
 | `npm run format:examples -w elicitjs-docs` | Format the docs' example code (`_examples/*.example.txt` and the js/json fences in each `page.mdx`) to the 56-character code pane: Prettier, one key per line in an object of options, one data row per line. `check:changed` runs it with `--check` when an example or page changed. |
 
-Library-only scripts (`gen:types`, `gen:schema`, `gen:warnings`, …) run in the package:
-`npm run gen:types -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
+Library-only scripts (`gen:source`, `gen:schema`, `gen:warnings`, …) run in the package:
+`npm run gen:schema -w elicitjs`. The MCP's run with `-w elicitjs-mcp`.
 
-For the TypeScript pilot, edit `packages/elicitjs/src/core/format.ts` and run
-`npm run gen:source -w elicitjs`. Commit the emitted `format.js` beside it so Node,
-the docs and the MCP can run from a fresh checkout. Only the JavaScript ships at runtime.
-Run `npm run gen:types -w elicitjs` when the authoring declaration changes.
+## TypeScript
 
-The same source generator reads the properties declared directly on `PointOptions`, `MoveOptions`
-and `CountOptions` in `src/types.d.ts` and the string choices for `shape`, `mode`
-and `strategy`. Edit those interfaces and the corresponding factories. Regenerate
-the marked block in `src/vocabulary.js` and run `npm run gen:schema -w elicitjs`
-for schema changes. Both typecheck and the build reject stale source output.
+The library is written in TypeScript, in `packages/elicitjs/src`. You need Node 22.18 or
+later to work on it: Node runs the source by erasing its types, so the tests, the docs and
+the MCP server never wait for a build. Three rules keep that working, and the compiler
+checks each one:
+
+- An import names the file with its extension: `import { warn } from '../core/dev.ts'`.
+- An import of a type says so: `import type { Mark } from '../types.ts'`.
+- Only syntax that can be erased: no `enum`, no `namespace` with code, no parameter
+  properties.
+
+`src/api.ts` declares the public API and `src/types.ts` its option types. They are what a
+user's editor shows. `src/api.check.ts` makes the compiler compare every export with its
+declaration, so a factory that stops matching fails `npm run typecheck`. Add a line there
+for a new top-level export.
+
+Users get JavaScript. `npm run build:lib` compiles `src/` to `lib/`, and `npm pack` points
+the packed `package.json` at `lib/` (`scripts/pack-manifest.mjs`). Publish the tarball, not
+the folder: `npm publish` on the folder reads the repo's `package.json`, whose entry points
+are the TypeScript files.
+
+`gen:source` reads the properties declared directly on `PointOptions`, `MoveOptions`
+and `CountOptions` in `src/types.ts` and the string choices for `shape`, `mode`
+and `strategy`, and writes the marked block in `src/vocabulary.ts`. After changing those
+interfaces run it, then `npm run gen:schema -w elicitjs`. Both typecheck and the build
+reject stale output.
 
 `gen:schema` writes `packages/elicitjs/spec.schema.json`, the JSON Schema of a JSON spec, from the
-keyword and option tables and the `.d.ts` files. `gen:warnings` writes the skill's
-`references/warnings.md` from the warning codes in `src/core/dev.js`. `npm test` fails when either
+keyword and option tables and the declared types. `gen:warnings` writes the skill's
+`references/warnings.md` from the warning codes in `src/core/dev.ts`. `npm test` fails when either
 file is stale, so run them after changing an option, a type or a warning code.
 
 ## The gates
@@ -120,7 +137,7 @@ deleted files). On `main` itself it compares with what is pushed.
 
 | What changed | What runs |
 |---|---|
-| `src/core/`, `src/plot/`, `src/edit/`, `src/constraints/`, `src/renderers/`, `src/index.js`, `vocabulary.js` | typecheck, `check:exports`, every unit test, both browser gates in full: a change there can break any chart |
+| `src/core/`, `src/plot/`, `src/edit/`, `src/constraints/`, `src/renderers/`, `src/index.ts`, `vocabulary.ts` | typecheck, `check:exports`, every unit test, both browser gates in full: a change there can break any chart |
 | `src/widgets/`, `src/ui/`, `src/looks/`, `src/layout/`, `src/guides/`, `src/elements/`, `src/json/` | the same three checks, then the spec files of the browser gate for that area, and `check:warnings` on the routes they open (everywhere for `src/json/`) |
 | a docs page (`apps/docs/app/marks/bar/…`) | `check:warnings` on that route and the browser tests that open it |
 | the docs shell (`components/`, `lib/`, styles, config) | both browser gates in full |
@@ -295,7 +312,7 @@ is installed (`npx playwright install chromium`). CI runs `test:mcp` without Chr
 The server runs in one of three modes, `chat`, `build` or `all` (`ELICITJS_MCP_MODE`); each has its own tools,
 instructions and server name, and `test/server.test.js` holds each to its token budget.
 The server instructions list the widgets with their options, read at start-up from the
-library's `authoring.WIDGET_OPTIONS` and `types.d.ts`, so a widget change needs no rebuild.
+library's `authoring.WIDGET_OPTIONS` and `types.ts`, so a widget change needs no rebuild.
 The guide is the `elicit` skill in `packages/elicitjs/skills/elicit/`. It ships in the library's
 npm package, so an agent reads the copy that matches the installed version; the MCP serves the
 same folder through the Skills extension and through the `elicitjs_docs` tool. `test/server.test.js` fails when the tool definitions,

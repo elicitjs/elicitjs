@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // widgets.allocation: `strategy`, `step` and `labels`.
 import { describe, it, expect } from 'vitest';
-import { widgets } from '../src/index.js';
+import { widgets } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const shares = (chart) => chart.getData().map((d) => d.share);

@@ -3,7 +3,7 @@
 // every frame. They read the node's datum when they fire, so a redrawn node
 // still answers for the row it shows now.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
+import { Elicit, plot, edit } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 afterEach(() => { vi.restoreAllMocks(); });

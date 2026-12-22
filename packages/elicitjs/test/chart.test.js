@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The chart object: margins, setStage, theme, emit, control, hover and the edits it reports.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, elements, ui } from '../src/index.js';
+import { plot, edit, elements, ui } from '../src/index.ts';
 import { flowSpec } from './ui-fixtures.js';
 import { tick, mount, captureWarnings } from './helpers.js';
 

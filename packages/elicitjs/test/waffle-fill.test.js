@@ -2,7 +2,7 @@
 // edit.waffle.fill on a waffle of dots: a click fills up to the clicked cell, and a
 // hover traces the filled cells.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

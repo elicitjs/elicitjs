@@ -2,7 +2,7 @@
 // Stages: a probe click that settles every edit of a stage advances it once, and
 // nextStage stops one past the last stage an edit declares.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

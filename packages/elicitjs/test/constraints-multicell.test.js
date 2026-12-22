@@ -4,8 +4,8 @@
 // changed, so a push by a sibling rule is snapped/clamped too, and a temporal
 // value stays a Date.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { changedCells } from '../src/constraints/define.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
+import { changedCells } from '../src/constraints/define.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

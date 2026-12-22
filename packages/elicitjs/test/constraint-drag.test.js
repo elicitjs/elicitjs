@@ -2,7 +2,7 @@
 // Shape constraints under a drag: ordering, monotonic and spacing hold the row or field
 // you grabbed and carry the others out of its way.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

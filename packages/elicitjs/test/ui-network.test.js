@@ -2,7 +2,7 @@
 // `ui.network`: the icons beside a port and on a link, the menu and the grips,
 // each backed by a named edit of the spec.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { Elicit, ui, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, ui, plot, edit, setWarnings } from '../src/index.ts';
 import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
 import { tick, attach, mount as mountChart } from './helpers.js';
 

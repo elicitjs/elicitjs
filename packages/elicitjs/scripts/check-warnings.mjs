@@ -57,7 +57,7 @@ const BASE_ARG = argValue('base');
 const WORKERS = Math.max(1, Number(argValue('workers')) || 4);
 
 const PORT = 3123;
-// The start of the warning `chart.emit({})` prints (src/core/engine/api.js).
+// The start of the warning `chart.emit({})` prints (src/core/engine/api.ts).
 const CONTROL = '[elicit] bad-call: chart.emit(event): an event is an object';
 const BASE = BASE_ARG ? BASE_ARG.replace(/\/$/, '') : `http://localhost:${PORT}`;
 

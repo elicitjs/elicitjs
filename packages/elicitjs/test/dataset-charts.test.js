@@ -2,7 +2,7 @@
 // Several charts on one dataset, as the /dataset examples build them: a gesture in
 // one chart writes the shared rows and redraws the others.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, compile, recorder, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, compile, recorder, setWarnings } from '../src/index.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);

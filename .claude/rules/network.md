@@ -1,20 +1,20 @@
 ---
 paths:
-  - "packages/elicitjs/src/plot/link.js"
-  - "packages/elicitjs/src/plot/linkGeometry.js"
-  - "packages/elicitjs/src/plot/linkRouter.js"
-  - "packages/elicitjs/src/plot/linkRoutes.js"
-  - "packages/elicitjs/src/plot/linkLabels.js"
-  - "packages/elicitjs/src/plot/linkMarkers.js"
-  - "packages/elicitjs/src/plot/linkDock.js"
-  - "packages/elicitjs/src/plot/linkEnds.js"
-  - "packages/elicitjs/src/plot/port.js"
-  - "packages/elicitjs/src/plot/nodeBox.js"
-  - "packages/elicitjs/src/plot/node.js"
-  - "packages/elicitjs/src/plot/sticker.js"
-  - "packages/elicitjs/src/plot/hitpath.js"
-  - "packages/elicitjs/src/edit/network.js"
-  - "packages/elicitjs/src/edit/drivers/connect.js"
+  - "packages/elicitjs/src/plot/link.ts"
+  - "packages/elicitjs/src/plot/linkGeometry.ts"
+  - "packages/elicitjs/src/plot/linkRouter.ts"
+  - "packages/elicitjs/src/plot/linkRoutes.ts"
+  - "packages/elicitjs/src/plot/linkLabels.ts"
+  - "packages/elicitjs/src/plot/linkMarkers.ts"
+  - "packages/elicitjs/src/plot/linkDock.ts"
+  - "packages/elicitjs/src/plot/linkEnds.ts"
+  - "packages/elicitjs/src/plot/port.ts"
+  - "packages/elicitjs/src/plot/nodeBox.ts"
+  - "packages/elicitjs/src/plot/node.ts"
+  - "packages/elicitjs/src/plot/sticker.ts"
+  - "packages/elicitjs/src/plot/hitpath.ts"
+  - "packages/elicitjs/src/edit/network.ts"
+  - "packages/elicitjs/src/edit/drivers/connect.ts"
   - "packages/elicitjs/test/link*.test.js"
   - "packages/elicitjs/test/ports.test.js"
   - "packages/elicitjs/test/multigraph.test.js"
@@ -26,25 +26,25 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 
 ## Connector shapes
 
-- A shape is a row in `LINK_SHAPES` (`plot/linkGeometry.js`), never a branch in `link.build()`. Each entry is `{ anchors, dock?, routed?, build }`; `build` returns `{ d? | points?+curve?, hit?, labelPath?, start, end, mid, tangentIn, tangentOut }`.
+- A shape is a row in `LINK_SHAPES` (`plot/linkGeometry.ts`), never a branch in `link.build()`. Each entry is `{ anchors, dock?, routed?, build }`; `build` returns `{ d? | points?+curve?, hit?, labelPath?, start, end, mid, tangentIn, tangentOut }`.
 - `anchors: 'chord'` = the segment between the docked ends; `'box'` = the docked anchors on the boxes. `dock: 'side'` makes `dock: 'auto'` dock that shape on sides. `routed: true` (orthogonal) gets `opts.route` from the table's routing pass and draws nothing without one.
-- A marker is a row in `LINK_MARKERS` (`plot/linkMarkers.js`): `build(size, strokeWidth)` → `{ parts, inset, reach }` in a frame where the tip is the origin. `sourceArrow`/`targetArrow` name it (raw per row, default `'triangle'`; an unknown name warns `invalid-value` and draws the triangle); `arrow` says which ends carry one; `arrowSize` (raw per row, default 8) is the one unit every marker is drawn on. The marker's `inset` is the end's gap, so the line stops where a solid marker begins.
-- Markers and endpoint handles go at the shape's own `start`/`end`, along its tangents (tip = end + direction × inset). Labels are placed by `placeLabels` (`plot/linkLabels.js`) on `labelPath || points || hit`, measured by `core/measure.js`; the plate and `editBox` follow the placed centre. A label keeps clear of node boxes, marker boxes (grown `MARKER_ROOM` along the marker's own line), other labels and, when it can, other links' lines; with no room it sits at `mid`. Labels are placed in row order. `orthogonal` hands its square route as `labelPath`, so a run reaches into its rounded corners.
+- A marker is a row in `LINK_MARKERS` (`plot/linkMarkers.ts`): `build(size, strokeWidth)` → `{ parts, inset, reach }` in a frame where the tip is the origin. `sourceArrow`/`targetArrow` name it (raw per row, default `'triangle'`; an unknown name warns `invalid-value` and draws the triangle); `arrow` says which ends carry one; `arrowSize` (raw per row, default 8) is the one unit every marker is drawn on. The marker's `inset` is the end's gap, so the line stops where a solid marker begins.
+- Markers and endpoint handles go at the shape's own `start`/`end`, along its tangents (tip = end + direction × inset). Labels are placed by `placeLabels` (`plot/linkLabels.ts`) on `labelPath || points || hit`, measured by `core/measure.ts`; the plate and `editBox` follow the placed centre. A label keeps clear of node boxes, marker boxes (grown `MARKER_ROOM` along the marker's own line), other labels and, when it can, other links' lines; with no room it sits at `mid`. Labels are placed in row order. `orthogonal` hands its square route as `labelPath`, so a run reaches into its rounded corners.
 - A plate (`labelBackground: true`) and a hollow marker are filled with `backdropOf(theme)`: the backdrop, else `handleStroke`, else white.
 - Each link node carries `linkRoute` (the drawn polyline) and `linkLabel` (the label's centre); `chart.scene()` reads them as `route` and `labelPoint`.
-- Prefer `points` over `d`: a polyline is picked and drawn from its points, where a `d` string is measured by the browser first (`sampledPath` in `edit/pick.js`). A `d` shape must return a sampled `hit` polyline via `plot/hitpath.js` (rounded corners go through `sampleQuadratic`). `link` emits the hit path first, beneath the paint.
+- Prefer `points` over `d`: a polyline is picked and drawn from its points, where a `d` string is measured by the browser first (`sampledPath` in `edit/pick.ts`). A `d` shape must return a sampled `hit` polyline via `plot/hitpath.ts` (rounded corners go through `sampleQuadratic`). `link` emits the hit path first, beneath the paint.
 - Curvature is signed and dimensionless (apex fraction of the chord), so `separationBows` fans pairs apart arithmetically.
 
 ## Node boxes
 
-- The node mark declares `Mark.nodeBox(row, …)` — a pure function of the row. The engine hands that rule to `link` (`context.nodeBox`), ports, and network edits (`ctx.nodeBox`). Boxes come from `plot/nodeBox.js` only.
+- The node mark declares `Mark.nodeBox(row, …)` — a pure function of the row. The engine hands that rule to `link` (`context.nodeBox`), ports, and network edits (`ctx.nodeBox`). Boxes come from `plot/nodeBox.ts` only.
 - A link never reads another feature's built nodes (a frame behind, absent in a ghost build) and never restates the box (no `nodeWidth`/`nodeHeight`).
 - Where a box is chosen, a mark without `labelBox` wins over `text`, so links meet a node's dot, not its name.
-- A row whose box no mark declares (every node mark's `where` leaves it out) gets a guessed box, as with no rule: a chord end meets its centre and a loop draws free. Only a pinned side or a `box`-anchored shape docks on the guess (`sized` in `link.js`, `declared` in `edit/network.js`).
+- A row whose box no mark declares (every node mark's `where` leaves it out) gets a guessed box, as with no rule: a chord end meets its centre and a loop draws free. Only a pinned side or a `box`-anchored shape docks on the guess (`sized` in `link.ts`, `declared` in `edit/network.ts`).
 - A box carries the outline it draws, and every end lands on it. Precedence: `outline` (a polygon of offsets from the centre, upright frame), then `round` (ellipse), then `cornerRadius`, then the box. `shape` hands over its shape (`unitOutline`), `rect`/`sticker` their corners, a composite the part drawing its body (`localNodeBox`). A custom mark may give its own `outline`.
-- A mark that draws with `angle` puts it on its box (`NodeBox.angle`). A side names the node's own edge: single-box geometry (`dock`, `boxAt`, loops) works on the upright box and turns the result (`fromBox` / `toBox` in `linkRouter.js`). Layout and obstacles use `boxBounds`, the upright box around it; orthogonal routes use `screenBox`, which keeps the turned outline as a polygon.
+- A mark that draws with `angle` puts it on its box (`NodeBox.angle`). A side names the node's own edge: single-box geometry (`dock`, `boxAt`, loops) works on the upright box and turns the result (`fromBox` / `toBox` in `linkRouter.ts`). Layout and obstacles use `boxBounds`, the upright box around it; orthogonal routes use `screenBox`, which keeps the turned outline as a polygon.
 
-## Ends (`plot/linkEnds.js`, `plot/linkDock.js`)
+## Ends (`plot/linkEnds.ts`, `plot/linkDock.ts`)
 
 - `link.build` runs in passes: read the rows, resolve every end (`resolveLinkEnds`), build the shapes, paint. Ends need the whole table: spreading sees every end on a side.
 - Two end boxes with the same centre have no facing side: the row draws nothing and warns `degraded-drawing` (`link:concentric`). With no box rule and no node position (no mark draws the nodes table), every end falls at the plot's middle: the link warns `missing-option` once per mark (`link:nodes:<n>`) instead.
@@ -59,11 +59,11 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 - Slide ends resolve last, toward the other end's anchor when it has one, else its centre.
 - `gap`/`inset` and arrowheads back off along the link's own direction at that end (chord kinds build twice to read their tangents); an end at a port takes no inset.
 
-## Routing (`plot/linkRoutes.js`)
+## Routing (`plot/linkRoutes.ts`)
 
-- `link.build` routes every routed row of the table in one `routeLinks(requests, boxes, { gap, stub, bounds })` pass, after the ends. `linkRouter.js` keeps only box geometry (sides, normals, `fromBox`/`toBox`, `boxBounds`, `loopSides`).
+- `link.build` routes every routed row of the table in one `routeLinks(requests, boxes, { gap, stub, bounds })` pass, after the ends. `linkRouter.ts` keeps only box geometry (sides, normals, `fromBox`/`toBox`, `boxBounds`, `loopSides`).
 - Each request's anchors are the docked ends backed off by their gap (inset plus marker inset) along the side normal. `stub` is at least 16 px and longer than any crow's foot the line runs under.
-- Boxes: every row, a container marked `holds`. A container is a row that holds others, or an empty one that may: the build context's `contains` is the chart's rule (`constraints.contain`, a mark's `contains`) in a chart that draws containers, as `fit.js` reads it. `through`: the link's two end nodes and all their ancestors (`treeOf`), so a link may cross its own containers' walls (`WALL` each). Another container costs `CROSS` per wall: the route goes round it unless that costs more, and then crosses it, keeping off what it holds; once crossed, it counts as the link's own for the settling steps. Every other box is an obstacle. A step outside the plot (`bounds`) costs `OUTSIDE`, more than crossing a container, so a lane that spans the plot is crossed, not gone round outside it. Concentric end boxes have no route.
+- Boxes: every row, a container marked `holds`. A container is a row that holds others, or an empty one that may: the build context's `contains` is the chart's rule (`constraints.contain`, a mark's `contains`) in a chart that draws containers, as `fit.ts` reads it. `through`: the link's two end nodes and all their ancestors (`treeOf`), so a link may cross its own containers' walls (`WALL` each). Another container costs `CROSS` per wall: the route goes round it unless that costs more, and then crosses it, keeping off what it holds; once crossed, it counts as the link's own for the settling steps. Every other box is an obstacle. A step outside the plot (`bounds`) costs `OUTSIDE`, more than crossing a container, so a lane that spans the plot is crossed, not gone round outside it. Concentric end boxes have no route.
 - At a port, the link's hit path stops where its round cap meets the outline (`trimPolyline`), and an end handle hides while the port's node is lit (`onPort`, state pass): from the node, the pointer reaches the port's dot and a press there starts a new link; along the link, it reaches the handle.
 - Per link: straighten two facing ends within their slack; A* on a small grid of the link's own lines (end boxes ± stub, obstacle boxes ± margin), taking in only boxes a path hit (at most `ROUNDS`, then `capped`, which warns `degraded-drawing`); take out jogs under `JOG`; settle inner legs (a Z's middle to its channel's middle, a U's far leg a stub off the boxes it wraps); take out jogs again. Then legs of different links on one line spread `gap` apart, ordered to part without crossing; where two must cross, at the end with the longer free leg.
 - Equal costs tie exactly (grid lines snap to 1/1024 px); a state keeps the first path that reached it at its cost (chosen with `npm run bench` plus the orbit test, `test/link-continuity.test.js`). A route depends only on its anchors and the boxes near it.
@@ -74,7 +74,7 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 
 ## Ports
 
-- `ports: { value | fn | field, edit: edit.network.connect() }` is a channel on the node mark (point/rect/sticker/node/composite). Values: `true`, sides, or `{ out, in }` on a directed table (`portRolesOf`, `plot/port.js`).
+- `ports: { value | fn | field, edit: edit.network.connect() }` is a channel on the node mark (point/rect/sticker/node/composite). Values: `true`, sides, or `{ out, in }` on a directed table (`portRolesOf`, `plot/port.ts`).
 - The engine desugars it once into a sibling port feature placed on the host's `nodeBox`, painted after the host, so a port drag reaches `connect` and never the host's `move`. No standalone port mark.
 - On a node with ports, an unpinned end takes the usable side first in the side rule's order (`portSidesFor` + `chooseSide`) — a deliberate choice, like a board tool's magnets. Port dots sit on the outline (`portAnchor`, through `dock`).
 - Visibility is state, decided by the engine's state pass: at rest, the ports a link can leave by (only if it could land somewhere); while dragging, exactly the drop targets. "Could land" is a trial commit: an edit declares `Edit.targets`, `reachableKeys` runs each through `computeEdit` without committing, the connect driver parks them as `session.targets`, and the state pass lights those `portKey`s across features. Hidden = opacity 0 and no pointer events.
@@ -82,17 +82,17 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 
 ### If ports move to the UI layer
 
-`plot/port.js` is the seam. Two parts, kept apart:
+`plot/port.ts` is the seam. Two parts, kept apart:
 
 - The allowed-sides rule stays in the grammar: `portRolesOf`, `roleAllows`, `portSidesFor`, `portRule`. Links and `connect` read only these.
-- The dot feature would move: `portFeature`, `portAnchor`, `portKey`, the engine's desugaring of `ports` into a sibling feature (`engine/nodes.js`) and the state pass's lighting. A `ui` part would draw the dots from `chart.scene` and start `connect` through `control`. Nothing in `link.js` or `linkEnds.js` would change.
+- The dot feature would move: `portFeature`, `portAnchor`, `portKey`, the engine's desugaring of `ports` into a sibling feature (`engine/nodes.ts`) and the state pass's lighting. A `ui` part would draw the dots from `chart.scene` and start `connect` through `control`. Nothing in `link.ts` or `linkEnds.ts` would change.
 
 ## Sides as data
 
 - `sourceSide`/`targetSide` are read raw like `curve`/`arrow`: a mark option or `{ fn }`, and a column only when the link's channel names a `field`. That channel is what `connect` and `rewire` write (`ctx.targetChannels`). Never invent columns from a schema key, and never name a column in an edit option.
 - `sourceOffset`/`targetOffset` work the same way. An edit writes an offset only where that channel names a field, and writes the side with it.
-- Where a drop lands (`landingOf` in `edit/network.js`), in order: a port dot (its side, offset `null`); the edge, within `EDGE_REACH` 8px outside a declared outline or `min(8, 0.3 × the short half side)` inside it (the nearest side and place, through `undock`); the body (both `null`, so the end docks itself). The edge counts only where the link has an offset column, and only on sides the ports allow.
-- `undock(box, point, sides)` in `linkDock.js` is `dock`'s inverse: the nearest point on the outline as `{ side, offset, x, y, distance }`. `dock(box, undock(box, p))` returns the same point on every shape, turned too (`test/linkDock.test.js`). On a polygon outline it searches each side's reach, since a concave outline (a star) hides nearer places from the plain projection; a point in a notch no side reaches gets the nearest place one does.
+- Where a drop lands (`landingOf` in `edit/network.ts`), in order: a port dot (its side, offset `null`); the edge, within `EDGE_REACH` 8px outside a declared outline or `min(8, 0.3 × the short half side)` inside it (the nearest side and place, through `undock`); the body (both `null`, so the end docks itself). The edge counts only where the link has an offset column, and only on sides the ports allow.
+- `undock(box, point, sides)` in `linkDock.ts` is `dock`'s inverse: the nearest point on the outline as `{ side, offset, x, y, distance }`. `dock(box, undock(box, p))` returns the same point on every shape, turned too (`test/linkDock.test.js`). On a polygon outline it searches each side's reach, since a concave outline (a star) hides nearer places from the plain projection; a point in a notch no side reaches gets the nearest place one does.
 - An edge drop snaps the offset to the middle or a quarter (`SNAPS`) within `min(6px, a tenth of the side)`; otherwise it keeps three decimals (`snapOffset`). The preview draws what a release writes.
 
 ## Edits
@@ -104,30 +104,30 @@ See also the data rule for `directed`, `multi`, `selfLoops` and referential inte
 
 ## Layouts that place nodes
 
-- `layout.network.*` (`src/layout/index.js`) runs in the GRAPH pass of `settleLayout` (`core/fit.js`), before SPACE. The algorithms in `core/graph/` are pure: boxes and index pairs in, centres out. Keep them free of rows, scales and marks.
-- A layout declares its step (`pass`) and, for a network one, its `algorithm`; the engine reads those, never `type`. A new network layout is a factory with a new `algorithm` and its case in `placeNetwork`. `in`, `where` and size options (`pixels`) are validated once, in `src/layout/define.js`; `in` is matched once (`scopeTakes`).
-- The rows a layout settles run through the table's constraints (`keepConstraints` in `engine/nodes.js`). A rejection keeps the layout's rows and warns once.
-- A node row an `append` edit makes at a point inside a container joins it in the same commit (`joinedNesting` in `engine/compute.js`), only in a chart that draws containers. The landing is `containerAt` (`edit/hierarchy.js`), the one `nest` uses, and the nesting row passes the nesting table's rules; a refused one leaves the new row at the top level. A row a commit made takes its slot from where it was made (`insertSlot` in `core/arrange.js`); a row that moved takes the nearest slot.
+- `layout.network.*` (`src/layout/index.ts`) runs in the GRAPH pass of `settleLayout` (`core/fit.ts`), before SPACE. The algorithms in `core/graph/` are pure: boxes and index pairs in, centres out. Keep them free of rows, scales and marks.
+- A layout declares its step (`pass`) and, for a network one, its `algorithm`; the engine reads those, never `type`. A new network layout is a factory with a new `algorithm` and its case in `placeNetwork`. `in`, `where` and size options (`pixels`) are validated once, in `src/layout/define.ts`; `in` is matched once (`scopeTakes`).
+- The rows a layout settles run through the table's constraints (`keepConstraints` in `engine/nodes.ts`). A rejection keeps the layout's rows and warns once.
+- A node row an `append` edit makes at a point inside a container joins it in the same commit (`joinedNesting` in `engine/compute.ts`), only in a chart that draws containers. The landing is `containerAt` (`edit/hierarchy.ts`), the one `nest` uses, and the nesting row passes the nesting table's rules; a refused one leaves the new row at the top level. A row a commit made takes its slot from where it was made (`insertSlot` in `core/arrange.ts`); a row that moved takes the nearest slot.
 - `layout.hierarchy.contain()` makes the chart draw the tree as containers; `{ where }` picks the containers that take its padding and fit, and the others keep the default walls. Who may hold others (`containsRule`) is `constraints.contain` or a mark's `contains`, never a layout.
-- A scoped layout declares the links table it looks up (`needs: 'links' | 'tree'`) and, when a named table may be looser, what it `accepts` (`network.tree` needs a tree but accepts any links table by name). `linksFor` (`engine/nodes.js`) resolves it once and stamps `links` on the layout.
-- Edges come from `linkEdges` (`engine/nodes.js`): the ends of the layout's links table, from its `LinksSpec`, as `[source, target, linkRow]`. In a chart that draws containers, each end is lifted through the tree to the nearest row the layout takes, and a link whose two ends lift into one row is dropped. The lifting lives there, never in `core/graph/`.
+- A scoped layout declares the links table it looks up (`needs: 'links' | 'tree'`) and, when a named table may be looser, what it `accepts` (`network.tree` needs a tree but accepts any links table by name). `linksFor` (`engine/nodes.ts`) resolves it once and stamps `links` on the layout.
+- Edges come from `linkEdges` (`engine/nodes.ts`): the ends of the layout's links table, from its `LinksSpec`, as `[source, target, linkRow]`. In a chart that draws containers, each end is lifted through the tree to the nearest row the layout takes, and a link whose two ends lift into one row is dropped. The lifting lives there, never in `core/graph/`.
 - With no `where`, a layout in a chart that draws containers takes the top-level rows. Before it places a container, GRAPH fits the containers (`placeNested`, then `containers()`), so a block is placed at its fitted size. Places are applied outermost first.
-- `layered` and `force` leave room for link labels: `linkLabel` (`engine/nodes.js`) measures the text of the first link mark that takes the row, and the pure layout gets `labels` by edge. In `layered` any label doubles the ranks; a labelled edge's middle dummy carries the label's size. In `force` a labelled link wants `length`, or the two boxes' widths plus the label's and an arm each side if that is more (`linkLengths`, `core/graph/force.js`), and a path is as long as its links. Automatic, no option: a label is always drawn at the link's middle, so a shorter gap always overlaps.
-- `force` draws each connected part on its own (`core/graph/force.js`). A part with a fixed node stays; a part already drawn stays when it is clear of those kept; the rest are packed round the plot's middle, biggest first, `gap` apart, by `freeSpot` (`core/graph/shared.js`, which the whiteboard's clusters use too). With nothing kept, the packed parts are centred together. It warns `degraded-drawing` when a moved node is against a wall and the shortest quarter of the moving links get under 80% of their length.
-- `layered` and `tree` with rows that keep their place (`anchored` in `core/graph/index.js`): each other node keeps its drawn offset from its nearest anchor by hops (links both ways; ties to the nearest in the drawing), then overlaps are pushed out inside the plot. A part with no anchor is packed with `freeSpot` near the middle of the rest. With no anchor, the drawing keeps the middle of the rows it moves, or goes mid-plot.
+- `layered` and `force` leave room for link labels: `linkLabel` (`engine/nodes.ts`) measures the text of the first link mark that takes the row, and the pure layout gets `labels` by edge. In `layered` any label doubles the ranks; a labelled edge's middle dummy carries the label's size. In `force` a labelled link wants `length`, or the two boxes' widths plus the label's and an arm each side if that is more (`linkLengths`, `core/graph/force.ts`), and a path is as long as its links. Automatic, no option: a label is always drawn at the link's middle, so a shorter gap always overlaps.
+- `force` draws each connected part on its own (`core/graph/force.ts`). A part with a fixed node stays; a part already drawn stays when it is clear of those kept; the rest are packed round the plot's middle, biggest first, `gap` apart, by `freeSpot` (`core/graph/shared.ts`, which the whiteboard's clusters use too). With nothing kept, the packed parts are centred together. It warns `degraded-drawing` when a moved node is against a wall and the shortest quarter of the moving links get under 80% of their length.
+- `layered` and `tree` with rows that keep their place (`anchored` in `core/graph/index.ts`): each other node keeps its drawn offset from its nearest anchor by hops (links both ways; ties to the nearest in the drawing), then overlaps are pushed out inside the plot. A part with no anchor is packed with `freeSpot` near the middle of the rest. With no anchor, the drawing keeps the middle of the rows it moves, or goes mid-plot.
 - `removeOverlaps` with walls: what one box of a pair can't take of a push the other takes, and what neither can goes along the other axis.
 - `layered` coordinates are Brandes and Köpf (`alignAndCompact`): four sweeps line each item up with a median neighbour where no line between two bends is crossed, and each item takes the middle two of the four. In each rank a line already drawn straight (within 1 px) claims first, then a node before a bend; of two medians, one drawn straight goes first. So a spine drawn straight stays one line, and a drawing with no places yet (seeds from PLACE) keeps the plain alternation, a diamond centred. `placeInOrder` then keeps the gaps.
 - They run on a commit or a release, never mid-stroke or in a preview, and a write to the links table re-settles the nodes (`layoutTableFor`). The inline editor's draft settles the node table with `draft: true`, which skips the GRAPH pass.
 - A dataset with a tree and a plain links table has two links tables, so `layered` and `force` there must name `table`. `where` (universal to every layout) picks the nodes; rows it doesn't pick and links to them are left out. In a hierarchy, the rows that arrived with no position are noted before PLACE fills them in (`arrivedUnplaced`), and a drawing keeps the middle of the rows it moves, so a group stays in its container.
 - A `row`, `column` or `grid` container lays its items out from its top-left, so its fit keeps that corner and changes only its size, and it is fitted only in a pass that lays the items out (`spacing`): a commit mid-stroke or a render-time settle leaves it as it is. Else a drop's commit, which runs before the release lays the items out, fits it round the card where the pointer left it and the release makes the shift permanent (`test/container-drop.test.js`).
-- `stretch` on `row`/`column` is settled in `slot()` (`core/fit.js`): the room across is the container's limit, or its widest item when it fits, so a fitted container fits its widest item and the rest stretch in one pass. It writes through `resize` (the `width`/`height` column, else the far end of a span) and warns `ignored-option` on a mark with neither.
+- `stretch` on `row`/`column` is settled in `slot()` (`core/fit.ts`): the room across is the container's limit, or its widest item when it fits, so a fitted container fits its widest item and the rest stretch in one pass. It writes through `resize` (the `width`/`height` column, else the far end of a span) and warns `ignored-option` on a mark with neither.
 - A row no mark can size (an empty size column) warns and is left out. A schema `default` fills a column only for rows made later.
-- `place: 'new'` moves only rows with a missing `x` or `y` value (a null reads as 0 through an identity scale, so test the column, not the box). Locked rows never move; a locked row that arrives with no position is placed like any other (`pinned` in `core/fit.js`). Seed every choice from the current drawing, so a layout of its own output moves nothing.
+- `place: 'new'` moves only rows with a missing `x` or `y` value (a null reads as 0 through an identity scale, so test the column, not the box). Locked rows never move; a locked row that arrives with no position is placed like any other (`pinned` in `core/fit.ts`). Seed every choice from the current drawing, so a layout of its own output moves nothing.
 - A layout never chooses a link's side. Ranks give links clean ends through the side rule's local flow axis.
 
 ## Motion
 
-- `motion: true` on `link` eases a change of route form (`core/morph.js`, run by `morphNodes` in `engine/carry.js`). The link stamps its nodes: `rides` (`route`, `source`, `target`, `label`), and on the line `routeForm` ([source end, legs or kind, target end]) and `routeEnds` (the two end centres). The engine reads only these stamps, never `type`.
+- `motion: true` on `link` eases a change of route form (`core/morph.ts`, run by `morphNodes` in `engine/carry.ts`). The link stamps its nodes: `rides` (`route`, `source`, `target`, `label`), and on the line `routeForm` ([source end, legs or kind, target end]) and `routeEnds` (the two end centres). The engine reads only these stamps, never `type`.
 - A form change starts a run from the last drawn route, carried by how far each end moved, to the new goal. Each frame draws `goal + (1 - k)(from - base)`, matched by fraction of length, `k` easing out over about 140 ms. Markers and handles ride their end (turned with the last leg); the label rides the route.
 - A held row (the node in the hand, the end being dragged) and the frame after its release draw at once. Same form, the route follows the nodes with no lag.
 

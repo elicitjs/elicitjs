@@ -2,9 +2,9 @@
 // Eased effects (`effects.motion`): states fade in and out on the chart's
 // motion clock.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
-import { createMotion } from '../src/core/motion.js';
-import { blendStyle } from '../src/core/engine/fade.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
+import { createMotion } from '../src/core/motion.ts';
+import { blendStyle } from '../src/core/engine/fade.ts';
 import { attach } from './helpers.js';
 
 beforeEach(() => {

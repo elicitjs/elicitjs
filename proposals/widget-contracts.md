@@ -12,15 +12,15 @@ Keep the existing model. Each widget builds a whole `ElicitSpec` from ordinary m
 
 ### What happens today
 
-The [27 exported widgets](../packages/elicitjs/src/widgets/index.js) include 13 question widgets and 14 boards with UI presets. The following observations come from the source and local probes of the current factories, `validateSpec`, `auditSpec` and `compile`.
+The [27 exported widgets](../packages/elicitjs/src/widgets/index.ts) include 13 question widgets and 14 boards with UI presets. The following observations come from the source and local probes of the current factories, `validateSpec`, `auditSpec` and `compile`.
 
 | Observation | Consequence for authors |
 | --- | --- |
-| A [slider](../packages/elicitjs/src/widgets/slider.js) writes `{value}`, a [thermometer](../packages/elicitjs/src/widgets/thermometer.js) writes `{cat, value}`, and numeric [labeledValue](../packages/elicitjs/src/widgets/labeledValue.js) writes `{cat, n}`. | Switching the display can break a consumer that reads the first numeric field or assumes `row.value`. |
-| The [catalog](../packages/elicitjs/src/agent/catalog.js) describes typing a number with `labeledValue`. Its numeric branch attaches a vertical drag. Its text branch edits `label` and also allows movement. | A generated caption can teach the wrong gesture. Moving a text label can change rows without answering the question. |
-| A slider with `step: -1` passes static validation and audit. The [runtime check](../packages/elicitjs/src/widgets/shared.js) warns and drops the step. | A checked instrument can collect finer answers than its author requested. |
+| A [slider](../packages/elicitjs/src/widgets/slider.ts) writes `{value}`, a [thermometer](../packages/elicitjs/src/widgets/thermometer.ts) writes `{cat, value}`, and numeric [labeledValue](../packages/elicitjs/src/widgets/labeledValue.ts) writes `{cat, n}`. | Switching the display can break a consumer that reads the first numeric field or assumes `row.value`. |
+| The [catalog](../packages/elicitjs/src/agent/catalog.ts) describes typing a number with `labeledValue`. Its numeric branch attaches a vertical drag. Its text branch edits `label` and also allows movement. | A generated caption can teach the wrong gesture. Moving a text label can change rows without answering the question. |
+| A slider with `step: -1` passes static validation and audit. The [runtime check](../packages/elicitjs/src/widgets/shared.ts) warns and drops the step. | A checked instrument can collect finer answers than its author requested. |
 | A default redistribution with `total: 100` and `value: [40, 30]` for two options passes static checks and compiles with a total of 70. The same seed fits a capped budget. | The validity of an option can depend on another option. |
-| The SDK [formats the generated schema](../packages/elicitjs/src/agent/catalog.js). [MCP recipes](../packages/mcp/src/recipes.js) separately parse TypeScript declarations. The [option tests](../packages/elicitjs/test/allow-lists.test.js) list widget source files by hand. | A contributor can update one description or list and miss another. |
+| The SDK [formats the generated schema](../packages/elicitjs/src/agent/catalog.ts). [MCP recipes](../packages/mcp/src/recipes.js) separately parse TypeScript declarations. The [option tests](../packages/elicitjs/test/allow-lists.test.js) list widget source files by hand. | A contributor can update one description or list and miss another. |
 
 ## Proposed design
 
@@ -74,7 +74,7 @@ Give each widget a small **contract** that describes its purpose, variants, answ
 
 | Fact | Owner and consumers |
 | --- | --- |
-| Names and option types | Keep the [TypeScript interfaces](../packages/elicitjs/src/types.d.ts) authoritative. Extend existing source generation to derive widget option keys in [vocabulary.js](../packages/elicitjs/src/vocabulary.js). Keep that file import-free. Generate the JSON schema with the existing JSON rules, including the JS-only `onChange` distinction. |
+| Names and option types | Keep the [TypeScript interfaces](../packages/elicitjs/src/types.ts) authoritative. Extend existing source generation to derive widget option keys in [vocabulary.ts](../packages/elicitjs/src/vocabulary.ts). Keep that file import-free. Generate the JSON schema with the existing JSON rules, including the JS-only `onChange` distinction. |
 | Values, defaults and relationships between options | Extract pure checks and default resolution from `SHAPES` and each factory. Share common checks for ranges, lists and steps. Keep rules specific to one widget beside its builder. |
 | Purpose, alternatives, answer roles and variant-specific behavior | Write a small per-widget description beside the factory. Reference existing option and field names. A build check resolves the references against the generated schema and example outputs. |
 | Actual rows, constraints, edits and controls | Continue to build them in the factory. Use fixtures to check the description against the mounted instrument, including `chart.semantics()`, `chart.control()` and any `.ui` preset. |
@@ -128,10 +128,10 @@ Keep three checks separate. A valid specification can start unanswered. A valid 
 
 | What changes? | Where it belongs |
 | --- | --- |
-| Colors, typography or the drawing of existing parts | A theme or [widget design](../packages/elicitjs/src/widgets/designs.js). |
+| Colors, typography or the drawing of existing parts | A theme or [widget design](../packages/elicitjs/src/widgets/designs.ts). |
 | Labels, bounds, precision or another choice within the same technique | An existing option or a narrowly scoped new option. |
 | A recipe that one project needs | A local function returning an `ElicitSpec`. Keep the example usable without a permanent keyword. |
-| A reusable instrument with a distinct way to answer | A widget using `defineWidget`. Share helpers once two implementations need them, as [barWidget](../packages/elicitjs/src/widgets/bar.js) already does. |
+| A reusable instrument with a distinct way to answer | A widget using `defineWidget`. Share helpers once two implementations need them, as [barWidget](../packages/elicitjs/src/widgets/bar.ts) already does. |
 | A capability missing from every composition | Add the smallest reusable mark, edit, driver or constraint to the existing grammar first. |
 
 For example, a likelihood dial could start as a local recipe using a needle and rotation. A repeated need for a dial with a documented range, step and keyboard alternative could justify a widget. A new color palette would remain a theme. A pointer operation that ordinary rotation cannot express belongs in the edit system.

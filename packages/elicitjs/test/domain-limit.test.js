@@ -3,10 +3,10 @@
 // quantitative or temporal value is the hull of the declared domain and the
 // current one: a zoom in leaves it at the declared domain, a grown domain widens it.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints } from '../src/index.js';
-import { recenterSpan } from '../src/edit/shared.js';
-import { resolveSamples } from '../src/core/samples.js';
-import { createScale } from '../src/core/scales.js';
+import { Elicit, plot, edit, constraints } from '../src/index.ts';
+import { recenterSpan } from '../src/edit/shared.ts';
+import { resolveSamples } from '../src/core/samples.ts';
+import { createScale } from '../src/core/scales.ts';
 import { attach, tick, captureWarnings } from './helpers.js';
 
 // A 200 x 100 plot with no margins.

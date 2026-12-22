@@ -1,8 +1,8 @@
 // monotonic: row order and `along`, locked and context rows as walls, its options,
 // and Date columns.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, constraints, setWarnings } from '../src/index.js';
-import { applyConstraint } from '../src/constraints/define.js';
+import { Elicit, constraints, setWarnings } from '../src/index.ts';
+import { applyConstraint } from '../src/constraints/define.ts';
 import { captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

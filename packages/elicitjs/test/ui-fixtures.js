@@ -1,5 +1,5 @@
 // Shared by the ui tests: a sticker flowchart whose every action has a named edit.
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { wait } from './helpers.js';
 
 // Inner size 400 x 300 (no margins): a node's pixel is (x * 4, 300 - y * 3).

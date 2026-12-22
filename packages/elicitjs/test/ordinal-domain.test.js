@@ -5,8 +5,8 @@
 // scale's domain.
 import { describe, it, expect } from 'vitest';
 import * as d3 from 'd3';
-import { Elicit, plot, elements, setWarnings } from '../src/index.js';
-import { DEFAULT_THEME } from '../src/core/theme.js';
+import { Elicit, plot, elements, setWarnings } from '../src/index.ts';
+import { DEFAULT_THEME } from '../src/core/theme.ts';
 import { tick, attach } from './helpers.js';
 
 const schema = {

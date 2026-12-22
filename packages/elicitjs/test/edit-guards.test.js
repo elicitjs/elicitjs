@@ -2,8 +2,8 @@
 // The edit guards: an edit on a channel its scale cannot invert is reported, and
 // a valid edit is not.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { warnDeadEditChannels } from '../src/core/guards.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { warnDeadEditChannels } from '../src/core/guards.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

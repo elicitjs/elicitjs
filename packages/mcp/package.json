@@ -55,7 +55,7 @@
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/server": "^2.4.0",
     "d3": "^7.9.0",
-    "elicitjs": "^0.7.0-alpha.2",
+    "elicitjs": "^0.8.0-alpha.0",
     "esbuild": "^0.28.2",
     "jsdom": "^30.0.1",
     "zod": "^4.6.7"

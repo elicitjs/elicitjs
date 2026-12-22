@@ -1,27 +1,27 @@
 ---
 paths:
-  - "packages/elicitjs/src/core/schema.js"
-  - "packages/elicitjs/src/core/dataset.js"
-  - "packages/elicitjs/src/core/lock.js"
-  - "packages/elicitjs/src/core/hierarchy.js"
-  - "packages/elicitjs/src/core/engine/tables.js"
-  - "packages/elicitjs/src/core/engine/state.js"
-  - "packages/elicitjs/src/core/engine/history.js"
-  - "packages/elicitjs/src/core/engine/api.js"
-  - "packages/elicitjs/src/core/engine/compute.js"
-  - "packages/elicitjs/src/core/engine/features.js"
+  - "packages/elicitjs/src/core/schema.ts"
+  - "packages/elicitjs/src/core/dataset.ts"
+  - "packages/elicitjs/src/core/lock.ts"
+  - "packages/elicitjs/src/core/hierarchy.ts"
+  - "packages/elicitjs/src/core/engine/tables.ts"
+  - "packages/elicitjs/src/core/engine/state.ts"
+  - "packages/elicitjs/src/core/engine/history.ts"
+  - "packages/elicitjs/src/core/engine/api.ts"
+  - "packages/elicitjs/src/core/engine/compute.ts"
+  - "packages/elicitjs/src/core/engine/features.ts"
 ---
 
 # Data, schema and tables
 
 ## The schema
 
-- `src/core/schema.js` owns the schema: declaration, inference, creation defaults (`schemaDefaults`) and validation.
+- `src/core/schema.ts` owns the schema: declaration, inference, creation defaults (`schemaDefaults`) and validation.
 - `validateDataset(schema, data)` runs once per dataset (`Elicit()` or `Elicit.dataset()`) and per `setData()`. It reports: `data` with no schema, an undeclared data column, a `FieldSchema` with a domain but no `type`, a value contradicting its declared type, a value outside its declared domain. Add new checks there, not in a mark.
 - It deliberately does not type-check discrete fields — any value can be a category key (a geo mark declares a GeoJSON geometry `categorical`). The domain is the constraint there.
 - A temporal column holds Dates: `coerceTables` runs every temporal value of the seed and of `setData` through `coerceToType` before anything else reads the rows, so `getData()` returns Dates.
-- One rule for a write outside a field's domain, on every write path (`fitToDomain` in `schema.js`, used by `ds.set` and the `set()` / `editText()` edits): a closed categorical / ordinal domain refuses and warns, a declared continuous domain clamps, an `open` domain takes the value. On a quantitative or temporal field the limit is `valueDomain` (`schema.js`): the hull of the declared (seed) domain and the current one, so a zoom never narrows it and a grown domain widens it. `resolveScales` stamps it on a scale as `limit` once a domain has moved; every clamp of a value reads `scale.limit || scale.domain()` (`invertOnScale`, the clamp constraint's `domainOfField`, a paired scale's `invertPointer`), and every drawing reader keeps the domain. `ds.setDomain` checks the domain's shape against the field type (`domainProblem`) and refuses a mismatch with a warning.
-- `resolveScales` takes a positional axis domain as the union of the schema domains of every field on that axis (`unionDomains`) — that is why an error bar's `mean`/`lo`/`hi` share one y axis. A domain written high to low reverses the axis, shared or not; fields that disagree take the first direction and warn. An edit that writes the domain keeps its direction (`orientedDomain` in `edit/axis.js`). Don't add a per-channel domain "just for this chart"; declare the field.
+- One rule for a write outside a field's domain, on every write path (`fitToDomain` in `schema.ts`, used by `ds.set` and the `set()` / `editText()` edits): a closed categorical / ordinal domain refuses and warns, a declared continuous domain clamps, an `open` domain takes the value. On a quantitative or temporal field the limit is `valueDomain` (`schema.ts`): the hull of the declared (seed) domain and the current one, so a zoom never narrows it and a grown domain widens it. `resolveScales` stamps it on a scale as `limit` once a domain has moved; every clamp of a value reads `scale.limit || scale.domain()` (`invertOnScale`, the clamp constraint's `domainOfField`, a paired scale's `invertPointer`), and every drawing reader keeps the domain. `ds.setDomain` checks the domain's shape against the field type (`domainProblem`) and refuses a mismatch with a warning.
+- `resolveScales` takes a positional axis domain as the union of the schema domains of every field on that axis (`unionDomains`) — that is why an error bar's `mean`/`lo`/`hi` share one y axis. A domain written high to low reverses the axis, shared or not; fields that disagree take the first direction and warn. An edit that writes the domain keeps its direction (`orientedDomain` in `edit/axis.ts`). Don't add a per-channel domain "just for this chart"; declare the field.
 - `normalizeSchema` is the only place an author's schema spelling is read. It applies three sugars (bare field map = single-table schema; bare table entry takes its role from its name; bare-array `data` = primary table) and returns the canonical `SchemaSpec`. Nothing else re-sniffs the shape. `getSchema()`/`getData()` denormalize on the way out so a single-table chart still returns the bare map and array — the canonical form never leaks.
 
 ## Domains: closed or open
@@ -33,13 +33,13 @@ paths:
 
 ## Structures, tables and roles
 
-- The dataset (`core/dataset.js`) owns the rows, schema, lock, context, constraints, history and selection; a chart draws exactly one dataset and never owns data. Several charts may share one. Its `structure` (`STRUCTURES` in `schema.js`) defines named roles: `table` → `data`; `network` → `nodes` and any number of `links` tables, plus tables with no role. There is no `hierarchy` structure: a hierarchy is a network with a links table declared a tree. The dataset holds them; `chart.tables` (`core/engine/state.js`) forwards to it.
+- The dataset (`core/dataset.ts`) owns the rows, schema, lock, context, constraints, history and selection; a chart draws exactly one dataset and never owns data. Several charts may share one. Its `structure` (`STRUCTURES` in `schema.ts`) defines named roles: `table` → `data`; `network` → `nodes` and any number of `links` tables, plus tables with no role. There is no `hierarchy` structure: a hierarchy is a network with a links table declared a tree. The dataset holds them; `chart.tables` (`core/engine/state.ts`) forwards to it.
 - A mark is a view over exactly one table (`feature.table`). `table:` names it; with none, a mark with `tableRole: 'links'` (`link`) takes the only links table, else the mark takes the primary table. With several links tables and none named, `link` warns and draws nothing. The engine resolves this once when flattening features (`bindFeatureTables`) and warns on an undeclared name. Elements have no `table`. A `composite` stamps its table on its box and every part.
 - Name ≠ role. Defaults resolve by role so an argument map can call its tables `claims`/`supports` and write no `table:`. Never hard-code `'nodes'`/`'links'`/`'data'` as a lookup key: go through `byRole` for `data` and `nodes`, and through the links readers below for a links table.
 - Marks, edits and constraints each still see one array: the engine hands `tableOf(feature)`. Never pass a table map into a mark or edit. The one exception is `build`'s optional 5th argument, for `link` alone.
 - A selection key is qualified by table (node 3 ≠ link 3). The public API names a primary-table row by its bare index and another table's row as `{ table, index }` (`RowRef`).
-- The dataset also holds the linked hover: one `{ table, index }` row with an owning chart (`engine/hover.js`). Only the owner clears it by leaving; another chart's commit, `set`, `setData` and undo clear it. It fires `hover`, never `change`.
-- A tree's node rows, in a chart that draws them as containers, are settled in one chart's pixels. Only the layout owner (`layout.owner` in `core/dataset.js`: the chart that committed, or the first to render after outside data) re-settles them at render time; other charts draw the stored boxes.
+- The dataset also holds the linked hover: one `{ table, index }` row with an owning chart (`engine/hover.ts`). Only the owner clears it by leaving; another chart's commit, `set`, `setData` and undo clear it. It fires `hover`, never `change`.
+- A tree's node rows, in a chart that draws them as containers, are settled in one chart's pixels. Only the layout owner (`layout.owner` in `core/dataset.ts`: the chart that committed, or the first to render after outside data) re-settles them at render time; other charts draw the stored boxes.
 - `ds.set(field, value, { index, table })` writes an existing cell through `checkRows` (constraints, then the lock): one history step, every chart redrawn. No edit runs, so no edit-scoped `constrain`.
 
 ## Context rows
@@ -57,10 +57,10 @@ paths:
 - A table is a links table by `role: 'links'`, by its name, by a fact, or by an end column. A fact on any other table throws.
 - Facts are root keys of the table entry (`LINK_FACTS`): `directed`, `multi`, `selfLoops`, `tree`, and `nesting`, a second name for `tree`. That alias is deliberate, the one exception to one-name-per-thing. A fact brings what it implies (`FACT_IMPLIES`: a tree is directed, not multi, no loops) and stating the opposite throws. A new fact (`acyclic`) is a row there. One tree table per dataset for now; a second throws.
 - A feature that needs a links table finds it by what it needs, never by a role name: `soleLinks(spec, 'links' | 'tree')` gives the only table that fits. When several fit, the feature must name one with `table`, or it warns (`linksProblem`) and does nothing. No "first declared". `tableNamed` also takes the words `links`, `tree` and `nesting` for the only table of that kind (an edit's or constraint's default `table`).
-- Containment is a chart's declaration, not the dataset's: `layout.hierarchy.contain()` or a mark's `contains` (`contained` in `engine/nodes.js`). Without one, `settleLayout` treats the node table as flat. `fold`, `nest` and `neighbours` read the tree itself and need no containment.
+- Containment is a chart's declaration, not the dataset's: `layout.hierarchy.contain()` or a mark's `contains` (`contained` in `engine/nodes.ts`). Without one, `settleLayout` treats the node table as flat. `fold`, `nest` and `neighbours` read the tree itself and need no containment.
 - `key: true` makes `mintDatum` give every minted row an identity (`nextCategory`), so plain `create()` works on any table; there is no `addNode`.
 - The engine enforces referential integrity: `enforceRefs` drops rows whose reference no longer resolves after every commit (deleting a node removes its links). Don't reimplement it as a constraint.
-- Removing a node of a tree removes everything inside it. `checkRows` (`engine/tables.js`) widens a proposal that drops a tree node to its descendants (`removedInside` in `core/hierarchy.js`), so the lock and the constraints judge the whole removal, and `enforceRefs` then drops their nesting rows and links. A locked row inside refuses it (`write-refused`). It reads the tree, not containment, so it holds for a tree drawn as links too. A plain links table never removes nodes.
-- `edit.remove({ children: 'keep' })` keeps them instead. The edit still writes one table: `computeEdit` passes `children` to `checkRows` (which then does not widen) and asks `keptChildren` (`core/hierarchy.js`) for the tree table with each kept child moved up to the nearest ancestor that stays, in the removed node's place, or dropped to a root. That table runs its own invariants (constraints, lock, `treeProblems`, the contain gate); a refusal refuses the whole removal. `runEdit` writes both tables in one history step (`EditResult.tables`).
+- Removing a node of a tree removes everything inside it. `checkRows` (`engine/tables.ts`) widens a proposal that drops a tree node to its descendants (`removedInside` in `core/hierarchy.ts`), so the lock and the constraints judge the whole removal, and `enforceRefs` then drops their nesting rows and links. A locked row inside refuses it (`write-refused`). It reads the tree, not containment, so it holds for a tree drawn as links too. A plain links table never removes nodes.
+- `edit.remove({ children: 'keep' })` keeps them instead. The edit still writes one table: `computeEdit` passes `children` to `checkRows` (which then does not widen) and asks `keptChildren` (`core/hierarchy.ts`) for the tree table with each kept child moved up to the nearest ancestor that stays, in the removed node's place, or dropped to a root. That table runs its own invariants (constraints, lock, `treeProblems`, the contain gate); a refusal refuses the whole removal. `runEdit` writes both tables in one history step (`EditResult.tables`).
 - `directed` sits on the links table and is tri-state. Read it only through `isDirected(spec, table)`. `true`: arrowheads by default, reciprocal pairs bow apart, `reverse` is meaningful. `false`: A→B and B→A are one edge. `undefined` (default) must behave exactly as before the flag existed — don't collapse it to a boolean.
 - `multi` and `selfLoops` sit beside it (`LINK_FACTS`, read via `linkRulesOf(spec, table)`). Both default to "no" for gestures; existing rows still draw. Only an explicit `false` makes `validateTables` report a seeded parallel pair or loop. Never decide these with an edit option.

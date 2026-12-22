@@ -72,7 +72,7 @@ describe('elicitjs_docs', () => {
         expect(text).toMatch(/```json/);
     });
 
-    it('returns a type from types.d.ts', async () => {
+    it('returns a type from types.ts', async () => {
         const { text } = await call(client, 'elicitjs_docs', { q: 'FieldSchema' });
         expect(text).toMatch(/FieldSchema/);
     });

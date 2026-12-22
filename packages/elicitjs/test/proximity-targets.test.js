@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // Which nodes a proximity search may take: a locked row is never a target, in
-// every search (`targetable` in edit/pick.js), brushRect's box search included.
+// every search (`targetable` in edit/pick.ts), brushRect's box search included.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
-import { nearestNode, nearestMarkOnAxis, rectAt } from '../src/edit/pick.js';
+import { plot, edit } from '../src/index.ts';
+import { nearestNode, nearestMarkOnAxis, rectAt } from '../src/edit/pick.ts';
 import { tick, mount } from './helpers.js';
 
 describe('a locked row is not a proximity target', () => {

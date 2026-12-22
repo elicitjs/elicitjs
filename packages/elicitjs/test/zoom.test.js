@@ -3,9 +3,9 @@
 // domain about the value under the pointer, through the same commit a handle
 // drag takes (undoable, notified), and `setDomain` is its external twin.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { clipRect, clipProblem } from '../src/core/scene.js';
-import { clipVisible } from '../src/edit/pick.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { clipRect, clipProblem } from '../src/core/scene.ts';
+import { clipVisible } from '../src/edit/pick.ts';
 import { tick, attach, wait } from './helpers.js';
 
 setWarnings(false);
@@ -55,7 +55,7 @@ describe('edit.view.zoom', () => {
     });
 
     it('a wheel edit never raises the plane', async () => {
-        const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.js');
+        const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.ts');
         const e = edit.view.zoom();
         expect(e.pick).toBe('plane');
         expect(driverFor(e).name).toBe('plane');
@@ -145,7 +145,7 @@ describe('edit.view.pan', () => {
     };
 
     it('is served by its own driver, raises the plane, and draws no axis handles', async () => {
-        const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.js');
+        const { driverFor, needsPlaneOnTop } = await import('../src/edit/drivers/index.ts');
         const e = edit.view.pan();
         expect(e.type).toBe('view.pan');
         expect(driverFor(e).name).toBe('pan');
@@ -367,7 +367,7 @@ describe('the view', () => {
 
     it('warns on a view edit placed on an axis, and on a channel that is not x or y', async () => {
         const seen = [];
-        const { onWarning } = await import('../src/index.js');
+        const { onWarning } = await import('../src/index.ts');
         setWarnings(true);
         const off = onWarning((w) => seen.push(w.code));
         edit.view.zoom({ channels: ['size'] });
@@ -382,7 +382,7 @@ describe('the view', () => {
 
 describe('the view in a JSON spec', () => {
     it('compiles view edits and records them back', async () => {
-        const { compile, recorder } = await import('../src/json/index.js');
+        const { compile, recorder } = await import('../src/json/index.ts');
         const json = {
             width: 300, height: 200, axes: false,
             schema: { x: { type: 'quantitative', domain: [0, 100] }, y: { type: 'quantitative', domain: [0, 10] } },
@@ -533,7 +533,7 @@ describe('chart.view programmatic zoom, pan, reset and get', () => {
         expect(el.getSchema().tables.nodes.x.domain).toEqual([0, 400]);
 
         const seen = [];
-        const { onWarning } = await import('../src/index.js');
+        const { onWarning } = await import('../src/index.ts');
         setWarnings(true);
         const off = onWarning((w) => seen.push(w.code));
         expect(el.view.zoomBy(0)).toBe(false);

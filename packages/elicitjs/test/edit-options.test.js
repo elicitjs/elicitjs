@@ -3,12 +3,12 @@
 // stamps what its factory's vocabulary cannot account for; the engine subtracts the
 // knobs the edit's DRIVER declares (`Driver.options`) and warns on the rest.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { UNVERIFIED } from '../src/edit/shared.js';
-import { driverFor } from '../src/edit/drivers/index.js';
-import { createScale } from '../src/core/scales.js';
-import { slideDriver } from '../src/edit/drivers/slide.js';
-import { moveDriver } from '../src/edit/drivers/move.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { UNVERIFIED } from '../src/edit/shared.ts';
+import { driverFor } from '../src/edit/drivers/index.ts';
+import { createScale } from '../src/core/scales.ts';
+import { slideDriver } from '../src/edit/drivers/slide.ts';
+import { moveDriver } from '../src/edit/drivers/move.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 let warned;

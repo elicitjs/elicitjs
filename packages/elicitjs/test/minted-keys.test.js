@@ -2,8 +2,8 @@
 // way `edit.create` does. A row with `id: null` cannot be a ref target or be selected
 // by key.
 import { describe, it, expect } from 'vitest';
-import { edit } from '../src/index.js';
-import { createScale } from '../src/core/scales.js';
+import { edit } from '../src/index.ts';
+import { createScale } from '../src/core/scales.ts';
 
 const x = createScale({ type: 'linear', domain: [0, 10] }, [0, 100]);
 const y = createScale({ type: 'linear', domain: [0, 10] }, [100, 0]);

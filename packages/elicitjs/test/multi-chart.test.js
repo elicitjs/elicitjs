@@ -2,7 +2,7 @@
 // One spec, or one mark, built into several charts: each chart gets its own copy and
 // its own table, and the author's objects stay as written.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

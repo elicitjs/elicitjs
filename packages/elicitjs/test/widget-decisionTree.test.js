@@ -2,7 +2,7 @@
 // widgets.decisionTree: the rows it seeds from a nested tree, the tree layout,
 // and the controls its UI preset adds (a branch, a kind, removal).
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 // The UI's linger and frame throttle run on timers: fake them.
@@ -156,7 +156,7 @@ describe('widgets.decisionTree', () => {
     });
 
     it('comes along with the JSON recorder, so a recorded tree still has its controls', async () => {
-        const { recorder } = await import('../src/index.js');
+        const { recorder } = await import('../src/index.ts');
         expect(recorder().widgets.decisionTree.ui).toBe(widgets.decisionTree.ui);
     });
 });

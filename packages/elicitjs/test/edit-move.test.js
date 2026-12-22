@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.move(): a move names the channels it writes and leaves the others alone.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings, compile, recorder } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings, compile, recorder } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

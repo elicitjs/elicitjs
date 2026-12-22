@@ -7,7 +7,7 @@
 //   "widgets", "edit"       a namespace, listed with each keyword's options
 //   "marks/line", "index"   a docs page, section, example or library doc
 //                           (`example:<id>#full` prints an example's data unshortened)
-//   "barY", "FieldSchema"   a keyword in full, or a type from types.d.ts
+//   "barY", "FieldSchema"   a keyword in full, or a type from types.ts
 //   "dataset", "ui"         a docs page by its id, the last part of its id, or a word of its title
 //   "The model"             a section of SKILL.md, by its whole heading
 //   anything else           a search over the docs and examples
@@ -131,7 +131,7 @@ export async function lookup(query) {
     // The plain keyword before its scoped namesakes: `move` is edit.move, then edit.geo.move.
     const matches = resolveKeyword(cat, q).sort((a, b) => (b.name === q) - (a.name === q));
     if (matches.length) return { text: matches.map((e) => detail(cat, e, 1)).join('\n\n---\n\n') };
-    const type = typeWithParents(cat.typesDts, q);
+    const type = typeWithParents(cat.types, q);
     if (type.length) return { text: `// types.d.ts\n${type.join('\n\n')}` };
 
     const page = pageNamed(low);

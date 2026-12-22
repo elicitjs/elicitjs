@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A mark's tip: hovering a bar shows its row in a box painted above the marks.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

@@ -12,11 +12,12 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "allowImportingTsExtensions": true,
     "jsx": "preserve",
     "incremental": true,
     "plugins": [{ "name": "next" }],
     "paths": {
-      "@elicit": ["../../packages/elicitjs/src/index.d.ts"],
+      "@elicit": ["./types/elicit.d.ts"],
       "@elicit-schema": ["../../packages/elicitjs/spec.schema.json"],
       "@/*": ["./*"]
     }

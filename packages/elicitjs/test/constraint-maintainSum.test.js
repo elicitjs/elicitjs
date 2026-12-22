@@ -1,8 +1,8 @@
 // maintainSum: its three strategies, context and locked rows, unset cells and the
 // options it takes. The total is over the answer rows; a context row is never written.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, constraints, setWarnings } from '../src/index.js';
-import { applyConstraint } from '../src/constraints/define.js';
+import { Elicit, constraints, setWarnings } from '../src/index.ts';
+import { applyConstraint } from '../src/constraints/define.ts';
 import { captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

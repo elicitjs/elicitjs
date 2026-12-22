@@ -17,7 +17,7 @@ export default defineConfig({
         // `npm run test:coverage`: which source lines the unit tests reach, in coverage/.
         coverage: {
             provider: 'v8',
-            include: ['src/**/*.js'],
+            include: ['src/**/*.ts'],
             reporter: ['text-summary', 'html', 'json-summary', 'json'],
         },
     },

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // plot.bar: it needs a band for its categories, and a value axis that is not one.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, elements, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, elements, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

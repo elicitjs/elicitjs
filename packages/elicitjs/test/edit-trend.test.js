@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.trend.slope(): turns a trend about its anchor, writing the columns it declares.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);

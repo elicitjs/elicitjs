@@ -2,7 +2,7 @@
 // plot.arc: a clockwise pie draws every slice, and its boundary handles sit in the gaps
 // and on each slice's own rim.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

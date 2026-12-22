@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A `key` is a schema feature, not a network one: create() on a flat table mints one.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 // The schema page's keyed table.

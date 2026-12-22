@@ -4,6 +4,7 @@ import { SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { connect, call, SHARES } from './helpers.js';
 import { loadSkill, section, headings, SKILL_URI } from '../src/skill.js';
 import { instructions } from '../src/server.js';
+import { OUT_DIR } from '../src/config.js';
 import { WIDGET_PURPOSE, BOARD_DATA } from '../src/recipes.js';
 
 describe('the local server', () => {
@@ -166,7 +167,8 @@ describe('the modes', () => {
 
 // What every turn carries. Raise a limit only on purpose: each token here is paid on every turn.
 describe('the token budget', () => {
-    const tokens = (s) => Math.ceil(s.length / 3.6);
+    // Two descriptions name the output folder: count a typical path, not this checkout's.
+    const tokens = (s) => Math.ceil(s.replaceAll(OUT_DIR, '/Users/someone/projects/survey/elicitjs-out').length / 3.6);
 
     it('keeps the tool definitions and instructions small', async () => {
         // What the model sees: a host keeps an app-only tool (card_sync) for the card.

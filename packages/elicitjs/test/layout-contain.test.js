@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // layout.hierarchy.contain and a mark's `contains`: the padding they read, and what `where` picks.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, layout, setWarnings } from '../src/index.js';
-import { paddingOf } from '../src/core/fit.js';
+import { plot, edit, layout, setWarnings } from '../src/index.ts';
+import { paddingOf } from '../src/core/fit.ts';
 import { mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Elicit, compile, recorder } from '../src/index.js';
+import { Elicit, compile, recorder } from '../src/index.ts';
 
 describe('field definitions in a schema', () => {
     it('expands types and ranges before coercion, clamping, undo and reset', () => {

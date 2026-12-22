@@ -2,8 +2,8 @@
 // A rect with no band axis is measured to its box on both axes, so a `nearest`
 // pick takes the square the pointer is near, not one far off in the same column.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { distanceToMark } from '../src/edit/pick.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { distanceToMark } from '../src/edit/pick.ts';
 import { attach } from './helpers.js';
 
 afterEach(() => { setWarnings(true); });

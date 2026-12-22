@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // An arrow key on a bar whose move has pick: 'nearest' (/marks/bar#editing).
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

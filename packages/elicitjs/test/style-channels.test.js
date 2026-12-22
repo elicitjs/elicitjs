@@ -2,7 +2,7 @@
 // `strokeDash` is a style channel: a constant dash array, or a field through an
 // ordinal scale onto the dash vocabulary — painted as the scene's `stroke-dasharray`.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, guides, setWarnings } from '../src/index.js';
+import { Elicit, plot, guides, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

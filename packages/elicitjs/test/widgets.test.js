@@ -2,7 +2,7 @@
 // The widgets: one vocabulary (`options`, `value`, `domain`, `question`), the rows they
 // seed, and the old option names that now warn.
 import { describe, it, expect } from 'vitest';
-import { widgets, setWarnings } from '../src/index.js';
+import { widgets, setWarnings } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 // Each widget's specs as the old names built them, before the rename (ser, in this environment).
 import before from './widgets-renamed.before.json';

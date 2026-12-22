@@ -3,9 +3,9 @@
 // polyline to the new one under `motion: true`; a route that only follows its node
 // is drawn where it is, with no lag.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { blendRoutes, shiftRoute, endMove, moveBy, fractionNear, easeOut } from '../src/core/morph.js';
-import { createMotion, morphNodes } from '../src/core/motion.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { blendRoutes, shiftRoute, endMove, moveBy, fractionNear, easeOut } from '../src/core/morph.ts';
+import { createMotion, morphNodes } from '../src/core/motion.ts';
 import { attach } from './helpers.js';
 
 setWarnings(false);

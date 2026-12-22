@@ -2,9 +2,9 @@
 // count({ max }) beside a lock: a locked row is never dropped to make room, and
 // the lock that runs after it never duplicates a row.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings, onWarning } from '../src/index.js';
-import { applyConstraint } from '../src/constraints/define.js';
-import { lockConstraint } from '../src/core/lock.js';
+import { Elicit, plot, edit, constraints, setWarnings, onWarning } from '../src/index.ts';
+import { applyConstraint } from '../src/constraints/define.ts';
+import { lockConstraint } from '../src/core/lock.ts';
 import { tick, attach } from './helpers.js';
 
 // The order checkRows runs them in: the table's constraints, then the lock.

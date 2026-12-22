@@ -1,6 +1,6 @@
 // plot.dotStack: every dot in a stack has one size.
 import { describe, it, expect } from 'vitest';
-import { plot, setWarnings } from '../src/index.js';
+import { plot, setWarnings } from '../src/index.ts';
 import { captureWarnings } from './helpers.js';
 
 setWarnings(false);

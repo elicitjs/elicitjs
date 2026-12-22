@@ -1,15 +1,13 @@
 // recipes.js — the widgets as one-call recipes, read from the library.
 //
 // Each line names a widget and the options it reads, with their types from the
-// widget's options interface in types.d.ts, so a new option shows up in the
+// widget's options interface in types.ts, so a new option shows up in the
 // server instructions with no change here. Only each widget's purpose is
 // written by hand.
-import fs from 'node:fs';
-import path from 'node:path';
 import * as A from 'elicitjs/authoring';
 import { WIDGET_PURPOSE, BOARD_DATA, WIDGET_JSON_COMMON } from 'elicitjs/agent';
 import { widgets } from 'elicitjs';
-import { LIB_DIR } from './config.js';
+import { libDeclarations } from './config.js';
 import { extractType } from './catalog.js';
 
 export { WIDGET_PURPOSE, BOARD_DATA };
@@ -41,10 +39,9 @@ function jsonType(name, type) {
     return type.replace(/\bany\b/g, '…');
 }
 
-/** The options interface a widget's factory takes, from index.d.ts. */
+/** The options interface a widget's factory takes, from api.ts. */
 function optionsTypes() {
-    const index = fs.readFileSync(path.join(LIB_DIR, 'src', 'index.d.ts'), 'utf8');
-    const block = /export const widgets: \{([\s\S]*?)\n\};/.exec(index);
+    const block = /export declare const widgets: \{([\s\S]*?)\n\};/.exec(libDeclarations('api'));
     const out = {};
     if (block) {
         for (const m of block[1].matchAll(/(\w+)\(options\?: (\w+)\)/g)) out[m[1]] = m[2];
@@ -59,7 +56,7 @@ function optionsTypes() {
  * @returns {string[]}
  */
 export function widgetRecipes() {
-    const dts = fs.readFileSync(path.join(LIB_DIR, 'src', 'types.d.ts'), 'utf8');
+    const dts = libDeclarations('types');
     const types = optionsTypes();
     return Object.entries(A.WIDGET_OPTIONS).filter(([name]) => !BOARD_DATA[name]).map(([name, opts]) => {
         const iface = types[name] && extractType(dts, types[name]);

@@ -3,10 +3,10 @@
 // image, `plot.image`'s `src` is an <img>, and `guides.image` sits behind the marks.
 // Settings (fit, position, repeat) are params of the channel.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, guides, elements, edit, compile, setWarnings } from '../src/index.js';
-import { paintScene } from '../src/renderers/canvas/draw.js';
-import { imageLayout, imageTiles } from '../src/renderers/shared.js';
-import { parsePosition } from '../src/plot/mark.js';
+import { Elicit, plot, guides, elements, edit, compile, setWarnings } from '../src/index.ts';
+import { paintScene } from '../src/renderers/canvas/draw.ts';
+import { imageLayout, imageTiles } from '../src/renderers/shared.ts';
+import { parsePosition } from '../src/plot/mark.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

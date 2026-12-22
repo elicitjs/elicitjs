@@ -2,9 +2,9 @@
 // A geoLine trail is picked along the line it draws (great circles, cut at the
 // antimeridian), not along straight segments between its vertices.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, onWarning, setWarnings } from '../src/index.js';
-import { distanceToMark } from '../src/edit/pick.js';
-import { parsePath, flatten } from '../src/plot/shapes.js';
+import { Elicit, plot, onWarning, setWarnings } from '../src/index.ts';
+import { distanceToMark } from '../src/edit/pick.ts';
+import { parsePath, flatten } from '../src/plot/shapes.ts';
 import { tick, attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

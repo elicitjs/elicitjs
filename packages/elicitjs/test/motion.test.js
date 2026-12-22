@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, layout, D3Renderer, setWarnings } from '../src/index.js';
-import { createMotion, easeRows, easeNodes, resolveMotion } from '../src/core/motion.js';
+import { Elicit, plot, edit, layout, D3Renderer, setWarnings } from '../src/index.ts';
+import { createMotion, easeRows, easeNodes, resolveMotion } from '../src/core/motion.ts';
 import { attach } from './helpers.js';
 
 beforeEach(() => {

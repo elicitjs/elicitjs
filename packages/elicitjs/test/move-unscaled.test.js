@@ -4,7 +4,7 @@
 // through a scale over the plot. On another channel, `scale: null` has no inverse
 // and an inverting edit says so.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 const spec = (move, extra = {}) => ({

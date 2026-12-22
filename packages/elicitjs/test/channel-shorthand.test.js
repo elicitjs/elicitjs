@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { plot, edit, elements, compile, recorder } from '../src/index.js';
+import { plot, edit, elements, compile, recorder } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const number = { type: 'quantitative', domain: [0, 100] };

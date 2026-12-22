@@ -2,7 +2,7 @@
 // polylines out. These check the shapes, clearance, containers, separation and
 // how a route behaves while a node moves.
 import { describe, it, expect } from 'vitest';
-import { routeLink, routeLinks } from '../src/plot/linkRoutes.js';
+import { routeLink, routeLinks } from '../src/plot/linkRoutes.ts';
 
 const N = { top: [0, -1], right: [1, 0], bottom: [0, 1], left: [-1, 0] };
 const box = (id, cx, cy, hw, hh) => ({ id, cx, cy, hw, hh });
@@ -210,7 +210,7 @@ describe('routeLink clearance', () => {
 });
 
 describe('routeLink continuity', () => {
-    // B orbits A. Old router (linkRouter.js before this rework), as changes of shape /
+    // B orbits A. Old router (linkRouter.ts before this rework), as changes of shape /
     // jumps over 12 px / worst jump / frames through a box:
     //   fixed 6/4/126/20, with a bystander 10/8/134/30; facing 12/4/81/0;
     //   free 16/8/119/721.

@@ -2,7 +2,7 @@
 // guides.remaining: the field and total it reads from a maintainSum constraint, the
 // warnings when it finds neither, and a sum over the answer rows only.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, guides, edit, constraints, setWarnings } from '../src/index.js';
+import { Elicit, plot, guides, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

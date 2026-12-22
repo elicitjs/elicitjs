@@ -6,7 +6,7 @@
 //   npm run check:changed -- --full    the full chain (before committing a structural change)
 //   npm run check:changed -- --browser the two browser gates on every route, nothing else (CI)
 //   npm run check:changed -- --since=origin/main   compare with another ref (default: main)
-//   npm run check:changed -- --dry --files=packages/elicitjs/src/plot/bar.js   what would these files run?
+//   npm run check:changed -- --dry --files=packages/elicitjs/src/plot/bar.ts   what would these files run?
 //
 // "Changed" is everything since the branch left main: commits, uncommitted edits, new
 // files and deleted ones. On main itself it is everything not pushed yet. The plan:
@@ -86,7 +86,7 @@ const docsFiles = changed.filter((f) => f.startsWith('apps/docs/'));
 const mcpFiles = changed.filter((f) => f.startsWith('packages/mcp/') && !f.endsWith('.md'));
 // Every package's dependencies come from these two.
 const deps = changed.some((f) => f === 'package.json' || f === 'package-lock.json');
-const libConfig = changed.filter((f) => /^packages\/elicitjs\/(package\.json|tsconfig\.json|scripts\/(gen-source|check-bundle)\.mjs|vite\.lib\.config\.js|vitest\.config\.js|spec\.schema\.json)$/.test(f));
+const libConfig = changed.filter((f) => /^packages\/elicitjs\/(package\.json|tsconfig(\.build)?\.json|scripts\/(gen-source|build-lib|pack-manifest|check-bundle)\.mjs|vite\.lib\.config\.js|vitest\.config\.js|spec\.schema\.json)$/.test(f));
 const FULL = process.argv.includes('--full') || deps;
 // The browser gate itself. A spec file covers only its own tests; the rest covers them all.
 const gateSpecs = changed.map((f) => f.match(/^packages\/elicitjs\/browser\/(\w+)\.spec\.mjs$/)?.[1]).filter((s) => s && specNames().includes(s));
@@ -96,7 +96,7 @@ const gateScripts = changed.filter((f) => /^packages\/elicitjs\/(scripts\/(verif
 // A library area, the spec files of the browser gate that exercise it
 // (packages/elicitjs/browser/<name>.spec.mjs) and docs routes on top of the ones those
 // files open, for check:warnings. First match wins. A file that matches nothing (the
-// core, the marks, the edits, the constraints, the renderers, index.js, vocabulary.js)
+// core, the marks, the edits, the constraints, the renderers, index.ts, vocabulary.ts)
 // can break any chart, so every test runs.
 /** @type {[RegExp, string[], string[]?][]} */
 const AREAS = [
@@ -110,9 +110,11 @@ const AREAS = [
     // check:warnings' second pass over every route.
     [/^src\/json\//, ['site', 'routes']],
 ];
+/** Files with types only: typecheck covers them. */
+const typesOnly = (f) => /^src\/(api|types|agent\/api)(\.check)?\.ts$/.test(f);
 /** @param {string} f a path under packages/elicitjs. null: every test. */
 function libArea(f) {
-    if (/\.d\.ts$/.test(f)) return { specs: [], routes: [] };   // types only: typecheck covers it
+    if (typesOnly(f)) return { specs: [], routes: [] };
     const area = AREAS.find(([re]) => re.test(f));
     return area ? { specs: area[1], routes: area[2] || [] } : null;
 }
@@ -129,7 +131,7 @@ const docsCode = docsFiles.filter((f) => !/\.(md)$/.test(f) && !f.startsWith('ap
 let everyRoute = FULL || BROWSER || gateScripts.length > 0;
 let shell = false;
 // A change under src/json can break any example's JSON form.
-const warnEverywhere = libSrc.some((f) => f.startsWith('src/json/') && !f.endsWith('.d.ts'));
+const warnEverywhere = libSrc.some((f) => f.startsWith('src/json/'));
 const pickRoutes = new Set();
 const pickSpecs = new Set();
 for (const f of libSrc) {
@@ -164,7 +166,7 @@ if (BROWSER) {
 } else if (libConfig.length) {
     chain(`${libConfig.map((f) => path.basename(f)).join(', ')} changed`);
 } else if (libSrc.length || libTests.length) {
-    const code = libSrc.some((f) => !f.endsWith('.d.ts'));
+    const code = libSrc.some((f) => !typesOnly(f));
     if (libSrc.length) {
         lib('library source changed', 'npm', 'run', 'typecheck');
         lib('library source changed', 'npm', 'run', 'check:exports');
@@ -176,9 +178,9 @@ if (BROWSER) {
         if (alone) lib('changed unit tests', 'npx', 'vitest', 'run', ...libTests);
         else lib('a test helper changed or a test file was deleted: every unit test', 'npm', 'test');
     }
-    if (libSrc.some((f) => f === 'src/core/dev.js')) {
-        lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'build:lib');
-        lib('core/dev.js changed: the warnings must survive the build', 'npm', 'run', 'check:bundle');
+    if (libSrc.some((f) => f === 'src/core/dev.ts')) {
+        lib('core/dev.ts changed: the warnings must survive the build', 'npm', 'run', 'build:lib');
+        lib('core/dev.ts changed: the warnings must survive the build', 'npm', 'run', 'check:bundle');
     }
 }
 // The docs' example code is printed to the width of the code pane.

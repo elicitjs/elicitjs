@@ -262,7 +262,8 @@ const recorded = {
     ...(await reference()),
     demos,
 };
-const text = JSON.stringify(recorded, null, 2) + '\n';
+// The tool descriptions name this run's temporary folder.
+const text = (JSON.stringify(recorded, null, 2) + '\n').split(tmp).join('/path/to/project');
 fs.rmSync(tmp, { recursive: true, force: true });
 
 if (check) {

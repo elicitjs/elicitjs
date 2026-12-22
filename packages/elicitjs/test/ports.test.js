@@ -4,9 +4,9 @@
 // own box, and what `connect` / `rewire` write — the columns the LINK mark's
 // channels name, and the side a drop takes.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { portRolesOf } from '../src/plot/port.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
+import { portRolesOf } from '../src/plot/port.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 import { attach, mount, tick, captureWarnings } from './helpers.js';
 
 describe('portRolesOf', () => {

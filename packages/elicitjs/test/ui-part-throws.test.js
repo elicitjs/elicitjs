@@ -2,7 +2,7 @@
 // A `ui` part that throws is caught: the parts after it still mount, the chart keeps
 // drawing, and a `function-threw` warning names the part.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, ui, setWarnings, onWarning } from '../src/index.js';
+import { Elicit, ui, setWarnings, onWarning } from '../src/index.ts';
 import { flowSpec } from './ui-fixtures.js';
 import { tick, attach, mount } from './helpers.js';
 

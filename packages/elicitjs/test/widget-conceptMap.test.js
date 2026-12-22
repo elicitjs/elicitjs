@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // widgets.conceptMap: the rows it seeds, where it places concepts, and the edits its UI preset fires.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const concepts = ['Plants', 'Sunlight', 'Water', { id: 'co2', label: 'Carbon dioxide' }, 'Photosynthesis', 'Sugar', 'Oxygen'];

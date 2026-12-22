@@ -29,7 +29,7 @@ const tmpDir = path.join(docsRoot, 'node_modules/.cache/playground-examples');
 /** A spec bigger than this (a whole basemap) is left out of the search. */
 const MAX_BYTES = 40_000;
 
-const lib = await import(pathToFileURL(path.join(libRoot, 'src/index.js')).href);
+const lib = await import(pathToFileURL(path.join(libRoot, 'src/index.ts')).href);
 
 /** The docs' example scope (lib/elicitScope.ts), loaded as it is, so names match the site's. */
 async function loadScope() {
@@ -40,7 +40,7 @@ async function loadScope() {
   }).outputText;
   js = js
     .replace(/^'use client';\s*/, '')
-    .replace(/from ['"]@elicit['"]/, `from ${JSON.stringify(pathToFileURL(path.join(libRoot, 'src/index.js')).href)}`)
+    .replace(/from ['"]@elicit['"]/, `from ${JSON.stringify(pathToFileURL(path.join(libRoot, 'src/index.ts')).href)}`)
     .replace(/from ['"]\.\.\/data\/vancouver\.js['"]/, `from './vancouver.mjs'`);
   // The data file is ES module syntax in a package Node reads as CommonJS; as
   // .mjs it loads without a reparse warning.

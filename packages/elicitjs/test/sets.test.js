@@ -2,9 +2,9 @@
 // Sets: a network whose links table is declared `sets: true`. A member may
 // belong to many sets; self-containment, duplicates and cycles are forbidden.
 import { describe, it, expect } from 'vitest';
-import { normalizeSchema } from '../src/core/schema.js';
-import { membershipOf, setsOf, setsProblems, enforceSets } from '../src/core/sets.js';
-import { Elicit, plot, edit, layout, constraints, compile, recorder, setWarnings } from '../src/index.js';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { membershipOf, setsOf, setsProblems, enforceSets } from '../src/core/sets.ts';
+import { Elicit, plot, edit, layout, constraints, compile, recorder, setWarnings } from '../src/index.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);

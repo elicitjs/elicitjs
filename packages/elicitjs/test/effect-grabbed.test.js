@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The grabbed effect: a filter on the dragged mark, from the press to the release.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

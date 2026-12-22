@@ -3,8 +3,8 @@
 // domain (the next unused category, honouring `open`), and a freehand stroke
 // never continues a locked line. `nextCategory` accepts a label function.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { nextSeriesKey, nextCategory, lastFreeSeries, seriesKeyOf } from '../src/edit/shared.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { nextSeriesKey, nextCategory, lastFreeSeries, seriesKeyOf } from '../src/edit/shared.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

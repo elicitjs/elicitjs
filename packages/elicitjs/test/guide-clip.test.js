@@ -3,9 +3,9 @@
 // marks, in both renderers: a rule or a band past the plot does not paint in the
 // margin. A guide node stamped `unclipped` paints free of the clip, as chrome does.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, guides, edit, setWarnings } from '../src/index.js';
-import { partitionScene } from '../src/renderers/shared.js';
-import { paintScene } from '../src/renderers/canvas/draw.js';
+import { Elicit, plot, guides, edit, setWarnings } from '../src/index.ts';
+import { partitionScene } from '../src/renderers/shared.ts';
+import { paintScene } from '../src/renderers/canvas/draw.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

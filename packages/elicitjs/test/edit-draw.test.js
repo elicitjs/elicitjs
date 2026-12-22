@@ -2,7 +2,7 @@
 // A draw edit beside other edits on one mark: a press on what the mark draws goes to
 // the other edit, a press on open space draws.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 setWarnings(false);

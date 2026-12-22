@@ -2,7 +2,7 @@
 // A widget option of a fixed shape or set that gets a value it cannot use warns
 // (`invalid-value`) and the widget builds as it would without it.
 import { describe, it, expect } from 'vitest';
-import { widgets, guides, compile } from '../src/index.js';
+import { widgets, guides, compile } from '../src/index.ts';
 import { mount, captureWarnings, tick } from './helpers.js';
 
 /** The parts of a spec a bad value could change: what it seeds and declares. @param {any} s */

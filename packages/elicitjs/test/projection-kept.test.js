@@ -3,8 +3,8 @@
 // basemap projects its shapes once per projection, not on every frame.
 import { describe, it, expect } from 'vitest';
 import * as d3 from 'd3';
-import { Elicit, plot, edit } from '../src/index.js';
-import { createViewProjection } from '../src/core/projection.js';
+import { Elicit, plot, edit } from '../src/index.ts';
+import { createViewProjection } from '../src/core/projection.ts';
 import { tick, attach } from './helpers.js';
 
 const square = { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[0, 0], [0, 10], [10, 10], [10, 0], [0, 0]].reverse()] } };

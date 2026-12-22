@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The selection: which rows are selected, how they are named, and how it follows its rows.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

@@ -3,7 +3,7 @@
 // every row in the same undo step; under place: 'new' nothing but the dragged row moves.
 // The charts are the /marks/network/layouts examples.
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit } from '../src/index.js';
+import { plot, layout, edit } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const fields = {

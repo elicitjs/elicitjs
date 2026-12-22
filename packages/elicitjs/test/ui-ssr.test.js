@@ -1,7 +1,7 @@
 // The `ui` namespace touches no DOM until a part is mounted: importing the
 // library and building parts works where there is no `document`.
 import { describe, it, expect } from 'vitest';
-import { ui, authoring } from '../src/index.js';
+import { ui, authoring } from '../src/index.ts';
 
 describe('ui without a document', () => {
     it('imports and builds parts', () => {

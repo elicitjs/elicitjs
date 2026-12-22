@@ -2,8 +2,8 @@
 // Rules every mark shares: a span with one end given, derived channels, missing values,
 // default colours from the theme, and the raw-channel warning.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { rawChannel } from '../src/plot/mark.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { rawChannel } from '../src/plot/mark.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 // Inner plot 300x200.

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The network edits on a link: reverse keeps to what the links table allows, and rewire's end guard.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

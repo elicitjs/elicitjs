@@ -2,7 +2,7 @@
 // A chart smaller than its margins draws in a zero-size plot, never a negative
 // one, and says why.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, onWarning, setWarnings } from '../src/index.js';
+import { Elicit, plot, onWarning, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 const offs = [];

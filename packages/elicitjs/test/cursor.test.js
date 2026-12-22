@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The cursor over an editable mark is read from its edits, not from its shape.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
+import { Elicit, plot, edit } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 const schema = {

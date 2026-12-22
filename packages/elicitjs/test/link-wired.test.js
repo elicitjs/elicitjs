@@ -2,9 +2,9 @@
 // marker its option or column names, at the shape's own end along its tangent,
 // sized by `arrowSize`; labels are placed clear of nodes, markers and each other.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
-import { markerShape, placeMarker, LINK_MARKER_NAMES } from '../src/plot/linkMarkers.js';
+import { plot } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { markerShape, placeMarker, LINK_MARKER_NAMES } from '../src/plot/linkMarkers.ts';
 import { captureWarnings } from './helpers.js';
 
 const schema = normalizeSchema({

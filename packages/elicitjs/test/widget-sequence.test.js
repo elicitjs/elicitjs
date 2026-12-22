@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // widgets.sequence: the rows it seeds, the activations, and its edits.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
-import { activations } from '../src/widgets/sequence.js';
+import { widgets, ui, compile } from '../src/index.ts';
+import { activations } from '../src/widgets/sequence.ts';
 import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 const participants = [{ name: 'User', kind: 'actor' }, 'App', { name: 'DB', kind: 'database' }];

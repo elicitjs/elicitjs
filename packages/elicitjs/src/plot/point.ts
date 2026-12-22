@@ -1,0 +1,102 @@
+// point.ts — one dot per row at (x, y). `size` is the radius in px.
+// `shape: 'circle' | 'square'` picks the glyph; a square has side `2 * size`.
+// A `symbol` channel draws a text glyph instead. A missing positional channel
+// puts the dot at the centre of that dimension.
+
+import { resolveStyle, resolveImage, resolveSymbol, symbolNode, normalizeMarkOptions, themeOf, markDefaults, positionalKeys, markCommon, placeRow } from './mark.ts';
+import { MARK_OPTIONS, POINT_SHAPE as SHAPES } from '../vocabulary.ts';
+import { warn } from '../core/dev.ts';
+import type { FeatureNode, Mark, NodeBox, ScaleMap } from '../types.ts';
+
+export function point(options: any = {}): Mark {
+    const opts = normalizeMarkOptions(options, { mark: 'point', allow: MARK_OPTIONS.point });
+    const { channels = {}, shape = 'circle' } = opts;
+    if (!SHAPES.includes(shape)) {
+        warn('invalid-value', `point:shape:${shape}`, `point({ shape: ${JSON.stringify(shape)} }) is not one of ` +
+            `${SHAPES.join(', ')}; drawing a circle. For other shapes use plot.shape() or a \`symbol\` channel.`, { at: 'shape' });
+    }
+
+    return {
+        ...markCommon(opts),
+        type: 'point',
+        channels,
+        rawChannels: ['image'],
+        // A dot's categorical axis wants a point per category (a tick, no width).
+        discreteScale: 'point',
+        // Field keys the interaction/constraint layer reads, derived from channels.
+        ...positionalKeys(channels),
+
+        /**
+         * The box a dot occupies, for a network that docks links to it: its centre
+         * and its radius, through the same channels build() reads (`placeRow`); none
+         * for a row with no position.
+         */
+        nodeBox: (
+            d: any,
+            i: number,
+            rows: any[],
+            scales: ScaleMap,
+            width: number,
+            height: number,
+        ): NodeBox | null => placeRow(
+            // A circle (or a glyph drawn in one) is met on its circle; a square
+            // point on its edges.
+            { cx: 0, cy: 0, hw: 0, hh: 0, round: shape !== 'square', angle: 0 },
+            scales, channels, d, i, rows, width, height, markDefaults(scales, 'point', {}).size ?? 5),
+
+        build: (currentData: any[], scales: ScaleMap, width: number, height: number): FeatureNode[] => {
+            const pointDefaults = markDefaults(scales, 'point', { fill: themeOf(scales).ink });
+            const at = { cx: 0, cy: 0, hw: 0, hh: 0, angle: 0 };
+            return currentData.flatMap((d, i) => {
+                // A row with no x or y value has no position: no dot.
+                if (!placeRow(at, scales, channels, d, i, currentData, width, height, pointDefaults.size ?? 5)) return [];
+                const { cx, cy, hw: size, angle } = at;
+                const style = resolveStyle(scales, channels, d, pointDefaults, i, currentData);
+                // A `symbol` channel draws a text glyph sized by `size`.
+                const glyph = resolveSymbol(scales, channels, d, i, currentData);
+                if (glyph !== undefined && /^\s*[Mm]/.test(glyph)) {
+                    warn(
+                        'degraded-drawing', 'point:symbol:path',
+                        'point(): a `symbol` resolved to an SVG path, which this mark draws as TEXT. ' +
+                        'Use plot.shape() for path symbols.'
+                    );
+                }
+                if (glyph !== undefined) {
+                    return symbolNode(glyph, cx, cy, size, {
+                        ...style,
+                        data: d,
+                        index: i,
+                        ...(angle ? { angle } : {}),
+                    });
+                }
+                if (shape === 'square') {
+                    // Side = the circle's diameter, so both fill the same box.
+                    const side = Math.max(0, size * 2);
+                    return {
+                        type: 'rect',
+                        ...resolveImage(channels, 'image', d, i, currentData),
+                        x: cx - side / 2,
+                        y: cy - side / 2,
+                        width: side,
+                        height: side,
+                        ...style,
+                        data: d,
+                        index: i,
+                        ...(angle ? { angle } : {}),
+                    };
+                }
+                return {
+                    type: 'circle',
+                    ...resolveImage(channels, 'image', d, i, currentData),
+                    cx,
+                    cy,
+                    r: size,
+                    ...style,
+                    data: d,
+                    index: i,
+                    ...(angle ? { angle } : {}),
+                };
+            });
+        }
+    };
+}

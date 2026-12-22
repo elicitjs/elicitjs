@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // An edit's `when`: asked about the row under the pointer, and latched for the stroke.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

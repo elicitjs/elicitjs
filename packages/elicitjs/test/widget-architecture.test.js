@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // widgets.architecture: the C4 rows it seeds, where it places them, and its menu.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const nodes = [

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // axisRadial: where it puts its labels, the theme tokens it takes, and the options it refuses.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, elements, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, elements, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

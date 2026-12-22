@@ -2,8 +2,8 @@
 // A proposal with no active row (line.draw, moveSeries, a plane rotate) still meets
 // ordering, follow, symmetric and maintainSum: each judges every row it changed.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { applyConstraint } from '../src/constraints/define.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
+import { applyConstraint } from '../src/constraints/define.ts';
 import { tick, attach } from './helpers.js';
 
 const { ordering, follow, symmetric, maintainSum } = constraints;

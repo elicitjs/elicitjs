@@ -2,8 +2,8 @@
 // mark's own colour, unless a fixed colour is given, and set off by `padding`.
 import { describe, it, expect } from 'vitest';
 import { color } from 'd3';
-import { outlineColor, outlineNodes, resolveEffects, OUTLINE_FALLBACK } from '../src/core/effects.js';
-import { setWarnings } from '../src/index.js';
+import { outlineColor, outlineNodes, resolveEffects, OUTLINE_FALLBACK } from '../src/core/effects.ts';
+import { setWarnings } from '../src/index.ts';
 import { tick } from './helpers.js';
 
 const hovered = resolveEffects().hovered;
@@ -122,7 +122,7 @@ async function warned(fn) {
 
 describe('outline padding', () => {
     it('an effect outline takes `padding`; `pad` warns', async () => {
-        const { outlineNodes, resolveEffects } = await import('../src/core/effects.js');
+        const { outlineNodes, resolveEffects } = await import('../src/core/effects.ts');
         const [o] = outlineNodes({ type: 'circle', cx: 0, cy: 0, r: 5, fill: '#50AEB7' }, { outline: { width: 2, padding: 4, color: 'auto' } });
         expect(o.r).toBe(9);
         expect(resolveEffects().target.outline.padding).toBe(3);
@@ -133,7 +133,7 @@ describe('outline padding', () => {
 
 describe('outline of a row a mark does not draw', () => {
     it('outlines nothing in a mark whose `where` left the row out', async () => {
-        const { stateEffectNodes } = await import('../src/core/effects.js');
+        const { stateEffectNodes } = await import('../src/core/effects.ts');
         // A mark drawing rows 1 and 2 only: its first node is row 1, not row 0.
         const marks = [
             { type: 'rect', index: 1, x: 0, y: 0, width: 10, height: 10, fill: '#50AEB7' },

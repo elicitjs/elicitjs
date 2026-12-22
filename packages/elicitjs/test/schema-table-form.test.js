@@ -1,8 +1,8 @@
 // A boolean link fact stated in the bare table form is read as the fact, not as
 // a column named after it.
 import { describe, it, expect } from 'vitest';
-import { normalizeSchema, isDirected } from '../src/core/schema.js';
-import { setWarnings } from '../src/index.js';
+import { normalizeSchema, isDirected } from '../src/core/schema.ts';
+import { setWarnings } from '../src/index.ts';
 
 setWarnings(false);
 

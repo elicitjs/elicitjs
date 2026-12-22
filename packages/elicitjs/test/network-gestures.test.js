@@ -2,7 +2,7 @@
 // The network gestures of the docs examples, driven through emit: move, connect,
 // create and remove on the node mark, and what each writes to the two tables.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

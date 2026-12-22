@@ -2,7 +2,7 @@
 // A focused mark is a button: Enter and Space click it, so a keyboard user can
 // select a row, or run any other click edit, without a pointer.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 afterEach(() => { setWarnings(true); });

@@ -3,7 +3,7 @@
 // each part gets its own feature id, so picking and hover on one never resolve
 // to the other.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
 import { tick, attach, mount } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

@@ -3,9 +3,9 @@
 // parent") and an optional links table. Tree-ness is the schema's statement, so the
 // engine holds it for seeds, for setData and for every edit that writes nesting.
 import { describe, it, expect, vi } from 'vitest';
-import { normalizeSchema, denormalizeSchema } from '../src/core/schema.js';
-import { nestingOf, treeOf, treeProblems, enforceTree } from '../src/core/hierarchy.js';
-import { Elicit, plot, edit, layout, constraints, setWarnings } from '../src/index.js';
+import { normalizeSchema, denormalizeSchema } from '../src/core/schema.ts';
+import { nestingOf, treeOf, treeProblems, enforceTree } from '../src/core/hierarchy.ts';
+import { Elicit, plot, edit, layout, constraints, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

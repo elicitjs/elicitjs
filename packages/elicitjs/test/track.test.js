@@ -2,8 +2,8 @@
 // plot.track: a value drawn as a length along a route. Only lanes hold value;
 // joins are drawn but never counted. `move` on `length` follows the route.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings, compile } from '../src/index.js';
-import { routeOf, alongRoute, trackFraction, walkOfTrack, followWalk, lengthAtWalk } from '../src/plot/trackGeometry.js';
+import { Elicit, plot, edit, setWarnings, compile } from '../src/index.ts';
+import { routeOf, alongRoute, trackFraction, walkOfTrack, followWalk, lengthAtWalk } from '../src/plot/trackGeometry.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

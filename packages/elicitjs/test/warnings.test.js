@@ -6,8 +6,8 @@ import ts from 'typescript';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { Elicit, compile, plot, setWarnings, onWarning } from '../src/index.js';
-import { WARNINGS } from '../src/core/dev.js';
+import { Elicit, compile, plot, setWarnings, onWarning } from '../src/index.ts';
+import { WARNINGS } from '../src/core/dev.ts';
 import { warningsMarkdown } from '../scripts/gen-warnings.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -70,7 +70,7 @@ describe('warning codes', () => {
             for (const f of fs.readdirSync(dir)) {
                 const p = path.join(dir, f);
                 if (fs.statSync(p).isDirectory()) walk(p);
-                else if (p.endsWith('.js')) {
+                else if (p.endsWith('.ts')) {
                     const s = fs.readFileSync(p, 'utf8');
                     for (const m of s.matchAll(/\b(?:warn|warnOnce)\(\s*'([a-z-]+)'/g)) used.add(m[1]);
                 }
@@ -87,7 +87,7 @@ describe('warning codes', () => {
             for (const f of fs.readdirSync(dir)) {
                 const p = path.join(dir, f);
                 if (fs.statSync(p).isDirectory()) { walk(p); continue; }
-                if (!p.endsWith('.js') || p.endsWith(path.join('core', 'dev.js'))) continue;
+                if (!p.endsWith('.ts') || p.endsWith(path.join('core', 'dev.ts'))) continue;
                 const sf = ts.createSourceFile(p, fs.readFileSync(p, 'utf8'), ts.ScriptTarget.Latest, true);
                 for (const line of misplacedWarnings(sf)) bad.push(`${path.relative(here, p)}:${line}`);
             }
@@ -97,7 +97,7 @@ describe('warning codes', () => {
     });
 
     it('reads an `{ at }` object as a warning\'s info only inside a warn call', () => {
-        const lines = (src) => misplacedWarnings(ts.createSourceFile('a.js', src, ts.ScriptTarget.Latest, true));
+        const lines = (src) => misplacedWarnings(ts.createSourceFile('a.ts', src, ts.ScriptTarget.Latest, true));
         // Not a warning's: a placement, a returned point, a destructuring.
         expect(lines("ctx.place(el, () => p, { at: 'top' });")).toEqual([]);
         expect(lines('function f(p) { return { at: p.center }; }')).toEqual([]);
@@ -111,8 +111,8 @@ describe('warning codes', () => {
         expect(lines("warn('x', 'k', 'm' + 1, 'h', { at: 'y' });")).toEqual([1, 1, 1]);
     });
 
-    it('declares the same codes in index.d.ts', () => {
-        const dts = fs.readFileSync(path.join(here, '../src/index.d.ts'), 'utf8');
+    it('declares the same codes in api.ts', () => {
+        const dts = fs.readFileSync(path.join(here, '../src/api.ts'), 'utf8');
         const union = dts.match(/export type WarningCode =([^;]+);/)[1];
         const declared = [...union.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();
         expect(declared).toEqual(Object.keys(WARNINGS).sort());

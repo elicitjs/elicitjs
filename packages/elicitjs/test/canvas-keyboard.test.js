@@ -2,7 +2,7 @@
 // The keyboard on a canvas: a Tab stop inside the <canvas> for each focusable mark,
 // with the same role, name and keys as the SVG mark, and the focus traced in the drawing.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount, mountCanvas } from './helpers.js';
 
 setWarnings(false);

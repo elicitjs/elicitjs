@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.rotate(): a gesture on a row turns that row; a plane gesture turns every row.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

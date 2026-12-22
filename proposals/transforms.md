@@ -12,8 +12,8 @@
 While building interactive examples inspired by OpenAI’s Intelligent UI, we repeatedly hit a gap where **the visual idea is simple, yet expressing it declaratively in Elicit.js currently requires verbose repetition or imperative JS glue**:
 
 1. **Star trails:** *N* concentric circular arcs orbit one celestial pole `(cx, cy)` at different radii `r` and starting angles `a`, all growing together with one exposure value `minutes`.
-   - Today, `plot.track` already supports `x`, `y`, `size`, and `angle` channels via `placeShape()` ([`packages/elicitjs/src/plot/track.js:59-66`](../packages/elicitjs/src/plot/track.js#L59-L66)), and `edit.move` on `length` already works along the transformed route.
-   - **Wall #1 (Geometric pivot):** [`unitShape()`](../packages/elicitjs/src/plot/shapes.js#L241-L259) forcibly shifts every path’s **bounding-box center** to `(0, 0)` and rescales that box to `[-1, 1]`. An arc written around `(0, 0)` loses its origin — rotating by `angle` spins the arc around its own midpoint instead of orbiting around `(x, y)`, and `size` scales its chord instead of its orbital radius.
+   - Today, `plot.track` already supports `x`, `y`, `size`, and `angle` channels via `placeShape()` ([`packages/elicitjs/src/plot/track.ts:59-66`](../packages/elicitjs/src/plot/track.ts#L59-L66)), and `edit.move` on `length` already works along the transformed route.
+   - **Wall #1 (Geometric pivot):** [`unitShape()`](../packages/elicitjs/src/plot/shapes.ts#L241-L259) forcibly shifts every path’s **bounding-box center** to `(0, 0)` and rescales that box to `[-1, 1]`. An arc written around `(0, 0)` loses its origin — rotating by `angle` spins the arc around its own midpoint instead of orbiting around `(x, y)`, and `size` scales its chord instead of its orbital radius.
    - **Wall #2 (Shared value across rows):** If one `track` mark draws 16 star rows (`[{ r, a, minutes }, …]`), dragging one trail updates `minutes` only on **that row**, not on the other 15 stars. Working around this forced duplicating 132 separate `track` marks over a 1-row table plus 132 custom JS `when` functions.
 
 2. **Derived & coupled values across examples:**
@@ -31,8 +31,8 @@ These point to two distinct, complementary capabilities worth treating as primar
 ## 2. Part A — Geometric transformations (pivot-preserving placement)
 
 ### What exists today
-- `point`, `ellipse`, `rect`, `tick`, `text` rotate in place around their center via `angle`, and `edit/pick.js` already inverts pointer hit-testing via `unrotate(mark, px, py)`.
-- `shape` and `track` bake `x`, `y`, `size`, and `angle` into the path via `placeShape(unit, cx, cy, hw, angle)` in `plot/shapes.js`.
+- `point`, `ellipse`, `rect`, `tick`, `text` rotate in place around their center via `angle`, and `edit/pick.ts` already inverts pointer hit-testing via `unrotate(mark, px, py)`.
+- `shape` and `track` bake `x`, `y`, `size`, and `angle` into the path via `placeShape(unit, cx, cy, hw, angle)` in `plot/shapes.ts`.
 - `composite` box-mode (`frame`) defines a local `[-1, 1]` coordinate box per row with real invertible `createFrameScale` instances so universal edits work inside a glyph.
 
 ### What is missing
@@ -64,7 +64,7 @@ In Vega-Lite and Observable Plot, data transforms (`calculate`, `filter`, `aggre
 ### Three concrete patterns to evaluate
 
 #### B1. Cross-row coupling constraint (`constraints.equal` / `constraints.sync`)
-Sibling to [`constraints.follow`](../packages/elicitjs/src/constraints/follow.js) (which couples columns within one row):
+Sibling to [`constraints.follow`](../packages/elicitjs/src/constraints/follow.ts) (which couples columns within one row):
 ```json
 {
   "constraints": [
@@ -86,7 +86,7 @@ Allows a dataset to keep elicited state minimal (`exposure: [{ minutes: 120 }]` 
   - **Cons:** Introduces cross-table channel resolution (today a mark reads one table: `.claude/rules/data-and-schema.md`). Must be designed carefully so `resolveChannels`, `getTouched()`, and `lock` stay unambiguous.
 
 #### B3. Scale-encoded derived channels (`{ expr }` in data space vs. visual space)
-Today `{ fn }` / `{ expr }` on a channel returns **visual space** (pixels, colors, strings — see [`mark.js:68`](../packages/elicitjs/src/plot/mark.js#L68)). That works great for `fill`, `size`, or `text`, but for positional channels (`x`, `y`) it forces authors/agents to compute pixels manually instead of returning a data value through the axis scale.
+Today `{ fn }` / `{ expr }` on a channel returns **visual space** (pixels, colors, strings — see [`mark.ts:68`](../packages/elicitjs/src/plot/mark.ts#L68)). That works great for `fill`, `size`, or `text`, but for positional channels (`x`, `y`) it forces authors/agents to compute pixels manually instead of returning a data value through the axis scale.
 - Supporting a data-space derived channel (e.g. `{ datumExpr }` or a dataset-level `derive` transform) would let `5K runs` place its highlighted cursor dot on the exact curve using `sec` in data units with zero pixel math.
 
 ---
@@ -137,4 +137,4 @@ With **A1 (`origin: "zero"` on `track`) + B1 (`constraints.equal`)**, the 265-ma
    - For pivot preservation on `track`/`shape`: `origin: "center" | "zero"` vs. `pivot` vs. `place: "unit" | "origin"`?
    - For row syncing: `constraints.equal` vs. `constraints.sync` vs. extending `constraints.follow`?
 3. **Interaction polish on `track`:** When multiple overlapping arcs sit on one `track` mark with `pick: "nearest"`, verify whether `moveDriver` + `nearestMark` already latches cleanly to the closest visible bar (`barPoints`) vs. the full hit path (`whole`), and whether `effects.hovered` highlights only the closest arc as desired.
-4. **Invariants to preserve:** Any chosen design must compile cleanly from JSON (`src/vocabulary.js`, `spec.schema.json`, `elicitjs/agent`), preserve SVG/Canvas parity, and emit warnings rather than silently degrading.
+4. **Invariants to preserve:** Any chosen design must compile cleanly from JSON (`src/vocabulary.ts`, `spec.schema.json`, `elicitjs/agent`), preserve SVG/Canvas parity, and emit warnings rather than silently degrading.

@@ -4,7 +4,7 @@
 // the dot while the port's node is lit, and the link's hit path never reaches over
 // the node at a port, wherever the link mark paints.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { Elicit, plot, edit, ui } from '../src/index.js';
+import { Elicit, plot, edit, ui } from '../src/index.ts';
 import { mount, tick, attach } from './helpers.js';
 import { flowSpec, fire, frame } from './ui-fixtures.js';
 

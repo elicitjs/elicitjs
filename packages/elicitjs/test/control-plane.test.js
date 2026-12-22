@@ -4,7 +4,7 @@
 // directly. A plane edit that needs a pointer path (a draw) can't be driven by a
 // row index, and says so instead of doing nothing in silence.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 const lineSpec = (yEdit) => ({

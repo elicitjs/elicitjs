@@ -3,7 +3,7 @@
 // the packed boxes of /marks/hierarchy/arrange. The column, the pack and the pack by
 // angle each decide where the dropped node lands, and what moves while it is dragged.
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit, constraints } from '../src/index.js';
+import { plot, layout, edit, constraints } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const nestingTable = { nesting: true, fields: { child: { type: 'child' }, parent: { type: 'parent' } } };

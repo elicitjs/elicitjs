@@ -2,7 +2,7 @@
 // The arrow keys: one key is one step of the edit the focused mark carries.
 import { describe, it, expect } from 'vitest';
 import { color } from 'd3';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

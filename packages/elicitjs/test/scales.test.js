@@ -3,10 +3,10 @@
 // scale, adopted d3 scales, and a log scale's baseline.
 import { describe, it, expect, afterEach } from 'vitest';
 import * as d3 from 'd3';
-import { plot, setWarnings } from '../src/index.js';
-import { resolveScales } from '../src/core/resolve.js';
-import { createScale, adoptScale, baselineOf } from '../src/core/scales.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { plot, setWarnings } from '../src/index.ts';
+import { resolveScales } from '../src/core/resolve.ts';
+import { createScale, adoptScale, baselineOf } from '../src/core/scales.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

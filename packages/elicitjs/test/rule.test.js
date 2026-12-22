@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // plot.rule: a position channel given as a function of the row.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

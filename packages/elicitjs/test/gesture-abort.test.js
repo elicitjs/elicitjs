@@ -3,9 +3,9 @@
 // and a cancelled pointer (pointercancel) aborts it: the rest of that stroke's
 // events do nothing until the next press, and its release never commits.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach, mount } from './helpers.js';
-import { bindPointerEvents } from '../src/renderers/pointer.js';
+import { bindPointerEvents } from '../src/renderers/pointer.ts';
 
 afterEach(() => { setWarnings(true); });
 

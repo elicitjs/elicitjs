@@ -2,7 +2,7 @@
 // The options of a `ui` part: the keys each part and `ctx` helper reads (a key outside
 // them warns `unknown-option` and is ignored), the `on` SceneQuery and a placement.
 import { describe, it, expect } from 'vitest';
-import { Elicit, ui } from '../src/index.js';
+import { Elicit, ui } from '../src/index.ts';
 import { flowSpec, px, steps, frame, fire } from './ui-fixtures.js';
 import { tick, attach, mount, captureWarnings } from './helpers.js';
 

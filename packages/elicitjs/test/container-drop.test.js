@@ -4,7 +4,7 @@
 // corner: a drop in place moves nothing, a drop within the group moves only cards,
 // and a group that gains or loses a card changes only its size.
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit, constraints } from '../src/index.js';
+import { plot, layout, edit, constraints } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const group = (d) => d.kind === 'group';

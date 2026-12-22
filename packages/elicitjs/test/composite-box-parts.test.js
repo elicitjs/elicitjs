@@ -4,7 +4,7 @@
 // fn(d, i, data) with the row's real index and the whole table, and build() gets
 // the feature as `this` and the engine's context.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

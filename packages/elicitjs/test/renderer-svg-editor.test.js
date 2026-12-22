@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The SVG renderer's inline text editor, opened by a mark's double click.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);

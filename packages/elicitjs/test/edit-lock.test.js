@@ -2,7 +2,7 @@
 // Gestures on a chart with locked rows (spec.lock): a locked row is never grabbed,
 // and the free rows beside it edit as usual.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // repairSpec(): deterministic lossless normalization and optional lossy repairs.
 import { describe, it, expect } from 'vitest';
-import { Elicit, compile } from '../src/index.js';
-import { repairSpec, validateSpec } from '../src/agent/index.js';
+import { Elicit, compile } from '../src/index.ts';
+import { repairSpec, validateSpec } from '../src/agent/index.ts';
 import { attach } from './helpers.js';
 
 describe('repairSpec() lossless repairs', () => {

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// The chart's read surface (engine/view.js): what is drawn and where, the scales,
+// The chart's read surface (engine/view.ts): what is drawn and where, the scales,
 // the declared edits, the pixel spaces, and the `render` / `destroy` events.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 // Inner size 400 x 300 (no margins): a node's pixel is (x * 4, 300 - y * 3).

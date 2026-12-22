@@ -1,8 +1,8 @@
 // Link labels are placed by pure geometry: paths, sizes and boxes in, centres out.
 import { describe, it, expect } from 'vitest';
-import { placeLabels } from '../src/plot/linkLabels.js';
-import { plot } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { placeLabels } from '../src/plot/linkLabels.ts';
+import { plot } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 
 const box = (id, cx, cy, hw, hh) => ({ id, cx, cy, hw, hh });
 const size = { w: 40, h: 16 };

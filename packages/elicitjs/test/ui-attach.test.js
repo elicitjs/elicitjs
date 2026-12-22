@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // `ui.attach`: the layer over a chart, the part context, and teardown.
 import { describe, it, expect } from 'vitest';
-import { ui, authoring } from '../src/index.js';
+import { ui, authoring } from '../src/index.ts';
 import { flowSpec, fire } from './ui-fixtures.js';
 import { tick, mount, captureWarnings } from './helpers.js';
 

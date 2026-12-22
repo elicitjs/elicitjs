@@ -1,13 +1,13 @@
-// Every mark factory's option vocabulary (src/vocabulary.js) is exactly the set of
+// Every mark factory's option vocabulary (src/vocabulary.ts) is exactly the set of
 // options its body READS. Both directions: an option the body reads that the list
 // lacks warns falsely at run time; one the list names that the body never reads
 // is a silent no-op that validates clean (needle's arc/orient/start/end were).
 // Static: the reads are the keys destructured from `opts`/`options` and any
 // `opts.key` / `options.key` member access in the factory's file.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { MARK_OPTIONS, MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, GUIDE_OPTIONS, GUIDE_UNIVERSAL_OPTIONS, UI_OPTIONS, CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS, WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../src/vocabulary.js';
+import { MARK_OPTIONS, MARK_UNIVERSAL_OPTIONS, MARK_SHORTHANDS, GUIDE_OPTIONS, GUIDE_UNIVERSAL_OPTIONS, UI_OPTIONS, CONSTRAINT_OPTIONS, CONSTRAINT_UNIVERSAL_OPTIONS, WIDGET_OPTIONS, WIDGET_UNIVERSAL_OPTIONS } from '../src/vocabulary.ts';
 import { tick, attach } from './helpers.js';
+import { jsSource } from './source.js';
 
 const FILE = {
     arc: 'arc', area: 'area', bar: 'bar', composite: 'composite', curve: 'curve', dotStack: 'dotStack',
@@ -19,7 +19,7 @@ const FILE = {
 
 /** The factory's source: from `mark: '<name>'` to the next factory's `mark:` (or EOF). */
 function factorySource(name) {
-    const src = readFileSync(new URL(`../src/plot/${FILE[name]}.js`, import.meta.url), 'utf8');
+    const src = jsSource(`plot/${FILE[name]}.ts`);
     const start = src.indexOf(`mark: '${name}'`);
     if (start < 0) throw new Error(`no normalizeMarkOptions for ${name}`);
     const next = src.slice(start + 1).search(/mark: '\w+'/);
@@ -70,7 +70,7 @@ const GUIDE_FILE = {
 
 /** The guide factory's source: from its `export function` to the next one (or EOF). */
 function guideSource(name) {
-    const src = readFileSync(new URL(`../src/${GUIDE_FILE[name]}.js`, import.meta.url), 'utf8');
+    const src = jsSource(`${GUIDE_FILE[name]}.ts`);
     const start = src.indexOf(`export function ${name}(`);
     if (start < 0) throw new Error(`no guide factory ${name}`);
     const next = src.indexOf('export function ', start + 1);
@@ -116,7 +116,7 @@ describe('constraint option vocabularies match the factory bodies', () => {
     for (const [name, allow] of Object.entries(CONSTRAINT_OPTIONS)) {
         if (name === 'custom') continue;
         it(`${name}`, () => {
-            const src = readFileSync(new URL(`../src/constraints/${name}.js`, import.meta.url), 'utf8');
+            const src = jsSource(`constraints/${name}.ts`);
             const m = src.match(new RegExp(`const \\{([^}]*)\\} = constraintOptions\\('${name}', options\\);`));
             expect(m, `${name} validates its options with constraintOptions`).toBeTruthy();
             const reads = new Set(m[1].split(',').map((p) => p.trim().split(/[:=\s]/)[0]).filter(Boolean));
@@ -137,7 +137,7 @@ describe('ui option vocabularies match the part bodies', () => {
     });
     for (const [name, allow] of Object.entries(UI_OPTIONS)) {
         it(`${name}`, () => {
-            const src = readFileSync(new URL(`../src/ui/${UI_FILE[name]}.js`, import.meta.url), 'utf8');
+            const src = jsSource(`ui/${UI_FILE[name]}.ts`);
             const reads = readsOf(src);
             const undeclared = [...reads].filter((k) => !allow.includes(k));
             const unread = allow.filter((k) => !reads.has(k));
@@ -179,7 +179,7 @@ describe('widget option vocabularies match the widget bodies', () => {
     });
     for (const [name, allow] of Object.entries(WIDGET_OPTIONS)) {
         it(`${name}`, () => {
-            const src = readFileSync(new URL(`../src/widgets/${WIDGET_FILE[name]}.js`, import.meta.url), 'utf8');
+            const src = jsSource(`widgets/${WIDGET_FILE[name]}.ts`);
             const reads = widgetReadsOf(src);
             const known = [...WIDGET_UNIVERSAL_OPTIONS, ...allow];
             const undeclared = [...reads].filter((k) => !known.includes(k));

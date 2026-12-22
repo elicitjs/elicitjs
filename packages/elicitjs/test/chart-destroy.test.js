@@ -3,8 +3,8 @@
 // dataset it takes back everything it put there: the `change` / `select` / `hover`
 // listeners added through chart.on(), and the undo history's hold on it as the layout owner.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { Elicit, plot, edit, ui, setWarnings, onWarning } from '../src/index.js';
-import { createHistory } from '../src/core/engine/history.js';
+import { Elicit, plot, edit, ui, setWarnings, onWarning } from '../src/index.ts';
+import { createHistory } from '../src/core/engine/history.ts';
 import { flowSpec } from './ui-fixtures.js';
 import { tick, attach, mount, captureWarnings } from './helpers.js';
 

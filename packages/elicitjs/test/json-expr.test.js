@@ -1,7 +1,7 @@
 // The expression language of a JSON spec: what it accepts, what it refuses, and
 // that an arrow function lifts to the same expression.
 import { describe, it, expect } from 'vitest';
-import { compileExpr, liftExpr, parseExpr } from '../src/json/expr.js';
+import { compileExpr, liftExpr, parseExpr } from '../src/json/expr.ts';
 
 const ROW = ['datum', 'index', 'data'];
 const run = (source, ...args) => compileExpr(source, ROW)(...args);

@@ -2,7 +2,7 @@
 // plot.trend and plot.trendBand: paint, grips, a curve on log scales, and a default
 // colour that follows the theme.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 // Inner plot 300x200.

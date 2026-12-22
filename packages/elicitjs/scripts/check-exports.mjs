@@ -1,10 +1,9 @@
 // check-exports — the public surface must be typed, and the types must exist.
 //
-// `src/index.d.ts` is hand-maintained beside a `// @ts-check`-annotated source
-// tree, so the two drift silently: at the time this gate was written the whole
-// `edit.stack` namespace, `setWarnings`, `format.*` and `elements.AXIS_OPTIONS`
-// were exported at runtime and absent from the declarations, which means a
-// TypeScript consumer got an error on a documented API.
+// `src/api.ts` declares the public API, and `src/api.check.ts` makes the compiler hold
+// each export to its declaration. The compiler cannot see everything: a runtime member
+// that api.ts does not name, and an option a factory reads that its type lacks. A
+// TypeScript consumer then gets an error on a documented API, so this script checks those.
 //
 // It walks BOTH directions, because each failure mode is real:
 //   runtime -> types   a shipped export nobody can call from TypeScript
@@ -40,7 +39,7 @@ const failures = [];
 
 // ── What the declarations say ───────────────────────────────────────────────
 let declarations;
-try { declarations = readDeclarations({ allowJs: true }); } catch (err) {
+try { declarations = readDeclarations(); } catch (err) {
     console.error(`check-exports: ${err.message}`);
     process.exit(1);
 }
@@ -71,12 +70,12 @@ function declaredMembers(name) {
 }
 
 // ── What the runtime actually exports ───────────────────────────────────────
-const runtime = await import(path.join(root, 'src/index.js'));
+const runtime = await import(path.join(root, 'src/index.ts'));
 
 for (const name of Object.keys(runtime)) {
     if (name === 'default') continue;
     if (!declaredTop.has(name)) {
-        fail(`runtime exports \`${name}\` but src/index.d.ts does not declare it.`);
+        fail(`runtime exports \`${name}\` but src/api.ts does not declare it.`);
     }
 }
 for (const name of declaredTop) {
@@ -85,7 +84,7 @@ for (const name of declaredTop) {
     const isValue = !!(symbol && symbol.flags & (ts.SymbolFlags.Variable | ts.SymbolFlags.Function | ts.SymbolFlags.Class));
     if (!isValue) continue;
     if (!(name in runtime)) {
-        fail(`src/index.d.ts declares \`${name}\` but the runtime does not export it.`);
+        fail(`src/api.ts declares \`${name}\` but the runtime does not export it.`);
     }
 }
 
@@ -96,10 +95,10 @@ for (const [name, live] of Object.entries(runtime)) {
     const declared = declaredMembers(name);
     if (!declared) continue;
     for (const member of Object.keys(live)) {
-        if (!declared.has(member)) fail(`runtime exports \`${name}.${member}\` but src/index.d.ts does not declare it.`);
+        if (!declared.has(member)) fail(`runtime exports \`${name}.${member}\` but src/api.ts does not declare it.`);
     }
     for (const member of declared) {
-        if (!(member in live)) fail(`src/index.d.ts declares \`${name}.${member}\` but the runtime does not export it.`);
+        if (!(member in live)) fail(`src/api.ts declares \`${name}.${member}\` but the runtime does not export it.`);
     }
 }
 if (typeof runtime.Elicit?.dataset !== 'function') fail('`Elicit.dataset` is missing at runtime.');
@@ -110,30 +109,30 @@ for (const ns of NAMESPACES) {
     if (OPAQUE.has(ns)) continue;
     const declared = declaredMembers(ns);
     if (declared === null) {
-        fail(`\`${ns}\` is declared as an open record in src/index.d.ts, so its ` +
+        fail(`\`${ns}\` is declared as an open record in src/api.ts, so its ` +
             `${Object.keys(live).length} members are untyped. Declare them.`);
         continue;
     }
     for (const member of Object.keys(live)) {
         if (!declared.has(member)) {
-            fail(`runtime exports \`${ns}.${member}\` but src/index.d.ts does not declare it.`);
+            fail(`runtime exports \`${ns}.${member}\` but src/api.ts does not declare it.`);
         }
     }
     for (const member of declared) {
         if (!(member in live)) {
-            fail(`src/index.d.ts declares \`${ns}.${member}\` but the runtime does not export it.`);
+            fail(`src/api.ts declares \`${ns}.${member}\` but the runtime does not export it.`);
         }
     }
 }
 
 // ── Every factory's DECLARED options match the options it READS ─────────────
-// src/vocabulary.js is what each factory validates its options against at run
-// time; the per-factory interfaces in src/types.d.ts are what a TypeScript caller
+// src/vocabulary.ts is what each factory validates its options against at run
+// time; the per-factory interfaces in src/types.ts are what a TypeScript caller
 // is allowed to pass. Both directions matter: an option typed but never read is a
 // silent no-op with a green typecheck, and one read but never typed is an API
 // nobody can call. `format` and `authoring` carry no vocabulary and are skipped;
 // so is any member whose options parameter is not an object.
-const vocab = await import(path.join(root, 'src/vocabulary.js'));
+const vocab = await import(path.join(root, 'src/vocabulary.ts'));
 const { baseMark, baseElement } = vocab;
 const VOCAB = {
     plot: { universal: [...vocab.MARK_UNIVERSAL_OPTIONS, ...vocab.MARK_SHORTHANDS], of: (m) => { const b = baseMark(m); return b ? vocab.MARK_OPTIONS[b] : null; } },
@@ -205,17 +204,17 @@ for (const ns of Object.keys(VOCAB)) {
         const known = new Set([...universal, ...allow]);
         const extra = got.props.filter((k) => !known.has(k));
         const missing = allow.filter((k) => !got.props.includes(k));
-        if (extra.length) fail(`${ns}.${member}() is typed to accept ${extra.map((k) => `\`${k}\``).join(', ')}, which the factory never reads (src/vocabulary.js).`);
-        if (missing.length) fail(`${ns}.${member}() reads ${missing.map((k) => `\`${k}\``).join(', ')} (src/vocabulary.js) but its options type does not declare ${missing.length > 1 ? 'them' : 'it'}.`);
+        if (extra.length) fail(`${ns}.${member}() is typed to accept ${extra.map((k) => `\`${k}\``).join(', ')}, which the factory never reads (src/vocabulary.ts).`);
+        if (missing.length) fail(`${ns}.${member}() reads ${missing.map((k) => `\`${k}\``).join(', ')} (src/vocabulary.ts) but its options type does not declare ${missing.length > 1 ? 'them' : 'it'}.`);
     }
 }
 
 // ── Every scoped edit's `type` IS its dotted path ───────────────────────────
 // `edit.line.draw()` <-> { "type": "line.draw" }. That has been the documented
-// convention (edit/index.js, index.d.ts) far longer than it was true: only
+// convention (edit/index.ts, api.ts) far longer than it was true: only
 // edit.legend.* actually spelled it that way, and the bare ones COLLIDED —
 // edit.move/edit.geo.move and edit.create/edit.geo.create were indistinguishable
-// by type, so a driver that claims edits by type alone (edit/drivers/move.js)
+// by type, so a driver that claims edits by type alone (edit/drivers/move.ts)
 // silently took the wrong one. Nothing else can catch that: both edits typecheck,
 // both render, and only the gesture misbehaves. So assert it here.
 // The scoped families are the object-valued members of `edit` (the universal
@@ -259,13 +258,13 @@ for (const [ns, family] of Object.entries(runtime.layout || {})) {
 // ── The JSON grammar covers the declared surface ────────────────────────────
 // `compile()` (src/json) turns `{ "type": "bar", … }` into `plot.bar({ … })`. It
 // finds every factory by walking the namespaces, but three facts about a factory
-// are not in its name, and each must be stated in src/vocabulary.js or the JSON
+// are not in its name, and each must be stated in src/vocabulary.ts or the JSON
 // form of that factory is silently wrong:
 //   a positional argument           SPEC_POSITIONAL
 //   an option that takes a function SPEC_FUNCTIONS (or a slot that takes one)
 //   an option that holds a factory  SPEC_SLOTS
 // So read them off the declarations and hold the tables to them.
-const { ownersOf, signatureOf } = await import(path.join(root, 'src/json/compile.js'));
+const { ownersOf, signatureOf } = await import(path.join(root, 'src/json/compile.ts'));
 const FACTORY_RESULTS = new Set(['Mark', 'Edit', 'ConstraintSpec', 'Guide', 'ChartElement', 'Look', 'LayoutSpec']);
 
 /** The types a declared type is made of: union members and array elements. */
@@ -291,9 +290,9 @@ function checkOptionGrammar(label, optionsType, owners) {
             if (isAny(type) || vocab.SPEC_OPAQUE.includes(name)) continue;
             const slot = vocab.SPEC_SLOTS[name];
             if (holdsFactory(type) && !slot) {
-                fail(`${label}: option \`${name}\` holds a factory result, so a JSON spec writes it as { "type": … }. Add it to SPEC_SLOTS (src/vocabulary.js).`);
+                fail(`${label}: option \`${name}\` holds a factory result, so a JSON spec writes it as { "type": … }. Add it to SPEC_SLOTS (src/vocabulary.ts).`);
             } else if (takesFunction(type) && !(slot && slot.fn) && !signatureOf(owners, name)) {
-                fail(`${label}: option \`${name}\` takes a function, so a JSON spec writes it as { "fn" } or { "expr" }. Add its parameters to SPEC_FUNCTIONS (src/vocabulary.js).`);
+                fail(`${label}: option \`${name}\` takes a function, so a JSON spec writes it as { "fn" } or { "expr" }. Add its parameters to SPEC_FUNCTIONS (src/vocabulary.ts).`);
             }
         }
     }
@@ -323,7 +322,7 @@ for (const ns of ['plot', 'elements', 'guides', 'looks', 'layout', 'constraints'
         grammarChecked += 1;
         const declaredPositional = vocab.SPEC_POSITIONAL[key] || [];
         if (positional.join(',') !== declaredPositional.join(',')) {
-            fail(`${key}() takes the positional arguments [${positional.join(', ')}] but SPEC_POSITIONAL (src/vocabulary.js) says [${declaredPositional.join(', ')}], ` +
+            fail(`${key}() takes the positional arguments [${positional.join(', ')}] but SPEC_POSITIONAL (src/vocabulary.ts) says [${declaredPositional.join(', ')}], ` +
                 `so its JSON descriptor would pass the wrong arguments.`);
         }
     }
@@ -338,7 +337,7 @@ const specSymbol = exported.get('ElicitSpec');
 if (specSymbol) checkOptionGrammar('ElicitSpec', checker.getDeclaredTypeOfSymbol(specSymbol), ['spec']);
 
 if (failures.length) {
-    console.error(`\ncheck-exports: ${failures.length} drift${failures.length === 1 ? '' : 's'} between the runtime and src/index.d.ts\n`);
+    console.error(`\ncheck-exports: ${failures.length} drift${failures.length === 1 ? '' : 's'} between the runtime and src/api.ts\n`);
     for (const f of failures) console.error(`  · ${f}`);
     console.error('');
     process.exit(1);
@@ -348,4 +347,4 @@ const counted = NAMESPACES
     .filter((ns) => runtime[ns] && typeof runtime[ns] === 'object')
     .map((ns) => `${ns}: ${Object.keys(runtime[ns]).length}`)
     .join(', ');
-console.log(`check-exports: OK — ${declaredTop.size} top-level exports (${counted}); ${signaturesChecked} option signatures match src/vocabulary.js; ${grammarChecked} factories match the JSON grammar`);
+console.log(`check-exports: OK — ${declaredTop.size} top-level exports (${counted}); ${signaturesChecked} option signatures match src/vocabulary.ts; ${grammarChecked} factories match the JSON grammar`);

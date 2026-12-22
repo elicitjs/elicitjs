@@ -1,9 +1,9 @@
 // An absolute slide, and the legend's value picker, write a value of the field's own
 // type: a Date on a time scale, a category on a band scale, never a string.
 import { describe, it, expect } from 'vitest';
-import { slide } from '../src/edit/basic.js';
-import { value as legendValue } from '../src/edit/legend.js';
-import { createScale } from '../src/core/scales.js';
+import { slide } from '../src/edit/basic.ts';
+import { value as legendValue } from '../src/edit/legend.ts';
+import { createScale } from '../src/core/scales.ts';
 
 const time = () => createScale({ type: 'time', domain: [new Date(2020, 0, 1), new Date(2021, 0, 1)] }, [0, 100]);
 const band = () => createScale({ type: 'band', domain: ['a', 'b', 'c'] }, [0, 100]);

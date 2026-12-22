@@ -2,7 +2,7 @@
 // One wheel burst is one undo step, even when the pointer moves between ticks:
 // the hover a small move reports does not close the burst's transaction.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { attach } from './helpers.js';
 
 afterEach(() => { setWarnings(true); });

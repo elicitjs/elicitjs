@@ -2,7 +2,7 @@
 // The public surface of a dataset and its chart: `Elicit.dataset(spec).chart(spec)`,
 // and `Elicit(spec)` as the one-call form of the same thing.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints } from '../src/index.js';
+import { Elicit, plot, edit, constraints } from '../src/index.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 const data = () => ({

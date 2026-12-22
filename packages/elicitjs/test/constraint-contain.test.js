@@ -2,8 +2,8 @@
 // contain: the nesting rule. It judges the seed, decides which nodes may hold
 // others, and checks its options.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, layout, constraints, setWarnings } from '../src/index.js';
-import { createDataset } from '../src/core/dataset.js';
+import { plot, edit, layout, constraints, setWarnings } from '../src/index.ts';
+import { createDataset } from '../src/core/dataset.ts';
 import { mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

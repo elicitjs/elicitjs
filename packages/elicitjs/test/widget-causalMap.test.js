@@ -2,7 +2,7 @@
 // widgets.causalMap: factors joined by + and - links, placed by their links, and
 // the edits its UI preset fires.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 const factors = ['Births', 'Population', 'Deaths', { id: 'food', label: 'Food per person' }];

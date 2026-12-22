@@ -2,7 +2,7 @@
 // Theme tokens and axis styling reach the SVG: the renderer writes what the theme
 // resolved onto each node, and a theme is paint only, so a drag still edits.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, themes } from '../src/index.js';
+import { plot, edit, themes } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 // The /theming examples: four bars on a 440 x 240 chart.

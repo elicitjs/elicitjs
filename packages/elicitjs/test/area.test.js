@@ -2,8 +2,8 @@
 // plot.area: its curve and gaps, an ordinal x in domain order, its series named like
 // line's, and its handles.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { areaGenerator } from '../src/core/curves.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
+import { areaGenerator } from '../src/core/curves.ts';
 import { tick, attach } from './helpers.js';
 
 // Inner plot 300x200.

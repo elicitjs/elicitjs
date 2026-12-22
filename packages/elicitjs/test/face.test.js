@@ -2,7 +2,7 @@
 // plot.face: its paint options reach every part, and a drag on a part writes that
 // part's field alone.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

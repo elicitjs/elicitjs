@@ -2,9 +2,9 @@
 // Deleting the last row of a table whose field has no schema entry must not throw:
 // the chart warns as it does with rows, draws empty, and recovers when a row returns.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
-import { resolveScales } from '../src/core/resolve.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
+import { resolveScales } from '../src/core/resolve.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 import { tick, attach } from './helpers.js';
 
 async function warningsDuring(fn) {

@@ -3,7 +3,7 @@
 // stubbed the way a browser reports them under `transform: scale(k)`: client rects are
 // k times the layout size, `offsetWidth` is the layout size.
 import { describe, it, expect } from 'vitest';
-import { Elicit, ui } from '../src/index.js';
+import { Elicit, ui } from '../src/index.ts';
 import { flowSpec } from './ui-fixtures.js';
 import { tick, attach } from './helpers.js';
 

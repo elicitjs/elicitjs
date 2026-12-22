@@ -2,7 +2,7 @@
 // Zoom and pan on a map: `edit.view.zoom()` / `edit.view.pan()` write the lon and
 // lat domains, and the projection moves to show that window.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

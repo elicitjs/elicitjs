@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.cycle(): steps a channel through its list of values, and warns where there is none.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

@@ -10,6 +10,9 @@ web_modules/
 # Anchor folder names to where they're built: Tailwind skips ignored files,
 # so a bare `site/` hid apps/docs/components/site/ and dropped its classes.
 dist/
+# The compiled library (npm run build:lib), and package.json saved while a tarball is made.
+/packages/elicitjs/lib/
+/packages/elicitjs/.package.json.source
 /packages/elicitjs/site/
 /packages/elicitjs/build/
 /apps/docs/out/

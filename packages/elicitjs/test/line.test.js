@@ -2,9 +2,9 @@
 // plot.line: a missing value breaks the path, a handle takes its series colour, and a
 // series is locked only when every row of it is.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { isNodeLocked } from '../src/core/lock.js';
-import { lineGenerator } from '../src/core/curves.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { isNodeLocked } from '../src/core/lock.ts';
+import { lineGenerator } from '../src/core/curves.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

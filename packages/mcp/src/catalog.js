@@ -4,11 +4,9 @@
 //   1. `authoring.NAMESPACES`            — every keyword `compile` knows
 //   2. the option tables (`*_OPTIONS`)   — each factory's options
 //   3. the `SPEC_*` tables               — where a keyword sits in a JSON spec
-//   4. src/index.d.ts + src/types.d.ts   — signatures, doc comments, options interfaces
+//   4. the library's api.ts and types.ts — signatures, doc comments, options interfaces
 // plus, from the bundled docs index, each keyword's docs page.
-import fs from 'node:fs';
-import path from 'node:path';
-import { LIB_DIR, DOCS_SITE } from './config.js';
+import { libDeclarations, DOCS_SITE } from './config.js';
 import { getRuntime } from './runtime.js';
 import { apiLinks } from './docs.js';
 
@@ -19,21 +17,17 @@ export function getCatalog() {
     return catalogPromise;
 }
 
-function read(p) {
-    try { return fs.readFileSync(p, 'utf8'); } catch { return ''; }
-}
-
-/** The doc comment directly above `export const <ns>: {` in index.d.ts, per namespace. */
+/** The doc comment directly above `export declare const <ns>: {` in api.ts, per namespace. */
 function namespaceDocs(text) {
     const out = {};
-    for (const m of text.matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*\nexport const (\w+): \{/g)) {
+    for (const m of text.matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*\nexport declare const (\w+): \{/g)) {
         out[m[2]] = m[1].split('\n').map((l) => l.replace(/^\s*\*\s?/, '')).join(' ').replace(/\s+/g, ' ').trim();
     }
     return out;
 }
 
-/** Parse index.d.ts into qualified name -> { signature, doc, optionsType, returns, group }. */
-function parseIndexDts(text) {
+/** Parse api.ts into qualified name -> { signature, doc, optionsType, returns, group }. */
+function parseApi(text) {
     const out = new Map();
     const lines = text.split('\n');
     const stack = []; // [{ name, indent }]
@@ -66,7 +60,7 @@ function parseIndexDts(text) {
             inBlock = !t.endsWith('*/');
             continue;
         }
-        // In index.d.ts a `//` line labels the GROUP of factories below it
+        // In api.ts a `//` line labels the GROUP of factories below it
         // ("Rectangular / interval"); a `/** */` block documents one member.
         if (t.startsWith('//')) {
             comment = [];
@@ -82,7 +76,7 @@ function parseIndexDts(text) {
         lastWasSlash = false;
         const indent = line.length - line.trimStart().length;
         let m;
-        if ((m = /^export const (\w+): \{$/.exec(t)) && indent === 0) {
+        if ((m = /^export declare const (\w+): \{$/.exec(t)) && indent === 0) {
             stack.length = 0; stack.push({ name: m[1], indent }); comment = []; group = null; continue;
         }
         if ((m = /^(\w+): \{$/.exec(t)) && stack.length) {
@@ -102,7 +96,8 @@ function parseIndexDts(text) {
             const qualified = [...stack.map((s) => s.name), m[1]].join('.');
             const opt = /options\??:\s*([A-Z]\w*)/.exec(m[2]);
             out.set(qualified, {
-                signature: `${qualified}${m[2]}: ${m[3]}`,
+                // `import('./types.ts').EditContext` names a file the reader does not have.
+                signature: `${qualified}${m[2]}: ${m[3]}`.replace(/import\('[^']+'\)\./g, ''),
                 doc: comment.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim() || null,
                 optionsType: opt ? opt[1] : null,
                 returns: m[3],
@@ -214,10 +209,10 @@ function jsonForm(A, ns, type) {
 async function buildCatalog() {
     const { E } = await getRuntime();
     const A = E.authoring;
-    const indexDts = read(path.join(LIB_DIR, 'src', 'index.d.ts'));
-    const typesDts = read(path.join(LIB_DIR, 'src', 'types.d.ts'));
-    const sigs = parseIndexDts(indexDts);
-    const nsDocs = namespaceDocs(indexDts);
+    const api = libDeclarations('api');
+    const types = libDeclarations('types');
+    const sigs = parseApi(api);
+    const nsDocs = namespaceDocs(api);
     const links = apiLinks();
 
     // Each namespace's own options and the options every member shares.
@@ -303,8 +298,8 @@ async function buildCatalog() {
         entries,
         namespaces: Object.keys(A.NAMESPACES).map((ns) => ({ name: ns, doc: nsDocs[ns] || null })),
         opaque: A.SPEC_OPAQUE,
-        typesDts,
-        indexDts,
+        types,
+        api,
         byKeyword: new Map(entries.map((e) => [e.keyword, e])),
     };
 }

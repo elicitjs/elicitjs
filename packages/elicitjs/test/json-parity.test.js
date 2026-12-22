@@ -3,11 +3,11 @@
 // Factories are replaced by spies that return their call, so the two specs are
 // compared as call trees; nothing is drawn.
 import { describe, it, expect } from 'vitest';
-import { SPEC_POSITIONAL } from '../src/vocabulary.js';
-import { createCompiler } from '../src/json/compile.js';
-import { createRecorder } from '../src/json/record.js';
-import { keywordTables } from '../src/json/keywords.js';
-import { NAMESPACES } from '../src/json/index.js';
+import { SPEC_POSITIONAL } from '../src/vocabulary.ts';
+import { createCompiler } from '../src/json/compile.ts';
+import { createRecorder } from '../src/json/record.ts';
+import { keywordTables } from '../src/json/keywords.ts';
+import { NAMESPACES } from '../src/json/index.ts';
 
 /** A namespace whose factories return `{ $call, args }` instead of building. */
 function spies(ns, path) {

@@ -4,7 +4,7 @@
 // a lane keep apart (constraints.spacing by series), and a step made at a point takes
 // the lane under it.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, constraints } from '../src/index.js';
+import { plot, edit, constraints } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const spec = () => ({

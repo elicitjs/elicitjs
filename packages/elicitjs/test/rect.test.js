@@ -2,7 +2,7 @@
 // plot.rect: a rect pinned to a value axis needs a continuous one, and width and height
 // may be functions of the row.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, elements, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, elements, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

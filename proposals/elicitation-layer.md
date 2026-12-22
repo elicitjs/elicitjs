@@ -91,8 +91,8 @@ Change only `technique.representation` to `"column"`. The planner can use the fo
 
 | Representation | Generated widget | Raw dataset | Requested answer |
 | --- | --- | --- | --- |
-| Track | [slider](../packages/elicitjs/src/widgets/slider.js) | `[{"value":22.5}]` | `{"temperature":22.5}` |
-| Column | [thermometer](../packages/elicitjs/src/widgets/thermometer.js) | `[{"cat":"v","value":22.5}]` | `{"temperature":22.5}` |
+| Track | [slider](../packages/elicitjs/src/widgets/slider.ts) | `[{"value":22.5}]` | `{"temperature":22.5}` |
+| Column | [thermometer](../packages/elicitjs/src/widgets/thermometer.ts) | `[{"cat":"v","value":22.5}]` | `{"temperature":22.5}` |
 
 Keep the seed, bounds, precision, units and confirmation policy fixed across these alternatives. Show that 21 °C is a starting suggestion. A person may explicitly accept it without moving the control. Preserve the raw rows for replay. The projected answer reads the committed rows at submission, so no second state needs to be synchronized.
 
@@ -133,7 +133,7 @@ Keep the portable output serializable. Store the request, resolved choices, libr
 
 #### One forecast per week
 
-The [current forecast example](../apps/docs/app/agents/mcp/_chats.ts) binds a series field. The [draw driver](../packages/elicitjs/src/edit/drivers/draw.js) can start a new series when a stroke begins away from an existing line. In a headless probe, two strokes across weeks 1–5 produced ten rows and satisfied a test using `minRows: 10`. Weeks 6–10 were still empty. The example itself does not set that readiness rule.
+The [current forecast example](../apps/docs/app/agents/mcp/_chats.ts) binds a series field. The [draw driver](../packages/elicitjs/src/edit/drivers/draw.ts) can start a new series when a stroke begins away from an existing line. In a headless probe, two strokes across weeks 1–5 produced ten rows and satisfied a test using `minRows: 10`. Weeks 6–10 were still empty. The example itself does not set that readiness rule.
 
 For the request above, emit a single line with no series binding. The essential generated fragment uses the current grammar.
 
@@ -175,13 +175,13 @@ Check for exactly one finite, in-range, step-aligned answer per required week. R
 }
 ```
 
-A probability step of 0.05 gives 20 equal tokens. Generate `probabilityTokens` with those bins and `maxTokens: 20`. The [widget](../packages/elicitjs/src/widgets/probabilityTokens.js) limits the count. The plan additionally checks membership and requires exactly 20 tokens for submission. Show how many remain. A host must provide an alternative removal action if the respondent cannot Alt-click.
+A probability step of 0.05 gives 20 equal tokens. Generate `probabilityTokens` with those bins and `maxTokens: 20`. The [widget](../packages/elicitjs/src/widgets/probabilityTokens.ts) limits the count. The plan additionally checks membership and requires exactly 20 tokens for submission. Show how many remain. A host must provide an alternative removal action if the respondent cannot Alt-click.
 
 Read eight “Today” rows and twelve “Tomorrow” rows as probabilities 0.4, 0.6 and 0 in the declared order. Keep the empty bin. Reject a step such as 0.03 that cannot divide a whole into equal tokens. An independent-count histogram needs a different recipe to enforce the same total.
 
 #### An untouched or indirectly changed answer
 
-One allocation edit from `[25, 25, 25, 25]` to `[40, 20, 20, 20]` marked all four changed rows as touched in a local probe. The [dataset](../packages/elicitjs/src/core/dataset.js) records changes caused by the action. A [readiness rule](../packages/elicitjs/src/agent/exchange.js) requiring four touched rows cannot prove that the person reviewed each amount.
+One allocation edit from `[25, 25, 25, 25]` to `[40, 20, 20, 20]` marked all four changed rows as touched in a local probe. The [dataset](../packages/elicitjs/src/core/dataset.ts) records changes caused by the action. A [readiness rule](../packages/elicitjs/src/agent/exchange.ts) requiring four touched rows cannot prove that the person reviewed each amount.
 
 For the pilot, require a valid current answer and explicit submission. Keep readiness separate from submission. Bind confirmation to the revision so later changes require review again. Decline requests for proof of direct review per item until the host or engine can record that evidence. Do not infer consent from a seed, a constraint update or an agent edit.
 

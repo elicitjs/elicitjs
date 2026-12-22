@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import Ajv2020 from 'ajv/dist/2020.js';
 import fullSchema from '../spec.schema.json' with { type: 'json' };
-import { Elicit, authoring } from '../src/index.js';
+import { Elicit, authoring } from '../src/index.ts';
 import {
     createCatalog,
     CATALOG_PRESETS,
@@ -13,7 +13,7 @@ import {
     unchanged,
     readback,
     answerText,
-} from '../src/agent/index.js';
+} from '../src/agent/index.ts';
 import { attach } from './helpers.js';
 
 const fullSchemaSize = JSON.stringify(fullSchema).length;

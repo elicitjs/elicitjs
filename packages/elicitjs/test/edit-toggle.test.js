@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.toggle(): a click on an empty slot adds a row, a second click takes it back.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);

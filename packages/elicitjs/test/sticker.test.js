@@ -2,7 +2,7 @@
 // plot.sticker: the box is sized from the string it draws, and its label ink reads
 // on the body.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

@@ -1,6 +1,6 @@
-// Slot layouts for a container's contents (src/core/arrange.js).
+// Slot layouts for a container's contents (src/core/arrange.ts).
 import { describe, it, expect } from 'vitest';
-import { slotsOf, nearestSlot, readingOrder } from '../src/core/arrange.js';
+import { slotsOf, nearestSlot, readingOrder } from '../src/core/arrange.ts';
 
 const item = (w, h, round = false) => ({ hw: w / 2, hh: h / 2, round });
 const opts = (arrange, extra = {}) => ({

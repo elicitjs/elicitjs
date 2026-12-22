@@ -1,7 +1,5 @@
 {
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
     "noEmit": true,
     "strict": true,
     "module": "ESNext",
@@ -9,11 +7,19 @@
     "resolveJsonModule": true,
     "target": "ESNext",
     "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    // Imports name the .ts file, so Node, Vite and the docs run the source as it is.
+    // The build rewrites them to .js.
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    // Only types that can be erased: no enum, no parameter property, no namespace with
+    // code. Node strips types without compiling, and the emitted JavaScript is the source.
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
     // No ambient @types packages. The library targets the browser and must not
     // typecheck against Node or Vite globals it won't have at runtime — that is
     // exactly how the old `import.meta.env.DEV` guards passed tsc while being dead
     // in every non-Vite consumer. The one deliberate exception is the guarded
-    // `process.env.NODE_ENV` read in core/dev.js, which carries a local @ts-ignore.
+    // `process.env.NODE_ENV` read in core/dev.ts, which carries a local @ts-ignore.
     "types": []
   },
   "include": ["src/**/*"]

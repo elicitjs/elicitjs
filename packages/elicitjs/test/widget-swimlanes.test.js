@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // widgets.swimlanes: the lanes, where steps are placed, and a drag across lanes.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 const lanes = ['Support', { name: 'Engineering', color: 'blue' }];

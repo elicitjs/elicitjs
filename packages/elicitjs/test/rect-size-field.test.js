@@ -4,7 +4,7 @@
 // scaled; a stated scale with no range maps onto [0, 1] px and warns.
 import { describe, it, expect, afterEach } from 'vitest';
 import * as d3 from 'd3';
-import { Elicit, plot, edit, compile, recorder, onWarning, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, compile, recorder, onWarning, setWarnings } from '../src/index.ts';
 import { attach } from './helpers.js';
 
 const offs = [];

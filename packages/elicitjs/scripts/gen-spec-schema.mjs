@@ -4,11 +4,11 @@
 //
 // Nothing is listed by hand. It reads what `compile` and the factories read:
 //   1. the live namespaces (`authoring.NAMESPACES`)    — every keyword
-//   2. src/vocabulary.js (`*_OPTIONS`, `SPEC_*`)        — each keyword's options, where
+//   2. src/vocabulary.ts (`*_OPTIONS`, `SPEC_*`)        — each keyword's options, where
 //                                                         a descriptor sits, function options
-//   3. core/guards.js (`DATASET_KEYS`, `CHART_KEYS`)    — the spec's closed key set
+//   3. core/guards.ts (`DATASET_KEYS`, `CHART_KEYS`)    — the spec's closed key set
 //   4. each edit's driver (`Driver.options`)            — the knobs a driver reads
-//   5. src/index.d.ts + src/types.d.ts, through tsc    — what type each option holds
+//   5. src/api.ts + src/types.ts, through tsc    — what type each option holds
 //
 // A descriptor lists exactly the options its factory reads and rejects the rest
 // (`additionalProperties: false`): the library warns about those, and a strict
@@ -25,12 +25,12 @@ const OUT = path.join(ROOT, 'spec.schema.json');
 
 /** Build the schema. */
 export async function specSchema() {
-    const E = await import('../src/index.js');
-    const V = await import('../src/vocabulary.js');
-    const { ownersOf, signatureOf, nestedOwners } = await import('../src/json/compile.js');
-    const { keywordTables } = await import('../src/json/keywords.js');
-    const { DATASET_KEYS, CHART_KEYS } = await import('../src/core/guards.js');
-    const { driverFor } = await import('../src/edit/drivers/index.js');
+    const E = await import('../src/index.ts');
+    const V = await import('../src/vocabulary.ts');
+    const { ownersOf, signatureOf, nestedOwners } = await import('../src/json/compile.ts');
+    const { keywordTables } = await import('../src/json/keywords.ts');
+    const { DATASET_KEYS, CHART_KEYS } = await import('../src/core/guards.ts');
+    const { driverFor } = await import('../src/edit/drivers/index.ts');
     E.setWarnings(false);
     const N = E.authoring.NAMESPACES;
     // Sorted: module namespace key order is not the same under every loader.

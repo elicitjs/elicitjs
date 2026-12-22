@@ -3,7 +3,7 @@
 // they warn `ignored-channel`; a glyph part that only took them from its glyph is
 // left to the glyph.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
+import { plot } from '../src/index.ts';
 import { mount, captureWarnings, tick } from './helpers.js';
 
 const { rect, point, text, composite, sticker } = plot;

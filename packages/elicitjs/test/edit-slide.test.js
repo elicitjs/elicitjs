@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.slide(): which way a slide grows.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 const quiet = () => setWarnings(false);

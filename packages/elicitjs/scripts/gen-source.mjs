@@ -1,4 +1,5 @@
-// Keep direct Node imports and the docs alias usable without a build step.
+// gen-source.mjs — write the option keys and choices of `point`, `move` and `count` into
+// src/vocabulary.ts from their interfaces in src/types.ts.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import ts from 'typescript';
 
@@ -12,15 +13,10 @@ function emit(file, text) {
     writeFileSync(new URL(file, src), text);
 }
 
-const { outputText } = ts.transpileModule(read('core/format.ts'), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-});
-emit('core/format.js', '// Generated from format.ts by gen:source.\n' + outputText);
-
 // These interfaces inherit only universal options. Own members supply the
 // per-factory keys. Keep literal order for the messages shown to authors.
-const source = ts.createSourceFile('types.d.ts', read('types.d.ts'), ts.ScriptTarget.Latest);
-const start = '// Generated from types.d.ts by gen:source';
+const source = ts.createSourceFile('types.ts', read('types.ts'), ts.ScriptTarget.Latest);
+const start = '// Generated from types.ts by gen:source';
 const end = '// End generated options';
 const lines = [start];
 for (const [name, option] of [['Point', 'shape'], ['Move', 'mode'], ['Count', 'strategy']]) {
@@ -38,7 +34,7 @@ for (const [name, option] of [['Point', 'shape'], ['Move', 'mode'], ['Count', 's
     lines.push(`const ${prefix}_KEYS = [${members.map(m => "'" + m.name.text + "'").join(', ')}];`);
     lines.push(`export const ${prefix}_${option.toUpperCase()} = [${union.types.map(t => t.getText(source)).join(', ')}];`);
 }
-const vocab = read('vocabulary.js');
+const vocab = read('vocabulary.ts');
 const from = vocab.indexOf(start), to = vocab.indexOf(end);
-if (from < 0 || to < from) throw new Error('Missing generated options block in vocabulary.js');
-emit('vocabulary.js', vocab.slice(0, from) + lines.join('\n') + '\n' + vocab.slice(to));
+if (from < 0 || to < from) throw new Error('Missing generated options block in vocabulary.ts');
+emit('vocabulary.ts', vocab.slice(0, from) + lines.join('\n') + '\n' + vocab.slice(to));

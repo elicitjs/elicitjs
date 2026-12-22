@@ -2,7 +2,7 @@
 // copy of the library, so each file starts from the same state here and every test
 // leaves the page empty.
 import { afterEach, vi } from 'vitest';
-import { setWarnings } from '../src/index.js';
+import { setWarnings } from '../src/index.ts';
 import { cleanup } from './helpers.js';
 
 // Warnings on, and nothing counted as already given by an earlier file.

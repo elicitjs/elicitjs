@@ -3,14 +3,14 @@
 // or an SVG path — so `size` is its box radius and `angle` rotates it; picked by
 // its outline polygon on both renderers; a node for networks.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { parsePath, unitShape, placeShape, flatten } from '../src/plot/shapes.js';
-import { pointInPolygon, hitTest } from '../src/edit/pick.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { parsePath, unitShape, placeShape, flatten } from '../src/plot/shapes.ts';
+import { pointInPolygon, hitTest } from '../src/edit/pick.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);
 
-describe('shapes.js', () => {
+describe('shapes.ts', () => {
     it('parses absolute, relative, H/V, S/T and arc commands', () => {
         expect(parsePath('M0,0 L10,0 l0,10 H0 V0 Z').map((s) => s.cmd)).toEqual(['M', 'L', 'L', 'L', 'L', 'Z']);
         expect(parsePath('M0 0 C1 1 2 1 3 0 S5 -1 6 0 Q7 1 8 0 T10 0').map((s) => s.cmd)).toEqual(['M', 'C', 'C', 'Q', 'Q']);

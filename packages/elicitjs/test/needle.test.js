@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // plot.needle: one shape per row, hub and body, with the outline a geometric hit test reads.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { hitTest } from '../src/edit/pick.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { hitTest } from '../src/edit/pick.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

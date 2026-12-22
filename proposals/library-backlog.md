@@ -10,7 +10,7 @@ Each proposal records the **reasoning** and **open design questions** so picking
 
 *Proposed, not yet decided.*
 
-**Gap:** Rendering count stacks already works (`stack` stacks in data units through the value scale). However, every existing `edit.stack.*` edit (`cut`, `edge`, `merge` in [`src/edit/stack.js`](../packages/elicitjs/src/edit/stack.js)) preserves the group’s total by construction (a budget/partition model). For counts ("how many of each?"), the total itself is part of the belief:
+**Gap:** Rendering count stacks already works (`stack` stacks in data units through the value scale). However, every existing `edit.stack.*` edit (`cut`, `edge`, `merge` in [`src/edit/stack.ts`](../packages/elicitjs/src/edit/stack.ts)) preserves the group’s total by construction (a budget/partition model). For counts ("how many of each?"), the total itself is part of the belief:
 - `edge` cannot grow or shrink a column.
 - `bar` emits *n − 1* interior boundary handles; the outer top end is not grabbable.
 - Check whether plain `move({ channels: ['y'] })` on a stacked segment inverts to cumulative `baseline + value` instead of warning or inverting through `node.stack`.
@@ -30,11 +30,11 @@ Each proposal records the **reasoning** and **open design questions** so picking
 **Goal:** Static looks (`spec.looks`, `looks.*`) restyle the whole chart at rest. Interaction shaders would apply a canvas-only shader look to nodes in a specific effect state (`hovered`, `selected`, `target`, `grabbed`) — e.g. a glow on the mark being dragged or a ripple on release.
 
 **What it needs:**
-- **Mask pass:** `statePass` (`src/core/engine/render/state.js`) stamps node states; the canvas renderer paints matching nodes into `u_mask`.
-- **Uniforms:** `u_pointer` (chart px) and `u_time` (seconds since state began) in `src/core/looks.js` (`shaderSource`).
-- **Clock:** Drive `u_time` through a bounded motion client (`src/core/motion.js`) — nothing animates at rest, and reduced motion turns it off.
+- **Mask pass:** `statePass` (`src/core/engine/render/state.ts`) stamps node states; the canvas renderer paints matching nodes into `u_mask`.
+- **Uniforms:** `u_pointer` (chart px) and `u_time` (seconds since state began) in `src/core/looks.ts` (`shaderSource`).
+- **Clock:** Drive `u_time` through a bounded motion client (`src/core/motion.ts`) — nothing animates at rest, and reduced motion turns it off.
 
-**Open decision:** For a time-only frame where data didn’t change, accept a full scene rebuild or add a narrow "same scene, new time" canvas pass? Keep displacements within `HIT_TOLERANCE` and share one WebGL context (`renderers/canvas/gl.js`).
+**Open decision:** For a time-only frame where data didn’t change, accept a full scene rebuild or add a narrow "same scene, new time" canvas pass? Keep displacements within `HIT_TOLERANCE` and share one WebGL context (`renderers/canvas/gl.ts`).
 
 ---
 
@@ -42,7 +42,7 @@ Each proposal records the **reasoning** and **open design questions** so picking
 
 *Open API consistency decision.*
 
-`rotate` ([`src/edit/basic.js`](../packages/elicitjs/src/edit/basic.js)) is the only value edit whose default `pick` is `'plane'`. Pressing one needle turns every row, and `pivot: 'mark'` falls back to the plot centre because a plane press names no node.
+`rotate` ([`src/edit/basic.ts`](../packages/elicitjs/src/edit/basic.ts)) is the only value edit whose default `pick` is `'plane'`. Pressing one needle turns every row, and `pivot: 'mark'` falls back to the plot centre because a plane press names no node.
 
 **Decision:** Keep `pick: 'plane'` as the default, or switch the default to `'direct'` (matching every other value edit) and require `pick: 'plane'` to turn all rows. Changing the default is a breaking spec change and needs a `CHANGELOG.md` entry plus test/docs updates.
 
@@ -52,7 +52,7 @@ Each proposal records the **reasoning** and **open design questions** so picking
 
 *Proposed, not yet decided.*
 
-**Gap:** `motion: true` (`src/core/motion.js`, `src/core/engine/carry.js`) eases mark nodes during local transitions, but `carry.apply(snapAll)` currently snaps immediately whenever data arrives from outside (`ds.set`, `control().set()`, MCP `update_chart`). Seeing a value smoothly travel from old to new is most valuable when an agent or external control edits the chart while no hand is on it.
+**Gap:** `motion: true` (`src/core/motion.ts`, `src/core/engine/carry.ts`) eases mark nodes during local transitions, but `carry.apply(snapAll)` currently snaps immediately whenever data arrives from outside (`ds.set`, `control().set()`, MCP `update_chart`). Seeing a value smoothly travel from old to new is most valuable when an agent or external control edits the chart while no hand is on it.
 
 **Open questions:**
 - Ease external/agent writes by default when `motion: true`, or gate behind an option?
@@ -76,7 +76,7 @@ Each proposal records the **reasoning** and **open design questions** so picking
 
 ## 6. Smaller verified follow-ups
 
-- **`node.dm` coverage:** Currently stamped only by `composite` ([`src/plot/composite.js:380`](../packages/elicitjs/src/plot/composite.js#L380)), so `guide: { track: true }` skips `axis`, `legend`, `needle`, and absolute `slide` silently. Either stamp `dm` in `resolveHandles` where travel range is known, or warn when `track: true` has no `dm`.
+- **`node.dm` coverage:** Currently stamped only by `composite` ([`src/plot/composite.ts:380`](../packages/elicitjs/src/plot/composite.ts#L380)), so `guide: { track: true }` skips `axis`, `legend`, `needle`, and absolute `slide` silently. Either stamp `dm` in `resolveHandles` where travel range is known, or warn when `track: true` has no `dm`.
 - **Closed regions (`polygon` / `geoPolygon`):**
   - `moveSeries` clamps each vertex to the domain independently, so dragging a region past an edge squashes it against the boundary.
   - Clicking inside a closed region has no "remove this region" edit (`line.removeSeries` requires a vertex press).
@@ -86,7 +86,7 @@ Each proposal records the **reasoning** and **open design questions** so picking
   - Axes or a graticule over `lon`/`lat`.
 - **Specs & docs tooling:**
   - Loading `data` from a URL.
-  - Generating `MARK_CONTRACTS.md` from `src/vocabulary.js`.
+  - Generating `MARK_CONTRACTS.md` from `src/vocabulary.ts`.
 
 ---
 

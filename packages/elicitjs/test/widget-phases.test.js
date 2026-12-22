@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // widgets.phases: discrete phases, task movement, reordering, optional links, and dark mode.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
-import { seedPhases } from '../src/widgets/phases.js';
+import { widgets, ui, compile } from '../src/index.ts';
+import { seedPhases } from '../src/widgets/phases.ts';
 import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 const phases = ['Audit', 'Build', 'Verify'];

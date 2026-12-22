@@ -3,10 +3,10 @@
 // functions come from the registry or the per-compile map, data is never entered,
 // and a spec the grammar cannot place is refused with its path.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Elicit, compile, registerFunction, recorder, format, setWarnings, plot, elements, guides, constraints, edit, widgets } from '../src/index.js';
-import { SPEC_POSITIONAL } from '../src/vocabulary.js';
-import { keywordTables } from '../src/json/keywords.js';
-import { NAMESPACES } from '../src/json/index.js';
+import { Elicit, compile, registerFunction, recorder, format, setWarnings, plot, elements, guides, constraints, edit, widgets } from '../src/index.ts';
+import { SPEC_POSITIONAL } from '../src/vocabulary.ts';
+import { keywordTables } from '../src/json/keywords.ts';
+import { NAMESPACES } from '../src/json/index.ts';
 import { tick, attach } from './helpers.js';
 
 beforeAll(() => setWarnings(false));

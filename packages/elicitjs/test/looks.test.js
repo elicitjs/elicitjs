@@ -2,10 +2,10 @@
 // Looks restyle how the finished chart is drawn. They must leave picking, cursors
 // and edits on the true geometry, and say so when a renderer cannot run one.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, looks, compile, recorder, setWarnings } from '../src/index.js';
-import { LOOK_OPTIONS, LOOK_UNIVERSAL_OPTIONS } from '../src/vocabulary.js';
-import { hitTest } from '../src/edit/pick.js';
-import { shaderSource, cleanUniforms, resolveLooks } from '../src/core/looks.js';
+import { Elicit, plot, edit, looks, compile, recorder, setWarnings } from '../src/index.ts';
+import { LOOK_OPTIONS, LOOK_UNIVERSAL_OPTIONS } from '../src/vocabulary.ts';
+import { hitTest } from '../src/edit/pick.ts';
+import { shaderSource, cleanUniforms, resolveLooks } from '../src/core/looks.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);

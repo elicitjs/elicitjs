@@ -3,7 +3,7 @@
 // settled layout run again on its own output moves nothing. Rows that cannot fit
 // in the room they have warn.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.js';
+import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.ts';
 import { attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

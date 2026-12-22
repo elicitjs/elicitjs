@@ -2,7 +2,7 @@
 // layout.custom places rows: it changes them through `write` and `shift` only.
 // An array it returns is refused, so it can never drop a row, a column or a lock.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.js';
+import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.ts';
 import { attach, mount, tick, captureWarnings } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

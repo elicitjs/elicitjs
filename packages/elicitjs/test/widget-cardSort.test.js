@@ -2,7 +2,7 @@
 // widgets.cardSort: cards start in the pile, nest into categories, and an open
 // sort's preset adds and removes categories.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 const cards = ['Home', 'Pricing', 'Plans and billing', 'Contact us', 'Help centre', 'Blog', 'About us', 'Careers', 'Sign in', 'Shipping and returns'];

@@ -2,8 +2,8 @@
 // The SVG renderer writes an attribute, a style or a label's text only when it
 // differs from what the node has, so a redraw touches the nodes that changed.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
-import { sceneOrder } from '../src/renderers/d3-renderer/dom.js';
+import { Elicit, plot, edit } from '../src/index.ts';
+import { sceneOrder } from '../src/renderers/d3-renderer/dom.ts';
 import { tick, attach } from './helpers.js';
 
 async function mount(spec) {

@@ -8,7 +8,7 @@
 //   · a line drew its vertex handles on LOCKED and CONTEXT rows, which no drag can
 //     move — a row handle draws only where a live edit can reach the row.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

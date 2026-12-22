@@ -5,9 +5,9 @@
 // column name baked into the library. The data-only context also carries which
 // table the rows are and the rest of the dataset.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { createCompute } from '../src/core/engine/compute.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
+import { createCompute } from '../src/core/engine/compute.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

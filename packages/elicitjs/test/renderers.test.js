@@ -3,10 +3,10 @@
 // teardown, a node a layer cannot draw, and the places the canvas renderer must draw
 // and pick as the SVG renderer does.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, guides, recorder, D3Renderer, CanvasRenderer, setWarnings } from '../src/index.js';
-import { hitTest } from '../src/edit/pick.js';
-import { paintScene } from '../src/renderers/canvas/draw.js';
-import { bindPointerEvents } from '../src/renderers/pointer.js';
+import { Elicit, plot, edit, guides, recorder, D3Renderer, CanvasRenderer, setWarnings } from '../src/index.ts';
+import { hitTest } from '../src/edit/pick.ts';
+import { paintScene } from '../src/renderers/canvas/draw.ts';
+import { bindPointerEvents } from '../src/renderers/pointer.ts';
 import { tick, attach, wait, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);

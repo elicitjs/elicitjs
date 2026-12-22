@@ -84,7 +84,7 @@ const shortType = (t) => (t.length > 70 ? `${t.slice(0, 67)}…` : t);
 
 /** A keyword's options as one signature, as the types write them: `{ a?: number; b? }`. */
 function optionsSignature(cat, e) {
-    const members = e.optionsType ? interfaceMembers(cat.typesDts, e.optionsType) : {};
+    const members = e.optionsType ? interfaceMembers(cat.types, e.optionsType) : {};
     return `{ ${e.options.map((o) => (members[o] ? `${o}?: ${shortType(members[o].type)}` : `${o}?`)).join('; ')} }`;
 }
 
@@ -130,7 +130,7 @@ export function detail(cat, e, examples) {
     lines.push('', ...jsonLines(e));
     // A board widget: its data in short, and the rows its answer comes back as.
     if (e.namespace === 'widgets') lines.push(...boardDetail(e.name));
-    const members = e.optionsType ? interfaceMembers(cat.typesDts, e.optionsType) : {};
+    const members = e.optionsType ? interfaceMembers(cat.types, e.optionsType) : {};
     if (e.options.length) {
         // One signature line, as the types write it; then a line for each option the types explain.
         lines.push('', `Options: ${optionsSignature(cat, e)}`);

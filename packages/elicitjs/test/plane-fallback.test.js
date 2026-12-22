@@ -5,7 +5,7 @@
 // the pointer itself and hands the event on as a direct one, so a `move` beside a
 // Shift-gated sweep (or a vertex drag beside a geo draw) is reachable at all.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

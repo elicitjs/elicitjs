@@ -3,7 +3,7 @@
 // dragstart. The other edge is untouched, and a point-by-point move on a handle
 // still works.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

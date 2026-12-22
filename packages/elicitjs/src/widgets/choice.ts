@@ -1,0 +1,59 @@
+// choice.ts: multiple choice. Several answers, up to `maxChoices`.
+// Plain-chart twin: a mark + toggle({ pick: 'probe' }) + unique + count.
+
+import { toggle } from '../edit/index.ts';
+import { unique, count } from '../constraints/index.ts';
+import { options as optionsGuide, prompt } from './theme.ts';
+import { defineWidget, tileLayout } from './shared.ts';
+import { answerMark } from './parts.ts';
+import type { ElicitSpec, MultipleChoiceOptions, ScaleSpec } from '../types.ts';
+
+export const multipleChoice: (opts?: MultipleChoiceOptions) => ElicitSpec = defineWidget('multipleChoice', (opts, look) => {
+    const {
+        question = '',
+        options = [],
+        maxChoices = Infinity,
+        value = [],
+        onChange,
+        width = 560,
+        height,
+        stage
+    } = opts;
+    const { t, design } = look;
+
+    const constraints: any[] = [unique({ field: 'choice', strategy: 'reject' })];
+    if (maxChoices !== Infinity) constraints.push(count({ max: maxChoices, strategy: 'reject' }));
+
+    // The design says whether the options stack as a list or run in a row.
+    const layout = design.list ? 'list' : 'row';
+    const axis = layout === 'list' ? 'y' : 'x';
+    const tiled = design.tiles ? tileLayout({ count: options.length, layout, t, width, height }) : null;
+    const total = tiled ? tiled.height : (height != null ? height : 130);
+    const margins = tiled ? tiled.margins : { top: 34, right: 60, bottom: 44, left: 60 };
+    // A list reads top to bottom, so its band runs down the plot.
+    const scale: ScaleSpec = tiled ? tiled.scale : (layout === 'list'
+        ? { type: 'band', range: [0, total - margins.top - margins.bottom] }
+        : { type: 'band' });
+
+    return {
+        width,
+        height: total,
+        theme: look.theme,
+        margins,
+        schema: { choice: { type: 'categorical', domain: options } },
+        scales: { [axis]: scale },
+        data: value.map((v) => ({ choice: v })),
+        constraints,
+        onChange,
+        axes: false,
+        guides: [prompt(question, tiled ? { y: tiled.promptY } : {}), optionsGuide({ control: 'check' })],
+        marks: [
+            answerMark({
+                id: 'choice', t, design, layout, control: 'check',
+                cell: tiled ? tiled.cell : { width: 0, height: total - margins.top - margins.bottom },
+                channels: { [axis]: { field: 'choice' } },
+                edits: [toggle({ pick: 'probe', channels: [axis], advance: false, stage })],
+            })
+        ]
+    };
+});

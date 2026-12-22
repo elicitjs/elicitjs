@@ -2,8 +2,8 @@
 // layout.network.force run again on its own drawing moves nothing: the engine
 // settles layouts on every commit, so a drawing that moved by itself would show.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.js';
-import { placeNetwork } from '../src/core/graph/index.js';
+import { Elicit, plot, layout, onWarning, setWarnings } from '../src/index.ts';
+import { placeNetwork } from '../src/core/graph/index.ts';
 import { attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

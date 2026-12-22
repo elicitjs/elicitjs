@@ -2,7 +2,7 @@
 // Glyph presets (composite, sticker, node, face): which part takes the tip and the
 // label typography; the docs' glyphs and what a drag on each part writes.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 // Inner plot 300x200.

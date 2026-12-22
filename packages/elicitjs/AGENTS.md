@@ -26,19 +26,19 @@ constraints, guides/effects/rendering, elements/legends, public API, the UI laye
 
 ## Entry points
 
-- `src/index.js` — public API. `src/index.d.ts` / `src/types.d.ts` — the source of truth for shapes.
-- `src/core/dataset.js` — the dataset: rows, schema, lock, context, constraints, history, selection, `set`.
-- `src/core/elicit.js` — engine entry: `Elicit`, `Elicit.dataset`, the chart; wires `src/core/engine/` (`tables`, `features`, `nodes`, `stages`, `selection`, `history`, `compute`, `dispatch`, `render`, `api`).
-- `src/plot/mark.js` — shared mark foundation. `src/plot/composite.js` — glyphs.
-- `src/edit/index.js` — edits; `src/edit/drivers/` — multi-event lifecycles.
-- `src/elements/index.js` — axis / grid / legend / axisRadial.
-- `src/looks/index.js` — looks (experimental): `rough` redraws the scene by hand, the rest are shaders the canvas renderer runs. `src/core/looks.js` holds the contract.
-- `src/layout/index.js` — spatial layout processes (`spec.layout`): `dodge`, `row`, `column`, `grid`, `pack`, `tidy`, `custom` at the root; `network.layered | tree | force` and `hierarchy.contain` scoped to their structure. Settled by `src/core/fit.js` + `src/core/arrange.js`; the graph algorithms are pure, in `src/core/graph/`.
-- `src/core/engine/semantics.js` groups drawn rows for `chart.semantics()`. Test SVG and Canvas parity with `npm test -- semantics`.
-- `src/ui/index.js` — the UI layer: `ui.attach(chart, parts)`, HTML laid over a chart after it is made. Not grammar. `src/core/engine/view.js` is the chart's read surface it is built on.
-- `src/vocabulary.js` — every factory's option list, and the JSON grammar tables (`SPEC_*`). Imports nothing.
-- `src/json/index.js` — the JSON spec layer: `compile`, `registerFunction`, `recorder`.
-- `src/agent/index.js` — the `elicitjs/agent` subpath export: `validateSpec`, `repairSpec`, `auditSpec`, `patchSpec`, `createCatalog`, `exchange`, `readback` (and `changes`/`unchanged`/`answerText`/`keyFields`). Pure JS, zero Node-only dependencies, kept outside the core grammar and `dist/elicit.js`.
+- `src/index.ts` — public API. `src/api.ts` / `src/types.ts` — its declarations, the source of truth for shapes. `src/api.check.ts` has the compiler hold each export to its declaration.
+- `src/core/dataset.ts` — the dataset: rows, schema, lock, context, constraints, history, selection, `set`.
+- `src/core/elicit.ts` — engine entry: `Elicit`, `Elicit.dataset`, the chart; wires `src/core/engine/` (`tables`, `features`, `nodes`, `stages`, `selection`, `history`, `compute`, `dispatch`, `render`, `api`).
+- `src/plot/mark.ts` — shared mark foundation. `src/plot/composite.ts` — glyphs.
+- `src/edit/index.ts` — edits; `src/edit/drivers/` — multi-event lifecycles.
+- `src/elements/index.ts` — axis / grid / legend / axisRadial.
+- `src/looks/index.ts` — looks (experimental): `rough` redraws the scene by hand, the rest are shaders the canvas renderer runs. `src/core/looks.ts` holds the contract.
+- `src/layout/index.ts` — spatial layout processes (`spec.layout`): `dodge`, `row`, `column`, `grid`, `pack`, `tidy`, `custom` at the root; `network.layered | tree | force` and `hierarchy.contain` scoped to their structure. Settled by `src/core/fit.ts` + `src/core/arrange.ts`; the graph algorithms are pure, in `src/core/graph/`.
+- `src/core/engine/semantics.ts` groups drawn rows for `chart.semantics()`. Test SVG and Canvas parity with `npm test -- semantics`.
+- `src/ui/index.ts` — the UI layer: `ui.attach(chart, parts)`, HTML laid over a chart after it is made. Not grammar. `src/core/engine/view.ts` is the chart's read surface it is built on.
+- `src/vocabulary.ts` — every factory's option list, and the JSON grammar tables (`SPEC_*`). Imports only types.
+- `src/json/index.ts` — the JSON spec layer: `compile`, `registerFunction`, `recorder`.
+- `src/agent/index.ts` — the `elicitjs/agent` subpath export: `validateSpec`, `repairSpec`, `auditSpec`, `patchSpec`, `createCatalog`, `exchange`, `readback` (and `changes`/`unchanged`/`answerText`/`keyFields`). Zero Node-only dependencies, kept outside the core grammar and `dist/elicit.js`.
 
 ## Commands
 
@@ -60,11 +60,11 @@ Running `check:warnings` or `verify:browser` directly still starts `next dev`.
   - A file that registers a driver takes it out again in `afterAll` (`test/drivers.test.js`). A design, icon or JSON function cannot be taken out: give it a name no other test uses.
   - A test goes in the file named for the feature it tests (`bar.test.js`, `edit-move.test.js`, `constraint-maintainSum.test.js`, `legend.test.js`); make one if there is none. Never a file named for a review round, a bug list or a decision.
 - `npm run test:coverage` — the unit tests with line and branch coverage, written to `coverage/` (`index.html`). Run it before deleting a test or moving one, and compare.
-- `npm run check:exports` — runtime exports ↔ `src/index.d.ts`, both directions; option interfaces ↔ `vocabulary.js`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
+- `npm run check:exports` — runtime exports ↔ `src/api.ts`, both directions; option interfaces ↔ `vocabulary.ts`; scoped edit `type` = dotted path; every factory ↔ the JSON grammar tables.
 - `npm run check:bundle` — after the build, unpack the tarball and check strict consumer imports of the root, `/dist` and `/authoring` with NodeNext and Bundler resolution.
-- `npm run gen:source` — regenerate `src/core/format.js` from its TypeScript sibling and the marked block in `src/vocabulary.js` from `src/types.d.ts`. Commit the outputs. Typecheck and the build check them.
-- `npm run gen:types` — regenerates `src/authoring/index.d.ts` from JSDoc and TypeScript. Never hand-edit that file.
-- `npm run gen:schema` — regenerates `spec.schema.json` (the JSON spec's JSON Schema) from the vocabulary, the `SPEC_*` tables, the drivers and the `.d.ts` files. `npm run gen:warnings` regenerates `skills/elicit/references/warnings.md` from `WARNINGS` in `src/core/dev.js`. `npm test` fails when either is stale; never hand-edit them.
+- `npm run gen:source` — regenerate the marked block in `src/vocabulary.ts` from `src/types.ts`. Commit it. Typecheck and the build check it.
+- `npm run build:lib` — compile `src/` to `lib/` (JavaScript and declarations, what npm serves), then bundle `dist/elicit.js`. In the repo the package resolves to `src/*.ts`; `scripts/pack-manifest.mjs` points a tarball at `lib/`.
+- `npm run gen:schema` — regenerates `spec.schema.json` (the JSON spec's JSON Schema) from the vocabulary, the `SPEC_*` tables, the drivers and the declared types. `npm run gen:warnings` regenerates `skills/elicit/references/warnings.md` from `WARNINGS` in `src/core/dev.ts`. `npm test` fails when either is stale; never hand-edit them.
 - `npm run check:warnings` — visits every docs route under Next/webpack and fails on any `[elicit]` warning. A warning is either a broken docs example or a false positive in a guard. It provokes one warning itself (`chart.emit({})`) and fails if that does not print, so a silenced build cannot pass. It visits each route again with `?spec=json`, where every example is built from its JSON spec; an example with no JSON form must be listed in `apps/docs/lib/json-exceptions.json`.
 - `npm run verify:browser` — boots `apps/docs`, drives real Chromium pointer events. A gesture's effect on the data goes in a unit test (`chart.emit` or DOM events in jsdom). A browser check is for what jsdom cannot see: layout and measured positions, CSS, scrolling, real pointer and touch order, motion over real frames, and one real-page check for each kind of gesture. A red test on a dev server is often noise; run it again with `--last-failed` first.
   - It is Playwright Test. The tests are `browser/*.spec.mjs`, one file for each area (`marks`, `glyphs`, `stacks`, `edits`, `guides`, `legends`, `network`, `hierarchy`, `diagrams`, `widgets`, `ui`, `renderers`, `site`, `touch` (a phone-sized page driven by a finger), and `routes`: one test for each docs route). They run in parallel, in any order: a test opens its own route on its own page and shares nothing with another.
@@ -76,7 +76,7 @@ Running `check:warnings` or `verify:browser` directly still starts `next dev`.
 - `npm run bench:dataset` — compare dataset writes, undo, callbacks and selection across table sizes in Node. It checks data, selection and history grouping without timing thresholds.
 - `npm run bench` — `scripts/bench.mjs` times one drag event on the five charts in `scripts/bench-scenarios.mjs`, in Chromium (`--jsdom` for node). `--save=name` and `--against=name` compare two runs; `--profile` lists the functions that took most; `--layout` adds the browser's style and layout. A scenario whose drag changes no data fails the run. `--diagrams` runs `scripts/bench-diagrams.mjs` instead: hover, press, drag, release, fold and easing on five large diagrams and hierarchies, with `--renderer=canvas` and `--size=N` (N times the elements). Measure before and after any change meant to make a frame cheaper.
 - `npm run dev` — docs dev server, for driving a gesture by hand.
-- After touching `src/core/dev.js`, confirm warnings survive the build with node (grep on the one-line bundle reports nothing):
+- After touching `src/core/dev.ts`, confirm warnings survive the build with node (grep on the one-line bundle reports nothing):
   `node -e "const s=require('fs').readFileSync('dist/elicit.js','utf8'); console.log(s.split('[elicit]').length-1)"` — expect ~18, never 0.
 - If the public surface changed, update `apps/docs` too; a feature with no docs page effectively doesn't exist.
 
@@ -104,15 +104,15 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
 - **A grammar namespace contains only spec keywords.** `plot.*`, `edit.*`, `constraints.*`, `guides.*`, `elements.*`, `looks.*`, `layout.*`, `widgets.*` hold only what can appear in a spec; building blocks (`encodeChannel`, `makeEdit`, `registerDriver`, …) go in `authoring.*`. `compile()` turns a keyword into its factory, so every namespace member is a JSON keyword.
 - **The JSON spec is the same grammar.** `compile(json)` (`src/json/`) turns `{ "type": "bar", … }` into `plot.bar({ … })` by walking the live namespaces, so while the API changes every change must also compile from JSON:
   - A new factory is a keyword the moment it is exported, and a keyword is permanent. Name it by the conventions below.
-  - An option that takes a function, holds another factory's result or holds the author's data needs its entry in `SPEC_FUNCTIONS`, `SPEC_SLOTS` or `SPEC_OPAQUE` (`src/vocabulary.js`). A positional argument needs one in `SPEC_POSITIONAL`.
+  - An option that takes a function, holds another factory's result or holds the author's data needs its entry in `SPEC_FUNCTIONS`, `SPEC_SLOTS` or `SPEC_OPAQUE` (`src/vocabulary.ts`). A positional argument needs one in `SPEC_POSITIONAL`.
   - JSON and JS share one spelling for every keyword and option. No JSON-only alias, and no JS-only option without a stated "no JSON form".
   - `check:exports`, `test/json-*.test.js` and the `?spec=json` pass of `check:warnings` hold this. `npm run verify:browser -- --json` runs the gesture checks on charts built from JSON.
 - **`ui.*` is not grammar.** It is attached to a chart, never written in a spec, and has no JSON form: keep it out of `src/json` and out of `ElicitSpec`. A part reads the chart through `scene` / `hit` / `scale` / `edits` and writes through `control`, `emit` and `set` only.
 - **One name per thing.** No aliases, no deprecated wrappers (the library is unreleased; there is nobody to deprecate for). "Author your own X" is `custom` in every namespace.
 - **Stored specs and answers can be migrated.** Answers are saved with the version that drew them (the MCP card sends `elicitjs@<version>` with the rows). So every renamed or removed keyword, option or channel goes in `CHANGELOG.md` as `old` → `new` in the version that changes it. Never change what a row field means without a line there.
 - **The agent skill ships with the package** (`skills/elicit/`). A change to the public surface updates the skill where it names the old surface, in the same commit as the docs page.
-- **The schema owns a field's data type and domain** (`spec.schema`, `src/core/schema.js`). A channel never carries `domain` or `range`; a channel's `type` is a data type, its `scale` is the scale.
-- **Never branch on `scale.type`.** Read the capability flags `kind`, `temporal`, `invertible`. A new scale type is a case in `core/scales.js` only.
+- **The schema owns a field's data type and domain** (`spec.schema`, `src/core/schema.ts`). A channel never carries `domain` or `range`; a channel's `type` is a data type, its `scale` is the scale.
+- **Never branch on `scale.type`.** Read the capability flags `kind`, `temporal`, `invertible`. A new scale type is a case in `core/scales.ts` only.
 - **The dataset owns the data; charts and marks never do.** No `data`/`onChange` option on a mark or a chart spec, no per-feature data store. Several charts may share one dataset. Marks, edits and constraints each see one array (`tableOf(feature)`).
 - **One interaction model: `edit` + drivers.** No second interaction system, and no engine branch on a specific `pick` or edit `type` — that is what drivers are for.
 - **An edit writes a column.** Silently corrupting the elicited data is the worst failure available; never add a write site that skips `resolveChannels`.
@@ -120,12 +120,12 @@ not an `isAxis || isLegend` disjunction, when you mean "is this a chart element"
 - **An option never names a data column.** `channels` is the only place a mark names a field.
 - **Capabilities are declared, never allowlisted by type** (`cardinality`, `inverts`, `requires`, `inline`, `viewport`, …).
 - **No silent degradation.** If a mark or edit can't do what the spec asked, warn — a chart that still draws hides the bug.
-- **Diagnostics go through `warn(code, key, message, { path | at, hint })` in `core/dev.js`**: printed as `[elicit] <code>: <message>`, dedup by key, on by default, off via `setWarnings(false)` or `process.env.NODE_ENV` (keep that literal spelling — bundlers replace it). Never gate on `import.meta.env.DEV` or call `console.warn` directly.
-  - `code` is one of `WARNINGS` (`core/dev.js`), mirrored by `WarningCode` in `index.d.ts`, the docs' `/warnings` table and the skill's `warnings.md`; `test/warnings.test.js` holds all four together. Reuse a code; a new one is a public name.
+- **Diagnostics go through `warn(code, key, message, { path | at, hint })` in `core/dev.ts`**: printed as `[elicit] <code>: <message>`, dedup by key, on by default, off via `setWarnings(false)` or `process.env.NODE_ENV` (keep that literal spelling — bundlers replace it). Never gate on `import.meta.env.DEV` or call `console.warn` directly.
+  - `code` is one of `WARNINGS` (`core/dev.ts`), mirrored by `WarningCode` in `api.ts`, the docs' `/warnings` table and the skill's `warnings.md`; `test/warnings.test.js` holds all four together. Reuse a code; a new one is a public name.
   - `path` is a spec path from the root (`joinPath(feature.specPath, 'table')`; the engine stamps `specPath` on marks). `at` is relative to the current `warnScope`, which `compile` sets around each factory call and the render pass around each mark's and guide's `build`, so a factory passes `{ at: key }`.
   - `onWarning(listener)` hands hosts the record `{ code, message, path, hint, key }`.
 - **Every feature kind carries `type`** — the keyword that built it (`'bar'`, `'line.draw'`, `'clamp'`, `'rule'`).
-- **New option** — For `point`, `move` and `count`, edit the interface and factory, then run `gen:source`. For other factories update the list in `src/vocabulary.js`, the interface in `types.d.ts`, and the factory body. `check:exports` and `test/allow-lists.test.js` hold them together.
+- **New option** — For `point`, `move` and `count`, edit the interface and factory, then run `gen:source`. For other factories update the list in `src/vocabulary.ts`, the interface in `types.ts`, and the factory body. `check:exports` and `test/allow-lists.test.js` hold them together.
 
 ## Naming conventions
 

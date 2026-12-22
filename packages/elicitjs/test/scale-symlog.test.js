@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A symlog position drags like any invertible scale, and a diverging fill turns at its pivot.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

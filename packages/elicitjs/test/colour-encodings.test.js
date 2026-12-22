@@ -3,7 +3,7 @@
 // two fields get two scales, two sets of colours and two legend keys.
 import { describe, it, expect } from 'vitest';
 import { color } from 'd3';
-import { plot, setWarnings } from '../src/index.js';
+import { plot, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

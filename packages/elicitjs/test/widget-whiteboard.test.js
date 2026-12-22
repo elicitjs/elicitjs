@@ -2,7 +2,7 @@
 // widgets.whiteboard: the rows it seeds, where it places notes, and its UI preset
 // (a toolbar, port icons and a menu).
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, wait, captureWarnings } from './helpers.js';
 
 // The UI's frame throttle runs on timers: fake them, so a test waits no real time.

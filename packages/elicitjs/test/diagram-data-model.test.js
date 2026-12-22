@@ -2,7 +2,7 @@
 // The Diagrams page's data model: a relationship draws, at each end, the crow's foot
 // its column names (sourceArrow / targetArrow), each of several parts.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
+import { plot } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const spec = () => ({

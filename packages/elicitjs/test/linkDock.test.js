@@ -1,16 +1,16 @@
 // Where a link meets a node: on the outline the node mark draws. Every mark that
 // can be a node hands its outline over with its box (`nodeBox`), and every end —
 // sliding, pinned with an offset, orthogonal, on a side — is docked on it
-// (`plot/linkDock.js`). The ends pass (`plot/linkEnds.js`) chooses sides and
+// (`plot/linkDock.ts`). The ends pass (`plot/linkEnds.ts`) chooses sides and
 // spreads ends that share one.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
-import { dock, dockSide, insideOutline, screenBox, undock } from '../src/plot/linkDock.js';
-import { resolveLinkEnds, chooseSide, sidesFacing, flowAxes } from '../src/plot/linkEnds.js';
-import { LINK_SIDES, turn } from '../src/plot/linkRouter.js';
-import { boxAt } from '../src/plot/nodeBox.js';
-import { unitOutline, unitShape } from '../src/plot/shapes.js';
+import { plot } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { dock, dockSide, insideOutline, screenBox, undock } from '../src/plot/linkDock.ts';
+import { resolveLinkEnds, chooseSide, sidesFacing, flowAxes } from '../src/plot/linkEnds.ts';
+import { LINK_SIDES, turn } from '../src/plot/linkRouter.ts';
+import { boxAt } from '../src/plot/nodeBox.ts';
+import { unitOutline, unitShape } from '../src/plot/shapes.ts';
 
 const W = 400;
 const identity = {

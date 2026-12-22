@@ -3,8 +3,8 @@
 // field encodes to, between the mark's inner and outer radius, and a move on it
 // inverts the pointer's distance from the centre.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, elements, setWarnings } from '../src/index.js';
-import { axisOf, radiusExtent } from '../src/core/encoding.js';
+import { Elicit, plot, edit, elements, setWarnings } from '../src/index.ts';
+import { axisOf, radiusExtent } from '../src/core/encoding.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

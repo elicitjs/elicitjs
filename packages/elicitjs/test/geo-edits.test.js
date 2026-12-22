@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The map edits: edit.geo.createRect places and guards its box, edit.geo.draw takes its defaults.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

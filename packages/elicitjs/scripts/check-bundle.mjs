@@ -1,7 +1,7 @@
 // check-bundle — the built library must still carry its diagnostics, and the
 // package must ship it.
 //
-// Every guard reports through core/dev.js's `warn`, which prefixes `[elicit]`.
+// Every guard reports through core/dev.ts's `warn`, which prefixes `[elicit]`.
 // A build that stripped them (which happened once, when they were gated on a
 // Vite-only constant that Rollup folded to `false`) is silent in every consumer,
 // and `check:warnings` would report that silence as a PASS. grep cannot search
@@ -23,8 +23,8 @@ if (n < MIN) {
     process.exit(1);
 }
 
-// Resolve only the shipped files. The workspace uses allowJs, which can
-// hide declarations that depend on private, untyped JavaScript modules.
+// Resolve only the shipped files. In the workspace `elicitjs` is the TypeScript
+// source; the tarball holds the compiled lib/ and the entry points pack-manifest.mjs writes.
 const dir = mkdtempSync(join(tmpdir(), 'elicit-consumer-'));
 try {
     const [pack] = JSON.parse(execFileSync('npm', ['pack', '--json', '--pack-destination', dir], { encoding: 'utf8' }));

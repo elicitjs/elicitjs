@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The general `ui` parts: the context menu, proximity actions and resize handles.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { Elicit, ui, edit, plot, setWarnings } from '../src/index.js';
+import { Elicit, ui, edit, plot, setWarnings } from '../src/index.ts';
 import { flowSpec, px, steps, frame, linger, fire } from './ui-fixtures.js';
 import { tick, attach, captureWarnings, mount as mountChart } from './helpers.js';
 

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // plot.link: its shapes and curve names, the node key it reads, and a tip found on a curved body.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings, onWarning } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
-import { LINK_SHAPES } from '../src/plot/linkGeometry.js';
+import { Elicit, plot, setWarnings, onWarning } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { LINK_SHAPES } from '../src/plot/linkGeometry.ts';
 import { tick, attach, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

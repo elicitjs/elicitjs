@@ -4,9 +4,9 @@
 // jsdom has no 2D context, so the canvas side is read from a recording context.
 import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
 import * as d3 from 'd3';
-import { Elicit, plot, edit, D3Renderer, setWarnings } from '../src/index.js';
-import { paintScene } from '../src/renderers/canvas/draw.js';
-import { hitTest } from '../src/edit/pick.js';
+import { Elicit, plot, edit, D3Renderer, setWarnings } from '../src/index.ts';
+import { paintScene } from '../src/renderers/canvas/draw.ts';
+import { hitTest } from '../src/edit/pick.ts';
 import { tick, attach, mount } from './helpers.js';
 
 setWarnings(false);
@@ -138,7 +138,7 @@ describe('an effect filter on canvas', () => {
         });
         try {
             // The module asks once whether a 2D context takes a filter: this copy asks here.
-            const draw = await import('../src/renderers/canvas/draw.js?filter');
+            const draw = await import('../src/renderers/canvas/draw.ts?filter');
             const { ctx, calls } = recorder({ canvas: { width: 2000, height: 1600 }, getTransform: () => ({ a: 2, b: 0, c: 0, d: 2, e: 20, f: 20 }) });
             draw.paintScene(ctx, nodes, io);
             return calls.filter((c) => c.op === 'drawImage').map((c) => c.args.slice(5));

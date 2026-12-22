@@ -3,7 +3,7 @@
 // column, an edit declared on a channel mints its legend, selection decides the target, and
 // edit.scale.categories renames and removes categories across tables.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, elements, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, elements, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

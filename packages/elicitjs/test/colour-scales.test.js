@@ -2,9 +2,9 @@
 // Colour scales: continuous schemes keep every stop, and a constant colour takes no palette slot.
 import { describe, it, expect } from 'vitest';
 import * as d3 from 'd3';
-import { Elicit, plot, setWarnings } from '../src/index.js';
-import { createScale } from '../src/core/scales.js';
-import { schemeRange } from '../src/core/encoding.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
+import { createScale } from '../src/core/scales.ts';
+import { schemeRange } from '../src/core/encoding.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

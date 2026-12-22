@@ -2,6 +2,15 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
+## 0.8.0-alpha.0
+
+The library is now written in TypeScript. Nothing changes in how you use it: the import paths, the API and the behaviour are the same, and the package still holds plain JavaScript that runs on Node 20.11 or later.
+
+**Changed**
+- The package holds compiled files in `lib/` where it held `src/`. Code that imported a file by path from `elicitjs/src` must use a public entry point: `elicitjs`, `elicitjs/authoring`, `elicitjs/agent` or `elicitjs/dist`.
+- The compiler now checks every export against its declared type, so the declarations match what the library does.
+- `elicitjs-mcp` and the json-render, A2UI and OpenUI adapters need this version.
+
 ## 0.7.0-alpha.4
 
 **Added**

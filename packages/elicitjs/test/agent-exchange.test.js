@@ -2,8 +2,8 @@
 // Phase 3: actor-attributed changes & history, actor-aware lock predicates,
 // true dirty/touched cell tracking, exchange(chart), delta ops, and readiness predicates.
 import { describe, it, expect } from 'vitest';
-import { Elicit, compile, setWarnings } from '../src/index.js';
-import { exchange } from '../src/agent/index.js';
+import { Elicit, compile, setWarnings } from '../src/index.ts';
+import { exchange } from '../src/agent/index.ts';
 import { attach, tick } from './helpers.js';
 
 const SHARES_SPEC = {

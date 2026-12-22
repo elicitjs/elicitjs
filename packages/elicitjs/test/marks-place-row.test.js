@@ -1,7 +1,7 @@
 // placeRow: point, ellipse, shape and image read x, y, size and angle once, so the
 // box a network docks to is the one build() draws, missing values included.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
+import { plot } from '../src/index.ts';
 
 const linear = (k) => ({ encode: (v, fb) => (v == null || Number.isNaN(+v) ? fb : +v * k), invertible: true, kind: 'continuous' });
 const scales = { x: linear(10), y: linear(10) };

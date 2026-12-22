@@ -3,7 +3,7 @@
 // orbiting another changes the link's shape only a few times, and a node far away
 // moving changes no other link at all. Read through `chart.scene()`.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
+import { plot } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 // 1 data unit = 1 px; y runs up.

@@ -3,14 +3,14 @@
 // its links, `layout.tidy` lines up any table, and `layout.hierarchy.contain` is
 // the hierarchy's. Pure algorithms first (core/graph/), then the engine.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { plot, edit, layout, setWarnings } from '../src/index.js';
-import { compile } from '../src/json/index.js';
-import { layered } from '../src/core/graph/layered.js';
-import { tidyTree } from '../src/core/graph/tree.js';
-import { stress } from '../src/core/graph/stress.js';
-import { tidy } from '../src/core/graph/tidy.js';
-import { removeOverlaps, freeSpot } from '../src/core/graph/shared.js';
-import { placeNetwork } from '../src/core/graph/index.js';
+import { plot, edit, layout, setWarnings } from '../src/index.ts';
+import { compile } from '../src/json/index.ts';
+import { layered } from '../src/core/graph/layered.ts';
+import { tidyTree } from '../src/core/graph/tree.ts';
+import { stress } from '../src/core/graph/stress.ts';
+import { tidy } from '../src/core/graph/tidy.ts';
+import { removeOverlaps, freeSpot } from '../src/core/graph/shared.ts';
+import { placeNetwork } from '../src/core/graph/index.ts';
 import { mount } from './helpers.js';
 
 // ── helpers ──────────────────────────────────────────────────────────────────

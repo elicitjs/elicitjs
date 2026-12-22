@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.duplicate: Alt+drag (by default) clones a mark with its data and drags the copy.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, layout, constraints, compile, recorder, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, layout, constraints, compile, recorder, setWarnings } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 setWarnings(false);

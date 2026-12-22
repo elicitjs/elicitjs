@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // A finger is bigger and less steady than a mouse: small marks get a touch target.
 import { describe, it, expect } from 'vitest';
-import { hitTest, hitTestTouch, TOUCH_REACH } from '../src/edit/pick.js';
-import { bindPointerEvents } from '../src/renderers/pointer.js';
-import { tapDistance, CLICK_DISTANCE, TOUCH_TAP_DISTANCE } from '../src/renderers/shared.js';
-import { guides } from '../src/index.js';
+import { hitTest, hitTestTouch, TOUCH_REACH } from '../src/edit/pick.ts';
+import { bindPointerEvents } from '../src/renderers/pointer.ts';
+import { tapDistance, CLICK_DISTANCE, TOUCH_TAP_DISTANCE } from '../src/renderers/shared.ts';
+import { guides } from '../src/index.ts';
 
 const dot = (cx, cy, index, r = 5) => ({ type: 'circle', cx, cy, r, featureId: 'f', index, editable: true });
 

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // Removing a node of a tree removes every row inside it, its nesting rows and every
-// link that ends at a removed row, as one step (`removedInside` in core/hierarchy.js,
-// run by `checkRows` in core/engine/tables.js, so every write path gets it).
+// link that ends at a removed row, as one step (`removedInside` in core/hierarchy.ts,
+// run by `checkRows` in core/engine/tables.ts, so every write path gets it).
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
+import { Elicit, plot, edit } from '../src/index.ts';
 import { attach, captureWarnings, tick } from './helpers.js';
 
 const nest = (child, parent) => ({ child, parent });

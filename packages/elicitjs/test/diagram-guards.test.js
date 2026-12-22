@@ -3,7 +3,7 @@
 // (the size is the box's, not the title's), and click-to-create edits on several
 // marks over one table, which a commit-only edit never is.
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit } from '../src/index.js';
+import { plot, layout, edit } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const group = (d) => d.kind === 'group';

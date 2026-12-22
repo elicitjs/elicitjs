@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // plot.waffle: the shapes it takes, its cell layout, and a value outside its domain.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
-import { waffleLayout } from '../src/plot/waffle.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
+import { waffleLayout } from '../src/plot/waffle.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
-import { outlineNodes, resolveEffects } from '../src/core/effects.js';
+import { outlineNodes, resolveEffects } from '../src/core/effects.ts';
 
 describe('an unknown shape', () => {
     beforeEach(() => { setWarnings(false); });

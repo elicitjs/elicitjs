@@ -3,7 +3,7 @@
 // by string, by `extends`), the axis/grid/panel/legend tokens, and the typography
 // that reaches a text node. Named themes after Flint (microsoft/flint-chart).
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, elements, guides, themes, resolveTheme, setTheme, setWarnings } from '../src/index.js';
+import { Elicit, plot, elements, guides, themes, resolveTheme, setTheme, setWarnings } from '../src/index.ts';
 import { tick, attach, mount } from './helpers.js';
 
 setWarnings(false);

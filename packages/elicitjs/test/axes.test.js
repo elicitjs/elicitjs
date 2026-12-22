@@ -2,8 +2,8 @@
 // Axes and grids: axis titles and the room they reserve, tick label paint, and how an axis and a
 // grid share their ticks.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, elements, setWarnings } from '../src/index.js';
-import { resolveTheme } from '../src/core/theme.js';
+import { Elicit, plot, elements, setWarnings } from '../src/index.ts';
+import { resolveTheme } from '../src/core/theme.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

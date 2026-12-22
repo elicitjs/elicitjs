@@ -14,8 +14,8 @@ for the current API. Native HTML controls and live assistive technology testing 
 
 ## Coverage matrix for the first implementation
 
-The [vocabulary](packages/elicitjs/src/vocabulary.js) lists option sets for 31 mark
-families, 55 edits, 27 widgets and four elements. The [17 drivers](packages/elicitjs/src/edit/drivers/index.js)
+The [vocabulary](packages/elicitjs/src/vocabulary.ts) lists option sets for 31 mark
+families, 55 edits, 27 widgets and four elements. The [17 drivers](packages/elicitjs/src/edit/drivers/index.ts)
 interpret gestures. Direct edits and the nearest and sweep drivers can already target
 a row. The probe driver now accepts a single encoded value for a choice or slider.
 The HTML UI layer includes actions, context menus, grips and network and set presets.
@@ -91,7 +91,7 @@ that change an answer.
 | Follow changes | `chart.on()` reports changes to data, selection, stage and rendering. |
 | Select and undo | Linked charts share selection and undo history through the dataset. |
 | Use the keyboard | Both renderers provide arrow-key adjustments and keyboard activation for some interactions. |
-| Reduce motion | [Chart motion](packages/elicitjs/src/core/motion.js) respects the system preference for reduced motion. |
+| Reduce motion | [Chart motion](packages/elicitjs/src/core/motion.ts) respects the system preference for reduced motion. |
 | Read names, roles and values | Some HTML controls expose accessible names and state. Chart objects need consistent semantics. |
 | Navigate with a screen reader | The library needs a consistent reading order and a way to explore meaningful objects. |
 | Use Canvas | Canvas takes keyboard focus and inline text editing as SVG does. |
@@ -99,11 +99,11 @@ that change an answer.
 
 The source review identified three initial gaps.
 
-- The [SVG renderer](packages/elicitjs/src/renderers/d3-renderer/gestures.js#L584)
+- The [SVG renderer](packages/elicitjs/src/renderers/d3-renderer/gestures.ts#L584)
   now reserves the button role for click edits. Focus outlines default to on.
-- The [Canvas renderer](packages/elicitjs/src/renderers/canvas/index.js#L43)
-  now focuses and edits the objects that SVG does (`canvas/focus.js`).
-- The [external control API](packages/elicitjs/src/core/engine/api.js#L154) now accepts unnamed
+- The [Canvas renderer](packages/elicitjs/src/renderers/canvas/index.ts#L43)
+  now focuses and edits the objects that SVG does (`canvas/focus.ts`).
+- The [external control API](packages/elicitjs/src/core/engine/api.ts#L154) now accepts unnamed
   edit descriptors. Some controls still take pixel coordinates.
 
 ## 2. Architecture
@@ -229,7 +229,7 @@ The following sketches illustrate proposed APIs. Names and return types may chan
 
 ### A semantic read API
 
-Build `chart.semantics()` on the existing [chart read surface](packages/elicitjs/src/core/engine/view.js).
+Build `chart.semantics()` on the existing [chart read surface](packages/elicitjs/src/core/engine/view.ts).
 Return meaningful objects and relationships in reading order. Give each object a stable
 identity across renders, a formatted value, state and available actions.
 
@@ -606,7 +606,7 @@ broad accessibility claims.
 
 ## 12. First prototype
 
-Start with the [allocation widget](packages/elicitjs/src/widgets/allocation.js).
+Start with the [allocation widget](packages/elicitjs/src/widgets/allocation.ts).
 A single task exercises numerical editing, multiple objects, derived totals, redistribution,
 feedback, shared datasets, focus and undo history.
 

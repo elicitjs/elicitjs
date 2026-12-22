@@ -1,8 +1,8 @@
 // The dataset's lock: a bad `spec.lock` value warns, and `ds.set` on a locked row
 // refuses the write and says so.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, setWarnings } from '../src/index.js';
-import { resolveLock } from '../src/core/lock.js';
+import { Elicit, setWarnings } from '../src/index.ts';
+import { resolveLock } from '../src/core/lock.ts';
 import { captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

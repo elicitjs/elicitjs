@@ -2,7 +2,7 @@
 // A sticker draws one rounded box and one label node per row, and paints each note
 // whole: box, label, box, label.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

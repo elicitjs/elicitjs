@@ -12,6 +12,17 @@ const require = createRequire(import.meta.url);
 /** The elicitjs package folder (the real path, so its own node_modules resolve). */
 export const LIB_DIR = path.dirname(fs.realpathSync(require.resolve('elicitjs/package.json')));
 
+/** The folder of the library's entry: its TypeScript source, src/, in this repo and the
+ *  compiled lib/ in the package npm serves. */
+export const LIB_ENTRY_DIR = path.dirname(fs.realpathSync(require.resolve('elicitjs')));
+
+/** The text of a declaration file beside the entry: `api` (the public API) or `types`. */
+export function libDeclarations(name) {
+    const file = [`${name}.ts`, `${name}.d.ts`].map((f) => path.join(LIB_ENTRY_DIR, f)).find((f) => fs.existsSync(f));
+    if (!file) throw new Error(`elicitjs has no ${name}.d.ts beside its entry in ${LIB_ENTRY_DIR}`);
+    return fs.readFileSync(file, 'utf8');
+}
+
 export const DOCS_SITE = 'https://elicitjs.github.io';
 
 export function libVersion() {

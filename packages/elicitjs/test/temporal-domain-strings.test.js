@@ -2,7 +2,7 @@
 // Dates where the schema is normalised, so clamping, the seed check and
 // setDomain all see one form. A string that is not a date is reported.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, compile, onWarning } from '../src/index.js';
+import { Elicit, compile, onWarning } from '../src/index.ts';
 
 /** @type {any[]} */
 let seen = [];

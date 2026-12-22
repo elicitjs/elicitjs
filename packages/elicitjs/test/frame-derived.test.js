@@ -6,8 +6,8 @@
 //   a categorical field   a point frame scale: categories spread evenly over the
 //                         range, inverting to the nearest one
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { createFrameScale } from '../src/core/scales.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { createFrameScale } from '../src/core/scales.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

@@ -3,7 +3,7 @@
 // the chart keeps its declared size and the plot shrinks. A gradient fill rides
 // on the node and is painted through <defs>.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
 import { tick, attach, mount, captureWarnings } from './helpers.js';
 
 setWarnings(false);

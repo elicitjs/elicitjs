@@ -2,7 +2,7 @@
 // cornerRadius on bar, rect and sticker: an option, a theme token or a channel; a field
 // on it reads as pixels unless it states a scale; the old names warn.
 import { describe, it, expect, beforeEach } from 'vitest';
-import { Elicit, plot, compile, setWarnings } from '../src/index.js';
+import { Elicit, plot, compile, setWarnings } from '../src/index.ts';
 import { tick, attach, captureWarnings, mount as mountSpec } from './helpers.js';
 
 // Inner plot 300x200.

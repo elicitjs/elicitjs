@@ -1,4 +1,4 @@
-// The JSON grammar tables in src/vocabulary.js name real things. `check:exports`
+// The JSON grammar tables in src/vocabulary.ts name real things. `check:exports`
 // holds them to the declarations (an option that takes a function must be listed);
 // this is the other direction: a listed option must exist.
 import { describe, it, expect } from 'vitest';
@@ -7,10 +7,10 @@ import {
     MARK_OPTIONS, MARK_SHORTHANDS, MARK_UNIVERSAL_OPTIONS, ELEMENT_OPTIONS, GUIDE_OPTIONS,
     EDIT_OPTIONS, EDIT_UNIVERSAL_OPTIONS, CONSTRAINT_OPTIONS,
     LAYOUT_OPTIONS, LAYOUT_UNIVERSAL_OPTIONS,
-} from '../src/vocabulary.js';
-import { DATASET_KEYS, CHART_KEYS } from '../src/core/guards.js';
-import { keywordTables } from '../src/json/keywords.js';
-import { NAMESPACES } from '../src/json/index.js';
+} from '../src/vocabulary.ts';
+import { DATASET_KEYS, CHART_KEYS } from '../src/core/guards.ts';
+import { keywordTables } from '../src/json/keywords.ts';
+import { NAMESPACES } from '../src/json/index.ts';
 
 const tables = keywordTables(NAMESPACES);
 

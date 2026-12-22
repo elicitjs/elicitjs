@@ -4,9 +4,9 @@
 import { describe, it, expect } from 'vitest';
 import {
     LINK_MARKERS, LINK_MARKER_NAMES, markerFor, markerShape, placeMarker, markerNodes,
-} from '../src/plot/linkMarkers.js';
+} from '../src/plot/linkMarkers.ts';
 
-// The arrowhead `link.js` draws today, as its three vertices.
+// The arrowhead `link.ts` draws today, as its three vertices.
 function arrowVertices(x, y, dir, size) {
     const w = size * 0.5;
     return [

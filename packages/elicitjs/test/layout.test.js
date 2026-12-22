@@ -2,9 +2,9 @@
 // Spatial layout processes (`layout.*`), pure-data `constraints.contain`, and
 // `mark.contains` sugar across tables, networks and hierarchies.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, constraints, layout, setWarnings } from '../src/index.js';
-import { scopeTakes } from '../src/core/fit.js';
-import { slotsOf } from '../src/core/arrange.js';
+import { Elicit, plot, edit, constraints, layout, setWarnings } from '../src/index.ts';
+import { scopeTakes } from '../src/core/fit.ts';
+import { slotsOf } from '../src/core/arrange.ts';
 import { attach, mount, tick, captureWarnings } from './helpers.js';
 
 setWarnings(false);

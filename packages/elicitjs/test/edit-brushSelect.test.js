@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.brushSelect: marquee/lasso/1D selection across scales, and moving selected rows together.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, elements, edit, layout, compile, recorder, setWarnings } from '../src/index.js';
+import { Elicit, plot, elements, edit, layout, compile, recorder, setWarnings } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 setWarnings(false);

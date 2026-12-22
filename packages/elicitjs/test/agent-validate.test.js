@@ -2,8 +2,8 @@
 // validateSpec() and auditSpec(): collect-all static validation, fuzzy keyword
 // suggestions, catalog allowlist checks, and pre-flight elicitation quality audits.
 import { describe, it, expect } from 'vitest';
-import { compile } from '../src/index.js';
-import { validateSpec, auditSpec, createCatalog, closestKeywords } from '../src/agent/index.js';
+import { compile } from '../src/index.ts';
+import { validateSpec, auditSpec, createCatalog, closestKeywords } from '../src/agent/index.ts';
 
 const SHARES = {
     width: 420,

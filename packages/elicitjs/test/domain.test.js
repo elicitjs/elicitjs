@@ -2,11 +2,11 @@
 // A field's domain: inferred from the rows, the limit on a write, and a declared
 // domain written high-to-low (`[10, 0]`), which reverses its axis.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { resolveScales } from '../src/core/resolve.js';
-import { inferDomainFromValues, unionDomains } from '../src/core/encoding.js';
-import { createScale } from '../src/core/scales.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { resolveScales } from '../src/core/resolve.ts';
+import { inferDomainFromValues, unionDomains } from '../src/core/encoding.ts';
+import { createScale } from '../src/core/scales.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

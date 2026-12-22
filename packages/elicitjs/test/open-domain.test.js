@@ -4,7 +4,7 @@
 // holds on every path that puts rows in the table (seed, ds.set, setData, undo),
 // in every chart on the dataset. A closed domain stays the declared list.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 const fruitSchema = (extra = {}) => ({

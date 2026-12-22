@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// Typing into a mark on a canvas: the same editor as SVG (renderers/editor.js), laid
+// Typing into a mark on a canvas: the same editor as SVG (renderers/editor.ts), laid
 // over the canvas. What the editor does with the text is tested in renderer-svg-editor.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mountCanvas } from './helpers.js';
 
 setWarnings(false);

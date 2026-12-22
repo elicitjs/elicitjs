@@ -4,7 +4,7 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 
 ## Phase 1 — Agent-Proof Validation, Batched Diagnostics & Lossless Repair
 
-- [x] **1.1 Fuzzy keyword suggestions in `compile()`** — replace full keyword dumps in `packages/elicitjs/src/json/compile.js` with top-N closest matches ("Did you mean…").
+- [x] **1.1 Fuzzy keyword suggestions in `compile()`** — replace full keyword dumps in `packages/elicitjs/src/json/compile.ts` with top-N closest matches ("Did you mean…").
 - [x] **1.2 Collect-all `validateSpec(json, options?)`** — non-throwing static validator walking slots, keywords, options, channels, `expr` syntax/variables, schema/data consistency, and catalog restrictions in one pass with `{ code, path, message, hint, suggestions }`.
 - [x] **1.3 Deterministic lossless `repairSpec(json, options?)`** — opt-in agent-boundary normalizer returning `{ spec, repairs, unfixed }` (hoist misplaced `constraints` / `domain`, wrap bare objects in array slots, normalize singular root keys, string edit/widget shorthands, case-only keyword slips, standard Vega/D3 `color`/`r` aliases; optional `lossy: true` for seed clamping / `maintainSum` scaling / `maxWidth`).
 - [x] **1.4 Pre-flight elicitation audit (`auditSpec`)** — promote and expand `packages/mcp/src/design.js` into `elicitjs/agent`: check seed values against `schema` domains, `clamp`, `ordering`, `monotonic`, `snap`, and `maintainSum`; detect missing choice lists, missing `title`/`caption`, card width limits, dead marks, colliding drag edits, and overlapping initial point handles.
@@ -14,7 +14,7 @@ Living roadmap for making ElicitJS a robust, embeddable interactive input genera
 
 - [x] **2.1 `elicitjs/agent` subpath export** — zero Node-only dependencies (works in browsers, Edge runtimes, and Node), full `.d.ts` typings, strict `NodeNext` / `Bundler` verification in `check:bundle`.
 - [x] **2.2 `createCatalog(options?)` with scoped prompt & schema compilers** — curate subsets by preset (`questions`, `boards`, `quantitative`, `spatial`, `diagrams`, `glyphs`, `full`) or explicit allowlists; `catalog.prompt()` compiles token-budgeted instructions from live vocabulary and schema metadata; `catalog.schema({ target: 'json-schema' | 'structured' })` prunes `spec.schema.json` to reachable `$defs` and lowers for LLM structured outputs.
-- [x] **2.3 Promote `patchSpec` & semantic `readback` into `elicitjs/agent`** — single source of truth shared by `packages/mcp` (`specs.js`, `ui/src/readback.js`) and non-MCP apps.
+- [x] **2.3 Promote `patchSpec` & semantic `readback` into `elicitjs/agent`** — single source of truth shared by `packages/mcp` (`specs.js`, `ui/src/readback.ts`) and non-MCP apps.
 - [x] **2.4 Tests, docs & verification** — unit tests for `elicitjs/agent`, `check:exports`, `check:bundle`, `typecheck`, `npm test`, `test:mcp`, and docs/AGENTS updates.
 
 ## Phase 3 — Core Co-Authoring & Exchange Protocol (`exchange(chart)`)
@@ -50,4 +50,4 @@ Carried forward from the retired `packages/mcp/PROPOSAL.md` (Phases 0–4 of tha
 
 - [ ] **App-provided tools adapter** — bind `exchange(chart)` directly to MCP Apps app-provided tools once the draft spec stabilizes across hosts.
 - [ ] **Additional transports** — localhost WebSocket page for terminal agents (true push) and streamable HTTP with a pluggable session store.
-- [ ] **Distribution & CSP** — `.mcpb` packaging, a d3-inlined standalone browser bundle for zero-bundler pages, and exposing scene-node image `href`s via `view.js` so hosts can auto-populate `_meta.ui.csp.resourceDomains` for map tiles.
+- [ ] **Distribution & CSP** — `.mcpb` packaging, a d3-inlined standalone browser bundle for zero-bundler pages, and exposing scene-node image `href`s via `view.ts` so hosts can auto-populate `_meta.ui.csp.resourceDomains` for map tiles.

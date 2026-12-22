@@ -3,8 +3,8 @@
 // over nested rows (links lifted to the rows it places, containers as blocks, room
 // for link labels). Each layout of its own output moves nothing.
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit } from '../src/index.js';
-import { layered } from '../src/core/graph/layered.js';
+import { plot, layout, edit } from '../src/index.ts';
+import { layered } from '../src/core/graph/layered.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 // x and y run in pixels (y down); w and h are pixels.

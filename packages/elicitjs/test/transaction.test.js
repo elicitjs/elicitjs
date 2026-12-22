@@ -2,7 +2,7 @@
 // `transaction()` holds one undo entry open across any number of commits, whoever
 // makes them: `set`, a control, a gesture.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit } from '../src/index.js';
+import { Elicit, plot, edit } from '../src/index.ts';
 import { tick, mount, attach } from './helpers.js';
 
 const spec = () => ({

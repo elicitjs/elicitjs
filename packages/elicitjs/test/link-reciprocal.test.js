@@ -3,7 +3,7 @@
 // way each row runs: a reciprocal pair (a→b, b→a) never draws on top of itself,
 // on an undirected table or a directed one.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

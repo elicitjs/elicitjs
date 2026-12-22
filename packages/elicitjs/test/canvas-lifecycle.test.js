@@ -3,9 +3,9 @@
 // destroy, mounting into a new container, a device-pixel-ratio change, and the
 // image cache. jsdom has no 2D context, so the tests hand it a recorder.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { CanvasRenderer, setWarnings } from '../src/index.js';
-import { bindPointerEvents } from '../src/renderers/pointer.js';
-import { paintScene, IMAGE_CACHE_SIZE } from '../src/renderers/canvas/draw.js';
+import { CanvasRenderer, setWarnings } from '../src/index.ts';
+import { bindPointerEvents } from '../src/renderers/pointer.ts';
+import { paintScene, IMAGE_CACHE_SIZE } from '../src/renderers/canvas/draw.ts';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 setWarnings(false);

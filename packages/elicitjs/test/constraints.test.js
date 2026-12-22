@@ -2,11 +2,11 @@
 // The dataset's constraints in general, and the smaller rules: clamp, snap, spacing,
 // ordering, count and unique.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.js';
-import { applyConstraint } from '../src/constraints/define.js';
-import { createTables } from '../src/core/engine/tables.js';
-import { normalizeSchema } from '../src/core/schema.js';
-import { createDataset } from '../src/core/dataset.js';
+import { Elicit, plot, edit, constraints, setWarnings } from '../src/index.ts';
+import { applyConstraint } from '../src/constraints/define.ts';
+import { createTables } from '../src/core/engine/tables.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { createDataset } from '../src/core/dataset.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

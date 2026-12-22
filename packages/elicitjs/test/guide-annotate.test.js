@@ -2,8 +2,8 @@
 // guides.annotate and an edit's guide: { annotate }: an annotation beside the plot (or inside
 // it) with a line to what it is about.
 import { describe, it, expect, vi } from 'vitest';
-import { plot, edit, guides } from '../src/index.js';
-import { compile } from '../src/json/index.js';
+import { plot, edit, guides } from '../src/index.ts';
+import { compile } from '../src/json/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const MARGINS = { top: 16, right: 16, bottom: 32, left: 40 };
@@ -47,7 +47,7 @@ describe('guides.annotate', () => {
         });
         document.body.style.fontFamily = 'Wide';
         try {
-            const E = await import('../src/index.js');
+            const E = await import('../src/index.ts');
             const band = async (opts) => {
                 const chart = E.Elicit(bars({ guides: [E.guides.annotate('Drag a bar', { side: 'right' })], ...opts }));
                 document.body.appendChild(chart.dom());

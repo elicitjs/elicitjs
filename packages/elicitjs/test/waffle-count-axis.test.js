@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A waffle's count axis: drawn only when asked for, with ticks in data units.
 import { describe, it, expect } from 'vitest';
-import { plot, setWarnings } from '../src/index.js';
+import { plot, setWarnings } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 setWarnings(false);

@@ -2,9 +2,9 @@
 // A tile view has a ceiling on how many tiles it asks for. A `minZoom` far past
 // what the view needs falls back to the deepest zoom under the ceiling, and says so.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, onWarning, setWarnings } from '../src/index.js';
-import { createProjection } from '../src/core/projection.js';
-import { tileCover } from '../src/core/tiles.js';
+import { Elicit, plot, onWarning, setWarnings } from '../src/index.ts';
+import { createProjection } from '../src/core/projection.ts';
+import { tileCover } from '../src/core/tiles.ts';
 import { tick, attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

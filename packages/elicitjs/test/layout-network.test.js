@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // layout.network.force and layout.network.tree: where they put nodes, that a run on their own output moves nothing, and their options.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, layout, setWarnings } from '../src/index.js';
-import { tidyTree } from '../src/core/graph/tree.js';
-import { stress } from '../src/core/graph/stress.js';
-import { placeNetwork } from '../src/core/graph/index.js';
+import { plot, layout, setWarnings } from '../src/index.ts';
+import { tidyTree } from '../src/core/graph/tree.ts';
+import { stress } from '../src/core/graph/stress.ts';
+import { placeNetwork } from '../src/core/graph/index.ts';
 import { mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

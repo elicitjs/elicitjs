@@ -2,7 +2,7 @@
 // `chart.control(name, i)`: driving a named edit from outside the chart, through the
 // same scales, constraints and history a pointer goes through.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, constraints, setWarnings } from '../src/index.js';
+import { plot, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 setWarnings(false);

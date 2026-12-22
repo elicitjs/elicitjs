@@ -1,0 +1,481 @@
+// linkGeometry.ts — the shapes a link can take between its two endpoints.
+//
+// One table keyed by kind: a new connector style is a row here, never a branch in
+// link's build(). Each row is `{ anchors, build }`; `build(seg, bow, opts)` returns
+//
+//   { d?, points?, curve?, hit?, start, end, mid, tangentIn, tangentOut }
+//
+//   anchors: 'chord'  `seg` runs between the two ends.
+//   anchors: 'box'    `seg` is the two node centres; the route between the two
+//                     resolved ends, found for the whole table, is `opts.route`.
+//
+// `start`/`end` are the shape's own endpoints, where arrowheads and handles go;
+// `mid` is where the label sits; the tangents are unit vectors arrowheads point
+// down. Prefer `points`: only polylines are pickable and canvas-drawable, so a `d`
+// shape also returns a sampled `hit` polyline (plot/hitpath.ts).
+//
+// `bow` is a signed apex offset as a fraction of the chord (as in plot/curve.ts);
+// 0 is straight.
+
+import { sampleQuadratic, sampleCubic } from './hitpath.ts';
+import { SIDE_NORMALS, LINK_SIDES, fromBox, turn } from './linkRouter.ts';
+
+// How many segments a rounded corner is sampled into.
+const CORNER_SAMPLES = 6;
+
+// Re-exported from the router so a mark imports its link vocabulary from here.
+export { LINK_SIDES };
+
+export type LinkShape = {
+    /** authored SVG path */
+    d?: string;
+    /** polyline the renderer interpolates */
+    points?: [number, number][];
+    /** d3 curve name for `points` */
+    curve?: string;
+    /** sampled polyline for the grab path */
+    hit?: [number, number][];
+    /** the shape's own source endpoint */
+    start: { x: number, y: number };
+    /** the shape's own target endpoint */
+    end: { x: number, y: number };
+    /** where a label sits */
+    mid: { x: number, y: number };
+    /** unit vector into the source end */
+    tangentIn: { x: number, y: number };
+    /** unit vector out of the target end */
+    tangentOut: { x: number, y: number };
+    /** where a label may sit, when not on the drawn line (a loop's label sits past its apex) */
+    labelPath?: [number, number][];
+};
+
+export type LinkSegment = { x1: number; y1: number; x2: number; y2: number };
+
+/** A node's rectangle in scene coordinates, as centre plus half-extents. */
+export type LinkBox = {
+    cx: number;
+    cy: number;
+    hw: number;
+    hh: number;
+    /** turned about its centre, math degrees */
+    angle?: number;
+};
+
+export type LinkShapeOptions = {
+    /** how far a self-loop reaches from its node */
+    loopRadius?: number;
+    /** corner rounding for the routed kinds */
+    cornerRadius?: number;
+    /** the source node's box (box-anchored kinds) */
+    source?: LinkBox;
+    /** the target node's box */
+    target?: LinkBox;
+    /** clearance from the source edge, in px */
+    sourceGap?: number;
+    /** clearance from the target edge, in px */
+    targetGap?: number;
+    /** a self-loop's node: the outline point `along` px clockwise from a side's midpoint */
+    dock?: (side: string, along: number) => { x: number, y: number };
+    /** a pinned source edge's outward normal, for a curved kind's tangent */
+    sourceNormal?: { x: number, y: number };
+    /** a pinned target edge's outward normal */
+    targetNormal?: { x: number, y: number };
+    /** a routed kind's polyline, found over the whole table */
+    route?: [number, number][] | null;
+    /** the edge a self-loop leaves by (`loopSides`) */
+    loopOut?: string;
+    /** the edge a self-loop returns by */
+    loopIn?: string;
+    /** how many loops sit inside this one on its edge */
+    nest?: number;
+};
+
+/** A unit vector, guarding the degenerate zero-length case. */
+function unit(dx: number, dy: number): { x: number, y: number } {
+    const len = Math.hypot(dx, dy) || 1;
+    return { x: dx / len, y: dy / len };
+}
+
+/** The straight-chord tangent, shared by every kind whose ends run along the chord. */
+function chordTangent(seg: LinkSegment): { x: number, y: number } {
+    return unit(seg.x2 - seg.x1, seg.y2 - seg.y1);
+}
+
+/** A straight line, as `points`. */
+function lineShape(seg: LinkSegment): LinkShape {
+    const t = chordTangent(seg);
+    return {
+        points: [[seg.x1, seg.y1], [seg.x2, seg.y2]],
+        curve: 'linear',
+        start: { x: seg.x1, y: seg.y1 },
+        end: { x: seg.x2, y: seg.y2 },
+        mid: { x: (seg.x1 + seg.x2) / 2, y: (seg.y1 + seg.y2) / 2 },
+        tangentIn: t,
+        tangentOut: t,
+    };
+}
+
+/**
+ * An elbow connector, as an explicit polyline. The jog sits `0.5 + bow` of the way
+ * across (not d3's fixed midpoint), so separated pairs don't overlap.
+ *
+ *   step         out along x, jog, in along x   (the jog is what `bow` moves)
+ *   stepAfter    all the way along x, then y
+ *   stepBefore   along y first, then x
+ *
+ * The pinned variants ignore `bow`. Tangents are axis-aligned, so arrowheads sit square.
+ */
+function stepShape(name: string): (seg: LinkSegment, bow: number) => LinkShape {
+    return (seg, bow) => {
+        const dx = seg.x2 - seg.x1;
+        const dy = seg.y2 - seg.y1;
+        const sx = Math.sign(dx) || 1;
+        const sy = Math.sign(dy) || 1;
+        const horizontal = { x: sx, y: 0 };
+        const vertical = { x: 0, y: sy };
+
+        let points: [number, number][];
+        let tangentIn: { x: number, y: number };
+        let tangentOut: { x: number, y: number };
+
+        if (name === 'stepAfter') {
+            points = [[seg.x1, seg.y1], [seg.x2, seg.y1], [seg.x2, seg.y2]];
+            tangentIn = horizontal;
+            tangentOut = vertical;
+        } else if (name === 'stepBefore') {
+            points = [[seg.x1, seg.y1], [seg.x1, seg.y2], [seg.x2, seg.y2]];
+            tangentIn = vertical;
+            tangentOut = horizontal;
+        } else {
+            // Keep the jog inside the span.
+            const t = Math.min(0.85, Math.max(0.15, 0.5 + bow));
+            const xm = seg.x1 + dx * t;
+            points = [[seg.x1, seg.y1], [xm, seg.y1], [xm, seg.y2], [seg.x2, seg.y2]];
+            tangentIn = horizontal;
+            tangentOut = horizontal;
+        }
+
+        return {
+            points,
+            curve: 'linear',
+            start: { x: seg.x1, y: seg.y1 },
+            end: { x: seg.x2, y: seg.y2 },
+            // Halfway along the elbow, so the label sits on the line.
+            mid: polylineMid(points),
+            tangentIn,
+            tangentOut,
+        };
+    };
+}
+
+/** A quadratic bowed to one side. */
+function arcShape(seg: LinkSegment, bow: number): LinkShape {
+    const mx = (seg.x1 + seg.x2) / 2;
+    const my = (seg.y1 + seg.y2) / 2;
+    const dx = seg.x2 - seg.x1;
+    const dy = seg.y2 - seg.y1;
+    // Control point offset along the chord's normal.
+    const cx = mx - dy * bow;
+    const cy = my + dx * bow;
+    return {
+        d: `M${seg.x1},${seg.y1}Q${cx},${cy} ${seg.x2},${seg.y2}`,
+        hit: sampleQuadratic([seg.x1, seg.y1], [cx, cy], [seg.x2, seg.y2]),
+        start: { x: seg.x1, y: seg.y1 },
+        end: { x: seg.x2, y: seg.y2 },
+        // The curve's point at t=0.5, so the label sits on the line.
+        mid: { x: 0.25 * seg.x1 + 0.5 * cx + 0.25 * seg.x2, y: 0.25 * seg.y1 + 0.5 * cy + 0.25 * seg.y2 },
+        tangentIn: unit(cx - seg.x1, cy - seg.y1),
+        tangentOut: unit(seg.x2 - cx, seg.y2 - cy),
+    };
+}
+
+/**
+ * A cubic S-curve whose tangents leave both ends along the chord's dominant axis
+ * (or a pinned edge's normal), bent to one side by `bow`. A `bow` of 0 is still a curve.
+ * @param opts `sourceNormal`/`targetNormal` for a pinned end
+ */
+function bezierShape(seg: LinkSegment, bow: number, opts: LinkShapeOptions = {}): LinkShape {
+    const dx = seg.x2 - seg.x1;
+    const dy = seg.y2 - seg.y1;
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    // Control-point reach: half the dominant span.
+    const reach = (horizontal ? Math.abs(dx) : Math.abs(dy)) * 0.5;
+    // A pinned end leaves perpendicular to its edge.
+    const nA = opts.sourceNormal;
+    const nB = opts.targetNormal;
+    // A pinned edge facing away from the other end gets a short arm, so it doesn't loop.
+    const chord = Math.hypot(dx, dy);
+    const armOf = (toward: number) =>
+        (toward < 0 ? Math.min(reach, Math.max(20, chord * 0.2)) : reach);
+    const armA = nA ? armOf(nA.x * dx + nA.y * dy) : reach;
+    const armB = nB ? armOf(-(nB.x * dx + nB.y * dy)) : reach;
+    // The bow pushes both control points off the chord, to its left for a positive
+    // bow as an arc does, so its middle sits as far off as an arc's apex: a → b and
+    // b → a part.
+    const sx = -dy * bow * 2 / 3, sy = dx * bow * 2 / 3;
+    const c1 = nA
+        ? [seg.x1 + nA.x * armA + sx, seg.y1 + nA.y * armA + sy]
+        : horizontal
+            ? [seg.x1 + Math.sign(dx || 1) * reach + sx, seg.y1 + sy]
+            : [seg.x1 + sx, seg.y1 + Math.sign(dy || 1) * reach + sy];
+    const c2 = nB
+        ? [seg.x2 + nB.x * armB + sx, seg.y2 + nB.y * armB + sy]
+        : horizontal
+            ? [seg.x2 - Math.sign(dx || 1) * reach + sx, seg.y2 + sy]
+            : [seg.x2 + sx, seg.y2 - Math.sign(dy || 1) * reach + sy];
+    const p1 = [seg.x1, seg.y1] as [number, number];
+    const p2 = [seg.x2, seg.y2] as [number, number];
+    const cc1 = c1 as [number, number];
+    const cc2 = c2 as [number, number];
+    return {
+        d: `M${seg.x1},${seg.y1}C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${seg.x2},${seg.y2}`,
+        hit: sampleCubic(p1, cc1, cc2, p2),
+        start: { x: seg.x1, y: seg.y1 },
+        end: { x: seg.x2, y: seg.y2 },
+        // A cubic at t=0.5.
+        mid: {
+            x: 0.125 * seg.x1 + 0.375 * c1[0] + 0.375 * c2[0] + 0.125 * seg.x2,
+            y: 0.125 * seg.y1 + 0.375 * c1[1] + 0.375 * c2[1] + 0.125 * seg.y2,
+        },
+        tangentIn: unit(c1[0] - seg.x1, c1[1] - seg.y1),
+        tangentOut: unit(seg.x2 - c2[0], seg.y2 - c2[1]),
+    };
+}
+
+/** How far past a loop's apex its label's centre sits, in px. */
+const LOOP_LABEL_GAP = 12;
+
+/**
+ * A self-loop, used whenever a row's source and target are the same node. With a
+ * box and `loopOut`/`loopIn` (from `loopSides`) it docks on the node: a teardrop
+ * off one edge, or an elbow around the node between two edges. Each `nest` pushes
+ * it 60% of `radius` further out. With no box, a teardrop above the centre, its
+ * side following the bow's sign.
+ * @param seg the node centre (`x1`/`y1`)
+ * @param radius how far the loop reaches from the node, in px
+ */
+function loopShape(seg: LinkSegment, bow: number, radius: number, opts: LinkShapeOptions = {}): LinkShape {
+    const box = opts.source;
+    const R = radius * (1 + 0.6 * (opts.nest || 0));
+    if (!box || !opts.loopOut) {
+        const x = seg.x1;
+        const y = seg.y1;
+        const dir = bow < 0 ? -1 : 1;
+        const w = R * 0.9;
+        const h = R * 1.8 * dir;
+        const c1 = [x - w, y - h] as [number, number];
+        const c2 = [x + w, y - h] as [number, number];
+        const p = [x, y] as [number, number];
+        return {
+            d: `M${x},${y}C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${x},${y}`,
+            hit: sampleCubic(p, c1, c2, p),
+            start: { x, y },
+            end: { x, y },
+            mid: { x, y: y - h * 0.75 },
+            labelPath: [[x, y - h * 0.75]],
+            tangentIn: unit(c1[0] - x, c1[1] - y),
+            tangentOut: unit(x - c2[0], y - c2[1]),
+        };
+    }
+    const out = opts.loopOut;
+    const back = opts.loopIn || out;
+    const gapA = opts.sourceGap || 0;
+    const gapB = opts.targetGap || 0;
+    // Worked out on the upright box, then turned with it.
+    const upright = { ...box, angle: 0 };
+    const nA = SIDE_NORMALS[out];
+    const nB = SIDE_NORMALS[back];
+    const turned = (p: [number, number]): [number, number] => { const q = fromBox(box, { x: p[0], y: p[1] }); return [q.x, q.y]; };
+    const turnedNormal = (n: { x: number, y: number }) => turn(n.x, n.y, box.angle || 0);
+
+    if (out === back) {
+        // A teardrop out and back along a short span of the edge, clockwise.
+        const n = nA;
+        const t = { x: -n.y, y: n.x };
+        const edgeHalf = n.x ? upright.hh : upright.hw;
+        const h = Math.min(R * 0.35, edgeHalf * 0.8);
+        const mx = upright.cx + n.x * upright.hw;
+        const my = upright.cy + n.y * upright.hh;
+        // On the node's outline when the link docks it, else on the box's edge.
+        const on = (along: number, gap: number) => {
+            const out = turnedNormal(n);
+            if (opts.dock) {
+                const p = opts.dock(back, along);
+                return [p.x + out.x * gap, p.y + out.y * gap] as [number, number];
+            }
+            return turned([mx + t.x * along + n.x * gap, my + t.y * along + n.y * gap]);
+        };
+        const a = on(-h, gapA);
+        const b = on(h, gapB);
+        const c1 = turned([mx + n.x * R * 1.8 - t.x * R * 0.9, my + n.y * R * 1.8 - t.y * R * 0.9]);
+        const c2 = turned([mx + n.x * R * 1.8 + t.x * R * 0.9, my + n.y * R * 1.8 + t.y * R * 0.9]);
+        const [midX, midY] = turned([mx + n.x * (R * 1.35 + LOOP_LABEL_GAP), my + n.y * (R * 1.35 + LOOP_LABEL_GAP)]);
+        return {
+            d: `M${a[0]},${a[1]}C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${b[0]},${b[1]}`,
+            hit: sampleCubic(a, c1, c2, b),
+            start: { x: a[0], y: a[1] },
+            end: { x: b[0], y: b[1] },
+            // Past the apex, since a label plate on the apex would hide the loop.
+            mid: { x: midX, y: midY },
+            labelPath: [[midX, midY]],
+            tangentIn: unit(c1[0] - a[0], c1[1] - a[1]),
+            tangentOut: unit(b[0] - c2[0], b[1] - c2[1]),
+        };
+    }
+
+    // Two edges: walk the box's outline, `R` out, the shorter way round; between
+    // opposite edges, over the top (or, top↔bottom, round the right).
+    const i = LINK_SIDES.indexOf(out);
+    const j = LINK_SIDES.indexOf(back);
+    const cw = (j - i + 4) % 4;
+    const passes = (dir: number) => {
+        const seen = [];
+        for (let k = i; k !== j; k = (k + dir + 4) % 4) seen.push(LINK_SIDES[(k + dir + 4) % 4]);
+        return seen;
+    };
+    let dir = cw < 2 ? 1 : cw > 2 ? -1 : 0;
+    if (!dir) {
+        const viaCw = passes(1);
+        dir = viaCw.includes('top') || (!passes(-1).includes('top') && viaCw.includes('right')) ? 1 : -1;
+    }
+    const L = upright.cx - upright.hw - R;
+    const Rx = upright.cx + upright.hw + R;
+    const T = upright.cy - upright.hh - R;
+    const B = upright.cy + upright.hh + R;
+    /** the corner clockwise AFTER each side */
+    const cornerAfter: Record<string, [number, number]> = { top: [Rx, T], right: [Rx, B], bottom: [L, B], left: [L, T] };
+    const ax = upright.cx + nA.x * upright.hw;
+    const ay = upright.cy + nA.y * upright.hh;
+    const bx = upright.cx + nB.x * upright.hw;
+    const by = upright.cy + nB.y * upright.hh;
+    const pts: [number, number][] = [[ax + nA.x * gapA, ay + nA.y * gapA], [ax + nA.x * R, ay + nA.y * R]];
+    for (let k = i; k !== j; k = (k + dir + 4) % 4) {
+        const side = dir > 0 ? LINK_SIDES[k] : LINK_SIDES[(k + 3) % 4];
+        pts.push(cornerAfter[side]);
+    }
+    pts.push([bx + nB.x * R, by + nB.y * R], [bx + nB.x * gapB, by + nB.y * gapB]);
+    const placed = pts.map(turned);
+    const outA = turnedNormal(nA);
+    const outB = turnedNormal(nB);
+    if (opts.dock) {
+        // Each end starts on the node's outline, at its side's middle.
+        const p = opts.dock(out, 0);
+        const q = opts.dock(back, 0);
+        placed[0] = [p.x + outA.x * gapA, p.y + outA.y * gapA];
+        placed[placed.length - 1] = [q.x + outB.x * gapB, q.y + outB.y * gapB];
+    }
+    const points = roundCorners(placed, Number(opts.cornerRadius) || R * 0.4);
+    const first = placed[0];
+    const last = placed[placed.length - 1];
+    const mid = polylineMid(points);
+    return {
+        points,
+        curve: 'linear',
+        start: { x: first[0], y: first[1] },
+        end: { x: last[0], y: last[1] },
+        mid,
+        labelPath: [[mid.x, mid.y]],
+        tangentIn: outA,
+        tangentOut: { x: -outB.x || 0, y: -outB.y || 0 },
+    };
+}
+
+// ── The routed connector ────────────────────────────────────────────────────
+// linkRoutes.ts finds the route; this turns its polyline into a shape.
+
+/**
+ * Replace each interior vertex with a sampled quadratic, keeping a polyline. Each
+ * leg gives up at most half its length, so corners never overshoot.
+ */
+function roundCorners(points: [number, number][], r: number): [number, number][] {
+    if (!(r > 0) || points.length < 3) return points;
+    const out: [number, number][] = [points[0]];
+    for (let i = 1; i < points.length - 1; i++) {
+        const a = points[i - 1];
+        const v = points[i];
+        const b = points[i + 1];
+        const d1 = Math.hypot(v[0] - a[0], v[1] - a[1]);
+        const d2 = Math.hypot(b[0] - v[0], b[1] - v[1]);
+        const t1 = Math.min(r, d1 / 2);
+        const t2 = Math.min(r, d2 / 2);
+        if (!d1 || !d2) { out.push(v); continue; }
+        const c1: [number, number] = [v[0] + ((a[0] - v[0]) / d1) * t1, v[1] + ((a[1] - v[1]) / d1) * t1];
+        const c2: [number, number] = [v[0] + ((b[0] - v[0]) / d2) * t2, v[1] + ((b[1] - v[1]) / d2) * t2];
+        for (const p of sampleQuadratic(c1, v, c2, CORNER_SAMPLES)) out.push(p);
+    }
+    out.push(points[points.length - 1]);
+    return out;
+}
+
+/** The point half a polyline's length along it, where a routed link's label goes. */
+function polylineMid(points: [number, number][]): { x: number, y: number } {
+    const legs: number[] = [];
+    let total = 0;
+    for (let i = 1; i < points.length; i++) {
+        const len = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+        legs.push(len);
+        total += len;
+    }
+    let left = total / 2;
+    for (let i = 0; i < legs.length; i++) {
+        if (left <= legs[i] || i === legs.length - 1) {
+            const t = legs[i] ? left / legs[i] : 0;
+            return {
+                x: points[i][0] + (points[i + 1][0] - points[i][0]) * t,
+                y: points[i][1] + (points[i + 1][1] - points[i][1]) * t,
+            };
+        }
+        left -= legs[i];
+    }
+    return { x: points[0][0], y: points[0][1] };
+}
+
+/**
+ * The routed orthogonal connector: the polyline `routeLinks` found for it over the
+ * whole table (`opts.route`), corners rounded. Its ends leave square to their
+ * sides, so the tangents are its first and last legs.
+ */
+function orthogonalShape(_seg: LinkSegment, _bow: number, opts: LinkShapeOptions): LinkShape | null {
+    const route = opts.route;
+    if (!route || route.length < 2) return null;
+    const points = roundCorners(route, Number(opts.cornerRadius) || 0);
+    const first = route[0];
+    const last = route[route.length - 1];
+    return {
+        points,
+        curve: 'linear',
+        // Labels read the square route, so a run reaches into its rounded corners.
+        labelPath: route,
+        start: { x: first[0], y: first[1] },
+        end: { x: last[0], y: last[1] },
+        mid: polylineMid(points),
+        tangentIn: unit(route[1][0] - first[0], route[1][1] - first[1]),
+        tangentOut: unit(last[0] - route[route.length - 2][0], last[1] - route[route.length - 2][1]),
+    };
+}
+
+/**
+ * The link shapes, keyed by kind. `loop` is internal: it is used only for a row
+ * referencing one node twice, never named by an author.
+ *
+ * `anchors` says what the `seg` passed to `build` means: `'chord'`, the two ends
+ * on the outlines (the link backs them off by its gaps along the shape's own
+ * tangents); `'box'`, the two node centres, with the boxes and resolved ends in
+ * `opts`. `dock` is how an unpinned end meets its node under `dock: 'auto'`:
+ * `'side'`, or (unstated) `'slide'`. `routed`: the link routes every such row of
+ * the table in one pass (`routeLinks`, `linkRoutes.ts`) and hands each its
+ * polyline as `opts.route`.
+ */
+export const LINK_SHAPES: Record<string, { anchors: string, dock?: string, routed?: boolean, build: (seg: LinkSegment, bow: number, opts: LinkShapeOptions) => LinkShape | null }> = {
+    line: { anchors: 'chord', build: (seg) => lineShape(seg) },
+    step: { anchors: 'chord', build: stepShape('step') },
+    stepBefore: { anchors: 'chord', build: stepShape('stepBefore') },
+    stepAfter: { anchors: 'chord', build: stepShape('stepAfter') },
+    orthogonal: { anchors: 'box', dock: 'side', routed: true, build: orthogonalShape },
+    arc: { anchors: 'chord', build: (seg, bow) => arcShape(seg, bow) },
+    bezier: { anchors: 'chord', build: (seg, bow, opts) => bezierShape(seg, bow, opts) },
+    loop: { anchors: 'chord', build: (seg, bow, opts) => loopShape(seg, bow, opts.loopRadius || 0, opts) },
+};
+
+/** The kinds an author may name, for the dev warning on an unknown one. */
+export const LINK_CURVES = Object.keys(LINK_SHAPES).filter((k) => k !== 'loop');

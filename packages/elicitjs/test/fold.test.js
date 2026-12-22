@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // Folding a hierarchy node: the `fold` channel, its button, `edit.hierarchy.fold`.
 // A fold writes the fold column and nothing else; what it hides is a matter of
-// drawing (core/fold.js, engine/fold.js).
+// drawing (core/fold.ts, engine/fold.ts).
 import { describe, it, expect } from 'vitest';
-import { normalizeSchema } from '../src/core/schema.js';
-import { foldOf, foldLinks } from '../src/core/fold.js';
-import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { foldOf, foldLinks } from '../src/core/fold.ts';
+import { Elicit, plot, edit, layout, setWarnings } from '../src/index.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);

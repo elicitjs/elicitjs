@@ -2,7 +2,7 @@
 // A link's own columns drive its paint, and its label: a filled label on a
 // translucent plate painted beneath it.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 // The links page's link attributes.

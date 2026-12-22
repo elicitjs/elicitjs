@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Sweeps: a stroke across a mark paints every row it crosses.
 import { describe, it, expect, vi } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

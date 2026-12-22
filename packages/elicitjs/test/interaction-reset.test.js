@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// One reset for an interrupted gesture (`resetInteraction` in engine/dispatch.js).
+// One reset for an interrupted gesture (`resetInteraction` in engine/dispatch.ts).
 // A stage change mid-stroke drops the plane stroke's latches, as another chart's
 // commit does: an edit of the old stage writes nothing more.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 afterEach(() => { setWarnings(true); });

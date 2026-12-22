@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // edit.slide({ increase }): the way a slide grows is signed, not radial.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, constraints, setWarnings } from '../src/index.js';
+import { plot, edit, constraints, setWarnings } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 setWarnings(false);

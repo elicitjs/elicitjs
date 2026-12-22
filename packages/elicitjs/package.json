@@ -1,30 +1,30 @@
 {
   "name": "elicitjs",
-  "version": "0.7.0-alpha.4",
+  "version": "0.8.0-alpha.0",
   "description": "Declarative, grammar-of-graphics-inspired library for interactive visual belief elicitation.",
   "type": "module",
-  "main": "./src/index.js",
-  "module": "./src/index.js",
-  "types": "./src/index.d.ts",
+  "main": "./src/index.ts",
+  "module": "./src/index.ts",
+  "types": "./src/api.ts",
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./src/index.d.ts",
-      "import": "./src/index.js",
-      "default": "./src/index.js"
+      "types": "./src/api.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
     },
     "./authoring": {
-      "types": "./src/authoring/index.d.ts",
-      "import": "./src/authoring/index.js",
-      "default": "./src/authoring/index.js"
+      "types": "./src/authoring/index.ts",
+      "import": "./src/authoring/index.ts",
+      "default": "./src/authoring/index.ts"
     },
     "./agent": {
-      "types": "./src/agent/index.d.ts",
-      "import": "./src/agent/index.js",
-      "default": "./src/agent/index.js"
+      "types": "./src/agent/api.ts",
+      "import": "./src/agent/index.ts",
+      "default": "./src/agent/index.ts"
     },
     "./dist": {
-      "types": "./src/index.d.ts",
+      "types": "./src/api.ts",
       "import": "./dist/elicit.js",
       "default": "./dist/elicit.js"
     },
@@ -32,8 +32,7 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "src",
-    "!src/core/format.ts",
+    "lib",
     "dist",
     "skills",
     "spec.schema.json",
@@ -55,12 +54,13 @@
     "build:docs": "npm run build --prefix ../../apps/docs",
     "start:docs": "npm run start --prefix ../../apps/docs",
     "gen:source": "node scripts/gen-source.mjs",
-    "build:lib": "node scripts/gen-source.mjs --check && vite build --config vite.lib.config.js",
+    "build:lib": "node scripts/gen-source.mjs --check && node scripts/build-lib.mjs && vite build --config vite.lib.config.js",
+    "prepack": "node scripts/pack-manifest.mjs",
+    "postpack": "node scripts/pack-manifest.mjs --restore",
     "typecheck": "node scripts/gen-source.mjs --check && tsc --noEmit",
     "verify:browser": "node scripts/verify-browser.mjs",
     "check:warnings": "node scripts/check-warnings.mjs",
     "check:exports": "node scripts/check-exports.mjs",
-    "gen:types": "node scripts/gen-authoring-types.mjs",
     "gen:schema": "node scripts/gen-spec-schema.mjs",
     "gen:warnings": "node scripts/gen-warnings.mjs",
     "test": "vitest run",

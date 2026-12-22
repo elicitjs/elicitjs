@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The brush edits: where a press counts as an edge grab, and what it resizes.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mount } from './helpers.js';
 
 setWarnings(false);

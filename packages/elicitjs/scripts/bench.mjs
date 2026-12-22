@@ -48,7 +48,7 @@ async function inJsdom() {
         if (key in globalThis) continue;
         Object.defineProperty(globalThis, key, { configurable: true, get: () => dom.window[key] });
     }
-    const E = await import('../src/index.js');
+    const E = await import('../src/index.ts');
     const d3 = await import('d3');
     const { run } = await import('./bench-scenarios.mjs');
     const { runDiagrams } = await import('./bench-diagrams.mjs');
@@ -64,7 +64,7 @@ async function inChromium() {
     const bundle = await build({
         stdin: {
             contents: `
-                import * as E from '../src/index.js';
+                import * as E from '../src/index.ts';
                 import * as d3 from 'd3';
                 import { run } from './bench-scenarios.mjs';
                 import { runDiagrams } from './bench-diagrams.mjs';

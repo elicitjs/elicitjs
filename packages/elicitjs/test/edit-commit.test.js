@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // A commit that changes nothing fires no change and leaves no undo step.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { sameRows } from '../src/edit/shared.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { sameRows } from '../src/edit/shared.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

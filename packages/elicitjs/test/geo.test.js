@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The geo marks: geoPoint, geoLine, geoPolygon, geoRect and geoTile, their options, vertex handles and picking.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { tileUrl } from '../src/core/tiles.js';
-import { hitTest, hitTestAny } from '../src/edit/pick.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { tileUrl } from '../src/core/tiles.ts';
+import { hitTest, hitTestAny } from '../src/edit/pick.ts';
 import { tick, attach, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

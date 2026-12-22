@@ -2,9 +2,9 @@
 // An edit's table: `table` takes a name or a role, and an edit on a mark reads the
 // mark's own table.
 import { describe, it, expect, afterEach } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
-import { createTables } from '../src/core/engine/tables.js';
-import { normalizeSchema } from '../src/core/schema.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
+import { createTables } from '../src/core/engine/tables.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
 import { tick, mount, captureWarnings } from './helpers.js';
 
 afterEach(() => { setWarnings(false); });

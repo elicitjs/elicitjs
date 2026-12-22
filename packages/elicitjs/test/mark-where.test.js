@@ -2,7 +2,7 @@
 // A mark's `where`: the rows it draws. Several marks draw different kinds of row
 // from one table, and each node keeps its dataset row index.
 import { describe, it, expect } from 'vitest';
-import { plot, edit, compile } from '../src/index.js';
+import { plot, edit, compile } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const show = async (spec) => { const el = mount(spec); await tick(); return el; };

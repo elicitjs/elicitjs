@@ -4,7 +4,7 @@
 // The path is the same one a pointer takes (control synthesises renderer-shaped
 // events), so this pins dispatch -> computeEdit -> constraints -> commit -> notify.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints } from '../src/index.js';
+import { Elicit, plot, edit, constraints } from '../src/index.ts';
 import { tick, attach, mount } from './helpers.js';
 
 function chart(extra = {}) {
@@ -57,7 +57,7 @@ describe('Elicit smoke', () => {
 
 describe('chart elements in spec.elements', () => {
     it('renders axes and a grid passed through `elements` with `axes: false`', async () => {
-        const { elements } = await import('../src/index.js');
+        const { elements } = await import('../src/index.ts');
         const el = Elicit({
             width: 420, height: 220,
             schema: { cat: { type: 'categorical', domain: ['A', 'B', 'C'] }, n: { type: 'quantitative', domain: [0, 100] } },

@@ -2,7 +2,7 @@
 // Ticks on axis, grid, axisRadial and legend: `ticks` is a tick count and `tickValues` the exact
 // values; an array on `ticks` warns and draws the default count. `tickFormat` reads the scale.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, elements, compile, onWarning, setWarnings } from '../src/index.js';
+import { Elicit, plot, elements, compile, onWarning, setWarnings } from '../src/index.ts';
 import * as d3 from 'd3';
 import { mount, attach, tick, captureWarnings } from './helpers.js';
 

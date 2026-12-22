@@ -2,10 +2,10 @@
 // Longitude and latitude are a paired axis: they place through the projection
 // together, and the map edits are the universal edits with those channels named.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { createPairedScale } from '../src/core/scales.js';
-import { createProjection } from '../src/core/projection.js';
-import { pairOf, axisOf, screenAxisOf } from '../src/core/encoding.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { createPairedScale } from '../src/core/scales.ts';
+import { createProjection } from '../src/core/projection.ts';
+import { pairOf, axisOf, screenAxisOf } from '../src/core/encoding.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 setWarnings(false);

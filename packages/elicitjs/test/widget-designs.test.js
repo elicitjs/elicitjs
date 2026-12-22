@@ -4,8 +4,8 @@
 // registered from outside restyles the same widgets. A design that extends an
 // unknown design warns (`unknown-name`).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { Elicit, widgets, compile, themes, resolveTheme, DEFAULT_THEME, setWarnings, authoring } from '../src/index.js';
-import { designOf } from '../src/widgets/designs.js';
+import { Elicit, widgets, compile, themes, resolveTheme, DEFAULT_THEME, setWarnings, authoring } from '../src/index.ts';
+import { designOf } from '../src/widgets/designs.ts';
 import { attach, captureWarnings } from './helpers.js';
 
 beforeEach(() => { vi.useFakeTimers(); });

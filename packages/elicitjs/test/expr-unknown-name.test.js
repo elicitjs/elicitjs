@@ -2,8 +2,8 @@
 // A context `expr` that reads a name the context lacks warns, naming the names
 // it has. A name the context has, even with no value, says nothing.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, compile, onWarning, setWarnings } from '../src/index.js';
-import { compileExpr } from '../src/json/expr.js';
+import { Elicit, compile, onWarning, setWarnings } from '../src/index.ts';
+import { compileExpr } from '../src/json/expr.ts';
 import { attach } from './helpers.js';
 
 const offs = [];

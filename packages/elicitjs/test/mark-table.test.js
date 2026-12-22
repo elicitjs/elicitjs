@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // `table` on an ordinary mark: a barY drawing, and editing, a network's links table.
 import { describe, it, expect } from 'vitest';
-import { plot, edit } from '../src/index.js';
+import { plot, edit } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 // The schema page's bar of link weights.

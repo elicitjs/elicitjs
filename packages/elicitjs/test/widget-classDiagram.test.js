@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // widgets.classDiagram: the rows it seeds, how each kind is drawn, and its menu.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const classes = [

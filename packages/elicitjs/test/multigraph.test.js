@@ -3,9 +3,9 @@
 // `connect` / `rewire` read it rather than taking an option each. A loop is drawn
 // docked on its node: a teardrop off one edge, or round the node between two.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
-import { normalizeSchema, denormalizeSchema, linkRulesOf, validateTables } from '../src/core/schema.js';
-import { loopSides } from '../src/plot/linkRouter.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
+import { normalizeSchema, denormalizeSchema, linkRulesOf, validateTables } from '../src/core/schema.ts';
+import { loopSides } from '../src/plot/linkRouter.ts';
 
 const schemaOf = (facts) => normalizeSchema({
     structure: 'network',

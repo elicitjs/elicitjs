@@ -190,7 +190,7 @@ copy these examples, so a comment states what the code beside it does, in the pa
 
 Option names, defaults, required props, gesture verbs and real constraints all stay: brevity
 trims prose, not information. Check every claim you write against the source
-(`packages/elicitjs/src/types.d.ts`, `src/core/`, the mark or edit file) before you write it.
+(`packages/elicitjs/src/types.ts`, `src/core/`, the mark or edit file) before you write it.
 If the old prose states something the source contradicts, fix the prose and report it. Never
 name an internal-only function (e.g. `withKey`, `mintDatum`): if it is not exported, it is not
 the reader's concern.
@@ -294,7 +294,7 @@ Follow these steps in order. Each step names what to read, what to change and wh
 2. **Read your page.** Read the route's `page.mdx`, `api.tsx`, every file in `_examples/` and any
    other `.tsx` in the route folder. Read the whole page before changing anything.
 3. **Check the facts.** List the page's API facts: options, defaults, gestures, warnings, return
-   values. Check each one in `packages/elicitjs/src` (`types.d.ts`, `core/`, the mark or edit
+   values. Check each one in `packages/elicitjs/src` (`types.ts`, `core/`, the mark or edit
    file). When the prose and the source disagree, write what the source does and report the
    change. When you can't settle a fact from the source, keep the old claim and report it.
 4. **Rewrite, in this order:** the `<Lead>`, each section's prose, each example's `title`,

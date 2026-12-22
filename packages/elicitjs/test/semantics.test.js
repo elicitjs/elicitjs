@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { compile, edit, plot, widgets } from '../src/index.js';
+import { compile, edit, plot, widgets } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const budget = () => widgets.allocation({

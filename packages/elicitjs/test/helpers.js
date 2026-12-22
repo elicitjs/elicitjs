@@ -1,7 +1,7 @@
 // Shared by the unit tests. `test/setup.js` runs `cleanup` after every test.
 import { vi } from 'vitest';
-import { Elicit, CanvasRenderer, setWarnings } from '../src/index.js';
-import { warningsEnabled } from '../src/core/dev.js';
+import { Elicit, CanvasRenderer, setWarnings } from '../src/index.ts';
+import { warningsEnabled } from '../src/core/dev.ts';
 
 // Read before any test can fake it.
 const realSetTimeout = globalThis.setTimeout;

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // A node row `create` makes at a point inside a container joins it in the same
 // step, as a row `edit.hierarchy.nest` drops there would (`joinedNesting` in
-// core/engine/compute.js, `containerAt` in edit/hierarchy.js).
+// core/engine/compute.ts, `containerAt` in edit/hierarchy.ts).
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit, constraints } from '../src/index.js';
+import { plot, layout, edit, constraints } from '../src/index.ts';
 import { mount, tick } from './helpers.js';
 
 const group = (d) => d.kind === 'group';

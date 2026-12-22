@@ -3,8 +3,8 @@
 // field's declared measure stores. A typed "250" on a quantitative column commits
 // the number 250; letters are refused rather than stored.
 import { describe, it, expect } from 'vitest';
-import { coerceToType } from '../src/core/schema.js';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { coerceToType } from '../src/core/schema.ts';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

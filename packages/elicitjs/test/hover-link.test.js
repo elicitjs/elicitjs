@@ -2,9 +2,9 @@
 // Linked hover: the `hovered` state shared by the charts of a dataset, and the
 // `others` (mute) and `neighbours` treatments of any state.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, layout } from '../src/index.js';
-import { normalizeSchema } from '../src/core/schema.js';
-import { neighboursOf } from '../src/core/neighbours.js';
+import { Elicit, plot, edit, layout } from '../src/index.ts';
+import { normalizeSchema } from '../src/core/schema.ts';
+import { neighboursOf } from '../src/core/neighbours.ts';
 import { tick, attach, captureWarnings } from './helpers.js';
 
 // Every chart here sets `motion: false`: the tests read which rows are lit, not when.

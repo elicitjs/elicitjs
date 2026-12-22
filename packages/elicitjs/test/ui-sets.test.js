@@ -2,7 +2,7 @@
 // `ui.sets`: item membership toggle chips, set Union / Intersect / Dissolve
 // controls, and multi-select batch controls, all backed by named spec edits.
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { Elicit, ui, plot, edit, layout, constraints, setWarnings } from '../src/index.js';
+import { Elicit, ui, plot, edit, layout, constraints, setWarnings } from '../src/index.ts';
 import { frame, fire } from './ui-fixtures.js';
 import { tick, attach } from './helpers.js';
 

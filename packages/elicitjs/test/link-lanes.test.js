@@ -4,7 +4,7 @@
 // the plot. No lane spans less than the plot, so there is no way round. An empty lane
 // is crossed too, where the chart says which rows may hold others.
 import { describe, it, expect } from 'vitest';
-import { plot, layout, edit, constraints } from '../src/index.js';
+import { plot, layout, edit, constraints } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const lane = (d) => d.kind === 'lane';

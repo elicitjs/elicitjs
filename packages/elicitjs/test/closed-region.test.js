@@ -3,10 +3,10 @@
 // hit area. `polygon` is `path({ closed: true })`; on a map it is a geoPolygon
 // with lon/lat channels. `line.moveSeries` drags the whole region.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
-import { lineGenerator } from '../src/core/curves.js';
-import { ringPolygon } from '../src/core/projection.js';
-import { distanceToMark } from '../src/edit/pick.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
+import { lineGenerator } from '../src/core/curves.ts';
+import { ringPolygon } from '../src/core/projection.ts';
+import { distanceToMark } from '../src/edit/pick.ts';
 import * as d3 from 'd3';
 import { tick, attach, captureWarnings } from './helpers.js';
 

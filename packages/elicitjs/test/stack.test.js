@@ -3,7 +3,7 @@
 // stacks, or says why it cannot. The stack edits (cut, edge, merge) on a bar, a pie
 // and a grid of donuts.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { Elicit, plot, edit, onWarning, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, onWarning, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 describe('a stacked bar with a negative value', () => {

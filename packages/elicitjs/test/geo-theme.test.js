@@ -2,8 +2,8 @@
 // The geo marks take their default colours from the theme, so the `dark` theme's
 // lines, boxes and basemap outlines stand out from its slate background.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
-import { resolveTheme } from '../src/core/theme.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
+import { resolveTheme } from '../src/core/theme.ts';
 import { tick, attach } from './helpers.js';
 
 // setWarnings also forgets which warnings were already printed.

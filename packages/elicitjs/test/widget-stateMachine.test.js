@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // widgets.stateMachine: the rows it seeds, where it places them, and its controls.
 import { describe, it, expect } from 'vitest';
-import { widgets, ui, compile } from '../src/index.js';
+import { widgets, ui, compile } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const states = [

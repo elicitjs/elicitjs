@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // plot.text: `wrap: true` breaks a long label by words at the plot width.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, setWarnings } from '../src/index.js';
+import { Elicit, plot, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

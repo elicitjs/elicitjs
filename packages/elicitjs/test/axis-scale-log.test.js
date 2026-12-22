@@ -2,9 +2,9 @@
 // decades, the domain stays valid for the scale, and the handle never crosses its
 // anchor.
 import { describe, it, expect } from 'vitest';
-import { edit } from '../src/index.js';
-import { createScale } from '../src/core/scales.js';
-import { DEFAULT_MARGINS } from '../src/core/scene.js';
+import { edit } from '../src/index.ts';
+import { createScale } from '../src/core/scales.ts';
+import { DEFAULT_MARGINS } from '../src/core/scene.ts';
 
 const make = (type, domain) => {
     const s = createScale({ type, domain }, [0, 100]);

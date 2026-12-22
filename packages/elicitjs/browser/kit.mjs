@@ -17,7 +17,7 @@ const specRoute = (route) => {
     return `${pathAndQuery}${pathAndQuery.includes('?') ? '&' : '?'}spec=json${hash ? `#${hash}` : ''}`;
 };
 
-// The head of the default categorical palette (encoding.js's DEFAULT_PALETTE, and
+// The head of the default categorical palette (encoding.ts's DEFAULT_PALETTE, and
 // theme.palette). Used only to tell one kind of circle from another: a node dot takes
 // the first palette colour, a link's endpoint handle is themed differently.
 export const PALETTE_HEAD = '#50aeb7';

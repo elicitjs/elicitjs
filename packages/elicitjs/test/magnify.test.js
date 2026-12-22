@@ -3,8 +3,8 @@
 // the view. Marks build at the declared domain and are mapped to the view, so a
 // size edit writes the same value at any zoom and a layout places rows the same.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, layout, setWarnings } from '../src/index.js';
-import { magnifyPath } from '../src/core/magnify.js';
+import { Elicit, plot, edit, layout, setWarnings } from '../src/index.ts';
+import { magnifyPath } from '../src/core/magnify.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

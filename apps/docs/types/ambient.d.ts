@@ -1,5 +1,4 @@
 declare module '*.css';
-declare module 'd3';
 
 interface ImportMetaEnv {
   readonly DEV: boolean;
@@ -11,6 +10,6 @@ interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
 
-// `@elicit` resolves via tsconfig paths → ../../packages/elicitjs/src/index.js, which picks up
-// ../../packages/elicitjs/src/index.d.ts. Do not re-declare the module here as `any` — that
-// kills IntelliSense for Elicit / plot / edit.
+// `@elicit` is typed by tsconfig paths → ./elicit.d.ts, the library's declared
+// public API. Do not re-declare the module here as `any`: that kills IntelliSense for
+// Elicit / plot / edit.

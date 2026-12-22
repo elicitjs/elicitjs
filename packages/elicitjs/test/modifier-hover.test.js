@@ -5,7 +5,7 @@
 // accepts the hover, so without the engine telling its driver the pointer left,
 // the ring stayed lit until the pointer left the chart.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

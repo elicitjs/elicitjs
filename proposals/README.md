@@ -10,6 +10,7 @@ Use this folder to store new proposals, explorations, and architectural RFCs bef
 
 | Document | Scope | Status | Summary |
 | --- | --- | --- | --- |
+| [typescript.md](./typescript.md) | Core library (`packages/elicitjs`) | In progress | The library is TypeScript as of 0.8.0-alpha.0. Next: check option values at run time from the same types, then remove `any`. |
 | [widget-contracts.md](./widget-contracts.md) | Widgets, SDK and MCP | Proposed first step | Help authors choose a widget, share option checks and answer descriptions, and give contributors a checklist for adding techniques. |
 | [elicitation-layer.md](./elicitation-layer.md) | Optional authoring layer | Proposed experiment | After the widget pilot, test whether an answer definition and a choice of technique can simplify existing ElicitJS instruments. |
 | [intelligent-inputs-and-agents-demo.md](./intelligent-inputs-and-agents-demo.md) | Docs (`/agents`), positioning, demos | Exploring | Positioning Elicit.js as **Intelligent Inputs** alongside OpenAI’s Intelligent UI; 4-step *Minimal core → Visual polish → Host card → Agent loop* walkthroughs using short, pure Elicit.js JSON specs. |

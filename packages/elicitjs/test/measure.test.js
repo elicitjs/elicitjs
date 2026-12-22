@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from 'vitest';
-import { wrapText, measureBlock } from '../src/core/measure.js';
+import { wrapText, measureBlock } from '../src/core/measure.ts';
 
 describe('wrapText and measureBlock caching', () => {
     it('returns identical results across repeated calls and isolates caller mutations of wrapText', () => {

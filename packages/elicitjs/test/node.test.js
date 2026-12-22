@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // plot.node: `dx` and `dy` are label channels, as on text, and never reach the dot.
 import { describe, it, expect } from 'vitest';
-import { plot } from '../src/index.js';
+import { plot } from '../src/index.ts';
 import { mount, tick, captureWarnings } from './helpers.js';
 
 const frame = { width: 320, height: 220, axes: false, motion: false, margins: { top: 10, right: 10, bottom: 10, left: 10 } };

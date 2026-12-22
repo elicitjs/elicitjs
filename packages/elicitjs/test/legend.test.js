@@ -2,7 +2,7 @@
 // Legends: where a legend sits beside the plot and the axis, its direction and colour channel, a
 // legend with no categories yet, a ramp over dates, and what a composed legend takes from its channel.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, elements, edit, setWarnings } from '../src/index.js';
+import { Elicit, plot, elements, edit, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

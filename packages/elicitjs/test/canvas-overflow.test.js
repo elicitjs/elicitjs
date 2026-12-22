@@ -2,7 +2,7 @@
 // `overflow: 'visible'` on a canvas: what passes the chart's edge is drawn on a second
 // canvas, and a mark out there can still be taken.
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { plot, edit, setWarnings } from '../src/index.js';
+import { plot, edit, setWarnings } from '../src/index.ts';
 import { tick, mountCanvas } from './helpers.js';
 
 setWarnings(false);

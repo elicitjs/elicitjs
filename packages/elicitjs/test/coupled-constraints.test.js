@@ -3,7 +3,7 @@
 // about a centre. With `ordering` they couple any mean-with-interval glyph,
 // and widgets.interval is built on them.
 import { describe, it, expect } from 'vitest';
-import { Elicit, plot, edit, constraints, widgets, setWarnings } from '../src/index.js';
+import { Elicit, plot, edit, constraints, widgets, setWarnings } from '../src/index.ts';
 import { tick, attach } from './helpers.js';
 
 setWarnings(false);

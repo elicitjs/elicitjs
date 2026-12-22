@@ -3,7 +3,7 @@
 // took the wrong one; nothing else can catch that, since both typecheck and both
 // render. This assertion lived in scripts/check-exports.mjs; it is a unit test now.
 import { describe, it, expect } from 'vitest';
-import { edit } from '../src/index.js';
+import { edit } from '../src/index.ts';
 
 const families = Object.entries(edit).filter(([ns, v]) => ns !== 'when' && v && typeof v === 'object');
 

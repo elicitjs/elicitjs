@@ -4,7 +4,7 @@
 // clamps writes and checks seed rows, and the recorder writes an infinite end as
 // null, so a spec survives JS -> JSON -> compile.
 import { describe, it, expect, afterEach } from 'vitest';
-import { Elicit, plot, elements, edit, constraints, compile, recorder, onWarning } from '../src/index.js';
+import { Elicit, plot, elements, edit, constraints, compile, recorder, onWarning } from '../src/index.ts';
 import { attach, tick } from './helpers.js';
 
 /** @type {any[]} */

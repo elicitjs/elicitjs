@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
-import { LIB_DIR } from './config.js';
+import { LIB_DIR, LIB_ENTRY_DIR } from './config.js';
 import { createScope } from './scope.js';
 import { specCode } from './runtime.js';
 import { warningLine } from './report.js';
@@ -26,7 +26,7 @@ function newestMtime(dir) {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
         const p = path.join(dir, ent.name);
         if (ent.isDirectory()) max = Math.max(max, newestMtime(p));
-        else if (ent.name.endsWith('.js')) max = Math.max(max, fs.statSync(p).mtimeMs);
+        else if (/\.[jt]s$/.test(ent.name)) max = Math.max(max, fs.statSync(p).mtimeMs);
     }
     return max;
 }
@@ -35,12 +35,12 @@ function newestMtime(dir) {
  * The whole library plus `d3` in one minified bundle. `esm` exports them; `iife`
  * is a classic script that sets `window.elicitjs`, which a page opened from disk
  * can load with <script src> (browsers refuse ES modules from file://).
- * Rebuilt when the library's src/ changes.
+ * Rebuilt when the library's source changes.
  * @param {'esm' | 'iife'} [format]
  */
 export async function libraryBundle(format = 'esm') {
     const entry = require.resolve('elicitjs');
-    const key = newestMtime(path.join(LIB_DIR, 'src'));
+    const key = newestMtime(LIB_ENTRY_DIR);
     const cache = bundleCache[format];
     if (cache.key === key) return cache.code;
     const result = await build({
