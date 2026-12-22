@@ -1,6 +1,6 @@
 {
   "name": "elicitjs",
-  "version": "0.7.0-alpha.3",
+  "version": "0.7.0-alpha.4",
   "description": "Declarative, grammar-of-graphics-inspired library for interactive visual belief elicitation.",
   "type": "module",
   "main": "./src/index.js",

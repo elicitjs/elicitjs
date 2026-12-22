@@ -2,7 +2,7 @@
 
 All notable changes. ElicitJS is alpha: minor versions may change the API.
 
-## Unreleased
+## 0.7.0-alpha.4
 
 **Added**
 - The canvas renderer takes the keyboard. Each mark that has a Tab stop in SVG has one on canvas, with the same role and name for a screen reader, the same keys and the same focus outline.
