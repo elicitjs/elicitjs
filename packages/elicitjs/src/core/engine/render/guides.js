@@ -68,6 +68,8 @@ export function guidePass(ctx) {
         // The room around the plot, and the bands annotations beside it sit in (guides.annotate).
         margins: chart.effectiveMargins,
         annotationBands: chart.annotationBands || {},
+        // The font the page gives the chart's text, when the theme names none.
+        hostFamily: chart.hostFamily,
         rowIndexOf,
         // The chart's one clock, for a guide that fades (guides.annotate); null when motion is off.
         motion,

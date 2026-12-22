@@ -20,6 +20,7 @@ All notable changes. ElicitJS is alpha: minor versions may change the API.
 - On canvas, the pointer finds the mark directly under it before one it only comes near, a port or a link's end handle before the node it sits on, and each handle of a row by itself.
 - On canvas, hover follows a drag, and a mark that appears, moves or eases away under a still pointer updates the hover and the cursor. After a release the cursor is the one of the mark under the pointer.
 - On canvas, a custom mark whose path gives only `d` can be pressed.
+- An annotation beside the plot keeps room for its text in the font the page draws it in, where a wide page font ran past the chart's edge.
 
 ## 0.7.0-alpha.3
 

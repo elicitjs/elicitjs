@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // guides.annotate and an edit's guide: { annotate }: an annotation beside the plot (or inside
 // it) with a line to what it is about.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { plot, edit, guides } from '../src/index.js';
 import { compile } from '../src/json/index.js';
 import { mount, tick, captureWarnings } from './helpers.js';
@@ -36,6 +36,35 @@ describe('guides.annotate', () => {
         expect(t).toBeTruthy();
         // Past the plot's right edge and the author's own margin.
         expect(t.__data__.x).toBeGreaterThan(withNote.metrics().innerWidth + MARGINS.right);
+    });
+
+    it('is measured in the font it is drawn in: the theme\'s, else the page\'s', async () => {
+        // A context whose letters are twice as wide in "Wide".
+        vi.resetModules();
+        const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+            const c = { font: '', measureText: (/** @type {string} */ s) => ({ width: s.length * (/Wide/.test(c.font) ? 8 : 4) }) };
+            return /** @type {any} */ (c);
+        });
+        document.body.style.fontFamily = 'Wide';
+        try {
+            const E = await import('../src/index.js');
+            const band = async (opts) => {
+                const chart = E.Elicit(bars({ guides: [E.guides.annotate('Drag a bar', { side: 'right' })], ...opts }));
+                document.body.appendChild(chart.dom());
+                await tick();
+                const { right } = chart.metrics().margins;
+                chart.destroy();
+                return right;
+            };
+            const page = await band({});
+            const themed = await band({ theme: { font: { family: 'Narrow' } } });
+            // Ten letters, 4px wider each, and the 6% spare.
+            expect(page - themed).toBeCloseTo(10 * 4 * 1.06, 1);
+        } finally {
+            document.body.style.fontFamily = '';
+            spy.mockRestore();
+            vi.resetModules();
+        }
     });
 
     it('points at a row: the line ends on the bar side facing the annotation', async () => {
