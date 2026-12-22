@@ -228,7 +228,7 @@ describe('a map line is a row per vertex', () => {
             marks: [plot.geoLine({ channels: { coordinates: { field: 'coordinates', scale: null } }, edits: [edit.cycle({ channels: ['stroke'] })] })],
         });
         expect(nodesOf(el, 'circle').length).toBe(0);
-        expect(nodesOf(el, 'path').length).toBe(1);
+        expect(nodesOf(el, 'path.mark-line').length).toBe(1);
     });
 });
 

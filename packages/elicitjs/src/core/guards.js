@@ -705,14 +705,14 @@ export function warnRendererSupport(renderer, { overflow, focusOutline, effects,
         warn(
             'renderer-unsupported', 'renderer:overflow',
             'overflow: "visible": this renderer draws nothing past its own edge, so content ' +
-            'in the margin band is cut off. Widen `margins`, or use the SVG renderer (D3Renderer).', { path: 'overflow' }
+            'in the margin band is cut off. Widen `margins`, or use a built-in renderer ("svg" or "canvas").', { path: 'overflow' }
         );
     }
     if (focusOutline && !supports.keyboard) {
         warn(
             'renderer-unsupported', 'renderer:focusOutline',
             'focusOutline: this renderer gives marks no keyboard focus, so there is no focus ' +
-            'ring to show and the arrow keys do not edit. Use the SVG renderer (D3Renderer).', { path: 'focusOutline' }
+            'ring to show and the arrow keys do not edit. Use a built-in renderer ("svg" or "canvas").', { path: 'focusOutline' }
         );
     }
     if (supports.filter) return;
@@ -725,7 +725,7 @@ export function warnRendererSupport(renderer, { overflow, focusOutline, effects,
         warn(
             'renderer-unsupported', `renderer:filter:${state}`,
             `${asked}: this renderer cannot apply a filter, so the effect draws nothing. ` +
-            `Give effects.${state} an opacity, a fill, a stroke or an outline, or use the SVG renderer (D3Renderer).`, { path: `effects.${state}` }
+            `Give effects.${state} an opacity, a fill, a stroke or an outline, or use a built-in renderer ("svg" or "canvas").`, { path: `effects.${state}` }
         );
     }
 }
@@ -743,6 +743,6 @@ export function warnNoTextEditor(feature, edit, renderer) {
     warn(
         'renderer-unsupported', `${markLabel(feature)}:renderer:textEditor`,
         `${edit.type}() on ${markLabel(feature)} is typed into the renderer's inline editor, ` +
-        `which this renderer does not have, so a double-click does nothing. Use the SVG renderer (D3Renderer).`, { path: feature.specPath }
+        `which this renderer does not have, so a double-click does nothing. Use a built-in renderer ("svg" or "canvas").`, { path: feature.specPath }
     );
 }

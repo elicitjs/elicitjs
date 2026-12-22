@@ -23,7 +23,7 @@ Use this folder to store new proposals, explorations, and architectural RFCs bef
 
 | Document | Scope | Status | What remains open |
 | --- | --- | --- | --- |
-| [ACCESSIBILITY_ROADMAP.md](../ACCESSIBILITY_ROADMAP.md) | Core library + UI | Phases 1–3 implemented | Native HTML dual-view controls (Phase 4), complex interaction parity (Phase 5), generated interface integration (Phase 6), single Tab stop per chart, Canvas focus surface, and live assistive-technology testing. |
+| [ACCESSIBILITY_ROADMAP.md](../ACCESSIBILITY_ROADMAP.md) | Core library + UI | Phases 1–3 implemented | Native HTML dual-view controls (Phase 4), complex interaction parity (Phase 5), generated interface integration (Phase 6), single Tab stop per chart, and live assistive-technology testing. |
 | [packages/mcp/ROADMAP.md](../packages/mcp/ROADMAP.md) | Agent SDK + MCP + adapters | Phases 1–5 done | Phase 4.3 hybrid elicitation inputs (deferred to accessibility HTML view), Phase 4.4 compact authoring shorthand, Phase 6 multi-model eval benchmark, and future transports/packaging (app-provided tools, WebSocket/HTTP transports, `.mcpb`, d3-inlined bundle, image `href` CSP). |
 
 ---

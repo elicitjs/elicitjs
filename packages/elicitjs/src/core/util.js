@@ -57,7 +57,7 @@ export function rowKey(table, index) {
 
 /**
  * Run `cb` on the next animation frame, or in 16 ms where there are no frames.
- * @param {() => void} cb
+ * @param {(time?: number) => void} cb
  * @returns {any} the handle `cancelFrame` takes
  */
 export function requestFrame(cb) {

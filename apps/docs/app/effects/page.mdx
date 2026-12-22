@@ -92,7 +92,7 @@ Set a state to `false` to turn the state off.
 
 A state's highlight paints in two ways, element props and an outline, and a state can use both at once.
 
-**Element props** restyle the mark itself: `filter`, `opacity`, `fill`, `stroke`, `strokeWidth` and `cursor`. Element props override the mark's own paint while the state holds, and the mark's paint returns when the state ends. Every prop paints in both [renderers](/renderers). On canvas, `filter` requires a browser whose 2D context has `filter`. In other browsers, Elicit.js logs a warning and draws no filter.
+**Element props** restyle the mark itself: `filter`, `opacity`, `fill`, `stroke`, `strokeWidth` and `cursor`. Element props override the mark's own paint while the state holds, and the mark's paint returns when the state ends. Every prop paints in both [renderers](/renderers). Safari applies no CSS `filter` to a shape inside an SVG, so set `renderer: "canvas"` for a chart whose `filter` must show in Safari.
 
 **`outline`** draws an overlay on the mark's edge, above every other layer. `outline` takes `color`, `darken`, `fallback`, `width`, `padding`, `dash` and `opacity`. The outline traces the mark's shape: a ring around a circle or an ellipse, a box around a rect with the rect's corner radius, the segment of a tick, and the path itself for an arc slice, a line or a polygon. `padding` moves the trace out from the edge and defaults to 0. On a [glyph](/marks/composite), Elicit.js draws each part's outline right after the part, so later parts cover the outline as they cover the part.
 

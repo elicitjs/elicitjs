@@ -77,6 +77,8 @@ npm run check:warnings && npm run verify:browser
   five charts in Chromium. `-- --save=name` keeps a run in `packages/elicitjs/.bench/` (not
   committed) and `-- --against=name` prints the change since it; `--profile --only=scatter` lists the
   functions that took most. Run it before and after a change to the engine's passes or a renderer.
+  `-- --diagrams` times hover, drag, release, fold and easing on five large diagrams and hierarchies;
+  add `--renderer=canvas` for the canvas and `--size=3` for three times the elements.
 - Anything not wrapped at the root runs with `-w elicitjs`, `-w elicitjs-docs` or `-w elicitjs-mcp`.
   `npm run gen:schema -w elicitjs` and `gen:warnings` regenerate `spec.schema.json` and the skill's
   `references/warnings.md`; `npm test` fails when either is stale.

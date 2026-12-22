@@ -5,6 +5,7 @@ export { CURVES, resolveCurve, lineGenerator, areaGenerator, definedPoint } from
 import { warn, warningsEnabled } from '../core/dev.js';
 import { requestFrame } from '../core/util.js';
 import { hitTestTouch, clipVisible } from '../edit/pick.js';
+import { markCenter } from '../edit/shared.js';
 
 // Style channels every mark may set, with their SVG attribute. The canvas
 // renderer maps `field` to a 2D-context property. A new style channel is one row here.
@@ -334,4 +335,70 @@ export function cursorBeneath(children, clip, x, y, planeCursor = null) {
     if (!node) return planeCursor || 'default';
     if (node.effectStyle && node.effectStyle.cursor != null) return node.effectStyle.cursor;
     return node.cursor || 'move';
+}
+
+/**
+ * The cursor a node asks for: an effect's, else its own when editable.
+ * @param {any} node
+ * @returns {string}
+ */
+export function cursorOf(node) {
+    if (node.effectStyle && node.effectStyle.cursor != null) return node.effectStyle.cursor;
+    return node.editable ? (node.cursor || 'move') : 'default';
+}
+
+/** The same mark or handle from one frame to the next. @param {any} n @returns {string | null} */
+export const handleKeyOf = (n) => (n ? `${n.featureId}:${n.index}:${n.channel ?? ''}:${n.side ?? ''}` : null);
+
+/**
+ * The cursor through a drag: that of the held node as this frame drew it, wherever
+ * the pointer has gone. Null when the frame did not draw it.
+ * @param {any[]} children the scene's nodes
+ * @param {any} held the node the drag took
+ * @returns {string | null}
+ */
+export function heldCursor(children, held) {
+    const key = handleKeyOf(held);
+    const live = (children || []).find((n) => n && n.editable && handleKeyOf(n) === key);
+    return live ? cursorOf(live) : null;
+}
+
+/** Each arrow key's step, [dx, dy] in pixel space: up is negative y. @type {Record<string, [-1 | 0 | 1, -1 | 0 | 1]>} */
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/**
+ * The gesture a key press on a focused node makes, or null. An arrow key is a
+ * `nudge`: one step, not a pixel delta, which the engine sizes from the scale.
+ * Enter and Space press the node as a button: a `click` at its centre. A key it
+ * takes no longer scrolls the page. Only `focusable` nodes answer.
+ * @param {any} event the keydown
+ * @param {any} node
+ * @returns {any | null}
+ */
+export function keyGesture(event, node) {
+    if (!node || !node.focusable) return null;
+    if (event.key === 'Enter' || event.key === ' ') {
+        // A held key repeats; one press is one click.
+        if (!node.clickable || event.repeat) return null;
+        event.preventDefault();
+        const c = markCenter(node);
+        return c ? { type: 'click', x: c.cx, y: c.cy, node, rawEvent: event } : null;
+    }
+    const step = ARROWS[event.key];
+    if (!step) return null;
+    event.preventDefault();
+    return { type: 'nudge', node, dx: step[0], dy: step[1], coarse: !!event.shiftKey, rawEvent: event };
+}
+
+/**
+ * How a node shows to the keyboard and to a screen reader.
+ * @param {any} node
+ * @returns {{ tabindex: 0 | null, role: string | null, label: string | null }}
+ */
+export function focusAttrs(node) {
+    return {
+        tabindex: node.focusable ? 0 : null,
+        role: node.clickable ? 'button' : node.focusable ? 'group' : null,
+        label: node.ariaLabel ?? null,
+    };
 }

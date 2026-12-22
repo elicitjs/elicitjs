@@ -6,29 +6,25 @@
 //   dragstart / drag / dragend — with node for a direct-pick drag, without for plane
 //   hover / hoverout           — plane, plane-on-top only
 // Nothing here is canvas-specific, so another single-element renderer can bind it.
-// Keyboard nudge and the text-edit `commit` are not wired here.
-import { hitTestTouch, clipVisible, TOUCH_REACH, PORT_MOUSE_REACH } from '../edit/pick.js';
-import { frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, tapDistance, wheelDelta, cursorBeneath } from './shared.js';
-
-/**
- * The cursor a node asks for: an effect's, else its own when editable.
- * @param {any} node
- * @returns {string}
- */
-function cursorOf(node) {
-    if (node.effectStyle && node.effectStyle.cursor != null) return node.effectStyle.cursor;
-    return node.editable ? (node.cursor || 'move') : 'default';
-}
+// The keyboard and the text editor are the renderer's: `hooks` hands it the presses
+// that move the focus and the double clicks that type.
+import { hitTestTouch, clipVisible, typableAt, TOUCH_REACH, PORT_MOUSE_REACH } from '../edit/pick.js';
+import { typableOf } from './editor.js';
+import { frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD, tapDistance, wheelDelta, cursorBeneath, cursorOf, heldCursor, handleKeyOf as keyOf } from './shared.js';
 
 /**
  * Attach the pointer state machine to a surface, once. Per-render inputs are read
  * live from `getCtx()`, so listeners survive re-renders without rebinding.
  * @param {HTMLElement} surface the element the renderer draws to
  * @param {() => any} getCtx returns the latest render context stashed by the renderer
- * @returns {{ refresh: () => void, unbind: () => void }} `refresh` re-reads the
- *   cursor after a render; `unbind` removes every listener.
+ * @param {{ press?: (node: any | null) => void, type?: (event: any, node: any) => void }} [hooks]
+ *   `press`: a press landed on this mark, or on none. `type`: a double click opens the
+ *   text editor on this node, and is not reported as a gesture.
+ * @returns {{ refresh: () => void, unbind: () => void, adopt: (el: HTMLElement) => void }}
+ *   `refresh` re-reads the cursor after a render; `unbind` removes every listener;
+ *   `adopt` listens on another element too, one that takes presses past the surface's edge.
  */
-export function bindPointerEvents(surface, getCtx) {
+export function bindPointerEvents(surface, getCtx, hooks = {}) {
     /** @type {any} */
     let gesture = null;      // { mode, node?, sx, sy, dragging, moved, pointerType, pointerId }
     // While a gesture is open it belongs to one pointer; a second finger is ignored.
@@ -37,9 +33,16 @@ export function bindPointerEvents(surface, getCtx) {
     // A finger's reach in scene px, from the last press (0 for a mouse). The click
     // and dblclick that trail a tap carry it too.
     let reach = 0;
-    // The hovered mark as `featureId:index`; pointerover/out fire only when it changes.
+    // The hovered mark, by its row and handle; pointerover/out fire only when it changes.
     /** @type {string | null} */
     let hoverKey = null;
+    // The mark hovered before a redraw changed it under a still pointer (see `rehover`).
+    /** @type {string | null | undefined} */
+    let rehoveredFrom;
+    // Renders so far, so a move can tell whether its event drew.
+    let renders = 0;
+    // The pointer last seen can hover: a finger cannot.
+    let hovers = false;
     let suppressClick = false; // swallow the native click that trails a drag / mark-click
     // That click comes in the same turn as the release, or never (a finger drag),
     // so the flag must not outlive it and swallow a later tap.
@@ -57,6 +60,24 @@ export function bindPointerEvents(surface, getCtx) {
     const on = (type, fn, opts) => {
         surface.addEventListener(type, fn, opts);
         bound.push([type, fn, opts]);
+    };
+    // Elements beyond the surface's edge that take the pointer for it.
+    /** @type {Set<any>} */
+    const pads = new Set();
+    /** @param {HTMLElement} el */
+    const adopt = (el) => {
+        if (pads.has(el)) return;
+        pads.add(el);
+        el.style.touchAction = 'none';
+        for (const [type, fn, opts] of bound) el.addEventListener(type, fn, opts);
+    };
+    // A press on a pad that lands on no mark is the page's, never the plane's.
+    /** @param {any} e @param {any} node */
+    const offMarks = (e, node) => !node && pads.has(e.target);
+    /** @param {string} cursor */
+    const setCursor = (cursor) => {
+        surface.style.cursor = cursor;
+        for (const el of pads) el.style.cursor = cursor;
     };
 
     // Re-report the hover when a modifier key changes under a still pointer, so
@@ -125,25 +146,52 @@ export function bindPointerEvents(surface, getCtx) {
     const refresh = () => {
         const ctx = getCtx();
         if (!ctx) return;
-        if (ctx.planeOnTop) { surface.style.cursor = ctx.planeCursor || 'pointer'; return; }
+        renders++;
+        if (ctx.planeOnTop) { setCursor(ctx.planeCursor || 'pointer'); return; }
         if (gesture && gesture.mode === 'direct') {
-            // The grabbed node as this frame drew it.
-            const grabbed = gesture.node;
-            const live = (ctx.scene.children || []).find((/** @type {any} */ n) =>
-                n && n.editable && n.featureId === grabbed.featureId && n.index === grabbed.index);
-            if (live) surface.style.cursor = cursorOf(live);
+            const cursor = heldCursor(ctx.scene.children, gesture.node);
+            if (cursor) setCursor(cursor);
             return;
         }
         if (!at) return;
         const node = pick(ctx, at.x, at.y, true);
+        showCursor(ctx, node, at);
+        if (hovers && keyOf(node) !== hoverKey) rehover();
+    };
+    /** @param {any} ctx @param {any} node what `pick` found there @param {{ x: number, y: number }} at */
+    const showCursor = (ctx, node, at) => {
         // A node that only answers hover shows what a press through it reaches.
         if (node && !node.editable && !(node.effectStyle && node.effectStyle.cursor != null)) {
-            surface.style.cursor = cursorBeneath(ctx.scene.children, ctx.clip, at.x, at.y, ctx.planeCursor);
+            setCursor(cursorBeneath(ctx.scene.children, ctx.clip, at.x, at.y, ctx.planeCursor));
             return;
         }
         // Empty space shows what a click there does (create → crosshair).
-        surface.style.cursor = node ? cursorOf(node) : (ctx.planeCursor || 'default');
+        setCursor(node ? cursorOf(node) : (ctx.planeCursor || 'default'));
     };
+
+    /**
+     * Report the hovered mark as state (pointerover/out), never to an edit.
+     * @param {any} ctx @param {any} node @param {number} x @param {number} y @param {any} rawEvent
+     */
+    const reportHover = (ctx, node, x, y, rawEvent) => {
+        const key = keyOf(node);
+        if (key === hoverKey) return;
+        hoverKey = key;
+        ctx.onEvent(node ? { type: 'pointerover', node, x, y, rawEvent } : { type: 'pointerout', rawEvent });
+    };
+
+    // A redraw can put another mark under a still pointer: a port that shows on hover,
+    // a card that eased away. The DOM reports that by itself; here, once per frame.
+    // Two marks that trade places on each other's hover stop after one round.
+    const rehover = frameThrottle(() => {
+        const ctx = getCtx();
+        if (!ctx || !at || gesture || ctx.planeOnTop) return;
+        const node = pick(ctx, at.x, at.y, true);
+        const key = keyOf(node);
+        if (key === hoverKey || key === rehoveredFrom) return;
+        rehoveredFrom = hoverKey;
+        reportHover(ctx, node, at.x, at.y, undefined);
+    });
 
     /**
      * Close the open gesture. `released` is false for an abandoned stroke
@@ -172,6 +220,12 @@ export function bindPointerEvents(surface, getCtx) {
             at = null;
             if (ctx.planeOnTop) ctx.onEvent({ type: 'hoverout', rawEvent: e });
             else if (hoverKey !== null) { hoverKey = null; ctx.onEvent({ type: 'pointerout', rawEvent: e }); }
+        } else if (hovers) {
+            // The cursor was the grabbed mark's; now it is the one under the pointer.
+            at = { x, y };
+            const now = getCtx();
+            if (now && !now.planeOnTop) showCursor(now, pick(now, x, y, true), at);
+            rehover();
         }
     };
 
@@ -188,16 +242,20 @@ export function bindPointerEvents(surface, getCtx) {
 
         if (ctx.planeOnTop) {
             // Plane modes: the driver picks its own target from the coordinates.
+            if (offMarks(e, null)) return;
             gesture = { mode: 'plane', sx: x, sy: y, dragging: false, pointerType, pointerId };
+            if (hooks.press) hooks.press(null);
         } else {
             const node = pick(ctx, x, y, false, reach);
             if (node) {
                 // dragstart on press, so the undo transaction brackets the whole stroke.
                 gesture = { mode: 'direct', node, sx: x, sy: y, moved: false, pointerType, pointerId };
                 ctx.onEvent({ type: 'dragstart', x, y, node, rawEvent: e });
+                if (hooks.press) hooks.press(node);
             } else {
                 // Empty space: let the native click fire a plane click.
                 gesture = null;
+                if (hooks.press) hooks.press(null);
                 return; // no capture, so the browser still fires click/dblclick
             }
         }
@@ -217,6 +275,8 @@ export function bindPointerEvents(surface, getCtx) {
         const ctx = getCtx();
         const [x, y] = toInner(e);
         at = { x, y };
+        hovers = e.pointerType !== 'touch';
+        rehoveredFrom = undefined;
         if (ctx.tracksPointer) track(e, x, y);
 
         // No button held with a gesture open: the release was lost, so end the
@@ -229,19 +289,16 @@ export function bindPointerEvents(surface, getCtx) {
                 watchModifiers(x, y);
                 ctx.onEvent({ type: 'hover', x, y, rawEvent: e });
             } else {
-                // Report the hovered mark as state (pointerover/out), never to an edit.
                 const node = pick(ctx, x, y, true);
-                const key = node ? `${node.featureId}:${node.index}` : null;
-                if (key !== hoverKey) {
-                    hoverKey = key;
-                    ctx.onEvent(node
-                        ? { type: 'pointerover', node, x, y, rawEvent: e }
-                        : { type: 'pointerout', rawEvent: e });
-                }
+                const before = renders;
+                reportHover(ctx, node, x, y, e);
                 // Empty space under a gated plane edit: hover asks its `when`.
                 if (!node && ctx.planeGated) ctx.onEvent({ type: 'hover', x, y, rawEvent: e });
                 if ((node && node.gated) || (!node && ctx.planeGated)) watchModifiers(x, y);
                 else unwatchModifiers();
+                // A render has set the cursor already.
+                if (renders === before) showCursor(getCtx(), node, { x, y });
+                return;
             }
             refresh();
             return;
@@ -249,6 +306,8 @@ export function bindPointerEvents(surface, getCtx) {
 
         if (gesture.mode === 'direct') {
             if (Math.hypot(x - gesture.sx, y - gesture.sy) > tapDistance(gesture.pointerType, CLICK_DISTANCE)) gesture.moved = true;
+            // What a drag passes over is hovered too, so a link's drop shows on its node.
+            if (hovers) reportHover(ctx, pick(ctx, x, y, true), x, y, e);
             ctx.onEvent({ type: 'drag', x, y, node: gesture.node, rawEvent: e });
         } else {
             if (!gesture.dragging && Math.hypot(x - gesture.sx, y - gesture.sy) > tapDistance(gesture.pointerType, PLANE_DRAG_THRESHOLD)) {
@@ -274,6 +333,8 @@ export function bindPointerEvents(surface, getCtx) {
 
     on('pointerleave', (e) => {
         if (foreign(e)) return;
+        // Over the edge onto a pad, or back: still on the chart.
+        if (e.relatedTarget && (e.relatedTarget === surface || pads.has(e.relatedTarget))) return;
         unwatchModifiers();
         const ctx = getCtx();
         if (ctx.tracksPointer) { track.cancel(); ctx.onEvent({ type: 'pointerleave', rawEvent: e }); }
@@ -294,28 +355,41 @@ export function bindPointerEvents(surface, getCtx) {
     }, { passive: false });
 
     on('click', (e) => {
+        // A click on what the surface holds (a canvas's keyboard stops) is not the pointer's.
+        if (e.target !== surface && !pads.has(e.target)) return;
         if (suppressClick) { suppressClick = false; return; }
         const ctx = getCtx();
         const [x, y] = toInner(e);
+        if (offMarks(e, null)) return;
         ctx.onEvent({ type: 'click', x, y, reach, rawEvent: e });
     });
 
     on('dblclick', (e) => {
         const ctx = getCtx();
         const [x, y] = toInner(e);
+        // A typable mark under the pointer opens the editor, under a raised plane too.
+        if (hooks.type) {
+            const typed = ctx.planeOnTop
+                ? typableAt(ctx.scene.children, x, y)
+                : typableOf(ctx.scene.children, pick(ctx, x, y, true, reach));
+            if (typed) { hooks.type(e, typed); return; }
+        }
         // Carry the mark under the pointer, if any; dblclick edits can sit on a node.
         const node = ctx.planeOnTop ? null : pick(ctx, x, y, false, reach);
+        if (offMarks(e, node)) return;
         ctx.onEvent({ type: 'dblclick', x, y, reach, ...(node ? { node } : {}), rawEvent: e });
     });
 
     const unbind = () => {
-        for (const [type, fn, opts] of bound) surface.removeEventListener(type, fn, opts);
+        for (const [type, fn, opts] of bound) for (const el of [surface, ...pads]) el.removeEventListener(type, fn, opts);
         bound.length = 0;
+        pads.clear();
         track.cancel();
+        rehover.cancel();
         unwatchModifiers();
         gesture = null;
         at = null;
     };
 
-    return { refresh, unbind };
+    return { refresh, unbind, adopt };
 }

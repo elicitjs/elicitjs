@@ -1,0 +1,51 @@
+const chart = Elicit({
+  width: 380,
+  height: 220,
+  renderer: "canvas",
+  axes: false,
+  margins: {
+    top: 10,
+    right: 10,
+    bottom: 10,
+    left: 10,
+  },
+  schema: {
+    note: {
+      type: "categorical",
+      open: true,
+    },
+    x: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+    y: {
+      type: "quantitative",
+      domain: [0, 100],
+    },
+  },
+  data: [
+    { note: "Ask the nurses", x: 25, y: 50 },
+    { note: "Count the beds", x: 75, y: 50 },
+  ],
+  marks: [
+    sticker({
+      fill: "#EBD6AD",
+      edits: [editText({ multiline: true })],
+      channels: {
+        // `move()` on `x` drags the note and takes the
+        // arrow keys.
+        x: {
+          field: "x",
+          edit: move({
+            channels: ["x", "y"],
+            mode: "relative",
+          }),
+        },
+        y: { field: "y" },
+        width: { value: 130 },
+        text: { field: "note" },
+      },
+    }),
+  ],
+});
+mount(chart.dom());

@@ -50,7 +50,7 @@ Press <kbd>Tab</kbd> to focus a mark, then press the arrow keys to nudge the mar
 
 A nudge runs through the same edit, clamping and constraints as a drag. The arrow keys nudge `move()`, `slide()`, `resize()` and `rotate()` with a `direct`, `nearest` or `sweep` pick, and `edit.stack.edge()` on a stack's boundaries. An edit with a `plane` or `probe` pick and the brush edits take no arrow keys. A waffle with a fill drag takes one Tab stop per count. An arrow key changes the count by one cell.
 
-The SVG renderer traces the focused mark with the same outline you see on hover. The default theme uses a slightly darker shade of the mark's fill. For a stronger outline on hover and keyboard focus, increase `effects.hovered.outline.darken` from `0.6` to `1.5`.
+Elicit.js traces the focused mark with the same outline you see on hover. The default theme uses a slightly darker shade of the mark's fill. For a stronger outline on hover and keyboard focus, increase `effects.hovered.outline.darken` from `0.6` to `1.5`.
 
 Focusing a dot highlights that dot alone, even when charts share a dataset. The browser draws the focus ring in forced colours or when the mark has no visible outline. Set `focusOutline: false` if you supply a focus indicator.
 

@@ -4,6 +4,7 @@ import { Example } from '../../components/Example';
 import { Lead } from '../../components/Lead';
 
 import canvasDragABar from './_examples/canvas-drag-a-bar.example.txt';
+import canvasKeyboardAndTyping from './_examples/canvas-keyboard-and-typing.example.txt';
 import canvasSweepALine from './_examples/canvas-sweep-a-line.example.txt';
 
 export default function Layout({ children }) {
@@ -14,7 +15,7 @@ export default function Layout({ children }) {
 
 <Lead>A mark builds plain-data **scene nodes**, such as a circle at `cx, cy`, a rect or a path. Elicit.js hands the whole scene to a **renderer**, which draws the nodes and reports the pointer's gestures back to the engine. Only the renderer touches the screen, so marks, edits, scales, guides and constraints behave the same under any renderer. Set the renderer with `renderer` on the spec.</Lead>
 
-`renderer` defaults to `"svg"`, which draws with the SVG renderer, `D3Renderer`. `renderer: "canvas"` selects `CanvasRenderer`, which draws to a `<canvas>` through the same contract: the engine calls `render(context)`, and the renderer reports events through `context.onEvent`. A JSON spec takes the same two names. A JS spec also takes any object that meets the contract, given as an instance. The examples below run on canvas. Every pointer edit behaves as it does under SVG, because the engine runs the edits and the renderer only reports the pointer. [What each renderer supports](#supports) lists where the two renderers differ.
+`renderer` defaults to `"svg"`, which draws with the SVG renderer, `D3Renderer`. `renderer: "canvas"` selects `CanvasRenderer`, which draws to a `<canvas>` through the same contract: the engine calls `render(context)`, and the renderer reports events through `context.onEvent`. A JSON spec takes the same two names. A JS spec also takes any object that meets the contract, given as an instance. The examples below run on canvas. Every edit behaves as it does under SVG, because the engine runs the edits and the renderer only reports the gestures. [What each renderer supports](#supports) lists where the two renderers differ.
 
 <Section id="direct" title="Direct-pick drag, on canvas">
 
@@ -50,9 +51,28 @@ A plane edit, such as `sweep`, `draw`, `nearest` or `create`, finds its target f
 
 </Section>
 
+<Section id="keyboard" title="Keyboard and typing, on canvas">
+
+The canvas renderer keeps one hidden element inside the `<canvas>` for each mark that takes [keyboard focus](/editing/gestures#keyboard). The hidden element gives the mark a Tab stop, and gives a screen reader the mark's role and name. When a mark has focus, the canvas renderer paints the mark's outline.
+
+`editText()` opens the same text field as under SVG. The canvas renderer lays the field over the mark and redraws the mark as you type.
+
+<Example
+  code={canvasKeyboardAndTyping}
+  title="Typing into notes drawn on a canvas"
+  blurb={'The chart sets renderer: "canvas". editText() opens a text field over a note, and move() on x and y takes a drag and the arrow keys.'}
+  try={(
+    <>
+      <b>Double-click</b> a note and type. <b>Click</b> outside the note to commit the text. Press <b>Tab</b> to focus a note, then press the <b>arrow keys</b> to move the note.
+    </>
+  )}
+/>
+
+</Section>
+
 <Section id="supports" title="What each renderer supports">
 
-Both renderers draw every mark, element, guide and effect, and report every pointer gesture. A renderer declares each further capability in `supports`. When a spec asks for a capability that its renderer does not declare, Elicit.js warns.
+Both renderers draw every mark, element, guide and effect, and report every pointer and keyboard gesture. A renderer declares each further capability in `supports`. When a spec asks for a capability that its renderer does not declare, Elicit.js warns.
 
 <div className="api-table-wrap">
   <table className="api-table">
@@ -60,20 +80,19 @@ Both renderers draw every mark, element, guide and effect, and report every poin
       <tr><th><code>supports</code></th><th>Covers</th><th><code>D3Renderer</code></th><th><code>CanvasRenderer</code></th></tr>
     </thead>
     <tbody>
-      <tr><td><code>keyboard</code></td><td>Tab focus on editable marks, arrow-key nudges, <code>focusOutline</code></td><td>yes</td><td>no</td></tr>
-      <tr><td><code>textEditor</code></td><td>Typing into a mark with <code>edit.editText()</code></td><td>yes</td><td>no</td></tr>
-      <tr><td><code>filter</code></td><td>The <code>filter</code> prop of an <a href="/effects#mechanisms">effect</a></td><td>yes</td><td>in browsers whose 2D context has <code>filter</code></td></tr>
-      <tr><td><code>overflow</code></td><td><code>overflow: "visible"</code></td><td>yes</td><td>no</td></tr>
+      <tr><td><code>keyboard</code></td><td>Tab focus on editable marks, arrow-key nudges, <code>focusOutline</code></td><td>yes</td><td>yes</td></tr>
+      <tr><td><code>textEditor</code></td><td>Typing into a mark with <code>edit.editText()</code></td><td>yes</td><td>yes</td></tr>
+      <tr><td><code>filter</code></td><td>The <code>filter</code> prop of an <a href="/effects#mechanisms">effect</a></td><td>yes</td><td>yes</td></tr>
+      <tr><td><code>overflow</code></td><td><code>overflow: "visible"</code></td><td>yes</td><td>yes</td></tr>
       <tr><td><code>shaders</code></td><td>Shader <a href="/looks">looks</a></td><td>no</td><td>in browsers with WebGL</td></tr>
     </tbody>
   </table>
 </div>
 
-The canvas renderer also differs from the SVG renderer in three ways that no `supports` key covers:
+The canvas renderer also differs from the SVG renderer in two ways that no `supports` key covers:
 
-- The canvas renderer finds the mark under the pointer by geometry, with a 4px tolerance around every shape. The SVG renderer tests the drawn shape exactly.
-- The canvas renderer tests a path node along the node's `points`, so a custom mark that emits only `d` draws the path, and the path takes no press.
-- The canvas renderer draws pixels, so a mark has no DOM element to style with CSS, to select in a test, or to expose to a screen reader.
+- The canvas renderer finds the mark under the pointer by geometry, with a 4px tolerance around every shape. The SVG renderer adds the 4px tolerance to lines and tests a filled shape exactly.
+- The canvas renderer draws pixels, so a mark has no DOM element to style with CSS. The hidden element of a focusable mark carries only the mark's role and name.
 
 A custom renderer sets `supports` to the capabilities that the renderer implements. A renderer with no `supports` declares no capability. A custom renderer can also define `destroy()`, which `chart.destroy()` calls so the renderer can release its listeners and caches.
 

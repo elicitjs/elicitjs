@@ -112,6 +112,8 @@ export class BoxIndex {
         });
         this.stamp = new Int32Array(boxes.length);
         this.tick = 0;
+        /** @type {number[] | null} Each rectangle asked about, four numbers apiece, while set (see `routeLinks`). */
+        this.log = null;
     }
 
     /**
@@ -132,6 +134,7 @@ export class BoxIndex {
      * @param {(box: RouteBox, i: number) => void} fn
      */
     query(x0, y0, x1, y1, fn) {
+        if (this.log) this.log.push(x0, y0, x1, y1);
         if (!this.boxes.length) return;
         if (++this.tick > 1e9) { this.tick = 1; this.stamp.fill(0); }
         const tick = this.tick;
@@ -419,54 +422,88 @@ let STEPS = new Float64Array(0);
 let STEP_TAG = new Int32Array(0);
 
 /**
- * What a step costs beyond its length: through a box, within the margin of a box
- * other than its own ends, inside a container it is leaving, across a wall. The step runs from (x0, y0) to (x1, y1), with x0 ≤ x1 and y0 ≤ y1.
- * @param {Link} L @param {RouteBox[]} obstacles @param {number} m
- * @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
- * @param {RouteOptions['bounds']} [bounds]
+ * What the grid lines on one axis run through, so a step is priced against the few
+ * boxes its own line meets: `at[k]` to `at[k + 1]` are line k's entries in `lo`/`hi`
+ * (the box's extent along the line) and `kind`. Reused across searches.
  */
-function stepPenalty(L, obstacles, m, x0, y0, x1, y1, bounds = null) {
-    let pen = 0;
-    if (bounds && (x0 < bounds.x0 - 0.5 || x1 > bounds.x1 + 0.5 || y0 < bounds.y0 - 0.5 || y1 > bounds.y1 + 0.5)) pen += OUTSIDE;
-    const mm = m - 0.5;
-    for (const o of obstacles) {
-        const l = o.cx - o.hw, r = o.cx + o.hw, t = o.cy - o.hh, b = o.cy + o.hh;
-        if (o.holds && !L.soft.has(o.id)) {
-            pen += CROSS * wallsCrossed(o, x0, y0, x1, y1);
-            continue;
-        }
-        if (x0 < r && x1 > l && y0 < b && y1 > t) pen += HIT;
-        else if (x0 < r + mm && x1 > l - mm && y0 < b + mm && y1 > t - mm && !L.ends.includes(o)) {
-            // By the length run inside the margin, so a short unavoidable step costs little.
-            pen += NEAR * (Math.min(x1, r + mm) - Math.max(x0, l - mm) + Math.min(y1, b + mm) - Math.max(y0, t - mm));
-        }
+class LineBoxes {
+    constructor() {
+        this.at = new Int32Array(0);
+        /** @type {number[]} */
+        this.lo = [];
+        /** @type {number[]} */
+        this.hi = [];
+        /** @type {number[]} */
+        this.kind = [];
+        /** @type {boolean[]} the line runs outside the plot */
+        this.out = [];
     }
-    for (const w of L.leave) {
-        const l = w.cx - w.hw, r = w.cx + w.hw, t = w.cy - w.hh, b = w.cy + w.hh;
-        if (x0 < r && x1 > l && y0 < b && y1 > t) pen += INSIDE * (Math.min(x1, r) - Math.max(x0, l) + Math.min(y1, b) - Math.max(y0, t));
-    }
-    for (const w of L.walls) pen += WALL * wallsCrossed(w, x0, y0, x1, y1);
-    return pen;
-}
 
-/**
- * How many of a box's walls a step crosses.
- * @param {RouteBox} w @param {number} x0 @param {number} y0 @param {number} x1 @param {number} y1
- */
-function wallsCrossed(w, x0, y0, x1, y1) {
-    const l = w.cx - w.hw, r = w.cx + w.hw, t = w.cy - w.hh, b = w.cy + w.hh;
-    let n = 0;
-    if (y0 === y1) {
-        if (y0 > t && y0 < b) {
-            if (l > x0 && l < x1) n++;
-            if (r > x0 && r < x1) n++;
+    /**
+     * @param {number[]} lines where the lines sit
+     * @param {0 | 1} ax 0 for vertical lines (sit at x), 1 for horizontal ones
+     * @param {Link} L @param {RouteBox[]} obstacles @param {number} mm
+     * @param {RouteOptions['bounds']} bounds
+     */
+    fill(lines, ax, L, obstacles, mm, bounds) {
+        if (this.at.length <= lines.length) this.at = new Int32Array(lines.length * 2 + 1);
+        const { at, lo, hi, kind, out } = this;
+        let n = 0;
+        const add = (/** @type {RouteBox} */ o, /** @type {number} */ k) => {
+            lo[n] = ax ? o.cx - o.hw : o.cy - o.hh;
+            hi[n] = ax ? o.cx + o.hw : o.cy + o.hh;
+            kind[n++] = k;
+        };
+        for (let k = 0; k < lines.length; k++) {
+            const v = lines[k];
+            at[k] = n;
+            out[k] = !!bounds && (ax ? v < bounds.y0 - 0.5 || v > bounds.y1 + 0.5 : v < bounds.x0 - 0.5 || v > bounds.x1 + 0.5);
+            for (const o of obstacles) {
+                const c = ax ? o.cy : o.cx, h = ax ? o.hh : o.hw;
+                const inside = v < c + h && v > c - h;
+                if (o.holds && !L.soft.has(o.id)) {
+                    if (inside) add(o, CROSSED);
+                } else if (inside) add(o, L.ends.includes(o) ? END : BODY);
+                else if (v < c + h + mm && v > c - h - mm && !L.ends.includes(o)) add(o, MARGIN);
+            }
+            for (const w of L.leave) if (ax ? v < w.cy + w.hh && v > w.cy - w.hh : v < w.cx + w.hw && v > w.cx - w.hw) add(w, LEFT);
+            for (const w of L.walls) if (ax ? v < w.cy + w.hh && v > w.cy - w.hh : v < w.cx + w.hw && v > w.cx - w.hw) add(w, WALLED);
         }
-    } else if (x0 > l && x0 < r) {
-        if (t > y0 && t < y1) n++;
-        if (b > y0 && b < y1) n++;
+        at[lines.length] = n;
     }
-    return n;
+
+    /**
+     * What a step along line `k` costs beyond its length: through a box, within the
+     * margin of a box other than its own ends, inside a container it is leaving,
+     * across a wall.
+     * @param {number} k @param {number} s0 @param {number} s1 its span, s0 < s1
+     * @param {number} mm @param {number} b0 @param {number} b1 the plot's extent along the line
+     */
+    penalty(k, s0, s1, mm, b0, b1) {
+        const { at, lo, hi, kind } = this;
+        let pen = this.out[k] || s0 < b0 || s1 > b1 ? OUTSIDE : 0;
+        for (let e = at[k]; e < at[k + 1]; e++) {
+            const l = lo[e], r = hi[e], what = kind[e];
+            if (what <= MARGIN) {
+                if (what !== MARGIN && s0 < r && s1 > l) pen += HIT;
+                // By the length run inside the margin, so a short unavoidable step costs little.
+                else if (what !== END && s0 < r + mm && s1 > l - mm) pen += NEAR * (Math.min(s1, r + mm) - Math.max(s0, l - mm));
+            } else if (what === LEFT) {
+                if (s0 < r && s1 > l) pen += INSIDE * (Math.min(s1, r) - Math.max(s0, l));
+            } else {
+                const each = what === CROSSED ? CROSS : WALL;
+                if (l > s0 && l < s1) pen += each;
+                if (r > s0 && r < s1) pen += each;
+            }
+        }
+        return pen;
+    }
 }
+// What a line meets: a box it runs through, one of the link's own end boxes, the margin
+// beside a box, a container that holds neither end, one the link is leaving, its wall.
+const BODY = 0, END = 1, MARGIN = 2, CROSSED = 3, LEFT = 4, WALLED = 5;
+const ALONG_X = new LineBoxes();
+const ALONG_Y = new LineBoxes();
 
 /**
  * The fewest turns from heading `h` to a goal (dx, dy) away, arriving with heading
@@ -492,6 +529,17 @@ function turnsLeft(dx, dy, h, goal) {
     const hv = DY[h] * gx - DX[h] * gy;
     return v * hv > -EPS && u > -EPS ? 1 : 3;
 }
+
+/** BEND × `turnsLeft`, by goal heading (+1), heading, and where the goal lies on x and y (before, level, after). */
+const TURNS = new Float64Array(5 * 4 * 9);
+for (let goal = -1; goal < 4; goal++) for (let h = 0; h < 4; h++) for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) {
+    TURNS[((goal + 1) * 4 + h) * 9 + x * 3 + y] = BEND * turnsLeft(x - 1, y - 1, h, goal);
+}
+/** How far each line is from the goal's, and on which side the goal lies (0 before, 1 level, 2 after). @param {number[]} lines @param {number} g */
+const toGoal = (lines, g) => ({
+    far: Float64Array.from(lines, (v) => Math.abs(v - g)),
+    way: Uint8Array.from(lines, (v) => (g - v < -EPS ? 0 : g - v > EPS ? 2 : 1)),
+});
 
 /**
  * A* from p1 (leaving along the source normal) to p3 (arriving so the last leg runs
@@ -546,29 +594,21 @@ function search(L, p1, p3, obstacles, ctx) {
         STEPS = new Float64Array(Math.max(nx * ny * 2, STEPS.length * 2));
         STEP_TAG = new Int32Array(STEPS.length);
     }
-    const stepCost = (/** @type {number} */ i, /** @type {number} */ j, /** @type {number} */ d) => {
-        // Normalised to the step right or down from the lower point.
-        const ri = d === 3 ? i - 1 : i;
-        const rj = d === 0 ? j - 1 : j;
-        const horizontal = d === 1 || d === 3;
-        const slot = (horizontal ? 0 : nx * ny) + rj * nx + ri;
-        let c = STEPS[slot];
-        if (STEP_TAG[slot] !== tag) {
-            const x0 = xs[ri], y0 = ys[rj];
-            const x1 = horizontal ? xs[ri + 1] : x0;
-            const y1 = horizontal ? y0 : ys[rj + 1];
-            c = (x1 - x0) + (y1 - y0) + q(stepPenalty(L, obstacles, m, x0, y0, x1, y1, ctx.bounds));
-            STEPS[slot] = c;
-            STEP_TAG[slot] = tag;
-        }
-        return c;
-    };
-    const gx = xs[gi], gy = ys[gj];
+    const mm = m - 0.5;
+    ALONG_X.fill(ys, 1, L, obstacles, mm, ctx.bounds);
+    ALONG_Y.fill(xs, 0, L, obstacles, mm, ctx.bounds);
+    const B = ctx.bounds;
+    const bx0 = B ? B.x0 - 0.5 : -Infinity, bx1 = B ? B.x1 + 0.5 : Infinity;
+    const by0 = B ? B.y0 - 0.5 : -Infinity, by1 = B ? B.y1 + 0.5 : Infinity;
+    const down = nx * ny;
     const goalIn = L.nB ? headingOf(-L.nB[0], -L.nB[1]) : -1;
     const goalBad = L.nB ? headingOf(L.nB[0], L.nB[1]) : -1;
+    const { far: farX, way: wayX } = toGoal(xs, xs[gi]);
+    const { far: farY, way: wayY } = toGoal(ys, ys[gj]);
+    const turns = (goalIn + 1) * 36;
     // Distance plus the fewest turns still needed: what a state can't do better than.
     const dist = (/** @type {number} */ i, /** @type {number} */ j, /** @type {number} */ h) =>
-        Math.abs(xs[i] - gx) + Math.abs(ys[j] - gy) + BEND * turnsLeft(gx - xs[i], gy - ys[j], h, goalIn);
+        farX[i] + farY[j] + TURNS[turns + h * 9 + wayX[i] * 3 + wayY[j]];
 
     const heap = HEAP;
     heap.clear();
@@ -611,8 +651,20 @@ function search(L, p1, p3, obstacles, ctx) {
             const ni = i + DX[d];
             const nj = j + DY[d];
             if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
-            const cost = gk + stepCost(i, j, d) + (d === h ? 0 : BEND);
-            const bias = bk + (d === 1 || d === 3 ? Math.abs(xs[ni] - xs[i]) * (ys[j] - ys[0]) : Math.abs(ys[nj] - ys[j]) * (xs[i] - xs[0]));
+            // The step right or down from the lower of its two points.
+            const across = d === 1 || d === 3;
+            const ri = d === 3 ? ni : i;
+            const rj = d === 0 ? nj : j;
+            const slot = (across ? 0 : down) + rj * nx + ri;
+            const len = across ? xs[ri + 1] - xs[ri] : ys[rj + 1] - ys[rj];
+            if (STEP_TAG[slot] !== tag) {
+                STEP_TAG[slot] = tag;
+                STEPS[slot] = len + q(across
+                    ? ALONG_X.penalty(rj, xs[ri], xs[ri + 1], mm, bx0, bx1)
+                    : ALONG_Y.penalty(ri, ys[rj], ys[rj + 1], mm, by0, by1));
+            }
+            const cost = gk + STEPS[slot] + (d === h ? 0 : BEND);
+            const bias = bk + len * (across ? ys[j] - ys[0] : xs[i] - xs[0]);
             const nk = (nj * nx + ni) * 4 + d;
             if (STAMP[nk] !== tag || cost < G[nk]) {
                 STAMP[nk] = tag; G[nk] = cost; BIAS[nk] = bias; PARENT[nk] = k;
@@ -755,8 +807,8 @@ function channel(L, ctx, ax, X, s0, s1, w0, w1) {
     let lo = -Infinity, hi = Infinity, loRaw = -Infinity, hiRaw = Infinity;
     let stuck = false;
     const look = ax === 0
-        ? [w0, s0 - m, w1, s1 + m]
-        : [s0 - m, w0, s1 + m, w1];
+        ? [w0 - m, s0 - m, w1 + m, s1 + m]
+        : [s0 - m, w0 - m, s1 + m, w1 + m];
     ctx.index.query(look[0], look[1], look[2], look[3], (o) => {
         if (stuck) return;
         const bl = ax === 0 ? o.cx - o.hw : o.cy - o.hh;
@@ -1192,21 +1244,140 @@ function straighten(a, b, stub) {
 }
 
 /**
+ * What `routeLinks` keeps between two calls, so the next one searches only the links
+ * whose surroundings changed. Hand it the same object each time; a new one starts empty.
+ * @typedef {object} RouteMemo
+ * @property {string} [settings]
+ * @property {Map<number, RouteBox>} [boxes] by id
+ * @property {RouteRequest[]} [requests]
+ * @property {(Found | null)[]} [found]
+ * @property {(Route | null)[]} [routes]
+ */
+/**
+ * A link as its own search left it, before spreading. `rects`: every rectangle the
+ * search asked the boxes about, four numbers apiece; `hull`: the box round them all.
+ * @typedef {{ link: Link, pts: [number, number][], rects: number[], hull: number[] }} Found
+ */
+
+/** @param {RouteAnchor} p @param {RouteAnchor} r */
+const sameAnchor = (p, r) => p.x === r.x && p.y === r.y && p.side === r.side
+    && (p.slack ? !!r.slack && p.slack[0] === r.slack[0] && p.slack[1] === r.slack[1] : !r.slack);
+
+/** @param {RouteRequest} p @param {RouteRequest | undefined} r */
+const sameRequest = (p, r) => {
+    if (!r || !p.a || !p.b || !r.a || !r.b) return false;
+    const pt = p.through || [], rt = r.through || [];
+    return sameAnchor(p.a, r.a) && sameAnchor(p.b, r.b)
+        && (p.sourceGap || 0) === (r.sourceGap || 0) && (p.targetGap || 0) === (r.targetGap || 0)
+        && p.key === r.key && pt.length === rt.length && pt.every((id, i) => id === rt[i]);
+};
+
+/** @param {RouteBox} p @param {RouteBox} r */
+export const sameBox = (p, r) => p.cx === r.cx && p.cy === r.cy && p.hw === r.hw && p.hh === r.hh && !p.holds === !r.holds;
+
+/** @param {[number, number][]} pts @returns {[number, number][]} */
+const copyPoints = (pts) => pts.map((p) => [p[0], p[1]]);
+
+/** @param {[number, number][]} p @param {[number, number][]} r */
+export const samePoints = (p, r) => p === r || (p.length === r.length && p.every((v, i) => v[0] === r[i][0] && v[1] === r[i][1]));
+
+/**
+ * Did the search that found `f` ask about a place one of these boxes is, or was?
+ * Every query already reaches out by the margin its answer counts.
+ * @param {Found} f @param {RouteBox[]} moved
+ */
+function near(f, moved) {
+    const { rects, hull } = f;
+    for (const o of moved) {
+        const l = o.cx - o.hw, r = o.cx + o.hw, t = o.cy - o.hh, b = o.cy + o.hh;
+        if (hull[0] > r || hull[2] < l || hull[1] > b || hull[3] < t) continue;
+        for (let i = 0; i < rects.length; i += 4) {
+            if (rects[i] <= r && rects[i + 2] >= l && rects[i + 1] <= b && rects[i + 3] >= t) return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Route every link, then spread the legs that share a line `gap` apart.
  * @param {RouteRequest[]} requests
  * @param {RouteBox[]} boxes the obstacles; a route enters one only if its id is in `through`
  * @param {RouteOptions} [options] gap (between legs, 0 = off), stub, margin (off a box)
- * @returns {(Route | null)[]} null only where the two anchors coincide
+ * @param {RouteMemo} [memo] kept by the caller: the routes come out the same with or without it
+ * @returns {(Route | null)[]} null only where the two anchors coincide. Read only: `memo` holds them.
  */
-export function routeLinks(requests, boxes, options = {}) {
+export function routeLinks(requests, boxes, options = {}, memo = undefined) {
+    const { bounds } = options;
+    const settings = [options.gap, options.stub, options.margin, bounds && [bounds.x0, bounds.y0, bounds.x1, bounds.y1]].join();
+    const kept = memo && memo.settings === settings && memo.boxes && memo.requests && memo.found ? memo : null;
+
+    // The boxes that moved, came or went since the last call, where they were and are.
+    /** @type {Map<number, RouteBox>} */
+    const byId = new Map();
+    if (memo) for (const b of boxes) if (!byId.has(b.id)) byId.set(b.id, b);
+    /** @type {RouteBox[]} */
+    const moved = [];
+    /** @type {Set<number>} */
+    const movedIds = new Set();
+    if (kept) {
+        const was = /** @type {Map<number, RouteBox>} */ (kept.boxes);
+        for (const [id, b] of byId) {
+            const old = was.get(id);
+            if (old && sameBox(old, b)) continue;
+            movedIds.add(id);
+            moved.push(b);
+            if (old) moved.push(old);
+        }
+        for (const [id, old] of was) if (!byId.has(id)) { movedIds.add(id); moved.push(old); }
+    }
+
     const ctx = contextOf(boxes, options);
-    const links = requests.map((req, i) => routeOne(req, i, ctx));
+    let searched = 0;
+    const found = requests.map((req, i) => {
+        if (kept && sameRequest(req, /** @type {RouteRequest[]} */ (kept.requests)[i])) {
+            const f = /** @type {(Found | null)[]} */ (kept.found)[i];
+            if (!f || (!(req.through || []).some((id) => movedIds.has(id)) && !near(f, moved))) return f;
+        }
+        searched++;
+        /** @type {number[]} */
+        const rects = [];
+        ctx.index.log = memo ? rects : null;
+        const link = routeOne(req, i, ctx);
+        ctx.index.log = null;
+        if (!link) return null;
+        const hull = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let k = 0; k < rects.length; k += 4) {
+            hull[0] = Math.min(hull[0], rects[k]);
+            hull[1] = Math.min(hull[1], rects[k + 1]);
+            hull[2] = Math.max(hull[2], rects[k + 2]);
+            hull[3] = Math.max(hull[3], rects[k + 3]);
+        }
+        return { link, pts: link.pts, rects, hull };
+    });
+    // Nothing moved and nothing was asked anew: the last answer stands.
+    if (kept && kept.routes && !searched && !moved.length && requests.length === kept.routes.length) return kept.routes;
+
+    const links = found.map((f) => {
+        if (!f) return null;
+        // Spreading moves points in place, so each call spreads a copy.
+        f.link.pts = copyPoints(f.pts);
+        return f.link;
+    });
     const live = /** @type {Link[]} */ (links.filter(Boolean));
     if (ctx.gap > 0 && live.length > 1) {
         spread(live, ctx);
         for (const L of live) L.pts = simplify(L.pts);
     }
-    return links.map((L) => (L ? { points: L.pts, crossings: countCrossings(L, L.pts, ctx), capped: L.capped } : null));
+    const routes = links.map((L, i) => {
+        if (!L) return null;
+        // A route that came out the same is the same object, so its reader can tell.
+        const was = kept && kept.routes ? kept.routes[i] : null;
+        const crossings = countCrossings(L, L.pts, ctx);
+        if (was && was.crossings === crossings && was.capped === L.capped && samePoints(was.points, L.pts)) return was;
+        return { points: L.pts, crossings, capped: L.capped };
+    });
+    if (memo) Object.assign(memo, { settings, boxes: byId, requests, found, routes });
+    return routes;
 }
 
 /**

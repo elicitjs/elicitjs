@@ -140,3 +140,38 @@ describe('a label beside an end marker (plot.link)', () => {
         expect(back - (plateNode.x + plateNode.width)).toBeGreaterThanOrEqual(8);
     });
 });
+
+/** The same numbers on every run. */
+const seeded = (s) => () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+describe('a label memo', () => {
+    it('gives the places a fresh pass gives, while nodes and sizes change', () => {
+        const rand = seeded(7);
+        for (let trial = 0; trial < 8; trial++) {
+            const nodes = Array.from({ length: 24 }, (_, i) => box(i, rand() * 800, rand() * 800, 30, 14));
+            if (trial % 2) nodes.push(box(24, 400, 400, 220, 180));
+            const links = Array.from({ length: 45 }, () => [Math.floor(rand() * 24), Math.floor(rand() * 24)]).filter(([a, b]) => a !== b);
+            const sizes = links.map(() => (rand() < 0.1 ? null : { w: 20 + rand() * 50, h: 14 }));
+            const memo = {};
+            for (let step = 0; step < 12; step++) {
+                const paths = links.map(([a, b]) => {
+                    const [A, B] = [nodes[a], nodes[b]];
+                    const mid = (A.cx + B.cx) / 2;
+                    return [[A.cx, A.cy], [mid, A.cy], [mid, B.cy], [B.cx, B.cy]];
+                });
+                const boxes = nodes.map((n) => ({ ...n }));
+                expect(placeLabels(paths, [...sizes], boxes, {}, memo)).toEqual(placeLabels(paths, [...sizes], boxes));
+                if (step % 4 === 3) sizes[Math.floor(rand() * sizes.length)] = { w: 30 + rand() * 40, h: 14 };
+                if (step === 6) { links.pop(); sizes.pop(); }
+                const n = nodes[Math.floor(rand() * nodes.length)];
+                n.cx += rand() * 60 - 30;
+                n.cy += rand() * 60 - 30;
+            }
+        }
+    });
+});

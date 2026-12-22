@@ -3,13 +3,16 @@
 // space), the marks' listeners and d3.drag, pointer tracking, the wheel and
 // touch. D3Renderer extends this class, so the state survives re-renders.
 import * as d3 from "d3";
-import { markCenter } from "../../edit/shared.js";
 import { TOUCH_REACH } from "../../edit/pick.js";
 import {
   frameThrottle, MODIFIER_KEYS, CLICK_DISTANCE, PLANE_DRAG_THRESHOLD,
-  TOUCH_TAP_DISTANCE, tapDistance, hasTouch, wheelDelta, cursorBeneath,
+  TOUCH_TAP_DISTANCE, tapDistance, hasTouch, wheelDelta, cursorBeneath, heldCursor, keyGesture, focusAttrs,
 } from "../shared.js";
+import { typableOf } from "../editor.js";
 import { putAttr, putStyle, writeAttr, writeStyle } from "./dom.js";
+
+// Tells one renderer's held cursor from another's on the page.
+let heldIds = 0;
 
 export class SvgGestures {
   constructor() {
@@ -31,6 +34,12 @@ export class SvgGestures {
     this._planeRaised = false;
     // Is a direct-pick (d3.drag) stroke open? See _endMarkDrag.
     this._markDragLive = false;
+    // The node that stroke took, and the style element its cursor is shown through.
+    /** @type {any} */
+    this._held = null;
+    /** @type {any} */
+    this._heldStyle = null;
+    this._heldId = ++heldIds;
     // The gated node under the pointer, and the key listener that re-reports it.
     /** @type {any} */
     this._markModifierNode = null;
@@ -49,8 +58,8 @@ export class SvgGestures {
     // The mark listeners, made once and bound to a node when it is first drawn
     // (see _wire). What changes by frame is read when one fires.
     this._hoverOn = true;
-    /** The last frame's scene, for a hover-only node's cursor (set by render). @type {{ children: any[], clip: any, planeCursor: string | null } | null} */
-    this._cursorScene = null;
+    /** The last frame's scene (set by render). @type {{ children: any[], clip: any, planeCursor: string | null } | null} */
+    this._drawn = null;
     this._focusOutline = true;
     this._handlers = this._makeHandlers(this._emit);
     // One pointer-tracking throttle for the renderer's life: a `pointerleave`
@@ -72,6 +81,8 @@ export class SvgGestures {
     this._abortPlaneGesture();
     this._unwatchModifiers();
     this._unwatchMarkModifiers();
+    this._markDragLive = false;
+    this._showHeld();
     this._track.cancel();
     this._trackPointer = null;
     const svg = g && g.node() ? d3.select(g.node().ownerSVGElement) : null;
@@ -102,7 +113,7 @@ export class SvgGestures {
   }
 
   /**
-   * Open the inline text editor on `d`. The renderer provides it (editor.js).
+   * Open the inline text editor on `d`. The renderer provides it.
    * @param {any} _event @param {any} _d
    */
   _editText(_event, _d) {}
@@ -123,22 +134,6 @@ export class SvgGestures {
       if (!n || !n.editText || n.locked || n.type === "path") return;
       const b = group[i].getBoundingClientRect();
       if (event.clientX >= b.left && event.clientX <= b.right && event.clientY >= b.top && event.clientY <= b.bottom) found = n;
-    });
-    return found;
-  }
-
-  /**
-   * The typable node of a hover-only node's row in the same glyph: a sticker's
-   * label lit by a row-wide hover takes the press, but its box has the editor.
-   * @param {any} d
-   * @returns {any}
-   */
-  _typableBeneath(d) {
-    if (!d || d.editable || !d.hoverable || !d.glyph || d.index == null || !this._sceneG) return null;
-    /** @type {any} */
-    let found = null;
-    this._sceneG.selectAll(".mark, .mark-hit, .mark-line").each((/** @type {any} */ n) => {
-      if (!found && n && n.editText && n.glyph === d.glyph && n.index === d.index) found = n;
     });
     return found;
   }
@@ -498,22 +493,12 @@ export class SvgGestures {
    * - click: a plain `click` event.
    * - dblclick: the inline editor when the node has `editText`, else a `dblclick`
    *   kept off the plane, where a create edit would add a row.
-   * - keydown: arrow keys emit a `nudge` (one step, not a pixel delta; the engine
-   *   sizes it from the scale). Enter and Space press the node as a button: a
-   *   `click` at its centre. Only `focusable` nodes answer.
+   * - keydown: the gesture of the key (`keyGesture`).
    * - enter and leave report hover. They do not paint: the engine resolves the
    *   `hovered` effect and returns it as `node.effectStyle`.
    * @param {(e: any) => void} onEvent
    */
   _makeHandlers(onEvent) {
-    /** @type {Record<string, [-1 | 0 | 1, -1 | 0 | 1]>} */
-    const ARROWS = {
-      // [dx, dy] in pixel space: ArrowUp is negative y.
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-    };
     /** @param {any} event */
     const pointer = (event) => d3.pointer(event, this._sceneG.node());
     // A `gated` node (an edit with a `when`) reports hover even with the
@@ -531,7 +516,7 @@ export class SvgGestures {
         event.preventDefault();
         event.stopPropagation();
         // A label that only answers hover sits over its glyph's box: the box types.
-        const typed = d && d.editText ? d : this._typableBeneath(d);
+        const typed = typableOf(this._drawn ? this._drawn.children : [], d);
         if (typed) {
           this._editText(event, typed);
           return;
@@ -540,27 +525,8 @@ export class SvgGestures {
         onEvent({ type: "dblclick", x: px, y: py, node: d, rawEvent: event });
       },
       keydown: (/** @type {any} */ event, /** @type {any} */ d) => {
-        if (!d?.focusable) return;
-        if (event.key === "Enter" || event.key === " ") {
-          // A held key repeats; one press is one click.
-          if (!d.clickable || event.repeat) return;
-          event.preventDefault(); // Space would scroll the page
-          const c = markCenter(d);
-          if (c) onEvent({ type: "click", x: c.cx, y: c.cy, node: d, rawEvent: event });
-          return;
-        }
-        const arrow = ARROWS[event.key];
-        if (!arrow) return;
-        event.preventDefault(); // don't scroll the page out from under it
-        const [dx, dy] = arrow;
-        onEvent({
-          type: "nudge",
-          node: d,
-          dx,
-          dy,
-          coarse: !!event.shiftKey,
-          rawEvent: event,
-        });
+        const gesture = keyGesture(event, d);
+        if (gesture) onEvent(gesture);
       },
       enter: (/** @type {any} */ event, /** @type {any} */ d) => {
         if (!hovers(d)) return;
@@ -569,7 +535,7 @@ export class SvgGestures {
       },
       // Over a node that only answers hover, the cursor shows what a press reaches.
       move: (/** @type {any} */ event, /** @type {any} */ d) => {
-        const scene = this._cursorScene;
+        const scene = this._drawn;
         if (!d || d.editable || !d.hoverable || !scene || !this._sceneG) return;
         if (d.effectStyle && d.effectStyle.cursor != null) return;
         const [x, y] = pointer(event);
@@ -612,9 +578,10 @@ export class SvgGestures {
       const outline = this._focusOutline ? null : "none";
       sel.each((/** @type {any} */ d, /** @type {number} */ i, /** @type {any} */ nodes) => {
         const el = nodes[i];
-        writeAttr(el, "tabindex", d.focusable ? 0 : null);
-        writeAttr(el, "role", d.clickable ? "button" : d.focusable ? "group" : null);
-        writeAttr(el, "aria-label", d.ariaLabel ?? null);
+        const { tabindex, role, label } = focusAttrs(d);
+        writeAttr(el, "tabindex", tabindex);
+        writeAttr(el, "role", role);
+        writeAttr(el, "aria-label", label);
         // Respect the explicit opt-out for hosts that supply their own ring.
         writeStyle(el, "outline", outline);
       });
@@ -639,6 +606,7 @@ export class SvgGestures {
       .subject((/** @type {any} */ event) => ({ x: event.x, y: event.y }))
       .on("start", (/** @type {any} */ event, /** @type {any} */ d) => {
         this._markDragLive = true;
+        this._held = d;
         onEvent({
           type: "dragstart",
           x: event.x,
@@ -646,6 +614,7 @@ export class SvgGestures {
           node: d,
           rawEvent: event.sourceEvent,
         });
+        this._showHeld();
       })
       .on("drag", (/** @type {any} */ event, /** @type {any} */ d) => {
         // No button held: the release was missed (let go outside the window).
@@ -671,6 +640,32 @@ export class SvgGestures {
   }
 
   /**
+   * Through a mark drag, show the held mark's cursor over the whole chart: the
+   * pointer leaves a mark that is clamped, or a port while it draws a link. Each
+   * mark has a cursor of its own, so a style rule covers them all.
+   */
+  _showHeld() {
+    const svg = this._sceneG && this._sceneG.node() && this._sceneG.node().ownerSVGElement;
+    const cursor = svg && this._markDragLive ? heldCursor(this._drawn ? this._drawn.children : [], this._held) : null;
+    if (!cursor) {
+      // A frame that did not draw the held mark keeps the last cursor.
+      if (this._markDragLive || !this._heldStyle) return;
+      this._heldStyle.remove();
+      this._heldStyle = null;
+      if (svg) svg.removeAttribute("data-held");
+      return;
+    }
+    if (!this._heldStyle) {
+      this._heldStyle = svg.ownerDocument.createElementNS(svg.namespaceURI, "style");
+      svg.appendChild(this._heldStyle);
+      svg.setAttribute("data-held", this._heldId);
+    }
+    const at = `[data-held="${this._heldId}"]`;
+    const rule = `${at}, ${at} * { cursor: ${cursor} !important; }`;
+    if (this._heldStyle.textContent !== rule) this._heldStyle.textContent = rule;
+  }
+
+  /**
    * Close a mark drag exactly once (real release or missed release).
    * @param {(e: any) => void} onEvent
    * @param {any} event
@@ -679,6 +674,7 @@ export class SvgGestures {
   _endMarkDrag(onEvent, event, d) {
     if (!this._markDragLive) return;
     this._markDragLive = false;
+    this._showHeld();
     onEvent({
       type: "dragend",
       x: event.x,

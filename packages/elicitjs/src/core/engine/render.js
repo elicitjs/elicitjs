@@ -179,6 +179,16 @@ export function createRender(chart, deps) {
     });
     /** The pending animation frame, or 0. */
     let frame = 0;
+    /** When the last update began. */
+    let drawnAt = 0;
+    // An eased frame. A pointer event is delivered just before the frame it belongs
+    // to: when it has drawn already, this frame only waits for the next one.
+    /** @param {number} [time] the frame's start */
+    const onFrame = (time) => {
+        frame = 0;
+        if (typeof time === 'number' && drawnAt > time) { frame = requestFrame(onFrame); return; }
+        update();
+    };
     const stopMotion = () => {
         if (!frame) return;
         cancelFrame(frame);
@@ -202,6 +212,7 @@ export function createRender(chart, deps) {
 
     // Rebuild the scene graph from current state, pass by pass, and render.
     const update = () => {
+        drawnAt = typeof performance !== 'undefined' ? performance.now() : 0;
         measure(); // reflow: pick up the container's current width before drawing
         // A title with no font of its own is drawn in the font the chart inherits,
         // so it is measured in that font too.
@@ -242,7 +253,7 @@ export function createRender(chart, deps) {
         });
         rendered();
         // Keep drawing until everything eased has arrived.
-        if (motion && motion.moving() && !frame) frame = requestFrame(() => { frame = 0; update(); });
+        if (motion && motion.moving() && !frame) frame = requestFrame(onFrame);
         // The other charts draw what this settle wrote; they do not settle it again.
         if (moved) layoutMoved();
     };

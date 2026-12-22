@@ -108,6 +108,48 @@ test('Canvas renderer', async ({ page }) => {
         errors.slice(errsBeforeClick).join(' | '));
 });
 
+test('Canvas keyboard and typing (/renderers)', async ({ page }) => {
+    // Real focus, keys and layout: Tab reaches a hidden stop inside the canvas, the
+    // focus is painted, and the text field sits where the note is drawn.
+    await open('/renderers', '#keyboard .chart canvas');
+    const canvas = page.locator('#keyboard .chart canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const stops = canvas.locator('[tabindex="0"]');
+    check('canvas: each note has a Tab stop with a name', await stops.count() === 2
+        && (await stops.first().getAttribute('aria-label')).includes('Ask the nurses'), String(await stops.count()));
+
+    const drawing = () => canvas.evaluate((c) => c.toDataURL());
+    const atRest = await drawing();
+    // Tab in from the element before the canvas's first stop.
+    await stops.first().focus();
+    await page.keyboard.press('Tab');
+    await settled();
+    check('canvas: Tab goes on to the next note', await stops.nth(1).evaluate((el) => el === document.activeElement));
+    check('canvas: the focus is painted', await drawing() !== atRest);
+    const before = await data('keyboard');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await settled();
+    const nudged = await data('keyboard');
+    check('canvas: the arrow keys move the focused note only', nudged[1].x > before[1].x && nudged[0].x === before[0].x, JSON.stringify(nudged));
+
+    // The first note: x 25 and y 50 of a 360 x 200 plot inside 10px margins.
+    const box = await canvas.boundingBox();
+    const note = { x: box.x + 100, y: box.y + 110 };
+    await page.mouse.dblclick(note.x, note.y);
+    const field = page.locator('#keyboard .text-editor').locator('textarea, input');
+    await field.waitFor();
+    const f = await field.boundingBox();
+    check('canvas: the text field opens over the note', Math.abs(f.x + f.width / 2 - note.x) < 4 && Math.abs(f.y + f.height / 2 - note.y) < 4, JSON.stringify({ f, note }));
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('Ask everyone');
+    check('canvas: nothing is written while typing', (await data('keyboard'))[0].note === 'Ask the nurses');
+    await page.mouse.click(box.x + 190, box.y + 205);
+    await settled();
+    check('canvas: a click outside commits the text', (await data('keyboard'))[0].note === 'Ask everyone' && await field.count() === 0,
+        JSON.stringify(await data('keyboard')));
+});
+
 test('Looks', async ({ page }) => {
     // A look restyles the drawing and nothing else. Two things only a browser
     // shows: the look really drew (paths under SVG, shaded pixels under canvas),

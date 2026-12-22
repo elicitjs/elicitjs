@@ -1,9 +1,12 @@
 // @ts-check
-// The SVG renderer's inline text editor.
-import { clamp } from "../../core/util.js";
-import { measureText, wrapText } from "../../core/measure.js";
+// The inline text editor both renderers open on a double click. It is an HTML
+// field laid over the text; where it is mounted and how that text is hidden are
+// the renderer's (`EditorHost`).
+import { clamp } from "../core/util.js";
+import { measureText, wrapText } from "../core/measure.js";
+import { markCenter } from "../edit/shared.js";
 
-// Room around the frame for its focus ring, which the foreignObject would clip.
+// Room around the frame for its focus ring, which a foreignObject would clip.
 const RING = 3;
 // A second press this soon and this near after the one that closed the editor
 // is that press's double-click, and is swallowed with it.
@@ -17,30 +20,55 @@ const PRESS_EVENTS = [
 ];
 
 /**
+ * What the editor needs of the renderer it types over.
+ * @typedef {object} EditorHost
+ * @property {() => any} container the chart's container, or null before the first frame
+ * @property {() => any} theme
+ * @property {() => number} fontSize the size of a text node that names none
+ * @property {() => { x0: number, x1: number } | null} span the drawing's own width, in scene px
+ * @property {() => any[]} nodes the scene's nodes, as last drawn
+ * @property {(labels: any[]) => void} hide hide these text nodes and show the ones hidden before
+ * @property {(label: any | null) => { fontFamily?: string | null, fontStyle?: string | null, letterSpacing?: string | null }} type
+ *   the typography a text node is drawn in, or with null what text inherits
+ * @property {(doc: Document) => EditorMount} mount make the element the editor lives in
+ * @property {(event: any) => void} emit
+ */
+
+/**
+ * @typedef {object} EditorMount
+ * @property {any} element holds the editor; its events never reach the chart
+ * @property {HTMLElement} root what the field goes in
+ * @property {(box: { x: number, y: number, width: number, height: number }, turn: { angle: number, cx: number, cy: number } | null) => void} place
+ *   put the element over a box in scene px, turned by math degrees about a point
+ * @property {() => void} remove
+ */
+
+/** @param {any} n is it drawn with the marks, where a press can reach it? */
+const isMark = (n) => !!n && !n.background && !n.guide && !n.effect;
+
+/**
  * The text nodes drawn for `d`, which the editor covers while it is open: a
  * text node itself, else the inert label of the same row in its mark or
  * glyph (a sticker's text over its box, a link's label).
- * @param {import('./index.js').D3Renderer} r
+ * @param {any[]} nodes the scene's nodes
  * @param {any} d
- * @returns {any} a d3 selection of `<text>` elements
+ * @returns {any[]}
  */
-function labelsOf(r, d) {
-  const g = r._sceneG;
-  const same = (/** @type {any} */ n) =>
-    n.featureId === d.featureId && n.index === d.index;
-  const all = g.selectAll("text").filter((/** @type {any} */ n) => {
+function labelsOf(nodes, d) {
+  const all = nodes.filter((n) => {
     if (!n || n.type !== "text") return false;
     // A text node is its own label. `category` tells an axis's labels apart.
     if (d.type === "text") {
-      return n === d || (same(n) && n.category === d.category && !!n.addCategory === !!d.addCategory);
+      return n === d || (n.featureId === d.featureId && n.index === d.index
+        && n.category === d.category && !!n.addCategory === !!d.addCategory);
     }
     if (n.editable || n.editText || n.index !== d.index) return false;
     return d.glyph ? n.glyph === d.glyph : n.featureId === d.featureId;
   });
   // In a multi-compartment glyph, match the label bound to the same column.
   if (d.type !== "text" && d.editField) {
-    const byField = all.filter((/** @type {any} */ n) => n.textField === d.editField);
-    if (byField.size()) return byField;
+    const byField = all.filter((n) => n.textField === d.editField);
+    if (byField.length) return byField;
   }
   return all;
 }
@@ -48,26 +76,69 @@ function labelsOf(r, d) {
 /**
  * The node drawn now for `d`. A frame drawn while typing (the live draft)
  * replaces the node, so the editor follows the box as it resizes.
- * @param {import('./index.js').D3Renderer} r
+ * @param {any[]} nodes the scene's nodes
  * @param {any} d
  * @returns {any}
  */
-function drawnNow(r, d) {
-  /** @type {any} */
-  let found = null;
-  r._sceneG.selectAll(".mark, .mark-hit, .mark-line").each((/** @type {any} */ n) => {
-    if (found || !n || n === d) return;
-    if (n.featureId !== d.featureId || n.index !== d.index || n.type !== d.type || !n.editText) return;
-    if (!!n.hit !== !!d.hit || n.category !== d.category || !!n.addCategory !== !!d.addCategory) return;
-    found = n;
-  });
-  return found || d;
+function drawnNow(nodes, d) {
+  if (nodes.includes(d)) return d;
+  return nodes.find((n) => isMark(n) && n.editText
+    && n.featureId === d.featureId && n.index === d.index && n.type === d.type
+    && !!n.hit === !!d.hit && n.category === d.category && !!n.addCategory === !!d.addCategory) || d;
 }
 
 /**
- * Inline content editor for a node with `editText`: an HTML field in a
- * `<foreignObject>`, set in the text's own font, colour, alignment and wrap, so
- * it looks like the text it covers.
+ * The node a double click on `d` types into: `d` itself, or for a label that only
+ * answers hover (a sticker's, lit by a row-wide hover) the typable box of its row
+ * in the same glyph.
+ * @param {any[]} nodes the scene's nodes
+ * @param {any} d
+ * @returns {any | null}
+ */
+export function typableOf(nodes, d) {
+  if (!d) return null;
+  if (d.editText) return d;
+  if (d.editable || !d.hoverable || !d.glyph || d.index == null) return null;
+  return nodes.find((n) => isMark(n) && n.editText && n.glyph === d.glyph && n.index === d.index) || null;
+}
+
+/** One renderer's text editor: at most one field is open at a time. */
+export class TextEditor {
+  /** @param {EditorHost} host */
+  constructor(host) {
+    this.host = host;
+    /** The open field, if any. @type {{ refresh: () => void, dispose: () => void } | null} */
+    this.live = null;
+    // While a press that closed the field is still going: releases it.
+    /** @type {(() => void) | null} */
+    this.guard = null;
+  }
+
+  /** Is a field open? */
+  get active() {
+    return !!this.live;
+  }
+
+  /** Open on a node with `editText`. @param {any} event @param {any} d */
+  open(event, d) {
+    openField(this, event, d);
+  }
+
+  /** A frame was drawn: follow the node. */
+  refresh() {
+    if (this.live) this.live.refresh();
+  }
+
+  /** Close with no commit and let go of the page. */
+  dispose() {
+    if (this.live) this.live.dispose();
+    if (this.guard) this.guard();
+  }
+}
+
+/**
+ * Inline content editor for a node with `editText`: an HTML field set in the
+ * text's own font, colour, alignment and wrap, so it looks like the text it covers.
  * - In a box (a rect, `editBox`) and in wrapped text, it wraps where the text
  *   does and grows down. Otherwise it grows along its line from its anchor.
  * - `overflow: 'scroll'` (`node.editOverflow`) keeps it inside the box and scrolls.
@@ -75,38 +146,35 @@ function drawnNow(r, d) {
  *   so a box follows its own size rule as you type. Nothing is written.
  * - Enter (single line) or Cmd/Ctrl+Enter, a blur, or a press outside commits.
  *   The press outside does nothing else. Esc cancels and drops the draft.
- * @param {import('./index.js').D3Renderer} r
+ * @param {TextEditor} editing
  * @param {any} event
  * @param {any} d the node
  */
-export function editText(r, event, d) {
+function openField(editing, event, d) {
   if (!d || !d.editText) return;
-  const g = r._sceneG;
-  const onEvent = r._emit;
-  if (!g || !r._onEvent) return;
+  const { host } = editing;
+  const container = host.container();
+  if (!container) return;
+  const onEvent = host.emit;
 
   // Only one editor at a time.
-  if (r._editor) r._editor.dispose();
-  g.selectAll("foreignObject.text-editor").remove();
+  if (editing.live) editing.live.dispose();
 
-  const theme = r._theme || {};
+  const theme = host.theme() || {};
   const accent = theme.accent || "#2563eb";
-  const svgNode = /** @type {any} */ (g.node()).ownerSVGElement;
-  const doc = svgNode ? svgNode.ownerDocument : document;
-  const host = r._host || (svgNode && svgNode.parentNode);
+  const doc = container.ownerDocument;
 
   // The node and its label as drawn now. Both change while typing.
   let node = d;
-  let label = labelsOf(r, d);
-  const textOf = () => (label.size() ? label.datum() : node.type === "text" ? node : {});
+  let labels = labelsOf(host.nodes(), d);
+  const textOf = () => labels[0] || (node.type === "text" ? node : {});
   const t = textOf();
 
   // The typography comes from the text being replaced, as the browser drew it.
-  const drawnStyle = label.size() && typeof getComputedStyle === "function" ? getComputedStyle(label.node()) : null;
-  const rootStyle = svgNode && typeof getComputedStyle === "function" ? getComputedStyle(svgNode) : null;
-  const size = +(t.fontSize != null ? t.fontSize : d.fontSize != null ? d.fontSize : r._themeFontSize()) || 12;
+  const drawnStyle = host.type(labels[0] || null);
+  const size = +(t.fontSize != null ? t.fontSize : d.fontSize != null ? d.fontSize : host.fontSize()) || 12;
   const step = t.lineHeight != null ? +t.lineHeight : Math.round(size * 1.35);
-  const family = t.fontFamily || (drawnStyle && drawnStyle.fontFamily) || (rootStyle && rootStyle.fontFamily) || "sans-serif";
+  const family = t.fontFamily || drawnStyle.fontFamily || "sans-serif";
   const weight = t.fontWeight != null ? String(t.fontWeight) : null;
   const font = { fontSize: size, fontFamily: family, fontWeight: t.fontWeight };
   const color = t.fill && t.fill !== "none" ? t.fill : null;
@@ -145,64 +213,67 @@ export function editText(r, event, d) {
     ? (theme.background || theme.handleStroke || (theme.widget && theme.widget.surface) || "#fff")
     : "transparent";
 
-  const fo = g.select(":scope > g.editor-layer")
-    .append("foreignObject")
-    .attr("class", "text-editor");
-  const root = fo.append("xhtml:div")
-    .style("position", "relative")
-    .style("margin", RING + "px");
-  const frame = root.append("xhtml:div")
-    .style("position", "absolute")
-    .style("box-sizing", "border-box")
-    .style("background", background)
-    .style("border-radius", (d.rx != null ? d.rx : 3) + "px")
-    .style("box-shadow", `0 0 0 1.5px ${accent}`);
-  const field = /** @type {HTMLInputElement | HTMLTextAreaElement} */ (
-    root
-      .append(area ? "xhtml:textarea" : "xhtml:input")
-      .attr("type", area ? null : "text")
-      .attr("rows", area ? 1 : null)
-      .attr("spellcheck", "false")
-      .style("position", "absolute")
-      .style("box-sizing", "border-box")
-      .style("display", "block")
-      .style("margin", "0")
-      .style("padding", "0")
-      .style("border", "0")
-      .style("outline", "none")
-      .style("background", "transparent")
-      .style("color", color || "inherit")
-      .style("caret-color", color || accent)
-      .style("font-family", family)
-      .style("font-size", size + "px")
-      .style("font-weight", weight)
-      .style("font-style", t.fontStyle || (drawnStyle && drawnStyle.fontStyle) || null)
-      .style("letter-spacing", (drawnStyle && drawnStyle.letterSpacing) || null)
-      .style("line-height", step + "px")
-      .style("height", step + "px")
-      .style("text-align", anchor === "start" ? "left" : anchor === "end" ? "right" : "center")
-      .style("resize", area ? "none" : null)
-      // Wrapped text breaks a long word as the drawing does; the rest keeps its line.
-      .style("white-space", area ? (wraps ? "pre-wrap" : "pre") : null)
-      .style("overflow-wrap", wraps ? "anywhere" : null)
-      .style("overflow", "hidden")
-      .style("scrollbar-width", "none")
-      .style("user-select", "text")
-      .style("-webkit-user-select", "text")
-      .node()
-  );
+  const mount = host.mount(doc);
+  /** @param {any} el @param {Record<string, string | null>} css */
+  const style = (el, css) => {
+    for (const [name, v] of Object.entries(css)) if (v != null) el.style.setProperty(name, v);
+    return el;
+  };
+  const root = mount.root;
+  style(root, { position: "relative", margin: RING + "px" });
+  const frame = style(doc.createElement("div"), {
+    position: "absolute",
+    "box-sizing": "border-box",
+    background,
+    "border-radius": (d.rx != null ? d.rx : 3) + "px",
+    "box-shadow": `0 0 0 1.5px ${accent}`,
+  });
+  root.appendChild(frame);
+  const field = /** @type {HTMLInputElement | HTMLTextAreaElement} */ (doc.createElement(area ? "textarea" : "input"));
+  field.setAttribute(area ? "rows" : "type", area ? "1" : "text");
+  field.setAttribute("spellcheck", "false");
+  if (d.ariaLabel) field.setAttribute("aria-label", String(d.ariaLabel));
+  style(field, {
+    position: "absolute",
+    "box-sizing": "border-box",
+    display: "block",
+    margin: "0",
+    padding: "0",
+    border: "0",
+    outline: "none",
+    background: "transparent",
+    color: color || "inherit",
+    "caret-color": color || accent,
+    "font-family": family,
+    "font-size": size + "px",
+    "font-weight": weight,
+    "font-style": t.fontStyle || drawnStyle.fontStyle || null,
+    "letter-spacing": drawnStyle.letterSpacing || null,
+    "line-height": step + "px",
+    height: step + "px",
+    "text-align": anchor === "start" ? "left" : anchor === "end" ? "right" : "center",
+    resize: area ? "none" : null,
+    // Wrapped text breaks a long word as the drawing does; the rest keeps its line.
+    "white-space": area ? (wraps ? "pre-wrap" : "pre") : null,
+    "overflow-wrap": wraps ? "anywhere" : null,
+    overflow: "hidden",
+    "scrollbar-width": "none",
+    "user-select": "text",
+    "-webkit-user-select": "text",
+  });
+  root.appendChild(field);
   // Seed with the painted text, else `editValue` (the column the edit writes).
   const seed = d.text != null ? String(d.text) : d.editValue != null ? String(d.editValue) : "";
   field.value = seed;
 
-  // Slide a box of width `w` at `x` back inside the svg, which clips what overflows.
-  const span = r._sceneSpan;
+  // Slide a box of width `w` at `x` back inside the drawing: an svg clips what overflows.
+  const span = host.span();
   /** @param {number} x @param {number} w */
   const inside = (x, w) => (!span || d.angle || inRect ? x : clamp(x, span.x0 + RING, span.x1 - w - RING));
   /** @param {string} s */
   const widest = (s) => Math.max(0, ...s.split("\n").map((l) => measureText(l, font)));
   // The label is wrapped by measuring in its own family, else the theme's; the
-  // browser draws it in the family the svg inherits. So the field wraps by the
+  // renderer draws it in the family the page inherits. So the field wraps by the
   // drawing's lines: as wide as the widest of them, in the font it is drawn in.
   const measured = {
     fontSize: size,
@@ -275,22 +346,27 @@ export function editText(r, event, d) {
     } else {
       fr = { x: left - 4, y: top - 1, width: w + 8, height: h + 2 };
     }
-    // Slide back inside the svg, field and frame together.
+    // Slide back inside the drawing, field and frame together.
     const shift = inside(fr.x, fr.width) - fr.x;
     fr.x += shift;
     left += shift;
-    // The foreignObject spans both: a wrap wider than a narrow box is still the field's.
+    // The element spans both: a wrap wider than a narrow box is still the field's.
     const x0 = Math.min(fr.x, left);
     const y0 = Math.min(fr.y, top);
     const x1 = Math.max(fr.x + fr.width, left + w);
     const y1 = Math.max(fr.y + fr.height, top + h);
-    fo.attr("x", x0 - RING).attr("y", y0 - RING)
-      .attr("width", x1 - x0 + 2 * RING).attr("height", y1 - y0 + 2 * RING)
-      .attr("transform", node.type === "path" ? null : r._angleTransform(node));
-    root.style("width", x1 - x0 + "px").style("height", y1 - y0 + "px");
-    frame.style("left", fr.x - x0 + "px").style("top", fr.y - y0 + "px")
-      .style("width", fr.width + "px").style("height", fr.height + "px")
-      .style("border-radius", (node.rx != null ? node.rx : 3) + "px");
+    // A path's angle is in its points already.
+    const pivot = node.angle && node.type !== "path" ? markCenter(node) : null;
+    mount.place(
+      { x: x0 - RING, y: y0 - RING, width: x1 - x0 + 2 * RING, height: y1 - y0 + 2 * RING },
+      pivot ? { angle: node.angle, cx: pivot.cx, cy: pivot.cy } : null,
+    );
+    style(root, { width: x1 - x0 + "px", height: y1 - y0 + "px" });
+    style(frame, {
+      left: fr.x - x0 + "px", top: fr.y - y0 + "px",
+      width: fr.width + "px", height: fr.height + "px",
+      "border-radius": (node.rx != null ? node.rx : 3) + "px",
+    });
     field.style.left = left - x0 + "px";
     field.style.top = top - y0 + "px";
     field.style.height = h + "px";
@@ -299,30 +375,29 @@ export function editText(r, event, d) {
   layout();
 
   // The text the field replaces is hidden while it is open.
-  let hidden = label.style("visibility", "hidden");
+  host.hide(labels);
   /** @type {(() => void) | null} */
   let unguard = null;
   let done = false;
   // Chrome reveals the caret of a field in a scaled svg at the wrong place and
   // scrolls the page. Typing never scrolls the page: put back what it moved.
-  const held = holdScroll(host);
+  const held = holdScroll(container);
   // Close without a word to the engine (teardown, or after commit / cancel).
   const close = () => {
-    if (r._editor === editor) r._editor = null;
+    if (editing.live === editor) editing.live = null;
     held.release();
     field.removeEventListener("blur", onBlur);
-    hidden.style("visibility", null);
-    const el = /** @type {any} */ (fo.node());
-    if (el && el.parentNode) el.parentNode.removeChild(el);
+    host.hide([]);
+    mount.remove();
   };
   const editor = {
     // A frame was drawn: follow the node and hide its label again.
     refresh: () => {
       if (done) return;
-      node = drawnNow(r, d);
-      hidden.style("visibility", null);
-      label = labelsOf(r, d);
-      hidden = label.style("visibility", "hidden");
+      const drawn = host.nodes();
+      node = drawnNow(drawn, d);
+      labels = labelsOf(drawn, d);
+      host.hide(labels);
       layout();
     },
     // Teardown (`chart.destroy()`, another editor): no commit, no draft.
@@ -333,7 +408,7 @@ export function editText(r, event, d) {
       close();
     },
   };
-  r._editor = editor;
+  editing.live = editor;
 
   // `fromPress`: the guard closed it, and goes on swallowing that press.
   const commit = (fromPress = false) => {
@@ -388,15 +463,15 @@ export function editText(r, event, d) {
   field.addEventListener("blur", onBlur);
   // Pointer work inside the editor (placing the caret, selecting a word) is the
   // field's own, never a gesture on the chart beneath.
-  const foNode = /** @type {any} */ (fo.node());
+  const element = mount.element;
   for (const type of ["pointerdown", "pointermove", "mousedown", "click", "dblclick", "wheel", "touchstart", "contextmenu"]) {
-    foNode.addEventListener(type, (/** @type {Event} */ e) => e.stopPropagation());
+    element.addEventListener(type, (/** @type {Event} */ e) => e.stopPropagation());
   }
   // A press on the frame around the field keeps the caret where it is.
-  foNode.addEventListener("mousedown", (/** @type {Event} */ e) => {
+  element.addEventListener("mousedown", (/** @type {Event} */ e) => {
     if (e.target !== field) e.preventDefault();
   });
-  unguard = guardPresses(r, host, foNode, () => commit(true));
+  unguard = guardPresses(editing, container, element, () => commit(true));
 
   field.focus();
   // Single-line opens selected (rename); multi-line puts the caret at the end (amend).
@@ -408,13 +483,13 @@ export function editText(r, event, d) {
  * While the editor is open, take the first press outside it: it commits, and
  * that press (and its double-click) never reaches the chart or a `ui` part.
  * A press elsewhere on the page commits and goes on as usual.
- * @param {import('./index.js').D3Renderer} r
+ * @param {TextEditor} editing
  * @param {any} host the chart's container
  * @param {any} editorNode
  * @param {() => void} commit
  * @returns {() => void} release
  */
-function guardPresses(r, host, editorNode, commit) {
+function guardPresses(editing, host, editorNode, commit) {
   const win = host && host.ownerDocument && host.ownerDocument.defaultView;
   if (!win) return () => {};
   let swallowing = false;
@@ -429,7 +504,7 @@ function guardPresses(r, host, editorNode, commit) {
     for (const type of PRESS_EVENTS) win.removeEventListener(type, onPress, true);
     if (timer) clearTimeout(timer);
     timer = null;
-    if (r._typingGuard === release) r._typingGuard = null;
+    if (editing.guard === release) editing.guard = null;
   };
   /** @param {any} e */
   const point = (e) => {
@@ -471,8 +546,8 @@ function guardPresses(r, host, editorNode, commit) {
     if (e.type === "dblclick") release();
   }
   for (const type of PRESS_EVENTS) win.addEventListener(type, onPress, true);
-  if (r._typingGuard) r._typingGuard();
-  r._typingGuard = release;
+  if (editing.guard) editing.guard();
+  editing.guard = release;
   return release;
 }
 

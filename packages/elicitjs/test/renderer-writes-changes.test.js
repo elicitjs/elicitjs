@@ -3,6 +3,7 @@
 // differs from what the node has, so a redraw touches the nodes that changed.
 import { describe, it, expect } from 'vitest';
 import { Elicit, plot, edit } from '../src/index.js';
+import { sceneOrder } from '../src/renderers/d3-renderer/dom.js';
 import { tick, attach } from './helpers.js';
 
 async function mount(spec) {
@@ -117,5 +118,30 @@ describe('a redraw writes only what changed', () => {
         await tick();
         expect(text.querySelector('tspan')).toBe(null);
         expect(text.textContent).toBe('two');
+    });
+});
+
+describe('putting a layer in scene order', () => {
+    /** A layer drawn in one order, and the moves it takes to reach another. */
+    const reorder = (drawn, wanted) => {
+        const nodes = Object.fromEntries([...new Set([...drawn, ...wanted])].map((k) => [k, { k }]));
+        const layer = document.createElement('div');
+        for (const k of drawn) layer.appendChild(Object.assign(document.createElement('i'), { __data__: nodes[k] }));
+        let moves = 0;
+        const insert = layer.insertBefore.bind(layer);
+        layer.insertBefore = (el, next) => { moves++; return insert(el, next); };
+        const moved = sceneOrder([...layer.children], [...wanted].map((k) => nodes[k]));
+        return { order: [...layer.children].map((el) => el.__data__.k).join(''), moves, moved };
+    };
+
+    it('moves nothing when it is in order, or when the scene has more nodes', () => {
+        expect(reorder('abcd', 'abcd')).toEqual({ order: 'abcd', moves: 0, moved: false });
+        expect(reorder('abd', 'abcd')).toEqual({ order: 'abd', moves: 0, moved: false });
+    });
+
+    it('moves only what is out of place', () => {
+        expect(reorder('abcdef', 'acdefb')).toEqual({ order: 'acdefb', moves: 1, moved: true });
+        expect(reorder('abcdef', 'fabcde')).toEqual({ order: 'fabcde', moves: 1, moved: true });
+        expect(reorder('abcd', 'dcba')).toEqual({ order: 'dcba', moves: 3, moved: true });
     });
 });

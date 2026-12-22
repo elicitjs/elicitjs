@@ -71,8 +71,14 @@ function mergedBadges(nodes, counts, theme) {
     /** @type {any[]} */
     const out = [];
     const ui = theme.ui || {};
+    /** @type {Map<number, any>} each counted row's line */
+    const bodies = new Map();
+    for (const m of nodes) {
+        if (m && m.type === 'path' && !m.hit && counts.has(m.index) && !bodies.has(m.index)
+            && Array.isArray(m.points) && m.points.length > 1) bodies.set(m.index, m);
+    }
     for (const [index, n] of counts) {
-        const body = nodes.find((m) => m && m.index === index && m.type === 'path' && !m.hit && Array.isArray(m.points) && m.points.length > 1);
+        const body = bodies.get(index);
         if (!body) continue;
         const pts = body.points;
         let total = 0;
@@ -132,6 +138,7 @@ export function buildPass(ctx) {
     chart.folding = folding;
     const drawn = folding ? folding.tables : live;
 
+    const portHosts = new Set(features.map((/** @type {any} */ f) => f.portHost).filter(Boolean));
     features.forEach(feature => {
         // A feature draws its committed rows, or a live proposal's. Any other
         // proposal is drawn by ghostPass.
@@ -142,7 +149,8 @@ export function buildPass(ctx) {
         const isLocked = isLockedIn(feature.table);
         // Row handles are dropped on locked rows and when no edit is active.
         // Dropped before featureNodes is written, so picking never sees them.
-        const hasLiveEdit = activeEdits(feature).length > 0;
+        const liveEdits = activeEdits(feature);
+        const hasLiveEdit = liveEdits.length > 0;
         const nodes = warnScope(feature.specPath, () => feature.build(currentData, chart.scales, chart.innerWidth, chart.innerHeight, {
             tables: drawn, schema: schemaSpec, table: feature.table,
             nodeBox: nodeBoxRule(), nodePorts: nodePortsRule, contains: mayHold,
@@ -177,11 +185,11 @@ export function buildPass(ctx) {
         }
 
         // Only direct-pick edits make nodes editable; plane picks own the cursor.
-        const directEdits = activeEdits(feature).filter(e => e.pick === 'direct');
+        const directEdits = liveEdits.filter(e => e.pick === 'direct');
         const editable = directEdits.length > 0;
         // A drag edit whose driver only chooses the row (nearest, sweep) takes the
         // arrow keys on a focused node; the press stays with the plane.
-        const keyEdits = activeEdits(feature).filter(keyboardDrag);
+        const keyEdits = liveEdits.filter(keyboardDrag);
         const stops = keyEdits.length && keyEdits.every(e => e.valuePoint) ? new Set() : null;
         const clicks = directEdits.filter(e => e.gesture === 'click');
         const labelOf = (clicks.length || keyEdits.length) && keyboardLabel(feature, ctx);
@@ -194,10 +202,10 @@ export function buildPass(ctx) {
         const shared = perNode ? null : cursorOf(restEdits, feature, chart.scales);
         const hover = gated && ui.hover && ui.hover.featureId === feature.id && ui.hover.edits ? ui.hover : null;
         // A host whose only edit lives on its ports still answers hover (not drag).
-        const portHosted = features.some((f) => f.portHost === feature);
+        const portHosted = portHosts.has(feature);
 
         // An `inline` (typed) edit flags nodes `editText` for the renderer's editor.
-        const inlineEdit = activeEdits(feature).find(e => e.inline);
+        const inlineEdit = liveEdits.find(e => e.inline);
         if (warnOn && inlineEdit) warnNoTextEditor(feature, inlineEdit, renderer);
 
         // The column a text mark binds, so a multi-compartment glyph's inline
